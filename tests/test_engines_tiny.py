@@ -1,0 +1,313 @@
+"""The scheduler and the real service, in CI, on a tiny random Qwen2.
+
+Same oracle as tests/test_equivalence.py (every batched/paged/speculative
+path decodes token-for-token like naive greedy), plus the service behaviour
+the README claims: atomic admission and 503 shedding under a burst, stop
+strings, streaming, cancel mid-stream returning every KV block, rejection
+of a request that can never fit, timeout eviction, and drain. Real engines,
+real HF forward, real paged KV store; only the weights are random and
+small (tests/tiny.py).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+
+import pytest
+
+from server.model import sample
+from server.request import Request, SamplingParams
+from tests.tiny import EOS, tiny_runner
+
+PROMPTS = ["hello world", "abc", "The quick brown fox jumps", "x"]
+N = 24
+
+
+def _sp(n=N, **kw):
+    return SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True, **kw)
+
+
+def _reqs(prompts=PROMPTS, n=N):
+    return [Request(i, p, _sp(n)) for i, p in enumerate(prompts)]
+
+
+@pytest.fixture(scope="module")
+def m():
+    return tiny_runner()
+
+
+@pytest.fixture(scope="module")
+def ref(m):
+    out = []
+    for p in PROMPTS:
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp())]
+        while len(toks) < N:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp()))
+        out.append(toks)
+    assert len({t for o in out for t in o}) > 20  # outputs actually vary
+    return out
+
+
+def _drain(st):
+    while st.any_active:
+        st.step()
+
+
+# --------------------------------------------------------------------------
+# equivalence: the oracle, on every state the engines are built from
+# --------------------------------------------------------------------------
+def test_naive_engine_matches_reference(m, ref):
+    from server.engine import NaiveEngine
+
+    eng = NaiveEngine(m)
+    for r, want in zip(_reqs(), ref):
+        eng._process(r)
+        assert r.output_tokens == want
+
+
+def test_contiguous_batch_and_midstream_admission(m, ref):
+    from server.batched import BatchState
+
+    st = BatchState(m)
+    reqs = _reqs()
+    st.add(reqs[:2])
+    for _ in range(5):
+        st.step()
+    st.add(reqs[2:])
+    _drain(st)
+    assert [r.output_tokens for r in reqs] == ref
+
+
+@pytest.mark.parametrize("block_size", [4, 16])
+def test_paged_state_across_block_boundaries(m, ref, block_size):
+    from server.paged_exec import PagedBatchState
+
+    st = PagedBatchState(m, num_blocks=128, block_size=block_size)
+    reqs = _reqs()
+    st.add(reqs[:3])
+    for _ in range(3):
+        st.step()
+    st.add(reqs[3:])
+    _drain(st)
+    assert [r.output_tokens for r in reqs] == ref
+    st.evict(list(range(st.size)))
+    assert st.alloc.num_free == 128
+
+
+def test_prefix_cache_hits_stay_exact(m):
+    from server.paged_exec import PagedBatchState
+
+    system = "You are a terse assistant. " * 3
+    prompts = [system + "hi", system + "bye", system + "hi"]
+    want = []
+    for p in prompts:
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp(12))]
+        while len(toks) < 12:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp(12)))
+        want.append(toks)
+    st = PagedBatchState(m, num_blocks=128, block_size=4, prefix_cache=True)
+    for i, p in enumerate(prompts):  # one at a time so later ones hit
+        r = Request(i, p, _sp(12))
+        st.add([r])
+        _drain(st)
+        assert r.output_tokens == want[i]
+        if i:
+            assert r.cached_tokens > 0
+        st.evict([0])
+
+
+def test_speculative_states_match_reference(m, ref):
+    from server.spec_batched import SpecPagedState
+    from server.spec_draft import DraftSpecEngine
+
+    st = SpecPagedState(m, num_blocks=256, block_size=8, ngram=2, draft=4)
+    reqs = _reqs()
+    st.add(reqs)
+    _drain(st)
+    assert [r.output_tokens for r in reqs] == ref
+    eng = DraftSpecEngine(m, draft_model=m, max_k=4)
+    for r, want in zip(_reqs(), ref):
+        r.status = "queued"
+        eng._process(r)
+        assert r.output_tokens == want
+
+
+# --------------------------------------------------------------------------
+# the real InferenceService on the paged engine
+# --------------------------------------------------------------------------
+@pytest.fixture
+def svc(m):
+    from server.service import InferenceService
+
+    s = InferenceService(m, engine="paged", max_batch=4, max_queue=6, num_blocks=64)
+    yield s
+    s.stop()
+
+
+def test_generate_and_stream_match_reference(svc, m, ref):
+    out = svc.generate(PROMPTS[0], max_tokens=N, ignore_eos=True)
+    assert out["status"] == "done" and out["tokens"] == N
+    assert out["text"] == m.decode_text(ref[0])
+    rid, st = svc.begin_stream(PROMPTS[2], max_tokens=N, ignore_eos=True)
+    assert "".join(svc.stream_tokens(rid, st)) == m.decode_text(ref[2])
+    assert svc.engine.state.alloc.num_free == 64
+
+
+def test_stop_string_cuts_and_reports_stop(svc, m, ref):
+    full = m.decode_text(ref[2])
+    stop = full[8:10]
+    out = svc.generate(PROMPTS[2], max_tokens=N, ignore_eos=True, stop=[stop])
+    assert out["finish_reason"] == "stop"
+    assert out["text"] == full[: full.index(stop)]
+
+
+def test_burst_is_admitted_atomically_and_the_rest_shed(m):
+    """20 concurrent requests against max_queue=6 while the engine is held:
+    exactly 6 are admitted and 14 get a 503 (None), then all 6 complete."""
+    from server.service import InferenceService
+
+    gate = threading.Event()
+    real = m.model.forward
+
+    def held(*a, **k):
+        gate.wait(10)
+        return real(*a, **k)
+
+    m.model.forward = held
+    s = InferenceService(m, engine="paged", max_batch=4, max_queue=6, num_blocks=64)
+    try:
+        results = [None] * 20
+        start = threading.Barrier(20)
+
+        def call(i):
+            start.wait()
+            results[i] = s.generate("burst", max_tokens=4, ignore_eos=True)
+
+        threads = [threading.Thread(target=call, args=(i,)) for i in range(20)]
+        for t in threads:
+            t.start()
+        t0 = time.perf_counter()
+        while sum(r is not None for r in results) + s.queue_depth() < 20:
+            if time.perf_counter() - t0 > 5:
+                break
+            shed = s.metrics.shed
+            if shed == 14:
+                break
+            time.sleep(0.01)
+        assert s.metrics.shed == 14 and s.queue_depth() == 6
+        gate.set()
+        for t in threads:
+            t.join(10)
+        served = [r for r in results if r is not None]
+        assert len(served) == 6 and all(r["status"] == "done" for r in served)
+        assert s.queue_depth() == 0 and s.metrics.accepted == 6
+        assert "nanoserve_requests_shed_total 14" in s.prometheus()
+    finally:
+        gate.set()
+        m.model.forward = real
+        s.stop()
+
+
+def test_cancel_mid_stream_returns_every_block(svc):
+    rid, st = svc.begin_stream("a long one", max_tokens=200, ignore_eos=True)
+    it = svc.stream_tokens(rid, st)
+    for _ in range(3):
+        next(it)
+    svc.cancel(rid)
+    rest = list(it)
+    assert len(rest) < 200
+    t0 = time.perf_counter()
+    while svc.queue_depth() and time.perf_counter() - t0 < 5:
+        time.sleep(0.01)
+    assert svc.queue_depth() == 0
+    assert svc.engine.state.alloc.num_free == 64
+    assert svc.metrics.cancelled == 1
+
+
+def test_request_that_can_never_fit_is_rejected_not_wedged(svc):
+    out = svc.generate("big", max_tokens=64 * 16, ignore_eos=True)  # > whole pool
+    assert out["status"] == "rejected"
+    ok = svc.generate("small", max_tokens=4, ignore_eos=True)  # engine still alive
+    assert ok["status"] == "done"
+
+
+def test_timeout_evicts_and_frees_blocks(m):
+    from server.service import InferenceService
+
+    s = InferenceService(
+        m, engine="paged", max_batch=2, num_blocks=64, request_timeout=0.05
+    )
+    try:
+        out = s.generate("slow", max_tokens=400, ignore_eos=True)
+        assert out["status"] == "timeout" and out["tokens"] < 400
+        assert s.engine.state.alloc.num_free == 64 and s.metrics.timed_out == 1
+    finally:
+        s.stop()
+
+
+def test_drain_finishes_in_flight_work_and_refuses_new(svc):
+    results = []
+    t = threading.Thread(
+        target=lambda: results.append(svc.generate("drain me", max_tokens=16))
+    )
+    t.start()
+    time.sleep(0.05)
+    assert svc.drain(timeout=10) is True
+    t.join(10)
+    assert results and results[0]["status"] == "done"
+    assert svc.generate("late", max_tokens=4) is None  # draining: shed
+
+
+def test_eos_ends_a_request_when_not_ignored(m):
+    from server.engine import NaiveEngine
+
+    real = m.model.forward
+
+    def eos_after_3(*a, **k):
+        out = real(*a, **k)
+        out.logits[..., EOS] = 1e9 if eos_after_3.calls >= 3 else -1e9
+        eos_after_3.calls += 1
+        return out
+
+    eos_after_3.calls = 0
+    m.model.forward = eos_after_3
+    try:
+        r = Request(0, "stop soon", SamplingParams(max_tokens=50, temperature=0.0))
+        NaiveEngine(m)._process(r)
+        assert r.output_tokens[-1] == EOS and len(r.output_tokens) == 4
+    finally:
+        m.model.forward = real
+
+
+def test_stream_never_emits_a_split_character_placeholder(m):
+    """Bytes of one character arriving in different tokens: the stream holds
+    the partial character back, so the concatenated stream equals the final
+    text exactly (no U+FFFD that the final text does not have)."""
+    from server.service import InferenceService
+
+    real = m.model.forward
+    script = [0xE4, 0xB8, 0xAD, ord("!"), 0xF0, 0x9F, 0x98, 0x80]  # 中 ! 😀
+
+    def scripted(*a, **k):
+        out = real(*a, **k)
+        out.logits[..., :] = -1e9
+        out.logits[..., script[scripted.n % len(script)]] = 1e9
+        scripted.n += 1  # one row: prefill, then one call per decode step
+        return out
+
+    scripted.n = 0
+    m.model.forward = scripted
+    s = InferenceService(m, engine="paged", max_batch=1, num_blocks=16)
+    try:
+        rid, st = s.begin_stream("go", max_tokens=8, ignore_eos=True)
+        pieces = list(s.stream_tokens(rid, st))
+    finally:
+        m.model.forward = real
+        s.stop()
+    assert "".join(pieces) == "中!😀"
+    assert all("\ufffd" not in p for p in pieces)

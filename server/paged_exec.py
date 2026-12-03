@@ -301,6 +301,8 @@ class PagedBatchState:
     # --- admission -----------------------------------------------------
     @torch.no_grad()
     def add(self, reqs: list[Request]):
+        if not reqs:
+            return
         enc = [r.input_ids(self.m) for r in reqs]
         for r, ids in zip(reqs, enc):
             r.prompt_len = len(ids)
@@ -573,25 +575,32 @@ class PagedBatchState:
             use_cache=True,
             cache_position=torch.tensor([T_max], device=dev),
         )
-        # scatter the just-appended token's KV back to each row's next slot
+        # scatter the just-appended token's KV back to each row's next slot.
+        # Rows that already finished (not yet evicted by the caller) neither
+        # write nor advance: their reservation ends at prompt + max_tokens,
+        # and a write past it would index beyond the row's block table.
         new_cache = out.past_key_values
-        slots = torch.tensor(
-            [
-                tables[i][self.true_len[i] // bs] * bs + self.true_len[i] % bs
-                for i in range(B)
-            ],
-            device=dev,
-            dtype=torch.long,
-        )
-        k_last = [
-            new_cache.layers[li].keys[:, :, -1, :] for li in range(self.store.n_layers)
-        ]
-        v_last = [
-            new_cache.layers[li].values[:, :, -1, :]
-            for li in range(self.store.n_layers)
-        ]
-        self.store.write_tokens(slots, k_last, v_last)
-        for i in range(B):
+        act = [i for i in range(B) if self.active[i]]
+        if act:
+            slots = torch.tensor(
+                [
+                    tables[i][self.true_len[i] // bs] * bs + self.true_len[i] % bs
+                    for i in act
+                ],
+                device=dev,
+                dtype=torch.long,
+            )
+            rows = None if len(act) == B else torch.tensor(act, device=dev)
+            k_last, v_last = [], []
+            for li in range(self.store.n_layers):
+                k = new_cache.layers[li].keys[:, :, -1, :]
+                v = new_cache.layers[li].values[:, :, -1, :]
+                if rows is not None:
+                    k, v = k.index_select(0, rows), v.index_select(0, rows)
+                k_last.append(k)
+                v_last.append(v)
+            self.store.write_tokens(slots, k_last, v_last)
+        for i in act:
             self.true_len[i] += 1
 
         return self._finish_step(out.logits[:, -1, :])

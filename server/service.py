@@ -140,6 +140,7 @@ class InferenceService:
         self._vocab: VocabIndex | None = None
         self._lock = threading.Lock()
         self._ctr = 0
+        self._inflight = 0  # admitted, not yet finished (see queue_depth)
         self.draining = False
         self._log = log
 
@@ -162,8 +163,12 @@ class InferenceService:
 
     # --- capacity ------------------------------------------------------
     def queue_depth(self) -> int:
-        active = self.engine.state.size if hasattr(self.engine, "state") else 0
-        return self.engine._q.qsize() + active
+        """Requests admitted and not yet finished: queued in the engine, held
+        in its pending list, or running. Counted by the service itself so the
+        admission check and the slot it reserves are one atomic step (the
+        engine's own queue size misses requests it has dequeued but not yet
+        scheduled, and reading it races a concurrent burst)."""
+        return self._inflight
 
     def _next_id(self) -> int:
         with self._lock:
@@ -185,10 +190,8 @@ class InferenceService:
     ):
         """Shared admission: shed if draining or overloaded, else build+submit a
         request. Returns the Request or None (shed)."""
-        if self.draining or self.queue_depth() >= self.max_queue:
-            with self.metrics.lock:
-                self.metrics.shed += 1
-            return None
+        if self.draining:
+            return self._shed()
         rid = self._next_id()
         req = Request(
             rid,
@@ -206,12 +209,24 @@ class InferenceService:
             req.deadline = time.perf_counter() + self.request_timeout
         if schema is not None:
             req.constraint = TokenConstraint(self.masker_for(schema))
-        if stop or stop_token_ids or stream is not None:
-            with self._lock:
-                self._tracks[rid] = _Track(stop, stop_token_ids, stream)
+        with self._lock:  # check and reserve the slot in one step
+            if self._inflight >= self.max_queue:
+                admitted = False
+            else:
+                self._inflight += 1
+                admitted = True
+                if stop or stop_token_ids or stream is not None:
+                    self._tracks[rid] = _Track(stop, stop_token_ids, stream)
+        if not admitted:
+            return self._shed()
         with self.metrics.lock:
             self.metrics.accepted += 1
         return req
+
+    def _shed(self):
+        with self.metrics.lock:
+            self.metrics.shed += 1
+        return None
 
     # --- engine callbacks ---------------------------------------------
     def _on_token(self, req: Request, tok: int):
@@ -223,7 +238,10 @@ class InferenceService:
             tr.cut = len(tr.ids) - 1  # the stop token itself is not output
             self._stop(req, tr)
             return
-        full = self.m.decode_text(tr.ids)
+        # a character split across tokens decodes as a trailing U+FFFD until
+        # its last byte arrives; never stream that placeholder (the client
+        # would keep it while the final text has the real character)
+        full = self.m.decode_text(tr.ids).rstrip("\ufffd")
         if tr.watch is not None:
             delta = tr.watch.feed(full)
             if tr.watch.hit is not None:
@@ -265,6 +283,7 @@ class InferenceService:
                 self.metrics.ttft.append(req.ttft)
         with self._lock:
             tr = self._tracks.pop(req.id, None)
+            self._inflight -= 1
         if tr is not None:
             if tr.cut is not None:
                 del req.output_tokens[tr.cut :]
@@ -273,6 +292,10 @@ class InferenceService:
             elif tr.watch is not None:
                 tail = tr.watch.flush(self.m.decode_text(tr.ids))
                 if tail:
+                    self._push(req, tr, tail)
+            else:
+                tail = self.m.decode_text(tr.ids)[tr.sent :]
+                if tail:  # held-back bytes of an incomplete character
                     self._push(req, tr, tail)
         st = self._streams.get(req.id)
         if st is not None:
