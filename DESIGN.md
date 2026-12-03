@@ -212,8 +212,14 @@ For each server and each concurrency level C in {1, 8, 32}:
    that output and nowhere else.
 
 Things the harness controls that would otherwise bias the result: both
-servers get the whole machine (nothing else runs; the harness runs them one
-at a time, never concurrently); both load the model once per concurrency
+servers get the whole machine. The harness runs them one at a time, never
+concurrently, and before every run it waits until the 1-minute load average
+is under 4 and no other process is above 50% CPU for ten seconds; it records
+the load average and the list of foreign CPU users with every run, and marks
+the whole table CONTENDED if any run still started busy. This was learned
+the hard way: sibling benchmarks pushed the load average to 404 during one
+run, and Apple Photos' `mediaanalysisd` (a GPU user the load average barely
+shows) cut nanoserve from 23 to 4 tok/s at concurrency 1 in another; both load the model once per concurrency
 level; llama.cpp gets `--parallel C` so its slot count matches the offered
 concurrency instead of an arbitrary default; nanoserve gets `--max-batch C`
 for the same reason; token counts are compared across servers and the run is

@@ -9,7 +9,13 @@ which published inference optimizations actually help on realistic workloads.
 
 ![throughput vs load](results/throughput_vs_rate.png)
 
-## Results (fp16, one T4)
+## Prior results on a T4 (fp16, Kaggle, 2026)
+
+Everything in this section and in "What it found" was measured on a Kaggle
+T4 GPU with the 0.5B model and is **not reproduced by the Mac harness above**.
+The vLLM comparisons (34% of vLLM on the best 0.5B engine ladder run; 86% of
+vLLM on the matched workload at 0.5B, 60% at 3B) and the vLLM bug reports are
+from that machine. Treat them as prior measurements on other hardware.
 
 | engine | throughput | vs naive | p99 TTFT |
 |---|---|---|---|
@@ -124,10 +130,11 @@ checked token-exact against naive before any speed number.
 ## Running it
 
 ```bash
-pip install -r requirements.txt
+uv sync                  # .venv with torch, transformers, pytest, ruff
+make compare             # the benchmark table at the top of this README (needs llama.cpp + make gguf)
 make all                 # memory ablation + engine sweep + graphs -> results/
 make audit               # spec + prefix + KV-quant ablations
-make bench DEVICE=cuda    # the sweep on a GPU
+make bench DEVICE=cuda   # the sweep on a GPU
 ```
 
 `make` with no target lists everything. The full GPU pipeline (ladder, trace,
@@ -146,13 +153,28 @@ benchmark loop. Concurrent clients land in one shared queue and the continuous
 batcher serves them together.
 
 ```bash
-python serve.py --engine paged --port 8000 --log    # --device cpu on Apple Silicon
+python serve.py --engine paged --port 8000 --model Qwen/Qwen2.5-1.5B-Instruct --log
+# picks CUDA, else MPS (Apple Silicon, fp16), else CPU
 
+# OpenAI-compatible: point any OpenAI client at http://localhost:8000/v1
+curl -s localhost:8000/v1/models
+curl -s -XPOST localhost:8000/v1/completions -H 'content-type: application/json' \
+  -d '{"prompt":"The capital of France is","max_tokens":16}'
+curl -sN -XPOST localhost:8000/v1/chat/completions -H 'content-type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Tell me a story"}],"max_tokens":64,"stream":true}'
+
+# native
 curl -s localhost:8000/healthz
 curl -s localhost:8000/metrics
 curl -s  -XPOST localhost:8000/generate -d '{"prompt":"The capital of France is","max_tokens":16}'
 curl -sN -XPOST localhost:8000/generate -d '{"prompt":"Tell me a story","max_tokens":64,"stream":true}'
 ```
+
+`/v1/completions` and `/v1/chat/completions` follow the OpenAI shapes: JSON
+or SSE streaming, `finish_reason`, `usage` (in the final chunk when
+`stream_options.include_usage` is set), `data: [DONE]`. Chat requests go
+through the model's chat template. The benchmark harness drives nanoserve and
+llama.cpp through this endpoint with one client.
 
 - **Backpressure / load shedding** — a request is admitted only while the queue is
   under `--max-queue`; past that it's a 503 instead of an unbounded queue. A 20-way
@@ -224,9 +246,10 @@ server/
   prefix_cache.py  prefix KV reuse
   kv_quant.py      low-bit KV cache quantization
   engine.py        naive / static / continuous / paged / spec-in-batch engines
-  service.py       HTTP service: submit-and-wait, backpressure/load shedding, /metrics
-serve.py           run it as a server: POST /generate, GET /metrics, GET /healthz
+  service.py       HTTP service: OpenAI /v1 + native /generate, backpressure, /metrics
+serve.py           run it as a server
 bench/
+  compare.py       THE benchmark: nanoserve vs llama.cpp on this machine -> README table
   workload.py      open-loop Poisson load generator + prompt bank
   trace.py         Azure LLM inference trace replay
   synthetic_trace.py  synthetic long-context (RAG-style) workload
@@ -253,18 +276,22 @@ bench/
   vllm_ref.py      vLLM reference ceiling
 scripts/gpu_run.py   the whole GPU pipeline -> results/summary.txt
 notebooks/           Kaggle/Colab GPU + scale notebooks
+DESIGN.md            architecture as it is, the quarter plan, benchmark methodology
 docs/                writeup.md, research.md, frontier/, gpu_run.md
 tests/               fast tests + a guarded token-exactness oracle
 ```
 
-On Apple Silicon, MPS matmul is broken for this model, so dev happens on CPU
-(`--device cpu`). Real numbers come from a CUDA GPU (`--device cuda`).
+On Apple Silicon the server runs fp16 on MPS (token-exact against CPU fp32
+greedy on torch 2.15; bf16 is not and stays off). The MPS matmul failure that
+once forced CPU is gone. CUDA runs fp16; CPU fp32.
 
 ## CI
 
-GitHub Actions runs `pytest -q` (fast tests, no GPU) and a perf-regression gate
-(`bench.regression --check`) that fails the build if paged fragmentation or
-allocator throughput regresses past a threshold. It uses a deterministic no-model
+GitHub Actions installs with uv, lints the files this quarter touched with
+ruff, runs `pytest -q` (fast tests, no GPU, including the OpenAI API tests
+against a stub service) and a perf-regression gate (`bench.regression
+--check`) that fails the build if paged fragmentation or allocator throughput
+regresses past a threshold. It uses a deterministic no-model
 proxy so CI needs no GPU. Refresh the baseline with `bench.regression --update-baseline`.
 
 ## License
