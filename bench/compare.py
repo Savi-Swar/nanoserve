@@ -160,9 +160,9 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
         "on",
         "--no-webui",
     ]
-    return ServerSpec(
-        "llama.cpp/metal", cmd, args.llama_port, env={"LLAMA_LOG_VERBOSITY": "0"}
-    )
+    # default log verbosity on purpose: the log then records ggml_metal_init,
+    # the GPU name and the slot layout, which is the audit trail for "Metal"
+    return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
 class Server:
@@ -359,6 +359,8 @@ def closed_loop(
 class RunResult:
     run: int
     wall: float
+    load_1m_before: float
+    load_1m_after: float
     requests: int
     errors: int
     completion_tokens: int
@@ -369,7 +371,9 @@ class RunResult:
     samples: list[dict]
 
 
-def summarize(run: int, samples: list[Sample], wall: float) -> RunResult:
+def summarize(
+    run: int, samples: list[Sample], wall: float, load_before: float, load_after: float
+) -> RunResult:
     ok = [s for s in samples if s.error is None]
     toks = sum(s.completion_tokens for s in ok)
     ttft = [s.ttft * 1e3 for s in ok]
@@ -377,6 +381,8 @@ def summarize(run: int, samples: list[Sample], wall: float) -> RunResult:
     return RunResult(
         run=run,
         wall=wall,
+        load_1m_before=load_before,
+        load_1m_after=load_after,
         requests=len(samples),
         errors=len(samples) - len(ok),
         completion_tokens=toks,
@@ -475,6 +481,25 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
                 tok_warn.append(
                     f"concurrency {C}: completion tokens differ across servers by more than 1% ({counts})"
                 )
+    busy = [
+        (c.server, c.concurrency, r.run, r.load_1m_before)
+        for c in cells
+        for r in c.runs
+        if r.load_1m_before > args.max_load
+    ]
+    if busy:
+        worst = max(busy, key=lambda b: b[3])
+        lines.append(
+            f"CONTENTION: {len(busy)} run(s) started with a 1-minute load average above "
+            f"{args.max_load:.0f} (worst {worst[3]:.1f} before {worst[0]} concurrency {worst[1]} "
+            f"run {worst[2]}). Another process was using the machine; these numbers are not "
+            "a clean measurement and must not go in the README."
+        )
+    else:
+        lines.append(
+            f"Machine was quiet: every run started with a 1-minute load average at or below "
+            f"{args.max_load:.0f} (max {max(r.load_1m_before for c in cells for r in c.runs):.1f})."
+        )
     errs = sum(r.errors for c in cells for r in c.runs)
     if errs:
         lines.append(
@@ -586,6 +611,12 @@ def parse_args(argv=None):
     p.add_argument(
         "--label", default=None, help="tag this nanoserve configuration in the table"
     )
+    p.add_argument(
+        "--max-load",
+        type=float,
+        default=4.0,
+        help="1-minute load average above which a run is flagged as contended",
+    )
     return p.parse_args(argv)
 
 
@@ -606,7 +637,14 @@ def main(argv=None) -> int:
             return 2
 
     env = environment(args)
+    env["load_avg_at_start"] = os.getloadavg()
     print("environment:", json.dumps(env, indent=2))
+    if env["load_avg_at_start"][0] > args.max_load:
+        print(
+            f"WARNING: 1-minute load average is {env['load_avg_at_start'][0]:.1f} before any server "
+            f"started; the table will be flagged as contended. Quiet the machine first.",
+            file=sys.stderr,
+        )
     reference = "llama.cpp/metal" if "llamacpp" in args.servers else None
     cells: list[Cell] = []
     logdir = os.path.join(ROOT, "results", "compare_logs")
@@ -637,15 +675,17 @@ def main(argv=None) -> int:
                     )
                 runs = []
                 for r in range(args.runs):
+                    load_before = os.getloadavg()[0]
                     samples, wall = closed_loop(
                         spec.port, args.model, C, n, args.max_tokens, args.timeout
                     )
-                    res = summarize(r, samples, wall)
+                    res = summarize(r, samples, wall, load_before, os.getloadavg()[0])
                     runs.append(res)
                     print(
                         f"    run {r}: {res.tokens_per_s:7.1f} tok/s  TTFT p50 {res.ttft_p50_ms:6.0f} ms  "
                         f"p99 {res.ttft_p99_ms:6.0f} ms  TPOT p50 {res.tpot_p50_ms:5.1f} ms  "
-                        f"tokens {res.completion_tokens}  errors {res.errors}  wall {wall:.1f}s"
+                        f"tokens {res.completion_tokens}  errors {res.errors}  wall {wall:.1f}s  "
+                        f"load {res.load_1m_before:.1f}->{res.load_1m_after:.1f}"
                     )
                     if res.errors:
                         bad = next(s for s in samples if s.error)

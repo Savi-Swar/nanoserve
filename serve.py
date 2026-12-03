@@ -82,6 +82,11 @@ def main():
         request_timeout=a.request_timeout,
         log=a.log,
     )
+    # the stdlib default listen backlog is 5: a burst of 32 concurrent
+    # connects overflowed it and the kernel reset the extras (measured as
+    # 57/64 "connection reset by peer" at concurrency 32). Size it well past
+    # the queue limit, since shedding is the service's job, not the kernel's.
+    ThreadingHTTPServer.request_queue_size = max(128, 4 * a.max_queue)
     httpd = ThreadingHTTPServer((a.host, a.port), make_handler(svc))
     httpd.daemon_threads = True
 
