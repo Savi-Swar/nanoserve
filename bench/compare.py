@@ -172,6 +172,35 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
+def vllm_spec(args, concurrency: int) -> ServerSpec:
+    """vLLM's OpenAI server in its own interpreter (it pins its own torch and
+    transformers, so it lives in a separate venv from nanoserve). fp16: the
+    T4 has no bf16. --max-num-seqs is the concurrency, like nanoserve's
+    --max-batch and llama.cpp's --parallel."""
+    cmd = [
+        args.vllm_python,
+        "-m",
+        "vllm.entrypoints.openai.api_server",
+        "--model",
+        args.model,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(args.vllm_port),
+        "--dtype",
+        "float16",
+        "--max-num-seqs",
+        str(concurrency),
+        "--max-model-len",
+        "2048",
+        "--gpu-memory-utilization",
+        str(args.vllm_gpu_mem),
+        "--seed",
+        "0",
+    ]
+    return ServerSpec("vllm/cuda", cmd, args.vllm_port)
+
+
 # pids of the processes this harness owns (itself and the servers it starts),
 # so that "foreign" means everything else, by pid rather than by name: Ollama's
 # runner is also called llama-server
@@ -705,13 +734,42 @@ def _sysctl(key: str) -> str | None:
         return None
 
 
+def _first_line(cmd: list[str]) -> str | None:
+    try:
+        out = subprocess.run(
+            cmd, check=False, capture_output=True, text=True, timeout=60
+        )
+        lines = (out.stdout or out.stderr).strip().splitlines()
+        return lines[-1].strip() if lines and out.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _meminfo_gb() -> float | None:
+    try:
+        with open("/proc/meminfo") as f:
+            kb = float(f.readline().split()[1])
+        return kb / 2**20
+    except (OSError, IndexError, ValueError):
+        return None
+
+
 def environment(args) -> dict:
     env = {
         "platform": platform.platform(),
         "python": sys.version.split()[0],
-        "chip": _sysctl("machdep.cpu.brand_string"),
-        "cores": _sysctl("hw.ncpu"),
-        "memory_gb": (int(_sysctl("hw.memsize") or 0) / 2**30) or None,
+        "chip": _sysctl("machdep.cpu.brand_string") or platform.processor() or None,
+        "cores": _sysctl("hw.ncpu") or os.cpu_count(),
+        "memory_gb": (int(_sysctl("hw.memsize") or 0) / 2**30) or _meminfo_gb(),
+        "gpu": _first_line(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,driver_version",
+                "--format=csv,noheader",
+            ]
+        )
+        if shutil.which("nvidia-smi")
+        else None,
         "model": args.model,
         "gguf": os.path.basename(args.gguf),
         "max_tokens": args.max_tokens,
@@ -719,6 +777,7 @@ def environment(args) -> dict:
         "torch": None,
         "transformers": None,
         "llama_cpp": None,
+        "vllm": None,
     }
     try:
         env["git"] = subprocess.check_output(
@@ -734,6 +793,10 @@ def environment(args) -> dict:
         env["transformers"] = transformers.__version__
     except ImportError:
         pass
+    if "vllm" in args.servers:
+        env["vllm"] = _first_line(
+            [args.vllm_python, "-c", "import vllm; print(vllm.__version__)"]
+        )
     if shutil.which(args.llama_server):
         try:
             out = subprocess.run(
@@ -762,7 +825,7 @@ def parse_args(argv=None):
         "--servers",
         nargs="+",
         default=["llamacpp", "nanoserve"],
-        choices=["nanoserve", "llamacpp"],
+        choices=["nanoserve", "llamacpp", "vllm"],
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -790,6 +853,18 @@ def parse_args(argv=None):
     p.add_argument("--llama-server", default="llama-server")
     p.add_argument("--nanoserve-port", type=int, default=8711)
     p.add_argument("--llama-port", type=int, default=8712)
+    p.add_argument(
+        "--vllm-python",
+        default=sys.executable,
+        help="interpreter of the venv vLLM is installed in",
+    )
+    p.add_argument("--vllm-port", type=int, default=8713)
+    p.add_argument(
+        "--vllm-gpu-mem",
+        type=float,
+        default=0.85,
+        help="vLLM --gpu-memory-utilization",
+    )
     p.add_argument(
         "--timeout", type=float, default=600.0, help="per-request client timeout (s)"
     )
@@ -870,17 +945,24 @@ def main(argv=None) -> int:
             f"started; the table will be flagged as contended. Quiet the machine first.",
             file=sys.stderr,
         )
-    reference = "llama.cpp/metal" if "llamacpp" in args.servers else None
+    # vLLM when present (the CUDA comparison), else llama.cpp (the Mac one)
+    reference = (
+        "vllm/cuda"
+        if "vllm" in args.servers
+        else "llama.cpp/metal"
+        if "llamacpp" in args.servers
+        else None
+    )
     cells: list[Cell] = []
     logdir = os.path.join(ROOT, "results", "compare_logs")
 
     for which in args.servers:
         for C in args.concurrency:
-            spec = (
-                llamacpp_spec(args, C)
-                if which == "llamacpp"
-                else nanoserve_spec(args, C)
-            )
+            spec = {
+                "llamacpp": llamacpp_spec,
+                "vllm": vllm_spec,
+                "nanoserve": nanoserve_spec,
+            }[which](args, C)
             if which == "nanoserve" and args.label:
                 spec.name = f"nanoserve/{args.label}"
             n = args.requests or default_requests(C)

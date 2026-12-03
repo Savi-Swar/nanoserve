@@ -30,7 +30,16 @@ def main():
     p.add_argument(
         "--engine",
         default="continuous",
-        choices=["continuous", "paged", "spec_cont", "spec_draft"],
+        # paged_fused / paged_fused_graph: Triton kernel (+ CUDA graphs) on
+        # CUDA; elsewhere they fall back to the gather path of `paged`
+        choices=[
+            "continuous",
+            "paged",
+            "paged_fused",
+            "paged_fused_graph",
+            "spec_cont",
+            "spec_draft",
+        ],
     )
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--device", default=None)

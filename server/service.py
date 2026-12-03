@@ -145,7 +145,7 @@ class InferenceService:
         self._log = log
 
         cfg = {"max_batch": max_batch}
-        if engine in ("paged", "spec_cont"):
+        if engine in ("paged", "paged_fused", "paged_fused_graph", "spec_cont"):
             cfg["num_blocks"] = num_blocks
         if engine == "paged":
             cfg["prefix_cache"] = prefix_cache

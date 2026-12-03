@@ -158,6 +158,22 @@ def test_generate_and_stream_match_reference(svc, m, ref):
     assert svc.engine.state.alloc.num_free == 64
 
 
+@pytest.mark.parametrize("engine", ["paged_fused", "paged_fused_graph"])
+def test_service_serves_the_fused_engines(m, ref, engine):
+    """serve.py exposes the fused and graphed engines (the T4 comparison
+    runs them). Off CUDA they take the gather fallback, so the output must
+    still equal naive greedy and every block must come back."""
+    from server.service import InferenceService
+
+    s = InferenceService(m, engine=engine, max_batch=4, num_blocks=64)
+    try:
+        outs = [s.generate(p, max_tokens=N, ignore_eos=True) for p in PROMPTS[:2]]
+        assert [o["text"] for o in outs] == [m.decode_text(r) for r in ref[:2]]
+        assert s.engine.state.alloc.num_free == 64
+    finally:
+        s.stop()
+
+
 def test_stop_string_cuts_and_reports_stop(svc, m, ref):
     full = m.decode_text(ref[2])
     stop = full[8:10]
