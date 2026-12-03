@@ -156,10 +156,14 @@ class CppAllocator:
 
         self._core = nc.BlockAllocator(num_blocks, block_size)
         self.tables = self._Tables(self._core)
+        self.block_size = block_size
 
     @property
     def num_free(self) -> int:
         return self._core.num_free
+
+    def blocks_for(self, n_tokens: int) -> int:
+        return max(1, -(-n_tokens // self.block_size))
 
     def can_admit(self, n_tokens: int) -> bool:
         return self._core.can_admit(n_tokens)

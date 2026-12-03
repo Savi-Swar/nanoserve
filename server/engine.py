@@ -365,12 +365,25 @@ class PagedContinuousEngine(Engine):
             now = time.perf_counter()
             pending = [r for r in pending if not self._skip_before_admit(r, now)]
 
-            # admit whatever currently fits in the block budget
+            # admit whatever currently fits in the block budget, as ONE
+            # batched prefill. Admitting one request per add() call ran a
+            # separate B=1 prefill for each pending request, so at
+            # concurrency 32 every client waited for all 32 prefills before
+            # its first token (measured TTFT p50 2.1 s vs 0.1 s for
+            # llama.cpp, 0.57 s vs 0.27 s at concurrency 8). The budget is
+            # tallied against the whole-span reservation of each admitted
+            # request, so the batch cannot overdraw the pool.
             still, newly = [], []
+            alloc = self.state.alloc
+            budget = alloc.num_free
             for req in pending:
-                room = self.state.size < self.max_batch
-                fits = self.state.can_admit(req)
-                if not fits and self.state.size == 0 and not still:
+                room = self.state.size + len(newly) < self.max_batch
+                need = alloc.blocks_for(
+                    len(req.input_ids(self.model)) + req.sampling.max_tokens
+                )
+                fits = need <= budget
+                empty = self.state.size == 0 and not newly and not still
+                if not fits and empty:
                     # the batch is empty, so the pool is fully free, and the
                     # request still does not fit: its reservation exceeds the
                     # whole pool and it can never run. Reject it now. The old
@@ -382,16 +395,17 @@ class PagedContinuousEngine(Engine):
                     self._emit("rejected", req)
                     self.on_finish(req)
                     continue
-                force = self.state.size == 0 and not still  # guarantee progress
-                if room and (fits or force):
+                if room and fits:
                     req.schedule_time = time.perf_counter()
                     req.status = "running"
                     self._emit("scheduled", req)
-                    self.state.add([req])
                     newly.append(req)
+                    budget -= need
                 else:
                     still.append(req)
             pending = still
+            if newly:
+                self.state.add(newly)
             for r in newly:
                 self._emit("first_token", r)
                 if self.on_token:

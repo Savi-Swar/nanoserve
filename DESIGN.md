@@ -172,8 +172,22 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    p50 and tokens/s on a shared-prefix workload against llama.cpp's own
    prompt cache; then decide the default. Not yet on the fused or graphed
    paths.
-5. **Chunked prefill** if the TTFT tail at concurrency 32 shows the stall
-   described in 1.2 past the noise floor.
+5. **Admission and prefill at concurrency.** The clean cells of 2026-12-03
+   put nanoserve's TTFT p50 at 573 ms vs 272 ms at concurrency 8 and about
+   2.1 s vs 0.1 s at concurrency 32. The paged engine admitted pending
+   requests one per `add()` call, a separate batch-1 prefill each, and
+   streamed nobody's first token until the whole pass was done: a burst of
+   32 arrivals paid 32 serial prefills before any client saw a byte.
+   Fixed 2026-12-03 (`PagedContinuousEngine._run`): one scheduling pass
+   admits everything that fits the block budget as one batched prefill, the
+   budget tallied against each request's whole-span reservation so the
+   batch cannot overdraw the pool; the contiguous engine already did this.
+   Token-exact, and the rejection and cancel guarantees hold
+   (`tests/test_batched_admission.py`, `tests/test_cancel.py`). Effect on
+   TTFT to be measured in the next quiet window. Chunked prefill (prefill
+   chunks interleaved with decode steps, so running sequences do not stall
+   while a burst is admitted) stays on the list if the TPOT tail at
+   concurrency 32 shows the stall past the noise floor.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within
