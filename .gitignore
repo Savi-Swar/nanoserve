@@ -32,3 +32,4 @@ nanoserve_core*.so
 # local env + downloaded weights
 .venv/
 models/
+results/compare_logs/

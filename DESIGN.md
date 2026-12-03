@@ -1,0 +1,244 @@
+# nanoserve design
+
+This is the architecture as it exists today, what the December 2026 to
+February 2027 quarter adds, and how every number in the README is measured.
+Written 2026-12-02. The roadmap it answers to is the "1. nanoserve" section of
+the 2027 portfolio roadmap: 1B to 3B model, 90% of the reference's tokens/s at
+concurrency 8 and 100% at concurrency 1, TTFT p50 within 10%, benchmark table
+in the README by 12-04, parity numbers by 02-28.
+
+## 1. What exists today
+
+nanoserve is a from-scratch LLM inference server in Python and PyTorch. The
+model is a stock Hugging Face causal LM (Qwen2.5 family); everything around
+the forward pass is written here: the scheduler, the KV-cache memory manager,
+the batching layers, the HTTP service, and the benchmark rig. There is one
+hand-written kernel (Triton decode attention), CUDA only.
+
+### 1.1 Request and model primitives
+
+- `server/request.py`: `Request` (prompt, sampling params, lifecycle
+  timestamps: arrival, schedule, first token, finish; status walks
+  `queued -> running -> done | cancelled | timeout | rejected`) and
+  `SamplingParams` (max_tokens, temperature, top_p, ignore_eos). Latency
+  properties (TTFT, queue delay, end-to-end, TPOT) are computed from the
+  timestamps, so every engine reports the same way.
+- `server/model.py`: `ModelRunner` wraps the HF model and exposes the two
+  primitives every engine is built from: `prefill(ids)` and
+  `decode(token, cache, pos)`, plus `decode_many` for speculative
+  verification. Device is auto-picked (CUDA, else MPS, else CPU); dtype is
+  fp16 on CUDA and fp32 elsewhere.
+
+### 1.2 Scheduler
+
+Each engine owns a worker thread that pulls from a thread-safe queue
+(`server/engine.py`). The load generator submits on a real wall clock, so
+arrival timing is decoupled from scheduling. The engines form a ladder, each
+a single scheduling change from the last:
+
+| engine              | scheduling decision                                                                                                         | KV layout                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `naive`             | one request start to finish                                                                                                 | per-request DynamicCache               |
+| `static`            | collect up to N (or wait `max_wait`), run until all finish                                                                  | left-padded contiguous batch           |
+| `continuous`        | every decode step: evict finished rows, admit waiting ones up to `max_batch`                                                | left-padded contiguous batch           |
+| `paged`             | continuous, but admission gated by the block budget; a request that can never fit is rejected rather than wedging the queue | block pool + per-sequence block tables |
+| `paged_fused`       | paged, decode attention reads the pool through the block table (Triton, CUDA)                                               | block pool                             |
+| `paged_fused_graph` | fused step captured in CUDA graphs, one per batch bucket                                                                    | block pool                             |
+| `paged_fused_cpp`   | fused, block bookkeeping in the C++ allocator (`cpp/`)                                                                      | block pool                             |
+| `paged_fused_pp2*`  | two interleaved half-batches for a pipeline-sharded model (2 GPUs)                                                          | block pool per stage                   |
+| `spec`, `spec_cont` | prompt-lookup speculative decoding, single-sequence and inside the batch                                                    | contiguous / paged                     |
+
+Continuous batching is iteration-level scheduling (Orca): the batch is
+re-decided every decode step. New requests are prefilled as one left-padded
+group and merged into the running batch's KV; finished rows are evicted and
+their slots reused immediately. There is no chunked prefill: a long prompt
+admitted mid-run stalls that step for every running sequence (measured and
+documented as the TTFT/TPOT trade-off we chose not to hide).
+
+Request lifecycle features in the scheduler: cancellation (a cancelled row
+is evicted mid-step and its blocks returned before the caller is notified),
+per-request deadlines (evicted on breach), and admission rejection for
+requests larger than the whole pool. A chaos harness (`bench/cancel_chaos.py`)
+asserts zero block leakage across thousands of abort cycles.
+
+### 1.3 KV cache
+
+Two substrates behind one `BatchState` interface (`add / step / evict`):
+
+- Contiguous (`server/batched.py`): one DynamicCache for the batch, left-
+  padded so the newest token is always in the last column. True per-row
+  position ids keep RoPE correct; a mask hides the pad columns. Growth means
+  concatenating a column per step; admission means padding the new rows to
+  the batch's current length. Fragmentation is the gap between shortest and
+  longest sequence (measured 68% on length-skewed workloads).
+- Paged (`server/paged_cache.py`, `server/paged_exec.py`): per layer, key and
+  value pools of shape `[num_blocks, block_size, n_kv_heads, head_dim]`. A
+  sequence holds a block table; token position `p` lives at linear slot
+  `table[p // block_size] * block_size + p % block_size`. The allocator is a
+  free-list stack with O(1) alloc/free. On admission a sequence reserves its
+  whole potential span (prompt + max_tokens) at block granularity, so decode
+  never runs out of memory and there is no preemption/recompute path;
+  admission control is the backpressure. Fragmentation falls to 4%. On the
+  non-fused path each decode step gathers the batch's KV into a contiguous
+  tensor with one `index_select` per layer and scatters the new token back;
+  that gather is the paged engine's ~16% throughput cost against contiguous
+  on CPU and the T4. The fused path (Triton) removes it on CUDA.
+
+Prefix caching exists as a study module (`server/prefix_cache.py`): a list of
+cached prefixes, longest-common-token-prefix lookup, suffix-only prefill
+through `decode_many`, verified token-exact. It is not wired into the
+serving engines yet; that is quarter work (section 2).
+
+KV quantization (`server/kv_quant.py`) is also a study module: 8-bit was
+measured near-lossless, naive 4-bit collapses. Not in the serving path.
+
+### 1.4 HTTP API
+
+`serve.py` plus `server/service.py` run an `http.server.ThreadingHTTPServer`
+in front of one engine. Endpoints:
+
+- `POST /generate {"prompt", "max_tokens", "stream"}`: JSON reply, or
+  server-sent events with one token piece per event when `stream` is true.
+- `GET /metrics`: Prometheus text (accepted, completed, shed, cancelled,
+  timed out, queue depth, throughput, TTFT p99).
+- `GET /healthz`: 200, or 503 while draining.
+
+Behaviours: load shedding with 503 once pending + active reaches
+`--max-queue`; cancellation on client disconnect (the failed write cancels the
+request and the engine frees its blocks); bounded per-stream token buffers so
+a slow reader is shed instead of stalling the shared batch; per-request
+timeouts; graceful drain on SIGTERM; structured per-request lifecycle logs.
+Sampling over HTTP is greedy only (temperature is forced to 0). There is no
+OpenAI-compatible surface yet.
+
+### 1.5 Benchmark rig
+
+`bench/` holds the open-loop Poisson load generator (`workload.py`), the
+Azure trace replay, the metrics (`metrics.py`: throughput, TTFT/e2e/queue
+percentiles, TPOT, goodput under an SLO), the N-run noise-floor tool
+(`repeat.py`: mean, 95% CI, "distinguishable only if the CIs do not
+overlap"), the perf-regression gate CI runs without a model, and a dozen
+ablation studies (speculative decoding, prefix caching, KV quant, roofline,
+scale, fragmentation). `bench/vllm_ref.py` drives the same workload through
+vLLM's `AsyncLLMEngine`; it only runs on Linux/CUDA.
+
+### 1.6 Where the numbers came from
+
+Every absolute number in the README before this quarter came from a Kaggle
+T4 (fp16) or from CPU fp32 on a laptop. The 86%-of-vLLM at 0.5B and 60% at
+3B figures, and the vLLM scheduler bug report, are T4 results and are kept in
+the README labelled as such. Nothing had been measured on this machine
+against a reference that runs on this machine. That is what this quarter
+fixes first.
+
+## 2. What the December to February quarter adds
+
+The roadmap lists continuous batching, paged KV cache, prefix caching and an
+OpenAI-compatible API for this quarter. Two of those already exist (section
+1), so the honest list is:
+
+1. **The benchmark harness, on this machine, against a reference that runs
+   here** (`bench/compare.py`, section 3). One command produces the README
+   table with a noise floor. Done first because hosts read the README before
+   the call.
+2. **OpenAI-compatible HTTP API**: `POST /v1/completions`,
+   `POST /v1/chat/completions` (streaming and not, with `usage`), and
+   `GET /v1/models`, so the same client code benchmarks nanoserve and the
+   reference, and so anything that speaks OpenAI can point at nanoserve. The
+   old `/generate` stays.
+3. **Make the Mac path fast enough to be worth comparing.** Today the Mac
+   runs fp32 on CPU because MPS matmul was broken for this model at the time.
+   The quarter's first engineering item is to re-establish MPS as the device
+   (torch 2.15 on this machine; the probe result is recorded in the README's
+   "where it loses" paragraph), pick the fastest dtype that stays token-exact
+   against CPU fp32 greedy, and remove the per-step Python overhead that the
+   T4 work already identified (CUDA graphs are not available on MPS, so the
+   lever here is fewer, larger ops per step and a fused decode-attention
+   path that does not materialize the gather).
+4. **Prefix caching in the serving path**: block-level prefix reuse in the
+   paged engine (hash of the token block, radix lookup), so chat requests
+   sharing a system prompt skip its prefill. Metric: prefill tokens computed
+   over prefill tokens requested, plus TTFT p50 on a shared-prefix workload.
+5. **Chunked prefill** if the TTFT tail at concurrency 32 shows the stall
+   described in 1.2 past the noise floor.
+
+Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
+reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within
+10% of the reference. The roadmap names vLLM as the reference. vLLM does not
+run on macOS, so on this machine the reference is llama.cpp with Metal, and
+the vLLM comparison is a later step on a rented GPU (section 3.3). The README
+states which reference each row was measured against.
+
+## 3. Benchmark methodology
+
+### 3.1 Fixed choices
+
+| item             | choice                                                                                                                  | why                                                                                                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| model            | Qwen2.5-1.5B-Instruct, fp16 weights                                                                                     | 1B to 3B per the roadmap; fits 16 GB alongside a second server; the same safetensors weights for nanoserve and Qwen's official fp16 GGUF for llama.cpp, so the two servers run the same parameters at the same precision |
+| machine          | Apple M4 (4 performance + 6 efficiency cores, 10-core GPU), 16 GB unified memory, macOS 27.2.1                          | the only hardware in the room; the whole table is one box so "same hardware" is true by construction                                                                                                                     |
+| software         | PyTorch 2.15.0, transformers 5.25.1, llama.cpp build 12774 (Homebrew, Metal), Python 3.13                               | recorded by the harness into the results JSON                                                                                                                                                                            |
+| reference, here  | llama.cpp `llama-server` with Metal, `--parallel N` slots, continuous batching on, flash attention auto, `--ignore-eos` | the fastest mature server that runs on a Mac; it is the realistic competitor for a Mac user                                                                                                                              |
+| reference, later | vLLM on a rented CUDA GPU (`bench/vllm_ref.py`)                                                                         | the roadmap's named reference; cannot run here. Those rows will say "rented GPU" and carry their own noise floor                                                                                                         |
+| protocol         | OpenAI `POST /v1/completions`, `stream: true`, one HTTP client implementation for both servers                          | removes the client as a variable; TTFT is time to the first streamed token as the client sees it                                                                                                                         |
+| decoding         | greedy, `max_tokens = 128`, EOS ignored on both servers                                                                 | deterministic token counts, so tokens/s is a property of the server and not of when the model felt like stopping                                                                                                         |
+| prompts          | a fixed bank of 32 short chat prompts (20 to 60 tokens), assigned round-robin, seeded                                   | short prompts keep the measurement about decode throughput and scheduling rather than prefill; prefill-heavy workloads are a separate, later table                                                                       |
+
+### 3.2 Procedure
+
+For each server and each concurrency level C in {1, 8, 32}:
+
+1. Start the server cold, wait for `/v1/models` to answer, then send 4
+   warm-up requests at concurrency 1 that are not recorded.
+2. Run a closed-loop load: C client coroutines, each sending one request at
+   a time back to back, until the shared budget of N requests is used
+   (N = 8 at C = 1, N = 32 at C = 8, N = 64 at C = 32). Closed loop at fixed
+   concurrency is the right shape for "throughput at concurrency C"; the
+   open-loop Poisson generator in `bench/workload.py` remains the tool for
+   tail-latency-under-overload questions.
+3. Record per request: arrival (send) time, first-token time, finish time,
+   completion tokens as the server reports them in `usage`.
+4. Compute: output tokens/s = total completion tokens / wall time of the
+   batch; TTFT p50 and p99 over requests; TPOT p50.
+5. Repeat the whole cell R times (R = 3 by default, 5 for the committed
+   table) with the same seed. Report the mean and the min to max spread.
+6. Noise floor: the spread of the reference server against itself across
+   the R runs, as a percentage of its mean, is printed under the table. A
+   difference between servers is called a difference only when the two
+   min-max ranges do not overlap; otherwise the row says "within noise".
+7. The harness writes `results/compare.json` (every per-request sample, the
+   software versions, the exact server command lines) and prints the
+   Markdown table that goes into the README. The README table is pasted from
+   that output and nowhere else.
+
+Things the harness controls that would otherwise bias the result: both
+servers get the whole machine (nothing else runs; the harness runs them one
+at a time, never concurrently); both load the model once per concurrency
+level; llama.cpp gets `--parallel C` so its slot count matches the offered
+concurrency instead of an arbitrary default; nanoserve gets `--max-batch C`
+for the same reason; token counts are compared across servers and the run is
+flagged if they differ by more than 1%.
+
+### 3.3 What the table cannot claim
+
+- It is one machine, one model size, one prompt distribution. The
+  roadmap's parity claim is about vLLM on a GPU; this table is the Mac proxy
+  until the rented-GPU run exists, and the README says so in the row header.
+- llama.cpp runs fp16 weights with Metal kernels written in C++. nanoserve
+  runs PyTorch ops on MPS or CPU. The gap in the table is mostly kernel and
+  runtime quality, not scheduling; the "where it loses and why" paragraph
+  under the README table decomposes it as far as the measurements allow.
+- TTFT at concurrency 32 on a closed loop measures queueing inside the
+  server plus prefill; it is not the open-loop tail under overload, which
+  stays in the Poisson tables.
+
+### 3.4 Running it
+
+```bash
+make compare              # both servers, C in {1,8,32}, R=3 -> results/compare.json + table
+make compare R=5          # the committed table
+python -m bench.compare --servers nanoserve --concurrency 8 --runs 1   # one cell
+```
+
+The harness starts and stops the servers itself; it needs `llama-server` on
+PATH and the fp16 GGUF under `models/` (the Makefile target fetches it).
