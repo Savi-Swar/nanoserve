@@ -134,7 +134,13 @@ def nanoserve_spec(args, concurrency: int) -> ServerSpec:
         cmd += ["--device", args.device]
     if args.dtype:
         cmd += ["--dtype", args.dtype]
-    return ServerSpec(f"nanoserve/{args.engine}", cmd, args.nanoserve_port)
+    name = f"nanoserve/{args.engine}"
+    if getattr(args, "quant", None):
+        # weight-only int8/int4: compare against a GGUF of the same precision
+        # (Q8_0 / Q4_0), not the f16 reference, or the row is not like for like
+        cmd += ["--quant", args.quant]
+        name += f"+{args.quant}"
+    return ServerSpec(name, cmd, args.nanoserve_port)
 
 
 def llamacpp_spec(args, concurrency: int) -> ServerSpec:
@@ -775,6 +781,12 @@ def parse_args(argv=None):
     p.add_argument("--engine", default="paged", help="nanoserve engine")
     p.add_argument("--device", default=None, help="nanoserve device (default auto)")
     p.add_argument("--dtype", default=None, help="nanoserve dtype override")
+    p.add_argument(
+        "--quant",
+        default=None,
+        choices=["int8", "int4"],
+        help="nanoserve weight-only quantization (pair with a Q8_0/Q4_0 --gguf)",
+    )
     p.add_argument("--llama-server", default="llama-server")
     p.add_argument("--nanoserve-port", type=int, default=8711)
     p.add_argument("--llama-port", type=int, default=8712)

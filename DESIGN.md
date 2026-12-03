@@ -279,6 +279,30 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    crashed at startup because the engine did not accept the service's
    streaming callbacks; it now streams every committed token and honours
    cancel, deadlines and stop strings.
+8. **Weight-only int8 and int4** (built 2026-12-03,
+   `server/weight_quant.py`; roadmap row "int8 and int4 weight
+   quantization"). Every linear layer in the decoder blocks is replaced by
+   a module that keeps integer weights and calls torch's fused weight-only
+   matmul (`_weight_int8pack_mm`, `_weight_int4pack_mm[_for_cpu]`, both
+   present on CPU and MPS in torch 2.15), so the full-precision weight is
+   never rebuilt. int8 is symmetric per output channel. int4 is asymmetric
+   per group of 128 input channels. Asymmetric scales were chosen by
+   measurement on the 0.5B: perplexity 24.5 against 29.5 for symmetric and
+   20.0 unquantized. A per-group clipping search lowered weight error but
+   raised perplexity to 42.1, so it is off. Embeddings and the tied LM head
+   stay in the model dtype. Not token-exact, so quality is gated rather
+   than equal: `tests/test_weight_quant_model.py` holds int8 within 3%
+   perplexity and 0.95 top-1 agreement and int4 within 40% and 0.70, and
+   checks that paged batching stays token-exact over a quantized model.
+   Daytime CPU smoke on the 0.5B (`results/weight_quant_smoke.json`, load
+   about 2.5, two repetitions, not README material): int8 50.3 tok/s
+   (50.0 to 50.5) against 31.1 (30.7 to 31.5) at batch 1, +0.7%
+   perplexity, 0.99 agreement; int4 36.0 (34.5 to 37.4) and +22%
+   perplexity. The 0.5B is the hard case for int4. The 1.5B and 3B on MPS
+   in fp16 are what the roadmap asks about and run in the next quiet window
+   (`bench/weight_quant_study.py`, and `bench.compare --quant` paired with
+   a Q8_0 or Q4_0 GGUF so the row is like for like). Not built: activation
+   quantization, GPTQ/AWQ-style calibration, a quantized LM head.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

@@ -6,13 +6,14 @@ architecture as it is, the quarter plan, and the benchmark methodology.
 ## Commands
 
 - `make install` or `uv sync`: create `.venv` with torch, transformers, pytest, ruff.
-- `uv run python -m pytest -q`: fast tests (no model). `RUN_SLOW=1` adds the token-exactness oracles (load the 0.5B on CPU): `tests/test_equivalence.py`, `tests/test_stress_equivalence.py`, `tests/test_prefix_equivalence.py`, `tests/test_constrained_decoding.py` (schema-valid JSON through the service), `tests/test_spec_draft.py` (draft-model speculation exact, service path).
+- `uv run python -m pytest -q`: fast tests (no model). `RUN_SLOW=1` adds the token-exactness oracles (load the 0.5B on CPU): `tests/test_equivalence.py`, `tests/test_stress_equivalence.py`, `tests/test_prefix_equivalence.py`, `tests/test_constrained_decoding.py` (schema-valid JSON through the service), `tests/test_spec_draft.py` (draft-model speculation exact, service path), `tests/test_weight_quant_model.py` (int8/int4 quality gates; batching exact over a quantized model).
 - `ruff check . && ruff format --check .`: lint and format (new/touched files must pass).
 - `make serve`: OpenAI-compatible server on :8000 (`/v1/completions`, `/v1/chat/completions`, `/v1/models`, plus native `/generate`, `/metrics`, `/healthz`). `--prefix-cache` turns on block-level prefix sharing in the paged engine.
 - `make compare` (`R=5` default): the README benchmark table, nanoserve vs llama.cpp on this Mac. Needs `brew install llama.cpp` and `make gguf` (3.6 GB download). Writes `results/compare.json` and `results/compare.md`; the README table is pasted from the latter and nowhere else.
 - `python -m bench.compare --servers nanoserve --concurrency 8 --runs 3 --label <name>`: one cell while iterating on the engine.
 - `python -m bench.constrained_suite --cases 1000 --device mps`: the schema-violation suite for constrained decoding (`response_format: json_schema`); exits non-zero on any violation. `--cases 12 --device cpu --model Qwen/Qwen2.5-0.5B --label smoke` is the daytime smoke.
 - `python -m bench.spec_draft_study --device mps --runs 5`: draft-model speculative decoding (0.5B-Instruct drafting for 1.5B-Instruct) vs plain greedy, per prompt group; serve it with `serve.py --engine spec_draft --draft-model Qwen/Qwen2.5-0.5B-Instruct`.
+- `python -m bench.weight_quant_study --device mps`: weight-only int8/int4 (`serve.py --quant int8|int4`) vs unquantized: bytes, perplexity, top-1 agreement, decode tok/s at B=1 and 8. Quantized rows in `bench.compare` (`--quant`) must be paired with a GGUF of the same precision.
 
 ## Rules that matter here
 

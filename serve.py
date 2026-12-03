@@ -75,6 +75,12 @@ def main():
         "prefix and prefill only the suffix (usage reports cached_tokens)",
     )
     p.add_argument(
+        "--quant",
+        default=None,
+        choices=["int8", "int4"],
+        help="weight-only quantization of the decoder blocks (not token-exact)",
+    )
+    p.add_argument(
         "--draft-model",
         default=None,
         help="spec_draft: the draft model (same tokenizer), e.g. "
@@ -89,8 +95,12 @@ def main():
 
     print(f"loading {a.model} ...")
     dtype = getattr(torch, a.dtype) if a.dtype else None
-    model = ModelRunner(a.model, device=a.device, dtype=dtype)
-    print(f"  device={model.device} dtype={model.dtype}; warming up ...")
+    model = ModelRunner(a.model, device=a.device, dtype=dtype, quant=a.quant)
+    print(
+        f"  device={model.device} dtype={model.dtype}"
+        + (f" quant={a.quant}" if a.quant else "")
+        + "; warming up ..."
+    )
     model.warmup()
     draft = None
     if a.draft_model:

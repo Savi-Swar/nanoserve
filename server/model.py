@@ -34,7 +34,14 @@ def pick_dtype(device: str) -> torch.dtype:
 
 
 class ModelRunner:
-    def __init__(self, model_name: str, device: str | None = None, dtype=None):
+    def __init__(
+        self,
+        model_name: str,
+        device: str | None = None,
+        dtype=None,
+        quant: str | None = None,
+        group_size: int = 128,
+    ):
         # device="pipeline" shards the model across every visible GPU with an
         # accelerate device_map (for models bigger than one card). Inputs go
         # to the embedding's device; accelerate's hooks move activations
@@ -59,6 +66,16 @@ class ModelRunner:
             )
         self.eos_id = self.tokenizer.eos_token_id
         self.model_name = model_name
+        # weight-only int8/int4 for the decoder blocks (server/weight_quant.py);
+        # not exact, so the equivalence oracles run unquantized
+        self.quant = quant
+        self.quant_report = None
+        if quant:
+            from .weight_quant import quantize_model
+
+            self.quant_report = quantize_model(
+                self.model, quant, group_size=group_size, dtype=self.dtype
+            )
 
     def layer_device(self, li: int):
         """Device holding decoder layer li (the whole model's device when not

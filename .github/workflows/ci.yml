@@ -27,7 +27,7 @@ jobs:
         run: uv sync --python 3.12
 
       - name: Lint the files this quarter touched
-        run: uv run ruff check bench/compare.py bench/fill_readme.py server/service.py server/model.py server/engine.py server/paged_exec.py server/prefix_blocks.py server/request.py serve.py tests/test_openai_api.py tests/test_fill_readme.py tests/test_compare_quiet.py tests/test_prefix_blocks.py tests/test_prefix_equivalence.py tests/test_batched_admission.py tests/test_stops.py tests/test_stop_sequences.py server/stops.py bench/stepprof.py tests/test_stepprof.py server/constrained.py server/batched.py bench/constrained_suite.py tests/test_constrained.py tests/test_constrained_decoding.py server/spec_draft.py server/spec_batched.py bench/spec_draft_study.py tests/test_spec_draft.py tests/test_spec_draft_logic.py
+        run: uv run ruff check bench/compare.py bench/fill_readme.py server/service.py server/model.py server/engine.py server/paged_exec.py server/prefix_blocks.py server/request.py serve.py tests/test_openai_api.py tests/test_fill_readme.py tests/test_compare_quiet.py tests/test_prefix_blocks.py tests/test_prefix_equivalence.py tests/test_batched_admission.py tests/test_stops.py tests/test_stop_sequences.py server/stops.py bench/stepprof.py tests/test_stepprof.py server/constrained.py server/batched.py bench/constrained_suite.py tests/test_constrained.py tests/test_constrained_decoding.py server/spec_draft.py server/spec_batched.py bench/spec_draft_study.py tests/test_spec_draft.py tests/test_spec_draft_logic.py server/weight_quant.py bench/weight_quant_study.py tests/test_weight_quant.py tests/test_weight_quant_model.py
 
       - name: README benchmark block matches results/compare.json
         # only once a clean table has been committed
