@@ -577,6 +577,46 @@ def render_table(cells: list[Cell], reference: str | None) -> str:
     return "\n".join(rows)
 
 
+def trip_reasons(r: RunResult, args) -> list[str]:
+    """Why a run counts as contended, naming the process: 'load 5.1',
+    'raft_sim 199.6% CPU', 'llama-server 2037 MB resident'."""
+    why = []
+    if r.load_1m_before > args.max_load:
+        why.append(f"load {r.load_1m_before:.1f}")
+    why += [
+        f"{name} {cpu:.1f}% CPU"
+        for name, cpu in r.foreign_cpu
+        if cpu >= args.max_foreign_cpu
+    ]
+    why += [
+        f"{name} {mb:.0f} MB resident"
+        for name, mb in r.foreign_mem
+        if mb >= args.max_foreign_mem_mb
+    ]
+    return why
+
+
+def preflight(args) -> str | None:
+    """Reason the table must not start at all, or None. A machine that is
+    already swapping or hosting another model server cannot give either
+    server the whole GPU, and waiting between runs will not fix it."""
+    swap_mb, avail_mb = memory_state()
+    _, mem_hogs = foreign_processes()
+    big = [(n, mb) for n, mb in mem_hogs if mb >= args.refuse_foreign_mem_gb * 1024]
+    if big:
+        return (
+            f"another process holds {args.refuse_foreign_mem_gb:.0f} GB or more resident: "
+            f"{big}; stop it (a second model server such as Ollama) and rerun"
+        )
+    if args.max_swap_gb > 0 and swap_mb > args.max_swap_gb * 1024:
+        return (
+            f"swap in use is {swap_mb / 1024:.1f} GB (limit {args.max_swap_gb:.0f} GB, "
+            f"available memory {avail_mb / 1024:.1f} GB); the machine is already paging. "
+            "Quit the large processes, wait for swap to drain, or pass --max-swap-gb 0"
+        )
+    return None
+
+
 def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> str:
     lines = []
     ref_cells = [c for c in cells if c.server == reference]
@@ -618,8 +658,15 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
             f"or with another process holding {args.max_foreign_mem_mb / 1024:.0f} GB or more "
             f"(worst load {worst[3]:.1f} before {worst[0]} concurrency {worst[1]} run {worst[2]}). "
             "Another process was using the machine; these numbers are not a clean measurement "
-            "and must not go in the README."
+            "and must not go in the README. Tripped by:"
         )
+        for c in cells:
+            for r in c.runs:
+                why = trip_reasons(r, args)
+                if why:
+                    lines.append(
+                        f"- {c.server} concurrency {c.concurrency} run {r.run}: {'; '.join(why)}"
+                    )
     else:
         lines.append(
             f"Machine was quiet: every run started with a 1-minute load average at or below "
@@ -759,6 +806,18 @@ def parse_args(argv=None):
         "(catches a second model server sharing the GPU)",
     )
     p.add_argument(
+        "--max-swap-gb",
+        type=float,
+        default=2.0,
+        help="refuse to start when swap in use is above this many GB (0 = never refuse)",
+    )
+    p.add_argument(
+        "--refuse-foreign-mem-gb",
+        type=float,
+        default=4.0,
+        help="refuse to start when another process holds this many GB or more resident",
+    )
+    p.add_argument(
         "--wait-quiet",
         type=float,
         default=900.0,
@@ -786,7 +845,13 @@ def main(argv=None) -> int:
     env = environment(args)
     env["load_avg_at_start"] = os.getloadavg()
     env["date"] = datetime.datetime.now().astimezone().isoformat(timespec="minutes")
+    env["swap_used_mb_at_start"], env["mem_available_mb_at_start"] = memory_state()
+    env["foreign_cpu_at_start"], env["foreign_mem_at_start"] = foreign_processes()
     print("environment:", json.dumps(env, indent=2))
+    reason = preflight(args)
+    if reason:
+        print(f"REFUSING to start: {reason}", file=sys.stderr)
+        return 2
     if env["load_avg_at_start"][0] > args.max_load:
         print(
             f"WARNING: 1-minute load average is {env['load_avg_at_start'][0]:.1f} before any server "

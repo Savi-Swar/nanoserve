@@ -54,3 +54,87 @@ def test_memory_state_returns_megabytes():
     if sys.platform == "darwin":
         # a running Mac always has some pages free or inactive
         assert avail > 0.0
+
+
+def _args(**kw):
+    import argparse
+
+    base = dict(
+        max_load=4.0,
+        max_foreign_cpu=50.0,
+        max_foreign_mem_mb=1024.0,
+        max_swap_gb=2.0,
+        refuse_foreign_mem_gb=4.0,
+        max_tokens=128,
+    )
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+def _run(run, load=1.0, cpu=(), mem=()):
+    return compare.RunResult(
+        run=run,
+        wall=10.0,
+        load_1m_before=load,
+        load_1m_after=load,
+        foreign_cpu=list(cpu),
+        foreign_mem=list(mem),
+        swap_used_mb=512.0,
+        mem_available_mb=4096.0,
+        requests=8,
+        errors=0,
+        completion_tokens=1024,
+        tokens_per_s=100.0,
+        ttft_p50_ms=50.0,
+        ttft_p99_ms=60.0,
+        tpot_p50_ms=10.0,
+        samples=[],
+    )
+
+
+def test_footer_names_the_process_that_tripped_each_run():
+    cells = [
+        compare.Cell(
+            "nanoserve/paged",
+            32,
+            64,
+            [
+                _run(0),
+                _run(1, cpu=[("raft_sim-5a85", 199.6), ("WindowServer", 21.0)]),
+                _run(2, load=5.1, mem=[("llama-server", 2037)]),
+            ],
+            ["serve.py"],
+        )
+    ]
+    footer = compare.render_footer(cells, None, 3, _args())
+    assert "CONTENTION: 2 run(s)" in footer
+    assert "- nanoserve/paged concurrency 32 run 1: raft_sim-5a85 199.6% CPU" in footer
+    assert (
+        "- nanoserve/paged concurrency 32 run 2: load 5.1; llama-server 2037 MB resident"
+        in footer
+    )
+    assert "WindowServer" not in footer  # below the CPU threshold, not a trip
+    assert "run 0" not in footer
+
+
+def test_footer_quiet_when_nothing_trips():
+    cells = [compare.Cell("nanoserve/paged", 1, 8, [_run(0), _run(1)], ["serve.py"])]
+    footer = compare.render_footer(cells, None, 2, _args())
+    assert "Machine was quiet" in footer and "CONTENTION" not in footer
+    assert "swap used at most 0.5 GB" in footer
+
+
+def test_preflight_refuses_on_swap_or_large_foreign_process(monkeypatch):
+    monkeypatch.setattr(compare, "memory_state", lambda: (3 * 1024.0, 2048.0))
+    monkeypatch.setattr(compare, "foreign_processes", lambda: ([], []))
+    reason = compare.preflight(_args())
+    assert reason and "swap in use is 3.0 GB" in reason
+    assert compare.preflight(_args(max_swap_gb=0)) is None
+
+    monkeypatch.setattr(compare, "memory_state", lambda: (0.0, 8192.0))
+    monkeypatch.setattr(
+        compare, "foreign_processes", lambda: ([], [("llama-server", 9800)])
+    )
+    reason = compare.preflight(_args())
+    assert reason and "llama-server" in reason and "9800" in reason
+    assert compare.preflight(_args(refuse_foreign_mem_gb=16)) is None

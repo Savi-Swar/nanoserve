@@ -30,6 +30,8 @@ jobs:
         run: uv run ruff check bench/compare.py bench/fill_readme.py server/service.py server/model.py serve.py tests/test_openai_api.py tests/test_fill_readme.py tests/test_compare_quiet.py
 
       - name: README benchmark block matches results/compare.json
+        # only once a clean table has been committed
+        if: hashFiles('results/compare.json') != ''
         run: uv run python -m bench.fill_readme --check
 
       - name: Run fast tests
