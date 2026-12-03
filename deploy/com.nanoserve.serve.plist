@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- User LaunchAgent: the public nanoserve behind Tailscale Funnel, restarted
+     at login and if it dies. Loopback only; --public applies the limits in
+     server/public_limits.py. __HOME__ is replaced with $HOME at install. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.nanoserve.serve</string>
+  <key>WorkingDirectory</key>
+  <string>__HOME__/Projects/nanoserve</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/Projects/nanoserve/.venv/bin/python</string>
+    <string>serve.py</string>
+    <string>--public</string>
+    <string>--host</string><string>127.0.0.1</string>
+    <string>--port</string><string>8790</string>
+    <string>--engine</string><string>paged</string>
+    <string>--model</string><string>Qwen/Qwen2.5-0.5B-Instruct</string>
+    <string>--max-batch</string><string>4</string>
+    <string>--num-blocks</string><string>256</string>
+    <string>--max-queue</string><string>8</string>
+    <string>--request-timeout</string><string>60</string>
+    <string>--log</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>__HOME__/.local/share/nanoserve/serve.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.local/share/nanoserve/serve.log</string>
+</dict>
+</plist>

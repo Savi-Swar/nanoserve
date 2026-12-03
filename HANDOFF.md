@@ -30,23 +30,33 @@ works) and gives a stable `*.ts.net` hostname with HTTPS. Recommendation:
 Tailscale Funnel, zero cost, no domain. Savi must sign in to Tailscale on
 this Mac once; the session will do the rest.
 
-Status 2026-12-03: Tailscale is signed in. The node is `nanoserve` on
-`nanoserve.tail0904da.ts.net`, running a userspace tailscaled under the
-user. Two steps are Savi's:
+Status 2026-12-03: the endpoint is live at
+`https://nanoserve.tail0904da.ts.net`. Savi enabled Funnel. Funnel proxies
+only `127.0.0.1:8790`, where `serve.py --public` serves Qwen2.5-0.5B-Instruct
+on the paged engine with max batch 4 and a queue of 8. The limits are in
+`server/public_limits.py`:
 
-1. Enable Funnel for the tailnet in the admin console (one click). Until
-   then nothing is exposed. After it, the session runs only
-   `tailscale --socket=$HOME/.local/share/tailscale/tailscaled.sock funnel --bg <nanoserve port>`.
-2. Restart tailscaled after a reboot. `deploy/com.nanoserve.tailscaled.plist`
-   is a user LaunchAgent: no sudo, it restarts at login and on exit. Loading
-   it is a persistent login item, so it is left for Savi to install:
+- a body cap of 8 KB (413);
+- a `max_tokens` cap of 128, and no `ignore_eos` (400);
+- 20 requests per minute per client, keyed by the X-Forwarded-For header
+  that Funnel sets;
+- 120 requests per minute overall (429 with Retry-After).
 
-   ```bash
-   sed "s|__HOME__|$HOME|g" deploy/com.nanoserve.tailscaled.plist > ~/Library/LaunchAgents/com.nanoserve.tailscaled.plist
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.nanoserve.tailscaled.plist
-   ```
+All of these were checked through the public URL. The server and tailscaled
+run under nohup, so neither survives a reboot. Both restart only from a user
+LaunchAgent, which is a persistent login item and so is left for Savi to
+install. No sudo is needed:
 
-   Stop the nohup'd tailscaled first (`pkill -x tailscaled`), or the agent
-   and the running daemon will both want the same socket.
+```bash
+mkdir -p ~/.local/share/nanoserve
+for a in tailscaled serve; do
+  sed "s|__HOME__|$HOME|g" deploy/com.nanoserve.$a.plist > ~/Library/LaunchAgents/com.nanoserve.$a.plist
+done
+pkill -x tailscaled; pkill -f "serve.py --public"
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.nanoserve.tailscaled.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.nanoserve.serve.plist
+```
 
+The Funnel config persists in tailscaled's state. To turn it off:
+`tailscale --socket=$HOME/.local/share/tailscale/tailscaled.sock funnel --https=443 off`.
 The README states an uptime number only once a monitor has measured it.
