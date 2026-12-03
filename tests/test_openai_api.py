@@ -74,6 +74,7 @@ class _StubService:
             "text": self.m.decode_text(r.output_tokens),
             "tokens": r.num_output,
             "prompt_tokens": r.prompt_len,
+            "cached_tokens": 7,
             "status": r.status,
             "finish_reason": finish_reason(r),
             "ttft_ms": 1.0,
@@ -155,6 +156,7 @@ def test_completion_json_shape_and_usage(server):
     assert body["usage"] == {
         "prompt_tokens": 3,
         "completion_tokens": 5,
+        "prompt_tokens_details": {"cached_tokens": 7},
         "total_tokens": 8,
     }
     assert svc.last.sampling.ignore_eos is True

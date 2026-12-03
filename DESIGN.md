@@ -155,10 +155,23 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    T4 work already identified (CUDA graphs are not available on MPS, so the
    lever here is fewer, larger ops per step and a fused decode-attention
    path that does not materialize the gather).
-4. **Prefix caching in the serving path**: block-level prefix reuse in the
-   paged engine (hash of the token block, radix lookup), so chat requests
-   sharing a system prompt skip its prefill. Metric: prefill tokens computed
-   over prefill tokens requested, plus TTFT p50 on a shared-prefix workload.
+4. **Prefix caching in the serving path** (built 2026-12-03,
+   `server/prefix_blocks.py`): the paged allocator reference-counts blocks
+   and indexes every full block by a chained hash of the token prefix it
+   holds, verified against the stored tokens, so a request whose leading
+   blocks are already in the pool points its block table at them and
+   prefills only the suffix. Unreferenced cached blocks sit in an LRU set
+   and are reclaimed only when the free list is empty. Blocks are indexed
+   after prefill and again at release, so the next turn of a chat hits on
+   this turn's reply. Token-exact against naive on 0.5B
+   (`tests/test_prefix_equivalence.py`: shared system prompt, mixed
+   hit/miss batches, multi-turn, eviction under pressure). Exposed as
+   `serve.py --prefix-cache` (off by default until measured), per-request
+   `usage.prompt_tokens_details.cached_tokens` and
+   `nanoserve_prefix_*` metrics. Still to measure, in a quiet window: TTFT
+   p50 and tokens/s on a shared-prefix workload against llama.cpp's own
+   prompt cache; then decide the default. Not yet on the fused or graphed
+   paths.
 5. **Chunked prefill** if the TTFT tail at concurrency 32 shows the stall
    described in 1.2 past the noise floor.
 

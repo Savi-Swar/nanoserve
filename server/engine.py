@@ -317,6 +317,7 @@ class PagedContinuousEngine(Engine):
         fused: bool = False,
         alloc_backend: str = "py",
         graphs: bool = False,
+        prefix_cache: bool = False,
     ):
         super().__init__(model, on_finish, on_token, on_event)
         from .paged_exec import PagedBatchState
@@ -341,6 +342,7 @@ class PagedContinuousEngine(Engine):
             alloc_backend=alloc_backend,
             graphs=graphs,
             graph_buckets=[b for b in (1, 2, 4, 8, 16) if b <= max_batch],
+            prefix_cache=prefix_cache,
         )
 
     def _run(self):

@@ -31,6 +31,7 @@ from transformers import DynamicCache
 from .batched import _sample_batch
 from .model import ModelRunner
 from .paged_cache import BlockAllocator
+from .prefix_blocks import SharedBlockAllocator
 from .request import Request
 
 
@@ -189,10 +190,21 @@ class PagedBatchState:
         graphs: bool = False,
         graph_buckets=(1, 2, 4, 8, 16),
         graph_max_ctx: int = 4096,
+        prefix_cache: bool = False,
     ):
         self.m = model
         self.store = PagedKVStore(model, num_blocks, block_size)
-        if alloc_backend == "cpp":
+        # prefix_cache: leading full blocks shared across sequences with the
+        # same token prefix (server/prefix_blocks.py); hits prefill only the
+        # suffix. Gather path and python allocator only for now.
+        self.prefix_cache = prefix_cache
+        if prefix_cache:
+            if fused or graphs or alloc_backend != "py":
+                raise ValueError(
+                    "prefix_cache needs the python allocator and the gather path"
+                )
+            self.alloc = SharedBlockAllocator(num_blocks, block_size)
+        elif alloc_backend == "cpp":
             self.alloc = CppAllocator(num_blocks, block_size)
         else:
             self.alloc = BlockAllocator(num_blocks, block_size)
@@ -242,6 +254,7 @@ class PagedBatchState:
         self.fused = fused
         self.reqs: list[Request] = []
         self.sids: list[int] = []
+        self.ids: list[list[int]] = []  # prompt tokens per row
         self.true_len: list[int] = []
         self.last_tok: list[int] = []
         self.active: list[bool] = []
@@ -275,16 +288,89 @@ class PagedBatchState:
         return any(self.active)
 
     def can_admit(self, req: Request) -> bool:
-        need = len(req.input_ids(self.m)) + req.sampling.max_tokens
+        ids = req.input_ids(self.m)
+        need = len(ids) + req.sampling.max_tokens
+        if self.prefix_cache:
+            return self.alloc.can_admit(need, shared=len(self.alloc.match(ids)))
         return self.alloc.can_admit(need)
 
     # --- admission -----------------------------------------------------
     @torch.no_grad()
     def add(self, reqs: list[Request]):
-        dev = self.m.device
         enc = [r.input_ids(self.m) for r in reqs]
         for r, ids in zip(reqs, enc):
             r.prompt_len = len(ids)
+        if self.prefix_cache:
+            # requests whose leading blocks are in the pool prefill only their
+            # suffix, one at a time; the rest take the batched path
+            misses = []
+            for r, ids in zip(reqs, enc):
+                hit = self.alloc.match(ids)
+                if hit:
+                    self._add_prefix(r, ids, hit)
+                else:
+                    misses.append((r, ids))
+            if misses:
+                self._add_batched([r for r, _ in misses], [i for _, i in misses])
+        else:
+            self._add_batched(reqs, enc)
+        if self.fused:
+            self._rebuild_fused()
+
+    @torch.no_grad()
+    def _add_prefix(self, r: Request, ids: list[int], blocks: list[int]):
+        """Admit one request whose first len(blocks) blocks are cached:
+        gather their KV as the past, run the suffix at positions
+        [Lh, L), write the suffix KV into fresh blocks."""
+        dev = self.m.device
+        L = len(ids)
+        Lh = len(blocks) * self.block_size
+        keys, vals, _ = self.store.gather_batch([blocks], [Lh], Lh)
+        cache = DynamicCache()
+        for li in range(self.store.n_layers):
+            cache.update(keys[li], vals[li], li)
+        pos = torch.arange(Lh, L, device=dev)
+        out = self.m.model(
+            input_ids=torch.tensor([ids[Lh:]], device=dev),
+            attention_mask=torch.ones(1, L, dtype=torch.long, device=dev),
+            position_ids=pos.unsqueeze(0),
+            past_key_values=cache,
+            use_cache=True,
+            cache_position=pos,
+        )
+        first = _sample_batch(out.logits[:, -1, :], [r])
+        self.m.sync()
+        t = time.perf_counter()
+        sid = self._next_sid
+        self._next_sid += 1
+        self.alloc.add_seq(sid, L + r.sampling.max_tokens, shared=blocks)
+        table = self.alloc.tables[sid]
+        full = out.past_key_values
+        k_layers = [
+            full.layers[li].keys[0, :, Lh:, :] for li in range(self.store.n_layers)
+        ]
+        v_layers = [
+            full.layers[li].values[0, :, Lh:, :] for li in range(self.store.n_layers)
+        ]
+        self.store.write_range(table, Lh, k_layers, v_layers, L - Lh)
+        self.alloc.register(sid, ids, L)
+        self.alloc.note(L, Lh)
+        r.cached_tokens = Lh
+        self._admit_row(r, ids, sid, int(first[0]), t)
+
+    def _admit_row(self, r: Request, ids: list[int], sid: int, tok: int, t: float):
+        r.output_tokens.append(tok)
+        r.first_token_time = t
+        self.reqs.append(r)
+        self.sids.append(sid)
+        self.ids.append(ids)
+        self.true_len.append(len(ids))
+        self.last_tok.append(tok)
+        self.active.append(True)
+
+    @torch.no_grad()
+    def _add_batched(self, reqs: list[Request], enc: list[list[int]]):
+        dev = self.m.device
         Lp = max(len(ids) for ids in enc)
 
         pad_id = self.m.tokenizer.pad_token_id or self.m.eos_id or 0
@@ -338,17 +424,10 @@ class PagedBatchState:
                 for li in range(self.store.n_layers)
             ]
             self.store.write_range(table, 0, k_layers, v_layers, L)
-
-            tok = int(first[j])
-            r.output_tokens.append(tok)
-            r.first_token_time = t
-            self.reqs.append(r)
-            self.sids.append(sid)
-            self.true_len.append(L)
-            self.last_tok.append(tok)
-            self.active.append(True)
-        if self.fused:
-            self._rebuild_fused()
+            if self.prefix_cache:
+                self.alloc.register(sid, ids, L)
+                self.alloc.note(L, 0)
+            self._admit_row(r, ids, sid, int(first[j]), t)
 
     # --- one decode iteration ------------------------------------------
     @torch.no_grad()
@@ -538,10 +617,20 @@ class PagedBatchState:
     def evict(self, rows: list[int]):
         drop = set(rows)
         for i in rows:
+            if self.prefix_cache:
+                # index the full blocks holding prompt plus generated tokens
+                # whose KV is written (the last sampled token's is not yet)
+                stored = self.true_len[i]
+                toks = (
+                    self.ids[i]
+                    + self.reqs[i].output_tokens[: stored - len(self.ids[i])]
+                )
+                self.alloc.register(self.sids[i], toks, stored)
             self.alloc.free_seq(self.sids[i])
         keep = [i for i in range(self.size) if i not in drop]
         self.reqs = [self.reqs[i] for i in keep]
         self.sids = [self.sids[i] for i in keep]
+        self.ids = [self.ids[i] for i in keep]
         self.true_len = [self.true_len[i] for i in keep]
         self.last_tok = [self.last_tok[i] for i in keep]
         self.active = [self.active[i] for i in keep]

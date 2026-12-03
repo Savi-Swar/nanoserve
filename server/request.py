@@ -41,6 +41,7 @@ class Request:
     first_token_time: float | None = None  # TTFT anchor
     finish_time: float | None = None
     prompt_len: int = 0
+    cached_tokens: int = 0  # prompt tokens whose KV came from the prefix cache
     output_tokens: list[int] = field(default_factory=list)
 
     # --- request lifecycle (server) ------------------------------------

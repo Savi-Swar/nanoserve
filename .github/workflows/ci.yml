@@ -27,7 +27,7 @@ jobs:
         run: uv sync --python 3.12
 
       - name: Lint the files this quarter touched
-        run: uv run ruff check bench/compare.py bench/fill_readme.py server/service.py server/model.py serve.py tests/test_openai_api.py tests/test_fill_readme.py tests/test_compare_quiet.py
+        run: uv run ruff check bench/compare.py bench/fill_readme.py server/service.py server/model.py server/engine.py server/paged_exec.py server/prefix_blocks.py server/request.py serve.py tests/test_openai_api.py tests/test_fill_readme.py tests/test_compare_quiet.py tests/test_prefix_blocks.py tests/test_prefix_equivalence.py
 
       - name: README benchmark block matches results/compare.json
         # only once a clean table has been committed

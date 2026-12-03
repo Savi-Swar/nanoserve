@@ -84,6 +84,7 @@ class InferenceService:
         request_timeout=None,
         stream_buffer=1024,
         log=False,
+        prefix_cache=False,
     ):
         self.m = model
         self.engine_name = engine
@@ -101,6 +102,8 @@ class InferenceService:
         cfg = {"max_batch": max_batch}
         if engine in ("paged", "spec_cont"):
             cfg["num_blocks"] = num_blocks
+        if engine == "paged":
+            cfg["prefix_cache"] = prefix_cache
         self.engine = ENGINES[engine](
             model,
             on_finish=self._on_finish,
@@ -211,6 +214,7 @@ class InferenceService:
             "text": self.m.decode_text(req.output_tokens),
             "tokens": req.num_output,
             "prompt_tokens": req.prompt_len,
+            "cached_tokens": req.cached_tokens,
             "status": req.status,
             "finish_reason": finish_reason(req),
             "ttft_ms": round(req.ttft * 1000, 1) if req.first_token_time else None,
@@ -270,6 +274,19 @@ class InferenceService:
     def stop(self):
         self.engine.stop()
 
+    def _prefix_rows(self) -> list:
+        alloc = getattr(getattr(self.engine, "state", None), "alloc", None)
+        if not hasattr(alloc, "stats"):
+            return []
+        s = alloc.stats()
+        return [
+            ("nanoserve_prefix_cache_hits_total", s["hits"]),
+            ("nanoserve_prefix_tokens_reused_total", s["tokens_reused"]),
+            ("nanoserve_prompt_tokens_total", s["prompt_tokens"]),
+            ("nanoserve_prefix_cache_evictions_total", s["evictions"]),
+            ("nanoserve_prefix_cached_blocks", s["cached_blocks"]),
+        ]
+
     def prometheus(self) -> str:
         with self.metrics.lock:
             elapsed = time.perf_counter() - self.metrics.start
@@ -298,6 +315,7 @@ class InferenceService:
             ("nanoserve_requests_timed_out_total", tmo),
             ("nanoserve_queue_depth", self.queue_depth()),
             ("nanoserve_draining", int(self.draining)),
+            *self._prefix_rows(),
             ("nanoserve_output_tokens_total", out),
             ("nanoserve_throughput_tokens_per_second", round(tput, 1)),
             ("nanoserve_ttft_p99_ms", round(p99, 1)),
@@ -477,6 +495,9 @@ def make_handler(service: InferenceService):
                         "prompt_tokens": out["prompt_tokens"],
                         "completion_tokens": out["tokens"],
                         "total_tokens": out["prompt_tokens"] + out["tokens"],
+                        "prompt_tokens_details": {
+                            "cached_tokens": out.get("cached_tokens", 0)
+                        },
                     },
                 },
             )
@@ -531,6 +552,7 @@ def make_handler(service: InferenceService):
                         "prompt_tokens": req.prompt_len,
                         "completion_tokens": req.num_output,
                         "total_tokens": req.prompt_len + req.num_output,
+                        "prompt_tokens_details": {"cached_tokens": req.cached_tokens},
                     }
                 self._sse(last)
                 self.wfile.write(b"data: [DONE]\n\n")

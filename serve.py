@@ -66,6 +66,12 @@ def main():
     p.add_argument(
         "--log", action="store_true", help="structured per-request lifecycle logs"
     )
+    p.add_argument(
+        "--prefix-cache",
+        action="store_true",
+        help="paged: share full KV blocks across requests with the same token "
+        "prefix and prefill only the suffix (usage reports cached_tokens)",
+    )
     a = p.parse_args()
 
     print(f"loading {a.model} ...")
@@ -81,6 +87,7 @@ def main():
         num_blocks=a.num_blocks,
         request_timeout=a.request_timeout,
         log=a.log,
+        prefix_cache=a.prefix_cache,
     )
     # the stdlib default listen backlog is 5: a burst of 32 concurrent
     # connects overflowed it and the kernel reset the extras (measured as
@@ -94,6 +101,7 @@ def main():
         f"nanoserve on http://{a.host}:{a.port}  "
         f"(engine={a.engine}, max_batch={a.max_batch}, max_queue={a.max_queue}"
         + (f", timeout={a.request_timeout}s" if a.request_timeout else "")
+        + (", prefix_cache" if a.prefix_cache else "")
         + ")"
     )
     print(
