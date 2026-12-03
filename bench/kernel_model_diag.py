@@ -23,12 +23,11 @@ import argparse
 
 import torch
 
-from server.model import ModelRunner
 from server.kernels.paged_attention_triton import (
-    use_triton_attention,
     restore_attention,
-    KERNEL_CALLS,
+    use_triton_attention,
 )
+from server.model import ModelRunner
 
 PROMPTS = [
     "The capital of France is",

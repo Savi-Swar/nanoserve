@@ -1,7 +1,5 @@
 """Unit tests for the paged KV block allocator."""
 
-import math
-
 import pytest
 
 from server.paged_cache import BlockAllocator, OutOfBlocks

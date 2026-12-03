@@ -12,7 +12,6 @@ Guarded (loads the model): RUN_SLOW=1 python -m pytest tests/test_fused_paged.py
 import os
 
 import pytest
-import torch
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_SLOW") != "1", reason="set RUN_SLOW=1 (loads the model)"
@@ -53,8 +52,8 @@ def naive_greedy(runner, prompt, n):
 
 def fused_batch_tokens(runner, prompts, n):
     from server.kernels.paged_attention_triton import (
-        use_triton_attention,
         restore_attention,
+        use_triton_attention,
     )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
@@ -89,13 +88,15 @@ def test_fused_midstream_admit(runner):
     """Admitting a request while others are mid-decode must not disturb
     anyone's tokens (block tables grow, batch reshapes)."""
     from server.kernels.paged_attention_triton import (
-        use_triton_attention,
         restore_attention,
+        use_triton_attention,
     )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
-    sp = lambda: SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True)
+    def sp():
+        return SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True)
+
     want_a = naive_greedy(runner, PROMPTS[0], N)
     want_b = naive_greedy(runner, PROMPTS[1], N)
 

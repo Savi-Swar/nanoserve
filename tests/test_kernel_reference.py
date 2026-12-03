@@ -17,7 +17,7 @@ from server.kernels.paged_attention_triton import reference_decode_attention
 def direct_attention(q, k, v, mask_add=None, scale=None):
     """Unbatched-softmax ground truth: repeat_kv + explicit softmax(QK^T)V."""
     B, H, D = q.shape
-    Hkv, T = k.shape[1], k.shape[2]
+    Hkv, _T = k.shape[1], k.shape[2]
     group = H // Hkv
     if scale is None:
         scale = D**-0.5

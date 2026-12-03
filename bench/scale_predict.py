@@ -77,7 +77,7 @@ def main():
             f"  {name:>5}  {p / 1e9:>6.3f}B  {kv:>7}B  {p * DT / 1e9:>6.2f}  {bstar:>11.1f}"
         )
 
-    print(f"\n  spec win->loss crossover  B = a * B*  (net loss for batches above):")
+    print("\n  spec win->loss crossover  B = a * B*  (net loss for batches above):")
     print(f"  {'workload':>17}   " + "   ".join(f"{n:>5}" for n in MODELS))
     for wname, a in WORKLOADS.items():
         cells = "   ".join(f"{a * b[n]:>5.1f}" for n in MODELS)

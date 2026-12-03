@@ -83,7 +83,10 @@ def main():
     t3 = graph_cell("3B", 1, 128)
     if t15 and t3:
         bw_kv = preds["calibration"]["bw_kv_gbs"] * 1e9
-        kvt = lambda tag: 1 * 128 * kv_tok(tag) / bw_kv
+
+        def kvt(tag):
+            return 1 * 128 * kv_tok(tag) / bw_kv
+
         # two equations: t = W/BW_w + t_o + kv_term
         a05 = T_B1_C128 - kvt("0.5B")
         a15 = t15 * 1e-3 - kvt("1.5B")

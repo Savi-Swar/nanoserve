@@ -26,14 +26,13 @@ import argparse
 import json
 import os
 
-from server.model import ModelRunner
-from server.prefix_cache import PrefixCache
-from server.speculative import SpeculativeEngine
-from server.paged_cache import kv_bytes_per_token
-from server.request import Request, SamplingParams
-
 from bench.kv_quant_study import perplexity
-from bench.roofline import estimate_params, config_from_runner, crossover_batch
+from bench.roofline import config_from_runner, crossover_batch, estimate_params
+from server.model import ModelRunner
+from server.paged_cache import kv_bytes_per_token
+from server.prefix_cache import PrefixCache
+from server.request import Request, SamplingParams
+from server.speculative import SpeculativeEngine
 
 # --- fixed, comparable workloads (small on purpose) -------------------------
 

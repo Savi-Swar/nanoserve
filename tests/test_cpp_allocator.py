@@ -14,7 +14,8 @@ import pytest
 
 nc = pytest.importorskip("nanoserve_core")
 
-from server.paged_cache import BlockAllocator as PyAlloc, OutOfBlocks
+from server.paged_cache import BlockAllocator as PyAlloc
+from server.paged_cache import OutOfBlocks
 
 
 @pytest.mark.parametrize("lockfree", [False, True])

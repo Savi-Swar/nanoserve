@@ -39,12 +39,11 @@ import time
 
 import torch
 
+from bench import roofline
 from server.batched import BatchState
 from server.model import ModelRunner
 from server.paged_cache import kv_bytes_per_token
 from server.request import Request, SamplingParams
-
-from bench import roofline
 
 
 def make_prompt_ids(m: ModelRunner, seq_len: int) -> list[int]:
@@ -183,7 +182,7 @@ def main():
     batches = sorted(set(a.batches))
 
     print(f"### decode-crossover study   model={a.model}  device={a.device}")
-    print(f"loading model...")
+    print("loading model...")
     m = ModelRunner(a.model, device=a.device)
     m.warmup()
     if a.attn == "triton":
@@ -249,7 +248,7 @@ def main():
         )
 
     # ---- REPORT -------------------------------------------------------------
-    print(f"\n== crossover: predicted vs measured ==")
+    print("\n== crossover: predicted vs measured ==")
     print(f"  {'B':>5} {'decode tok/s':>13} {'per-step ms':>12} {'roofline tok/s':>15}")
     for row in sweep:
         print(

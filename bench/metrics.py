@@ -87,7 +87,9 @@ def build_report(
     decode = sorted(r.decode_tps for r in done if r.decode_tps > 0)
     med_decode = decode[len(decode) // 2] if decode else 0.0
 
-    trio = lambda xs: {"p50": pct(xs, 50), "p90": pct(xs, 90), "p99": pct(xs, 99)}
+    def trio(xs):
+        return {"p50": pct(xs, 50), "p90": pct(xs, 90), "p99": pct(xs, 99)}
+
     return Report(
         engine=engine_name,
         device=device,

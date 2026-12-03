@@ -252,7 +252,7 @@ def print_ceilings(params, kv_per_tok, mem_bw_gbps, peak_tflops, S, dtype_bytes=
     mem_bw = mem_bw_gbps * GB
     peak_flops = peak_tflops * 1e12
     ridge = peak_flops / mem_bw
-    print(f"\n== Roofs ==")
+    print("\n== Roofs ==")
     print(
         f"  weights W          : {W / GB:.3f} GB  ({_fmt_int(params)} params x {dtype_bytes}B)"
     )
@@ -450,7 +450,7 @@ def main():
         tps = decode_throughput_tok_s(
             params, kv_per_tok, a.batch, S, mem_bw, a.dtype_bytes
         )
-        print(f"\n== Single-point prediction ==")
+        print("\n== Single-point prediction ==")
         print(
             f"  B={a.batch}, S={S}, {mem_bw_gbps:.0f} GB/s "
             f"-> {tps:,.0f} tok/s decode ceiling"

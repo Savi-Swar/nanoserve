@@ -18,7 +18,6 @@ import json
 import os
 import threading
 import time
-from types import SimpleNamespace
 
 from server.engine import ENGINES
 from server.model import ModelRunner

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import time
 
-from .engine import ENGINES, Engine, _SENTINEL
+from .engine import _SENTINEL, ENGINES, Engine
 from .request import Request
 
 

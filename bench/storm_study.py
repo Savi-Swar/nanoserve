@@ -107,14 +107,14 @@ def run_storm(model, engine_name, scenario, seed, a):
                 time.sleep(total_s * 0.5)
                 mark_cancel()
                 for rid in order:
-                    eng.cancel(rid)
+                    eng_box["eng"].cancel(rid)
                 mark_cancel()
             else:
                 gap = (total_s * 0.7) / max(1, len(order))
                 time.sleep(total_s * 0.15)
                 for rid in order:
                     mark_cancel()
-                    eng.cancel(rid)
+                    eng_box["eng"].cancel(rid)
                     time.sleep(gap)
 
         storm_thread = threading.Thread(target=storm, daemon=True)

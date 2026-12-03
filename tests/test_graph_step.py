@@ -5,8 +5,6 @@ degrades to the fused step, covered by the CPU suites). The test drives real
 generation far enough that sequences cross block boundaries and rows leave
 and re-enter buckets, which is where stale static buffers would show."""
 
-import os
-
 import pytest
 import torch
 
@@ -81,7 +79,9 @@ def test_graphed_midstream_admit(runner):
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
-    sp = lambda: SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True)
+    def sp():
+        return SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True)
+
     want = batch_tokens(runner, graphs=False, prompts=PROMPTS[:2], n=N)
 
     prev = use_triton_attention(runner.model)

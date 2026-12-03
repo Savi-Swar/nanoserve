@@ -261,12 +261,12 @@ def main():
 
     bstar = a.bstar if a.bstar is not None else default_bstar(a.seq_len, a.dtype_bytes)
 
-    print(f"### nanoserve speculative-decoding cost model ###")
+    print("### nanoserve speculative-decoding cost model ###")
     print(
         f"  draft g={a.draft}   roofline crossover B*={bstar:.1f}  "
         f"(Qwen2.5-0.5B, S={a.seq_len}, fp16)"
     )
-    print(f"  model: speedup(B) = (1 + a*g) / (1 + g*min(1, B/B*))")
+    print("  model: speedup(B) = (1 + a*g) / (1 + g*min(1, B/B*))")
 
     results = []
     for acc in a.accept:
@@ -277,7 +277,7 @@ def main():
     # Headline: the generic-prose prediction is the number that pairs with a
     # measured batched-spec engine (the regime nearest a=0 / lowest acceptance).
     generic = min(results, key=lambda r: r["acceptance"])
-    print(f"\n### HEADLINE ###")
+    print("\n### HEADLINE ###")
     if generic["verdict"] == "always loss":
         print(
             f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "

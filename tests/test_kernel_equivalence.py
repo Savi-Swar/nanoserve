@@ -172,10 +172,9 @@ def runner():
 def greedy_forced(runner, prompt, n, force_tokens):
     """Teacher-forced pass: feed force_tokens, record each step's argmax and
     the top1-top2 margin of the OTHER implementation's logits at that step."""
-    from server.model import sample
     from server.request import SamplingParams
 
-    sp = SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
+    SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
     ids = runner.encode(prompt)
     logits, kv, cur = runner.prefill(ids)
     out = [int(logits.argmax(-1))]
@@ -196,7 +195,6 @@ def test_model_greedy_agreement(runner):
     for p in PROMPTS:
         toks = greedy(runner, p, N_TOKENS)
         # margins of the sdpa run at every step, teacher-forced on itself
-        from server.request import SamplingParams
 
         ids = runner.encode(p)
         logits, kv, cur = runner.prefill(ids)
