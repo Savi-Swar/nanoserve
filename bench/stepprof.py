@@ -1,0 +1,290 @@
+"""Where does a decode step go? Per-batch-size breakdown of one engine step.
+
+For each (engine, B): the wall time of state.step() with a device sync
+around it (what the server actually pays per token row), a phase split
+(gather the paged KV, the model forward, scatter the new KV back, everything
+else: sampling, bookkeeping, Python), and the CPU-side view from
+torch.profiler (total CPU time per step and the number of operator launches
+per step). On MPS, where there are no CUDA graphs, CPU time close to the
+wall time means the step is launch-bound and the lever is fewer, larger ops;
+CPU time well under the wall means the GPU is the bottleneck and the lever
+is the kernels themselves.
+
+The phase split is measured in a separate pass with a sync after every
+phase, so it perturbs the step; its total is reported next to the clean
+step time and the two should be read together.
+
+    uv run python -m bench.stepprof --device mps --batches 1 8 32
+    uv run python -m bench.stepprof --model Qwen/Qwen2.5-0.5B --device cpu --batches 1 2 --steps 3
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import statistics
+import subprocess
+import time
+
+import torch
+
+from server.request import Request, SamplingParams
+
+PHASES = ("gather", "forward", "scatter")
+
+
+class Timed:
+    """Wrap a callable; accumulate its wall time (device-synced) in bucket[key]."""
+
+    def __init__(self, fn, sync, bucket: dict, key: str):
+        self.fn, self.sync, self.bucket, self.key = fn, sync, bucket, key
+        self.calls = 0
+
+    def __call__(self, *a, **k):
+        self.sync()
+        t = time.perf_counter()
+        out = self.fn(*a, **k)
+        self.sync()
+        self.bucket[self.key] = self.bucket.get(self.key, 0.0) + time.perf_counter() - t
+        self.calls += 1
+        return out
+
+
+class RunnerProxy:
+    """Stands in for a ModelRunner inside a batch state so the model call can
+    be timed; every other attribute is the real runner's."""
+
+    def __init__(self, runner, model):
+        self._runner = runner
+        self.model = model
+
+    def __getattr__(self, name):
+        return getattr(self._runner, name)
+
+
+def instrument(state, runner, bucket: dict):
+    """Time the forward and, for paged states, the gather and scatter."""
+    state.m = RunnerProxy(runner, Timed(runner.model, runner.sync, bucket, "forward"))
+    store = getattr(state, "store", None)
+    if store is not None:
+        store.gather_batch = Timed(store.gather_batch, runner.sync, bucket, "gather")
+        store.write_tokens = Timed(store.write_tokens, runner.sync, bucket, "scatter")
+
+
+def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int):
+    from server.batched import BatchState
+    from server.paged_exec import PagedBatchState
+
+    reqs = [
+        Request(
+            i,
+            "",
+            SamplingParams(max_tokens=max_tokens, temperature=0.0, ignore_eos=True),
+            prompt_ids=list(prompt_ids),
+        )
+        for i in range(B)
+    ]
+    if kind == "paged":
+        per_seq = (len(prompt_ids) + max_tokens + 15) // 16 + 1
+        state = PagedBatchState(runner, num_blocks=per_seq * B + 32, block_size=16)
+    elif kind == "continuous":
+        state = BatchState(runner)
+    else:
+        raise ValueError(f"unknown engine {kind}")
+    state.add(reqs)
+    return state
+
+
+@torch.no_grad()
+def profile_batch(
+    runner, kind: str, B: int, prompt_ids: list[int], steps: int, warm: int, rows: int
+) -> dict:
+    prof_steps = min(steps, 5)
+    max_tokens = warm + 2 * steps + prof_steps + 8  # rows must stay active throughout
+    state = make_state(runner, kind, B, prompt_ids, max_tokens)
+    for _ in range(warm):
+        state.step()
+    runner.sync()
+
+    walls = []
+    for _ in range(steps):
+        runner.sync()
+        t = time.perf_counter()
+        state.step()
+        runner.sync()
+        walls.append(time.perf_counter() - t)
+
+    bucket: dict[str, float] = {}
+    instrument(state, runner, bucket)
+    runner.sync()
+    t0 = time.perf_counter()
+    for _ in range(steps):
+        state.step()
+    runner.sync()
+    instrumented = time.perf_counter() - t0
+    phases = {k: bucket.get(k, 0.0) / steps * 1e3 for k in PHASES}
+    other = (instrumented - sum(bucket.values())) / steps * 1e3
+
+    with torch.profiler.profile(
+        activities=[torch.profiler.ProfilerActivity.CPU]
+    ) as prof:
+        for _ in range(prof_steps):
+            state.step()
+        runner.sync()
+    ka = prof.key_averages()
+    cpu_ms = sum(e.self_cpu_time_total for e in ka) / 1e3 / prof_steps
+    launches = sum(e.count for e in ka if e.key.startswith("aten::")) / prof_steps
+    top = sorted(ka, key=lambda e: -e.cpu_time_total)[:rows]
+    top_ops = [
+        {
+            "op": e.key,
+            "cpu_ms_per_step": round(e.cpu_time_total / 1e3 / prof_steps, 3),
+            "self_cpu_ms_per_step": round(e.self_cpu_time_total / 1e3 / prof_steps, 3),
+            "calls_per_step": round(e.count / prof_steps, 1),
+        }
+        for e in top
+    ]
+    mean = statistics.fmean(walls)
+    return {
+        "engine": kind,
+        "B": B,
+        "ctx_tokens": len(prompt_ids),
+        "steps": steps,
+        "step_ms_mean": mean * 1e3,
+        "step_ms_min": min(walls) * 1e3,
+        "step_ms_max": max(walls) * 1e3,
+        "tok_s": B / mean,
+        "instrumented_step_ms": instrumented / steps * 1e3,
+        "phases_ms": phases,
+        "other_ms": other,
+        "cpu_ms_per_step": cpu_ms,
+        "aten_calls_per_step": launches,
+        "top_ops": top_ops,
+    }
+
+
+def render_table(results: list[dict]) -> str:
+    head = (
+        "| engine | B | step ms mean (min–max) | tok/s | gather ms | forward ms | "
+        "scatter ms | other ms | CPU ms/step | aten calls/step (nested) |\n"
+        "|---|---|---|---|---|---|---|---|---|---|"
+    )
+    lines = [head]
+    for r in results:
+        p = r["phases_ms"]
+        lines.append(
+            f"| {r['engine']} | {r['B']} | {r['step_ms_mean']:.1f} "
+            f"({r['step_ms_min']:.1f}–{r['step_ms_max']:.1f}) | {r['tok_s']:.1f} | "
+            f"{p['gather']:.1f} | {p['forward']:.1f} | {p['scatter']:.1f} | "
+            f"{r['other_ms']:.1f} | {r['cpu_ms_per_step']:.1f} | "
+            f"{r['aten_launches_per_step']:.0f} |"
+        )
+    return "\n".join(lines)
+
+
+def render_top(r: dict, n: int = 8) -> str:
+    lines = [f"top ops, {r['engine']} B={r['B']} (per step):"]
+    for o in r["top_ops"][:n]:
+        lines.append(
+            f"  {o['op']:<40} total {o['cpu_ms_per_step']:7.2f} ms  "
+            f"self {o['self_cpu_ms_per_step']:7.2f} ms  x{o['calls_per_step']:.0f}"
+        )
+    return "\n".join(lines)
+
+
+def environment(args, runner) -> dict:
+    try:
+        git = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            text=True,
+            cwd=os.path.dirname(__file__),
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        git = None
+    env = {
+        "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
+        "model": args.model,
+        "device": str(runner.device),
+        "dtype": str(runner.dtype),
+        "torch": torch.__version__,
+        "git": git,
+        "load_avg": os.getloadavg(),
+    }
+    try:
+        from bench.compare import foreign_processes, memory_state
+
+        env["foreign_cpu"], env["foreign_mem"] = foreign_processes()
+        env["swap_used_mb"], env["mem_available_mb"] = memory_state()
+    except Exception:  # noqa: BLE001 - the environment record is best effort
+        pass
+    return env
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    p.add_argument("--device", default=None)
+    p.add_argument("--dtype", default=None, choices=["float16", "bfloat16", "float32"])
+    p.add_argument("--engines", nargs="+", default=["paged"])
+    p.add_argument("--batches", nargs="+", type=int, default=[1, 8, 32])
+    p.add_argument("--steps", type=int, default=20)
+    p.add_argument("--warm", type=int, default=3)
+    p.add_argument("--ctx", type=int, default=64, help="prompt tokens per row")
+    p.add_argument("--rows", type=int, default=12, help="top ops kept per cell")
+    p.add_argument("--label", default=None)
+    p.add_argument(
+        "--out", default=None, help="JSON path (default results/stepprof[_label].json)"
+    )
+    return p.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    from server.model import ModelRunner
+
+    dtype = getattr(torch, args.dtype) if args.dtype else None
+    runner = ModelRunner(args.model, device=args.device, dtype=dtype)
+    runner.warmup()
+    base = runner.encode(
+        "The quick brown fox jumps over the lazy dog and keeps on running through "
+        "the field. " * 20
+    )
+    prompt_ids = base[: args.ctx]
+    env = environment(args, runner)
+    print("environment:", json.dumps(env, indent=2), flush=True)
+
+    results = []
+    for kind in args.engines:
+        for B in args.batches:
+            r = profile_batch(
+                runner, kind, B, prompt_ids, args.steps, args.warm, args.rows
+            )
+            results.append(r)
+            print(
+                f"{kind} B={B}: {r['step_ms_mean']:.1f} ms/step -> {r['tok_s']:.1f} tok/s; "
+                f"gather {r['phases_ms']['gather']:.1f} forward {r['phases_ms']['forward']:.1f} "
+                f"scatter {r['phases_ms']['scatter']:.1f} other {r['other_ms']:.1f} ms; "
+                f"CPU {r['cpu_ms_per_step']:.1f} ms, {r['aten_launches_per_step']:.0f} aten ops",
+                flush=True,
+            )
+    print("\n" + render_table(results))
+    print("\n" + render_top(max(results, key=lambda r: r["B"])))
+
+    out = args.out or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "results",
+        f"stepprof{'_' + args.label if args.label else ''}.json",
+    )
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        json.dump(
+            {"environment": env, "args": vars(args), "results": results}, f, indent=2
+        )
+    print(f"\nwrote {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
