@@ -8,14 +8,16 @@
     curl -N -XPOST localhost:8000/generate -d '{"prompt":"Tell me a story","max_tokens":64,"stream":true}'
 
 SIGTERM / Ctrl-C drains in-flight requests before exiting (graceful shutdown).
-On Apple Silicon add --device cpu (MPS matmul is broken for this model); on a GPU
-box it picks CUDA automatically.
+Picks CUDA, else MPS (Apple Silicon, fp16), else CPU (fp32). Also speaks the
+OpenAI API: POST /v1/completions, POST /v1/chat/completions, GET /v1/models.
 """
 
 import argparse
 import signal
 import threading
 from http.server import ThreadingHTTPServer
+
+import torch
 
 from server.model import ModelRunner
 from server.service import InferenceService, make_handler
@@ -31,6 +33,18 @@ def main():
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--device", default=None)
     p.add_argument("--max-batch", type=int, default=16)
+    p.add_argument(
+        "--num-blocks",
+        type=int,
+        default=8192,
+        help="paged: KV block pool size (block_size 16); size it to max_batch",
+    )
+    p.add_argument(
+        "--dtype",
+        default=None,
+        choices=["float16", "bfloat16", "float32"],
+        help="override the weight/KV dtype (default: fp16 on cuda/mps, fp32 on cpu)",
+    )
     p.add_argument(
         "--max-queue",
         type=int,
@@ -55,12 +69,16 @@ def main():
     a = p.parse_args()
 
     print(f"loading {a.model} ...")
-    model = ModelRunner(a.model, device=a.device)
+    dtype = getattr(torch, a.dtype) if a.dtype else None
+    model = ModelRunner(a.model, device=a.device, dtype=dtype)
+    print(f"  device={model.device} dtype={model.dtype}; warming up ...")
+    model.warmup()
     svc = InferenceService(
         model,
         engine=a.engine,
         max_batch=a.max_batch,
         max_queue=a.max_queue,
+        num_blocks=a.num_blocks,
         request_timeout=a.request_timeout,
         log=a.log,
     )

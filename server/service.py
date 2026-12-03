@@ -51,14 +51,25 @@ class _Metrics:
 class _Stream:
     """A live SSE connection's buffer: bounded token queue + a done signal."""
 
-    __slots__ = ("q", "done", "status", "ids", "sent")
+    __slots__ = ("done", "ids", "q", "req", "sent", "sent_role", "status")
 
     def __init__(self, maxbuf: int):
-        self.q: "queue.Queue[str]" = queue.Queue(maxsize=maxbuf)
+        self.q: queue.Queue[str] = queue.Queue(maxsize=maxbuf)
         self.done = threading.Event()
         self.status = "running"
         self.ids: list[int] = []
         self.sent = ""
+        self.req: Request | None = None
+        self.sent_role = False  # chat stream: first delta carries the role
+
+
+def finish_reason(req: Request) -> str | None:
+    """OpenAI finish_reason for a finished request: 'length' when it hit
+    max_tokens, 'stop' when it stopped on EOS, None when it never finished
+    normally (cancelled / timeout / rejected)."""
+    if req.status != "done":
+        return None
+    return "length" if req.num_output >= req.sampling.max_tokens else "stop"
 
 
 class InferenceService:
@@ -110,7 +121,7 @@ class InferenceService:
             self._ctr += 1
         return rid
 
-    def _admit(self, prompt, max_tokens):
+    def _admit(self, prompt, max_tokens, temperature=0.0, ignore_eos=False):
         """Shared admission: shed if draining or overloaded, else build+submit a
         request. Returns the Request or None (shed)."""
         if self.draining or self.queue_depth() >= self.max_queue:
@@ -122,7 +133,9 @@ class InferenceService:
             rid,
             str(prompt),
             SamplingParams(
-                max_tokens=int(max_tokens), temperature=0.0, ignore_eos=False
+                max_tokens=int(max_tokens),
+                temperature=float(temperature),
+                ignore_eos=bool(ignore_eos),
             ),
         )
         if self.request_timeout is not None:
@@ -177,8 +190,14 @@ class InferenceService:
         print(f"[t=+{t:7.3f}s] rid={req.id} {name}{extra}", flush=True)
 
     # --- non-streaming -------------------------------------------------
-    def generate(self, prompt: str, max_tokens: int = 64):
-        req = self._admit(prompt, max_tokens)
+    def generate(
+        self,
+        prompt: str,
+        max_tokens: int = 64,
+        temperature: float = 0.0,
+        ignore_eos: bool = False,
+    ):
+        req = self._admit(prompt, max_tokens, temperature, ignore_eos)
         if req is None:
             return None
         ev = threading.Event()
@@ -191,20 +210,35 @@ class InferenceService:
         return {
             "text": self.m.decode_text(req.output_tokens),
             "tokens": req.num_output,
+            "prompt_tokens": req.prompt_len,
             "status": req.status,
+            "finish_reason": finish_reason(req),
             "ttft_ms": round(req.ttft * 1000, 1) if req.first_token_time else None,
         }
 
     # --- streaming -----------------------------------------------------
-    def begin_stream(self, prompt: str, max_tokens: int = 64):
-        req = self._admit(prompt, max_tokens)
+    def begin_stream(
+        self,
+        prompt: str,
+        max_tokens: int = 64,
+        temperature: float = 0.0,
+        ignore_eos: bool = False,
+    ):
+        req = self._admit(prompt, max_tokens, temperature, ignore_eos)
         if req is None:
             return None, None
         st = _Stream(self.stream_buffer)
+        st.req = req
         with self._lock:
             self._streams[req.id] = st
         self.engine.submit(req)
         return req.id, st
+
+    def chat_prompt(self, messages: list[dict]) -> str:
+        """Render OpenAI-style messages through the model's chat template."""
+        return self.m.tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True
+        )
 
     def stream_tokens(self, rid: int, st: _Stream):
         """Yield decoded token pieces until the request finishes. The caller
@@ -286,6 +320,13 @@ def make_handler(service: InferenceService):
             self.end_headers()
             self.wfile.write(b)
 
+        def _json(self, code, obj):
+            self._send(code, json.dumps(obj))
+
+        def _error(self, code, msg, kind="invalid_request_error"):
+            self._json(code, {"error": {"message": msg, "type": kind}})
+
+        # --- GET ---------------------------------------------------------
         def do_GET(self):
             if self.path == "/healthz":
                 if service.draining:
@@ -294,23 +335,47 @@ def make_handler(service: InferenceService):
                     self._send(200, "ok\n", "text/plain")
             elif self.path == "/metrics":
                 self._send(200, service.prometheus(), "text/plain; version=0.0.4")
+            elif self.path == "/v1/models":
+                self._json(
+                    200,
+                    {
+                        "object": "list",
+                        "data": [
+                            {
+                                "id": service.m.model_name,
+                                "object": "model",
+                                "created": int(service.metrics.start),
+                                "owned_by": "nanoserve",
+                            }
+                        ],
+                    },
+                )
             else:
                 self._send(404, "not found\n", "text/plain")
 
+        # --- POST --------------------------------------------------------
         def do_POST(self):
-            if self.path != "/generate":
-                self._send(404, '{"error":"not found"}')
-                return
             n = int(self.headers.get("Content-Length", 0))
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
-            except Exception:
-                self._send(400, '{"error":"bad json"}')
+            except (ValueError, UnicodeDecodeError):
+                self._error(400, "bad json")
                 return
+            if self.path == "/generate":
+                self._generate(body)
+            elif self.path == "/v1/completions":
+                self._openai(body, chat=False)
+            elif self.path == "/v1/chat/completions":
+                self._openai(body, chat=True)
+            else:
+                self._error(404, "not found")
+
+        # --- native API: POST /generate ------------------------------------
+        def _generate(self, body):
             prompt = body.get("prompt", "")
             max_tokens = int(body.get("max_tokens", 64))
             if body.get("stream"):
-                self._stream(prompt, max_tokens)
+                self._stream_native(prompt, max_tokens)
             else:
                 out = service.generate(prompt, max_tokens)
                 if out is None:
@@ -318,28 +383,171 @@ def make_handler(service: InferenceService):
                 else:
                     self._send(200, json.dumps(out))
 
-        def _stream(self, prompt, max_tokens):
+        def _stream_native(self, prompt, max_tokens):
             rid, st = service.begin_stream(prompt, max_tokens)
             if rid is None:
                 self._send(503, '{"error":"overloaded; retry later"}')
                 return
+            self._sse_headers()
+            try:
+                for piece in service.stream_tokens(rid, st):
+                    self._sse({"token": piece})
+                self._sse({"done": True, "status": st.status})
+            except (BrokenPipeError, ConnectionResetError):
+                # client hung up -> cancel; the engine reclaims its KV blocks
+                service.cancel(rid)
+
+        # --- OpenAI-compatible API ------------------------------------------
+        # POST /v1/completions       {"prompt", "max_tokens", "temperature", "stream"}
+        # POST /v1/chat/completions  {"messages": [...], ...}
+        # Streaming follows the OpenAI SSE shape: one chunk per token piece, a
+        # final chunk carrying finish_reason (and usage when
+        # stream_options.include_usage is set), then "data: [DONE]".
+        # Extra fields honoured: ignore_eos (benchmarks want fixed token counts).
+        def _openai(self, body, chat: bool):
+            try:
+                if chat:
+                    messages = body.get("messages")
+                    if not isinstance(messages, list) or not messages:
+                        return self._error(400, "messages must be a non-empty list")
+                    prompt = service.chat_prompt(messages)
+                else:
+                    prompt = body.get("prompt", "")
+                    if isinstance(prompt, list):
+                        if len(prompt) != 1:
+                            return self._error(400, "only one prompt per request")
+                        prompt = prompt[0]
+                    if not isinstance(prompt, str):
+                        return self._error(400, "prompt must be a string")
+                mt = body.get("max_tokens", body.get("max_completion_tokens"))
+                max_tokens = int(mt if mt is not None else 64)
+                temperature = float(body.get("temperature", 0.0) or 0.0)
+                ignore_eos = bool(body.get("ignore_eos", False))
+                if max_tokens < 1:
+                    return self._error(400, "max_tokens must be >= 1")
+            except (TypeError, ValueError) as e:
+                return self._error(400, f"bad parameter: {e}")
+
+            model = body.get("model") or service.m.model_name
+            rid_str = f"{'chatcmpl' if chat else 'cmpl'}-{service._ctr}"
+            created = int(time.time())
+            obj = "chat.completion" if chat else "text_completion"
+
+            if body.get("stream"):
+                include_usage = bool(
+                    (body.get("stream_options") or {}).get("include_usage")
+                )
+                return self._stream_openai(
+                    prompt,
+                    max_tokens,
+                    temperature,
+                    ignore_eos,
+                    chat,
+                    model,
+                    rid_str,
+                    created,
+                    include_usage,
+                )
+
+            out = service.generate(prompt, max_tokens, temperature, ignore_eos)
+            if out is None:
+                return self._error(503, "overloaded; retry later", "server_error")
+            if chat:
+                choice = {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": out["text"]},
+                    "finish_reason": out["finish_reason"],
+                }
+            else:
+                choice = {
+                    "index": 0,
+                    "text": out["text"],
+                    "logprobs": None,
+                    "finish_reason": out["finish_reason"],
+                }
+            self._json(
+                200,
+                {
+                    "id": rid_str,
+                    "object": obj,
+                    "created": created,
+                    "model": model,
+                    "choices": [choice],
+                    "usage": {
+                        "prompt_tokens": out["prompt_tokens"],
+                        "completion_tokens": out["tokens"],
+                        "total_tokens": out["prompt_tokens"] + out["tokens"],
+                    },
+                },
+            )
+
+        def _stream_openai(
+            self,
+            prompt,
+            max_tokens,
+            temperature,
+            ignore_eos,
+            chat,
+            model,
+            rid_str,
+            created,
+            include_usage,
+        ):
+            rid, st = service.begin_stream(prompt, max_tokens, temperature, ignore_eos)
+            if rid is None:
+                return self._error(503, "overloaded; retry later", "server_error")
+            obj = "chat.completion.chunk" if chat else "text_completion"
+
+            def chunk(piece=None, finish=None):
+                if chat:
+                    delta = {"content": piece} if piece is not None else {}
+                    if piece is not None and not st.sent_role:
+                        delta = {"role": "assistant", "content": piece}
+                        st.sent_role = True
+                    choice = {"index": 0, "delta": delta, "finish_reason": finish}
+                else:
+                    choice = {
+                        "index": 0,
+                        "text": piece or "",
+                        "logprobs": None,
+                        "finish_reason": finish,
+                    }
+                return {
+                    "id": rid_str,
+                    "object": obj,
+                    "created": created,
+                    "model": model,
+                    "choices": [choice],
+                }
+
+            self._sse_headers()
+            try:
+                for piece in service.stream_tokens(rid, st):
+                    self._sse(chunk(piece))
+                req = st.req
+                last = chunk(None, finish_reason(req) or "stop")
+                if include_usage:
+                    last["usage"] = {
+                        "prompt_tokens": req.prompt_len,
+                        "completion_tokens": req.num_output,
+                        "total_tokens": req.prompt_len + req.num_output,
+                    }
+                self._sse(last)
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                service.cancel(rid)
+
+        # --- SSE plumbing ---------------------------------------------------
+        def _sse_headers(self):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "close")
             self.end_headers()
-            try:
-                for piece in service.stream_tokens(rid, st):
-                    self.wfile.write(
-                        f"data: {json.dumps({'token': piece})}\n\n".encode()
-                    )
-                    self.wfile.flush()
-                self.wfile.write(
-                    f"data: {json.dumps({'done': True, 'status': st.status})}\n\n".encode()
-                )
-                self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError):
-                # client hung up -> cancel; the engine reclaims its KV blocks
-                service.cancel(rid)
+
+        def _sse(self, obj):
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+            self.wfile.flush()
 
     return Handler
