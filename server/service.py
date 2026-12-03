@@ -509,17 +509,22 @@ class InferenceService:
         return "".join(f"{k} {v}\n" for k, v in rows)
 
 
-def make_handler(service: InferenceService):
+def make_handler(service: InferenceService, limits=None):
+    """limits: a server.public_limits.PublicLimits for `serve.py --public`
+    (body size, max_tokens cap, rate limits), or None for no limits."""
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
         def log_message(self, *_):  # keep stdout to our own structured logs
             pass
 
-        def _send(self, code, body, ctype="application/json"):
+        def _send(self, code, body, ctype="application/json", headers=None):
             b = body.encode() if isinstance(body, str) else body
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             self.wfile.write(b)
@@ -558,8 +563,46 @@ def make_handler(service: InferenceService):
                 self._send(404, "not found\n", "text/plain")
 
         # --- POST --------------------------------------------------------
+        def _over_limits(self, n: int) -> bool:
+            """Public mode: refuse oversized bodies and rate-limited clients
+            before reading the body or touching the model."""
+            from .public_limits import client_id
+
+            if n > limits.max_body_bytes:
+                self.close_connection = True  # the unread body poisons keep-alive
+                self._error(
+                    413, f"request body is capped at {limits.max_body_bytes} bytes"
+                )
+                return True
+            who = client_id(self.client_address[0], self.headers.get("X-Forwarded-For"))
+            wait = limits.admit(who)
+            if wait:
+                self.close_connection = True
+                self._send(
+                    429,
+                    json.dumps(
+                        {
+                            "error": {
+                                "message": "rate limited; retry later",
+                                "type": "rate_limit_error",
+                            }
+                        }
+                    ),
+                    headers={"Retry-After": limits.retry_after(wait)},
+                )
+                return True
+            return False
+
         def do_POST(self):
-            n = int(self.headers.get("Content-Length", 0))
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                n = -1
+            if n < 0:
+                self.close_connection = True
+                return self._error(400, "bad Content-Length")
+            if limits is not None and self._over_limits(n):
+                return
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
             except (ValueError, UnicodeDecodeError):
@@ -578,6 +621,10 @@ def make_handler(service: InferenceService):
         def _generate(self, body):
             prompt = body.get("prompt", "")
             max_tokens = int(body.get("max_tokens", 64))
+            if limits is not None:
+                err = limits.check_tokens(max_tokens, False)
+                if err:
+                    return self._error(400, err)
             stop = body.get("stop") or []
             if isinstance(stop, str):
                 stop = [stop]
@@ -632,6 +679,10 @@ def make_handler(service: InferenceService):
                 ignore_eos = bool(body.get("ignore_eos", False))
                 if max_tokens < 1:
                     return self._error(400, "max_tokens must be >= 1")
+                if limits is not None:
+                    err = limits.check_tokens(max_tokens, ignore_eos)
+                    if err:
+                        return self._error(400, err)
                 tp = body.get("top_p")
                 top_p = float(tp) if tp is not None else 1.0
                 if not 0.0 < top_p <= 1.0:

@@ -98,7 +98,18 @@ def main():
     p.add_argument(
         "--draft-k", type=int, default=6, help="spec_draft: longest draft per step"
     )
+    p.add_argument(
+        "--public",
+        action="store_true",
+        help="internet-facing limits (server/public_limits.py): body size, "
+        "max_tokens cap, no ignore_eos, per-client and global rate limits",
+    )
+    p.add_argument("--public-max-tokens", type=int, default=128)
+    p.add_argument("--public-per-client-per-min", type=float, default=20.0)
+    p.add_argument("--public-global-per-min", type=float, default=120.0)
     a = p.parse_args()
+    if a.public and a.host not in ("127.0.0.1", "::1", "localhost"):
+        p.error("--public serves through a local tunnel: keep --host on loopback")
     if a.engine == "spec_draft" and not a.draft_model:
         p.error("--engine spec_draft needs --draft-model")
 
@@ -135,7 +146,17 @@ def main():
     # 57/64 "connection reset by peer" at concurrency 32). Size it well past
     # the queue limit, since shedding is the service's job, not the kernel's.
     ThreadingHTTPServer.request_queue_size = max(128, 4 * a.max_queue)
-    httpd = ThreadingHTTPServer((a.host, a.port), make_handler(svc))
+    limits = None
+    if a.public:
+        from server.public_limits import PublicLimits
+
+        limits = PublicLimits(
+            max_tokens_cap=a.public_max_tokens,
+            per_client_per_min=a.public_per_client_per_min,
+            global_per_min=a.public_global_per_min,
+        )
+        print(f"  public limits: {limits}")
+    httpd = ThreadingHTTPServer((a.host, a.port), make_handler(svc, limits))
     httpd.daemon_threads = True
 
     print(
