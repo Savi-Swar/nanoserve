@@ -93,9 +93,9 @@ def test_block_replaces_only_between_markers(tmp_path):
     args = _write(tmp_path)
     assert fill_readme.main(args) == 0
     out = (tmp_path / "README.md").read_text()
-    assert out.startswith("# x\n\nintro\n\n<!-- compare:start -->\n**Headline (")
+    assert out.startswith("# x\n\nintro\n\n<!-- compare:start -->\n\n**Headline (")
     assert "| 1 | a |" in out and "Noise floor: 5%." in out
-    assert out.endswith("<!-- compare:end -->\n\ntail\n")
+    assert out.endswith("\n\n<!-- compare:end -->\n\ntail\n")
     assert "old" not in out
     # a second pass is a no-op and --check passes
     assert fill_readme.main(args) == 0
@@ -140,3 +140,14 @@ def test_date_falls_back_to_file_mtime(tmp_path):
 )
 def test_llama_version(raw, want):
     assert fill_readme.llama_version(raw) == want
+
+
+def test_missing_results_require_the_pending_block(tmp_path):
+    args = _write(tmp_path)
+    (tmp_path / "compare.json").unlink()
+    # the README still holds an old table: stale against "no results"
+    assert fill_readme.main(args + ["--check"]) == 1
+    assert fill_readme.main(args) == 0
+    out = (tmp_path / "README.md").read_text()
+    assert fill_readme.PENDING in out and "| 1 | a |" not in out
+    assert fill_readme.main(args + ["--check"]) == 0

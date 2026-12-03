@@ -1,18 +1,28 @@
 name: CI
 
-# Run on every push and pull request.
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC: the model-loading oracles
+  workflow_dispatch:
+
+# A newer push to the same ref cancels the run in flight.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Fast test suite + lint. RUN_SLOW is left unset, so the equivalence tests
-  # that load the model (tests/test_equivalence.py) skip themselves: CI stays
-  # quick and needs no GPU.
+  # Whole-tree lint, the C++ extension, and the fast suite. The fast suite
+  # drives every CPU engine and InferenceService end to end over a random
+  # 2-layer model (tests/tiny.py), so the scheduler, admission control,
+  # cancellation, streaming and drain run on every push without a download.
   # ---------------------------------------------------------------------------
   tests:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -22,30 +32,37 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        # pyproject.toml pulls in torch (CPU wheel on ubuntu-latest) +
-        # transformers; the fast tests import torch, so we install the full set.
         run: uv sync --python 3.12
 
-      - name: Lint the files this quarter touched
-        run: uv run ruff check bench/compare.py bench/fill_readme.py server/service.py server/model.py server/engine.py server/paged_exec.py server/prefix_blocks.py server/request.py serve.py tests/test_openai_api.py tests/test_fill_readme.py tests/test_compare_quiet.py tests/test_prefix_blocks.py tests/test_prefix_equivalence.py tests/test_batched_admission.py tests/test_stops.py tests/test_stop_sequences.py server/stops.py bench/stepprof.py tests/test_stepprof.py server/constrained.py server/batched.py bench/constrained_suite.py tests/test_constrained.py tests/test_constrained_decoding.py server/spec_draft.py server/spec_batched.py bench/spec_draft_study.py tests/test_spec_draft.py tests/test_spec_draft_logic.py server/weight_quant.py bench/weight_quant_study.py tests/test_weight_quant.py tests/test_weight_quant_model.py
+      - name: Lint (whole tree)
+        run: uv run ruff check .
+
+      - name: Format (whole tree)
+        run: uv run ruff format --check .
+
+      - name: Build the C++ extension
+        run: make cpp
+
+      - name: C++ extension imports (its tests would otherwise skip)
+        run: uv run python -c "import nanoserve_core"
 
       - name: README benchmark block matches results/compare.json
-        # only once a clean table has been committed
-        if: hashFiles('results/compare.json') != ''
+        # with no compare.json committed the block must hold the pending notice
         run: uv run python -m bench.fill_readme --check
 
       - name: Run fast tests
-        # RUN_SLOW unset -> equivalence oracle skips (no model download).
-        run: uv run python -m pytest -q
+        # RUN_SLOW unset: the model-loading oracles skip; -rs lists every skip.
+        run: uv run python -m pytest -q -rs
 
   # ---------------------------------------------------------------------------
-  # Performance-regression gate. Runs the deterministic, no-model proxy in
-  # bench/regression.py against the committed results/baseline.json and fails
-  # the build if fragmentation, paged capacity, or allocator throughput
-  # regresses beyond threshold. No GPU, no model download.
+  # Performance-regression gate: the deterministic, no-model proxy in
+  # bench/regression.py against results/baseline.json. Fragmentation and paged
+  # capacity fail the build; allocator ops/s only warns (runner timing noise).
   # ---------------------------------------------------------------------------
   perf:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -59,3 +76,38 @@ jobs:
 
       - name: Perf regression gate
         run: uv run python -m bench.regression --check
+
+  # ---------------------------------------------------------------------------
+  # The token-exactness oracles on the real Qwen2.5-0.5B (CPU fp32): every
+  # engine against naive, cancellation, batched admission, stop sequences,
+  # prefix sharing, constrained decoding, draft-model speculation, weight
+  # quantization. Weekly and on demand; the weights are cached between runs.
+  # ---------------------------------------------------------------------------
+  slow:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --python 3.12
+
+      - name: Cache Hugging Face weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-qwen2.5-0.5b-v1
+
+      - name: Build the C++ extension
+        run: make cpp
+
+      - name: Model-loading oracles
+        env:
+          RUN_SLOW: "1"
+        run: uv run python -m pytest -q -rs

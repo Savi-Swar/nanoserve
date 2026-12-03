@@ -6,6 +6,9 @@ the README is untouched.
 
     uv run python -m bench.fill_readme            # results/compare.json -> README.md
     uv run python -m bench.fill_readme --check    # exit 1 if README is stale
+
+With no results/compare.json the block must hold the pending notice instead,
+so --check runs in CI either way.
 """
 
 from __future__ import annotations
@@ -19,6 +22,14 @@ from pathlib import Path
 
 START = "<!-- compare:start -->"
 END = "<!-- compare:end -->"
+# The block's contents while no clean results/compare.json is committed: the
+# README then makes no claim against the reference server.
+PENDING = (
+    "_Pending: no uncontended `make compare` run is committed yet "
+    "(`results/compare.json` is absent), so this README makes no throughput "
+    "claim against llama.cpp on this Mac. `bench/fill_readme.py` writes this "
+    "block from that file and CI fails if the two disagree._"
+)
 
 
 def load(path: Path) -> dict:
@@ -89,7 +100,35 @@ def headline(d: dict, when: str) -> str:
 
 
 def block(d: dict, md: str, when: str) -> str:
-    return "\n".join([START, headline(d, when), "", md.strip(), END])
+    return "\n".join([START, "", headline(d, when), "", md.strip(), "", END])
+
+
+def pending_block() -> str:
+    return "\n".join([START, "", PENDING, "", END])
+
+
+def expected_block(json_path: Path, md_path: Path) -> str:
+    """The block the README must contain: generated from the results file, or
+    the pending notice when no results file is committed."""
+    if not json_path.exists():
+        return pending_block()
+    d = load(json_path)
+    md = md_path.read_text()
+    if "CONTENTION" in md:
+        raise Contended
+    when = d["environment"].get("date")
+    if not when:
+        mtime = os.path.getmtime(json_path)
+        when = (
+            datetime.datetime.fromtimestamp(mtime)
+            .astimezone()
+            .isoformat(timespec="minutes")
+        )
+    return block(d, md, when[:16].replace("T", " "))
+
+
+class Contended(Exception):
+    pass
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -99,26 +138,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--readme", default="README.md")
     p.add_argument("--check", action="store_true", help="only report staleness")
     a = p.parse_args(argv)
-    d = load(Path(a.json))
-    if "CONTENTION" in Path(a.md).read_text():
+    try:
+        want = expected_block(Path(a.json), Path(a.md))
+    except Contended:
         print("refusing: results are flagged CONTENDED", file=sys.stderr)
         return 2
-    when = d["environment"].get("date")
-    if not when:
-        mtime = os.path.getmtime(a.json)
-        when = (
-            datetime.datetime.fromtimestamp(mtime)
-            .astimezone()
-            .isoformat(timespec="minutes")
-        )
-    when = when[:16].replace("T", " ")
     readme = Path(a.readme)
     text = readme.read_text()
     i, j = text.find(START), text.find(END)
     if i < 0 or j < 0:
         print(f"markers {START} / {END} not found in {a.readme}", file=sys.stderr)
         return 2
-    new = text[:i] + block(d, Path(a.md).read_text(), when) + text[j + len(END) :]
+    new = text[:i] + want + text[j + len(END) :]
     if new == text:
         print("README benchmark block is current")
         return 0
