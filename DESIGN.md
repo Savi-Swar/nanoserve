@@ -213,17 +213,24 @@ For each server and each concurrency level C in {1, 8, 32}:
 
 Things the harness controls that would otherwise bias the result: both
 servers get the whole machine. The harness runs them one at a time, never
-concurrently, and before every run it waits until the 1-minute load average
-is under 4 and no other process is above 50% CPU for ten seconds; it records
-the load average and the list of foreign CPU users with every run, and marks
-the whole table CONTENDED if any run still started busy. This was learned
-the hard way: sibling benchmarks pushed the load average to 404 during one
-run, and Apple Photos' `mediaanalysisd` (a GPU user the load average barely
-shows) cut nanoserve from 23 to 4 tok/s at concurrency 1 in another; both load the model once per concurrency
-level; llama.cpp gets `--parallel C` so its slot count matches the offered
-concurrency instead of an arbitrary default; nanoserve gets `--max-batch C`
-for the same reason; token counts are compared across servers and the run is
-flagged if they differ by more than 1%.
+concurrently, and before every run it waits until, for ten consecutive
+seconds, the 1-minute load average is under 4, no other process is above 50%
+CPU and no other process holds 1 GB or more of resident memory. It records
+the load average, the foreign CPU users, the foreign resident-memory users,
+swap in use and available memory with every run, and marks the whole table
+CONTENDED if any run still started busy. "Other process" is decided by pid,
+not by name, because Ollama's runner is also called `llama-server`. Each of
+these checks was learned the hard way: sibling benchmarks pushed the load
+average to 404 during one run; Apple Photos' `mediaanalysisd` (a GPU user the
+load average barely shows) cut nanoserve from 23 to 4 tok/s at concurrency 1
+in another; and an Ollama daemon that loaded a 3B model onto the GPU
+mid-table (2 GB resident, swap at 12 of 13 GB) collapsed nanoserve at
+concurrency 32 from a steady 295 to 58 tok/s run over run while load stayed
+under 4. Both servers load the model once per concurrency level; llama.cpp
+gets `--parallel C` so its slot count matches the offered concurrency instead
+of an arbitrary default; nanoserve gets `--max-batch C` for the same reason;
+token counts are compared across servers and the run is flagged if they
+differ by more than 1%.
 
 ### 3.3 What the table cannot claim
 

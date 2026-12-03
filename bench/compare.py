@@ -166,6 +166,12 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
+# pids of the processes this harness owns (itself and the servers it starts),
+# so that "foreign" means everything else, by pid rather than by name: Ollama's
+# runner is also called llama-server
+OUR_PIDS: set[int] = {os.getpid()}
+
+
 class Server:
     def __init__(self, spec: ServerSpec, log_path: str):
         self.spec = spec
@@ -183,6 +189,7 @@ class Server:
             stderr=subprocess.STDOUT,
             env=env,
         )
+        OUR_PIDS.add(self.proc.pid)
         self.wait_ready()
         return self
 
@@ -209,6 +216,8 @@ class Server:
         )
 
     def __exit__(self, *exc):
+        if self.proc:
+            OUR_PIDS.discard(self.proc.pid)
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -363,6 +372,9 @@ class RunResult:
     load_1m_before: float
     load_1m_after: float
     foreign_cpu: list  # [(command, %cpu)] of other processes above 20% before the run
+    foreign_mem: list  # [(command, MB)] of other processes above 1 GB resident
+    swap_used_mb: float  # vm.swapusage before the run
+    mem_available_mb: float  # free + inactive pages before the run
     requests: int
     errors: int
     completion_tokens: int
@@ -373,44 +385,81 @@ class RunResult:
     samples: list[dict]
 
 
-def foreign_processes(min_cpu: float = 20.0) -> list[tuple[str, float]]:
-    """Processes above min_cpu percent CPU that are not the servers or this
-    harness. Recorded before every run: the load average lags a minute and
-    says nothing about GPU users such as mediaanalysisd, which cost nanoserve
-    a 5x slowdown in one session without pushing load above 3."""
+def foreign_processes(
+    min_cpu: float = 20.0, min_mem_mb: float = 1024.0
+) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+    """Other processes above min_cpu percent CPU, and other processes above
+    min_mem_mb resident. Recorded before every run: the load average lags a
+    minute and says nothing about GPU users such as mediaanalysisd, which
+    cost nanoserve a 5x slowdown in one session without pushing load above
+    3; and a second model server (an Ollama runner with a 3B model on the
+    GPU, 2 GB resident on a 16 GB box) collapsed nanoserve at concurrency 32
+    from 295 to 58 tok/s while load stayed under 4. Ours is decided by pid,
+    not name: Ollama's runner is also called llama-server."""
     try:
-        out = subprocess.check_output(["ps", "-Ao", "pcpu,comm", "-r"], text=True)
+        out = subprocess.check_output(["ps", "-Ao", "pid,pcpu,rss,comm"], text=True)
     except (OSError, subprocess.CalledProcessError):
-        return []
-    found = []
-    ours = ("llama-server", "serve.py", "bench.compare", "python")
+        return [], []
+    cpu_hogs, mem_hogs = [], []
     for line in out.splitlines()[1:]:
-        parts = line.strip().split(None, 1)
-        if len(parts) != 2:
+        parts = line.strip().split(None, 3)
+        if len(parts) != 4:
             continue
         try:
-            cpu = float(parts[0])
+            pid, cpu, rss_kb = int(parts[0]), float(parts[1]), float(parts[2])
         except ValueError:
             continue
-        if cpu < min_cpu:
-            break
-        cmd = parts[1]
-        if any(o in cmd for o in ours):
+        if pid in OUR_PIDS:
             continue
-        found.append((os.path.basename(cmd), cpu))
-    return found
+        name = os.path.basename(parts[3])
+        if cpu >= min_cpu:
+            cpu_hogs.append((name, cpu))
+        if rss_kb / 1024 >= min_mem_mb:
+            mem_hogs.append((name, round(rss_kb / 1024)))
+    cpu_hogs.sort(key=lambda x: -x[1])
+    mem_hogs.sort(key=lambda x: -x[1])
+    return cpu_hogs, mem_hogs
 
 
-def wait_quiet(max_load: float, max_cpu: float, max_wait: float, label: str) -> float:
-    """Block until the load average is under max_load and no foreign process
-    is above max_cpu for 10 consecutive seconds, or max_wait elapses. Returns
-    the seconds waited. mediaanalysisd (Photos) and sibling benchmarks both
-    come and go; waiting them out is cheaper than throwing a run away."""
+def memory_state() -> tuple[float, float]:
+    """(swap used MB, available MB = free + inactive pages) on macOS; zeros elsewhere."""
+    swap = avail = 0.0
+    try:
+        out = subprocess.check_output(["sysctl", "-n", "vm.swapusage"], text=True)
+        # total = 13312.00M  used = 12145.00M  free = 1167.00M  (encrypted)
+        swap = float(out.split("used =")[1].split("M")[0])
+    except (OSError, subprocess.CalledProcessError, IndexError, ValueError):
+        pass
+    try:
+        out = subprocess.check_output(["vm_stat"], text=True)
+        page = float(out.splitlines()[0].split("of ")[1].split()[0])
+        pages = 0.0
+        for line in out.splitlines()[1:]:
+            key, _, val = line.partition(":")
+            if key.strip() in ("Pages free", "Pages inactive", "Pages speculative"):
+                pages += float(val.strip().rstrip("."))
+        avail = pages * page / 2**20
+    except (OSError, subprocess.CalledProcessError, IndexError, ValueError):
+        pass
+    return swap, avail
+
+
+def wait_quiet(
+    max_load: float, max_cpu: float, max_mem_mb: float, max_wait: float, label: str
+) -> float:
+    """Block until the load average is under max_load, no foreign process is
+    above max_cpu and none holds max_mem_mb or more, for 10 consecutive
+    seconds, or max_wait elapses. Returns the seconds waited. mediaanalysisd
+    (Photos), sibling benchmarks and an idle Ollama model all come and go;
+    waiting them out is cheaper than throwing a run away."""
     t0 = time.perf_counter()
     quiet_since = None
     while time.perf_counter() - t0 < max_wait:
         load = os.getloadavg()[0]
-        busy = [f for f in foreign_processes() if f[1] >= max_cpu]
+        cpu_hogs, mem_hogs = foreign_processes()
+        busy = [f for f in cpu_hogs if f[1] >= max_cpu] + [
+            f for f in mem_hogs if f[1] >= max_mem_mb
+        ]
         if load <= max_load and not busy:
             if quiet_since is None:
                 quiet_since = time.perf_counter()
@@ -438,6 +487,9 @@ def summarize(
     load_before: float,
     load_after: float,
     foreign: list,
+    foreign_mem: list,
+    swap_used_mb: float,
+    mem_available_mb: float,
 ) -> RunResult:
     ok = [s for s in samples if s.error is None]
     toks = sum(s.completion_tokens for s in ok)
@@ -449,6 +501,9 @@ def summarize(
         load_1m_before=load_before,
         load_1m_after=load_after,
         foreign_cpu=foreign,
+        foreign_mem=foreign_mem,
+        swap_used_mb=swap_used_mb,
+        mem_available_mb=mem_available_mb,
         requests=len(samples),
         errors=len(samples) - len(ok),
         completion_tokens=toks,
@@ -553,12 +608,14 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
         for r in c.runs
         if r.load_1m_before > args.max_load
         or any(cpu >= args.max_foreign_cpu for _, cpu in r.foreign_cpu)
+        or any(mb >= args.max_foreign_mem_mb for _, mb in r.foreign_mem)
     ]
     if busy:
         worst = max(busy, key=lambda b: b[3])
         lines.append(
             f"CONTENTION: {len(busy)} run(s) started with a 1-minute load average above "
-            f"{args.max_load:.0f} or with another process above {args.max_foreign_cpu:.0f}% CPU "
+            f"{args.max_load:.0f}, with another process above {args.max_foreign_cpu:.0f}% CPU, "
+            f"or with another process holding {args.max_foreign_mem_mb / 1024:.0f} GB or more "
             f"(worst load {worst[3]:.1f} before {worst[0]} concurrency {worst[1]} run {worst[2]}). "
             "Another process was using the machine; these numbers are not a clean measurement "
             "and must not go in the README."
@@ -567,7 +624,9 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
         lines.append(
             f"Machine was quiet: every run started with a 1-minute load average at or below "
             f"{args.max_load:.0f} (max {max(r.load_1m_before for c in cells for r in c.runs):.1f}) "
-            f"and no other process above {args.max_foreign_cpu:.0f}% CPU."
+            f"and no other process above {args.max_foreign_cpu:.0f}% CPU or holding "
+            f"{args.max_foreign_mem_mb / 1024:.0f} GB or more (swap used at most "
+            f"{max(r.swap_used_mb for c in cells for r in c.runs) / 1024:.1f} GB)."
         )
     errs = sum(r.errors for c in cells for r in c.runs)
     if errs:
@@ -693,6 +752,13 @@ def parse_args(argv=None):
         help="percent CPU of any other process above which a run is flagged as contended",
     )
     p.add_argument(
+        "--max-foreign-mem-mb",
+        type=float,
+        default=1024.0,
+        help="resident MB of any other process above which a run is flagged as contended "
+        "(catches a second model server sharing the GPU)",
+    )
+    p.add_argument(
         "--wait-quiet",
         type=float,
         default=900.0,
@@ -761,16 +827,26 @@ def main(argv=None) -> int:
                         wait_quiet(
                             args.max_load,
                             args.max_foreign_cpu,
+                            args.max_foreign_mem_mb,
                             args.wait_quiet,
                             f"run {r}",
                         )
                     load_before = os.getloadavg()[0]
-                    foreign = foreign_processes()
+                    foreign, foreign_mem = foreign_processes()
+                    swap_mb, avail_mb = memory_state()
                     samples, wall = closed_loop(
                         spec.port, args.model, C, n, args.max_tokens, args.timeout
                     )
                     res = summarize(
-                        r, samples, wall, load_before, os.getloadavg()[0], foreign
+                        r,
+                        samples,
+                        wall,
+                        load_before,
+                        os.getloadavg()[0],
+                        foreign,
+                        foreign_mem,
+                        swap_mb,
+                        avail_mb,
                     )
                     runs.append(res)
                     print(
@@ -778,7 +854,9 @@ def main(argv=None) -> int:
                         f"p99 {res.ttft_p99_ms:6.0f} ms  TPOT p50 {res.tpot_p50_ms:5.1f} ms  "
                         f"tokens {res.completion_tokens}  errors {res.errors}  wall {wall:.1f}s  "
                         f"load {res.load_1m_before:.1f}->{res.load_1m_after:.1f}"
+                        f"  swap {res.swap_used_mb / 1024:.1f}G avail {res.mem_available_mb / 1024:.1f}G"
                         + (f"  foreign {res.foreign_cpu}" if res.foreign_cpu else "")
+                        + (f"  resident {res.foreign_mem}" if res.foreign_mem else "")
                     )
                     if res.errors:
                         bad = next(s for s in samples if s.error)

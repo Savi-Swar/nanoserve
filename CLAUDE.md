@@ -19,6 +19,7 @@ architecture as it is, the quarter plan, and the benchmark methodology.
 - Equivalence first: any engine change must keep the greedy output token-exact against naive (`tests/test_equivalence.py`).
 - Apple Silicon runs MPS fp16 (token-exact vs CPU fp32 greedy on torch 2.15); bf16 is not exact and stays off. CUDA runs fp16. CPU fp32.
 - T4 and vLLM numbers in the README are prior measurements on other hardware; label them so.
+- Benchmarks only on a quiet machine: no sibling builds or benchmarks, no other model server (Ollama loads models onto the same GPU), nothing above 50% CPU or 1 GB resident. `bench/compare.py` waits and flags; a CONTENDED table never goes in the README.
 
 ## Layout
 
