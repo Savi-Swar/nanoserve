@@ -15,7 +15,7 @@ help:
 	@echo "  compare    nanoserve vs llama.cpp on this Mac, C in {1,8,32}, R runs -> results/compare.{json,md} and the README block"
 	@echo "  gguf       fetch the fp16 GGUF the reference server loads (3.6 GB) -> models/"
 	@echo "  serve      run the OpenAI-compatible server on :8000 (paged engine, auto device)"
-	@echo "  test       fast test suite (python -m pytest -q)"
+	@echo "  test       fast test suite (uv run python -m pytest -q)"
 	@echo "  test-all   full suite incl. slow equivalence oracle (RUN_SLOW=1)"
 	@echo "  bench      engine x rate sweep -> results/sweep.json  (DEVICE=$(DEVICE))"
 	@echo "  plot       results/sweep.json -> results/*.png"
@@ -53,84 +53,84 @@ serve:
 	uv run python serve.py --engine paged --model Qwen/Qwen2.5-1.5B-Instruct --port 8000
 
 test:
-	python -m pytest -q
+	uv run python -m pytest -q
 
 test-all:
-	RUN_SLOW=1 python -m pytest -q
+	RUN_SLOW=1 uv run python -m pytest -q
 
 bench:
-	python -m bench.sweep --engines naive static continuous paged --rates 4 8 16 --n 64 --device $(DEVICE)
+	uv run python -m bench.sweep --engines naive static continuous paged --rates 4 8 16 --n 64 --device $(DEVICE)
 
 plot:
-	python -m bench.plot
+	uv run python -m bench.plot
 
 memory:
-	python -m bench.memory_study --n 64 --block-size 16
+	uv run python -m bench.memory_study --n 64 --block-size 16
 
 trace:
-	python -m bench.trace_compare --device $(DEVICE) --n 32 --len-scale 16
+	uv run python -m bench.trace_compare --device $(DEVICE) --n 32 --len-scale 16
 
 roofline:
-	python -m bench.roofline
+	uv run python -m bench.roofline
 
 crossover:
-	python -m bench.crossover_study --device $(DEVICE) --batches 1 4 8 16 32 64 --seq-len 2048 --steps 12
+	uv run python -m bench.crossover_study --device $(DEVICE) --batches 1 4 8 16 32 64 --seq-len 2048 --steps 12
 
 scale:
-	python -m bench.scale_study --device $(DEVICE)
+	uv run python -m bench.scale_study --device $(DEVICE)
 
 spec:
-	python -m bench.spec_study
+	uv run python -m bench.spec_study
 
 spec-batched:
-	python -m bench.spec_cost
-	python -m bench.spec_batched_study --device $(DEVICE) --batches 1 2 4 8 16 32
+	uv run python -m bench.spec_cost
+	uv run python -m bench.spec_batched_study --device $(DEVICE) --batches 1 2 4 8 16 32
 
 prefix:
-	python -m bench.prefix_study
+	uv run python -m bench.prefix_study
 
 kvquant:
-	python -m bench.kv_quant_study
+	uv run python -m bench.kv_quant_study
 
 goodput:
-	python -m bench.goodput_study --rates 2 4 8 16 --n 48 --device $(DEVICE)
+	uv run python -m bench.goodput_study --rates 2 4 8 16 --n 48 --device $(DEVICE)
 
 audit: spec prefix kvquant
 
 noise:
-	python -m bench.repeat --compare continuous paged --runs 5 --rate 10 --n 24 --device $(DEVICE)
+	uv run python -m bench.repeat --compare continuous paged --runs 5 --rate 10 --n 24 --device $(DEVICE)
 
 cancel-chaos:
-	python -m bench.cancel_chaos --cycles 3000 --engine --engine-cycles 20 --device $(DEVICE)
+	uv run python -m bench.cancel_chaos --cycles 3000 --engine --engine-cycles 20 --device $(DEVICE)
 
 kernel-test:
-	python -m pytest tests/test_kernel_reference.py tests/test_kernel_equivalence.py -v
+	uv run python -m pytest tests/test_kernel_reference.py tests/test_kernel_equivalence.py -v
 
 kernel-bench:
-	python -m bench.kernel_bench
+	uv run python -m bench.kernel_bench
 
 scale-predict:
-	python -m bench.scale_predict
+	uv run python -m bench.scale_predict
 
 cpp:
-	c++ -O3 -std=c++17 -shared -fPIC $$(python3 -m pybind11 --includes) \
-	  cpp/binding.cpp -o nanoserve_core$$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))') \
+	c++ -O3 -std=c++17 -shared -fPIC $$(uv run python -m pybind11 --includes) \
+	  cpp/binding.cpp -o nanoserve_core$$(uv run python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))') \
 	  $$(if [ "$$(uname)" = "Darwin" ]; then echo "-undefined dynamic_lookup"; fi)
 
 sched-replay:
-	python -m bench.sched_replay
+	uv run python -m bench.sched_replay
 
 contention:
 	c++ -O3 -std=c++17 -pthread cpp/bench_contention.cpp -o bench_contention
 
 storm:
-	python -m bench.storm_study --device $(DEVICE)
+	uv run python -m bench.storm_study --device $(DEVICE)
 
 graph-bench:
-	python -m bench.graph_bench --device $(DEVICE)
+	uv run python -m bench.graph_bench --device $(DEVICE)
 
 latency:
-	python -m bench.latency_study --engines paged paged_fused --device $(DEVICE)
+	uv run python -m bench.latency_study --engines paged paged_fused --device $(DEVICE)
 
 all: memory bench plot
 

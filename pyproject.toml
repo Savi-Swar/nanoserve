@@ -14,6 +14,7 @@ dependencies = [
 [dependency-groups]
 dev = [
   "jsonschema>=4.26.0",
+  "pybind11>=3.1.0",
   "pytest>=8.0",
   "ruff>=0.8",
 ]
@@ -26,10 +27,16 @@ line-length = 88
 target-version = "py312"
 
 [tool.ruff.lint]
-# the pre-2026 code predates ruff; new and touched files are held to the
-# default rule set plus import sorting
+# CI lints the whole tree with this rule set
 select = ["E", "F", "I", "W"]
-ignore = ["E501"]
+# E741: `l` is the softmax running-sum name in the attention kernels and
+# their references (m, l, acc); renaming it inside Triton code that only
+# runs on CUDA would be an untested change for a style rule
+ignore = ["E501", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# the C++ extension tests must importorskip before importing it
+"tests/test_cpp_*.py" = ["E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
