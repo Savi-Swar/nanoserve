@@ -28,7 +28,9 @@ def main():
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument(
-        "--engine", default="continuous", choices=["continuous", "paged", "spec_cont"]
+        "--engine",
+        default="continuous",
+        choices=["continuous", "paged", "spec_cont", "spec_draft"],
     )
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--device", default=None)
@@ -72,13 +74,31 @@ def main():
         help="paged: share full KV blocks across requests with the same token "
         "prefix and prefill only the suffix (usage reports cached_tokens)",
     )
+    p.add_argument(
+        "--draft-model",
+        default=None,
+        help="spec_draft: the draft model (same tokenizer), e.g. "
+        "Qwen/Qwen2.5-0.5B-Instruct drafting for Qwen/Qwen2.5-1.5B-Instruct",
+    )
+    p.add_argument(
+        "--draft-k", type=int, default=6, help="spec_draft: longest draft per step"
+    )
     a = p.parse_args()
+    if a.engine == "spec_draft" and not a.draft_model:
+        p.error("--engine spec_draft needs --draft-model")
 
     print(f"loading {a.model} ...")
     dtype = getattr(torch, a.dtype) if a.dtype else None
     model = ModelRunner(a.model, device=a.device, dtype=dtype)
     print(f"  device={model.device} dtype={model.dtype}; warming up ...")
     model.warmup()
+    draft = None
+    if a.draft_model:
+        draft = ModelRunner(a.draft_model, device=a.device, dtype=model.dtype)
+        if draft.tokenizer.get_vocab() != model.tokenizer.get_vocab():
+            raise SystemExit("--draft-model must share the target's tokenizer")
+        draft.warmup()
+        print(f"  draft={a.draft_model} (k<={a.draft_k})")
     svc = InferenceService(
         model,
         engine=a.engine,
@@ -88,6 +108,8 @@ def main():
         request_timeout=a.request_timeout,
         log=a.log,
         prefix_cache=a.prefix_cache,
+        draft_model=draft,
+        draft_k=a.draft_k,
     )
     # the stdlib default listen backlog is 5: a burst of 32 concurrent
     # connects overflowed it and the kernel reset the extras (measured as

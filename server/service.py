@@ -124,6 +124,8 @@ class InferenceService:
         stream_buffer=1024,
         log=False,
         prefix_cache=False,
+        draft_model=None,
+        draft_k=6,
     ):
         self.m = model
         self.engine_name = engine
@@ -146,6 +148,9 @@ class InferenceService:
             cfg["num_blocks"] = num_blocks
         if engine == "paged":
             cfg["prefix_cache"] = prefix_cache
+        if engine == "spec_draft":
+            cfg["draft_model"] = draft_model
+            cfg["max_k"] = draft_k
         self.engine = ENGINES[engine](
             model,
             on_finish=self._on_finish,
@@ -419,6 +424,18 @@ class InferenceService:
     def stop(self):
         self.engine.stop()
 
+    def _spec_rows(self) -> list:
+        eng = self.engine
+        if not hasattr(eng, "stats") or not hasattr(eng, "proposed"):
+            return []
+        s = eng.stats()
+        return [
+            ("nanoserve_spec_forwards_total", s["forwards"]),
+            ("nanoserve_spec_draft_tokens_total", s["proposed"]),
+            ("nanoserve_spec_accepted_tokens_total", s["accepted"]),
+            ("nanoserve_spec_fallback_requests_total", s["fallback_requests"]),
+        ]
+
     def _prefix_rows(self) -> list:
         alloc = getattr(getattr(self.engine, "state", None), "alloc", None)
         if not hasattr(alloc, "stats"):
@@ -461,6 +478,7 @@ class InferenceService:
             ("nanoserve_queue_depth", self.queue_depth()),
             ("nanoserve_draining", int(self.draining)),
             *self._prefix_rows(),
+            *self._spec_rows(),
             ("nanoserve_output_tokens_total", out),
             ("nanoserve_throughput_tokens_per_second", round(tput, 1)),
             ("nanoserve_ttft_p99_ms", round(p99, 1)),

@@ -248,6 +248,37 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    of going quiet. The remaining work is a
    per-token mask for `additionalProperties`/free-form objects, and
    `minLength`/`pattern`, none of which the roadmap row needs.
+7. **Speculative decoding with a draft model, in the serving path** (built
+   2026-12-03, `server/spec_draft.py`; roadmap row "1.8x or better on
+   greedy generation"). The earlier speculative work used prompt lookup
+   (no draft model) and was a study, not a served engine. `spec_draft`
+   runs a small same-tokenizer model (Qwen2.5-0.5B-Instruct for the
+   1.5B/3B-Instruct targets) with its own KV cache: it proposes k tokens
+   greedily, the target verifies them in one forward and keeps the
+   longest prefix equal to its own argmax plus its own next token, and
+   both caches are cropped to the committed length. k adapts per request
+   (one longer after a fully accepted round, halved after a round with
+   nothing accepted, between 1 and `--draft-k`). Exact under greedy by
+   construction. Sampled and constrained requests decode on the target
+   alone on the same worker; speculative sampling with rejection is not
+   built. Batch 1, because the roadmap's claim is a low-concurrency
+   latency claim; the batched prompt-lookup engine (`spec_cont`) is where
+   speculation under load is studied. Verified: fake-model tests check
+   the acceptance and cache bookkeeping for perfect, partly wrong and
+   useless drafts, EOS, cancel and fallback
+   (`tests/test_spec_draft_logic.py`). The 0.5B oracle checks token
+   exactness with full acceptance and with forced rejections, and through
+   the service with streaming and stop strings (`tests/test_spec_draft.py`).
+   Exposed as `serve.py --engine spec_draft --draft-model ...` with
+   `nanoserve_spec_*` metrics. Measured by `bench/spec_draft_study.py`
+   (plain vs speculative on the same prompts, alternating order, outputs
+   must match, code / rewrite / prose groups) in the next quiet window.
+   The CPU smoke only checks the plumbing: the 0.5B drafting for itself
+   gives 0.72 to 0.75x, as expected when the draft costs as much per
+   token as the target. Fixed alongside: `serve.py --engine spec_cont`
+   crashed at startup because the engine did not accept the service's
+   streaming callbacks; it now streams every committed token and honours
+   cancel, deadlines and stop strings.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

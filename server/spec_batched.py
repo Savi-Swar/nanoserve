@@ -26,7 +26,7 @@ from __future__ import annotations
 import torch
 from transformers import DynamicCache
 
-from .engine import ContinuousBatchEngine, _SENTINEL
+from .engine import _SENTINEL, ContinuousBatchEngine
 from .paged_exec import PagedBatchState
 from .request import Request
 
@@ -74,7 +74,6 @@ class SpecPagedState(PagedBatchState):
 
         dev = self.m.device
         B = self.size
-        bs = self.block_size
         nL = self.store.n_layers
         pad_id = self.m.tokenizer.pad_token_id or self.m.eos_id or 0
 
@@ -192,6 +191,8 @@ class BatchedSpecEngine(ContinuousBatchEngine):
         self,
         model,
         on_finish=None,
+        on_token=None,
+        on_event=None,
         max_batch=16,
         num_blocks=4096,
         block_size=16,
@@ -201,7 +202,7 @@ class BatchedSpecEngine(ContinuousBatchEngine):
         # skip ContinuousBatchEngine.__init__ (it builds a contiguous BatchState)
         from .engine import Engine
 
-        Engine.__init__(self, model, on_finish)
+        Engine.__init__(self, model, on_finish, on_token, on_event)
         self.max_batch = max_batch
         self.state = SpecPagedState(
             model,
@@ -211,9 +212,23 @@ class BatchedSpecEngine(ContinuousBatchEngine):
             draft=draft,
         )
 
+    def _stream(self, sent: dict):
+        """Push every token committed since the last call (a speculative step
+        commits a different number per row)."""
+        if not self.on_token:
+            return
+        for i in range(self.state.size):
+            r = self.state.reqs[i]
+            for t in r.output_tokens[sent.get(r.id, 0) :]:
+                self.on_token(r, t)
+            sent[r.id] = r.num_output
+
     def _run(self):
+        import time
+
         stop = False
         pending: list[Request] = []
+        sent: dict[int, int] = {}  # request id -> tokens already streamed
         while True:
             if self.state.size == 0 and not pending and self._q.empty():
                 item = self._q.get()
@@ -227,26 +242,44 @@ class BatchedSpecEngine(ContinuousBatchEngine):
                     break
                 pending.append(item)
 
+            now = time.perf_counter()
+            pending = [r for r in pending if not self._skip_before_admit(r, now)]
             still = []
             for req in pending:
                 room = self.state.size < self.max_batch
                 fits = self.state.can_admit(req)
                 force = self.state.size == 0 and not still
                 if room and (fits or force):
-                    import time
-
                     req.schedule_time = time.perf_counter()
+                    req.status = "running"
+                    self._emit("scheduled", req)
                     self.state.add([req])
+                    self._emit("first_token", req)
                 else:
                     still.append(req)
             pending = still
+            self._stream(sent)
+
+            dead = self._collect_dead(self.state, time.perf_counter())
+            if dead:
+                dead_reqs = [self.state.reqs[i] for i in dead]
+                self.state.evict(dead)
+                for r in dead_reqs:
+                    sent.pop(r.id, None)
+                    self._emit(r.status, r)
+                    self.on_finish(r)
 
             if self.state.size > 0:
-                finished = self.state.step()
-                for i in finished:
-                    self.on_finish(self.state.reqs[i])
+                finished = sorted(self.state.step())
+                self._stream(sent)
+                done_reqs = [self.state.reqs[i] for i in finished]
                 if finished:
                     self.state.evict(finished)
+                for r in done_reqs:
+                    sent.pop(r.id, None)
+                    r.status = "done"
+                    self._emit("finish", r)
+                    self.on_finish(r)
 
             if stop and self.state.size == 0 and not pending and self._q.empty():
                 return
