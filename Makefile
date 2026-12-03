@@ -12,7 +12,7 @@ DEVICE ?= cpu
 help:
 	@echo "nanoserve targets:"
 	@echo "  install    uv sync (creates .venv with torch, transformers, pytest, ruff)"
-	@echo "  compare    nanoserve vs llama.cpp on this Mac, C in {1,8,32}, R runs -> results/compare.{json,md}"
+	@echo "  compare    nanoserve vs llama.cpp on this Mac, C in {1,8,32}, R runs -> results/compare.{json,md} and the README block"
 	@echo "  gguf       fetch the fp16 GGUF the reference server loads (3.6 GB) -> models/"
 	@echo "  serve      run the OpenAI-compatible server on :8000 (paged engine, auto device)"
 	@echo "  test       fast test suite (python -m pytest -q)"
@@ -42,6 +42,7 @@ install:
 R ?= 5
 compare: gguf
 	uv run python -m bench.compare --runs $(R)
+	uv run python -m bench.fill_readme
 
 gguf:
 	@test -f models/qwen2.5-1.5b-instruct-fp16.gguf || { mkdir -p models && \

@@ -31,6 +31,7 @@ No third-party dependencies: stdlib HTTP client, threads, subprocess.
 from __future__ import annotations
 
 import argparse
+import datetime
 import http.client
 import json
 import os
@@ -718,6 +719,7 @@ def main(argv=None) -> int:
 
     env = environment(args)
     env["load_avg_at_start"] = os.getloadavg()
+    env["date"] = datetime.datetime.now().astimezone().isoformat(timespec="minutes")
     print("environment:", json.dumps(env, indent=2))
     if env["load_avg_at_start"][0] > args.max_load:
         print(
