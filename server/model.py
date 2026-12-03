@@ -24,9 +24,11 @@ def pick_device(pref: str | None = None) -> str:
 
 
 def pick_dtype(device: str) -> torch.dtype:
-    # MPS fp16 matmul is buggy for these head dims (Metal "incompatible
-    # dimensions"), so dev on Mac uses fp32. Real GPU runs use fp16 on CUDA.
-    if device == "cuda":
+    # fp16 on GPUs. MPS fp16 matmul used to fail for these head dims (Metal
+    # "incompatible dimensions"); on torch 2.15 it works and is token-exact
+    # against CPU fp32 greedy for Qwen2.5-1.5B (bf16 is not: it diverges after
+    # a few tokens), so MPS gets fp16 too. CPU stays fp32.
+    if device in ("cuda", "mps"):
         return torch.float16
     return torch.float32
 
