@@ -12,6 +12,7 @@ That ratio doesn't depend on CPU timing, so it's a clean audit number.
 Exactness: reused prefix KV must yield output token-identical to a full prefill
 (checked against naive).
 """
+
 from __future__ import annotations
 
 from transformers import DynamicCache
@@ -21,14 +22,16 @@ class PrefixCache:
     def __init__(self, model):
         self.m = model
         self.entries: list[tuple[tuple, DynamicCache, int]] = []  # (ids, kv, len)
-        self.tokens_total = 0      # prompt tokens if we prefilled everything
-        self.tokens_computed = 0   # prompt tokens we actually ran through the model
+        self.tokens_total = 0  # prompt tokens if we prefilled everything
+        self.tokens_computed = 0  # prompt tokens we actually ran through the model
         self.hits = 0
 
     def _clone(self, cache, L: int) -> DynamicCache:
         c = DynamicCache()
         for i, layer in enumerate(cache.layers):
-            c.update(layer.keys[:, :, :L, :].clone(), layer.values[:, :, :L, :].clone(), i)
+            c.update(
+                layer.keys[:, :, :L, :].clone(), layer.values[:, :, :L, :].clone(), i
+            )
         return c
 
     def _longest_prefix(self, ids: list[int]):
@@ -64,7 +67,12 @@ class PrefixCache:
         return logits, cache, cur
 
     def stats(self) -> dict:
-        saved = 1 - self.tokens_computed / self.tokens_total if self.tokens_total else 0.0
-        return {"prefill_tokens_total": self.tokens_total,
-                "prefill_tokens_computed": self.tokens_computed,
-                "prefill_saved": saved, "hits": self.hits}
+        saved = (
+            1 - self.tokens_computed / self.tokens_total if self.tokens_total else 0.0
+        )
+        return {
+            "prefill_tokens_total": self.tokens_total,
+            "prefill_tokens_computed": self.tokens_computed,
+            "prefill_saved": saved,
+            "hits": self.hits,
+        }

@@ -15,6 +15,7 @@ No model, no wall clock, no threads: virtual time is the step counter.
 
     python -m bench.sched_replay --n 500 --seeds 0 1 2
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,9 +46,10 @@ class PyScheduler:
 
     def __init__(self, num_blocks, block_size):
         from server.paged_cache import BlockAllocator
+
         self.alloc = BlockAllocator(num_blocks, block_size)
         self.bs = block_size
-        self.rows = []          # [rid, sid, len, emitted, max_new]
+        self.rows = []  # [rid, sid, len, emitted, max_new]
         self._sid = 0
 
     @property
@@ -116,7 +118,9 @@ def run_trace(sched, trace):
                 else:
                     break
             sid = sched.admit(idx, plen, olen)
-            h.update(b"A%d:%d:%s" % (idx, sid, bytes(str(list(sched.table(sid))), "ascii")))
+            h.update(
+                b"A%d:%d:%s" % (idx, sid, bytes(str(list(sched.table(sid))), "ascii"))
+            )
             waiting.pop(0)
         if sched.size > 0:
             slots, lens = sched.plan_step()
@@ -138,6 +142,7 @@ def main():
 
     try:
         import nanoserve_core as nc
+
         have_cpp = True
     except ImportError:
         have_cpp = False
@@ -149,17 +154,31 @@ def main():
         h_py1, steps, t_py = run_trace(PyScheduler(NUM_BLOCKS, BLOCK_SIZE), trace)
         h_py2, _, _ = run_trace(PyScheduler(NUM_BLOCKS, BLOCK_SIZE), trace)
         det = h_py1 == h_py2
-        row = {"seed": seed, "steps": steps, "hash": h_py1[:16],
-               "py_deterministic": det, "py_s": t_py}
-        line = (f"seed {seed}: {steps} steps  hash {h_py1[:16]}  "
-                f"py {steps / t_py:,.0f} steps/s")
+        row = {
+            "seed": seed,
+            "steps": steps,
+            "hash": h_py1[:16],
+            "py_deterministic": det,
+            "py_s": t_py,
+        }
+        line = (
+            f"seed {seed}: {steps} steps  hash {h_py1[:16]}  "
+            f"py {steps / t_py:,.0f} steps/s"
+        )
         if have_cpp:
             h_cc1, _, t_cc = run_trace(nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE), trace)
             h_cc2, _, _ = run_trace(nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE), trace)
-            row.update({"cpp_matches_py": h_cc1 == h_py1,
-                        "cpp_deterministic": h_cc1 == h_cc2, "cpp_s": t_cc})
-            line += (f"  c++ {steps / t_cc:,.0f} steps/s "
-                     f"({t_py / t_cc:.1f}x)  match={h_cc1 == h_py1}")
+            row.update(
+                {
+                    "cpp_matches_py": h_cc1 == h_py1,
+                    "cpp_deterministic": h_cc1 == h_cc2,
+                    "cpp_s": t_cc,
+                }
+            )
+            line += (
+                f"  c++ {steps / t_cc:,.0f} steps/s "
+                f"({t_py / t_cc:.1f}x)  match={h_cc1 == h_py1}"
+            )
         results.append(row)
         print(line)
         assert det, "python scheduler is nondeterministic"
@@ -169,8 +188,11 @@ def main():
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:
-        json.dump({"max_batch": MAX_BATCH, "num_blocks": NUM_BLOCKS,
-                   "rows": results}, f, indent=2)
+        json.dump(
+            {"max_batch": MAX_BATCH, "num_blocks": NUM_BLOCKS, "rows": results},
+            f,
+            indent=2,
+        )
     print(f"wrote {a.out}")
 
 

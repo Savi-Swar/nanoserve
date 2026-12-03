@@ -6,6 +6,7 @@ results/sweep.json for bench.plot.
 
 On CPU keep --n and --rates small; on a CUDA GPU push them up.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,10 +44,18 @@ def main():
         for rate in a.rates:
             print(f"\n>>> engine={engine} rate={rate}")
             args = SimpleNamespace(
-                model=a.model, engine=engine, rate=rate, n=a.n,
-                max_tokens=a.max_tokens, temperature=a.temperature, seed=a.seed,
-                device=a.device, batch_size=a.batch_size, max_wait=a.max_wait,
-                max_batch=a.max_batch, out=None,
+                model=a.model,
+                engine=engine,
+                rate=rate,
+                n=a.n,
+                max_tokens=a.max_tokens,
+                temperature=a.temperature,
+                seed=a.seed,
+                device=a.device,
+                batch_size=a.batch_size,
+                max_wait=a.max_wait,
+                max_batch=a.max_batch,
+                out=None,
             )
             report = run(args, model=model)
             runs.append(report.to_dict(a.model, rate, a.max_tokens))

@@ -4,6 +4,7 @@ engine is built from: prefill and single-step decode.
 The batched engine generalizes exactly these two calls, so they're kept
 explicit here.
 """
+
 from __future__ import annotations
 
 import torch
@@ -42,7 +43,8 @@ class ModelRunner:
             self.dtype = dtype or torch.float16
             self.tokenizer = AutoTokenizer.from_pretrained(model_name)
             self.model = AutoModelForCausalLM.from_pretrained(
-                model_name, torch_dtype=self.dtype, device_map="balanced").eval()
+                model_name, torch_dtype=self.dtype, device_map="balanced"
+            ).eval()
             self.device = next(self.model.get_input_embeddings().parameters()).device
         else:
             self.device = pick_device(device)

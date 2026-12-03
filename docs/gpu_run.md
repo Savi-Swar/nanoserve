@@ -37,7 +37,13 @@ python scripts/gpu_run.py       # sweep + trace + audit + noise + vLLM + rooflin
 5. Show the graphs inline:
    ```python
    from IPython.display import Image, display
-   for f in ["throughput_vs_rate", "ttft_p99_by_engine", "throughput_by_engine", "latency_throughput"]:
+
+   for f in [
+       "throughput_vs_rate",
+       "ttft_p99_by_engine",
+       "throughput_by_engine",
+       "latency_throughput",
+   ]:
        display(Image(f"results/{f}.png"))
    ```
 

@@ -1,4 +1,5 @@
 """Request + sampling types shared across every engine."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -21,16 +22,22 @@ class Request:
     id: int
     prompt: str
     sampling: SamplingParams
-    prompt_ids: list[int] | None = None  # pre-tokenized (trace replay uses exact lengths)
+    prompt_ids: list[int] | None = (
+        None  # pre-tokenized (trace replay uses exact lengths)
+    )
 
     def input_ids(self, model) -> list[int]:
         """Token ids for this request: pre-tokenized if supplied (trace
         replay), else encode the prompt text."""
-        return self.prompt_ids if self.prompt_ids is not None else model.encode(self.prompt)
+        return (
+            self.prompt_ids
+            if self.prompt_ids is not None
+            else model.encode(self.prompt)
+        )
 
     # --- filled in as the request flows through the system ---
-    arrival_time: float | None = None      # when the load generator released it
-    schedule_time: float | None = None     # when an engine first touched it
+    arrival_time: float | None = None  # when the load generator released it
+    schedule_time: float | None = None  # when an engine first touched it
     first_token_time: float | None = None  # TTFT anchor
     finish_time: float | None = None
     prompt_len: int = 0
@@ -39,7 +46,7 @@ class Request:
     # --- request lifecycle (server) ------------------------------------
     # status walks: queued -> running -> done | cancelled | timeout
     status: str = "new"
-    deadline: float | None = None          # perf_counter time to evict by (timeout)
+    deadline: float | None = None  # perf_counter time to evict by (timeout)
 
     @property
     def finished_ok(self) -> bool:
@@ -78,5 +85,6 @@ class Request:
         return gen / n if n > 0 else 0.0
 
     def meets_slo(self, ttft_s: float, tpot_s: float) -> bool:
-        return (self.finish_time is not None
-                and self.ttft <= ttft_s and self.tpot <= tpot_s)
+        return (
+            self.finish_time is not None and self.ttft <= ttft_s and self.tpot <= tpot_s
+        )

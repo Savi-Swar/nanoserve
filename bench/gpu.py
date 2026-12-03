@@ -2,6 +2,7 @@
 reports mean/peak SM utilization over the run. No-ops (returns None) with no
 NVIDIA GPU (e.g. the Mac dev box), so the harness stays portable.
 """
+
 from __future__ import annotations
 
 import shutil

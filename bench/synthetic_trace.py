@@ -43,6 +43,7 @@ Run standalone to inspect the generated distribution:
 
     python -m bench.synthetic_trace --n 256 --mean-ctx 2000 --mean-out 64
 """
+
 from __future__ import annotations
 
 import argparse
@@ -54,8 +55,9 @@ from server.request import Request, SamplingParams
 FILLER_TOKEN = 1000  # any benign in-vocab id; content is irrelevant to timing
 
 
-def _lognormal_lengths(rng: random.Random, n: int, mean: float, spread: float,
-                       lo: int = 1) -> list[int]:
+def _lognormal_lengths(
+    rng: random.Random, n: int, mean: float, spread: float, lo: int = 1
+) -> list[int]:
     """`n` positive integer lengths, heavy-tailed (lognormal) with the given
     arithmetic `mean`. `spread` is the sigma of the underlying log-space normal:
     larger sigma => heavier tail. Solve for mu so the lognormal's mean equals the
@@ -104,12 +106,16 @@ def build_longcontext_requests(
     t = 0.0
     for i in range(n):
         t += rng.expovariate(rate)  # exponential gap => Poisson arrivals
-        reqs.append(Request(
-            id=i, prompt="",
-            sampling=SamplingParams(
-                max_tokens=out_lens[i], temperature=0.0, ignore_eos=True),
-            prompt_ids=[FILLER_TOKEN] * ctx_lens[i],
-        ))
+        reqs.append(
+            Request(
+                id=i,
+                prompt="",
+                sampling=SamplingParams(
+                    max_tokens=out_lens[i], temperature=0.0, ignore_eos=True
+                ),
+                prompt_ids=[FILLER_TOKEN] * ctx_lens[i],
+            )
+        )
         offsets.append(t)
     base = offsets[0] if offsets else 0.0
     return reqs, [o - base for o in offsets]
@@ -147,7 +153,9 @@ def describe(requests: list[Request]) -> dict:
     def _stats(vals):
         pct = _percentiles(vals)
         return {
-            "p50": pct[50], "p90": pct[90], "p99": pct[99],
+            "p50": pct[50],
+            "p90": pct[90],
+            "p99": pct[99],
             "mean": (sum(vals) / len(vals)) if vals else 0.0,
             "max": max(vals) if vals else 0,
         }
@@ -158,9 +166,10 @@ def describe(requests: list[Request]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(
         description="Generate and inspect a synthetic long-context "
-                    "(RAG / doc-QA) workload: a prefill-dominated, "
-                    "KV-pressure-heavy regime distinct from the decode-dominated "
-                    "Azure conversational trace.")
+        "(RAG / doc-QA) workload: a prefill-dominated, "
+        "KV-pressure-heavy regime distinct from the decode-dominated "
+        "Azure conversational trace."
+    )
     ap.add_argument("--n", type=int, default=256)
     ap.add_argument("--mean-ctx", type=int, default=2000)
     ap.add_argument("--ctx-spread", type=float, default=0.8)
@@ -171,24 +180,34 @@ def main() -> None:
     args = ap.parse_args()
 
     reqs, offsets = build_longcontext_requests(
-        n=args.n, mean_ctx=args.mean_ctx, ctx_spread=args.ctx_spread,
-        mean_out=args.mean_out, out_spread=args.out_spread,
-        rate=args.rate, seed=args.seed,
+        n=args.n,
+        mean_ctx=args.mean_ctx,
+        ctx_spread=args.ctx_spread,
+        mean_out=args.mean_out,
+        out_spread=args.out_spread,
+        rate=args.rate,
+        seed=args.seed,
     )
     d = describe(reqs)
     c, o = d["context"], d["output"]
 
     print("long-context synthetic workload (RAG / doc-QA regime)")
     print(f"  requests           : {d['n']}")
-    print(f"  target arrival rate : {args.rate:.2f} req/s "
-          f"(realized {effective_rate(offsets):.2f} req/s)")
+    print(
+        f"  target arrival rate : {args.rate:.2f} req/s "
+        f"(realized {effective_rate(offsets):.2f} req/s)"
+    )
     print(f"  span               : {offsets[-1]:.2f} s")
     print("  context tokens (prompt), heavy-tailed, prefill-dominated:")
-    print(f"    p50={c['p50']:.0f}  p90={c['p90']:.0f}  p99={c['p99']:.0f}  "
-          f"mean={c['mean']:.0f}  max={c['max']:.0f}")
+    print(
+        f"    p50={c['p50']:.0f}  p90={c['p90']:.0f}  p99={c['p99']:.0f}  "
+        f"mean={c['mean']:.0f}  max={c['max']:.0f}"
+    )
     print("  output tokens (generated), short by design:")
-    print(f"    p50={o['p50']:.0f}  p90={o['p90']:.0f}  p99={o['p99']:.0f}  "
-          f"mean={o['mean']:.0f}  max={o['max']:.0f}")
+    print(
+        f"    p50={o['p50']:.0f}  p90={o['p90']:.0f}  p99={o['p99']:.0f}  "
+        f"mean={o['mean']:.0f}  max={o['max']:.0f}"
+    )
 
 
 if __name__ == "__main__":

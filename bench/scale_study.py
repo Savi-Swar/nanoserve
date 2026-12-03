@@ -19,6 +19,7 @@ minutes on a T4.
     python -m bench.scale_study --device cuda \
         --models Qwen/Qwen2.5-0.5B Qwen/Qwen2.5-1.5B Qwen/Qwen2.5-3B
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,16 +40,22 @@ from bench.roofline import estimate_params, config_from_runner, crossover_batch
 # (a) speculative decoding. GENERIC = novel prose with no repeated n-grams for
 # prompt-lookup to latch onto; GROUNDED = a repetitive list to continue, where
 # the last n-gram already appeared verbatim.
-SPEC_GENERIC = ("Explain the theory of general relativity in a detailed "
-                "paragraph, describing how mass curves spacetime.")
-SPEC_GROUNDED = ("Repeat this list exactly: alpha beta gamma delta alpha beta "
-                 "gamma delta alpha beta gamma delta alpha beta gamma")
+SPEC_GENERIC = (
+    "Explain the theory of general relativity in a detailed "
+    "paragraph, describing how mass curves spacetime."
+)
+SPEC_GROUNDED = (
+    "Repeat this list exactly: alpha beta gamma delta alpha beta "
+    "gamma delta alpha beta gamma delta alpha beta gamma"
+)
 SPEC_N = 32  # tokens generated per prompt
 
 # (b) prefix caching. A shared system prompt, then a second request reusing it
 # verbatim; prefill_saved is the fraction of prompt tokens skipped.
-SYSTEM = ("You are a helpful, precise assistant. Read the user's question "
-          "carefully, think step by step, and answer concisely and correctly. ")
+SYSTEM = (
+    "You are a helpful, precise assistant. Read the user's question "
+    "carefully, think step by step, and answer concisely and correctly. "
+)
 PREFIX_PROMPTS = [
     SYSTEM + "Question: What is the capital of France?",
     SYSTEM + "Question: How many legs does a spider have?",
@@ -75,8 +82,9 @@ def spec_tokens_per_forward(m, prompt, n):
     """Run one prompt through the speculative engine synchronously and return
     its tokens-per-forward-pass (naive baseline is always 1.0)."""
     eng = SpeculativeEngine(m)
-    req = Request(0, prompt, SamplingParams(max_tokens=n, temperature=0.0,
-                                            ignore_eos=True))
+    req = Request(
+        0, prompt, SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
+    )
     eng._process(req)  # synchronous, fills req.output_tokens
     return eng.stats()["tokens_per_forward"]
 
@@ -121,16 +129,20 @@ def audit_model(model_name, device):
     print(f"  spec tokens/forward : generic {sg:.2f}   grounded {sr:.2f}")
 
     ps = prefix_saved(m, PREFIX_PROMPTS)
-    print(f"  prefix prefill_saved: {ps*100:.0f}%")
+    print(f"  prefix prefill_saved: {ps * 100:.0f}%")
 
     ppl_fp16, ppl_8, ppl_delta = kv8_ppl_delta(m)
-    print(f"  8-bit KV perplexity : fp16 {ppl_fp16:.2f} -> 8bit {ppl_8:.2f} "
-          f"(delta {ppl_delta:+.3f})")
+    print(
+        f"  8-bit KV perplexity : fp16 {ppl_fp16:.2f} -> 8bit {ppl_8:.2f} "
+        f"(delta {ppl_delta:+.3f})"
+    )
 
     params, kv_per_tok, b_star = predicted_crossover(m)
-    print(f"  roofline B*         : {b_star:.1f}  "
-          f"(params {params/1e9:.3f}B, KV {kv_per_tok/1024:.1f} KiB/tok, "
-          f"S={ROOFLINE_SEQ_LEN}, {T4_MEM_BW_GBPS:.0f} GB/s)")
+    print(
+        f"  roofline B*         : {b_star:.1f}  "
+        f"(params {params / 1e9:.3f}B, KV {kv_per_tok / 1024:.1f} KiB/tok, "
+        f"S={ROOFLINE_SEQ_LEN}, {T4_MEM_BW_GBPS:.0f} GB/s)"
+    )
 
     return {
         "model": model_name,
@@ -169,25 +181,33 @@ def print_table(results):
     print("-" * (w0 + wc * len(cols)))
     row("spec tok/fwd (generic)", [f"{r['spec_generic_tpf']:.2f}" for r in results])
     row("spec tok/fwd (grounded)", [f"{r['spec_grounded_tpf']:.2f}" for r in results])
-    row("prefix prefill_saved", [f"{r['prefix_saved']*100:.0f}%" for r in results])
+    row("prefix prefill_saved", [f"{r['prefix_saved'] * 100:.0f}%" for r in results])
     row("8bit KV ppl delta", [f"{r['ppl_delta_8bit']:+.3f}" for r in results])
-    row("predicted crossover B*", [f"{r['predicted_crossover_batch']:.1f}" for r in results])
+    row(
+        "predicted crossover B*",
+        [f"{r['predicted_crossover_batch']:.1f}" for r in results],
+    )
     print("-" * (w0 + wc * len(cols)))
-    row("params (B)", [f"{r['params']/1e9:.3f}" for r in results])
-    row("KV KiB/token", [f"{r['kv_bytes_per_token']/1024:.1f}" for r in results])
+    row("params (B)", [f"{r['params'] / 1e9:.3f}" for r in results])
+    row("KV KiB/token", [f"{r['kv_bytes_per_token'] / 1024:.1f}" for r in results])
     print("=" * (w0 + wc * len(cols)))
-    print("Read across a row: does the 0.5B finding hold as the model grows? "
-          "Spec stays workload-bound (grounded >> generic at every size); "
-          "prefix caching keeps saving; 8-bit KV stays cheap; B* shifts with "
-          "the params/KV-bytes ratio.")
+    print(
+        "Read across a row: does the 0.5B finding hold as the model grows? "
+        "Spec stays workload-bound (grounded >> generic at every size); "
+        "prefix caching keeps saving; 8-bit KV stays cheap; B* shifts with "
+        "the params/KV-bytes ratio."
+    )
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--models", nargs="+",
-                   default=["Qwen/Qwen2.5-0.5B", "Qwen/Qwen2.5-1.5B",
-                            "Qwen/Qwen2.5-3B"])
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--models",
+        nargs="+",
+        default=["Qwen/Qwen2.5-0.5B", "Qwen/Qwen2.5-1.5B", "Qwen/Qwen2.5-3B"],
+    )
     p.add_argument("--device", default="cpu")
     p.add_argument("--out", default="results/scale.json")
     a = p.parse_args()

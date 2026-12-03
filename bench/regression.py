@@ -35,6 +35,7 @@ never running dry, so we recompute the same metric with a right-sized allocator.
 Identical to memory_study's output (verified against results/memory.json) while
 staying instant and memory-cheap.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,18 +59,18 @@ N_SEQS = 64
 BLOCK_SIZE = 16
 MAX_LEN = 512
 MEAN_OUT = 128
-BYTES_PER_TOKEN = 12288      # Qwen2.5-0.5B fp16 KV
+BYTES_PER_TOKEN = 12288  # Qwen2.5-0.5B fp16 KV
 BUDGET_MIB = 256
 SEED = 0
 
 # --- micro-benchmark knobs --------------------------------------------------
-MICRO_OPS = 200_000          # target allocator ops per timed repeat
-MICRO_REPEATS = 5            # median over repeats to damp timing noise
+MICRO_OPS = 200_000  # target allocator ops per timed repeat
+MICRO_REPEATS = 5  # median over repeats to damp timing noise
 
 # --- regression thresholds --------------------------------------------------
-FRAG_TOL = 0.03              # frag may rise at most 3% relative (deterministic)
-CAP_TOL = 0.03              # capacity may drop at most 3% (deterministic)
-OPS_TOL = 0.50              # ops/sec: informational only, warn on a big drop
+FRAG_TOL = 0.03  # frag may rise at most 3% relative (deterministic)
+CAP_TOL = 0.03  # capacity may drop at most 3% (deterministic)
+OPS_TOL = 0.50  # ops/sec: informational only, warn on a big drop
 
 
 # ---------------------------------------------------------------------------
@@ -123,10 +124,10 @@ def _alloc_workload(n_ops: int, seed: int) -> int:
             ops += 1
         live.append(seq_id)
         seq_id += 1
-        if len(live) > 32:                 # retire oldest -> free-list churn
+        if len(live) > 32:  # retire oldest -> free-list churn
             alloc.free_seq(live.pop(0))
             ops += 1
-    for s in live:                         # drain
+    for s in live:  # drain
         alloc.free_seq(s)
         ops += 1
     return ops
@@ -195,34 +196,54 @@ def check(path: str = BASELINE_PATH) -> int:
     #   shared runners, so it can't be gated against a cross-machine baseline).
     rows = [
         ("frag (paged)", base["paged_frag"], cur["paged_frag"], "up", FRAG_TOL, True),
-        ("capacity (paged)", base["paged_capacity"], cur["paged_capacity"], "down", CAP_TOL, True),
-        ("alloc ops/sec", base["alloc_ops_per_sec"], cur["alloc_ops_per_sec"], "down", OPS_TOL, False),
+        (
+            "capacity (paged)",
+            base["paged_capacity"],
+            cur["paged_capacity"],
+            "down",
+            CAP_TOL,
+            True,
+        ),
+        (
+            "alloc ops/sec",
+            base["alloc_ops_per_sec"],
+            cur["alloc_ops_per_sec"],
+            "down",
+            OPS_TOL,
+            False,
+        ),
     ]
 
     print("=" * 74)
-    print(f"{'metric':<18}{'baseline':>14}{'current':>14}{'Δ%':>9}{'limit':>9}  verdict")
+    print(
+        f"{'metric':<18}{'baseline':>14}{'current':>14}{'Δ%':>9}{'limit':>9}  verdict"
+    )
     print("-" * 74)
     failed = False
     for label, b, c, direction, tol, gate in rows:
         b = float(b)
         c = float(c)
-        rel = (c - b) / b if b else 0.0            # signed relative change
+        rel = (c - b) / b if b else 0.0  # signed relative change
         if direction == "up":
-            regressed = rel > tol                   # went up too much
-            limit = f"+{tol*100:.0f}%"
+            regressed = rel > tol  # went up too much
+            limit = f"+{tol * 100:.0f}%"
         else:
-            regressed = rel < -tol                  # dropped too much
-            limit = f"-{tol*100:.0f}%"
+            regressed = rel < -tol  # dropped too much
+            limit = f"-{tol * 100:.0f}%"
         if regressed:
             verdict = "FAIL" if gate else "warn"
         else:
             verdict = "ok"
         failed = failed or (regressed and gate)
-        print(f"{label:<18}{b:>14.4g}{c:>14.4g}{rel*100:>+8.1f}%{limit:>9}  {verdict}")
+        print(
+            f"{label:<18}{b:>14.4g}{c:>14.4g}{rel * 100:>+8.1f}%{limit:>9}  {verdict}"
+        )
     print("=" * 74)
 
     if failed:
-        print("PERF REGRESSION: a deterministic metric moved past its threshold. See table above.")
+        print(
+            "PERF REGRESSION: a deterministic metric moved past its threshold. See table above."
+        )
         return 1
     print("PASS: no regression in the deterministic metrics.")
     return 0
@@ -231,10 +252,16 @@ def check(path: str = BASELINE_PATH) -> int:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--update-baseline", action="store_true",
-                   help="run the proxy and (over)write results/baseline.json")
-    g.add_argument("--check", action="store_true",
-                   help="run the proxy and gate against the committed baseline")
+    g.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="run the proxy and (over)write results/baseline.json",
+    )
+    g.add_argument(
+        "--check",
+        action="store_true",
+        help="run the proxy and gate against the committed baseline",
+    )
     p.add_argument("--baseline", default=BASELINE_PATH, help="baseline JSON path")
     a = p.parse_args()
 

@@ -1,6 +1,7 @@
 """Turn finished Requests into metrics: throughput, TTFT tail, end-to-end
 latency tail, queue delay, GPU util.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -28,8 +29,8 @@ class Report:
     n: int
     wall: float
     out_tokens: int
-    throughput: float          # output tok/s across the whole run
-    ttft: dict                 # p50/p90/p99 seconds
+    throughput: float  # output tok/s across the whole run
+    ttft: dict  # p50/p90/p99 seconds
     e2e: dict
     queue: dict
     per_req_decode_tps: float  # median steady-state decode speed
@@ -55,7 +56,7 @@ class Report:
 
     def render(self) -> str:
         def ms(d):
-            return f"p50={d['p50']*1e3:6.0f}ms  p90={d['p90']*1e3:6.0f}ms  p99={d['p99']*1e3:6.0f}ms"
+            return f"p50={d['p50'] * 1e3:6.0f}ms  p90={d['p90'] * 1e3:6.0f}ms  p99={d['p99'] * 1e3:6.0f}ms"
 
         lines = [
             f"engine={self.engine}  device={self.device}  requests={self.n}",

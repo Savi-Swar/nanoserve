@@ -12,6 +12,7 @@ host or driver serializes and no engine change can help.
 
     python scripts/overlap_probe.py
 """
+
 from __future__ import annotations
 
 import os
@@ -47,20 +48,26 @@ def main():
     w1 = torch.randn(N, N, device=d1, dtype=torch.float16)
 
     # warm
-    work(d0, x0, w0); work(d1, x1, w1); sync_all()
+    work(d0, x0, w0)
+    work(d1, x1, w1)
+    sync_all()
 
     # 1. raw kernels
     t0 = time.perf_counter()
-    work(d0, x0, w0); sync_all()
-    work(d1, x1, w1); sync_all()
+    work(d0, x0, w0)
+    sync_all()
+    work(d1, x1, w1)
+    sync_all()
     serial = time.perf_counter() - t0
     t0 = time.perf_counter()
     work(d0, x0, w0)
     work(d1, x1, w1)
     sync_all()
     conc = time.perf_counter() - t0
-    print(f"raw kernels : serial {serial*1e3:7.1f}ms  concurrent "
-          f"{conc*1e3:7.1f}ms  ratio {serial/conc:.2f}x")
+    print(
+        f"raw kernels : serial {serial * 1e3:7.1f}ms  concurrent "
+        f"{conc * 1e3:7.1f}ms  ratio {serial / conc:.2f}x"
+    )
 
     # 2. graph replays
     graphs = []
@@ -78,16 +85,20 @@ def main():
             graphs.append(g)
     sync_all()
     t0 = time.perf_counter()
-    graphs[0].replay(); sync_all()
-    graphs[1].replay(); sync_all()
+    graphs[0].replay()
+    sync_all()
+    graphs[1].replay()
+    sync_all()
     serial = time.perf_counter() - t0
     t0 = time.perf_counter()
     graphs[0].replay()
     graphs[1].replay()
     sync_all()
     conc = time.perf_counter() - t0
-    print(f"graph replay: serial {serial*1e3:7.1f}ms  concurrent "
-          f"{conc*1e3:7.1f}ms  ratio {serial/conc:.2f}x")
+    print(
+        f"graph replay: serial {serial * 1e3:7.1f}ms  concurrent "
+        f"{conc * 1e3:7.1f}ms  ratio {serial / conc:.2f}x"
+    )
 
     # 3. two pipeline-shaped chains (m0 -> copy -> m1), interleaved
     h1a = torch.empty(N, N, device=d1, dtype=torch.float16)
@@ -98,19 +109,24 @@ def main():
         hbuf.copy_(y)
         return work(d1, hbuf, w1)
 
-    chain(h1a); sync_all()
+    chain(h1a)
+    sync_all()
     t0 = time.perf_counter()
-    chain(h1a); sync_all()
-    chain(h1b); sync_all()
+    chain(h1a)
+    sync_all()
+    chain(h1b)
+    sync_all()
     serial = time.perf_counter() - t0
     t0 = time.perf_counter()
     chain(h1a)
     chain(h1b)
     sync_all()
     conc = time.perf_counter() - t0
-    print(f"2 chains    : serial {serial*1e3:7.1f}ms  concurrent "
-          f"{conc*1e3:7.1f}ms  ratio {serial/conc:.2f}x "
-          f"(ideal ~1.5x: chain B's d0 half overlaps chain A's d1 half)")
+    print(
+        f"2 chains    : serial {serial * 1e3:7.1f}ms  concurrent "
+        f"{conc * 1e3:7.1f}ms  ratio {serial / conc:.2f}x "
+        f"(ideal ~1.5x: chain B's d0 half overlaps chain A's d1 half)"
+    )
 
     p2p = torch.cuda.can_device_access_peer(0, 1)
     print(f"p2p access 0->1: {p2p}")

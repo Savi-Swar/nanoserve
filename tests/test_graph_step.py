@@ -4,6 +4,7 @@ CUDA only (graphs don't exist off-GPU; on CPU the graph engine already
 degrades to the fused step, covered by the CPU suites). The test drives real
 generation far enough that sequences cross block boundaries and rows leave
 and re-enter buckets, which is where stale static buffers would show."""
+
 import os
 
 import pytest
@@ -25,23 +26,34 @@ N = 40
 @pytest.fixture(scope="module")
 def runner():
     from server.model import ModelRunner
+
     return ModelRunner(MODEL, device="cuda")
 
 
 def batch_tokens(runner, graphs, prompts=PROMPTS, n=N):
-    from server.kernels.paged_attention_triton import (restore_attention,
-                                                       use_triton_attention)
+    from server.kernels.paged_attention_triton import (
+        restore_attention,
+        use_triton_attention,
+    )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
     prev = use_triton_attention(runner.model)
     try:
-        state = PagedBatchState(runner, num_blocks=512, block_size=16,
-                                fused=True, graphs=graphs,
-                                graph_buckets=[1, 2, 4])
-        reqs = [Request(i, p, SamplingParams(max_tokens=n, temperature=0.0,
-                                             ignore_eos=True))
-                for i, p in enumerate(prompts)]
+        state = PagedBatchState(
+            runner,
+            num_blocks=512,
+            block_size=16,
+            fused=True,
+            graphs=graphs,
+            graph_buckets=[1, 2, 4],
+        )
+        reqs = [
+            Request(
+                i, p, SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
+            )
+            for i, p in enumerate(prompts)
+        ]
         state.add(reqs)
         while state.any_active:
             finished = state.step()
@@ -62,8 +74,10 @@ def test_graphed_matches_fused(runner):
 def test_graphed_midstream_admit(runner):
     """Rows joining mid-decode change the bucket; the replayed graph must see
     the new row's tables/lens through the static buffers."""
-    from server.kernels.paged_attention_triton import (restore_attention,
-                                                       use_triton_attention)
+    from server.kernels.paged_attention_triton import (
+        restore_attention,
+        use_triton_attention,
+    )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
@@ -72,8 +86,14 @@ def test_graphed_midstream_admit(runner):
 
     prev = use_triton_attention(runner.model)
     try:
-        state = PagedBatchState(runner, num_blocks=512, block_size=16,
-                                fused=True, graphs=True, graph_buckets=[1, 2, 4])
+        state = PagedBatchState(
+            runner,
+            num_blocks=512,
+            block_size=16,
+            fused=True,
+            graphs=True,
+            graph_buckets=[1, 2, 4],
+        )
         ra = Request(0, PROMPTS[0], sp())
         state.add([ra])
         for _ in range(5):

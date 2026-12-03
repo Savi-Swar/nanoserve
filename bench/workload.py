@@ -4,6 +4,7 @@ independent clients hitting a service. Open-loop means arrivals don't wait for
 prior requests to finish, so an overloaded engine builds a real queue and TTFT
 blows up. That queue is what continuous batching kills.
 """
+
 from __future__ import annotations
 
 import random

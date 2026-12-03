@@ -9,15 +9,19 @@ itself preregistered.
 
     python -m bench.scale_serve_compare
 """
+
 from __future__ import annotations
 
 import json
 import os
 
-from bench.scale_serve_predict import (T_B1_C128, kv_tok, weight_bytes)
+from bench.scale_serve_predict import T_B1_C128, kv_tok, weight_bytes
 
-TAGS = {"0.5B": "Qwen/Qwen2.5-0.5B", "1.5B": "Qwen/Qwen2.5-1.5B",
-        "3B": "Qwen/Qwen2.5-3B"}
+TAGS = {
+    "0.5B": "Qwen/Qwen2.5-0.5B",
+    "1.5B": "Qwen/Qwen2.5-1.5B",
+    "3B": "Qwen/Qwen2.5-3B",
+}
 
 
 def _load(path):
@@ -57,20 +61,22 @@ def main():
 
     def judge(name, value, lo, hi):
         if value is None:
-            verdict = "MISSING"      # a step failed; not evidence either way
+            verdict = "MISSING"  # a step failed; not evidence either way
         else:
             verdict = "HELD" if lo <= value <= hi else "FALSIFIED"
         v[name] = {"measured": value, "band": [lo, hi], "verdict": verdict}
-        print(f"{name}: measured {value if value is None else round(value,1)} "
-              f"vs [{lo:.1f}, {hi:.1f}] -> {verdict}")
+        print(
+            f"{name}: measured {value if value is None else round(value, 1)} "
+            f"vs [{lo:.1f}, {hi:.1f}] -> {verdict}"
+        )
 
     # P1 / t-tables
     for tag in ("1.5B", "3B"):
         m = preds["models"][tag]
-        judge(f"P1 {tag} t(B1,c128) ms", graph_cell(tag, 1, 128),
-              *m["P1_t_b1_c128_ms"])
-        judge(f"   {tag} t(B16,c1024) ms", graph_cell(tag, 16, 1024),
-              *m["t_b16_c1024_ms"])
+        judge(f"P1 {tag} t(B1,c128) ms", graph_cell(tag, 1, 128), *m["P1_t_b1_c128_ms"])
+        judge(
+            f"   {tag} t(B16,c1024) ms", graph_cell(tag, 16, 1024), *m["t_b16_c1024_ms"]
+        )
 
     # P2: pin (BW_w, t_o) on 0.5B + 1.5B, check 3B at 15%
     t15 = graph_cell("1.5B", 1, 128)
@@ -84,12 +90,16 @@ def main():
         bw_w = (weight_bytes("1.5B") - weight_bytes("0.5B")) / (a15 - a05)
         t_o = a05 - weight_bytes("0.5B") / bw_w
         pred3 = (weight_bytes("3B") / bw_w + t_o + kvt("3B")) * 1e3
-        out["P2_fit"] = {"bw_w_gbs": bw_w / 1e9, "t_o_ms": t_o * 1e3,
-                         "pred_3B_ms": pred3}
-        print(f"\nP2 fit: BW_w {bw_w/1e9:.0f} GB/s, t_o {t_o*1e3:.2f} ms "
-              f"-> 3B predicted {pred3:.1f} ms")
-        judge("P2 3B t(B1,c128) ms (15% band)", t3,
-              pred3 * 0.85, pred3 * 1.15)
+        out["P2_fit"] = {
+            "bw_w_gbs": bw_w / 1e9,
+            "t_o_ms": t_o * 1e3,
+            "pred_3B_ms": pred3,
+        }
+        print(
+            f"\nP2 fit: BW_w {bw_w / 1e9:.0f} GB/s, t_o {t_o * 1e3:.2f} ms "
+            f"-> 3B predicted {pred3:.1f} ms"
+        )
+        judge("P2 3B t(B1,c128) ms (15% band)", t3, pred3 * 0.85, pred3 * 1.15)
 
     # P3 / P4 from the ladder sweeps
     print()
@@ -98,14 +108,21 @@ def main():
         out["measured"][tag] = p
         g = p.get("paged_fused_graph")
         f_ = p.get("paged_fused")
-        judge(f"P3 {tag} ladder peak tok/s", g,
-              *preds["models"][tag]["P3_ladder_peak_toks"])
+        judge(
+            f"P3 {tag} ladder peak tok/s",
+            g,
+            *preds["models"][tag]["P3_ladder_peak_toks"],
+        )
         if g and f_:
             ok = g >= 1.5 * f_
             v[f"P4 {tag} graph>=1.5x fused"] = {
-                "measured": g / f_, "verdict": "HELD" if ok else "FALSIFIED"}
-            print(f"P4 {tag}: graph/fused = {g/f_:.2f}x -> "
-                  f"{'HELD' if ok else 'FALSIFIED'}")
+                "measured": g / f_,
+                "verdict": "HELD" if ok else "FALSIFIED",
+            }
+            print(
+                f"P4 {tag}: graph/fused = {g / f_:.2f}x -> "
+                f"{'HELD' if ok else 'FALSIFIED'}"
+            )
 
     # P5: percent of vllm across scale, direction only
     print()
@@ -116,22 +133,30 @@ def main():
         g = p.get("paged_fused_graph")
         if vl and vl.get("throughput") and g:
             ratios[tag] = g / vl["throughput"]
-            print(f"   {tag}: nanoserve {g:.1f} / vllm "
-                  f"{vl['throughput']:.1f} = {ratios[tag]*100:.0f}%")
+            print(
+                f"   {tag}: nanoserve {g:.1f} / vllm "
+                f"{vl['throughput']:.1f} = {ratios[tag] * 100:.0f}%"
+            )
     out["vllm_ratios"] = ratios
     if "3B" in ratios:
         base = ratios.get("0.5B", 0.34)
         ok = ratios["3B"] > base
         v["P5 ratio rises with scale"] = {
-            "measured": ratios["3B"], "baseline": base,
-            "verdict": "HELD" if ok else "FALSIFIED"}
-        print(f"P5: {ratios['3B']*100:.0f}% at 3B vs {base*100:.0f}% at 0.5B "
-              f"-> {'HELD' if ok else 'FALSIFIED'}")
+            "measured": ratios["3B"],
+            "baseline": base,
+            "verdict": "HELD" if ok else "FALSIFIED",
+        }
+        print(
+            f"P5: {ratios['3B'] * 100:.0f}% at 3B vs {base * 100:.0f}% at 0.5B "
+            f"-> {'HELD' if ok else 'FALSIFIED'}"
+        )
 
     held = sum(1 for x in v.values() if x["verdict"] == "HELD")
     falsified = sum(1 for x in v.values() if x["verdict"] == "FALSIFIED")
-    print(f"\n{held} held, {falsified} falsified, "
-          f"{len(v) - held - falsified} missing of {len(v)}")
+    print(
+        f"\n{held} held, {falsified} falsified, "
+        f"{len(v) - held - falsified} missing of {len(v)}"
+    )
     os.makedirs("results", exist_ok=True)
     with open("results/scale_serve.json", "w") as f:
         json.dump(out, f, indent=2)

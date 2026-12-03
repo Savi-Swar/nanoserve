@@ -66,6 +66,7 @@ That "spec becomes a net loss for batch >= Y" number is what pairs with a
 measured batched-spec engine. No model download: pulls Qwen2.5-0.5B geometry and
 the crossover predictor from bench.roofline.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -130,13 +131,15 @@ def analyze(a: float, g: int, bstar: float, batches: list[int]) -> dict:
     for B in batches:
         s = speedup(B, a, g, bstar)
         is_win = s > 1.0
-        rows.append({
-            "batch": B,
-            "speedup": s,
-            "cost_factor": cost_factor(B, g, bstar),
-            "committed_per_step": 1.0 + a * g,
-            "win": is_win,
-        })
+        rows.append(
+            {
+                "batch": B,
+                "speedup": s,
+                "cost_factor": cost_factor(B, g, bstar),
+                "committed_per_step": 1.0 + a * g,
+                "win": is_win,
+            }
+        )
         if not is_win and first_loss is None:
             first_loss = B
 
@@ -144,9 +147,9 @@ def analyze(a: float, g: int, bstar: float, batches: list[int]) -> dict:
     # speedup < 1  <=>  B > a*Bstar. So loss starts at floor(a*Bstar)+1.
     loss_from_batch = math.floor(xover) + 1  # >=1 always (xover>=0)
     if xover <= 0.0:
-        verdict = "always loss"           # a=0: no accepted drafts, pure tax
+        verdict = "always loss"  # a=0: no accepted drafts, pure tax
     elif crossover_batch_spec(a, g, bstar) >= max(batches):
-        verdict = "always win"            # within the swept batch range
+        verdict = "always win"  # within the swept batch range
     else:
         verdict = "flips"
 
@@ -155,7 +158,7 @@ def analyze(a: float, g: int, bstar: float, batches: list[int]) -> dict:
         "draft_len": g,
         "bstar": bstar,
         "regime": regime_label(a),
-        "crossover_batch": xover,          # closed form a*Bstar (fractional)
+        "crossover_batch": xover,  # closed form a*Bstar (fractional)
         "loss_from_batch": loss_from_batch,  # integer: net loss for batch >= this
         "first_loss_in_sweep": first_loss,
         "verdict": verdict,
@@ -167,8 +170,10 @@ def print_report(result: dict, batches: list[int]) -> None:
     a = result["acceptance"]
     g = result["draft_len"]
     print(f"\n== acceptance a={a:.2f}  draft g={g}  [{result['regime']}] ==")
-    print(f"  committed tokens/step = 1 + a*g = {1.0 + a*g:.3f}   "
-          f"(vs 1.0 for plain decode)")
+    print(
+        f"  committed tokens/step = 1 + a*g = {1.0 + a * g:.3f}   "
+        f"(vs 1.0 for plain decode)"
+    )
     print(f"  {'B':>6} {'cost_x':>8} {'speedup':>9} {'verdict':>8}")
     for row in result["rows"]:
         tag = "WIN" if row["win"] else "loss"
@@ -177,52 +182,90 @@ def print_report(result: dict, batches: list[int]) -> None:
         xb = result["crossover_batch"]
         if row["batch"] <= xb < row["batch"] * 2 and 0 < xb < max(batches):
             mark = "  <- crossover"
-        print(f"  {row['batch']:>6} {row['cost_factor']:>8.3f} "
-              f"{row['speedup']:>9.3f} {tag:>8}{mark}")
+        print(
+            f"  {row['batch']:>6} {row['cost_factor']:>8.3f} "
+            f"{row['speedup']:>9.3f} {tag:>8}{mark}"
+        )
 
     if result["verdict"] == "always loss":
-        print(f"  => a={a:.2f}: net LOSS at every batch >= 1 "
-              f"(no accepted drafts to pay for the extra compute).")
+        print(
+            f"  => a={a:.2f}: net LOSS at every batch >= 1 "
+            f"(no accepted drafts to pay for the extra compute)."
+        )
     elif result["verdict"] == "always win":
-        print(f"  => a={a:.2f}: still a WIN across the whole swept range "
-              f"(crossover a*Bstar = {result['crossover_batch']:.1f} "
-              f">= max batch {max(batches)}).")
+        print(
+            f"  => a={a:.2f}: still a WIN across the whole swept range "
+            f"(crossover a*Bstar = {result['crossover_batch']:.1f} "
+            f">= max batch {max(batches)})."
+        )
     else:
-        print(f"  => a={a:.2f}: crossover a*Bstar = "
-              f"{result['crossover_batch']:.1f}  ->  net LOSS for batch >= "
-              f"{result['loss_from_batch']}.")
+        print(
+            f"  => a={a:.2f}: crossover a*Bstar = "
+            f"{result['crossover_batch']:.1f}  ->  net LOSS for batch >= "
+            f"{result['loss_from_batch']}."
+        )
 
 
 def main():
     p = argparse.ArgumentParser(
         description="Analytical model of where speculative decoding flips from "
-                    "a win to a net loss as batch size grows.")
-    p.add_argument("--accept", type=float, nargs="+",
-                   default=[0.05, 0.52, 0.92],
-                   help="per-token draft acceptance rate(s) a in [0,1]. "
-                        "Defaults span the project's measured regimes: "
-                        "0.05 generic, 0.52 code, 0.92 grounded.")
-    p.add_argument("--draft", type=int, default=8,
-                   help="draft length g (extra tokens drafted per row).")
-    p.add_argument("--bstar", type=float, default=None,
-                   help="roofline crossover batch B*. Default: computed from "
-                        "bench.roofline for Qwen2.5-0.5B at S=2048 fp16 (~39).")
-    p.add_argument("--seq-len", type=int, default=2048,
-                   help="context length S used to derive B* (default 2048).")
-    p.add_argument("--dtype-bytes", type=int, default=2,
-                   help="bytes per weight/KV element used to derive B* (2=fp16).")
-    p.add_argument("--batches", type=int, nargs="+",
-                   default=[1, 2, 4, 8, 16, 32, 64, 128],
-                   help="batch sizes to evaluate.")
-    p.add_argument("--out", default="results/spec_cost.json",
-                   help="path to write the JSON prediction.")
+        "a win to a net loss as batch size grows."
+    )
+    p.add_argument(
+        "--accept",
+        type=float,
+        nargs="+",
+        default=[0.05, 0.52, 0.92],
+        help="per-token draft acceptance rate(s) a in [0,1]. "
+        "Defaults span the project's measured regimes: "
+        "0.05 generic, 0.52 code, 0.92 grounded.",
+    )
+    p.add_argument(
+        "--draft",
+        type=int,
+        default=8,
+        help="draft length g (extra tokens drafted per row).",
+    )
+    p.add_argument(
+        "--bstar",
+        type=float,
+        default=None,
+        help="roofline crossover batch B*. Default: computed from "
+        "bench.roofline for Qwen2.5-0.5B at S=2048 fp16 (~39).",
+    )
+    p.add_argument(
+        "--seq-len",
+        type=int,
+        default=2048,
+        help="context length S used to derive B* (default 2048).",
+    )
+    p.add_argument(
+        "--dtype-bytes",
+        type=int,
+        default=2,
+        help="bytes per weight/KV element used to derive B* (2=fp16).",
+    )
+    p.add_argument(
+        "--batches",
+        type=int,
+        nargs="+",
+        default=[1, 2, 4, 8, 16, 32, 64, 128],
+        help="batch sizes to evaluate.",
+    )
+    p.add_argument(
+        "--out",
+        default="results/spec_cost.json",
+        help="path to write the JSON prediction.",
+    )
     a = p.parse_args()
 
     bstar = a.bstar if a.bstar is not None else default_bstar(a.seq_len, a.dtype_bytes)
 
     print(f"### nanoserve speculative-decoding cost model ###")
-    print(f"  draft g={a.draft}   roofline crossover B*={bstar:.1f}  "
-          f"(Qwen2.5-0.5B, S={a.seq_len}, fp16)")
+    print(
+        f"  draft g={a.draft}   roofline crossover B*={bstar:.1f}  "
+        f"(Qwen2.5-0.5B, S={a.seq_len}, fp16)"
+    )
     print(f"  model: speedup(B) = (1 + a*g) / (1 + g*min(1, B/B*))")
 
     results = []
@@ -236,30 +279,42 @@ def main():
     generic = min(results, key=lambda r: r["acceptance"])
     print(f"\n### HEADLINE ###")
     if generic["verdict"] == "always loss":
-        print(f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "
-              f"speculative decoding is a net LOSS for batch >= 1.")
+        print(
+            f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "
+            f"speculative decoding is a net LOSS for batch >= 1."
+        )
     elif generic["verdict"] == "always win":
-        print(f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "
-              f"speculative decoding still WINS across batch <= "
-              f"{max(a.batches)}.")
+        print(
+            f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "
+            f"speculative decoding still WINS across batch <= "
+            f"{max(a.batches)}."
+        )
     else:
-        print(f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "
-              f"speculative decoding is a net LOSS for batch >= "
-              f"{generic['loss_from_batch']}.")
+        print(
+            f"  at acceptance a={generic['acceptance']:.2f} (generic prose), "
+            f"speculative decoding is a net LOSS for batch >= "
+            f"{generic['loss_from_batch']}."
+        )
 
     grounded = max(results, key=lambda r: r["acceptance"])
     if grounded is not generic:
         gv = grounded["verdict"]
         if gv == "always win":
-            print(f"  by contrast, at a={grounded['acceptance']:.2f} "
-                  f"(grounded/RAG) it still wins across the swept range.")
+            print(
+                f"  by contrast, at a={grounded['acceptance']:.2f} "
+                f"(grounded/RAG) it still wins across the swept range."
+            )
         elif gv == "always loss":
-            print(f"  even at a={grounded['acceptance']:.2f} "
-                  f"(grounded/RAG) it is a net loss for batch >= 1.")
+            print(
+                f"  even at a={grounded['acceptance']:.2f} "
+                f"(grounded/RAG) it is a net loss for batch >= 1."
+            )
         else:
-            print(f"  by contrast, at a={grounded['acceptance']:.2f} "
-                  f"(grounded/RAG) it stays a win until batch >= "
-                  f"{grounded['loss_from_batch']}.")
+            print(
+                f"  by contrast, at a={grounded['acceptance']:.2f} "
+                f"(grounded/RAG) it stays a win until batch >= "
+                f"{grounded['loss_from_batch']}."
+            )
 
     out = {
         "model": "speedup(B) = (1 + a*g) / (1 + g*min(1, B/Bstar))",

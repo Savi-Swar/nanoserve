@@ -9,6 +9,7 @@ anything without this.
     # compare two engines and rule on whether the gap beats the noise
     python -m bench.repeat --compare continuous paged --runs 5 --rate 8 --n 24
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,8 +21,22 @@ from server.model import ModelRunner
 from .run_bench import run
 
 # two-sided 95% t critical values by degrees of freedom (n-1)
-_T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365,
-        8: 2.306, 9: 2.262, 10: 2.228, 12: 2.179, 15: 2.131, 20: 2.086, 30: 2.042}
+_T95 = {
+    1: 12.706,
+    2: 4.303,
+    3: 3.182,
+    4: 2.776,
+    5: 2.571,
+    6: 2.447,
+    7: 2.365,
+    8: 2.306,
+    9: 2.262,
+    10: 2.228,
+    12: 2.179,
+    15: 2.131,
+    20: 2.086,
+    30: 2.042,
+}
 
 
 def _tcrit(df: int) -> float:
@@ -41,9 +56,13 @@ class Stat:
         self.xs = xs
         self.n = len(xs)
         self.mean = sum(xs) / self.n
-        var = sum((x - self.mean) ** 2 for x in xs) / (self.n - 1) if self.n > 1 else 0.0
+        var = (
+            sum((x - self.mean) ** 2 for x in xs) / (self.n - 1) if self.n > 1 else 0.0
+        )
         self.std = math.sqrt(var)
-        self.ci = _tcrit(self.n - 1) * self.std / math.sqrt(self.n) if self.n > 1 else 0.0
+        self.ci = (
+            _tcrit(self.n - 1) * self.std / math.sqrt(self.n) if self.n > 1 else 0.0
+        )
 
     @property
     def cv(self) -> float:  # coefficient of variation
@@ -54,15 +73,29 @@ class Stat:
         return self.ci / self.mean if self.mean else 0.0
 
     def fmt(self, unit=""):
-        return f"{self.mean:.1f} +/- {self.ci:.1f}{unit} (+/-{self.ci_pct*100:.1f}%, n={self.n})"
+        return f"{self.mean:.1f} +/- {self.ci:.1f}{unit} (+/-{self.ci_pct * 100:.1f}%, n={self.n})"
 
 
 def _args(base, engine):
-    d = dict(model=base.model, engine=engine, rate=base.rate, n=base.n,
-             max_tokens=base.max_tokens, temperature=0.0, seed=base.seed,
-             device=base.device, batch_size=8, max_wait=0.05, max_batch=16,
-             num_blocks=4096, out=None, trace=base.trace, trace_start=0,
-             len_scale=base.len_scale, trace_scale=base.trace_scale)
+    d = dict(
+        model=base.model,
+        engine=engine,
+        rate=base.rate,
+        n=base.n,
+        max_tokens=base.max_tokens,
+        temperature=0.0,
+        seed=base.seed,
+        device=base.device,
+        batch_size=8,
+        max_wait=0.05,
+        max_batch=16,
+        num_blocks=4096,
+        out=None,
+        trace=base.trace,
+        trace_start=0,
+        len_scale=base.len_scale,
+        trace_scale=base.trace_scale,
+    )
     return SimpleNamespace(**d)
 
 
@@ -107,11 +140,22 @@ def main():
     if a.out:
         import json
         import os
+
         os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
         with open(a.out, "w") as f:
-            json.dump({"engines": {e: {"throughputs": results[e][0].xs,
-                                       "ttft_p99s": results[e][1].xs}
-                                   for e in engines}}, f, indent=2)
+            json.dump(
+                {
+                    "engines": {
+                        e: {
+                            "throughputs": results[e][0].xs,
+                            "ttft_p99s": results[e][1].xs,
+                        }
+                        for e in engines
+                    }
+                },
+                f,
+                indent=2,
+            )
         print(f"wrote {a.out}")
 
     print("\n" + "=" * 60)
@@ -121,7 +165,7 @@ def main():
         print(f"{'':<12} TTFT p99   {tt.fmt(' ms')}")
     floor = max(results[e][0].ci_pct for e in engines)
     print("-" * 60)
-    print(f"noise floor (max throughput 95% CI): +/-{floor*100:.1f}%")
+    print(f"noise floor (max throughput 95% CI): +/-{floor * 100:.1f}%")
 
     if a.compare:
         A, B = a.compare
@@ -133,7 +177,9 @@ def main():
         verdict = "WITHIN NOISE (not distinguishable)" if overlap else "DISTINGUISHABLE"
         print(f"{B} vs {A}: {diff_pct:+.1f}% throughput -> {verdict}")
         if overlap:
-            print(f"  |{diff:.1f}| <= CI_A+CI_B ({ta.ci:.1f}+{tb.ci:.1f}); do not claim a winner")
+            print(
+                f"  |{diff:.1f}| <= CI_A+CI_B ({ta.ci:.1f}+{tb.ci:.1f}); do not claim a winner"
+            )
     print("=" * 60)
 
 

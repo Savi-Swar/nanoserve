@@ -7,6 +7,7 @@ repetitive text flies, generic generation gets nothing.
 
     python -m bench.spec_study
 """
+
 from __future__ import annotations
 
 import argparse
@@ -59,20 +60,30 @@ def main():
 
     out = {}
     all_exact = True
-    print(f"{'class':<10}{'exact':<8}{'tokens/fwd':<12}{'accept_rate':<12}(naive=1.00 t/f)")
+    print(
+        f"{'class':<10}{'exact':<8}{'tokens/fwd':<12}{'accept_rate':<12}(naive=1.00 t/f)"
+    )
     for cls, prompts in PROMPTS.items():
-        eng = SpeculativeEngine(m, ngram=a.ngram, draft=a.draft)  # shared -> aggregate stats
+        eng = SpeculativeEngine(
+            m, ngram=a.ngram, draft=a.draft
+        )  # shared -> aggregate stats
         exact = True
         for prompt in prompts:
             ref = naive(m, prompt, a.n)
-            req = Request(0, prompt, SamplingParams(max_tokens=a.n, temperature=0.0, ignore_eos=True))
+            req = Request(
+                0,
+                prompt,
+                SamplingParams(max_tokens=a.n, temperature=0.0, ignore_eos=True),
+            )
             eng._process(req)  # synchronous, no thread
             if req.output_tokens != ref:
                 exact = False
         s = eng.stats()
         all_exact = all_exact and exact
         out[cls] = {"exact": exact, **s}
-        print(f"{cls:<10}{'OK' if exact else 'FAIL':<8}{s['tokens_per_forward']:<12.2f}{s['draft_accept_rate']:<12.2f}")
+        print(
+            f"{cls:<10}{'OK' if exact else 'FAIL':<8}{s['tokens_per_forward']:<12.2f}{s['draft_accept_rate']:<12.2f}"
+        )
 
     print("-" * 52)
     g = out["grounded"]["tokens_per_forward"]

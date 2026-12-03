@@ -21,6 +21,7 @@ that device's own static tables/lens, exactly like the single-GPU capture.
 Same external contract as GraphedDecode (bucket_for / cap / step), so the
 fused state's graphed branch works unchanged.
 """
+
 from __future__ import annotations
 
 import inspect
@@ -36,17 +37,26 @@ def _layer_call(layer, h, pos, cache, cpos, cos_sin, mask=None):
     # against the layer's real signature so the cache is never silently
     # dropped (capture-time python only, costs nothing at serve time)
     params = inspect.signature(type(layer).forward).parameters
-    kw = {"attention_mask": mask, "position_ids": pos, "use_cache": True,
-          "cache_position": cpos, "position_embeddings": cos_sin}
-    kw = {k: v for k, v in kw.items() if k in params
-          or any(p.kind == p.VAR_KEYWORD for p in params.values())}
+    kw = {
+        "attention_mask": mask,
+        "position_ids": pos,
+        "use_cache": True,
+        "cache_position": cpos,
+        "position_embeddings": cos_sin,
+    }
+    kw = {
+        k: v
+        for k, v in kw.items()
+        if k in params or any(p.kind == p.VAR_KEYWORD for p in params.values())
+    }
     if "past_key_value" in params:
         kw["past_key_value"] = cache
     elif "past_key_values" in params:
         kw["past_key_values"] = cache
     else:
-        assert any(p.kind == p.VAR_KEYWORD for p in params.values()), \
+        assert any(p.kind == p.VAR_KEYWORD for p in params.values()), (
             "decoder layer accepts no cache kwarg"
+        )
         kw["past_key_values"] = cache
     out = layer(h, **kw)
     return out[0] if isinstance(out, tuple) else out
@@ -55,8 +65,15 @@ def _layer_call(layer, h, pos, cache, cpos, cos_sin, mask=None):
 class StagePipelineGraphs:
     """One captured graph per (stage, batch bucket) for a two-stage split."""
 
-    def __init__(self, runner, store, block_size: int, buckets: list[int],
-                 table_cap: int, scratch_block: int):
+    def __init__(
+        self,
+        runner,
+        store,
+        block_size: int,
+        buckets: list[int],
+        table_cap: int,
+        scratch_block: int,
+    ):
         model = runner.model
         self.store = store
         self.bs = block_size
@@ -76,15 +93,15 @@ class StagePipelineGraphs:
 
         Bm = self.buckets[-1]
         H = model.config.hidden_size
-        rd = getattr(model.config, "head_dim",
-                     H // model.config.num_attention_heads)
+        rd = getattr(model.config, "head_dim", H // model.config.num_attention_heads)
 
         def statics(dev):
             return {
                 "tok": torch.zeros(Bm, 1, dtype=torch.long, device=dev),
                 "pos": torch.zeros(Bm, 1, dtype=torch.long, device=dev),
-                "tables": torch.full((Bm, table_cap), scratch_block,
-                                     dtype=torch.long, device=dev),
+                "tables": torch.full(
+                    (Bm, table_cap), scratch_block, dtype=torch.long, device=dev
+                ),
                 "lens": torch.ones(Bm, dtype=torch.long, device=dev),
                 "slots": torch.zeros(Bm, dtype=torch.long, device=dev),
                 "cpos": torch.zeros(1, dtype=torch.long, device=dev),
@@ -138,8 +155,14 @@ class StagePipelineGraphs:
             self._restore_hooks(saved_hooks)
 
     def _stage_modules(self):
-        return [self.embed, self.rotary, self.norm, self.head,
-                *self.layers0, *self.layers1]
+        return [
+            self.embed,
+            self.rotary,
+            self.norm,
+            self.head,
+            *self.layers0,
+            *self.layers1,
+        ]
 
     def _strip_hooks(self):
         """accelerate's device hooks poison capture: their send_to_device
@@ -166,6 +189,7 @@ class StagePipelineGraphs:
         if not saved:
             return
         from accelerate.hooks import add_hook_to_module
+
         for m, hook in saved:
             add_hook_to_module(m, hook)
 
@@ -177,9 +201,14 @@ class StagePipelineGraphs:
         return lens
 
     def _cache_of(self, s, Bp, lens):
-        return NanoPagedCache(self.store, s["tables"][:Bp], lens,
-                              s["slots"][:Bp], self.bs,
-                              max_len=self.cap * self.bs - 1)
+        return NanoPagedCache(
+            self.store,
+            s["tables"][:Bp],
+            lens,
+            s["slots"][:Bp],
+            self.bs,
+            max_len=self.cap * self.bs - 1,
+        )
 
     def _fwd0(self, Bp):
         s = self.s0
@@ -217,8 +246,9 @@ class StagePipelineGraphs:
     @torch.no_grad()
     def _capture(self, Bp):
         for dev, fwd, graphs, outs, pool_attr in (
-                (self.d0, self._fwd0, self.g0, self.out0, "_pool0"),
-                (self.d1, self._fwd1, self.g1, self.out1, "_pool1")):
+            (self.d0, self._fwd0, self.g0, self.out0, "_pool0"),
+            (self.d1, self._fwd1, self.g1, self.out1, "_pool1"),
+        ):
             with torch.cuda.device(dev):
                 torch.cuda.synchronize(dev)
                 st = self._stream_of(dev)
@@ -247,6 +277,7 @@ class StagePipelineGraphs:
         did for the stock prefill). This is the fifth bottleneck's fix: at
         7B the hooked eager prefill cost as much as all decoding."""
         from transformers import DynamicCache
+
         saved = self._strip_hooks()
         try:
             L = input_ids.shape[1]
@@ -329,6 +360,6 @@ class StagePipelineGraphs:
         self.cos1[:Bp].copy_(self.cos0[:Bp])
         self.sin1[:Bp].copy_(self.sin0[:Bp])
         self.g0[Bp].replay()
-        self.hid1[:Bp].copy_(self.out0[Bp])   # the cut, one copy
+        self.hid1[:Bp].copy_(self.out0[Bp])  # the cut, one copy
         self.g1[Bp].replay()
         return self.out1[Bp][:B]

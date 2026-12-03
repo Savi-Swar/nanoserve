@@ -11,6 +11,7 @@ winner. Correctness is asserted against SDPA for every timed config.
 
     python -m bench.kernel_tune
 """
+
 from __future__ import annotations
 
 import argparse
@@ -52,8 +53,10 @@ def main():
 
     H, Hkv, D = a.heads, a.kv_heads, a.head_dim
     group = H // Hkv
-    print(f"tuning decode kernel, H={H} Hkv={Hkv} D={D} on "
-          f"{torch.cuda.get_device_name(0)}")
+    print(
+        f"tuning decode kernel, H={H} Hkv={Hkv} D={D} on "
+        f"{torch.cuda.get_device_name(0)}"
+    )
 
     results = []
     for T in a.seq_lens:
@@ -65,17 +68,22 @@ def main():
             kk = k.repeat_interleave(group, dim=1)
             vv = v.repeat_interleave(group, dim=1)
             want = torch.nn.functional.scaled_dot_product_attention(
-                q[:, :, None, :], kk, vv)[:, :, 0, :]
+                q[:, :, None, :], kk, vv
+            )[:, :, 0, :]
 
             # stage 1: (BLOCK_L, warps) at S=1
             best = None
             for bl in (64, 128, 256):
                 for w in (2, 4, 8):
-                    got = decode_attention(q, k, v, block_l=bl, num_warps=w,
-                                           num_splits=1)
+                    got = decode_attention(
+                        q, k, v, block_l=bl, num_warps=w, num_splits=1
+                    )
                     torch.testing.assert_close(got, want, atol=2e-2, rtol=2e-2)
-                    ms = time_fn(lambda: decode_attention(
-                        q, k, v, block_l=bl, num_warps=w, num_splits=1))
+                    ms = time_fn(
+                        lambda: decode_attention(
+                            q, k, v, block_l=bl, num_warps=w, num_splits=1
+                        )
+                    )
                     if best is None or ms < best[0]:
                         best = (ms, bl, w)
             ms1, bl, w = best
@@ -85,25 +93,46 @@ def main():
             for S in (2, 4, 8, 16, 32):
                 if S * 1 > max(1, T // 64):
                     continue
-                got = decode_attention(q, k, v, block_l=bl, num_warps=w,
-                                       num_splits=S)
+                got = decode_attention(q, k, v, block_l=bl, num_warps=w, num_splits=S)
                 torch.testing.assert_close(got, want, atol=2e-2, rtol=2e-2)
-                ms = time_fn(lambda: decode_attention(
-                    q, k, v, block_l=bl, num_warps=w, num_splits=S))
+                ms = time_fn(
+                    lambda: decode_attention(
+                        q, k, v, block_l=bl, num_warps=w, num_splits=S
+                    )
+                )
                 if ms < best_s[0]:
                     best_s = (ms, S)
             ms_best, S = best_s
 
-            results.append({"batch": B, "seq_len": T, "block_l": bl,
-                            "num_warps": w, "splits": S,
-                            "ms_nosplit": ms1, "ms_best": ms_best})
-            print(f"  B={B:>3} T={T:>5}: BLOCK_L={bl:>3} warps={w} S={S:>2}  "
-                  f"{ms_best:.3f}ms  (S=1 best {ms1:.3f}ms)")
+            results.append(
+                {
+                    "batch": B,
+                    "seq_len": T,
+                    "block_l": bl,
+                    "num_warps": w,
+                    "splits": S,
+                    "ms_nosplit": ms1,
+                    "ms_best": ms_best,
+                }
+            )
+            print(
+                f"  B={B:>3} T={T:>5}: BLOCK_L={bl:>3} warps={w} S={S:>2}  "
+                f"{ms_best:.3f}ms  (S=1 best {ms1:.3f}ms)"
+            )
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:
-        json.dump({"device": torch.cuda.get_device_name(0), "heads": H,
-                   "kv_heads": Hkv, "head_dim": D, "rows": results}, f, indent=2)
+        json.dump(
+            {
+                "device": torch.cuda.get_device_name(0),
+                "heads": H,
+                "kv_heads": Hkv,
+                "head_dim": D,
+                "rows": results,
+            },
+            f,
+            indent=2,
+        )
     print(f"wrote {a.out}")
 
 

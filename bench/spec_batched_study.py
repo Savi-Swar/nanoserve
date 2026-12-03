@@ -12,6 +12,7 @@ real crossover to check that prediction.
 Only meaningful on a GPU (the compute-bound regime past the roofline crossover
 is where drafts start costing real time); on CPU it's a smoke test.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,11 +40,16 @@ GROUNDED = [
 
 
 def measure(m, StateCls, prompts, B, steps, spec):
-    reqs = [Request(i, prompts[i % len(prompts)],
-                    SamplingParams(max_tokens=steps * 10 + 4, temperature=0.0, ignore_eos=True))
-            for i in range(B)]
+    reqs = [
+        Request(
+            i,
+            prompts[i % len(prompts)],
+            SamplingParams(max_tokens=steps * 10 + 4, temperature=0.0, ignore_eos=True),
+        )
+        for i in range(B)
+    ]
     st = StateCls(m) if not spec else StateCls(m)
-    st.add(reqs)                      # prefill (not timed)
+    st.add(reqs)  # prefill (not timed)
     base = sum(r.num_output for r in reqs)
     m.sync()
     t0 = time.perf_counter()
@@ -81,8 +87,15 @@ def main():
             cont, _ = measure(m, PagedBatchState, prompts, B, a.steps, spec=False)
             spec, tpf = measure(m, SpecPagedState, prompts, B, a.steps, spec=True)
             ratio = spec / cont if cont else 0.0
-            rows.append({"batch": B, "cont_tps": cont, "spec_tps": spec,
-                         "ratio": ratio, "tokens_per_forward": tpf})
+            rows.append(
+                {
+                    "batch": B,
+                    "cont_tps": cont,
+                    "spec_tps": spec,
+                    "ratio": ratio,
+                    "tokens_per_forward": tpf,
+                }
+            )
             if crossover is None and ratio < 1.0 and B > 1:
                 crossover = B
             print(f"{B:>4}{cont:>13.1f}{spec:>13.1f}{ratio:>9.2f}{tpf:>9.2f}")

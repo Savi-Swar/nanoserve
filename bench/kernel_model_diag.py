@@ -16,6 +16,7 @@ the max |logit delta| between implementations.
 
     python -m bench.kernel_model_diag --device cuda
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,7 +25,10 @@ import torch
 
 from server.model import ModelRunner
 from server.kernels.paged_attention_triton import (
-    use_triton_attention, restore_attention, KERNEL_CALLS)
+    use_triton_attention,
+    restore_attention,
+    KERNEL_CALLS,
+)
 
 PROMPTS = [
     "The capital of France is",
@@ -68,23 +72,28 @@ def main():
         prev = use_triton_attention(m.model)
         try:
             # teacher-forced on the sdpa tokens: divergences can't cascade
-            kern_toks, kern_steps = greedy_logits(m, prompt, N,
-                                                  force_tokens=base_toks)
+            kern_toks, kern_steps = greedy_logits(m, prompt, N, force_tokens=base_toks)
         finally:
             restore_attention(m.model, prev)
         used_kernel = pat.KERNEL_CALLS > calls0
 
         flips = [i for i, (x, y) in enumerate(zip(base_toks, kern_toks)) if x != y]
-        max_dl = max((kern_steps[i] - base_steps[i]).abs().max().item()
-                     for i in range(len(base_steps)))
+        max_dl = max(
+            (kern_steps[i] - base_steps[i]).abs().max().item()
+            for i in range(len(base_steps))
+        )
         print(f"\nprompt: {prompt!r}  (kernel path ran: {used_kernel})")
-        print(f"  agreement: {N - len(flips)}/{N} steps   max |logit delta|: {max_dl:.4f}")
+        print(
+            f"  agreement: {N - len(flips)}/{N} steps   max |logit delta|: {max_dl:.4f}"
+        )
         for i in flips[:6]:
             top2 = base_steps[i].topk(2).values[0]
             margin = (top2[0] - top2[1]).item()
             kd = (kern_steps[i] - base_steps[i]).abs().max().item()
-            print(f"  flip @ step {i:>3}: sdpa top1-top2 margin {margin:.5f}, "
-                  f"|logit delta| at this step {kd:.4f}")
+            print(
+                f"  flip @ step {i:>3}: sdpa top1-top2 margin {margin:.5f}, "
+                f"|logit delta| at this step {kd:.4f}"
+            )
         if not flips:
             print("  no flips: token-identical under teacher forcing")
 

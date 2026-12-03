@@ -27,6 +27,7 @@ No model download needed: give it param count + KV bytes/token (or let it
 estimate params from config dims) and it prints the ceilings, a batch sweep,
 and with --measured a predicted-vs-measured comparison.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,13 +39,13 @@ import json
 # model geometry.
 # ---------------------------------------------------------------------------
 MEM_BW_GBPS = {
-    "H100": 3350.0,   # SXM HBM3
-    "A100": 2039.0,   # 80GB HBM2e
-    "A10": 600.0,     # GDDR6
-    "L4": 300.0,      # GDDR6, Ada
-    "CPU": 100.0,     # a fast dual-socket DDR5 box, order-of-magnitude
+    "H100": 3350.0,  # SXM HBM3
+    "A100": 2039.0,  # 80GB HBM2e
+    "A10": 600.0,  # GDDR6
+    "L4": 300.0,  # GDDR6, Ada
+    "CPU": 100.0,  # a fast dual-socket DDR5 box, order-of-magnitude
 }
-PEAK_TFLOPS = {       # dense fp16 tensor-core, no sparsity
+PEAK_TFLOPS = {  # dense fp16 tensor-core, no sparsity
     "H100": 989.0,
     "A100": 312.0,
     "A10": 125.0,
@@ -59,15 +60,15 @@ QWEN_0_5B = dict(
     num_hidden_layers=24,
     hidden_size=896,
     num_attention_heads=14,
-    num_key_value_heads=2,     # GQA: 2 KV heads shared across 14 query heads
-    head_dim=64,               # 896 / 14
+    num_key_value_heads=2,  # GQA: 2 KV heads shared across 14 query heads
+    head_dim=64,  # 896 / 14
     intermediate_size=4864,
     vocab_size=151936,
     tie_word_embeddings=True,  # 0.5B ties input/output embeddings
     hf_param_count=494_032_768,  # published ~0.494B, for the estimate check
 )
 
-GB = 1e9   # bandwidth uses decimal GB (vendor convention)
+GB = 1e9  # bandwidth uses decimal GB (vendor convention)
 
 
 # ---------------------------------------------------------------------------
@@ -90,8 +91,8 @@ def estimate_params(cfg: dict) -> dict:
     vocab = cfg["vocab_size"]
     tied = cfg.get("tie_word_embeddings", True)
 
-    q_dim = n_q * hd            # query projection output width
-    kv_dim = n_kv * hd          # key/value projection width (smaller under GQA)
+    q_dim = n_q * hd  # query projection output width
+    kv_dim = n_kv * hd  # key/value projection width (smaller under GQA)
 
     # Per-layer attention: q, k, v, o projections. Biases/LayerNorms are a
     # rounding error at this scale, omitted to keep the count transparent.
@@ -100,11 +101,11 @@ def estimate_params(cfg: dict) -> dict:
     mlp = H * inter + H * inter + inter * H
     per_layer = attn + mlp
 
-    embed = vocab * H                       # input embedding table
-    lm_head = 0 if tied else vocab * H      # untied output projection, if any
+    embed = vocab * H  # input embedding table
+    lm_head = 0 if tied else vocab * H  # untied output projection, if any
 
     total = L * per_layer + embed + lm_head
-    folklore = 12 * L * H * H               # the 12*L*H^2 rule of thumb
+    folklore = 12 * L * H * H  # the 12*L*H^2 rule of thumb
 
     return {
         "per_layer": per_layer,
@@ -210,28 +211,39 @@ def _fmt_int(n: float) -> str:
 def print_param_report(cfg: dict):
     est = estimate_params(cfg)
     print(f"== Parameter estimate: {cfg.get('name', 'model')} ==")
-    print(f"  layers={cfg['num_hidden_layers']}  hidden={cfg['hidden_size']}  "
-          f"heads={cfg['num_attention_heads']}  kv_heads="
-          f"{cfg.get('num_key_value_heads', cfg['num_attention_heads'])}  "
-          f"head_dim={cfg.get('head_dim', cfg['hidden_size']//cfg['num_attention_heads'])}  "
-          f"inter={cfg['intermediate_size']}  vocab={cfg['vocab_size']}  "
-          f"tied={cfg.get('tie_word_embeddings', True)}")
-    print(f"  per-layer params   : {_fmt_int(est['per_layer'])}  "
-          f"(attn {_fmt_int(est['attn_per_layer'])} + mlp {_fmt_int(est['mlp_per_layer'])})")
+    print(
+        f"  layers={cfg['num_hidden_layers']}  hidden={cfg['hidden_size']}  "
+        f"heads={cfg['num_attention_heads']}  kv_heads="
+        f"{cfg.get('num_key_value_heads', cfg['num_attention_heads'])}  "
+        f"head_dim={cfg.get('head_dim', cfg['hidden_size'] // cfg['num_attention_heads'])}  "
+        f"inter={cfg['intermediate_size']}  vocab={cfg['vocab_size']}  "
+        f"tied={cfg.get('tie_word_embeddings', True)}"
+    )
+    print(
+        f"  per-layer params   : {_fmt_int(est['per_layer'])}  "
+        f"(attn {_fmt_int(est['attn_per_layer'])} + mlp {_fmt_int(est['mlp_per_layer'])})"
+    )
     print(f"  all layers         : {_fmt_int(est['layers_total'])}")
-    print(f"  embedding          : {_fmt_int(est['embedding'])}"
-          f"{'  (tied, counted once)' if not est['lm_head'] else ''}")
+    print(
+        f"  embedding          : {_fmt_int(est['embedding'])}"
+        f"{'  (tied, counted once)' if not est['lm_head'] else ''}"
+    )
     if est["lm_head"]:
         print(f"  lm_head (untied)   : {_fmt_int(est['lm_head'])}")
-    print(f"  TOTAL params       : {_fmt_int(est['total'])}  "
-          f"({est['total']/1e9:.3f} B)")
-    print(f"  folklore 12*L*H^2  : {_fmt_int(est['folklore_12LH2'])}  "
-          f"({est['folklore_12LH2']/1e9:.3f} B)  [rule-of-thumb, ignores embed/GQA/MLP width]")
+    print(
+        f"  TOTAL params       : {_fmt_int(est['total'])}  ({est['total'] / 1e9:.3f} B)"
+    )
+    print(
+        f"  folklore 12*L*H^2  : {_fmt_int(est['folklore_12LH2'])}  "
+        f"({est['folklore_12LH2'] / 1e9:.3f} B)  [rule-of-thumb, ignores embed/GQA/MLP width]"
+    )
     hf = cfg.get("hf_param_count")
     if hf:
         gap = 100.0 * (est["total"] - hf) / hf
-        print(f"  published count    : {_fmt_int(hf)}  "
-              f"({hf/1e9:.3f} B)  -> estimate off by {gap:+.1f}%")
+        print(
+            f"  published count    : {_fmt_int(hf)}  "
+            f"({hf / 1e9:.3f} B)  -> estimate off by {gap:+.1f}%"
+        )
     return est["total"]
 
 
@@ -241,34 +253,54 @@ def print_ceilings(params, kv_per_tok, mem_bw_gbps, peak_tflops, S, dtype_bytes=
     peak_flops = peak_tflops * 1e12
     ridge = peak_flops / mem_bw
     print(f"\n== Roofs ==")
-    print(f"  weights W          : {W/GB:.3f} GB  ({_fmt_int(params)} params x {dtype_bytes}B)")
-    print(f"  KV per token       : {_fmt_int(kv_per_tok)} B  ({kv_per_tok/1024:.1f} KiB)")
+    print(
+        f"  weights W          : {W / GB:.3f} GB  ({_fmt_int(params)} params x {dtype_bytes}B)"
+    )
+    print(
+        f"  KV per token       : {_fmt_int(kv_per_tok)} B  ({kv_per_tok / 1024:.1f} KiB)"
+    )
     print(f"  mem bandwidth      : {mem_bw_gbps:.0f} GB/s")
     print(f"  peak compute       : {peak_tflops:.0f} TFLOP/s (fp16 dense)")
-    print(f"  ridge point I*     : {ridge:.0f} FLOP/byte  "
-          f"(above=compute-bound, below=memory-bound)")
+    print(
+        f"  ridge point I*     : {ridge:.0f} FLOP/byte  "
+        f"(above=compute-bound, below=memory-bound)"
+    )
     I1 = arithmetic_intensity(params, kv_per_tok, 1, S, dtype_bytes)
-    print(f"  decode intensity   : {I1:.2f} FLOP/byte at B=1,S={S}  "
-          f"-> {I1/ridge*100:.2f}% of ridge => MEMORY-BOUND")
+    print(
+        f"  decode intensity   : {I1:.2f} FLOP/byte at B=1,S={S}  "
+        f"-> {I1 / ridge * 100:.2f}% of ridge => MEMORY-BOUND"
+    )
 
 
 def print_batch_sweep(params, kv_per_tok, mem_bw_gbps, S, batches, dtype_bytes=2):
     mem_bw = mem_bw_gbps * GB
     W = params * dtype_bytes
     b_cross = crossover_batch(params, kv_per_tok, S, dtype_bytes)
-    print(f"\n== Decode throughput ceiling vs batch  (S={S} ctx, "
-          f"{mem_bw_gbps:.0f} GB/s) ==")
-    print(f"  crossover batch B* = W/(S*kv_per_tok) = {b_cross:.1f}  "
-          f"(weight-bound below, KV-bound above)")
+    print(
+        f"\n== Decode throughput ceiling vs batch  (S={S} ctx, "
+        f"{mem_bw_gbps:.0f} GB/s) =="
+    )
+    print(
+        f"  crossover batch B* = W/(S*kv_per_tok) = {b_cross:.1f}  "
+        f"(weight-bound below, KV-bound above)"
+    )
     print(f"  {'B':>5} {'step ms':>9} {'tok/s':>10} {'KV/W':>7} {'regime':>13}")
     for B in batches:
         lat = decode_step_latency_s(params, kv_per_tok, B, S, mem_bw, dtype_bytes)
         tps = B / lat
         kv_over_w = (B * S * kv_per_tok) / W
         regime = "weight-bound" if B < b_cross else "KV-bound"
-        mark = "  <- crossover" if (B < b_cross <= B * 2 or
-                                    (batches and B == min(batches, key=lambda x: abs(x - b_cross)))) else ""
-        print(f"  {B:>5} {lat*1e3:>9.2f} {tps:>10.0f} {kv_over_w:>7.2f} {regime:>13}{mark}")
+        mark = (
+            "  <- crossover"
+            if (
+                B < b_cross <= B * 2
+                or (batches and B == min(batches, key=lambda x: abs(x - b_cross)))
+            )
+            else ""
+        )
+        print(
+            f"  {B:>5} {lat * 1e3:>9.2f} {tps:>10.0f} {kv_over_w:>7.2f} {regime:>13}{mark}"
+        )
     return b_cross
 
 
@@ -279,7 +311,7 @@ def print_prefill(params, peak_tflops, prompt_lens):
     for P in prompt_lens:
         lat = prefill_latency_s(params, P, peak_flops)
         gflops = 2 * params * P / 1e9
-        print(f"  {P:>9} {gflops:>10.1f} {lat*1e3:>12.2f} {P/lat:>10.0f}")
+        print(f"  {P:>9} {gflops:>10.1f} {lat * 1e3:>12.2f} {P / lat:>10.0f}")
 
 
 def overlay_measured(params, kv_per_tok, mem_bw_gbps, S, B, path, dtype_bytes=2):
@@ -296,15 +328,21 @@ def overlay_measured(params, kv_per_tok, mem_bw_gbps, S, B, path, dtype_bytes=2)
     mem_bw = mem_bw_gbps * GB
     predicted = decode_throughput_tok_s(params, kv_per_tok, B, S, mem_bw, dtype_bytes)
     print(f"\n== Predicted vs measured  ({path}) ==")
-    print(f"  prediction: decode ceiling at B={B}, S={S}, "
-          f"{mem_bw_gbps:.0f} GB/s = {predicted:,.0f} tok/s")
-    print(f"  {'engine':>11} {'device':>7} {'rate':>6} {'measured':>10} "
-          f"{'predicted':>10} {'gap%':>8}")
+    print(
+        f"  prediction: decode ceiling at B={B}, S={S}, "
+        f"{mem_bw_gbps:.0f} GB/s = {predicted:,.0f} tok/s"
+    )
+    print(
+        f"  {'engine':>11} {'device':>7} {'rate':>6} {'measured':>10} "
+        f"{'predicted':>10} {'gap%':>8}"
+    )
     for r in runs:
         meas = r.get("throughput", 0.0)
         gap = 100.0 * (predicted - meas) / predicted if predicted else 0.0
-        print(f"  {r.get('engine',''):>11} {r.get('device',''):>7} "
-              f"{r.get('rate',0):>6.1f} {meas:>10.1f} {predicted:>10.0f} {gap:>7.1f}%")
+        print(
+            f"  {r.get('engine', ''):>11} {r.get('device', ''):>7} "
+            f"{r.get('rate', 0):>6.1f} {meas:>10.1f} {predicted:>10.0f} {gap:>7.1f}%"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -313,26 +351,62 @@ def overlay_measured(params, kv_per_tok, mem_bw_gbps, S, B, path, dtype_bytes=2)
 def main():
     p = argparse.ArgumentParser(
         description="Roofline cost model for LLM prefill/decode. Predicts "
-                    "throughput ceilings without loading a model.")
-    p.add_argument("--params", type=float, default=None,
-                   help="param count (e.g. 0.494e9). Default: estimated from the "
-                        "Qwen2.5-0.5B preset config.")
-    p.add_argument("--kv-per-token", type=int, default=None,
-                   help="KV cache bytes/token. Default: computed from preset config.")
-    p.add_argument("--device", default="A10", choices=list(MEM_BW_GBPS.keys()),
-                   help="hardware preset for bandwidth+compute (default A10).")
-    p.add_argument("--mem-bandwidth-gbps", type=float, default=None,
-                   help="override HBM bandwidth in GB/s.")
-    p.add_argument("--peak-tflops", type=float, default=None,
-                   help="override peak fp16 compute in TFLOP/s.")
-    p.add_argument("--dtype-bytes", type=int, default=2,
-                   help="bytes per weight/KV element (2=fp16, 4=fp32).")
-    p.add_argument("--batch", type=int, default=None,
-                   help="batch size for the single-point prediction / overlay.")
-    p.add_argument("--seq-len", type=int, default=2048,
-                   help="context length S the KV cache is sized for (default 2048).")
-    p.add_argument("--measured", default=None,
-                   help="path to a sweep JSON to overlay predicted-vs-measured.")
+        "throughput ceilings without loading a model."
+    )
+    p.add_argument(
+        "--params",
+        type=float,
+        default=None,
+        help="param count (e.g. 0.494e9). Default: estimated from the "
+        "Qwen2.5-0.5B preset config.",
+    )
+    p.add_argument(
+        "--kv-per-token",
+        type=int,
+        default=None,
+        help="KV cache bytes/token. Default: computed from preset config.",
+    )
+    p.add_argument(
+        "--device",
+        default="A10",
+        choices=list(MEM_BW_GBPS.keys()),
+        help="hardware preset for bandwidth+compute (default A10).",
+    )
+    p.add_argument(
+        "--mem-bandwidth-gbps",
+        type=float,
+        default=None,
+        help="override HBM bandwidth in GB/s.",
+    )
+    p.add_argument(
+        "--peak-tflops",
+        type=float,
+        default=None,
+        help="override peak fp16 compute in TFLOP/s.",
+    )
+    p.add_argument(
+        "--dtype-bytes",
+        type=int,
+        default=2,
+        help="bytes per weight/KV element (2=fp16, 4=fp32).",
+    )
+    p.add_argument(
+        "--batch",
+        type=int,
+        default=None,
+        help="batch size for the single-point prediction / overlay.",
+    )
+    p.add_argument(
+        "--seq-len",
+        type=int,
+        default=2048,
+        help="context length S the KV cache is sized for (default 2048).",
+    )
+    p.add_argument(
+        "--measured",
+        default=None,
+        help="path to a sweep JSON to overlay predicted-vs-measured.",
+    )
     a = p.parse_args()
 
     cfg = dict(QWEN_0_5B)
@@ -341,14 +415,12 @@ def main():
     mem_bw_gbps = a.mem_bandwidth_gbps or MEM_BW_GBPS[a.device]
     peak_tflops = a.peak_tflops or PEAK_TFLOPS[a.device]
 
-    print(f"### nanoserve roofline model   device={a.device}  "
-          f"dtype={a.dtype_bytes}B\n")
+    print(f"### nanoserve roofline model   device={a.device}  dtype={a.dtype_bytes}B\n")
 
     # Params: use the estimate unless overridden.
     if a.params is not None:
         params = int(a.params)
-        print(f"== Parameters (given) ==\n  {_fmt_int(params)}  "
-              f"({params/1e9:.3f} B)")
+        print(f"== Parameters (given) ==\n  {_fmt_int(params)}  ({params / 1e9:.3f} B)")
     else:
         params = print_param_report(cfg)
 
@@ -362,24 +434,34 @@ def main():
     print_ceilings(params, kv_per_tok, mem_bw_gbps, peak_tflops, S, a.dtype_bytes)
 
     batches = [1, 4, 8, 16, 32, 64]
-    b_cross = print_batch_sweep(params, kv_per_tok, mem_bw_gbps, S, batches, a.dtype_bytes)
+    b_cross = print_batch_sweep(
+        params, kv_per_tok, mem_bw_gbps, S, batches, a.dtype_bytes
+    )
 
     print_prefill(params, peak_tflops, [128, 512, 2048])
 
     if a.measured:
         B = a.batch or 16
-        overlay_measured(params, kv_per_tok, mem_bw_gbps, S, B, a.measured, a.dtype_bytes)
+        overlay_measured(
+            params, kv_per_tok, mem_bw_gbps, S, B, a.measured, a.dtype_bytes
+        )
     elif a.batch:
         mem_bw = mem_bw_gbps * GB
-        tps = decode_throughput_tok_s(params, kv_per_tok, a.batch, S, mem_bw, a.dtype_bytes)
+        tps = decode_throughput_tok_s(
+            params, kv_per_tok, a.batch, S, mem_bw, a.dtype_bytes
+        )
         print(f"\n== Single-point prediction ==")
-        print(f"  B={a.batch}, S={S}, {mem_bw_gbps:.0f} GB/s "
-              f"-> {tps:,.0f} tok/s decode ceiling")
+        print(
+            f"  B={a.batch}, S={S}, {mem_bw_gbps:.0f} GB/s "
+            f"-> {tps:,.0f} tok/s decode ceiling"
+        )
 
-    print(f"\nTakeaway: decode is memory-bound; throughput scales ~linearly with "
-          f"batch up to B*={b_cross:.0f}, then the KV cache read saturates HBM "
-          f"and it flattens. Batch past B* only if you also cut S (context) or "
-          f"KV bytes (quantize KV / fewer KV heads).")
+    print(
+        f"\nTakeaway: decode is memory-bound; throughput scales ~linearly with "
+        f"batch up to B*={b_cross:.0f}, then the KV cache read saturates HBM "
+        f"and it flattens. Batch past B* only if you also cut S (context) or "
+        f"KV bytes (quantize KV / fewer KV heads)."
+    )
 
 
 if __name__ == "__main__":

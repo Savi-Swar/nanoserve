@@ -5,6 +5,7 @@ Each engine runs a worker thread pulling from a thread-safe queue, so the load
 generator (submitting on a real wall clock) is decoupled from how the engine
 schedules. Only the worker loop changes between naive / static / continuous.
 """
+
 from __future__ import annotations
 
 import queue
@@ -21,7 +22,9 @@ _SENTINEL = object()
 class Engine:
     name = "base"
 
-    def __init__(self, model: ModelRunner, on_finish=None, on_token=None, on_event=None):
+    def __init__(
+        self, model: ModelRunner, on_finish=None, on_token=None, on_event=None
+    ):
         self.model = model
         self.on_finish = on_finish or (lambda r: None)
         # on_token(req, token) streams each generated token; None = no streaming
@@ -58,6 +61,7 @@ class Engine:
                 # a worker that dies silently strands every queued request
                 # behind a timeout with no clue; make the crash loud
                 import traceback
+
                 print(f"[engine {self.name}] worker crashed:", flush=True)
                 traceback.print_exc()
 
@@ -169,7 +173,9 @@ class StaticBatchEngine(Engine):
 
     name = "static"
 
-    def __init__(self, model, on_finish=None, batch_size: int = 8, max_wait: float = 0.05):
+    def __init__(
+        self, model, on_finish=None, batch_size: int = 8, max_wait: float = 0.05
+    ):
         super().__init__(model, on_finish)
         self.batch_size = batch_size
         self.max_wait = max_wait
@@ -215,7 +221,9 @@ class ContinuousBatchEngine(Engine):
 
     name = "continuous"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None, max_batch: int = 16):
+    def __init__(
+        self, model, on_finish=None, on_token=None, on_event=None, max_batch: int = 16
+    ):
         super().__init__(model, on_finish, on_token, on_event)
         self.max_batch = max_batch
         self.state = BatchState(model)
@@ -297,26 +305,43 @@ class PagedContinuousEngine(Engine):
 
     name = "paged"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16,
-                 fused: bool = False, alloc_backend: str = "py",
-                 graphs: bool = False):
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+        fused: bool = False,
+        alloc_backend: str = "py",
+        graphs: bool = False,
+    ):
         super().__init__(model, on_finish, on_token, on_event)
         from .paged_exec import PagedBatchState
+
         self.max_batch = max_batch
         if fused:
             # decode attention reads the paged pool directly (Triton kernel on
             # CUDA); switches the model's attention implementation over and
             # compiles every split variant now, not inside a request's ITL
             from .kernels.paged_attention_triton import (
-                use_triton_attention, warm_decode_kernels)
+                use_triton_attention,
+                warm_decode_kernels,
+            )
+
             self._prev_attn_impl = use_triton_attention(model.model)
             warm_decode_kernels(model.model, block_size=block_size)
-        self.state = PagedBatchState(model, num_blocks=num_blocks,
-                                     block_size=block_size, fused=fused,
-                                     alloc_backend=alloc_backend, graphs=graphs,
-                                     graph_buckets=[b for b in (1, 2, 4, 8, 16)
-                                                    if b <= max_batch])
+        self.state = PagedBatchState(
+            model,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            fused=fused,
+            alloc_backend=alloc_backend,
+            graphs=graphs,
+            graph_buckets=[b for b in (1, 2, 4, 8, 16) if b <= max_batch],
+        )
 
     def _run(self):
         stop = False
@@ -409,18 +434,36 @@ class FusedPagedEngine(PagedContinuousEngine):
 
     name = "paged_fused"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16,
-                 alloc_backend: str = "py", graphs: bool = False):
-        super().__init__(model, on_finish, on_token, on_event,
-                         max_batch=max_batch, num_blocks=num_blocks,
-                         block_size=block_size, fused=True,
-                         alloc_backend=alloc_backend, graphs=graphs)
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+        alloc_backend: str = "py",
+        graphs: bool = False,
+    ):
+        super().__init__(
+            model,
+            on_finish,
+            on_token,
+            on_event,
+            max_batch=max_batch,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            fused=True,
+            alloc_backend=alloc_backend,
+            graphs=graphs,
+        )
         self._attn_model = model.model
 
     def stop(self):
         super().stop()
         from .kernels.paged_attention_triton import restore_attention
+
         restore_attention(self._attn_model, self._prev_attn_impl)
 
 
@@ -431,11 +474,26 @@ class GraphPagedEngine(FusedPagedEngine):
 
     name = "paged_fused_graph"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16):
-        super().__init__(model, on_finish, on_token, on_event,
-                         max_batch=max_batch, num_blocks=num_blocks,
-                         block_size=block_size, graphs=True)
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+    ):
+        super().__init__(
+            model,
+            on_finish,
+            on_token,
+            on_event,
+            max_batch=max_batch,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            graphs=True,
+        )
 
 
 class InterleavedPagedEngine(Engine):
@@ -452,13 +510,25 @@ class InterleavedPagedEngine(Engine):
 
     name = "paged_fused_pp2"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16,
-                 threaded: bool = False, graphs: bool = False):
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+        threaded: bool = False,
+        graphs: bool = False,
+    ):
         super().__init__(model, on_finish, on_token, on_event)
-        from .kernels.paged_attention_triton import (use_triton_attention,
-                                                     warm_decode_kernels)
+        from .kernels.paged_attention_triton import (
+            use_triton_attention,
+            warm_decode_kernels,
+        )
         from .paged_exec import PagedBatchState
+
         self.max_batch = max_batch
         self._attn_model = model.model
         self._prev_attn = use_triton_attention(model.model)
@@ -469,19 +539,27 @@ class InterleavedPagedEngine(Engine):
         # same bytes per emitted token); two full batches at independent
         # steps let each GPU emit max_batch tokens per half-weight read.
         self._half = max_batch
-        self.states = [PagedBatchState(model, num_blocks=num_blocks // 2,
-                                       block_size=block_size, fused=True,
-                                       graphs=graphs)
-                       for _ in range(2)]
-        self.state = self.states[0]   # cancel-path/tests poke .state
+        self.states = [
+            PagedBatchState(
+                model,
+                num_blocks=num_blocks // 2,
+                block_size=block_size,
+                fused=True,
+                graphs=graphs,
+            )
+            for _ in range(2)
+        ]
+        self.state = self.states[0]  # cancel-path/tests poke .state
         self._threaded = threaded
         if threaded:
             from concurrent.futures import ThreadPoolExecutor
+
             self._pool_exec = ThreadPoolExecutor(max_workers=2)
 
     def stop(self):
         super().stop()
         from .kernels.paged_attention_triton import restore_attention
+
         restore_attention(self._attn_model, self._prev_attn)
 
     def _size(self):
@@ -563,15 +641,14 @@ class InterleavedPagedEngine(Engine):
                     # and the next half's, so cross-device overlap is
                     # limited only by what the probe measured the host
                     # can do.
-                    for (g, Bp, _B) in ctxs:
+                    for g, Bp, _B in ctxs:
                         g.replay0(Bp)
                     logits = []
-                    for (g, Bp, _B) in ctxs:
+                    for g, Bp, _B in ctxs:
                         g.handoff(Bp)
                         logits.append(g.replay1(Bp, _B)[:, -1, :])
                 elif len(live) > 1 and self._threaded:
-                    futs = [self._pool_exec.submit(st.forward_async)
-                            for st in live]
+                    futs = [self._pool_exec.submit(st.forward_async) for st in live]
                     logits = [f.result() for f in futs]
                 else:
                     logits = [st.forward_async() for st in live]
@@ -597,11 +674,26 @@ class ThreadedInterleavedEngine(InterleavedPagedEngine):
 
     name = "paged_fused_pp2t"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16):
-        super().__init__(model, on_finish, on_token, on_event,
-                         max_batch=max_batch, num_blocks=num_blocks,
-                         block_size=block_size, threaded=True)
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+    ):
+        super().__init__(
+            model,
+            on_finish,
+            on_token,
+            on_event,
+            max_batch=max_batch,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            threaded=True,
+        )
 
 
 class CppPagedEngine(FusedPagedEngine):
@@ -612,11 +704,26 @@ class CppPagedEngine(FusedPagedEngine):
 
     name = "paged_fused_cpp"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16):
-        super().__init__(model, on_finish, on_token, on_event,
-                         max_batch=max_batch, num_blocks=num_blocks,
-                         block_size=block_size, alloc_backend="cpp")
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+    ):
+        super().__init__(
+            model,
+            on_finish,
+            on_token,
+            on_event,
+            max_batch=max_batch,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            alloc_backend="cpp",
+        )
 
 
 class ContinuousFusedEngine(ContinuousBatchEngine):
@@ -626,11 +733,15 @@ class ContinuousFusedEngine(ContinuousBatchEngine):
 
     name = "continuous_fused"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16):
+    def __init__(
+        self, model, on_finish=None, on_token=None, on_event=None, max_batch: int = 16
+    ):
         super().__init__(model, on_finish, on_token, on_event, max_batch=max_batch)
-        from .kernels.paged_attention_triton import (use_triton_attention,
-                                                     warm_decode_kernels)
+        from .kernels.paged_attention_triton import (
+            use_triton_attention,
+            warm_decode_kernels,
+        )
+
         self._attn_model = model.model
         self._prev_attn = use_triton_attention(model.model)
         warm_decode_kernels(model.model)
@@ -638,6 +749,7 @@ class ContinuousFusedEngine(ContinuousBatchEngine):
     def stop(self):
         super().stop()
         from .kernels.paged_attention_triton import restore_attention
+
         restore_attention(self._attn_model, self._prev_attn)
 
 
@@ -652,11 +764,26 @@ class GraphInterleavedEngine(InterleavedPagedEngine):
 
     name = "paged_fused_pp2g"
 
-    def __init__(self, model, on_finish=None, on_token=None, on_event=None,
-                 max_batch: int = 16, num_blocks: int = 4096, block_size: int = 16):
-        super().__init__(model, on_finish, on_token, on_event,
-                         max_batch=max_batch, num_blocks=num_blocks,
-                         block_size=block_size, graphs=True)
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        on_token=None,
+        on_event=None,
+        max_batch: int = 16,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+    ):
+        super().__init__(
+            model,
+            on_finish,
+            on_token,
+            on_event,
+            max_batch=max_batch,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            graphs=True,
+        )
 
 
 ENGINES = {

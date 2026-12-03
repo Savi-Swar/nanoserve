@@ -29,6 +29,7 @@ crossover need not match B* and the absolute tok/s are overhead-limited. On CPU
 this is a smoke test that the harness works; run on a T4/L4/A10 for the real
 predicted-vs-measured comparison.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -95,7 +96,7 @@ def time_batch(m: ModelRunner, prompt_ids: list[int], B: int, steps: int) -> dic
     tokens = B * steps
     return {
         "batch": B,
-        "seq_len_ctx": batch.T,        # actual context width the KV holds
+        "seq_len_ctx": batch.T,  # actual context width the KV holds
         "steps": steps,
         "elapsed_s": elapsed,
         "decode_tok_s": tokens / elapsed if elapsed > 0 else 0.0,
@@ -122,7 +123,9 @@ def measured_crossover(sweep: list[dict]) -> tuple[float | None, str]:
         b_ratio = b["batch"] / a["batch"]
         if b_ratio <= 1:
             continue
-        t_ratio = b["decode_tok_s"] / a["decode_tok_s"] if a["decode_tok_s"] > 0 else 0.0
+        t_ratio = (
+            b["decode_tok_s"] / a["decode_tok_s"] if a["decode_tok_s"] > 0 else 0.0
+        )
         eff = (t_ratio - 1) / (b_ratio - 1)
         b["scaling_eff_to_next"] = eff
         if eff < thr:
@@ -140,20 +143,39 @@ def measured_crossover(sweep: list[dict]) -> tuple[float | None, str]:
 def main():
     p = argparse.ArgumentParser(
         description="Measure the decode-throughput batch crossover and compare "
-                    "it to the roofline model's predicted B*.")
+        "it to the roofline model's predicted B*."
+    )
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--device", default="cpu")
-    p.add_argument("--batches", nargs="+", type=int, default=[1, 2, 4, 8, 16, 32, 64],
-                   help="batch sizes to sweep (default doubles 1..64).")
-    p.add_argument("--seq-len", type=int, default=128,
-                   help="context length S the KV cache holds during decode.")
-    p.add_argument("--steps", type=int, default=20,
-                   help="decode steps to time per batch size.")
-    p.add_argument("--mem-bandwidth-gbps", type=float, default=320.0,
-                   help="HBM read bandwidth for the roofline prediction "
-                        "(default 320 ~= NVIDIA T4).")
-    p.add_argument("--attn", choices=["sdpa", "triton"], default="sdpa",
-                   help="decode attention path to measure")
+    p.add_argument(
+        "--batches",
+        nargs="+",
+        type=int,
+        default=[1, 2, 4, 8, 16, 32, 64],
+        help="batch sizes to sweep (default doubles 1..64).",
+    )
+    p.add_argument(
+        "--seq-len",
+        type=int,
+        default=128,
+        help="context length S the KV cache holds during decode.",
+    )
+    p.add_argument(
+        "--steps", type=int, default=20, help="decode steps to time per batch size."
+    )
+    p.add_argument(
+        "--mem-bandwidth-gbps",
+        type=float,
+        default=320.0,
+        help="HBM read bandwidth for the roofline prediction "
+        "(default 320 ~= NVIDIA T4).",
+    )
+    p.add_argument(
+        "--attn",
+        choices=["sdpa", "triton"],
+        default="sdpa",
+        help="decode attention path to measure",
+    )
     p.add_argument("--out", default="results/crossover.json")
     a = p.parse_args()
 
@@ -166,6 +188,7 @@ def main():
     m.warmup()
     if a.attn == "triton":
         from server.kernels.paged_attention_triton import use_triton_attention
+
         use_triton_attention(m.model)
         print("decode attention: nanoserve triton kernel")
 
@@ -179,8 +202,10 @@ def main():
     prompt_ids = make_prompt_ids(m, S)
 
     # ---- MEASURE: time a batched decode at each B --------------------------
-    print(f"\nmeasuring decode throughput  (S={S} ctx tokens, {a.steps} timed "
-          f"steps/batch)...")
+    print(
+        f"\nmeasuring decode throughput  (S={S} ctx tokens, {a.steps} timed "
+        f"steps/batch)..."
+    )
     sweep = []
     oom_at = None
     for B in batches:
@@ -192,12 +217,16 @@ def main():
             # losing the whole run.
             oom_at = B
             torch.cuda.empty_cache()
-            print(f"  B={B:>4}  OOM, stopping the sweep here, "
-                  f"reporting the {len(sweep)} batches that fit")
+            print(
+                f"  B={B:>4}  OOM, stopping the sweep here, "
+                f"reporting the {len(sweep)} batches that fit"
+            )
             break
         sweep.append(row)
-        print(f"  B={B:>4}  {row['decode_tok_s']:>9.1f} tok/s  "
-              f"{row['per_step_ms']:>8.2f} ms/step")
+        print(
+            f"  B={B:>4}  {row['decode_tok_s']:>9.1f} tok/s  "
+            f"{row['per_step_ms']:>8.2f} ms/step"
+        )
 
     if not sweep:
         print("[!] no batch size fit in memory, nothing to report")
@@ -209,32 +238,38 @@ def main():
     cfg = roofline.config_from_runner(m)
     params = roofline.estimate_params(cfg)["total"]
     dtype_bytes = m.dtype.itemsize
-    kv_per_tok = kv_bytes_per_token(m)          # bytes/token at the model's dtype
+    kv_per_tok = kv_bytes_per_token(m)  # bytes/token at the model's dtype
     pred_cross = roofline.crossover_batch(params, kv_per_tok, S, dtype_bytes)
     mem_bw = a.mem_bandwidth_gbps * roofline.GB
 
     # Overlay the analytical throughput ceiling on each measured B.
     for row in sweep:
         row["predicted_ceiling_tok_s"] = roofline.decode_throughput_tok_s(
-            params, kv_per_tok, row["batch"], S, mem_bw, dtype_bytes)
+            params, kv_per_tok, row["batch"], S, mem_bw, dtype_bytes
+        )
 
     # ---- REPORT -------------------------------------------------------------
     print(f"\n== crossover: predicted vs measured ==")
-    print(f"  {'B':>5} {'decode tok/s':>13} {'per-step ms':>12} "
-          f"{'roofline tok/s':>15}")
+    print(f"  {'B':>5} {'decode tok/s':>13} {'per-step ms':>12} {'roofline tok/s':>15}")
     for row in sweep:
-        print(f"  {row['batch']:>5} {row['decode_tok_s']:>13.1f} "
-              f"{row['per_step_ms']:>12.2f} {row['predicted_ceiling_tok_s']:>15.0f}")
+        print(
+            f"  {row['batch']:>5} {row['decode_tok_s']:>13.1f} "
+            f"{row['per_step_ms']:>12.2f} {row['predicted_ceiling_tok_s']:>15.0f}"
+        )
 
     meas_str = f"{meas_cross:g}" if meas_cross is not None else "not reached (> max B)"
-    print(f"\n  predicted crossover B* = {pred_cross:.1f}   "
-          f"(W={params*dtype_bytes/roofline.GB:.3f} GB / "
-          f"(S={S} * kv_per_tok={kv_per_tok} B))")
+    print(
+        f"\n  predicted crossover B* = {pred_cross:.1f}   "
+        f"(W={params * dtype_bytes / roofline.GB:.3f} GB / "
+        f"(S={S} * kv_per_tok={kv_per_tok} B))"
+    )
     print(f"  measured crossover  ~= {meas_str}")
     print(f"    ({meas_reason})")
     if on_cpu:
-        print("  [smoke test on CPU: don't read agreement/disagreement here as a "
-              "verdict on the model; the clean test is on GPU.]")
+        print(
+            "  [smoke test on CPU: don't read agreement/disagreement here as a "
+            "verdict on the model; the clean test is on GPU.]"
+        )
 
     # ---- PERSIST ------------------------------------------------------------
     out = {
@@ -256,7 +291,9 @@ def main():
         "note": (
             "CPU is not saturably bandwidth-bound; measured crossover need not "
             "match B* here. Clean predicted-vs-measured test is on GPU."
-        ) if on_cpu else "",
+        )
+        if on_cpu
+        else "",
         "sweep": sweep,
     }
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)

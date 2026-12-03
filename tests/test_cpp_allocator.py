@@ -7,6 +7,7 @@ order), which is what makes the C++ port drop-in.
 
 Skipped unless the extension is built: `make cpp`.
 """
+
 import random
 
 import pytest
@@ -57,7 +58,7 @@ def test_differential_lockstep(lockfree):
             except RuntimeError:
                 b_cc, oob_cc = None, True
             assert oob_py == oob_cc
-            if oob_py:                       # python leaves state; drop the seq
+            if oob_py:  # python leaves state; drop the seq
                 py.free_seq(s)
                 cc.free_seq(s)
                 live.remove(s)
@@ -77,9 +78,9 @@ def test_differential_lockstep(lockfree):
 def test_cpp_rollback_on_exhaustion():
     """A partially-satisfiable add_seq must roll its blocks back."""
     cc = nc.BlockAllocator(4, 16)
-    cc.add_seq(0, 3 * 16)          # 3 of 4 blocks
+    cc.add_seq(0, 3 * 16)  # 3 of 4 blocks
     with pytest.raises(RuntimeError):
-        cc.add_seq(1, 2 * 16)      # needs 2, only 1 free
-    assert cc.num_free == 1        # nothing leaked by the failed admit
+        cc.add_seq(1, 2 * 16)  # needs 2, only 1 free
+    assert cc.num_free == 1  # nothing leaked by the failed admit
     cc.free_seq(0)
     assert cc.num_free == 4

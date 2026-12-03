@@ -6,6 +6,7 @@ This is the per-iteration perf signal for kernel work; the end-to-end number
 
     python -m bench.kernel_bench --batches 1 8 16 32 --seq-len 2048
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,9 +49,13 @@ def main():
     H, Hkv, D, T = a.heads, a.kv_heads, a.head_dim, a.seq_len
     group = H // Hkv
     dev = "cuda"
-    print(f"decode attention, H={H} Hkv={Hkv} D={D} T={T} fp16 "
-          f"({torch.cuda.get_device_name(0)})")
-    print(f"{'B':>4} {'sdpa ms':>10} {'triton ms':>10} {'split ms':>12} {'S':>3} {'speedup':>9}")
+    print(
+        f"decode attention, H={H} Hkv={Hkv} D={D} T={T} fp16 "
+        f"({torch.cuda.get_device_name(0)})"
+    )
+    print(
+        f"{'B':>4} {'sdpa ms':>10} {'triton ms':>10} {'split ms':>12} {'S':>3} {'speedup':>9}"
+    )
 
     rows = []
     for B in a.batches:
@@ -69,33 +74,53 @@ def main():
             return decode_attention(q, k, v, num_splits=1)
 
         def run_triton_auto():
-            return decode_attention(q, k, v)          # auto split policy
+            return decode_attention(q, k, v)  # auto split policy
 
         from server.kernels.paged_attention_triton import _auto_splits
+
         S = _auto_splits(B, a.heads, T, 128)
         # sanity before timing: same answers
-        torch.testing.assert_close(run_triton1(), run_sdpa()[:, :, 0, :],
-                                   atol=2e-2, rtol=2e-2)
-        torch.testing.assert_close(run_triton_auto(), run_sdpa()[:, :, 0, :],
-                                   atol=2e-2, rtol=2e-2)
+        torch.testing.assert_close(
+            run_triton1(), run_sdpa()[:, :, 0, :], atol=2e-2, rtol=2e-2
+        )
+        torch.testing.assert_close(
+            run_triton_auto(), run_sdpa()[:, :, 0, :], atol=2e-2, rtol=2e-2
+        )
         ms_sdpa = time_fn(run_sdpa)
         ms_tri1 = time_fn(run_triton1)
         ms_tris = time_fn(run_triton_auto)
-        rows.append({"batch": B, "sdpa_ms": ms_sdpa, "triton_ms": ms_tri1,
-                     "triton_split_ms": ms_tris, "splits": S,
-                     "speedup": ms_sdpa / ms_tri1,
-                     "split_speedup": ms_sdpa / ms_tris})
-        print(f"{B:>4} {ms_sdpa:>10.3f} {ms_tri1:>10.3f} {ms_tris:>12.3f} "
-              f"{S:>3} {ms_sdpa / ms_tris:>8.2f}x")
+        rows.append(
+            {
+                "batch": B,
+                "sdpa_ms": ms_sdpa,
+                "triton_ms": ms_tri1,
+                "triton_split_ms": ms_tris,
+                "splits": S,
+                "speedup": ms_sdpa / ms_tri1,
+                "split_speedup": ms_sdpa / ms_tris,
+            }
+        )
+        print(
+            f"{B:>4} {ms_sdpa:>10.3f} {ms_tri1:>10.3f} {ms_tris:>12.3f} "
+            f"{S:>3} {ms_sdpa / ms_tris:>8.2f}x"
+        )
 
-    out = {"heads": H, "kv_heads": Hkv, "head_dim": D, "seq_len": T,
-           "device": torch.cuda.get_device_name(0), "rows": rows}
+    out = {
+        "heads": H,
+        "kv_heads": Hkv,
+        "head_dim": D,
+        "seq_len": T,
+        "device": torch.cuda.get_device_name(0),
+        "rows": rows,
+    }
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:
         json.dump(out, f, indent=2)
     print(f"wrote {a.out}")
-    print("note: sdpa baseline here includes the repeat_kv copies the kernel "
-          "avoids; the fair end-to-end comparison is the engine sweep.")
+    print(
+        "note: sdpa baseline here includes the repeat_kv copies the kernel "
+        "avoids; the fair end-to-end comparison is the engine sweep."
+    )
 
 
 if __name__ == "__main__":

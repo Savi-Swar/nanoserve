@@ -14,6 +14,7 @@ Measures, for the sharded 7B fused path at B=8:
 
     python scripts/pp_diag.py
 """
+
 from __future__ import annotations
 
 import os
@@ -24,8 +25,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
 
-from server.kernels.paged_attention_triton import (restore_attention,
-                                                   use_triton_attention)
+from server.kernels.paged_attention_triton import (
+    restore_attention,
+    use_triton_attention,
+)
 from server.paged_exec import PagedBatchState
 from server.request import Request, SamplingParams
 
@@ -34,14 +37,21 @@ MODEL = "Qwen/Qwen2.5-7B"
 
 def main():
     from server.model import ModelRunner
+
     m = ModelRunner(MODEL, device="pipeline")
     prev = use_triton_attention(m.model)
     try:
         state = PagedBatchState(m, num_blocks=2048, block_size=16, fused=True)
         ids = m.encode("The quick brown fox jumps over the lazy dog. " * 20)[:128]
-        reqs = [Request(i, "", SamplingParams(max_tokens=512, temperature=0.0,
-                                              ignore_eos=True),
-                        prompt_ids=list(ids)) for i in range(8)]
+        reqs = [
+            Request(
+                i,
+                "",
+                SamplingParams(max_tokens=512, temperature=0.0, ignore_eos=True),
+                prompt_ids=list(ids),
+            )
+            for i in range(8)
+        ]
         state.add(reqs)
         for _ in range(3):
             state.step()
@@ -60,16 +70,22 @@ def main():
             total += t2 - t0
         issue /= n
         total /= n
-        print(f"B=8 sharded fused step: issue {issue*1e3:.1f} ms, "
-              f"issue+sync {total*1e3:.1f} ms")
-        print(f"overlap-limit (issue/step): {issue/total:.2f}")
+        print(
+            f"B=8 sharded fused step: issue {issue * 1e3:.1f} ms, "
+            f"issue+sync {total * 1e3:.1f} ms"
+        )
+        print(f"overlap-limit (issue/step): {issue / total:.2f}")
         if issue / total > 0.7:
-            print("python-issue-bound: back-to-back async issue cannot "
-                  "overlap; the second half must be issued from a second "
-                  "thread so its python runs during the first half's GPU time")
+            print(
+                "python-issue-bound: back-to-back async issue cannot "
+                "overlap; the second half must be issued from a second "
+                "thread so its python runs during the first half's GPU time"
+            )
         else:
-            print("not issue-bound: overlap failure lies elsewhere "
-                  "(look for a hidden sync in the forward)")
+            print(
+                "not issue-bound: overlap failure lies elsewhere "
+                "(look for a hidden sync in the forward)"
+            )
     finally:
         restore_attention(m.model, prev)
 

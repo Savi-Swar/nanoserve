@@ -20,6 +20,7 @@ CPU, so the algorithm and the Triton code are validated separately.
 
 M2 replaces the contiguous K/V with block-table indexing into the paged pool.
 """
+
 from __future__ import annotations
 
 import math
@@ -29,6 +30,7 @@ import torch
 try:
     import triton
     import triton.language as tl
+
     HAS_TRITON = True
 except ImportError:  # macOS dev box: no triton wheels. GPU boxes get it via torch.
     HAS_TRITON = False
@@ -49,16 +51,35 @@ if HAS_TRITON:
 
     @triton.jit
     def _decode_attn_kernel(
-        q_ptr, k_ptr, v_ptr, mask_ptr, out_ptr,
-        stride_qb, stride_qh, stride_qd,
-        stride_kb, stride_kh, stride_kt, stride_kd,
-        stride_vb, stride_vh, stride_vt, stride_vd,
-        stride_mb, stride_mt,
-        stride_ob, stride_oh, stride_od,
-        T, D, scale,
-        H: tl.constexpr, GROUP: tl.constexpr,
+        q_ptr,
+        k_ptr,
+        v_ptr,
+        mask_ptr,
+        out_ptr,
+        stride_qb,
+        stride_qh,
+        stride_qd,
+        stride_kb,
+        stride_kh,
+        stride_kt,
+        stride_kd,
+        stride_vb,
+        stride_vh,
+        stride_vt,
+        stride_vd,
+        stride_mb,
+        stride_mt,
+        stride_ob,
+        stride_oh,
+        stride_od,
+        T,
+        D,
+        scale,
+        H: tl.constexpr,
+        GROUP: tl.constexpr,
         HAS_MASK: tl.constexpr,
-        BLOCK_L: tl.constexpr, BLOCK_D: tl.constexpr,
+        BLOCK_L: tl.constexpr,
+        BLOCK_D: tl.constexpr,
     ):
         pid = tl.program_id(0)
         b = pid // H
@@ -67,8 +88,11 @@ if HAS_TRITON:
 
         d_offs = tl.arange(0, BLOCK_D)
         d_valid = d_offs < D
-        q = tl.load(q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
-                    mask=d_valid, other=0.0).to(tl.float32)
+        q = tl.load(
+            q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
+            mask=d_valid,
+            other=0.0,
+        ).to(tl.float32)
 
         m_i = tl.full([1], value=float("-inf"), dtype=tl.float32)
         l_i = tl.zeros([1], dtype=tl.float32)
@@ -79,13 +103,22 @@ if HAS_TRITON:
             t_valid = t_offs < T
             ld_mask = t_valid[:, None] & d_valid[None, :]
 
-            k = tl.load(k_ptr + b * stride_kb + kvh * stride_kh
-                        + t_offs[:, None] * stride_kt + d_offs[None, :] * stride_kd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            k = tl.load(
+                k_ptr
+                + b * stride_kb
+                + kvh * stride_kh
+                + t_offs[:, None] * stride_kt
+                + d_offs[None, :] * stride_kd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             s = tl.sum(q[None, :] * k, axis=1) * scale
             if HAS_MASK:
-                mrow = tl.load(mask_ptr + b * stride_mb + t_offs * stride_mt,
-                               mask=t_valid, other=float("-inf")).to(tl.float32)
+                mrow = tl.load(
+                    mask_ptr + b * stride_mb + t_offs * stride_mt,
+                    mask=t_valid,
+                    other=float("-inf"),
+                ).to(tl.float32)
                 s = s + mrow
             s = tl.where(t_valid, s, float("-inf"))
 
@@ -96,24 +129,38 @@ if HAS_TRITON:
             p = tl.exp(s - m_safe)
             alpha = tl.exp(m_i - m_safe)
 
-            v = tl.load(v_ptr + b * stride_vb + kvh * stride_vh
-                        + t_offs[:, None] * stride_vt + d_offs[None, :] * stride_vd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            v = tl.load(
+                v_ptr
+                + b * stride_vb
+                + kvh * stride_vh
+                + t_offs[:, None] * stride_vt
+                + d_offs[None, :] * stride_vd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             acc = acc * alpha + tl.sum(p[:, None] * v, axis=0)
             l_i = l_i * alpha + tl.sum(p, axis=0)
             m_i = m_new
 
         l_safe = tl.where(l_i == 0.0, 1.0, l_i)
         out = acc / l_safe
-        tl.store(out_ptr + b * stride_ob + h * stride_oh + d_offs * stride_od,
-                 out.to(out_ptr.dtype.element_ty), mask=d_valid)
+        tl.store(
+            out_ptr + b * stride_ob + h * stride_oh + d_offs * stride_od,
+            out.to(out_ptr.dtype.element_ty),
+            mask=d_valid,
+        )
 
 
-def decode_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
-                     mask_add: torch.Tensor | None = None,
-                     scale: float | None = None,
-                     block_l: int = 256, num_warps: int = 4,
-                     num_splits: int | None = None) -> torch.Tensor:
+def decode_attention(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    mask_add: torch.Tensor | None = None,
+    scale: float | None = None,
+    block_l: int = 256,
+    num_warps: int = 4,
+    num_splits: int | None = None,
+) -> torch.Tensor:
     """Fused decode attention over contiguous KV.
 
     q [B, H, D]; k, v [B, H_kv, T, D]; mask_add [B, T] additive float
@@ -123,16 +170,20 @@ def decode_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
         raise RuntimeError("triton is not available on this machine")
     # pipeline sharding: launch on the tensor's own GPU, not whatever device
     # happens to be current on this thread
-    if q.device.type == "cuda" and q.device.index is not None \
-            and q.device.index != torch.cuda.current_device():
+    if (
+        q.device.type == "cuda"
+        and q.device.index is not None
+        and q.device.index != torch.cuda.current_device()
+    ):
         with torch.cuda.device(q.device):
-            return decode_attention(q, k, v, mask_add, scale, block_l,
-                                    num_warps, num_splits)
+            return decode_attention(
+                q, k, v, mask_add, scale, block_l, num_warps, num_splits
+            )
     B, H, D = q.shape
     Hkv, T = k.shape[1], k.shape[2]
     assert H % Hkv == 0, "H must be a multiple of H_kv"
     if scale is None:
-        scale = D ** -0.5
+        scale = D**-0.5
     out = torch.empty_like(q)
     has_mask = mask_add is not None
     if has_mask:
@@ -151,31 +202,70 @@ def decode_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
         l_part = torch.empty(B * H * S, device=q.device, dtype=torch.float32)
         acc_part = torch.empty(B * H * S, BD, device=q.device, dtype=torch.float32)
         _decode_attn_split_kernel[(B * H * S,)](
-            q, k, v, m, m_part, l_part, acc_part,
-            q.stride(0), q.stride(1), q.stride(2),
-            k.stride(0), k.stride(1), k.stride(2), k.stride(3),
-            v.stride(0), v.stride(1), v.stride(2), v.stride(3),
-            smb, smt,
-            T, D, scale,
-            H=H, GROUP=H // Hkv, NUM_SPLITS=S,
+            q,
+            k,
+            v,
+            m,
+            m_part,
+            l_part,
+            acc_part,
+            q.stride(0),
+            q.stride(1),
+            q.stride(2),
+            k.stride(0),
+            k.stride(1),
+            k.stride(2),
+            k.stride(3),
+            v.stride(0),
+            v.stride(1),
+            v.stride(2),
+            v.stride(3),
+            smb,
+            smt,
+            T,
+            D,
+            scale,
+            H=H,
+            GROUP=H // Hkv,
+            NUM_SPLITS=S,
             HAS_MASK=has_mask,
-            BLOCK_L=block_l, BLOCK_D=BD,
+            BLOCK_L=block_l,
+            BLOCK_D=BD,
             num_warps=num_warps,
         )
         return _merge_on_device(m_part, l_part, acc_part, out, B, H, D, S, BD)
 
     grid = (B * H,)
     _decode_attn_kernel[grid](
-        q, k, v, m, out,
-        q.stride(0), q.stride(1), q.stride(2),
-        k.stride(0), k.stride(1), k.stride(2), k.stride(3),
-        v.stride(0), v.stride(1), v.stride(2), v.stride(3),
-        smb, smt,
-        out.stride(0), out.stride(1), out.stride(2),
-        T, D, scale,
-        H=H, GROUP=H // Hkv,
+        q,
+        k,
+        v,
+        m,
+        out,
+        q.stride(0),
+        q.stride(1),
+        q.stride(2),
+        k.stride(0),
+        k.stride(1),
+        k.stride(2),
+        k.stride(3),
+        v.stride(0),
+        v.stride(1),
+        v.stride(2),
+        v.stride(3),
+        smb,
+        smt,
+        out.stride(0),
+        out.stride(1),
+        out.stride(2),
+        T,
+        D,
+        scale,
+        H=H,
+        GROUP=H // Hkv,
         HAS_MASK=has_mask,
-        BLOCK_L=block_l, BLOCK_D=triton.next_power_of_2(D),
+        BLOCK_L=block_l,
+        BLOCK_D=triton.next_power_of_2(D),
         num_warps=num_warps,
     )
     return out
@@ -185,15 +275,33 @@ if HAS_TRITON:
 
     @triton.jit
     def _paged_decode_attn_kernel(
-        q_ptr, kp_ptr, vp_ptr, tbl_ptr, lens_ptr, out_ptr,
-        stride_qb, stride_qh, stride_qd,
-        stride_ks, stride_kh, stride_kd,
-        stride_vs, stride_vh, stride_vd,
-        stride_tb, stride_tk,
-        stride_ob, stride_oh, stride_od,
-        D, scale,
-        H: tl.constexpr, GROUP: tl.constexpr, BS: tl.constexpr,
-        BLOCK_L: tl.constexpr, BLOCK_D: tl.constexpr,
+        q_ptr,
+        kp_ptr,
+        vp_ptr,
+        tbl_ptr,
+        lens_ptr,
+        out_ptr,
+        stride_qb,
+        stride_qh,
+        stride_qd,
+        stride_ks,
+        stride_kh,
+        stride_kd,
+        stride_vs,
+        stride_vh,
+        stride_vd,
+        stride_tb,
+        stride_tk,
+        stride_ob,
+        stride_oh,
+        stride_od,
+        D,
+        scale,
+        H: tl.constexpr,
+        GROUP: tl.constexpr,
+        BS: tl.constexpr,
+        BLOCK_L: tl.constexpr,
+        BLOCK_D: tl.constexpr,
     ):
         """M2: same online softmax as the contiguous kernel, but K/V rows come
         straight out of the block pool via the block table. One program per
@@ -206,8 +314,11 @@ if HAS_TRITON:
 
         d_offs = tl.arange(0, BLOCK_D)
         d_valid = d_offs < D
-        q = tl.load(q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
-                    mask=d_valid, other=0.0).to(tl.float32)
+        q = tl.load(
+            q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
+            mask=d_valid,
+            other=0.0,
+        ).to(tl.float32)
         seq_len = tl.load(lens_ptr + b)
 
         m_i = tl.full([1], value=float("-inf"), dtype=tl.float32)
@@ -218,14 +329,22 @@ if HAS_TRITON:
             t_offs = start + tl.arange(0, BLOCK_L)
             t_valid = t_offs < seq_len
             # logical position -> physical slot through the block table
-            blk = tl.load(tbl_ptr + b * stride_tb + (t_offs // BS) * stride_tk,
-                          mask=t_valid, other=0)
+            blk = tl.load(
+                tbl_ptr + b * stride_tb + (t_offs // BS) * stride_tk,
+                mask=t_valid,
+                other=0,
+            )
             slot = blk * BS + t_offs % BS
             ld_mask = t_valid[:, None] & d_valid[None, :]
 
-            k = tl.load(kp_ptr + slot[:, None] * stride_ks + kvh * stride_kh
-                        + d_offs[None, :] * stride_kd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            k = tl.load(
+                kp_ptr
+                + slot[:, None] * stride_ks
+                + kvh * stride_kh
+                + d_offs[None, :] * stride_kd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             s = tl.sum(q[None, :] * k, axis=1) * scale
             s = tl.where(t_valid, s, float("-inf"))
 
@@ -234,25 +353,40 @@ if HAS_TRITON:
             p = tl.exp(s - m_safe)
             alpha = tl.exp(m_i - m_safe)
 
-            v = tl.load(vp_ptr + slot[:, None] * stride_vs + kvh * stride_vh
-                        + d_offs[None, :] * stride_vd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            v = tl.load(
+                vp_ptr
+                + slot[:, None] * stride_vs
+                + kvh * stride_vh
+                + d_offs[None, :] * stride_vd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             acc = acc * alpha + tl.sum(p[:, None] * v, axis=0)
             l_i = l_i * alpha + tl.sum(p, axis=0)
             m_i = m_new
 
         l_safe = tl.where(l_i == 0.0, 1.0, l_i)
         out = acc / l_safe
-        tl.store(out_ptr + b * stride_ob + h * stride_oh + d_offs * stride_od,
-                 out.to(out_ptr.dtype.element_ty), mask=d_valid)
+        tl.store(
+            out_ptr + b * stride_ob + h * stride_oh + d_offs * stride_od,
+            out.to(out_ptr.dtype.element_ty),
+            mask=d_valid,
+        )
 
 
-def paged_decode_attention(q: torch.Tensor, k_pool: torch.Tensor, v_pool: torch.Tensor,
-                           block_tables: torch.Tensor, lens: torch.Tensor,
-                           block_size: int, scale: float | None = None,
-                           block_l: int = 256, num_warps: int = 4,
-                           num_splits: int | None = None,
-                           max_len: int | None = None) -> torch.Tensor:
+def paged_decode_attention(
+    q: torch.Tensor,
+    k_pool: torch.Tensor,
+    v_pool: torch.Tensor,
+    block_tables: torch.Tensor,
+    lens: torch.Tensor,
+    block_size: int,
+    scale: float | None = None,
+    block_l: int = 256,
+    num_warps: int = 4,
+    num_splits: int | None = None,
+    max_len: int | None = None,
+) -> torch.Tensor:
     """Fused decode attention straight over the paged pool (no gather).
 
     q [B, H, D]; k_pool, v_pool flat [n_slots, H_kv, D] (PagedKVStore._flat
@@ -260,12 +394,25 @@ def paged_decode_attention(q: torch.Tensor, k_pool: torch.Tensor, v_pool: torch.
     the first ceil(len/bs) entries of each row are read); lens [B] int true
     lengths. BLOCK_L must be a multiple of block_size so a tile never
     straddles a partial block boundary mid-token."""
-    if q.device.type == "cuda" and q.device.index is not None \
-            and q.device.index != torch.cuda.current_device():
+    if (
+        q.device.type == "cuda"
+        and q.device.index is not None
+        and q.device.index != torch.cuda.current_device()
+    ):
         with torch.cuda.device(q.device):
-            return paged_decode_attention(q, k_pool, v_pool, block_tables,
-                                          lens, block_size, scale, block_l,
-                                          num_warps, num_splits, max_len)
+            return paged_decode_attention(
+                q,
+                k_pool,
+                v_pool,
+                block_tables,
+                lens,
+                block_size,
+                scale,
+                block_l,
+                num_warps,
+                num_splits,
+                max_len,
+            )
     if not HAS_TRITON:
         raise RuntimeError("triton is not available on this machine")
     B, H, D = q.shape
@@ -273,7 +420,7 @@ def paged_decode_attention(q: torch.Tensor, k_pool: torch.Tensor, v_pool: torch.
     assert H % Hkv == 0
     assert block_l % block_size == 0, "BLOCK_L must be a multiple of block_size"
     if scale is None:
-        scale = D ** -0.5
+        scale = D**-0.5
     if block_tables.dtype not in (torch.int32, torch.int64):
         block_tables = block_tables.to(torch.int32)
     if lens.dtype not in (torch.int32, torch.int64):
@@ -294,48 +441,104 @@ def paged_decode_attention(q: torch.Tensor, k_pool: torch.Tensor, v_pool: torch.
         l_part = torch.empty(B * H * S, device=q.device, dtype=torch.float32)
         acc_part = torch.empty(B * H * S, BD, device=q.device, dtype=torch.float32)
         _paged_decode_attn_split_kernel[(B * H * S,)](
-            q, k_pool, v_pool, block_tables, lens, m_part, l_part, acc_part,
-            q.stride(0), q.stride(1), q.stride(2),
-            k_pool.stride(0), k_pool.stride(1), k_pool.stride(2),
-            v_pool.stride(0), v_pool.stride(1), v_pool.stride(2),
-            block_tables.stride(0), block_tables.stride(1),
-            D, scale,
-            H=H, GROUP=H // Hkv, BS=block_size, NUM_SPLITS=S,
-            BLOCK_L=block_l, BLOCK_D=BD,
+            q,
+            k_pool,
+            v_pool,
+            block_tables,
+            lens,
+            m_part,
+            l_part,
+            acc_part,
+            q.stride(0),
+            q.stride(1),
+            q.stride(2),
+            k_pool.stride(0),
+            k_pool.stride(1),
+            k_pool.stride(2),
+            v_pool.stride(0),
+            v_pool.stride(1),
+            v_pool.stride(2),
+            block_tables.stride(0),
+            block_tables.stride(1),
+            D,
+            scale,
+            H=H,
+            GROUP=H // Hkv,
+            BS=block_size,
+            NUM_SPLITS=S,
+            BLOCK_L=block_l,
+            BLOCK_D=BD,
             num_warps=num_warps,
         )
         return _merge_on_device(m_part, l_part, acc_part, out, B, H, D, S, BD)
 
     grid = (B * H,)
     _paged_decode_attn_kernel[grid](
-        q, k_pool, v_pool, block_tables, lens, out,
-        q.stride(0), q.stride(1), q.stride(2),
-        k_pool.stride(0), k_pool.stride(1), k_pool.stride(2),
-        v_pool.stride(0), v_pool.stride(1), v_pool.stride(2),
-        block_tables.stride(0), block_tables.stride(1),
-        out.stride(0), out.stride(1), out.stride(2),
-        D, scale,
-        H=H, GROUP=H // Hkv, BS=block_size,
-        BLOCK_L=block_l, BLOCK_D=triton.next_power_of_2(D),
+        q,
+        k_pool,
+        v_pool,
+        block_tables,
+        lens,
+        out,
+        q.stride(0),
+        q.stride(1),
+        q.stride(2),
+        k_pool.stride(0),
+        k_pool.stride(1),
+        k_pool.stride(2),
+        v_pool.stride(0),
+        v_pool.stride(1),
+        v_pool.stride(2),
+        block_tables.stride(0),
+        block_tables.stride(1),
+        out.stride(0),
+        out.stride(1),
+        out.stride(2),
+        D,
+        scale,
+        H=H,
+        GROUP=H // Hkv,
+        BS=block_size,
+        BLOCK_L=block_l,
+        BLOCK_D=triton.next_power_of_2(D),
         num_warps=num_warps,
     )
     return out
-
 
 
 if HAS_TRITON:
 
     @triton.jit
     def _decode_attn_split_kernel(
-        q_ptr, k_ptr, v_ptr, mask_ptr, m_ptr, l_ptr, acc_ptr,
-        stride_qb, stride_qh, stride_qd,
-        stride_kb, stride_kh, stride_kt, stride_kd,
-        stride_vb, stride_vh, stride_vt, stride_vd,
-        stride_mb, stride_mt,
-        T, D, scale,
-        H: tl.constexpr, GROUP: tl.constexpr, NUM_SPLITS: tl.constexpr,
+        q_ptr,
+        k_ptr,
+        v_ptr,
+        mask_ptr,
+        m_ptr,
+        l_ptr,
+        acc_ptr,
+        stride_qb,
+        stride_qh,
+        stride_qd,
+        stride_kb,
+        stride_kh,
+        stride_kt,
+        stride_kd,
+        stride_vb,
+        stride_vh,
+        stride_vt,
+        stride_vd,
+        stride_mb,
+        stride_mt,
+        T,
+        D,
+        scale,
+        H: tl.constexpr,
+        GROUP: tl.constexpr,
+        NUM_SPLITS: tl.constexpr,
         HAS_MASK: tl.constexpr,
-        BLOCK_L: tl.constexpr, BLOCK_D: tl.constexpr,
+        BLOCK_L: tl.constexpr,
+        BLOCK_D: tl.constexpr,
     ):
         """Split-K variant: NUM_SPLITS programs share one (sequence, head),
         each reducing a chunk of the context into partial (m, l, acc). At
@@ -354,8 +557,11 @@ if HAS_TRITON:
 
         d_offs = tl.arange(0, BLOCK_D)
         d_valid = d_offs < D
-        q = tl.load(q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
-                    mask=d_valid, other=0.0).to(tl.float32)
+        q = tl.load(
+            q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
+            mask=d_valid,
+            other=0.0,
+        ).to(tl.float32)
 
         m_i = tl.full([1], value=float("-inf"), dtype=tl.float32)
         l_i = tl.zeros([1], dtype=tl.float32)
@@ -365,22 +571,37 @@ if HAS_TRITON:
             t_offs = start + tl.arange(0, BLOCK_L)
             t_valid = t_offs < t_end
             ld_mask = t_valid[:, None] & d_valid[None, :]
-            k = tl.load(k_ptr + b * stride_kb + kvh * stride_kh
-                        + t_offs[:, None] * stride_kt + d_offs[None, :] * stride_kd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            k = tl.load(
+                k_ptr
+                + b * stride_kb
+                + kvh * stride_kh
+                + t_offs[:, None] * stride_kt
+                + d_offs[None, :] * stride_kd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             sc = tl.sum(q[None, :] * k, axis=1) * scale
             if HAS_MASK:
-                mrow = tl.load(mask_ptr + b * stride_mb + t_offs * stride_mt,
-                               mask=t_valid, other=float("-inf")).to(tl.float32)
+                mrow = tl.load(
+                    mask_ptr + b * stride_mb + t_offs * stride_mt,
+                    mask=t_valid,
+                    other=float("-inf"),
+                ).to(tl.float32)
                 sc = sc + mrow
             sc = tl.where(t_valid, sc, float("-inf"))
             m_new = tl.maximum(m_i, tl.max(sc, axis=0))
             m_safe = tl.where(m_new == float("-inf"), 0.0, m_new)
             p = tl.exp(sc - m_safe)
             alpha = tl.exp(m_i - m_safe)
-            v = tl.load(v_ptr + b * stride_vb + kvh * stride_vh
-                        + t_offs[:, None] * stride_vt + d_offs[None, :] * stride_vd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            v = tl.load(
+                v_ptr
+                + b * stride_vb
+                + kvh * stride_vh
+                + t_offs[:, None] * stride_vt
+                + d_offs[None, :] * stride_vd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             acc = acc * alpha + tl.sum(p[:, None] * v, axis=0)
             l_i = l_i * alpha + tl.sum(p, axis=0)
             m_i = m_new
@@ -393,15 +614,33 @@ if HAS_TRITON:
 
     @triton.jit
     def _paged_decode_attn_split_kernel(
-        q_ptr, kp_ptr, vp_ptr, tbl_ptr, lens_ptr, m_ptr, l_ptr, acc_ptr,
-        stride_qb, stride_qh, stride_qd,
-        stride_ks, stride_kh, stride_kd,
-        stride_vs, stride_vh, stride_vd,
-        stride_tb, stride_tk,
-        D, scale,
-        H: tl.constexpr, GROUP: tl.constexpr, BS: tl.constexpr,
+        q_ptr,
+        kp_ptr,
+        vp_ptr,
+        tbl_ptr,
+        lens_ptr,
+        m_ptr,
+        l_ptr,
+        acc_ptr,
+        stride_qb,
+        stride_qh,
+        stride_qd,
+        stride_ks,
+        stride_kh,
+        stride_kd,
+        stride_vs,
+        stride_vh,
+        stride_vd,
+        stride_tb,
+        stride_tk,
+        D,
+        scale,
+        H: tl.constexpr,
+        GROUP: tl.constexpr,
+        BS: tl.constexpr,
         NUM_SPLITS: tl.constexpr,
-        BLOCK_L: tl.constexpr, BLOCK_D: tl.constexpr,
+        BLOCK_L: tl.constexpr,
+        BLOCK_D: tl.constexpr,
     ):
         pid = tl.program_id(0)
         s = pid % NUM_SPLITS
@@ -417,8 +656,11 @@ if HAS_TRITON:
 
         d_offs = tl.arange(0, BLOCK_D)
         d_valid = d_offs < D
-        q = tl.load(q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
-                    mask=d_valid, other=0.0).to(tl.float32)
+        q = tl.load(
+            q_ptr + b * stride_qb + h * stride_qh + d_offs * stride_qd,
+            mask=d_valid,
+            other=0.0,
+        ).to(tl.float32)
 
         m_i = tl.full([1], value=float("-inf"), dtype=tl.float32)
         l_i = tl.zeros([1], dtype=tl.float32)
@@ -427,22 +669,35 @@ if HAS_TRITON:
         for start in range(t_start, t_end, BLOCK_L):
             t_offs = start + tl.arange(0, BLOCK_L)
             t_valid = t_offs < t_end
-            blk = tl.load(tbl_ptr + b * stride_tb + (t_offs // BS) * stride_tk,
-                          mask=t_valid, other=0)
+            blk = tl.load(
+                tbl_ptr + b * stride_tb + (t_offs // BS) * stride_tk,
+                mask=t_valid,
+                other=0,
+            )
             slot = blk * BS + t_offs % BS
             ld_mask = t_valid[:, None] & d_valid[None, :]
-            k = tl.load(kp_ptr + slot[:, None] * stride_ks + kvh * stride_kh
-                        + d_offs[None, :] * stride_kd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            k = tl.load(
+                kp_ptr
+                + slot[:, None] * stride_ks
+                + kvh * stride_kh
+                + d_offs[None, :] * stride_kd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             sc = tl.sum(q[None, :] * k, axis=1) * scale
             sc = tl.where(t_valid, sc, float("-inf"))
             m_new = tl.maximum(m_i, tl.max(sc, axis=0))
             m_safe = tl.where(m_new == float("-inf"), 0.0, m_new)
             p = tl.exp(sc - m_safe)
             alpha = tl.exp(m_i - m_safe)
-            v = tl.load(vp_ptr + slot[:, None] * stride_vs + kvh * stride_vh
-                        + d_offs[None, :] * stride_vd,
-                        mask=ld_mask, other=0.0).to(tl.float32)
+            v = tl.load(
+                vp_ptr
+                + slot[:, None] * stride_vs
+                + kvh * stride_vh
+                + d_offs[None, :] * stride_vd,
+                mask=ld_mask,
+                other=0.0,
+            ).to(tl.float32)
             acc = acc * alpha + tl.sum(p[:, None] * v, axis=0)
             l_i = l_i * alpha + tl.sum(p, axis=0)
             m_i = m_new
@@ -454,16 +709,22 @@ if HAS_TRITON:
         tl.store(acc_ptr + part * BLOCK_D + d_offs, acc, mask=d_valid)
 
 
-
 if HAS_TRITON:
 
     @triton.jit
     def _merge_partials_kernel(
-        m_ptr, l_ptr, acc_ptr, out_ptr,
-        stride_ob, stride_oh, stride_od,
+        m_ptr,
+        l_ptr,
+        acc_ptr,
+        out_ptr,
+        stride_ob,
+        stride_oh,
+        stride_od,
         D,
-        H: tl.constexpr, NUM_SPLITS: tl.constexpr,
-        BLOCK_S: tl.constexpr, BLOCK_D: tl.constexpr,
+        H: tl.constexpr,
+        NUM_SPLITS: tl.constexpr,
+        BLOCK_S: tl.constexpr,
+        BLOCK_D: tl.constexpr,
     ):
         """One program per (b, h): log-sum-exp merge of the split partials in
         a single launch. The host-side torch merge cost ~6 kernel launches,
@@ -482,21 +743,35 @@ if HAS_TRITON:
 
         d_offs = tl.arange(0, BLOCK_D)
         d_valid = d_offs < D
-        acc = tl.load(acc_ptr + (base + s_offs)[:, None] * BLOCK_D + d_offs[None, :],
-                      mask=s_valid[:, None] & d_valid[None, :], other=0.0)
+        acc = tl.load(
+            acc_ptr + (base + s_offs)[:, None] * BLOCK_D + d_offs[None, :],
+            mask=s_valid[:, None] & d_valid[None, :],
+            other=0.0,
+        )
         out = tl.sum(acc * w[:, None], axis=0) / l_star
         b = pid // H
         h = pid % H
-        tl.store(out_ptr + b * stride_ob + h * stride_oh + d_offs * stride_od,
-                 out.to(out_ptr.dtype.element_ty), mask=d_valid)
+        tl.store(
+            out_ptr + b * stride_ob + h * stride_oh + d_offs * stride_od,
+            out.to(out_ptr.dtype.element_ty),
+            mask=d_valid,
+        )
 
 
 def _merge_on_device(m_part, l_part, acc_part, out, B, H, D, S, BD):
     _merge_partials_kernel[(B * H,)](
-        m_part, l_part, acc_part, out,
-        out.stride(0), out.stride(1), out.stride(2),
-        D, H=H, NUM_SPLITS=S,
-        BLOCK_S=triton.next_power_of_2(S), BLOCK_D=BD,
+        m_part,
+        l_part,
+        acc_part,
+        out,
+        out.stride(0),
+        out.stride(1),
+        out.stride(2),
+        D,
+        H=H,
+        NUM_SPLITS=S,
+        BLOCK_S=triton.next_power_of_2(S),
+        BLOCK_D=BD,
         num_warps=1,
     )
     return out
@@ -516,9 +791,9 @@ def _auto_splits(B: int, H: int, T: int, block_l: int) -> int:
 
 def _merge_partials(m_part, l_part, acc_part, B, H, D, dtype):
     """Log-sum-exp merge of split partials. m/l: [B*H, S]; acc: [B*H, S, D]."""
-    m_star = m_part.max(dim=1).values                      # [BH]
-    w = torch.exp(m_part - m_star[:, None])                # -inf chunks -> 0
-    l_star = (l_part * w).sum(dim=1)                       # [BH]
+    m_star = m_part.max(dim=1).values  # [BH]
+    w = torch.exp(m_part - m_star[:, None])  # -inf chunks -> 0
+    l_star = (l_part * w).sum(dim=1)  # [BH]
     out = (acc_part * w[:, :, None]).sum(dim=1) / l_star[:, None]
     return out.view(B, H, D).to(dtype)
 
@@ -533,7 +808,7 @@ def reference_decode_attention(q, k, v, mask_add=None, scale=None, block_l=128):
     Hkv, T = k.shape[1], k.shape[2]
     group = H // Hkv
     if scale is None:
-        scale = D ** -0.5
+        scale = D**-0.5
     out = torch.empty(B, H, D, dtype=torch.float32)
     for b in range(B):
         for h in range(H):
@@ -544,10 +819,10 @@ def reference_decode_attention(q, k, v, mask_add=None, scale=None, block_l=128):
             l = 0.0
             acc = torch.zeros(D)
             for s0 in range(0, T, block_l):
-                kt, vt = kk[s0:s0 + block_l], vv[s0:s0 + block_l]
+                kt, vt = kk[s0 : s0 + block_l], vv[s0 : s0 + block_l]
                 s = (qq[None, :] * kt).sum(-1) * scale
                 if mask_add is not None:
-                    s = s + mask_add[b, s0:s0 + block_l].float()
+                    s = s + mask_add[b, s0 : s0 + block_l].float()
                 m_new = max(m, s.max().item())
                 m_safe = 0.0 if m_new == _NEG_INF else m_new
                 p = torch.exp(s - m_safe)
@@ -559,8 +834,9 @@ def reference_decode_attention(q, k, v, mask_add=None, scale=None, block_l=128):
     return out.to(q.dtype)
 
 
-def reference_paged_decode_attention(q, k_pool, v_pool, block_tables, lens,
-                                     block_size, scale=None):
+def reference_paged_decode_attention(
+    q, k_pool, v_pool, block_tables, lens, block_size, scale=None
+):
     """Torch mirror of the paged kernel's indexing: gather each sequence's
     slots through its block table, then run the same tiled algorithm. Exists
     so the slot math is testable on CPU."""
@@ -571,16 +847,13 @@ def reference_paged_decode_attention(q, k_pool, v_pool, block_tables, lens,
         pos = torch.arange(L)
         tbl = block_tables[b].long()
         slots = tbl[pos // block_size] * block_size + pos % block_size
-        k = k_pool[slots].permute(1, 0, 2)[None]   # [1, Hkv, L, D]
+        k = k_pool[slots].permute(1, 0, 2)[None]  # [1, Hkv, L, D]
         v = v_pool[slots].permute(1, 0, 2)[None]
-        outs.append(reference_decode_attention(q[b:b + 1], k, v, scale=scale))
+        outs.append(reference_decode_attention(q[b : b + 1], k, v, scale=scale))
     return torch.cat(outs, dim=0)
 
 
-
-
-def reference_split_decode_attention(q, k, v, mask_add=None, scale=None,
-                                     num_splits=4):
+def reference_split_decode_attention(q, k, v, mask_add=None, scale=None, num_splits=4):
     """Torch mirror of the split-K scheme: per-chunk partial (m, l, acc)
     computed directly, merged with the same log-sum-exp combine the GPU path
     uses. Validates the merge math on CPU."""
@@ -588,7 +861,7 @@ def reference_split_decode_attention(q, k, v, mask_add=None, scale=None,
     Hkv, T = k.shape[1], k.shape[2]
     group = H // Hkv
     if scale is None:
-        scale = D ** -0.5
+        scale = D**-0.5
     chunk = -(-T // num_splits)
     out = torch.empty(B, H, D, dtype=torch.float32)
     for b in range(B):
@@ -600,17 +873,23 @@ def reference_split_decode_attention(q, k, v, mask_add=None, scale=None,
             for s in range(num_splits):
                 t0, t1 = s * chunk, min((s + 1) * chunk, T)
                 if t0 >= t1:
-                    ms.append(_NEG_INF); ls.append(0.0); accs.append(torch.zeros(D))
+                    ms.append(_NEG_INF)
+                    ls.append(0.0)
+                    accs.append(torch.zeros(D))
                     continue
                 sc = (qq[None, :] * kk[t0:t1]).sum(-1) * scale
                 if mask_add is not None:
                     sc = sc + mask_add[b, t0:t1].float()
                 m = sc.max().item()
-                if m == _NEG_INF:            # fully masked chunk
-                    ms.append(_NEG_INF); ls.append(0.0); accs.append(torch.zeros(D))
+                if m == _NEG_INF:  # fully masked chunk
+                    ms.append(_NEG_INF)
+                    ls.append(0.0)
+                    accs.append(torch.zeros(D))
                     continue
                 p = torch.exp(sc - m)
-                ms.append(m); ls.append(p.sum().item()); accs.append(p @ vv[t0:t1])
+                ms.append(m)
+                ls.append(p.sum().item())
+                accs.append(p @ vv[t0:t1])
             m_star = max(ms)
             w = [math.exp(m - m_star) if m != _NEG_INF else 0.0 for m in ms]
             l_star = sum(l * wi for l, wi in zip(ls, w))
@@ -625,8 +904,17 @@ def reference_split_decode_attention(q, k, v, mask_add=None, scale=None,
 ATTN_NAME = "nanoserve_triton"
 
 
-def _attention_forward(module, query, key, value, attention_mask,
-                       dropout=0.0, scaling=None, sliding_window=None, **kwargs):
+def _attention_forward(
+    module,
+    query,
+    key,
+    value,
+    attention_mask,
+    dropout=0.0,
+    scaling=None,
+    sliding_window=None,
+    **kwargs,
+):
     """transformers attention-interface entry point. Kernel path for CUDA
     decode steps (q_len == 1); everything else falls back to SDPA, so prefill
     and CPU runs are untouched. A PagedKV handle (from NanoPagedCache) means
@@ -634,26 +922,46 @@ def _attention_forward(module, query, key, value, attention_mask,
     SDPA fallback elsewhere."""
     global KERNEL_CALLS
     from .paged_runtime import PagedKV, gather_sdpa_fallback
+
     if isinstance(key, PagedKV):
         h = key
         if HAS_TRITON and query.is_cuda:
-            out = paged_decode_attention(query[:, :, 0, :], h.k_flat, h.v_flat,
-                                         h.tables, h.lens, h.block_size,
-                                         scale=scaling, max_len=h.max_len)
+            out = paged_decode_attention(
+                query[:, :, 0, :],
+                h.k_flat,
+                h.v_flat,
+                h.tables,
+                h.lens,
+                h.block_size,
+                scale=scaling,
+                max_len=h.max_len,
+            )
             KERNEL_CALLS += 1
             return out[:, None, :, :], None
         return gather_sdpa_fallback(query, h, scale=scaling).transpose(1, 2), None
 
     q_len = query.shape[2]
     use_kernel = (
-        HAS_TRITON and query.is_cuda and q_len == 1
-        and dropout == 0.0 and sliding_window is None
+        HAS_TRITON
+        and query.is_cuda
+        and q_len == 1
+        and dropout == 0.0
+        and sliding_window is None
     )
     if not use_kernel:
         from transformers.integrations.sdpa_attention import sdpa_attention_forward
-        return sdpa_attention_forward(module, query, key, value, attention_mask,
-                                      dropout=dropout, scaling=scaling,
-                                      sliding_window=sliding_window, **kwargs)
+
+        return sdpa_attention_forward(
+            module,
+            query,
+            key,
+            value,
+            attention_mask,
+            dropout=dropout,
+            scaling=scaling,
+            sliding_window=sliding_window,
+            **kwargs,
+        )
 
     T = key.shape[2]
     mask_row = None
@@ -673,6 +981,7 @@ def use_triton_attention(model) -> str:
     """Register the kernel as attention implementation ATTN_NAME and switch
     `model` to it. Returns the previous implementation name (for restore)."""
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
     try:
         ALL_ATTENTION_FUNCTIONS.register(ATTN_NAME, _attention_forward)
     except Exception:
@@ -684,6 +993,7 @@ def use_triton_attention(model) -> str:
     # the kernel expects. Registries differ across 5.x minors, hence the guards.
     try:
         from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS
+
         eager_mask = ALL_MASK_ATTENTION_FUNCTIONS["eager"]
         try:
             ALL_MASK_ATTENTION_FUNCTIONS.register(ATTN_NAME, eager_mask)
@@ -736,8 +1046,9 @@ def warm_decode_kernels(model, block_size: int = 16) -> None:
     v = torch.zeros_like(k)
     mask = torch.zeros(1, T, device=dev, dtype=torch.float32)
     for s in (1, 2, 4, 8):
-        paged_decode_attention(q, k_pool, v_pool, tables, lens, block_size,
-                               num_splits=s, max_len=T)
+        paged_decode_attention(
+            q, k_pool, v_pool, tables, lens, block_size, num_splits=s, max_len=T
+        )
         decode_attention(q, k, v, mask_add=None, num_splits=s)
         decode_attention(q, k, v, mask_add=mask, num_splits=s)
     torch.cuda.synchronize()

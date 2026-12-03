@@ -21,6 +21,7 @@ Two layers:
 
 Exit code is non-zero if any block leaks.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -77,14 +78,28 @@ def alloc_stress(num_blocks=256, block_size=16, cycles=2000, seed=0):
             alloc.free_seq(s)
         _assert_partition(alloc)
         assert alloc.num_free == num_blocks, (
-            f"leak after cycle {c}: {num_blocks - alloc.num_free} block(s) lost")
-    return {"cycles": cycles, "num_blocks": num_blocks, "aborts": aborted,
-            "max_used": max_used, "leaked": num_blocks - alloc.num_free}
+            f"leak after cycle {c}: {num_blocks - alloc.num_free} block(s) lost"
+        )
+    return {
+        "cycles": cycles,
+        "num_blocks": num_blocks,
+        "aborts": aborted,
+        "max_used": max_used,
+        "leaked": num_blocks - alloc.num_free,
+    }
 
 
-def engine_chaos(cycles=30, per_cycle=8, num_blocks=512, block_size=16,
-                 max_tokens=12, kill_frac=0.6, seed=0, model_name="Qwen/Qwen2.5-0.5B",
-                 device=None):
+def engine_chaos(
+    cycles=30,
+    per_cycle=8,
+    num_blocks=512,
+    block_size=16,
+    max_tokens=12,
+    kill_frac=0.6,
+    seed=0,
+    model_name="Qwen/Qwen2.5-0.5B",
+    device=None,
+):
     from server.engine import PagedContinuousEngine
     from server.model import ModelRunner
     from server.request import Request, SamplingParams
@@ -101,12 +116,21 @@ def engine_chaos(cycles=30, per_cycle=8, num_blocks=512, block_size=16,
             done["n"] += 1
             cv.notify_all()
 
-    eng = PagedContinuousEngine(model, on_finish=on_finish, max_batch=per_cycle,
-                                num_blocks=num_blocks, block_size=block_size)
+    eng = PagedContinuousEngine(
+        model,
+        on_finish=on_finish,
+        max_batch=per_cycle,
+        num_blocks=num_blocks,
+        block_size=block_size,
+    )
     eng.start()
 
-    prompts = ["The quick brown fox jumps over", "In a distant galaxy there lived",
-               "Once upon a time in a small town", "The meaning of life is probably"]
+    prompts = [
+        "The quick brown fox jumps over",
+        "In a distant galaxy there lived",
+        "Once upon a time in a small town",
+        "The meaning of life is probably",
+    ]
     rid = 0
     killed = 0
     leaked_cycles = 0
@@ -116,9 +140,15 @@ def engine_chaos(cycles=30, per_cycle=8, num_blocks=512, block_size=16,
                 base = done["n"]
             ids = []
             for _ in range(per_cycle):
-                eng.submit(Request(rid, rng.choice(prompts),
-                                   SamplingParams(max_tokens=max_tokens, temperature=0.0,
-                                                  ignore_eos=True)))
+                eng.submit(
+                    Request(
+                        rid,
+                        rng.choice(prompts),
+                        SamplingParams(
+                            max_tokens=max_tokens, temperature=0.0, ignore_eos=True
+                        ),
+                    )
+                )
                 ids.append(rid)
                 rid += 1
             time.sleep(0.05)  # let them start generating, then pull the plug
@@ -132,21 +162,31 @@ def engine_chaos(cycles=30, per_cycle=8, num_blocks=512, block_size=16,
             leaked = (not ok) or free != num_blocks or size != 0
             if leaked:
                 leaked_cycles += 1
-                print(f"  [cycle {c}] LEAK free={free}/{num_blocks} size={size} settled={ok}")
+                print(
+                    f"  [cycle {c}] LEAK free={free}/{num_blocks} size={size} settled={ok}"
+                )
             elif c == 0 or (c + 1) % 10 == 0:
-                print(f"  [cycle {c + 1}/{cycles}] killed {len(kill)}/{per_cycle} "
-                      f"mid-stream, pool reclaimed ({free}/{num_blocks} free)")
+                print(
+                    f"  [cycle {c + 1}/{cycles}] killed {len(kill)}/{per_cycle} "
+                    f"mid-stream, pool reclaimed ({free}/{num_blocks} free)"
+                )
     finally:
         eng.stop()
-    return {"cycles": cycles, "killed_midstream": killed,
-            "leaked_cycles": leaked_cycles, "num_blocks": num_blocks}
+    return {
+        "cycles": cycles,
+        "killed_midstream": killed,
+        "leaked_cycles": leaked_cycles,
+        "num_blocks": num_blocks,
+    }
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--cycles", type=int, default=2000, help="allocator-stress cycles")
     p.add_argument("--num-blocks", type=int, default=256)
-    p.add_argument("--engine", action="store_true", help="also run the real-engine chaos")
+    p.add_argument(
+        "--engine", action="store_true", help="also run the real-engine chaos"
+    )
     p.add_argument("--engine-cycles", type=int, default=30)
     p.add_argument("--device", default=None)
     a = p.parse_args()
@@ -154,19 +194,27 @@ def main():
     print("=" * 60)
     print(f"allocator chaos: {a.cycles} cycles, {a.num_blocks}-block pool")
     r1 = alloc_stress(num_blocks=a.num_blocks, cycles=a.cycles)
-    print(f"  {r1['aborts']} sequences aborted mid-stream, peak {r1['max_used']} "
-          f"blocks used")
-    print(f"  leaked blocks: {r1['leaked']}  ->  {'OK' if r1['leaked'] == 0 else 'LEAK'}")
+    print(
+        f"  {r1['aborts']} sequences aborted mid-stream, peak {r1['max_used']} "
+        f"blocks used"
+    )
+    print(
+        f"  leaked blocks: {r1['leaked']}  ->  {'OK' if r1['leaked'] == 0 else 'LEAK'}"
+    )
 
     r2 = None
     if a.engine:
         print("=" * 60)
         print(f"engine chaos: {a.engine_cycles} cycles on the real paged engine")
         r2 = engine_chaos(cycles=a.engine_cycles, device=a.device)
-        print(f"  killed {r2['killed_midstream']} sequences mid-stream across "
-              f"{r2['cycles']} cycles")
-        print(f"  cycles with a leak: {r2['leaked_cycles']}  ->  "
-              f"{'OK' if r2['leaked_cycles'] == 0 else 'LEAK'}")
+        print(
+            f"  killed {r2['killed_midstream']} sequences mid-stream across "
+            f"{r2['cycles']} cycles"
+        )
+        print(
+            f"  cycles with a leak: {r2['leaked_cycles']}  ->  "
+            f"{'OK' if r2['leaked_cycles'] == 0 else 'LEAK'}"
+        )
 
     print("=" * 60)
     leaked = r1["leaked"] != 0 or (r2 is not None and r2["leaked_cycles"] != 0)

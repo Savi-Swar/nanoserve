@@ -9,6 +9,7 @@ comparison counts only if the p99 ranges don't overlap.
 
     python -m bench.latency_study --engines paged paged_fused --device cuda
 """
+
 from __future__ import annotations
 
 import argparse
@@ -51,11 +52,12 @@ def one_run(model, engine_name, rate, n, max_tokens, seed, cfg):
         if len(ts) > 1:
             d = np.diff(np.asarray(ts))
             itls.append(d)
-    out = np.concatenate(itls) * 1e3   # ms
+    out = np.concatenate(itls) * 1e3  # ms
     del eng
     gc.collect()
     try:
         import torch
+
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     except ImportError:
@@ -83,16 +85,28 @@ def main():
 
     model = ModelRunner(a.model, device=a.device)
     model.warmup()
-    print(f"open-loop rate={a.rate}/s n={a.n} max_tokens={a.max_tokens} "
-          f"runs={a.runs} ({model.device})")
+    print(
+        f"open-loop rate={a.rate}/s n={a.n} max_tokens={a.max_tokens} "
+        f"runs={a.runs} ({model.device})"
+    )
 
     out = {"config": vars(a).copy(), "engines": {}}
     out["config"].pop("out", None)
-    print(f"{'engine':>17} {'samples':>8} {'p50':>7} {'p90':>7} {'p99':>8} "
-          f"{'p99.9':>8} {'max':>8}   (ITL ms, pooled)")
+    print(
+        f"{'engine':>17} {'samples':>8} {'p50':>7} {'p90':>7} {'p99':>8} "
+        f"{'p99.9':>8} {'max':>8}   (ITL ms, pooled)"
+    )
     for name in a.engines:
         cfg = {"max_batch": a.max_batch}
-        if name in ("paged", "paged_fused", "paged_fused_cpp", "paged_fused_graph", "paged_fused_pp2", "paged_fused_pp2t", "paged_fused_pp2g"):
+        if name in (
+            "paged",
+            "paged_fused",
+            "paged_fused_cpp",
+            "paged_fused_graph",
+            "paged_fused_pp2",
+            "paged_fused_pp2t",
+            "paged_fused_pp2g",
+        ):
             cfg["num_blocks"] = a.num_blocks
         pools, p99s = [], []
         for r in range(a.runs):
@@ -102,7 +116,9 @@ def main():
         pool = np.concatenate(pools)
         row = {
             "samples": int(pool.size),
-            "p50": pct(pool, 50), "p90": pct(pool, 90), "p99": pct(pool, 99),
+            "p50": pct(pool, 50),
+            "p90": pct(pool, 90),
+            "p99": pct(pool, 99),
             "p999": pct(pool, 99.9) if pool.size >= 100_000 else None,
             "max": float(pool.max()),
             "p99_per_run": p99s,
@@ -110,11 +126,15 @@ def main():
         }
         out["engines"][name] = row
         p999s = f"{row['p999']:8.2f}" if row["p999"] is not None else "   (n<100k)"
-        print(f"{name:>17} {row['samples']:>8} {row['p50']:>7.2f} "
-              f"{row['p90']:>7.2f} {row['p99']:>8.2f} {p999s} "
-              f"{row['max']:>8.1f}")
-        print(f"{'':>17} p99 per-run range: "
-              f"[{min(p99s):.2f}, {max(p99s):.2f}] over {a.runs} runs")
+        print(
+            f"{name:>17} {row['samples']:>8} {row['p50']:>7.2f} "
+            f"{row['p90']:>7.2f} {row['p99']:>8.2f} {p999s} "
+            f"{row['max']:>8.1f}"
+        )
+        print(
+            f"{'':>17} p99 per-run range: "
+            f"[{min(p99s):.2f}, {max(p99s):.2f}] over {a.runs} runs"
+        )
 
     # non-overlap verdicts for adjacent engine pairs
     names = list(out["engines"])
@@ -123,8 +143,10 @@ def main():
         ry = out["engines"][y]["p99_range"]
         sep = rx[1] < ry[0] or ry[1] < rx[0]
         out["engines"][y][f"p99_vs_{x}"] = "distinguishable" if sep else "within noise"
-        print(f"p99 {x} vs {y}: "
-              + ("DISTINGUISHABLE (ranges don't overlap)" if sep else "within noise"))
+        print(
+            f"p99 {x} vs {y}: "
+            + ("DISTINGUISHABLE (ranges don't overlap)" if sep else "within noise")
+        )
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:

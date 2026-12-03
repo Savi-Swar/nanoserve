@@ -8,6 +8,7 @@ tests/test_kernel_equivalence.py covers on GPU.
 
 Guarded (loads the model): RUN_SLOW=1 python -m pytest tests/test_fused_paged.py -q
 """
+
 import os
 
 import pytest
@@ -30,12 +31,14 @@ N = 24
 @pytest.fixture(scope="module")
 def runner():
     from server.model import ModelRunner
+
     return ModelRunner(MODEL, device="cpu")
 
 
 def naive_greedy(runner, prompt, n):
     from server.model import sample
     from server.request import SamplingParams
+
     sp = SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
     ids = runner.encode(prompt)
     logits, kv, cur = runner.prefill(ids)
@@ -49,20 +52,26 @@ def naive_greedy(runner, prompt, n):
 
 
 def fused_batch_tokens(runner, prompts, n):
-    from server.kernels.paged_attention_triton import use_triton_attention, restore_attention
+    from server.kernels.paged_attention_triton import (
+        use_triton_attention,
+        restore_attention,
+    )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
     prev = use_triton_attention(runner.model)
     try:
         state = PagedBatchState(runner, num_blocks=512, block_size=16, fused=True)
-        reqs = [Request(i, p, SamplingParams(max_tokens=n, temperature=0.0,
-                                             ignore_eos=True))
-                for i, p in enumerate(prompts)]
+        reqs = [
+            Request(
+                i, p, SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
+            )
+            for i, p in enumerate(prompts)
+        ]
         state.add(reqs)
         while state.any_active:
             finished = state.step()
-            if finished:                      # engine contract: evict promptly
+            if finished:  # engine contract: evict promptly
                 state.evict(finished)
         return [r.output_tokens for r in reqs]
     finally:
@@ -79,7 +88,10 @@ def test_fused_paged_matches_naive(runner):
 def test_fused_midstream_admit(runner):
     """Admitting a request while others are mid-decode must not disturb
     anyone's tokens (block tables grow, batch reshapes)."""
-    from server.kernels.paged_attention_triton import use_triton_attention, restore_attention
+    from server.kernels.paged_attention_triton import (
+        use_triton_attention,
+        restore_attention,
+    )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
@@ -111,19 +123,25 @@ def test_cpp_alloc_backend_matches_naive(runner):
     """Same tokens with block bookkeeping in nanoserve_core: the served-token
     counterpart of the replay harness's decision-hash equivalence."""
     pytest.importorskip("nanoserve_core")
-    from server.kernels.paged_attention_triton import (restore_attention,
-                                                       use_triton_attention)
+    from server.kernels.paged_attention_triton import (
+        restore_attention,
+        use_triton_attention,
+    )
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
     want = [naive_greedy(runner, p, N) for p in PROMPTS]
     prev = use_triton_attention(runner.model)
     try:
-        state = PagedBatchState(runner, num_blocks=512, block_size=16,
-                                fused=True, alloc_backend="cpp")
-        reqs = [Request(i, p, SamplingParams(max_tokens=N, temperature=0.0,
-                                             ignore_eos=True))
-                for i, p in enumerate(PROMPTS)]
+        state = PagedBatchState(
+            runner, num_blocks=512, block_size=16, fused=True, alloc_backend="cpp"
+        )
+        reqs = [
+            Request(
+                i, p, SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True)
+            )
+            for i, p in enumerate(PROMPTS)
+        ]
         state.add(reqs)
         while state.any_active:
             finished = state.step()

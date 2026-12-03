@@ -5,6 +5,7 @@ kernel's algorithm. Testing it against plain softmax attention validates the
 tiling/rescaling math without a GPU; tests/test_kernel_equivalence.py then
 holds the Triton code itself to the same answers on CUDA.
 """
+
 import math
 
 import pytest
@@ -19,8 +20,8 @@ def direct_attention(q, k, v, mask_add=None, scale=None):
     Hkv, T = k.shape[1], k.shape[2]
     group = H // Hkv
     if scale is None:
-        scale = D ** -0.5
-    k = k.repeat_interleave(group, dim=1).float()   # [B, H, T, D]
+        scale = D**-0.5
+    k = k.repeat_interleave(group, dim=1).float()  # [B, H, T, D]
     v = v.repeat_interleave(group, dim=1).float()
     s = torch.einsum("bhd,bhtd->bht", q.float(), k) * scale
     if mask_add is not None:
@@ -32,10 +33,10 @@ def direct_attention(q, k, v, mask_add=None, scale=None):
 CASES = [
     # (B, H, Hkv, T, D)  -- includes GQA, MHA, tiny T, T not a tile multiple
     (1, 2, 2, 8, 16),
-    (2, 14, 2, 200, 64),     # Qwen2.5-0.5B decode shape (GQA 7:1)
+    (2, 14, 2, 200, 64),  # Qwen2.5-0.5B decode shape (GQA 7:1)
     (3, 4, 1, 300, 32),
-    (1, 8, 8, 129, 64),      # one past a tile boundary
-    (2, 6, 2, 1, 64),        # single-token context
+    (1, 8, 8, 129, 64),  # one past a tile boundary
+    (2, 6, 2, 1, 64),  # single-token context
 ]
 
 
@@ -59,7 +60,7 @@ def test_reference_with_padding_mask(B, H, Hkv, T, D):
     v = torch.randn(B, Hkv, T, D)
     mask = torch.zeros(B, T)
     for b in range(B):
-        pad = (b * 37) % max(1, T - 1)   # varied pad lengths, always >=1 valid
+        pad = (b * 37) % max(1, T - 1)  # varied pad lengths, always >=1 valid
         mask[b, :pad] = float("-inf")
     ref = reference_decode_attention(q, k, v, mask_add=mask, block_l=64)
     want = direct_attention(q, k, v, mask_add=mask)
@@ -101,16 +102,17 @@ def build_paged_case(B, Hkv, D, lens, block_size, seed=0):
     math bugs). Returns (pool_k, pool_v, tables, contiguous_k, contiguous_v)."""
     torch.manual_seed(seed)
     import math as _m
+
     blocks_needed = [max(1, _m.ceil(l / block_size)) for l in lens]
     total = sum(blocks_needed)
-    perm = torch.randperm(total * 2)[:total]      # scattered physical blocks
+    perm = torch.randperm(total * 2)[:total]  # scattered physical blocks
     num_blocks = total * 2
     pool_k = torch.randn(num_blocks * block_size, Hkv, D)
     pool_v = torch.randn(num_blocks * block_size, Hkv, D)
     tables = torch.zeros(B, max(blocks_needed), dtype=torch.long)
     i = 0
     for b, nb in enumerate(blocks_needed):
-        tables[b, :nb] = perm[i:i + nb]
+        tables[b, :nb] = perm[i : i + nb]
         i += nb
     # gather ground-truth contiguous KV per sequence (padded to max len)
     T = max(lens)
@@ -126,32 +128,40 @@ def build_paged_case(B, Hkv, D, lens, block_size, seed=0):
 
 def test_paged_reference_matches_direct():
     from server.kernels.paged_attention_triton import reference_paged_decode_attention
+
     B, H, Hkv, D, bs = 3, 14, 2, 64, 16
-    lens = [1, 37, 200]                    # 1 token, partial block, many blocks
+    lens = [1, 37, 200]  # 1 token, partial block, many blocks
     pool_k, pool_v, tables, ck, cv = build_paged_case(B, Hkv, D, lens, bs, seed=9)
     torch.manual_seed(10)
     q = torch.randn(B, H, D)
-    got = reference_paged_decode_attention(q, pool_k, pool_v, tables,
-                                           torch.tensor(lens), bs)
+    got = reference_paged_decode_attention(
+        q, pool_k, pool_v, tables, torch.tensor(lens), bs
+    )
     # ground truth: per-sequence direct attention on the gathered KV
     for b, L in enumerate(lens):
-        want = direct_attention(q[b:b + 1], ck[b:b + 1, :, :L], cv[b:b + 1, :, :L])
-        torch.testing.assert_close(got[b:b + 1], want, atol=1e-4, rtol=1e-4)
+        want = direct_attention(
+            q[b : b + 1], ck[b : b + 1, :, :L], cv[b : b + 1, :, :L]
+        )
+        torch.testing.assert_close(got[b : b + 1], want, atol=1e-4, rtol=1e-4)
 
 
 def test_paged_reference_block_boundary_lens():
     """Lengths exactly at and one past block boundaries."""
     from server.kernels.paged_attention_triton import reference_paged_decode_attention
+
     B, H, Hkv, D, bs = 4, 4, 2, 32, 16
     lens = [16, 17, 32, 33]
     pool_k, pool_v, tables, ck, cv = build_paged_case(B, Hkv, D, lens, bs, seed=13)
     torch.manual_seed(14)
     q = torch.randn(B, H, D)
-    got = reference_paged_decode_attention(q, pool_k, pool_v, tables,
-                                           torch.tensor(lens), bs)
+    got = reference_paged_decode_attention(
+        q, pool_k, pool_v, tables, torch.tensor(lens), bs
+    )
     for b, L in enumerate(lens):
-        want = direct_attention(q[b:b + 1], ck[b:b + 1, :, :L], cv[b:b + 1, :, :L])
-        torch.testing.assert_close(got[b:b + 1], want, atol=1e-4, rtol=1e-4)
+        want = direct_attention(
+            q[b : b + 1], ck[b : b + 1, :, :L], cv[b : b + 1, :, :L]
+        )
+        torch.testing.assert_close(got[b : b + 1], want, atol=1e-4, rtol=1e-4)
 
 
 # --------------------------------------------------------------------------
@@ -160,6 +170,7 @@ def test_paged_reference_block_boundary_lens():
 @pytest.mark.parametrize("splits", [1, 2, 4, 7, 64])
 def test_split_reference_matches_direct(splits):
     from server.kernels.paged_attention_triton import reference_split_decode_attention
+
     torch.manual_seed(31 + splits)
     q = torch.randn(2, 14, 64)
     k = torch.randn(2, 2, 200, 64)
@@ -173,12 +184,13 @@ def test_split_reference_with_mask_and_empty_chunks():
     """Masked prefixes can make whole chunks contribute nothing; the merge
     must drop them cleanly (weight exp(-inf - m*) = 0)."""
     from server.kernels.paged_attention_triton import reference_split_decode_attention
+
     torch.manual_seed(41)
     q = torch.randn(2, 4, 32)
     k = torch.randn(2, 2, 96, 32)
     v = torch.randn(2, 2, 96, 32)
     mask = torch.zeros(2, 96)
-    mask[0, :50] = float("-inf")   # first several chunks fully masked
+    mask[0, :50] = float("-inf")  # first several chunks fully masked
     mask[1, :3] = float("-inf")
     got = reference_split_decode_attention(q, k, v, mask_add=mask, num_splits=8)
     want = direct_attention(q, k, v, mask_add=mask)

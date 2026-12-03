@@ -7,6 +7,7 @@ should shrink as real GPU work grows.
 
     python -m bench.graph_bench --device cuda
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,14 +23,22 @@ from server.request import Request, SamplingParams
 
 def make_state(runner, B, ctx, graphs, num_blocks=8192):
     from server.paged_exec import PagedBatchState
+
     ids = runner.encode(
         "The quick brown fox jumps over the lazy dog and keeps running. " * 200
     )[:ctx]
-    reqs = [Request(i, "", SamplingParams(max_tokens=512, temperature=0.0,
-                                          ignore_eos=True),
-                    prompt_ids=list(ids)) for i in range(B)]
-    state = PagedBatchState(runner, num_blocks=num_blocks, block_size=16,
-                            fused=True, graphs=graphs)
+    reqs = [
+        Request(
+            i,
+            "",
+            SamplingParams(max_tokens=512, temperature=0.0, ignore_eos=True),
+            prompt_ids=list(ids),
+        )
+        for i in range(B)
+    ]
+    state = PagedBatchState(
+        runner, num_blocks=num_blocks, block_size=16, fused=True, graphs=graphs
+    )
     state.add(reqs)
     return state
 
@@ -56,8 +65,11 @@ def main():
     p.add_argument("--out", default="results/graph_bench.json")
     a = p.parse_args()
 
-    from server.kernels.paged_attention_triton import (restore_attention,
-                                                       use_triton_attention)
+    from server.kernels.paged_attention_triton import (
+        restore_attention,
+        use_triton_attention,
+    )
+
     m = ModelRunner(a.model, device=a.device)
     m.warmup()
     prev = use_triton_attention(m.model)
@@ -73,10 +85,16 @@ def main():
                 ms_g = time_step(m, sg)
                 del sg
                 torch.cuda.empty_cache()
-                rows.append({"ctx": ctx, "batch": B, "eager_ms": ms_e,
-                             "graph_ms": ms_g, "speedup": ms_e / ms_g})
-                print(f"{ctx:>5} {B:>3} {ms_e:>9.2f} {ms_g:>9.2f} "
-                      f"{ms_e / ms_g:>7.2f}x")
+                rows.append(
+                    {
+                        "ctx": ctx,
+                        "batch": B,
+                        "eager_ms": ms_e,
+                        "graph_ms": ms_g,
+                        "speedup": ms_e / ms_g,
+                    }
+                )
+                print(f"{ctx:>5} {B:>3} {ms_e:>9.2f} {ms_g:>9.2f} {ms_e / ms_g:>7.2f}x")
     finally:
         restore_attention(m.model, prev)
 

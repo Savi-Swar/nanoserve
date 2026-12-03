@@ -1,4 +1,5 @@
 """Tests for server.model.sample (greedy + stochastic token selection)."""
+
 import torch
 
 from server.model import sample

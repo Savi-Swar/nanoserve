@@ -19,6 +19,7 @@ repro.
 
     python -m bench.storm_study --device cuda --engine paged_fused
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,8 +49,9 @@ def run_storm(model, engine_name, scenario, seed, a):
     # python's str hash is randomized per process; a stable salt keeps
     # (seed, scenario) a reproducible storm across runs and machines
     rng = random.Random(seed * 1000 + _SCENARIO_SALT.get(scenario, 9))
-    reqs, offsets = build_requests(n=a.n, rate=a.rate, max_tokens=a.max_tokens,
-                                   seed=seed)
+    reqs, offsets = build_requests(
+        n=a.n, rate=a.rate, max_tokens=a.max_tokens, seed=seed
+    )
     if scenario == "baseline":
         chaff = set()
     else:
@@ -90,8 +92,7 @@ def run_storm(model, engine_name, scenario, seed, a):
     cfg = {"max_batch": a.max_batch}
     if engine_name.startswith("paged"):
         cfg["num_blocks"] = a.num_blocks
-    eng = ENGINES[engine_name](model, on_finish=on_finish, on_token=on_token,
-                               **cfg)
+    eng = ENGINES[engine_name](model, on_finish=on_finish, on_token=on_token, **cfg)
     eng_box["eng"] = eng
     eng.start()
 
@@ -134,8 +135,11 @@ def run_storm(model, engine_name, scenario, seed, a):
     for r in reqs:
         if r.status not in ("done", "cancelled", "rejected", "timeout"):
             violations.append(f"req {r.id} non-terminal: {r.status}")
-        if r.id not in chaff and r.status == "done" \
-                and len(r.output_tokens) != r.sampling.max_tokens:
+        if (
+            r.id not in chaff
+            and r.status == "done"
+            and len(r.output_tokens) != r.sampling.max_tokens
+        ):
             violations.append(f"survivor {r.id} short: {len(r.output_tokens)}")
 
     # --- survivor ITLs by phase ----------------------------------------
@@ -155,11 +159,22 @@ def run_storm(model, engine_name, scenario, seed, a):
         phases["during"] = gaps[(ts >= lo) & (ts <= hi + 0.5)]
         phases["after"] = gaps[ts > hi + 0.5]
 
-    row = {"scenario": scenario, "seed": seed, "chaff": len(chaff),
-           "survivors": len(stamps), "violations": violations,
-           "phases": {k: {"n": int(v.size), "p50": pct(v, 50),
-                          "p99": pct(v, 99), "max": float(v.max()) if v.size else None}
-                      for k, v in phases.items()}}
+    row = {
+        "scenario": scenario,
+        "seed": seed,
+        "chaff": len(chaff),
+        "survivors": len(stamps),
+        "violations": violations,
+        "phases": {
+            k: {
+                "n": int(v.size),
+                "p50": pct(v, 50),
+                "p99": pct(v, 99),
+                "max": float(v.max()) if v.size else None,
+            }
+            for k, v in phases.items()
+        },
+    }
     # each run allocates a ~1.5 GB KV pool; the engine/state/closure cycle
     # keeps dead pools alive until a gc pass, and ten of them OOM a T4
     eng_box.clear()
@@ -167,6 +182,7 @@ def run_storm(model, engine_name, scenario, seed, a):
     gc.collect()
     try:
         import torch
+
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     except ImportError:
@@ -178,8 +194,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--engine", default="paged_fused")
-    p.add_argument("--scenarios", nargs="+",
-                   default=["baseline", "disconnect", "burst", "swizzle"])
+    p.add_argument(
+        "--scenarios", nargs="+", default=["baseline", "disconnect", "burst", "swizzle"]
+    )
     p.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     p.add_argument("--rate", type=float, default=8.0)
     p.add_argument("--n", type=int, default=150)
@@ -193,8 +210,10 @@ def main():
 
     model = ModelRunner(a.model, device=a.device)
     model.warmup()
-    print(f"engine={a.engine} rate={a.rate}/s n={a.n} "
-          f"cancel_frac={a.cancel_frac} seeds={a.seeds} ({model.device})")
+    print(
+        f"engine={a.engine} rate={a.rate}/s n={a.n} "
+        f"cancel_frac={a.cancel_frac} seeds={a.seeds} ({model.device})"
+    )
 
     rows, bad = [], 0
     for scenario in a.scenarios:
@@ -202,22 +221,33 @@ def main():
             r = run_storm(model, a.engine, scenario, seed, a)
             rows.append(r)
             ph = r["phases"]
-            parts = [f"{k} p99 {v['p99']:.1f}ms (n={v['n']})"
-                     for k, v in ph.items() if k != "all" and v["n"]]
-            detail = "  ".join(parts) if parts else \
-                f"p99 {ph['all']['p99']:.1f}ms (n={ph['all']['n']})"
+            parts = [
+                f"{k} p99 {v['p99']:.1f}ms (n={v['n']})"
+                for k, v in ph.items()
+                if k != "all" and v["n"]
+            ]
+            detail = (
+                "  ".join(parts)
+                if parts
+                else f"p99 {ph['all']['p99']:.1f}ms (n={ph['all']['n']})"
+            )
             flag = ""
             if r["violations"]:
                 bad += 1
                 flag = "  INVARIANT VIOLATED: " + "; ".join(r["violations"])
-            print(f"{scenario:>11} seed {seed}: {r['chaff']} cancelled, "
-                  f"{r['survivors']} survived  {detail}{flag}")
+            print(
+                f"{scenario:>11} seed {seed}: {r['chaff']} cancelled, "
+                f"{r['survivors']} survived  {detail}{flag}"
+            )
 
     print(f"\n{bad} runs with invariant violations out of {len(rows)}")
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:
-        json.dump({"config": {k: v for k, v in vars(a).items() if k != "out"},
-                   "rows": rows}, f, indent=2)
+        json.dump(
+            {"config": {k: v for k, v in vars(a).items() if k != "out"}, "rows": rows},
+            f,
+            indent=2,
+        )
     print(f"wrote {a.out}")
     if bad:
         raise SystemExit(1)

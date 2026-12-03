@@ -19,6 +19,7 @@ Input schema (see repo README / run_bench)::
         ...
     ]}
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,10 +36,10 @@ import matplotlib.pyplot as plt
 # given engine keeps the same color across every figure.
 ENGINE_ORDER = ["naive", "static", "continuous", "paged"]
 ENGINE_COLORS = {
-    "naive": "#0072B2",       # blue
-    "static": "#E69F00",      # orange
+    "naive": "#0072B2",  # blue
+    "static": "#E69F00",  # orange
     "continuous": "#009E73",  # green
-    "paged": "#CC79AC",       # purple/pink
+    "paged": "#CC79AC",  # purple/pink
 }
 _FALLBACK_COLORS = ["#56B4E9", "#D55E00", "#F0E442", "#999999", "#000000"]
 
@@ -119,15 +120,22 @@ def fig_throughput_by_engine(runs, out_dir):
     naive = best.get("naive", {}).get("throughput")
 
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    bars = ax.bar(engines, tput,
-                  color=[_color_for(e, i) for i, e in enumerate(engines)])
+    bars = ax.bar(
+        engines, tput, color=[_color_for(e, i) for i, e in enumerate(engines)]
+    )
     top = max(tput)
     for bar, e, v in zip(bars, engines, tput):
         label = f"{v:.0f}"
         if naive and naive > 0:
             label += f"\n{v / naive:.2f}x"
-        ax.text(bar.get_x() + bar.get_width() / 2, v + top * 0.01, label,
-                ha="center", va="bottom", fontsize=9)
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            v + top * 0.01,
+            label,
+            ha="center",
+            va="bottom",
+            fontsize=9,
+        )
 
     ax.set_ylabel("Throughput (tokens/s)")
     ax.set_xlabel("Engine")
@@ -183,12 +191,17 @@ def fig_ttft_p99_by_engine(runs, out_dir):
         sub = "at each engine's max rate (no common rate)"
 
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    bars = ax.bar(labels, vals,
-                  color=[_color_for(e, i) for i, e in enumerate(labels)])
+    bars = ax.bar(labels, vals, color=[_color_for(e, i) for i, e in enumerate(labels)])
     top = max(vals)
     for bar, v in zip(bars, vals):
-        ax.text(bar.get_x() + bar.get_width() / 2, v + top * 0.01,
-                f"{v:.0f}", ha="center", va="bottom", fontsize=9)
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            v + top * 0.01,
+            f"{v:.0f}",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+        )
     ax.set_ylabel("TTFT p99 (ms)")
     ax.set_xlabel("Engine")
     ax.set_title(f"Tail time-to-first-token by engine (lower is better)\n{sub}")
@@ -205,8 +218,11 @@ def fig_throughput_vs_rate(runs, out_dir):
     fig, ax = plt.subplots(figsize=FIGSIZE)
     plotted = False
     for i, e in enumerate(engines):
-        pts = [(r["rate"], r["throughput"]) for r in by_eng[e]
-               if _get(r, "rate") is not None and _get(r, "throughput") is not None]
+        pts = [
+            (r["rate"], r["throughput"])
+            for r in by_eng[e]
+            if _get(r, "rate") is not None and _get(r, "throughput") is not None
+        ]
         if not pts:
             continue
         pts.sort()
@@ -276,9 +292,11 @@ def fig_gpu_util_by_engine(runs, out_dir):
     labels, vals = [], []
     for e in engines:
         # pair GPU util with the peak-throughput run for a like-for-like view
-        cand = [r for r in by_eng[e]
-                if _get(r, "gpu", "mean") is not None
-                and _get(r, "throughput") is not None]
+        cand = [
+            r
+            for r in by_eng[e]
+            if _get(r, "gpu", "mean") is not None and _get(r, "throughput") is not None
+        ]
         if cand:
             run = max(cand, key=lambda r: r["throughput"])
         else:
@@ -293,11 +311,16 @@ def fig_gpu_util_by_engine(runs, out_dir):
         return None
 
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    bars = ax.bar(labels, vals,
-                  color=[_color_for(e, i) for i, e in enumerate(labels)])
+    bars = ax.bar(labels, vals, color=[_color_for(e, i) for i, e in enumerate(labels)])
     for bar, v in zip(bars, vals):
-        ax.text(bar.get_x() + bar.get_width() / 2, v + 1,
-                f"{v:.0f}%", ha="center", va="bottom", fontsize=9)
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            v + 1,
+            f"{v:.0f}%",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+        )
     ax.set_ylabel("Mean GPU utilization (%)")
     ax.set_xlabel("Engine")
     ax.set_title("GPU utilization by engine (at peak throughput)")
@@ -336,10 +359,10 @@ def make_all(results_path, out_dir):
 
 def main():
     p = argparse.ArgumentParser(description="Plot benchmark sweep results.")
-    p.add_argument("--results", default="results/sweep.json",
-                   help="path to the sweep results JSON")
-    p.add_argument("--out", default="results/",
-                   help="output directory for PNG figures")
+    p.add_argument(
+        "--results", default="results/sweep.json", help="path to the sweep results JSON"
+    )
+    p.add_argument("--out", default="results/", help="output directory for PNG figures")
     args = p.parse_args()
     written = make_all(args.results, args.out)
     print(f"\n{len(written)} figure(s) written to {args.out}")

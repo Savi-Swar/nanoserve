@@ -11,6 +11,7 @@ the pillar hangs on, cheaply, before any engine work:
 
     python scripts/pp_probe.py
 """
+
 from __future__ import annotations
 
 import time
@@ -26,13 +27,14 @@ def main():
     print(f"cuda devices: {n}")
     for i in range(n):
         p = torch.cuda.get_device_properties(i)
-        print(f"  {i}: {p.name} {p.total_memory/2**30:.1f} GiB")
+        print(f"  {i}: {p.name} {p.total_memory / 2**30:.1f} GiB")
 
     t0 = time.perf_counter()
     tok = AutoTokenizer.from_pretrained(MODEL)
     model = AutoModelForCausalLM.from_pretrained(
-        MODEL, dtype=torch.float16, device_map="balanced")
-    print(f"loaded in {time.perf_counter()-t0:.0f}s")
+        MODEL, dtype=torch.float16, device_map="balanced"
+    )
+    print(f"loaded in {time.perf_counter() - t0:.0f}s")
 
     # the split, module by module
     seen = {}
@@ -44,7 +46,7 @@ def main():
         print(f"  device {dev}: {len(names)} modules ({head} .. {tail})")
 
     for i in range(n):
-        print(f"  gpu{i} allocated {torch.cuda.memory_allocated(i)/2**30:.2f} GiB")
+        print(f"  gpu{i} allocated {torch.cuda.memory_allocated(i) / 2**30:.2f} GiB")
 
     ids = tok("The three laws of thermodynamics state", return_tensors="pt")
     ids = {k: v.to(model.device) for k, v in ids.items()}
@@ -55,11 +57,11 @@ def main():
         out = model.generate(**ids, max_new_tokens=64, do_sample=False)
         torch.cuda.synchronize()
         dt = time.perf_counter() - t0
-    text = tok.decode(out[0][ids["input_ids"].shape[1]:], skip_special_tokens=True)
-    print(f"64 tokens in {dt:.2f}s = {64/dt:.1f} tok/s (hf generate, naive pp)")
+    text = tok.decode(out[0][ids["input_ids"].shape[1] :], skip_special_tokens=True)
+    print(f"64 tokens in {dt:.2f}s = {64 / dt:.1f} tok/s (hf generate, naive pp)")
     print(f"output: {text[:120]!r}")
     for i in range(n):
-        print(f"  gpu{i} peak {torch.cuda.max_memory_allocated(i)/2**30:.2f} GiB")
+        print(f"  gpu{i} peak {torch.cuda.max_memory_allocated(i) / 2**30:.2f} GiB")
 
 
 if __name__ == "__main__":

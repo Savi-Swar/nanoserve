@@ -20,6 +20,7 @@ engine; only the memory substrate changes.
 
 Verified token-for-token against naive decoding by the equivalence oracle.
 """
+
 from __future__ import annotations
 
 import time
@@ -42,7 +43,9 @@ class PagedKVStore:
         cfg = model.model.config
         self.n_layers = cfg.num_hidden_layers
         self.n_kv = getattr(cfg, "num_key_value_heads", cfg.num_attention_heads)
-        self.head_dim = getattr(cfg, "head_dim", cfg.hidden_size // cfg.num_attention_heads)
+        self.head_dim = getattr(
+            cfg, "head_dim", cfg.hidden_size // cfg.num_attention_heads
+        )
         self.block_size = block_size
         self.num_blocks = num_blocks
         self.n_slots = num_blocks * block_size
@@ -51,12 +54,18 @@ class PagedKVStore:
         # each layer's pool lives where that layer's weights live, so a
         # pipeline-sharded model writes and reads KV without cross-GPU hops
         self.layer_dev = [model.layer_device(li) for li in range(self.n_layers)]
-        self.key = [torch.zeros(shape, device=self.layer_dev[li], dtype=dt)
-                    for li in range(self.n_layers)]
-        self.val = [torch.zeros(shape, device=self.layer_dev[li], dtype=dt)
-                    for li in range(self.n_layers)]
+        self.key = [
+            torch.zeros(shape, device=self.layer_dev[li], dtype=dt)
+            for li in range(self.n_layers)
+        ]
+        self.val = [
+            torch.zeros(shape, device=self.layer_dev[li], dtype=dt)
+            for li in range(self.n_layers)
+        ]
 
-    def _flat(self, t):  # [num_blocks, block_size, n_kv, head_dim] -> [n_slots, n_kv, head_dim]
+    def _flat(
+        self, t
+    ):  # [num_blocks, block_size, n_kv, head_dim] -> [n_slots, n_kv, head_dim]
         return t.view(self.n_slots, self.n_kv, self.head_dim)
 
     def _slots(self, table: list[int], start: int, length: int, dev) -> torch.Tensor:
@@ -74,11 +83,12 @@ class PagedKVStore:
                 out[k] = t.to(dev)
         return out
 
-    def write_range(self, table: list[int], start: int, k_layers, v_layers, length: int):
+    def write_range(
+        self, table: list[int], start: int, k_layers, v_layers, length: int
+    ):
         """Write `length` contiguous tokens (k_layers[li]/v_layers[li] are
         [n_kv, length, head_dim]) starting at position `start`."""
-        slots = self._per_dev(
-            self._slots(table, start, length, self.layer_dev[0]))
+        slots = self._per_dev(self._slots(table, start, length, self.layer_dev[0]))
         for li in range(self.n_layers):
             s = slots[str(self.layer_dev[li])]
             k = k_layers[li].permute(1, 0, 2).to(s.device).contiguous()
@@ -113,8 +123,16 @@ class PagedKVStore:
             flat_idx = flat_by[str(self.layer_dev[li])]
             k = self._flat(self.key[li]).index_select(0, flat_idx)
             v = self._flat(self.val[li]).index_select(0, flat_idx)
-            keys.append(k.view(B, T_max, self.n_kv, self.head_dim).permute(0, 2, 1, 3).contiguous())
-            vals.append(v.view(B, T_max, self.n_kv, self.head_dim).permute(0, 2, 1, 3).contiguous())
+            keys.append(
+                k.view(B, T_max, self.n_kv, self.head_dim)
+                .permute(0, 2, 1, 3)
+                .contiguous()
+            )
+            vals.append(
+                v.view(B, T_max, self.n_kv, self.head_dim)
+                .permute(0, 2, 1, 3)
+                .contiguous()
+            )
         return keys, vals, mask
 
 
@@ -134,6 +152,7 @@ class CppAllocator:
 
     def __init__(self, num_blocks: int, block_size: int):
         import nanoserve_core as nc
+
         self._core = nc.BlockAllocator(num_blocks, block_size)
         self.tables = self._Tables(self._core)
 
@@ -146,6 +165,7 @@ class CppAllocator:
 
     def add_seq(self, sid: int, n_tokens: int):
         from .paged_cache import OutOfBlocks
+
         if not self._core.can_admit(n_tokens):
             raise OutOfBlocks()
         self._core.add_seq(sid, n_tokens)
@@ -159,10 +179,17 @@ class PagedBatchState:
     """Same public interface as BatchState (add / step / evict / size /
     any_active / reqs), but KV lives in the paged store."""
 
-    def __init__(self, model: ModelRunner, num_blocks: int = 4096, block_size: int = 16,
-                 fused: bool = False, alloc_backend: str = "py",
-                 graphs: bool = False, graph_buckets=(1, 2, 4, 8, 16),
-                 graph_max_ctx: int = 4096):
+    def __init__(
+        self,
+        model: ModelRunner,
+        num_blocks: int = 4096,
+        block_size: int = 16,
+        fused: bool = False,
+        alloc_backend: str = "py",
+        graphs: bool = False,
+        graph_buckets=(1, 2, 4, 8, 16),
+        graph_max_ctx: int = 4096,
+    ):
         self.m = model
         self.store = PagedKVStore(model, num_blocks, block_size)
         if alloc_backend == "cpp":
@@ -177,28 +204,36 @@ class PagedBatchState:
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
         if graphs and fused and str(model.device).startswith("cuda"):
-            self.alloc.add_seq(-7, 1)      # scratch block for pad rows
+            self.alloc.add_seq(-7, 1)  # scratch block for pad rows
             self.reserved_blocks = 1
             scratch = self.alloc.tables[-7][0]
             for li in range(self.store.n_layers):
                 self.store._flat(self.store.key[li])[
-                    scratch * block_size:(scratch + 1) * block_size] = 0
+                    scratch * block_size : (scratch + 1) * block_size
+                ] = 0
                 self.store._flat(self.store.val[li])[
-                    scratch * block_size:(scratch + 1) * block_size] = 0
+                    scratch * block_size : (scratch + 1) * block_size
+                ] = 0
             cap = min(graph_max_ctx // block_size + 1, num_blocks)
             if getattr(model, "pipeline", False):
                 # a recording cannot span devices: one graph per stage, the
                 # activation handoff done eagerly between replays
                 from .kernels.pp_graphs import StagePipelineGraphs
-                self._graphed = StagePipelineGraphs(model, self.store,
-                                                    block_size,
-                                                    list(graph_buckets), cap,
-                                                    scratch)
+
+                self._graphed = StagePipelineGraphs(
+                    model, self.store, block_size, list(graph_buckets), cap, scratch
+                )
             else:
                 from .kernels.graph_step import GraphedDecode
-                self._graphed = GraphedDecode(model.model, self.store,
-                                              block_size, list(graph_buckets),
-                                              cap, scratch)
+
+                self._graphed = GraphedDecode(
+                    model.model,
+                    self.store,
+                    block_size,
+                    list(graph_buckets),
+                    cap,
+                    scratch,
+                )
         self.block_size = block_size
         # fused: decode attention reads the pool directly (Triton kernel on
         # CUDA, gather fallback elsewhere) instead of materializing a
@@ -227,7 +262,7 @@ class PagedBatchState:
         maxb = max(len(t) for t in tables)
         tt = torch.zeros(B, maxb, dtype=torch.long)
         for i, t in enumerate(tables):
-            tt[i, :len(t)] = torch.tensor(t, dtype=torch.long)
+            tt[i, : len(t)] = torch.tensor(t, dtype=torch.long)
         self._tables_t = tt.to(dev)
         self._lens_t = torch.tensor(self.true_len, dtype=torch.long, device=dev)
 
@@ -267,11 +302,12 @@ class PagedBatchState:
             q = torch.arange(Lp, device=dev)
             allow = (q[None, :] <= q[:, None])[None, :, :] & km[:, None, :]
             neg = torch.finfo(self.m.dtype).min
-            mask_add = torch.where(
-                allow, 0.0, neg).to(self.m.dtype)[:, None, :, :]
+            mask_add = torch.where(allow, 0.0, neg).to(self.m.dtype)[:, None, :, :]
             last_logits, gcache = self._graphed.prefill(
-                torch.tensor(input_ids, device=dev), mask_add,
-                torch.tensor(gpos, device=dev))
+                torch.tensor(input_ids, device=dev),
+                mask_add,
+                torch.tensor(gpos, device=dev),
+            )
             first = _sample_batch(last_logits, reqs)
         else:
             out = self.m.model(
@@ -293,8 +329,14 @@ class PagedBatchState:
             self._next_sid += 1
             self.alloc.add_seq(sid, r.prompt_len + r.sampling.max_tokens)
             table = self.alloc.tables[sid]
-            k_layers = [gcache.layers[li].keys[j, :, padn:, :] for li in range(self.store.n_layers)]
-            v_layers = [gcache.layers[li].values[j, :, padn:, :] for li in range(self.store.n_layers)]
+            k_layers = [
+                gcache.layers[li].keys[j, :, padn:, :]
+                for li in range(self.store.n_layers)
+            ]
+            v_layers = [
+                gcache.layers[li].values[j, :, padn:, :]
+                for li in range(self.store.n_layers)
+            ]
             self.store.write_range(table, 0, k_layers, v_layers, L)
 
             tok = int(first[j])
@@ -330,8 +372,7 @@ class PagedBatchState:
         if str(dev).startswith("cuda"):
             pin = getattr(self, "_last_pin", None)
             if pin is None or pin.shape[0] < B:
-                pin = torch.empty(max(B, 16), 1, dtype=torch.long,
-                                  pin_memory=True)
+                pin = torch.empty(max(B, 16), 1, dtype=torch.long, pin_memory=True)
                 self._last_pin = pin
             pin[:B, 0] = torch.tensor(self.last_tok, dtype=torch.long)
             return pin[:B].to(dev, non_blocking=True)
@@ -356,8 +397,12 @@ class PagedBatchState:
         tables_t, lens_t = self._tables_t, self._lens_t
 
         g = self._graphed
-        if (g is not None and g.bucket_for(B) is not None
-                and tables_t.shape[1] <= g.cap and T_max + 1 < g.cap * bs):
+        if (
+            g is not None
+            and g.bucket_for(B) is not None
+            and tables_t.shape[1] <= g.cap
+            and T_max + 1 < g.cap * bs
+        ):
             last = self._last_to_dev(B, dev)
             logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t)
             lens_t += 1
@@ -401,8 +446,11 @@ class PagedBatchState:
         if self._tables_t is None:
             self._rebuild_fused()
         tables_t, lens_t = self._tables_t, self._lens_t
-        if not (g.bucket_for(B) is not None and tables_t.shape[1] <= g.cap
-                and T_max + 1 < g.cap * bs):
+        if not (
+            g.bucket_for(B) is not None
+            and tables_t.shape[1] <= g.cap
+            and T_max + 1 < g.cap * bs
+        ):
             return None
         last = self._last_to_dev(B, dev)
         Bp = g.fill(B, last, lens_t.unsqueeze(1), tables_t, lens_t)
@@ -431,7 +479,9 @@ class PagedBatchState:
 
         last = torch.tensor(self.last_tok, device=dev).unsqueeze(1)
         pos = torch.tensor(self.true_len, device=dev).unsqueeze(1)
-        full_mask = torch.cat([mask, torch.ones(B, 1, device=dev, dtype=torch.long)], dim=1)
+        full_mask = torch.cat(
+            [mask, torch.ones(B, 1, device=dev, dtype=torch.long)], dim=1
+        )
         out = self.m.model(
             input_ids=last,
             attention_mask=full_mask,
@@ -443,11 +493,20 @@ class PagedBatchState:
         # scatter the just-appended token's KV back to each row's next slot
         new_cache = out.past_key_values
         slots = torch.tensor(
-            [tables[i][self.true_len[i] // bs] * bs + self.true_len[i] % bs for i in range(B)],
-            device=dev, dtype=torch.long,
+            [
+                tables[i][self.true_len[i] // bs] * bs + self.true_len[i] % bs
+                for i in range(B)
+            ],
+            device=dev,
+            dtype=torch.long,
         )
-        k_last = [new_cache.layers[li].keys[:, :, -1, :] for li in range(self.store.n_layers)]
-        v_last = [new_cache.layers[li].values[:, :, -1, :] for li in range(self.store.n_layers)]
+        k_last = [
+            new_cache.layers[li].keys[:, :, -1, :] for li in range(self.store.n_layers)
+        ]
+        v_last = [
+            new_cache.layers[li].values[:, :, -1, :]
+            for li in range(self.store.n_layers)
+        ]
         self.store.write_tokens(slots, k_last, v_last)
         for i in range(B):
             self.true_len[i] += 1

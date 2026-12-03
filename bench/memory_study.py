@@ -8,6 +8,7 @@ BlockAllocator, not a formula. Defaults to Qwen2.5-0.5B fp16 KV size
 
     python -m bench.memory_study --n 64 --block-size 16 --mean-out 128
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,8 +40,8 @@ def study(lens: list[int], block_size: int, max_len: int, bpt: int) -> dict:
     n = len(lens)
     stored = sum(lens)  # tokens that need KV
 
-    reserve_slots = n * max_len          # reserve-to-max (pre-paging systems)
-    padded_slots = n * max(lens)         # pad to the batch's longest (static/cont.)
+    reserve_slots = n * max_len  # reserve-to-max (pre-paging systems)
+    padded_slots = n * max(lens)  # pad to the batch's longest (static/cont.)
 
     # size the pool to exactly what this batch needs; a huge num_blocks would
     # materialize a huge free list for nothing.
@@ -61,16 +62,29 @@ def study(lens: list[int], block_size: int, max_len: int, bpt: int) -> dict:
         "bytes_per_token": bpt,
         "stored_tokens": stored,
         "strategies": {
-            "reserve_max": {"slots": reserve_slots, "bytes": reserve_slots * bpt, "frag": frag(reserve_slots)},
-            "padded_batch": {"slots": padded_slots, "bytes": padded_slots * bpt, "frag": frag(padded_slots)},
-            "paged": {"slots": paged_slots, "bytes": paged_slots * bpt, "frag": frag(paged_slots),
-                      "internal_frag_tokens": paged_frag},
+            "reserve_max": {
+                "slots": reserve_slots,
+                "bytes": reserve_slots * bpt,
+                "frag": frag(reserve_slots),
+            },
+            "padded_batch": {
+                "slots": padded_slots,
+                "bytes": padded_slots * bpt,
+                "frag": frag(padded_slots),
+            },
+            "paged": {
+                "slots": paged_slots,
+                "bytes": paged_slots * bpt,
+                "frag": frag(paged_slots),
+                "internal_frag_tokens": paged_frag,
+            },
         },
     }
 
 
-def capacity_under_budget(budget_bytes: int, block_size: int, max_len: int,
-                          bpt: int, mean_out: int, seed: int) -> dict:
+def capacity_under_budget(
+    budget_bytes: int, block_size: int, max_len: int, bpt: int, mean_out: int, seed: int
+) -> dict:
     """How many sequences fit in a fixed KV budget under each layout."""
     reserve_cap = budget_bytes // (max_len * bpt)
     padded_cap = reserve_cap  # padded still can't exceed reserve in the worst case
@@ -87,7 +101,11 @@ def capacity_under_budget(budget_bytes: int, block_size: int, max_len: int,
             break
         alloc.add_seq(admitted, need)
         admitted += 1
-    return {"reserve_max": int(reserve_cap), "padded_batch": int(padded_cap), "paged": admitted}
+    return {
+        "reserve_max": int(reserve_cap),
+        "padded_batch": int(padded_cap),
+        "paged": admitted,
+    }
 
 
 def fmt_bytes(b: int) -> str:
@@ -100,18 +118,33 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--n", type=int, default=64, help="concurrent sequences")
     p.add_argument("--block-size", type=int, default=16)
-    p.add_argument("--max-len", type=int, default=512, help="max context (reserve target)")
+    p.add_argument(
+        "--max-len", type=int, default=512, help="max context (reserve target)"
+    )
     p.add_argument("--mean-out", type=int, default=128, help="mean output length")
-    p.add_argument("--bytes-per-token", type=int, default=12288, help="KV B/token (Qwen2.5-0.5B fp16)")
-    p.add_argument("--budget-mib", type=int, default=256, help="fixed KV budget for capacity test")
+    p.add_argument(
+        "--bytes-per-token",
+        type=int,
+        default=12288,
+        help="KV B/token (Qwen2.5-0.5B fp16)",
+    )
+    p.add_argument(
+        "--budget-mib", type=int, default=256, help="fixed KV budget for capacity test"
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default="results/memory.json")
     a = p.parse_args()
 
     lens = simulate_lengths(a.n, a.seed, a.mean_out, a.max_len)
     rep = study(lens, a.block_size, a.max_len, a.bytes_per_token)
-    cap = capacity_under_budget(a.budget_mib * MIB, a.block_size, a.max_len,
-                                a.bytes_per_token, a.mean_out, a.seed)
+    cap = capacity_under_budget(
+        a.budget_mib * MIB,
+        a.block_size,
+        a.max_len,
+        a.bytes_per_token,
+        a.mean_out,
+        a.seed,
+    )
     rep["capacity_under_budget"] = {"budget_mib": a.budget_mib, **cap}
 
     s = rep["strategies"]
@@ -123,12 +156,16 @@ def main():
     print(f"{'layout':<14}{'KV bytes':>12}{'waste':>9}{'vs paged':>10}")
     for name in ("reserve_max", "padded_batch", "paged"):
         st = s[name]
-        print(f"{name:<14}{fmt_bytes(st['bytes']):>12}{st['frag']*100:>8.0f}%"
-              f"{st['bytes']/paged_b:>9.1f}x")
+        print(
+            f"{name:<14}{fmt_bytes(st['bytes']):>12}{st['frag'] * 100:>8.0f}%"
+            f"{st['bytes'] / paged_b:>9.1f}x"
+        )
     print("-" * 60)
     print(f"sequences fittable in {a.budget_mib} MiB:")
-    print(f"  reserve-to-max {cap['reserve_max']:>5}   paged {cap['paged']:>5}"
-          f"   ({cap['paged']/max(cap['reserve_max'],1):.1f}x more)")
+    print(
+        f"  reserve-to-max {cap['reserve_max']:>5}   paged {cap['paged']:>5}"
+        f"   ({cap['paged'] / max(cap['reserve_max'], 1):.1f}x more)"
+    )
     print("=" * 60)
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)

@@ -7,6 +7,7 @@ disagrees owns the bug.
 
     python scripts/pp_stage_diag.py
 """
+
 from __future__ import annotations
 
 import os
@@ -16,14 +17,19 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
 
-from server.kernels.paged_attention_triton import (restore_attention,
-                                                   use_triton_attention)
+from server.kernels.paged_attention_triton import (
+    restore_attention,
+    use_triton_attention,
+)
 from server.paged_exec import PagedBatchState
 from server.request import Request, SamplingParams
 
 MODEL = "Qwen/Qwen2.5-7B"
-PROMPTS = ["The capital of France is", "def fibonacci(n):",
-           "The three laws of thermodynamics state"]
+PROMPTS = [
+    "The capital of France is",
+    "def fibonacci(n):",
+    "The three laws of thermodynamics state",
+]
 
 
 def mad(a, b):
@@ -32,15 +38,25 @@ def mad(a, b):
 
 def main():
     from server.model import ModelRunner
+
     m = ModelRunner(MODEL, device="pipeline")
     prev = use_triton_attention(m.model)
     try:
-        state = PagedBatchState(m, num_blocks=2048, block_size=16, fused=True,
-                                graphs=True, graph_buckets=[4])
+        state = PagedBatchState(
+            m,
+            num_blocks=2048,
+            block_size=16,
+            fused=True,
+            graphs=True,
+            graph_buckets=[4],
+        )
         spg = state._graphed
-        reqs = [Request(i, p, SamplingParams(max_tokens=8, temperature=0.0,
-                                             ignore_eos=True))
-                for i, p in enumerate(PROMPTS)]
+        reqs = [
+            Request(
+                i, p, SamplingParams(max_tokens=8, temperature=0.0, ignore_eos=True)
+            )
+            for i, p in enumerate(PROMPTS)
+        ]
         state.add(reqs)
         m.sync()
 
@@ -67,8 +83,7 @@ def main():
         saved = spg._strip_hooks()
         try:
             with torch.no_grad():
-                cos, sin = spg.rotary(spg._rope_x.expand(B, 1),
-                                      pos.to(spg.d0))
+                cos, sin = spg.rotary(spg._rope_x.expand(B, 1), pos.to(spg.d0))
                 spg.cos0[:B].copy_(cos.to(spg.dt))
                 spg.sin0[:B].copy_(sin.to(spg.dt))
                 spg.cos1[:Bp].copy_(spg.cos0[:Bp])
@@ -101,23 +116,31 @@ def main():
 
             # the cos statics must now steer the replay (rotary hoisted out)
             spg.cos0[:Bp].fill_(0.5)
-            spg.g0[Bp].replay(); m.sync()
+            spg.g0[Bp].replay()
+            m.sync()
             ca = spg.out0[Bp].clone()
             spg.cos0[:Bp].fill_(-0.5)
-            spg.g0[Bp].replay(); m.sync()
+            spg.g0[Bp].replay()
+            m.sync()
             cb = spg.out0[Bp]
-            print(f"h(cos=.5) vs h(cos=-.5) diff     = {mad(ca, cb):.6f} "
-                  f"(0 means the cos static is NOT read)")
+            print(
+                f"h(cos=.5) vs h(cos=-.5) diff     = {mad(ca, cb):.6f} "
+                f"(0 means the cos static is NOT read)"
+            )
         finally:
             spg._restore_hooks(saved)
 
         # reference: what the plain eager fused step says the logits are
         # (fresh identical state so pool contents are untouched by the above)
         state2 = PagedBatchState(m, num_blocks=2048, block_size=16, fused=True)
-        reqs2 = [Request(10 + i, p, SamplingParams(max_tokens=8,
-                                                   temperature=0.0,
-                                                   ignore_eos=True))
-                 for i, p in enumerate(PROMPTS)]
+        reqs2 = [
+            Request(
+                10 + i,
+                p,
+                SamplingParams(max_tokens=8, temperature=0.0, ignore_eos=True),
+            )
+            for i, p in enumerate(PROMPTS)
+        ]
         state2.add(reqs2)
         m.sync()
         with torch.no_grad():

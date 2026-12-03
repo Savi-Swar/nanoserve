@@ -25,6 +25,7 @@ What makes the fused path capturable:
 Capture happens at engine construction (after the attention switch and the
 JIT warmup), never inside a request.
 """
+
 from __future__ import annotations
 
 import torch
@@ -36,8 +37,15 @@ from .paged_runtime import NanoPagedCache
 class GraphedDecode:
     """Owns the static buffers and one captured graph per batch bucket."""
 
-    def __init__(self, model, store, block_size: int, buckets: list[int],
-                 table_cap: int, scratch_block: int):
+    def __init__(
+        self,
+        model,
+        store,
+        block_size: int,
+        buckets: list[int],
+        table_cap: int,
+        scratch_block: int,
+    ):
         self.m = model
         self.store = store
         self.bs = block_size
@@ -49,8 +57,9 @@ class GraphedDecode:
         # static inputs, shared across buckets (bucket graphs use [:Bp] views)
         self.tok = torch.zeros(Bm, 1, dtype=torch.long, device=dev)
         self.pos = torch.zeros(Bm, 1, dtype=torch.long, device=dev)
-        self.tables = torch.full((Bm, table_cap), scratch_block,
-                                 dtype=torch.long, device=dev)
+        self.tables = torch.full(
+            (Bm, table_cap), scratch_block, dtype=torch.long, device=dev
+        )
         self.lens = torch.ones(Bm, dtype=torch.long, device=dev)
         self.slots = torch.zeros(Bm, dtype=torch.long, device=dev)
         self.cpos = torch.zeros(1, dtype=torch.long, device=dev)
@@ -89,6 +98,7 @@ class GraphedDecode:
         if fn is None:
             return
         from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS
+
         try:
             ALL_MASK_ATTENTION_FUNCTIONS.register(pat.ATTN_NAME, fn)
         except Exception:
@@ -103,12 +113,21 @@ class GraphedDecode:
         lens = self.lens[:Bp]
         blk = self.tables[:Bp].gather(1, (lens // self.bs).unsqueeze(1)).squeeze(1)
         self.slots[:Bp].copy_(blk * self.bs + lens % self.bs)
-        cache = NanoPagedCache(self.store, self.tables[:Bp], lens,
-                               self.slots[:Bp], self.bs,
-                               max_len=self.cap * self.bs - 1)
-        out = self.m(input_ids=self.tok[:Bp], position_ids=self.pos[:Bp],
-                     past_key_values=cache, use_cache=True,
-                     cache_position=self.cpos)
+        cache = NanoPagedCache(
+            self.store,
+            self.tables[:Bp],
+            lens,
+            self.slots[:Bp],
+            self.bs,
+            max_len=self.cap * self.bs - 1,
+        )
+        out = self.m(
+            input_ids=self.tok[:Bp],
+            position_ids=self.pos[:Bp],
+            past_key_values=cache,
+            use_cache=True,
+            cache_position=self.cpos,
+        )
         return out.logits
 
     @torch.no_grad()
@@ -141,9 +160,9 @@ class GraphedDecode:
         Bp = self.bucket_for(B)
         self.tok[:B].copy_(tok)
         self.pos[:B].copy_(pos)
-        self.tables[:B, :tables.shape[1]].copy_(tables)
+        self.tables[:B, : tables.shape[1]].copy_(tables)
         self.lens[:B].copy_(lens)
-        if Bp > B:   # reset pad rows (previous step may have grown them)
+        if Bp > B:  # reset pad rows (previous step may have grown them)
             self.lens[B:Bp].fill_(1)
         self.graphs[Bp].replay()
         return self.out[Bp][:B]

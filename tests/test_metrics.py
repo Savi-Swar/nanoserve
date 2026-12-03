@@ -1,4 +1,5 @@
 """Tests for bench.metrics.pct (linear-interpolated percentile)."""
+
 from bench.metrics import pct
 
 

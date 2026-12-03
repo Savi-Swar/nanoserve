@@ -6,6 +6,7 @@ KV cache at `bits` bits instead of fp32; cache memory drops by 32/bits, and the
 audit asks what that costs in output quality (how many generated tokens drift
 from the fp32 result).
 """
+
 from __future__ import annotations
 
 import torch

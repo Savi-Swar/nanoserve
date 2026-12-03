@@ -9,6 +9,7 @@
 Skipped without CUDA; runs in the Kaggle pipeline (scripts/gpu_run.py, mode
 "kernel").
 """
+
 import pytest
 import torch
 
@@ -26,18 +27,19 @@ def sdpa_direct(q, k, v, mask_add=None, scale=None):
     vv = v.repeat_interleave(group, dim=1)
     am = None
     if mask_add is not None:
-        am = mask_add[:, None, None, :].to(q.dtype)   # [B,1,1,T] additive
+        am = mask_add[:, None, None, :].to(q.dtype)  # [B,1,1,T] additive
     out = torch.nn.functional.scaled_dot_product_attention(
-        q[:, :, None, :], kk, vv, attn_mask=am, scale=scale)
+        q[:, :, None, :], kk, vv, attn_mask=am, scale=scale
+    )
     return out[:, :, 0, :]
 
 
 CASES = [
     (1, 14, 2, 17, 64),
     (4, 14, 2, 333, 64),
-    (8, 14, 2, 2048, 64),    # the crossover-study shape
-    (2, 16, 2, 512, 128),    # 3B-style head_dim
-    (3, 8, 8, 129, 64),      # MHA, tile boundary + 1
+    (8, 14, 2, 2048, 64),  # the crossover-study shape
+    (2, 16, 2, 512, 128),  # 3B-style head_dim
+    (3, 8, 8, 129, 64),  # MHA, tile boundary + 1
     (2, 6, 2, 1, 64),
 ]
 
@@ -61,7 +63,7 @@ def test_kernel_padding_mask(B, H, Hkv, T, D):
     v = torch.randn(B, Hkv, T, D, device="cuda", dtype=torch.float16)
     mask = torch.zeros(B, T, device="cuda")
     for b in range(B):
-        mask[b, :(b * 61) % max(1, T - 1)] = torch.finfo(torch.float16).min
+        mask[b, : (b * 61) % max(1, T - 1)] = torch.finfo(torch.float16).min
     got = pat.decode_attention(q, k, v, mask_add=mask)
     want = sdpa_direct(q, k, v, mask_add=mask)
     torch.testing.assert_close(got, want, atol=2e-2, rtol=2e-2)
@@ -71,7 +73,7 @@ def test_kernel_noncontiguous_inputs():
     """Strided views (what real cache tensors look like) go through unharmed."""
     torch.manual_seed(2)
     big = torch.randn(4, 14, 300, 64, device="cuda", dtype=torch.float16)
-    q = big[:, :, 0, :]                       # strided [B,H,D] view
+    q = big[:, :, 0, :]  # strided [B,H,D] view
     k = torch.randn(4, 2, 600, 64, device="cuda", dtype=torch.float16)[:, :, ::2, :]
     v = torch.randn(4, 2, 600, 64, device="cuda", dtype=torch.float16)[:, :, ::2, :]
     got = pat.decode_attention(q, k, v)
@@ -84,36 +86,52 @@ def test_kernel_noncontiguous_inputs():
 # --------------------------------------------------------------------------
 def test_paged_kernel_matches_sdpa():
     from tests.test_kernel_reference import build_paged_case
+
     B, H, Hkv, D, bs = 4, 14, 2, 64, 16
     lens = [1, 37, 200, 2048]
     pool_k, pool_v, tables, ck, cv = build_paged_case(B, Hkv, D, lens, bs, seed=21)
     torch.manual_seed(22)
     q = torch.randn(B, H, D, dtype=torch.float16)
     got = pat.paged_decode_attention(
-        q.cuda(), pool_k.half().cuda(), pool_v.half().cuda(),
-        tables.cuda(), torch.tensor(lens).cuda(), bs)
+        q.cuda(),
+        pool_k.half().cuda(),
+        pool_v.half().cuda(),
+        tables.cuda(),
+        torch.tensor(lens).cuda(),
+        bs,
+    )
     for b, L in enumerate(lens):
-        want = sdpa_direct(q[b:b + 1].cuda(),
-                           ck[b:b + 1, :, :L].half().cuda(),
-                           cv[b:b + 1, :, :L].half().cuda())
-        torch.testing.assert_close(got[b:b + 1], want, atol=2e-2, rtol=2e-2)
+        want = sdpa_direct(
+            q[b : b + 1].cuda(),
+            ck[b : b + 1, :, :L].half().cuda(),
+            cv[b : b + 1, :, :L].half().cuda(),
+        )
+        torch.testing.assert_close(got[b : b + 1], want, atol=2e-2, rtol=2e-2)
 
 
 def test_paged_kernel_block_boundaries():
     from tests.test_kernel_reference import build_paged_case
+
     B, H, Hkv, D, bs = 4, 4, 2, 128, 16
     lens = [16, 17, 128, 129]
     pool_k, pool_v, tables, ck, cv = build_paged_case(B, Hkv, D, lens, bs, seed=23)
     torch.manual_seed(24)
     q = torch.randn(B, H, D, dtype=torch.float16)
     got = pat.paged_decode_attention(
-        q.cuda(), pool_k.half().cuda(), pool_v.half().cuda(),
-        tables.cuda(), torch.tensor(lens).cuda(), bs)
+        q.cuda(),
+        pool_k.half().cuda(),
+        pool_v.half().cuda(),
+        tables.cuda(),
+        torch.tensor(lens).cuda(),
+        bs,
+    )
     for b, L in enumerate(lens):
-        want = sdpa_direct(q[b:b + 1].cuda(),
-                           ck[b:b + 1, :, :L].half().cuda(),
-                           cv[b:b + 1, :, :L].half().cuda())
-        torch.testing.assert_close(got[b:b + 1], want, atol=2e-2, rtol=2e-2)
+        want = sdpa_direct(
+            q[b : b + 1].cuda(),
+            ck[b : b + 1, :, :L].half().cuda(),
+            cv[b : b + 1, :, :L].half().cuda(),
+        )
+        torch.testing.assert_close(got[b : b + 1], want, atol=2e-2, rtol=2e-2)
 
 
 # --------------------------------------------------------------------------
@@ -131,6 +149,7 @@ N_TOKENS = 48
 def greedy(runner, prompt, n):
     from server.model import sample
     from server.request import SamplingParams
+
     sp = SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
     ids = runner.encode(prompt)
     logits, kv, cur = runner.prefill(ids)
@@ -146,6 +165,7 @@ def greedy(runner, prompt, n):
 @pytest.fixture(scope="module")
 def runner():
     from server.model import ModelRunner
+
     return ModelRunner("Qwen/Qwen2.5-0.5B", device="cuda")
 
 
@@ -154,6 +174,7 @@ def greedy_forced(runner, prompt, n, force_tokens):
     the top1-top2 margin of the OTHER implementation's logits at that step."""
     from server.model import sample
     from server.request import SamplingParams
+
     sp = SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
     ids = runner.encode(prompt)
     logits, kv, cur = runner.prefill(ids)
@@ -176,6 +197,7 @@ def test_model_greedy_agreement(runner):
         toks = greedy(runner, p, N_TOKENS)
         # margins of the sdpa run at every step, teacher-forced on itself
         from server.request import SamplingParams
+
         ids = runner.encode(p)
         logits, kv, cur = runner.prefill(ids)
         margins = [float((logits.topk(2).values[0][0] - logits.topk(2).values[0][1]))]
@@ -188,13 +210,16 @@ def test_model_greedy_agreement(runner):
     calls_before = pat.KERNEL_CALLS
     prev = pat.use_triton_attention(runner.model)
     try:
-        forced = [greedy_forced(runner, p, N_TOKENS, base[0])
-                  for p, base in zip(PROMPTS, baselines)]
+        forced = [
+            greedy_forced(runner, p, N_TOKENS, base[0])
+            for p, base in zip(PROMPTS, baselines)
+        ]
     finally:
         pat.restore_attention(runner.model, prev)
 
     assert pat.KERNEL_CALLS > calls_before, (
-        "Triton path never ran; the wrapper silently fell back to SDPA")
+        "Triton path never ran; the wrapper silently fell back to SDPA"
+    )
 
     TIE_MARGIN = 1e-3
     total = flips = 0
@@ -206,17 +231,20 @@ def test_model_greedy_agreement(runner):
                 assert margins[i] < TIE_MARGIN, (
                     f"non-tie flip on {p!r} step {i}: sdpa margin "
                     f"{margins[i]:.4f} (>= {TIE_MARGIN}), sdpa {a} vs kernel {b}"
-                    " -> real divergence, not fp16 tie noise")
+                    " -> real divergence, not fp16 tie noise"
+                )
     assert flips <= max(2, total // 50), (
-        f"{flips}/{total} flips is too many even for ties")
+        f"{flips}/{total} flips is too many even for ties"
+    )
 
 
 # --------------------------------------------------------------------------
 # split-K (M3): forced split counts must match sdpa exactly like 1-split
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize("splits", [2, 3, 8])
-@pytest.mark.parametrize("B,H,Hkv,T,D", [(1, 14, 2, 2048, 64), (4, 14, 2, 333, 64),
-                                          (2, 16, 2, 512, 128)])
+@pytest.mark.parametrize(
+    "B,H,Hkv,T,D", [(1, 14, 2, 2048, 64), (4, 14, 2, 333, 64), (2, 16, 2, 512, 128)]
+)
 def test_split_kernel_matches_sdpa(splits, B, H, Hkv, T, D):
     torch.manual_seed(B * 7 + splits)
     q = torch.randn(B, H, D, device="cuda", dtype=torch.float16)
@@ -235,7 +263,7 @@ def test_split_kernel_with_mask():
     v = torch.randn(B, Hkv, T, D, device="cuda", dtype=torch.float16)
     mask = torch.zeros(B, T, device="cuda")
     for b in range(B):
-        mask[b, :(b * 173) % (T - 1)] = torch.finfo(torch.float16).min
+        mask[b, : (b * 173) % (T - 1)] = torch.finfo(torch.float16).min
     got = pat.decode_attention(q, k, v, mask_add=mask, num_splits=5)
     want = sdpa_direct(q, k, v, mask_add=mask)
     torch.testing.assert_close(got, want, atol=2e-2, rtol=2e-2)
@@ -244,16 +272,25 @@ def test_split_kernel_with_mask():
 @pytest.mark.parametrize("splits", [2, 6])
 def test_split_paged_kernel_matches_sdpa(splits):
     from tests.test_kernel_reference import build_paged_case
+
     B, H, Hkv, D, bs = 4, 14, 2, 64, 16
     lens = [1, 37, 500, 2048]
     pool_k, pool_v, tables, ck, cv = build_paged_case(B, Hkv, D, lens, bs, seed=61)
     torch.manual_seed(62)
     q = torch.randn(B, H, D, dtype=torch.float16)
     got = pat.paged_decode_attention(
-        q.cuda(), pool_k.half().cuda(), pool_v.half().cuda(),
-        tables.cuda(), torch.tensor(lens).cuda(), bs, num_splits=splits)
+        q.cuda(),
+        pool_k.half().cuda(),
+        pool_v.half().cuda(),
+        tables.cuda(),
+        torch.tensor(lens).cuda(),
+        bs,
+        num_splits=splits,
+    )
     for b, L in enumerate(lens):
-        want = sdpa_direct(q[b:b + 1].cuda(),
-                           ck[b:b + 1, :, :L].half().cuda(),
-                           cv[b:b + 1, :, :L].half().cuda())
-        torch.testing.assert_close(got[b:b + 1], want, atol=2e-2, rtol=2e-2)
+        want = sdpa_direct(
+            q[b : b + 1].cuda(),
+            ck[b : b + 1, :, :L].half().cuda(),
+            cv[b : b + 1, :, :L].half().cuda(),
+        )
+        torch.testing.assert_close(got[b : b + 1], want, atol=2e-2, rtol=2e-2)

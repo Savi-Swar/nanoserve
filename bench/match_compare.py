@@ -7,6 +7,7 @@ bench.repeat) and results/vllm_m*.json (five vllm_ref runs).
 
     python -m bench.match_compare
 """
+
 from __future__ import annotations
 
 import glob
@@ -39,11 +40,16 @@ def main():
     hi = (om + oh) / (vm - vh)
     print(f"{name}: {om:.1f} +/- {oh:.1f} tok/s (n={len(xs)})")
     print(f"vllm:   {vm:.1f} +/- {vh:.1f} tok/s (n={len(vs)})")
-    print(f"matched-workload ratio: {om/vm*100:.0f}% "
-          f"(interval [{lo*100:.0f}%, {hi*100:.0f}%])")
-    out = {"nanoserve": {"engine": name, "mean": om, "ci": oh, "runs": xs},
-           "vllm": {"mean": vm, "ci": vh, "runs": vs},
-           "ratio": om / vm, "ratio_interval": [lo, hi]}
+    print(
+        f"matched-workload ratio: {om / vm * 100:.0f}% "
+        f"(interval [{lo * 100:.0f}%, {hi * 100:.0f}%])"
+    )
+    out = {
+        "nanoserve": {"engine": name, "mean": om, "ci": oh, "runs": xs},
+        "vllm": {"mean": vm, "ci": vh, "runs": vs},
+        "ratio": om / vm,
+        "ratio_interval": [lo, hi],
+    }
     with open("results/match.json", "w") as f:
         json.dump(out, f, indent=2)
     print("wrote results/match.json")

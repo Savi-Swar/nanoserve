@@ -9,6 +9,7 @@ the damage.
 
     python -m bench.kv_quant_study
 """
+
 from __future__ import annotations
 
 import argparse
@@ -101,7 +102,9 @@ def main():
 
     out = {"fp16_perplexity": ppl_fp16}
     print(f"fp16 baseline perplexity: {ppl_fp16:.2f}  ({len(ppl_ids)} tokens)\n")
-    print(f"{'bits':<6}{'mem vs fp16':<13}{'top-1 agree':<13}{'perplexity':<13}{'ppl delta'}")
+    print(
+        f"{'bits':<6}{'mem vs fp16':<13}{'top-1 agree':<13}{'perplexity':<13}{'ppl delta'}"
+    )
     for bits in a.bits:
         agree = tot = 0
         for prompt in PROMPTS:
@@ -110,13 +113,22 @@ def main():
             tot += n
         acc = agree / tot
         ppl = perplexity(m, ppl_ids, bits)
-        out[str(bits)] = {"mem_vs_fp32": 32 / bits, "mem_vs_fp16": 16 / bits,
-                          "top1_agreement": acc, "steps": tot, "perplexity": ppl}
-        print(f"{bits:<6}{16/bits:>5.1f}x{'':<7}{acc*100:>7.1f}%{'':<5}"
-              f"{ppl:>8.2f}{'':<5}{ppl - ppl_fp16:>+7.2f}")
+        out[str(bits)] = {
+            "mem_vs_fp32": 32 / bits,
+            "mem_vs_fp16": 16 / bits,
+            "top1_agreement": acc,
+            "steps": tot,
+            "perplexity": ppl,
+        }
+        print(
+            f"{bits:<6}{16 / bits:>5.1f}x{'':<7}{acc * 100:>7.1f}%{'':<5}"
+            f"{ppl:>8.2f}{'':<5}{ppl - ppl_fp16:>+7.2f}"
+        )
     print("-" * 58)
-    print("perplexity is the real metric; top-1 agreement is the fast proxy. "
-          "8-bit KV should barely move perplexity, low bits should blow it up.")
+    print(
+        "perplexity is the real metric; top-1 agreement is the fast proxy. "
+        "8-bit KV should barely move perplexity, low bits should blow it up."
+    )
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:

@@ -13,6 +13,7 @@ fragmentation the paged KV cache (next tier) removes.
 Targets transformers 5.x, where a DynamicCache holds tensors in
 `cache.layers[i].keys / .values` ([B, n_kv_heads, T, head_dim]).
 """
+
 from __future__ import annotations
 
 import time
@@ -31,12 +32,12 @@ class BatchState:
     def __init__(self, model: ModelRunner):
         self.m = model
         self.reqs: list[Request] = []
-        self.cache = None                          # a persistent DynamicCache
-        self.mask: torch.Tensor | None = None      # [B, T] 1=real 0=pad
+        self.cache = None  # a persistent DynamicCache
+        self.mask: torch.Tensor | None = None  # [B, T] 1=real 0=pad
         self.true_len: torch.Tensor | None = None  # [B] real tokens so far
         self.last_tok: torch.Tensor | None = None  # [B, 1] token to feed next
-        self.active: list[bool] = []               # False once a row is done
-                                                    # (static keeps it; continuous evicts)
+        self.active: list[bool] = []  # False once a row is done
+        # (static keeps it; continuous evicts)
 
     @property
     def size(self) -> int:
@@ -44,7 +45,11 @@ class BatchState:
 
     @property
     def T(self) -> int:
-        if self.cache is None or not self.cache.layers or self.cache.layers[0].keys is None:
+        if (
+            self.cache is None
+            or not self.cache.layers
+            or self.cache.layers[0].keys is None
+        ):
             return 0
         return self.cache.layers[0].keys.shape[2]
 
@@ -70,7 +75,7 @@ class BatchState:
         input_ids, gmask, gpos = [], [], []
         for ids in enc:
             padn = Lp - len(ids)
-            input_ids.append([pad_id] * padn + ids)          # left-pad prompts
+            input_ids.append([pad_id] * padn + ids)  # left-pad prompts
             gmask.append([0] * padn + [1] * len(ids))
             gpos.append([0] * padn + list(range(len(ids))))  # true RoPE positions
         input_ids = torch.tensor(input_ids, device=dev)
@@ -113,8 +118,12 @@ class BatchState:
         T = max(Ta, Tb)
         for li in range(self.n_layers):
             a, g = self.cache.layers[li], gcache.layers[li]
-            a.keys = torch.cat([_lpad_T(a.keys, T - Ta), _lpad_T(g.keys, T - Tb)], dim=0)
-            a.values = torch.cat([_lpad_T(a.values, T - Ta), _lpad_T(g.values, T - Tb)], dim=0)
+            a.keys = torch.cat(
+                [_lpad_T(a.keys, T - Ta), _lpad_T(g.keys, T - Tb)], dim=0
+            )
+            a.values = torch.cat(
+                [_lpad_T(a.values, T - Ta), _lpad_T(g.values, T - Tb)], dim=0
+            )
         self.mask = torch.cat(
             [_lpad_1(self.mask, T - Ta), _lpad_1(gmask, T - Tb)], dim=0
         )
@@ -131,7 +140,8 @@ class BatchState:
         T = self.T
         pos = self.true_len.unsqueeze(1)  # [B,1] true next position per row
         mask = torch.cat(
-            [self.mask, torch.ones(self.size, 1, device=dev, dtype=self.mask.dtype)], dim=1
+            [self.mask, torch.ones(self.size, 1, device=dev, dtype=self.mask.dtype)],
+            dim=1,
         )
         out = self.m.model(
             input_ids=self.last_tok,
@@ -207,7 +217,7 @@ def _lpad_T(t: torch.Tensor, n: int) -> torch.Tensor:
 
 
 def _lpad_1(t: torch.Tensor, n: int) -> torch.Tensor:
-    return t if n <= 0 else F.pad(t, (n, 0))         # pad dim -1 on the left
+    return t if n <= 0 else F.pad(t, (n, 0))  # pad dim -1 on the left
 
 
 def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
@@ -216,6 +226,7 @@ def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
     if all(r.sampling.greedy for r in reqs):
         return logits.argmax(dim=-1)
     from .model import sample as _s
+
     return torch.tensor(
         [_s(logits[i : i + 1], r.sampling) for i, r in enumerate(reqs)],
         device=logits.device,

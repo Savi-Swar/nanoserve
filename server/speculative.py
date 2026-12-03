@@ -14,6 +14,7 @@ Single-sequence by design: the batch-1 regime where the papers report 2-3x. The
 audit's finding is what happens to that number under continuous batching and on
 real traffic, measured separately.
 """
+
 from __future__ import annotations
 
 import time
@@ -49,8 +50,8 @@ class SpeculativeEngine(Engine):
             return []
         pat = context[-ng:]
         for i in range(len(context) - ng - 1, -1, -1):
-            if context[i:i + ng] == pat:
-                return context[i + ng:i + ng + self.draft]
+            if context[i : i + ng] == pat:
+                return context[i + ng : i + ng + self.draft]
         return []
 
     def _process(self, req: Request):
@@ -74,17 +75,17 @@ class SpeculativeEngine(Engine):
             if not req.sampling.ignore_eos and tok == eos:
                 break
             remaining = max_new - req.num_output - 1  # -1: the guaranteed model token
-            draft = self._lookup(context)[:max(0, remaining)]
+            draft = self._lookup(context)[: max(0, remaining)]
             seq = [context[cur]] + draft  # feed the pending token + the guesses
             logits, cache, _ = m.decode_many(seq, cache, cur)
             self.forwards += 1
             self.draft_proposed += len(draft)
 
             preds = logits.argmax(-1).tolist()  # preds[i] = model token after seq[i]
-            committed = [preds[0]]              # n_1: the real next token, always kept
+            committed = [preds[0]]  # n_1: the real next token, always kept
             acc = 0
             for j in range(len(draft)):
-                if draft[j] == preds[j]:        # guess matched the model -> accept
+                if draft[j] == preds[j]:  # guess matched the model -> accept
                     committed.append(preds[j + 1])
                     acc += 1
                 else:
@@ -110,15 +111,21 @@ class SpeculativeEngine(Engine):
     def stats(self) -> dict:
         tpf = self.committed / self.forwards if self.forwards else 0.0
         ar = self.draft_accepted / self.draft_proposed if self.draft_proposed else 0.0
-        return {"tokens_per_forward": tpf, "draft_accept_rate": ar,
-                "forwards": self.forwards, "committed": self.committed}
+        return {
+            "tokens_per_forward": tpf,
+            "draft_accept_rate": ar,
+            "forwards": self.forwards,
+            "committed": self.committed,
+        }
 
     def stop(self):
         super().stop()
         s = self.stats()
-        print(f"[spec] tokens/forward={s['tokens_per_forward']:.2f}  "
-              f"draft_accept_rate={s['draft_accept_rate']:.2f}  "
-              f"(forwards={s['forwards']}, tokens={s['committed']})")
+        print(
+            f"[spec] tokens/forward={s['tokens_per_forward']:.2f}  "
+            f"draft_accept_rate={s['draft_accept_rate']:.2f}  "
+            f"(forwards={s['forwards']}, tokens={s['committed']})"
+        )
 
 
 ENGINES["spec"] = SpeculativeEngine

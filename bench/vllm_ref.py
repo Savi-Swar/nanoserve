@@ -31,6 +31,7 @@ API note:
     (used for queue delay) is best-effort and may be None on some builds; we fall
     back gracefully.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -51,8 +52,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         "from-scratch engine, run through vLLM's continuous batching)."
     )
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
-    p.add_argument("--rate", type=float, default=20.0,
-                   help="mean arrival rate (requests/sec, Poisson)")
+    p.add_argument(
+        "--rate",
+        type=float,
+        default=20.0,
+        help="mean arrival rate (requests/sec, Poisson)",
+    )
     p.add_argument("--n", type=int, default=200, help="number of requests")
     p.add_argument("--max-tokens", type=int, default=128)
     p.add_argument("--seed", type=int, default=0)
@@ -170,9 +175,7 @@ async def run_workload(args) -> tuple[list, float]:
 
     run_start = time.perf_counter()
     tasks = [
-        asyncio.create_task(
-            _drive_one(engine, req, off, run_start, VllmSamplingParams)
-        )
+        asyncio.create_task(_drive_one(engine, req, off, run_start, VllmSamplingParams))
         for req, off in zip(reqs, offsets)
     ]
     await asyncio.gather(*tasks)

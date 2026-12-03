@@ -20,6 +20,7 @@ the roofline crossover the step is compute-bound and the drafts cost real time,
 so on low-acceptance (generic) traffic speculation becomes a net loss. Measure
 tokens/forward and wall-clock vs the plain continuous engine across load.
 """
+
 from __future__ import annotations
 
 import torch
@@ -37,7 +38,7 @@ class SpecPagedState(PagedBatchState):
         super().__init__(model, num_blocks=num_blocks, block_size=block_size)
         self.ngram = ngram
         self.draft_len = draft
-        self.context: list[list[int]] = []   # full token sequence per row
+        self.context: list[list[int]] = []  # full token sequence per row
         # instrumentation
         self.forwards = 0
         self.committed_tokens = 0
@@ -63,13 +64,14 @@ class SpecPagedState(PagedBatchState):
             return []
         pat = context[-ng:]
         for i in range(len(context) - ng - 1, -1, -1):
-            if context[i:i + ng] == pat:
-                return context[i + ng:i + ng + self.draft_len]
+            if context[i : i + ng] == pat:
+                return context[i + ng : i + ng + self.draft_len]
         return []
 
     @torch.no_grad()
     def step(self) -> list[int]:
         import time
+
         dev = self.m.device
         B = self.size
         bs = self.block_size
@@ -94,7 +96,9 @@ class SpecPagedState(PagedBatchState):
         for i in range(B):
             seq = [self.last_tok[i]] + drafts[i]
             for q in range(Q):
-                posids[i, q] = self.true_len[i] + q       # valid RoPE positions (pads masked)
+                posids[i, q] = (
+                    self.true_len[i] + q
+                )  # valid RoPE positions (pads masked)
             for q, tok in enumerate(seq):
                 input_ids[i, q] = tok
                 newmask[i, q] = 1
@@ -118,10 +122,10 @@ class SpecPagedState(PagedBatchState):
         for i in range(B):
             di = len(drafts[i])
             preds_i = preds[i].tolist()
-            committed = [preds_i[0]]                  # model's real next token
+            committed = [preds_i[0]]  # model's real next token
             acc = 0
             for j in range(di):
-                if drafts[i][j] == preds_i[j]:        # draft matched the model -> accept
+                if drafts[i][j] == preds_i[j]:  # draft matched the model -> accept
                     committed.append(preds_i[j + 1])
                     acc += 1
                 else:
@@ -131,7 +135,7 @@ class SpecPagedState(PagedBatchState):
             r = self.reqs[i]
             # respect max_tokens and EOS so KV never exceeds the reserved span
             remaining = r.sampling.max_tokens - r.num_output
-            take = committed[:max(0, remaining)]
+            take = committed[: max(0, remaining)]
             eos_cut = None
             if not r.sampling.ignore_eos:
                 for k, tok in enumerate(take):
@@ -143,9 +147,17 @@ class SpecPagedState(PagedBatchState):
 
             n = len(take)
             if n and self.active[i]:
-                k_layers = [new_cache.layers[li].keys[i, :, T_max:T_max + n, :] for li in range(nL)]
-                v_layers = [new_cache.layers[li].values[i, :, T_max:T_max + n, :] for li in range(nL)]
-                self.store.write_range(tables[i], self.true_len[i], k_layers, v_layers, n)
+                k_layers = [
+                    new_cache.layers[li].keys[i, :, T_max : T_max + n, :]
+                    for li in range(nL)
+                ]
+                v_layers = [
+                    new_cache.layers[li].values[i, :, T_max : T_max + n, :]
+                    for li in range(nL)
+                ]
+                self.store.write_range(
+                    tables[i], self.true_len[i], k_layers, v_layers, n
+                )
                 self.true_len[i] += n
                 for tok in take:
                     r.output_tokens.append(tok)
@@ -163,7 +175,11 @@ class SpecPagedState(PagedBatchState):
     def stats(self) -> dict:
         tpf = self.committed_tokens / self.forwards if self.forwards else 0.0
         ar = self.draft_accepted / self.draft_proposed if self.draft_proposed else 0.0
-        return {"tokens_per_forward": tpf, "draft_accept_rate": ar, "forwards": self.forwards}
+        return {
+            "tokens_per_forward": tpf,
+            "draft_accept_rate": ar,
+            "forwards": self.forwards,
+        }
 
 
 class BatchedSpecEngine(ContinuousBatchEngine):
@@ -172,14 +188,28 @@ class BatchedSpecEngine(ContinuousBatchEngine):
 
     name = "spec_cont"
 
-    def __init__(self, model, on_finish=None, max_batch=16, num_blocks=4096,
-                 block_size=16, ngram=3, draft=8):
+    def __init__(
+        self,
+        model,
+        on_finish=None,
+        max_batch=16,
+        num_blocks=4096,
+        block_size=16,
+        ngram=3,
+        draft=8,
+    ):
         # skip ContinuousBatchEngine.__init__ (it builds a contiguous BatchState)
         from .engine import Engine
+
         Engine.__init__(self, model, on_finish)
         self.max_batch = max_batch
-        self.state = SpecPagedState(model, num_blocks=num_blocks, block_size=block_size,
-                                    ngram=ngram, draft=draft)
+        self.state = SpecPagedState(
+            model,
+            num_blocks=num_blocks,
+            block_size=block_size,
+            ngram=ngram,
+            draft=draft,
+        )
 
     def _run(self):
         stop = False
@@ -204,6 +234,7 @@ class BatchedSpecEngine(ContinuousBatchEngine):
                 force = self.state.size == 0 and not still
                 if room and (fits or force):
                     import time
+
                     req.schedule_time = time.perf_counter()
                     self.state.add([req])
                 else:
@@ -222,4 +253,5 @@ class BatchedSpecEngine(ContinuousBatchEngine):
 
 
 from .engine import ENGINES  # noqa: E402
+
 ENGINES["spec_cont"] = BatchedSpecEngine

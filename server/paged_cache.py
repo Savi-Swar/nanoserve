@@ -19,6 +19,7 @@ independent of how long the sequence could have grown.
 This module is the allocator plus the byte accounting used by the fragmentation
 ablation. The block tensors live in PagedKVStore.
 """
+
 from __future__ import annotations
 
 import math
@@ -38,9 +39,9 @@ class BlockAllocator:
         self.num_blocks = num_blocks
         self.block_size = block_size
         self.free: list[int] = list(range(num_blocks - 1, -1, -1))  # used as a stack
-        self.tables: dict[int, list[int]] = {}   # seq_id -> [block_id, ...]
-        self.length: dict[int, int] = {}         # seq_id -> tokens stored
-        self.fill: dict[int, int] = {}           # seq_id -> tokens in the last block
+        self.tables: dict[int, list[int]] = {}  # seq_id -> [block_id, ...]
+        self.length: dict[int, int] = {}  # seq_id -> tokens stored
+        self.fill: dict[int, int] = {}  # seq_id -> tokens in the last block
 
     # --- capacity ------------------------------------------------------
     @property

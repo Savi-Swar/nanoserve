@@ -1,12 +1,18 @@
 """C++ scheduler vs the Python bookkeeping: identical decisions, proven by
 replaying the same trace through both and hashing every decision. Skipped when
 the extension isn't built (make cpp)."""
+
 import pytest
 
 nc = pytest.importorskip("nanoserve_core")
 
-from bench.sched_replay import (BLOCK_SIZE, NUM_BLOCKS, PyScheduler,
-                                build_trace, run_trace)
+from bench.sched_replay import (
+    BLOCK_SIZE,
+    NUM_BLOCKS,
+    PyScheduler,
+    build_trace,
+    run_trace,
+)
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
@@ -20,17 +26,23 @@ def test_cpp_decisions_match_python(seed):
 
 def test_both_deterministic():
     trace = build_trace(300, 7)
-    assert run_trace(PyScheduler(NUM_BLOCKS, BLOCK_SIZE), trace)[0] \
+    assert (
+        run_trace(PyScheduler(NUM_BLOCKS, BLOCK_SIZE), trace)[0]
         == run_trace(PyScheduler(NUM_BLOCKS, BLOCK_SIZE), trace)[0]
-    assert run_trace(nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE), trace)[0] \
+    )
+    assert (
+        run_trace(nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE), trace)[0]
         == run_trace(nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE), trace)[0]
+    )
 
 
 def test_pool_drains_clean():
     # every block freed once the trace fully drains, in both impls
     trace = build_trace(200, 3)
-    for sched in (PyScheduler(NUM_BLOCKS, BLOCK_SIZE),
-                  nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE)):
+    for sched in (
+        PyScheduler(NUM_BLOCKS, BLOCK_SIZE),
+        nc.Scheduler(NUM_BLOCKS, BLOCK_SIZE),
+    ):
         run_trace(sched, trace)
         assert sched.size == 0
         assert sched.num_free_blocks == NUM_BLOCKS
@@ -41,7 +53,7 @@ def test_eos_cuts_early():
     s.admit(0, 10, 50)
     s.admit(1, 10, 50)
     s.plan_step()
-    fin = s.commit_step([0, 1])   # row 1 hits eos
+    fin = s.commit_step([0, 1])  # row 1 hits eos
     assert fin == [1]
     assert s.size == 1
     assert s.row_ids() == [0]

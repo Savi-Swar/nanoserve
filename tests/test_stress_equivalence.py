@@ -14,6 +14,7 @@ exact up to float non-associativity, not bit-identical.
 
 Guarded (loads the model): RUN_SLOW=1 python -m pytest tests/test_stress_equivalence.py -q
 """
+
 import os
 
 import pytest
@@ -24,15 +25,29 @@ pytestmark = pytest.mark.skipif(
 
 MODEL = "Qwen/Qwen2.5-0.5B"
 N = 16
-POOL = ["x", ".", "Hi", "Hi.", "1+1=", "The cat", "A B C D", "Once upon a time",
-        "print('hi')", "Red green blue.", "Yes or no? Answer:", "2 3 5 7 11",
-        "What is the capital of France?", "Explain gravity in one sentence please."]
+POOL = [
+    "x",
+    ".",
+    "Hi",
+    "Hi.",
+    "1+1=",
+    "The cat",
+    "A B C D",
+    "Once upon a time",
+    "print('hi')",
+    "Red green blue.",
+    "Yes or no? Answer:",
+    "2 3 5 7 11",
+    "What is the capital of France?",
+    "Explain gravity in one sentence please.",
+]
 
 
 @pytest.fixture(scope="module")
 def ctx():
     from server.model import ModelRunner, sample
     from server.request import Request, SamplingParams
+
     m = ModelRunner(MODEL, device="cpu")
     m.warmup()
 
@@ -51,8 +66,10 @@ def ctx():
 
 
 def _run(m, Request, SamplingParams, prompts, state):
-    reqs = [Request(i, p, SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True))
-            for i, p in enumerate(prompts)]
+    reqs = [
+        Request(i, p, SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True))
+        for i, p in enumerate(prompts)
+    ]
     state.add(reqs)
     while state.any_active:
         state.step()
@@ -61,24 +78,37 @@ def _run(m, Request, SamplingParams, prompts, state):
 
 def test_short_prompts_and_skew_contiguous(ctx):
     from server.batched import BatchState
+
     m, Request, SamplingParams, ref = ctx
     reqs = _run(m, Request, SamplingParams, POOL, BatchState(m))
     for r in reqs:
-        assert r.output_tokens == ref[r.prompt], f"{r.prompt!r} len={len(m.encode(r.prompt))}"
+        assert r.output_tokens == ref[r.prompt], (
+            f"{r.prompt!r} len={len(m.encode(r.prompt))}"
+        )
 
 
 def test_permutation_invariance(ctx):
     from server.batched import BatchState
+
     m, Request, SamplingParams, ref = ctx
     reqs = _run(m, Request, SamplingParams, POOL[::-1], BatchState(m))
     for r in reqs:
-        assert r.output_tokens == ref[r.prompt], f"position-dependent output for {r.prompt!r}"
+        assert r.output_tokens == ref[r.prompt], (
+            f"position-dependent output for {r.prompt!r}"
+        )
 
 
 def test_paged_tiny_blocks(ctx):
     from server.paged_exec import PagedBatchState
+
     m, Request, SamplingParams, ref = ctx
     for bs in (1, 2, 3, 4):
-        reqs = _run(m, Request, SamplingParams, POOL, PagedBatchState(m, num_blocks=4096, block_size=bs))
+        reqs = _run(
+            m,
+            Request,
+            SamplingParams,
+            POOL,
+            PagedBatchState(m, num_blocks=4096, block_size=bs),
+        )
         for r in reqs:
             assert r.output_tokens == ref[r.prompt], f"block_size={bs} {r.prompt!r}"

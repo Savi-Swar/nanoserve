@@ -10,6 +10,7 @@ rises, then falls once the tail slips past SLO; the peak is sustainable capacity
 
 On a GPU, tighten the SLOs (e.g. --ttft-slo 500 --tpot-slo 50).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,7 +37,9 @@ def _cfg(engine, a):
 
 
 def run_one(model, engine, rate, a, ttft_s, tpot_s):
-    reqs, offsets = build_requests(n=a.n, rate=rate, max_tokens=a.max_tokens, seed=a.seed)
+    reqs, offsets = build_requests(
+        n=a.n, rate=rate, max_tokens=a.max_tokens, seed=a.seed
+    )
     done = threading.Event()
     finished = []
 
@@ -55,21 +58,29 @@ def run_one(model, engine, rate, a, ttft_s, tpot_s):
 
     good = sum(1 for r in reqs if r.meets_slo(ttft_s, tpot_s))
     out_tokens = sum(r.num_output for r in reqs)
-    return {"rate": rate, "goodput_qps": good / wall, "good_frac": good / len(reqs),
-            "throughput": out_tokens / wall}
+    return {
+        "rate": rate,
+        "goodput_qps": good / wall,
+        "good_frac": good / len(reqs),
+        "throughput": out_tokens / wall,
+    }
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
-    p.add_argument("--engines", nargs="+", default=["naive", "static", "continuous", "paged"])
+    p.add_argument(
+        "--engines", nargs="+", default=["naive", "static", "continuous", "paged"]
+    )
     p.add_argument("--rates", nargs="+", type=float, default=[2, 4, 8, 16])
     p.add_argument("--n", type=int, default=48)
     p.add_argument("--max-tokens", type=int, default=48)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--device", default="cpu")
     p.add_argument("--ttft-slo", type=float, default=1000.0, help="TTFT SLO (ms)")
-    p.add_argument("--tpot-slo", type=float, default=100.0, help="per-output-token SLO (ms)")
+    p.add_argument(
+        "--tpot-slo", type=float, default=100.0, help="per-output-token SLO (ms)"
+    )
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--max-wait", type=float, default=0.05)
     p.add_argument("--max-batch", type=int, default=16)
@@ -79,11 +90,17 @@ def main():
 
     ttft_s, tpot_s = a.ttft_slo / 1e3, a.tpot_slo / 1e3
     model = ModelRunner(a.model, device=a.device)
-    print(f"loaded on {model.device}; SLO: TTFT<={a.ttft_slo:.0f}ms, TPOT<={a.tpot_slo:.0f}ms; warming up...")
+    print(
+        f"loaded on {model.device}; SLO: TTFT<={a.ttft_slo:.0f}ms, TPOT<={a.tpot_slo:.0f}ms; warming up..."
+    )
     model.warmup()
 
     out = {"ttft_slo_ms": a.ttft_slo, "tpot_slo_ms": a.tpot_slo, "runs": {}}
-    print(f"\n{'engine':<12}" + "".join(f"{'r=' + str(r):>10}" for r in a.rates) + f"{'MAX':>10}")
+    print(
+        f"\n{'engine':<12}"
+        + "".join(f"{'r=' + str(r):>10}" for r in a.rates)
+        + f"{'MAX':>10}"
+    )
     for engine in a.engines:
         row = [run_one(model, engine, r, a, ttft_s, tpot_s) for r in a.rates]
         out["runs"][engine] = row
@@ -91,11 +108,15 @@ def main():
         cells = "".join(f"{x['goodput_qps']:>10.1f}" for x in row)
         print(f"{engine:<12}{cells}{peak['goodput_qps']:>10.1f}")
     print("-" * (12 + 10 * (len(a.rates) + 1)))
-    print("cells = goodput (req/s meeting both SLOs). MAX = sustainable capacity under SLO.")
+    print(
+        "cells = goodput (req/s meeting both SLOs). MAX = sustainable capacity under SLO."
+    )
     caps = {e: max(x["goodput_qps"] for x in out["runs"][e]) for e in a.engines}
     if caps.get("naive"):
         best = max(caps, key=caps.get)
-        print(f"{best} sustains {caps[best]/caps['naive']:.1f}x the goodput of naive under this SLO.")
+        print(
+            f"{best} sustains {caps[best] / caps['naive']:.1f}x the goodput of naive under this SLO."
+        )
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w") as f:

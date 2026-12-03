@@ -21,6 +21,7 @@ Request lifecycle over raw throughput:
 - Structured logging: every request's lifecycle (queued -> scheduled ->
   first_token -> finished/cancelled/timeout) is traceable by id.
 """
+
 from __future__ import annotations
 
 import json
@@ -43,12 +44,13 @@ class _Metrics:
         self.cancelled = 0
         self.timed_out = 0
         self.out_tokens = 0
-        self.ttft = deque(maxlen=256)   # recent TTFT (seconds)
+        self.ttft = deque(maxlen=256)  # recent TTFT (seconds)
         self.start = time.perf_counter()
 
 
 class _Stream:
     """A live SSE connection's buffer: bounded token queue + a done signal."""
+
     __slots__ = ("q", "done", "status", "ids", "sent")
 
     def __init__(self, maxbuf: int):
@@ -60,13 +62,22 @@ class _Stream:
 
 
 class InferenceService:
-    def __init__(self, model, engine="continuous", max_batch=16, max_queue=48,
-                 num_blocks=8192, block_size=16, request_timeout=None,
-                 stream_buffer=1024, log=False):
+    def __init__(
+        self,
+        model,
+        engine="continuous",
+        max_batch=16,
+        max_queue=48,
+        num_blocks=8192,
+        block_size=16,
+        request_timeout=None,
+        stream_buffer=1024,
+        log=False,
+    ):
         self.m = model
         self.engine_name = engine
         self.max_queue = max_queue
-        self.request_timeout = request_timeout   # seconds, or None
+        self.request_timeout = request_timeout  # seconds, or None
         self.stream_buffer = stream_buffer
         self.metrics = _Metrics()
         self._events: dict[int, threading.Event] = {}
@@ -80,8 +91,12 @@ class InferenceService:
         if engine in ("paged", "spec_cont"):
             cfg["num_blocks"] = num_blocks
         self.engine = ENGINES[engine](
-            model, on_finish=self._on_finish, on_token=self._on_token,
-            on_event=self._on_event if log else None, **cfg)
+            model,
+            on_finish=self._on_finish,
+            on_token=self._on_token,
+            on_event=self._on_event if log else None,
+            **cfg,
+        )
         self.engine.start()
 
     # --- capacity ------------------------------------------------------
@@ -103,9 +118,13 @@ class InferenceService:
                 self.metrics.shed += 1
             return None
         rid = self._next_id()
-        req = Request(rid, str(prompt),
-                      SamplingParams(max_tokens=int(max_tokens), temperature=0.0,
-                                     ignore_eos=False))
+        req = Request(
+            rid,
+            str(prompt),
+            SamplingParams(
+                max_tokens=int(max_tokens), temperature=0.0, ignore_eos=False
+            ),
+        )
         if self.request_timeout is not None:
             req.deadline = time.perf_counter() + self.request_timeout
         with self.metrics.lock:
@@ -119,7 +138,7 @@ class InferenceService:
             return
         st.ids.append(tok)
         full = self.m.decode_text(st.ids)
-        delta, st.sent = full[len(st.sent):], full
+        delta, st.sent = full[len(st.sent) :], full
         if not delta:
             return
         try:
@@ -222,9 +241,20 @@ class InferenceService:
             elapsed = time.perf_counter() - self.metrics.start
             tput = self.metrics.out_tokens / elapsed if elapsed > 0 else 0.0
             ttfts = sorted(self.metrics.ttft)
-            p99 = ttfts[min(len(ttfts) - 1, int(len(ttfts) * 0.99))] * 1e3 if ttfts else 0.0
+            p99 = (
+                ttfts[min(len(ttfts) - 1, int(len(ttfts) * 0.99))] * 1e3
+                if ttfts
+                else 0.0
+            )
             m = self.metrics
-            snap = (m.accepted, m.completed, m.shed, m.cancelled, m.timed_out, m.out_tokens)
+            snap = (
+                m.accepted,
+                m.completed,
+                m.shed,
+                m.cancelled,
+                m.timed_out,
+                m.out_tokens,
+            )
         acc, comp, shed, canc, tmo, out = snap
         rows = [
             ("nanoserve_requests_accepted_total", acc),
@@ -300,9 +330,13 @@ def make_handler(service: InferenceService):
             self.end_headers()
             try:
                 for piece in service.stream_tokens(rid, st):
-                    self.wfile.write(f"data: {json.dumps({'token': piece})}\n\n".encode())
+                    self.wfile.write(
+                        f"data: {json.dumps({'token': piece})}\n\n".encode()
+                    )
                     self.wfile.flush()
-                self.wfile.write(f"data: {json.dumps({'done': True, 'status': st.status})}\n\n".encode())
+                self.wfile.write(
+                    f"data: {json.dumps({'done': True, 'status': st.status})}\n\n".encode()
+                )
                 self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 # client hung up -> cancel; the engine reclaims its KV blocks

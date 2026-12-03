@@ -10,6 +10,7 @@ SDPA (CPU fallback, used by the token-exactness tests). Deleting the per-step
 gather is the point: the old path materialized a contiguous copy of every
 sequence's whole KV every decode step.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,12 +24,13 @@ class PagedKV:
     """Duck-typed stand-in for the K/V tensors transformers hands to the
     attention fn. Carries everything the paged kernel needs; proxies the few
     tensor attributes generic code might poke."""
-    k_flat: torch.Tensor        # [n_slots, H_kv, D]
+
+    k_flat: torch.Tensor  # [n_slots, H_kv, D]
     v_flat: torch.Tensor
-    tables: torch.Tensor        # [B, max_blocks] int
-    lens: torch.Tensor          # [B] int, INCLUDING the token written this step
+    tables: torch.Tensor  # [B, max_blocks] int
+    lens: torch.Tensor  # [B] int, INCLUDING the token written this step
     block_size: int
-    max_len: int                # int(lens.max()), precomputed to avoid syncs
+    max_len: int  # int(lens.max()), precomputed to avoid syncs
 
     @property
     def shape(self):
@@ -74,7 +76,8 @@ def gather_sdpa_fallback(query, handle: PagedKV, scale=None):
     v = v.repeat_interleave(group, dim=1)
     am = mask[:, None, None, :].to(query.dtype)
     out = torch.nn.functional.scaled_dot_product_attention(
-        query, k, v, attn_mask=am, scale=scale)
+        query, k, v, attn_mask=am, scale=scale
+    )
     return out  # [B, H, 1, D]
 
 
@@ -84,26 +87,37 @@ class NanoPagedCache(DynamicCache):
     slots; update() scatters the new token's K/V into the pool and hands the
     attention fn a PagedKV handle."""
 
-    def __init__(self, store, tables: torch.Tensor, lens: torch.Tensor,
-                 slots: torch.Tensor, block_size: int, max_len: int | None = None):
+    def __init__(
+        self,
+        store,
+        tables: torch.Tensor,
+        lens: torch.Tensor,
+        slots: torch.Tensor,
+        block_size: int,
+        max_len: int | None = None,
+    ):
         super().__init__()
         self._store = store
         self._tables = tables
-        self._lens = lens              # true lengths BEFORE this step's token
-        self._slots = slots            # where each row's new token lands
+        self._lens = lens  # true lengths BEFORE this step's token
+        self._slots = slots  # where each row's new token lands
         self._bs = block_size
         # pipeline sharding: index tensors mirrored onto each pool device on
         # first touch (no-op copies when everything is one GPU)
         self._mirrors: dict = {}
         # caller usually knows max(lens) already; computing it here would sync
-        self._max_len = max_len if max_len is not None else (
-            int(lens.max()) if lens.numel() else 0)
+        self._max_len = (
+            max_len if max_len is not None else (int(lens.max()) if lens.numel() else 0)
+        )
 
     def _on(self, dev):
         k = str(dev)
         if k not in self._mirrors:
-            self._mirrors[k] = (self._tables.to(dev), self._lens.to(dev),
-                                self._slots.to(dev))
+            self._mirrors[k] = (
+                self._tables.to(dev),
+                self._lens.to(dev),
+                self._slots.to(dev),
+            )
         return self._mirrors[k]
 
     def update(self, key_states, value_states, layer_idx, cache_kwargs=None):
@@ -113,8 +127,7 @@ class NanoPagedCache(DynamicCache):
         tables, lens, slots = self._on(kf.device)
         kf.index_copy_(0, slots, key_states[:, :, 0, :])
         vf.index_copy_(0, slots, value_states[:, :, 0, :])
-        handle = PagedKV(kf, vf, tables, lens + 1, self._bs,
-                         self._max_len + 1)
+        handle = PagedKV(kf, vf, tables, lens + 1, self._bs, self._max_len + 1)
         return handle, handle
 
     # transformers queries these while building masks / positions; keep them
@@ -125,5 +138,9 @@ class NanoPagedCache(DynamicCache):
     def get_mask_sizes(self, cache_position, layer_idx: int = 0):
         # transformers passes a cache_position tensor in some versions and a
         # plain int (query length) in others
-        q_len = cache_position.shape[0] if hasattr(cache_position, "shape") else int(cache_position)
+        q_len = (
+            cache_position.shape[0]
+            if hasattr(cache_position, "shape")
+            else int(cache_position)
+        )
         return self._max_len + q_len, 0

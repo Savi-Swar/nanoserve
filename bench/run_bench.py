@@ -5,6 +5,7 @@
 Every optimization in later weeks is validated by re-running this exact command
 with a different --engine and comparing reports on identical workloads.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,14 +33,19 @@ def run(args, model: ModelRunner | None = None):
 
     if getattr(args, "trace", None):
         from .trace import build_trace_requests, effective_rate
+
         reqs, offsets = build_trace_requests(
-            args.trace, n=args.n, start=getattr(args, "trace_start", 0),
+            args.trace,
+            n=args.n,
+            start=getattr(args, "trace_start", 0),
             len_scale=getattr(args, "len_scale", 1.0),
             time_scale=getattr(args, "trace_scale", 1.0),
         )
         args.rate = effective_rate(offsets)
-        print(f"replaying {args.n} real requests from {args.trace} "
-              f"(~{args.rate:.1f} req/s effective, len/{getattr(args,'len_scale',1.0)})")
+        print(
+            f"replaying {args.n} real requests from {args.trace} "
+            f"(~{args.rate:.1f} req/s effective, len/{getattr(args, 'len_scale', 1.0)})"
+        )
     else:
         reqs, offsets = build_requests(
             n=args.n,
@@ -62,8 +68,18 @@ def run(args, model: ModelRunner | None = None):
         cfg = dict(batch_size=args.batch_size, max_wait=args.max_wait)
     elif args.engine in ("continuous", "continuous_fused"):
         cfg = dict(max_batch=args.max_batch)
-    elif args.engine in ("paged", "paged_fused", "paged_fused_cpp", "paged_fused_graph", "paged_fused_pp2", "paged_fused_pp2t", "paged_fused_pp2g"):
-        cfg = dict(max_batch=args.max_batch, num_blocks=getattr(args, "num_blocks", 4096))
+    elif args.engine in (
+        "paged",
+        "paged_fused",
+        "paged_fused_cpp",
+        "paged_fused_graph",
+        "paged_fused_pp2",
+        "paged_fused_pp2t",
+        "paged_fused_pp2g",
+    ):
+        cfg = dict(
+            max_batch=args.max_batch, num_blocks=getattr(args, "num_blocks", 4096)
+        )
     engine = ENGINES[args.engine](model, on_finish=on_finish, **cfg)
     engine.start()
 
@@ -83,7 +99,9 @@ def run(args, model: ModelRunner | None = None):
     if getattr(args, "out", None):
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
         with open(args.out, "w") as f:
-            json.dump(report.to_dict(args.model, args.rate, args.max_tokens), f, indent=2)
+            json.dump(
+                report.to_dict(args.model, args.rate, args.max_tokens), f, indent=2
+            )
         print(f"wrote {args.out}")
     return report
 
@@ -99,14 +117,29 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--device", default=None, help="cuda|mps|cpu (auto if unset)")
     p.add_argument("--batch-size", type=int, default=8, help="static: max batch")
-    p.add_argument("--max-wait", type=float, default=0.05, help="static: batch fill wait (s)")
-    p.add_argument("--max-batch", type=int, default=16, help="continuous/paged: max concurrent seqs")
-    p.add_argument("--num-blocks", type=int, default=4096, help="paged: KV block pool size")
+    p.add_argument(
+        "--max-wait", type=float, default=0.05, help="static: batch fill wait (s)"
+    )
+    p.add_argument(
+        "--max-batch",
+        type=int,
+        default=16,
+        help="continuous/paged: max concurrent seqs",
+    )
+    p.add_argument(
+        "--num-blocks", type=int, default=4096, help="paged: KV block pool size"
+    )
     p.add_argument("--out", default=None, help="write results JSON to this path")
-    p.add_argument("--trace", default=None, help="replay a real trace CSV instead of synthetic")
+    p.add_argument(
+        "--trace", default=None, help="replay a real trace CSV instead of synthetic"
+    )
     p.add_argument("--trace-start", type=int, default=0, help="trace: first row")
-    p.add_argument("--len-scale", type=float, default=1.0, help="trace: divide token lengths (CPU)")
-    p.add_argument("--trace-scale", type=float, default=1.0, help="trace: scale inter-arrival gaps")
+    p.add_argument(
+        "--len-scale", type=float, default=1.0, help="trace: divide token lengths (CPU)"
+    )
+    p.add_argument(
+        "--trace-scale", type=float, default=1.0, help="trace: scale inter-arrival gaps"
+    )
     run(p.parse_args())
 
 

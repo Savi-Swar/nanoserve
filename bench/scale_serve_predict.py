@@ -28,6 +28,7 @@ the 1.5B measurement pins the pair.
 
     python -m bench.scale_serve_predict
 """
+
 from __future__ import annotations
 
 import json
@@ -43,7 +44,7 @@ T_B1_C128 = 9.39e-3
 T_B16_C128 = 9.35e-3
 T_B16_C1024 = 12.65e-3
 PEAK_05 = 578.3
-T_O_LO, T_O_HI = 0.0, 4.0e-3   # the bracket P1 lives with until 1.5B lands
+T_O_LO, T_O_HI = 0.0, 4.0e-3  # the bracket P1 lives with until 1.5B lands
 
 
 def weight_bytes(tag):
@@ -66,28 +67,34 @@ def main():
         return w05 / (T_B1_C128 - t_o - kv_term)
 
     def t_step(tag, B, ctx, t_o):
-        return (weight_bytes(tag) / bw_w(t_o) + t_o
-                + B * ctx * kv_tok(tag) / bw_kv)
+        return weight_bytes(tag) / bw_w(t_o) + t_o + B * ctx * kv_tok(tag) / bw_kv
 
     # ladder-utilization factor from the 0.5B peak (arrivals, prefills, and
     # partial batches keep peak below B_max / t_step)
     u = PEAK_05 * T_B16_C128 / 16
 
-    preds = {"calibration": {
-        "bw_kv_gbs": bw_kv / 1e9, "bw_w_gbs_range":
-        sorted([bw_w(T_O_HI) / 1e9, bw_w(T_O_LO) / 1e9]),
-        "t_o_bracket_ms": [T_O_LO * 1e3, T_O_HI * 1e3],
-        "ladder_utilization": u},
-        "models": {}}
+    preds = {
+        "calibration": {
+            "bw_kv_gbs": bw_kv / 1e9,
+            "bw_w_gbs_range": sorted([bw_w(T_O_HI) / 1e9, bw_w(T_O_LO) / 1e9]),
+            "t_o_bracket_ms": [T_O_LO * 1e3, T_O_HI * 1e3],
+            "ladder_utilization": u,
+        },
+        "models": {},
+    }
 
-    print(f"calibration: BW_kv {bw_kv/1e9:.1f} GB/s; "
-          f"BW_w in [{min(bw_w(T_O_LO), bw_w(T_O_HI))/1e9:.0f}, "
-          f"{max(bw_w(T_O_LO), bw_w(T_O_HI))/1e9:.0f}] GB/s "
-          f"for t_o in [{T_O_LO*1e3:.0f}, {T_O_HI*1e3:.0f}] ms; "
-          f"ladder utilization {u:.2f}")
-    print(f"\n{'model':>6} {'W GB':>6} {'kv B/tok':>9} "
-          f"{'P1 t(B1,c128) ms':>17} {'t(B16,c1024) ms':>16} "
-          f"{'P3 peak tok/s':>15}")
+    print(
+        f"calibration: BW_kv {bw_kv / 1e9:.1f} GB/s; "
+        f"BW_w in [{min(bw_w(T_O_LO), bw_w(T_O_HI)) / 1e9:.0f}, "
+        f"{max(bw_w(T_O_LO), bw_w(T_O_HI)) / 1e9:.0f}] GB/s "
+        f"for t_o in [{T_O_LO * 1e3:.0f}, {T_O_HI * 1e3:.0f}] ms; "
+        f"ladder utilization {u:.2f}"
+    )
+    print(
+        f"\n{'model':>6} {'W GB':>6} {'kv B/tok':>9} "
+        f"{'P1 t(B1,c128) ms':>17} {'t(B16,c1024) ms':>16} "
+        f"{'P3 peak tok/s':>15}"
+    )
     for tag in ("1.5B", "3B"):
         # each t_o hypothesis is a coupled (t_o, BW_w) pair; the interval is
         # the envelope over the bracket
@@ -105,18 +112,24 @@ def main():
             "t_b16_c1024_ms": [lo2 * 1e3, hi2 * 1e3],
             "P3_ladder_peak_toks": [plo, phi],
         }
-        print(f"{tag:>6} {weight_bytes(tag)/1e9:>6.2f} {kv_tok(tag):>9} "
-              f"{f'[{lo1*1e3:.1f}, {hi1*1e3:.1f}]':>17} "
-              f"{f'[{lo2*1e3:.1f}, {hi2*1e3:.1f}]':>16} "
-              f"{f'[{plo:.0f}, {phi:.0f}]':>15}")
+        print(
+            f"{tag:>6} {weight_bytes(tag) / 1e9:>6.2f} {kv_tok(tag):>9} "
+            f"{f'[{lo1 * 1e3:.1f}, {hi1 * 1e3:.1f}]':>17} "
+            f"{f'[{lo2 * 1e3:.1f}, {hi2 * 1e3:.1f}]':>16} "
+            f"{f'[{plo:.0f}, {phi:.0f}]':>15}"
+        )
 
-    preds["P2"] = ("after 1.5B lands, solve (BW_w, t_o) exactly from the two "
-                   "B=1 ctx=128 points (0.5B, 1.5B); the 3B B=1 ctx=128 "
-                   "prediction from that pair must land within 15%")
+    preds["P2"] = (
+        "after 1.5B lands, solve (BW_w, t_o) exactly from the two "
+        "B=1 ctx=128 points (0.5B, 1.5B); the 3B B=1 ctx=128 "
+        "prediction from that pair must land within 15%"
+    )
     preds["P4"] = "graph peak >= 1.5x eager fused peak at every model size"
-    preds["P5"] = ("direction only: nanoserve's percent of vLLM at 3B exceeds "
-                   "the 34 percent measured at 0.5B (the remaining gap is "
-                   "per-step overhead, which amortizes as the GEMMs grow)")
+    preds["P5"] = (
+        "direction only: nanoserve's percent of vLLM at 3B exceeds "
+        "the 34 percent measured at 0.5B (the remaining gap is "
+        "per-step overhead, which amortizes as the GEMMs grow)"
+    )
     print(f"\nP2: {preds['P2']}\nP4: {preds['P4']}\nP5: {preds['P5']}")
 
     os.makedirs("results", exist_ok=True)
