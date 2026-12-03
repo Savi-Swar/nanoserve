@@ -33,3 +33,4 @@ nanoserve_core*.so
 .venv/
 models/
 results/compare_logs/
+.megapowers/

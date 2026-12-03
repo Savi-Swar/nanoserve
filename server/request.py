@@ -51,6 +51,9 @@ class Request:
     status: str = "new"
     deadline: float | None = None  # perf_counter time to evict by (timeout)
     stop_hit: bool = False  # ended on a stop string / stop token (finish_reason "stop")
+    constraint: object | None = field(
+        default=None, repr=False
+    )  # constrained decoding state
     text: str | None = None  # final text when a stop cut it (else decode output_tokens)
 
     @property

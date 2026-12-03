@@ -103,6 +103,12 @@ class _StubService:
     def cancel(self, rid):
         pass
 
+    def masker_for(self, schema):
+        from server.constrained import JsonAutomaton
+
+        JsonAutomaton(schema)  # raises SchemaError like the real one
+        return "masker"
+
 
 @pytest.fixture
 def server():
@@ -282,7 +288,12 @@ def test_sampling_and_stop_parameters_are_passed_through(server):
         {"prompt": "p", "max_tokens": 2, "top_p": 0.9, "stop": "\n"},
     )
     assert status == 200
-    assert svc.last_kw == {"top_p": 0.9, "stop": ["\n"], "stop_token_ids": []}
+    assert svc.last_kw == {
+        "top_p": 0.9,
+        "stop": ["\n"],
+        "stop_token_ids": [],
+        "schema": None,
+    }
     status, _ = _post(
         port,
         "/v1/chat/completions",
@@ -298,6 +309,7 @@ def test_sampling_and_stop_parameters_are_passed_through(server):
         "top_p": 1.0,
         "stop": ["###", "END"],
         "stop_token_ids": [151645],
+        "schema": None,
     }
 
 
@@ -347,3 +359,36 @@ def test_finish_reason_is_stop_when_a_stop_sequence_cut_the_output():
     assert finish_reason(r) == "length"
     r.stop_hit = True
     assert finish_reason(r) == "stop"
+
+
+def test_response_format_json_schema_is_compiled_and_passed(server):
+    svc, port = server
+    schema = {"type": "object", "properties": {"a": {"type": "integer"}}}
+    status, _ = _post(
+        port,
+        "/v1/chat/completions",
+        {
+            "messages": [{"role": "user", "content": "hi"}],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "x", "schema": schema},
+            },
+        },
+    )
+    assert status == 200
+    assert svc.last_kw["schema"] == schema
+    for rf in (
+        {"type": "json_object"},
+        {"type": "json_schema"},
+        {"type": "json_schema", "json_schema": {"schema": {"type": "object"}}},
+        {"type": "json_schema", "json_schema": {"schema": {"type": "weird"}}},
+        "json",
+    ):
+        status, data = _post(
+            port, "/v1/completions", {"prompt": "p", "response_format": rf}
+        )
+        assert status == 400, (rf, data)
+    status, _ = _post(
+        port, "/v1/completions", {"prompt": "p", "response_format": {"type": "text"}}
+    )
+    assert status == 200

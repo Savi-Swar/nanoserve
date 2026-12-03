@@ -200,6 +200,54 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    chunks interleaved with decode steps, so running sequences do not stall
    while a burst is admitted) stays on the list if the TPOT tail at
    concurrency 32 shows the stall past the noise floor.
+6. **Structured output: JSON-schema constrained decoding** (built
+   2026-12-03, `server/constrained.py`; roadmap row "0 schema violations on
+   a 1,000-case suite"). The schema compiles to a character-level pushdown
+   automaton: object keys, separators and canonical whitespace (`, ` and
+   `: `) are literals, values are their type's grammar (JSON strings with
+   escapes and `maxLength`, the JSON number DFA with `integer` disallowing
+   fraction and exponent, `enum`/`const` as alternatives, `true`/`false`/
+   `null`, arrays with `minItems`/`maxItems`, nested objects). A token is
+   allowed when every one of its characters is a valid transition from the
+   state the previous one led to, so one token may close a string and start
+   the next key; tokens that decode to a partial UTF-8 sequence are never
+   allowed, nor are special tokens; EOS is allowed exactly when the document
+   is complete (a trailing top-level number may also be extended). Masks
+   are computed per automaton state by running the vocabulary through the
+   automaton, bucketed by first character so a structural state touches a
+   few hundred tokens rather than 151k, cached per schema (string positions
+   with more room left than the longest token share one mask), and the
+   device-side boolean mask is cached too. The constraint is applied per
+   row before sampling in `_sample_batch` and in the naive engine, so it
+   composes with batching, paging and prefix caching. API:
+   `response_format: {"type": "json_schema", "json_schema": {"schema":
+   ...}}`; `json_object` and schema features outside the subset (type
+   unions, `anyOf`, `additionalProperties`, enums whose JSON encodings are
+   prefixes of one another) return 400 rather than being partially
+   honoured. Verified: `tests/test_constrained.py` (random valid instances
+   of several schemas accepted, mutations rejected, masks equal brute
+   force over a toy vocabulary); `tests/test_constrained_decoding.py`
+   (0.5B, every output validates with jsonschema, streaming too). The
+   1,000-case suite is `bench/constrained_suite.py` (random nested
+   schemas, prose prompts, jsonschema validation of every output,
+   constrained vs unconstrained decode rate); the 12-case daytime smoke on
+   the 0.5B (CPU, `results/constrained_suite_smoke.json`) gave 0
+   violations at 26.0 tok/s constrained vs 29.5 unconstrained, within the
+   load-2 noise of a single run; the full suite and the cost on MPS run in
+   the next quiet window. Cost model: the first visit to an automaton
+   state narrows the sorted vocabulary by the characters the automaton
+   forces next (so the 53k space-initial tokens cost one bisect) and
+   string bodies come from one vectorised per-context cost vector; later
+   visits are a cached boolean `masked_fill`. Profiled on the 0.5B: about
+   0.5 ms per step for the mask against a 33 ms step, plus 0.6 s once per
+   service to index the vocabulary. The first version charged an
+   in-progress `\u` escape zero characters of string room, which let the
+   model open an escape at `maxLength` and then, the mask and the
+   automaton disagreeing, run unconstrained; the 0.5B oracle caught it
+   and the constraint now flags any such disagreement (`broken`) instead
+   of going quiet. The remaining work is a
+   per-token mask for `additionalProperties`/free-form objects, and
+   `minLength`/`pattern`, none of which the roadmap row needs.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

@@ -31,6 +31,13 @@ import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler
 
+from .constrained import (
+    SchemaError,
+    TokenConstraint,
+    TokenMasker,
+    VocabIndex,
+    schema_key,
+)
 from .engine import ENGINES
 from .request import Request, SamplingParams
 from .stops import StopWatch
@@ -127,6 +134,8 @@ class InferenceService:
         self._events: dict[int, threading.Event] = {}
         self._streams: dict[int, _Stream] = {}
         self._tracks: dict[int, _Track] = {}
+        self._maskers: dict[str, TokenMasker] = {}  # schema -> token masks
+        self._vocab: VocabIndex | None = None
         self._lock = threading.Lock()
         self._ctr = 0
         self.draining = False
@@ -167,6 +176,7 @@ class InferenceService:
         stop=(),
         stop_token_ids=(),
         stream: _Stream | None = None,
+        schema=None,
     ):
         """Shared admission: shed if draining or overloaded, else build+submit a
         request. Returns the Request or None (shed)."""
@@ -189,6 +199,8 @@ class InferenceService:
         )
         if self.request_timeout is not None:
             req.deadline = time.perf_counter() + self.request_timeout
+        if schema is not None:
+            req.constraint = TokenConstraint(self.masker_for(schema))
         if stop or stop_token_ids or stream is not None:
             with self._lock:
                 self._tracks[rid] = _Track(stop, stop_token_ids, stream)
@@ -276,6 +288,24 @@ class InferenceService:
             extra = f" qdepth={self.queue_depth()}"
         print(f"[t=+{t:7.3f}s] rid={req.id} {name}{extra}", flush=True)
 
+    def masker_for(self, schema: dict) -> TokenMasker:
+        """Token masks for a JSON schema, compiled once per distinct schema and
+        shared across requests (the vocabulary text is decoded once per
+        service). Raises SchemaError for schemas outside the supported subset."""
+        key = schema_key(schema)
+        with self._lock:
+            m = self._maskers.get(key)
+        if m is not None:
+            return m
+        if self._vocab is None:
+            self._vocab = VocabIndex(self.m.tokenizer)
+        m = TokenMasker(None, schema, self.m.eos_id, vocab=self._vocab)
+        with self._lock:
+            if len(self._maskers) >= 64:
+                self._maskers.pop(next(iter(self._maskers)))
+            self._maskers[key] = m
+        return m
+
     # --- non-streaming -------------------------------------------------
     def generate(
         self,
@@ -286,9 +316,17 @@ class InferenceService:
         top_p: float = 1.0,
         stop=(),
         stop_token_ids=(),
+        schema=None,
     ):
         req = self._admit(
-            prompt, max_tokens, temperature, ignore_eos, top_p, stop, stop_token_ids
+            prompt,
+            max_tokens,
+            temperature,
+            ignore_eos,
+            top_p,
+            stop,
+            stop_token_ids,
+            schema=schema,
         )
         if req is None:
             return None
@@ -323,10 +361,19 @@ class InferenceService:
         top_p: float = 1.0,
         stop=(),
         stop_token_ids=(),
+        schema=None,
     ):
         st = _Stream(self.stream_buffer)
         req = self._admit(
-            prompt, max_tokens, temperature, ignore_eos, top_p, stop, stop_token_ids, st
+            prompt,
+            max_tokens,
+            temperature,
+            ignore_eos,
+            top_p,
+            stop,
+            stop_token_ids,
+            st,
+            schema=schema,
         )
         if req is None:
             return None, None
@@ -579,7 +626,34 @@ def make_handler(service: InferenceService):
                         return self._error(400, f"{k} is not supported")
             except (TypeError, ValueError) as e:
                 return self._error(400, f"bad parameter: {e}")
-            sampling = {"top_p": top_p, "stop": stop, "stop_token_ids": stop_ids}
+            rf = body.get("response_format") or None
+            schema = None
+            if rf is not None:
+                if not isinstance(rf, dict):
+                    return self._error(400, "response_format must be an object")
+                kind = rf.get("type", "text")
+                if kind == "json_schema":
+                    js = rf.get("json_schema")
+                    schema = js.get("schema") if isinstance(js, dict) else None
+                    if not isinstance(schema, dict):
+                        return self._error(
+                            400, "response_format.json_schema.schema must be an object"
+                        )
+                    try:
+                        service.masker_for(schema)
+                    except SchemaError as e:
+                        return self._error(400, f"unsupported json_schema: {e}")
+                elif kind != "text":
+                    return self._error(
+                        400,
+                        f"response_format type {kind!r} is not supported; use json_schema",
+                    )
+            sampling = {
+                "top_p": top_p,
+                "stop": stop,
+                "stop_token_ids": stop_ids,
+                "schema": schema,
+            }
 
             model = body.get("model") or service.m.model_name
             rid_str = f"{'chatcmpl' if chat else 'cmpl'}-{service._ctr}"

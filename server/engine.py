@@ -132,6 +132,17 @@ class Engine:
         return dead
 
 
+def _sample_one(logits, req: Request) -> int:
+    """sample() for one request, through its decoding constraint if any."""
+    c = req.constraint
+    if c is not None:
+        c.apply(logits[0])
+    tok = sample(logits, req.sampling)
+    if c is not None:
+        c.advance(tok)
+    return tok
+
+
 class NaiveEngine(Engine):
     """One request start-to-finish, then the next. No overlap. The baseline
     every later number is measured against."""
@@ -151,7 +162,7 @@ class NaiveEngine(Engine):
         req.prompt_len = len(ids)
 
         logits, kv, cur = self.model.prefill(ids)
-        tok = sample(logits, req.sampling)
+        tok = _sample_one(logits, req)
         self.model.sync()
         req.first_token_time = time.perf_counter()
         req.output_tokens.append(tok)
@@ -160,7 +171,7 @@ class NaiveEngine(Engine):
             if not req.sampling.ignore_eos and tok == self.model.eos_id:
                 break
             logits, kv, cur = self.model.decode(tok, kv, cur)
-            tok = sample(logits, req.sampling)
+            tok = _sample_one(logits, req)
             req.output_tokens.append(tok)
 
         self.model.sync()

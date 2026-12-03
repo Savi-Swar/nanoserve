@@ -184,12 +184,12 @@ class BatchState:
             self.mask = self.true_len = self.last_tok = None
             return
         idx = torch.tensor(keep, device=self.m.device)
-        for l in self.cache.layers:
+        for layer in self.cache.layers:
             # a pipeline-sharded model keeps each layer's cache on that
             # layer's GPU; index on the tensor's own device
-            li = idx.to(l.keys.device)
-            l.keys = l.keys.index_select(0, li)
-            l.values = l.values.index_select(0, li)
+            li = idx.to(layer.keys.device)
+            layer.keys = layer.keys.index_select(0, li)
+            layer.values = layer.values.index_select(0, li)
         self.mask = self.mask.index_select(0, idx)
         self.true_len = self.true_len.index_select(0, idx)
         self.last_tok = self.last_tok.index_select(0, idx)
@@ -207,9 +207,9 @@ class BatchState:
         if lead == 0:
             return
         self.mask = self.mask[:, lead:]
-        for l in self.cache.layers:
-            l.keys = l.keys[:, :, lead:, :]
-            l.values = l.values[:, :, lead:, :]
+        for layer in self.cache.layers:
+            layer.keys = layer.keys[:, :, lead:, :]
+            layer.values = layer.values[:, :, lead:, :]
 
 
 def _lpad_T(t: torch.Tensor, n: int) -> torch.Tensor:
@@ -222,12 +222,26 @@ def _lpad_1(t: torch.Tensor, n: int) -> torch.Tensor:
 
 def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
     """Vectorized greedy; per-row temperature falls back to a small loop only
-    when a request actually samples (benchmarks default to greedy)."""
+    when a request actually samples (benchmarks default to greedy). Rows with
+    a decoding constraint (JSON schema) get their logits masked first and the
+    constraint advanced with the chosen token."""
+    cons = [getattr(r, "constraint", None) for r in reqs]
+    constrained = any(c is not None for c in cons)
+    if constrained:
+        for i, c in enumerate(cons):
+            if c is not None:
+                c.apply(logits[i])
     if all(r.sampling.greedy for r in reqs):
-        return logits.argmax(dim=-1)
-    from .model import sample as _s
+        toks = logits.argmax(dim=-1)
+    else:
+        from .model import sample as _s
 
-    return torch.tensor(
-        [_s(logits[i : i + 1], r.sampling) for i, r in enumerate(reqs)],
-        device=logits.device,
-    )
+        toks = torch.tensor(
+            [_s(logits[i : i + 1], r.sampling) for i, r in enumerate(reqs)],
+            device=logits.device,
+        )
+    if constrained:
+        for i, c in enumerate(cons):
+            if c is not None:
+                c.advance(int(toks[i]))
+    return toks

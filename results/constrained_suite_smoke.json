@@ -1,0 +1,105 @@
+{
+  "environment": {
+    "date": "2026-12-03T16:08-05:00",
+    "load_avg": [
+      2.21240234375,
+      2.306640625,
+      2.03759765625
+    ],
+    "git": "2d6f877",
+    "foreign_cpu": [],
+    "foreign_mem": [],
+    "swap_used_mb": 0.0,
+    "mem_available_mb": 6271.46875,
+    "load_avg_end": [
+      2.30615234375,
+      2.3232421875,
+      2.0478515625
+    ],
+    "torch": "2.15.0"
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-0.5B",
+    "device": "cpu",
+    "engine": "paged",
+    "cases": 12,
+    "seed": 0,
+    "max_tokens": 96,
+    "baseline": 3,
+    "label": "smoke",
+    "out": null
+  },
+  "summary": {
+    "cases": 12,
+    "violations": 0,
+    "length_stops": 0,
+    "errors": 0,
+    "constrained_tok_s": 25.993744722553917,
+    "unconstrained_tok_s": 29.514926411820323,
+    "mean_schema_chars": 71.16666666666667
+  },
+  "violations": [],
+  "errors": [],
+  "per_case": [
+    {
+      "id": 0,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 1,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 2,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 3,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 4,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 5,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 6,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 7,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 8,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 9,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 10,
+      "finish": "stop",
+      "status": "done"
+    },
+    {
+      "id": 11,
+      "finish": "stop",
+      "status": "done"
+    }
+  ]
+}
