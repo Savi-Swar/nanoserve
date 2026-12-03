@@ -116,9 +116,9 @@ class ModelRunner:
 
     def crop_cache(self, cache, length: int):
         """Truncate the KV cache to `length` tokens (drop rejected speculation)."""
-        for l in cache.layers:
-            l.keys = l.keys[:, :, :length, :]
-            l.values = l.values[:, :, :length, :]
+        for layer in cache.layers:
+            layer.keys = layer.keys[:, :, :length, :]
+            layer.values = layer.values[:, :, :length, :]
         return cache
 
     def sync(self):

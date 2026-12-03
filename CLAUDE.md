@@ -1,0 +1,25 @@
+# nanoserve
+
+From-scratch LLM inference server (Python + PyTorch). Read `DESIGN.md` first:
+architecture as it is, the quarter plan, and the benchmark methodology.
+
+## Commands
+
+- `make install` or `uv sync`: create `.venv` with torch, transformers, pytest, ruff.
+- `uv run python -m pytest -q`: fast tests (no model). `RUN_SLOW=1` adds the token-exactness oracle (loads the model).
+- `ruff check . && ruff format --check .`: lint and format (new/touched files must pass).
+- `make serve`: OpenAI-compatible server on :8000 (`/v1/completions`, `/v1/chat/completions`, `/v1/models`, plus native `/generate`, `/metrics`, `/healthz`).
+- `make compare` (`R=5` default): the README benchmark table, nanoserve vs llama.cpp on this Mac. Needs `brew install llama.cpp` and `make gguf` (3.6 GB download). Writes `results/compare.json` and `results/compare.md`; the README table is pasted from the latter and nowhere else.
+- `python -m bench.compare --servers nanoserve --concurrency 8 --runs 3 --label <name>`: one cell while iterating on the engine.
+
+## Rules that matter here
+
+- Every README number comes from a script and carries its spread. Do not hand-edit a number.
+- A change is a speedup only when its min-max range does not overlap the baseline's. Otherwise write "within noise".
+- Equivalence first: any engine change must keep the greedy output token-exact against naive (`tests/test_equivalence.py`).
+- Apple Silicon runs MPS fp16 (token-exact vs CPU fp32 greedy on torch 2.15); bf16 is not exact and stays off. CUDA runs fp16. CPU fp32.
+- T4 and vLLM numbers in the README are prior measurements on other hardware; label them so.
+
+## Layout
+
+`server/` engines, KV substrates, HTTP service. `bench/` load generators, metrics, studies, `compare.py`. `tests/` fast tests and the guarded oracle. `docs/` writeups. `results/` committed JSON and the benchmark table. `models/` (gitignored) GGUF weights for the reference server.

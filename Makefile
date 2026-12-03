@@ -7,11 +7,14 @@
 
 DEVICE ?= cpu
 
-.PHONY: help install test test-all bench plot memory trace roofline crossover scale scale-predict spec spec-batched prefix kvquant goodput noise cancel-chaos kernel-test kernel-bench cpp sched-replay latency storm graph-bench audit all clean
+.PHONY: help install compare gguf serve test test-all bench plot memory trace roofline crossover scale scale-predict spec spec-batched prefix kvquant goodput noise cancel-chaos kernel-test kernel-bench cpp sched-replay latency storm graph-bench audit all clean
 
 help:
 	@echo "nanoserve targets:"
-	@echo "  install    pip install -r requirements.txt"
+	@echo "  install    uv sync (creates .venv with torch, transformers, pytest, ruff)"
+	@echo "  compare    nanoserve vs llama.cpp on this Mac, C in {1,8,32}, R runs -> results/compare.{json,md}"
+	@echo "  gguf       fetch the fp16 GGUF the reference server loads (3.6 GB) -> models/"
+	@echo "  serve      run the OpenAI-compatible server on :8000 (paged engine, auto device)"
 	@echo "  test       fast test suite (python -m pytest -q)"
 	@echo "  test-all   full suite incl. slow equivalence oracle (RUN_SLOW=1)"
 	@echo "  bench      engine x rate sweep -> results/sweep.json  (DEVICE=$(DEVICE))"
@@ -34,7 +37,19 @@ help:
 	@echo "Override the bench device with:  make bench DEVICE=cuda"
 
 install:
-	pip install -r requirements.txt
+	uv sync
+
+R ?= 5
+compare: gguf
+	uv run python -m bench.compare --runs $(R)
+
+gguf:
+	@test -f models/qwen2.5-1.5b-instruct-fp16.gguf || { mkdir -p models && \
+	  curl -L -o models/qwen2.5-1.5b-instruct-fp16.gguf \
+	  https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-fp16.gguf; }
+
+serve:
+	uv run python serve.py --engine paged --model Qwen/Qwen2.5-1.5B-Instruct --port 8000
 
 test:
 	python -m pytest -q
