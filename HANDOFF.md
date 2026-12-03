@@ -42,21 +42,15 @@ on the paged engine with max batch 4 and a queue of 8. The limits are in
   that Funnel sets;
 - 120 requests per minute overall (429 with Retry-After).
 
-All of these were checked through the public URL. The server and tailscaled
-run under nohup, so neither survives a reboot. Both restart only from a user
-LaunchAgent, which is a persistent login item and so is left for Savi to
-install. No sudo is needed:
-
-```bash
-mkdir -p ~/.local/share/nanoserve
-for a in tailscaled serve; do
-  sed "s|__HOME__|$HOME|g" deploy/com.nanoserve.$a.plist > ~/Library/LaunchAgents/com.nanoserve.$a.plist
-done
-pkill -x tailscaled; pkill -f "serve.py --public"
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.nanoserve.tailscaled.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.nanoserve.serve.plist
-```
+All of these were checked through the public URL. Auto-restart is done.
+Savi approved it, and the `com.nanoserve.tailscaled` and
+`com.nanoserve.serve` LaunchAgents (from `deploy/`) are loaded, so both
+restart at login and on exit.
 
 The Funnel config persists in tailscaled's state. To turn it off:
 `tailscale --socket=$HOME/.local/share/tailscale/tailscaled.sock funnel --https=443 off`.
-The README states an uptime number only once a monitor has measured it.
+Uptime monitor: `.github/workflows/uptime.yml` probes the public `/healthz`
+from a GitHub runner every 15 minutes and appends to `uptime/probes.csv` on
+the `uptime` branch. `uv run python -m bench.uptime report <csv>` turns it
+into probes, uptime, gaps and outages. The README states an uptime number
+only from that report.
