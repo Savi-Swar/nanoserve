@@ -179,7 +179,7 @@ def render_table(results: list[dict]) -> str:
             f"({r['step_ms_min']:.1f}–{r['step_ms_max']:.1f}) | {r['tok_s']:.1f} | "
             f"{p['gather']:.1f} | {p['forward']:.1f} | {p['scatter']:.1f} | "
             f"{r['other_ms']:.1f} | {r['cpu_ms_per_step']:.1f} | "
-            f"{r['aten_launches_per_step']:.0f} |"
+            f"{r['aten_calls_per_step']:.0f} |"
         )
     return "\n".join(lines)
 
@@ -266,7 +266,7 @@ def main(argv=None) -> int:
                 f"{kind} B={B}: {r['step_ms_mean']:.1f} ms/step -> {r['tok_s']:.1f} tok/s; "
                 f"gather {r['phases_ms']['gather']:.1f} forward {r['phases_ms']['forward']:.1f} "
                 f"scatter {r['phases_ms']['scatter']:.1f} other {r['other_ms']:.1f} ms; "
-                f"CPU {r['cpu_ms_per_step']:.1f} ms, {r['aten_launches_per_step']:.0f} aten ops",
+                f"CPU {r['cpu_ms_per_step']:.1f} ms, {r['aten_calls_per_step']:.0f} aten calls",
                 flush=True,
             )
     print("\n" + render_table(results))
