@@ -120,7 +120,9 @@ class NanoPagedCache(DynamicCache):
             )
         return self._mirrors[k]
 
-    def update(self, key_states, value_states, layer_idx, cache_kwargs=None):
+    def update(self, key_states, value_states, layer_idx, cache_kwargs=None, **_kwargs):
+        # transformers 5.25 passes the attention kwargs as `kwargs=`; older
+        # versions passed `cache_kwargs`. Neither is needed here.
         # key_states/value_states: [B, H_kv, 1, D], rope already applied
         kf = self._store._flat(self._store.key[layer_idx])
         vf = self._store._flat(self._store.val[layer_idx])
