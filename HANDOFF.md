@@ -29,3 +29,24 @@ days". Tailscale Funnel is free, needs a Tailscale account (GitHub login
 works) and gives a stable `*.ts.net` hostname with HTTPS. Recommendation:
 Tailscale Funnel, zero cost, no domain. Savi must sign in to Tailscale on
 this Mac once; the session will do the rest.
+
+Status 2026-12-03: Tailscale is signed in. The node is `nanoserve` on
+`nanoserve.tail0904da.ts.net`, running a userspace tailscaled under the
+user. Two steps are Savi's:
+
+1. Enable Funnel for the tailnet in the admin console (one click). Until
+   then nothing is exposed. After it, the session runs only
+   `tailscale --socket=$HOME/.local/share/tailscale/tailscaled.sock funnel --bg <nanoserve port>`.
+2. Restart tailscaled after a reboot. `deploy/com.nanoserve.tailscaled.plist`
+   is a user LaunchAgent: no sudo, it restarts at login and on exit. Loading
+   it is a persistent login item, so it is left for Savi to install:
+
+   ```bash
+   sed "s|__HOME__|$HOME|g" deploy/com.nanoserve.tailscaled.plist > ~/Library/LaunchAgents/com.nanoserve.tailscaled.plist
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.nanoserve.tailscaled.plist
+   ```
+
+   Stop the nohup'd tailscaled first (`pkill -x tailscaled`), or the agent
+   and the running daemon will both want the same socket.
+
+The README states an uptime number only once a monitor has measured it.
