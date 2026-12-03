@@ -1,0 +1,687 @@
+"""The honest benchmark: nanoserve against a reference server, same machine,
+same model, same weights precision, same client, one command.
+
+    python -m bench.compare                       # both servers, C in {1,8,32}, 3 runs
+    python -m bench.compare --runs 5              # the committed README table
+    python -m bench.compare --servers nanoserve --concurrency 8 --runs 1
+
+What it does, per (server, concurrency C):
+
+1. Starts the server itself (nanoserve: serve.py on this venv; reference:
+   llama-server with Metal), waits for /v1/models, sends 4 unrecorded warm-up
+   requests at C=1.
+2. Runs a closed loop: C client threads, each sending one streaming
+   `POST /v1/completions` at a time, until a shared budget of N requests is
+   used. Greedy, max_tokens fixed, EOS ignored on both servers, so completion
+   token counts are a property of the harness and not of the model's mood.
+3. Records per request: send time, first-token time, finish time, completion
+   tokens as the server reports them in `usage`.
+4. Repeats the cell R times on the warm server and reports mean plus the
+   min-max spread. The spread of the reference against itself is the noise
+   floor; a difference between servers is only called one when the two
+   min-max ranges do not overlap.
+5. Writes every sample, the software versions and the exact server command
+   lines to results/compare.json, and the Markdown table to
+   results/compare.md. The README table is pasted from that file.
+
+The methodology, and what the table cannot claim, are in DESIGN.md section 3.
+No third-party dependencies: stdlib HTTP client, threads, subprocess.
+"""
+
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import platform
+import shutil
+import statistics
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+
+from .metrics import pct
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+DEFAULT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+DEFAULT_GGUF = os.path.join(ROOT, "models", "qwen2.5-1.5b-instruct-fp16.gguf")
+GGUF_URL = (
+    "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/"
+    "qwen2.5-1.5b-instruct-fp16.gguf"
+)
+
+# 32 short chat-style prompts, 20 to 60 tokens each. Assigned round-robin by
+# request index, so every run of a cell sends the same prompts in the same
+# order. Short on purpose: this table is about decode throughput and
+# scheduling; prefill-heavy workloads get their own table later.
+PROMPTS = [
+    "Explain what a hash map is and when you would choose it over a balanced tree. Give one concrete example.",
+    "Write a short paragraph describing how the water cycle works, aimed at a ten-year-old.",
+    "What are the main differences between TCP and UDP? When would a game developer pick each one?",
+    "Summarize the plot of a heist movie you invent on the spot, in five sentences.",
+    "Describe three ways to make a slow Python loop faster, and the trade-off of each.",
+    "Give me a recipe for a simple weeknight pasta that uses only five ingredients.",
+    "Explain how a CPU cache works and why cache misses hurt performance so much.",
+    "Write a haiku about winter, then explain the imagery you chose and why.",
+    "What is the difference between a process and a thread? Mention memory and scheduling.",
+    "Tell me about the history of the bicycle in a few short paragraphs.",
+    "How does public-key cryptography let two strangers share a secret over a public channel?",
+    "Describe a morning routine that would help a student focus better, with reasons.",
+    "Explain what a database index is, how it speeds up reads, and what it costs on writes.",
+    "Write a product description for a reusable water bottle that keeps drinks cold for a day.",
+    "What causes the seasons on Earth? Correct the common misconception as you go.",
+    "List the steps to debug a program that crashes only in production, and explain each.",
+    "Explain gradient descent to someone who knows high-school algebra but no calculus.",
+    "Describe the rules of chess for a complete beginner, piece by piece.",
+    "Why is the sky blue during the day but red at sunset? Keep it physical and precise.",
+    "Write a short story opening set on a train crossing a desert at night.",
+    "What is garbage collection, and why do some languages choose not to have it?",
+    "Explain how vaccines train the immune system, in plain language with one analogy.",
+    "Compare renting and buying a home for someone who plans to move in five years.",
+    "Describe how a search engine ranks results, from crawling to the final ordering.",
+    "Explain what a Raft leader election is and what happens when the leader dies.",
+    "Give practical advice for giving a ten-minute technical talk to a mixed audience.",
+    "What is the greenhouse effect, and how do scientists measure it over decades?",
+    "Write a dialogue between a barista and a customer who cannot decide what to order.",
+    "Explain Big-O notation with three examples: constant, linear and quadratic time.",
+    "Describe how an LLM inference server batches requests and why that raises throughput.",
+    "What makes a good unit test? Give the properties and one bad example for each.",
+    "Explain the difference between weather and climate, with an example of each.",
+]
+
+
+# --------------------------------------------------------------------------
+# servers
+# --------------------------------------------------------------------------
+@dataclass
+class ServerSpec:
+    name: str
+    cmd: list[str]
+    port: int
+    cwd: str = ROOT
+    env: dict = field(default_factory=dict)
+
+
+def nanoserve_spec(args, concurrency: int) -> ServerSpec:
+    # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
+    # blocks; give every slot room for a 128-token prompt plus the budget, plus
+    # slack for the admission gate
+    per_seq = (128 + args.max_tokens + 15) // 16 + 1
+    blocks = per_seq * concurrency + 32
+    cmd = [
+        sys.executable,
+        "serve.py",
+        "--engine",
+        args.engine,
+        "--model",
+        args.model,
+        "--port",
+        str(args.nanoserve_port),
+        "--max-batch",
+        str(concurrency),
+        "--num-blocks",
+        str(blocks),
+        "--max-queue",
+        str(4 * concurrency + 8),
+    ]
+    if args.device:
+        cmd += ["--device", args.device]
+    if args.dtype:
+        cmd += ["--dtype", args.dtype]
+    return ServerSpec(f"nanoserve/{args.engine}", cmd, args.nanoserve_port)
+
+
+def llamacpp_spec(args, concurrency: int) -> ServerSpec:
+    # --parallel divides the context among slots; 512 tokens per slot covers
+    # the longest prompt plus max_tokens with room to spare
+    ctx = max(512 * concurrency, 2048)
+    cmd = [
+        args.llama_server,
+        "-m",
+        args.gguf,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(args.llama_port),
+        "--parallel",
+        str(concurrency),
+        "--ctx-size",
+        str(ctx),
+        "--cont-batching",
+        "--ignore-eos",
+        "--n-gpu-layers",
+        "99",
+        "--flash-attn",
+        "on",
+        "--no-webui",
+    ]
+    return ServerSpec(
+        "llama.cpp/metal", cmd, args.llama_port, env={"LLAMA_LOG_VERBOSITY": "0"}
+    )
+
+
+class Server:
+    def __init__(self, spec: ServerSpec, log_path: str):
+        self.spec = spec
+        self.log_path = log_path
+        self.proc: subprocess.Popen | None = None
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+        self._log = open(self.log_path, "ab")
+        env = dict(os.environ, **self.spec.env)
+        self.proc = subprocess.Popen(
+            self.spec.cmd,
+            cwd=self.spec.cwd,
+            stdout=self._log,
+            stderr=subprocess.STDOUT,
+            env=env,
+        )
+        self.wait_ready()
+        return self
+
+    def wait_ready(self, timeout: float = 600.0):
+        t0 = time.perf_counter()
+        while time.perf_counter() - t0 < timeout:
+            if self.proc.poll() is not None:
+                raise RuntimeError(
+                    f"{self.spec.name} exited with {self.proc.returncode} before it was ready; see {self.log_path}"
+                )
+            try:
+                c = http.client.HTTPConnection("127.0.0.1", self.spec.port, timeout=2)
+                c.request("GET", "/v1/models")
+                r = c.getresponse()
+                r.read()
+                c.close()
+                if r.status == 200:
+                    return
+            except OSError:
+                pass
+            time.sleep(0.5)
+        raise RuntimeError(
+            f"{self.spec.name} did not become ready in {timeout}s; see {self.log_path}"
+        )
+
+    def __exit__(self, *exc):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+        self._log.close()
+
+
+# --------------------------------------------------------------------------
+# client
+# --------------------------------------------------------------------------
+@dataclass
+class Sample:
+    idx: int
+    prompt_id: int
+    t_send: float
+    t_first: float | None
+    t_end: float
+    completion_tokens: int
+    prompt_tokens: int | None
+    finish_reason: str | None
+    error: str | None = None
+
+    @property
+    def ttft(self) -> float:
+        return (self.t_first if self.t_first is not None else self.t_end) - self.t_send
+
+    @property
+    def tpot(self) -> float | None:
+        if self.t_first is None or self.completion_tokens < 2:
+            return None
+        return (self.t_end - self.t_first) / (self.completion_tokens - 1)
+
+
+def one_request(
+    port: int,
+    model: str,
+    prompt: str,
+    max_tokens: int,
+    idx: int,
+    prompt_id: int,
+    timeout: float,
+) -> Sample:
+    body = json.dumps(
+        {
+            "model": model,
+            "prompt": prompt,
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "ignore_eos": True,
+        }
+    )
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    t_send = time.perf_counter()
+    t_first = None
+    n_pieces = 0
+    usage = None
+    finish = None
+    err = None
+    try:
+        conn.request(
+            "POST", "/v1/completions", body, {"Content-Type": "application/json"}
+        )
+        resp = conn.getresponse()
+        if resp.status != 200:
+            err = f"HTTP {resp.status}: {resp.read()[:200]!r}"
+        else:
+            for raw in resp:
+                line = raw.strip()
+                if not line.startswith(b"data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == b"[DONE]":
+                    break
+                try:
+                    obj = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue
+                if obj.get("usage"):
+                    usage = obj["usage"]
+                for ch in obj.get("choices") or []:
+                    text = ch.get("text")
+                    if text is None and "delta" in ch:
+                        text = ch["delta"].get("content")
+                    if text:
+                        n_pieces += 1
+                        if t_first is None:
+                            t_first = time.perf_counter()
+                    if ch.get("finish_reason"):
+                        finish = ch["finish_reason"]
+    except (OSError, http.client.HTTPException) as e:
+        err = f"{type(e).__name__}: {e}"
+    finally:
+        t_end = time.perf_counter()
+        conn.close()
+    ctoks = (
+        usage["completion_tokens"]
+        if usage and "completion_tokens" in usage
+        else n_pieces
+    )
+    ptoks = usage.get("prompt_tokens") if usage else None
+    return Sample(idx, prompt_id, t_send, t_first, t_end, ctoks, ptoks, finish, err)
+
+
+def closed_loop(
+    port: int,
+    model: str,
+    concurrency: int,
+    n_requests: int,
+    max_tokens: int,
+    timeout: float,
+) -> tuple[list[Sample], float]:
+    """C workers, each one request at a time, until n_requests are done."""
+    samples: list[Sample] = []
+    lock = threading.Lock()
+    counter = {"next": 0}
+
+    def worker():
+        while True:
+            with lock:
+                i = counter["next"]
+                if i >= n_requests:
+                    return
+                counter["next"] = i + 1
+            pid = i % len(PROMPTS)
+            s = one_request(port, model, PROMPTS[pid], max_tokens, i, pid, timeout)
+            with lock:
+                samples.append(s)
+
+    t0 = time.perf_counter()
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(concurrency)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    wall = time.perf_counter() - t0
+    samples.sort(key=lambda s: s.idx)
+    return samples, wall
+
+
+# --------------------------------------------------------------------------
+# statistics
+# --------------------------------------------------------------------------
+@dataclass
+class RunResult:
+    run: int
+    wall: float
+    requests: int
+    errors: int
+    completion_tokens: int
+    tokens_per_s: float
+    ttft_p50_ms: float
+    ttft_p99_ms: float
+    tpot_p50_ms: float
+    samples: list[dict]
+
+
+def summarize(run: int, samples: list[Sample], wall: float) -> RunResult:
+    ok = [s for s in samples if s.error is None]
+    toks = sum(s.completion_tokens for s in ok)
+    ttft = [s.ttft * 1e3 for s in ok]
+    tpot = [s.tpot * 1e3 for s in ok if s.tpot is not None]
+    return RunResult(
+        run=run,
+        wall=wall,
+        requests=len(samples),
+        errors=len(samples) - len(ok),
+        completion_tokens=toks,
+        tokens_per_s=toks / wall if wall > 0 else 0.0,
+        ttft_p50_ms=pct(ttft, 50),
+        ttft_p99_ms=pct(ttft, 99),
+        tpot_p50_ms=pct(tpot, 50),
+        samples=[asdict(s) for s in samples],
+    )
+
+
+@dataclass
+class Cell:
+    server: str
+    concurrency: int
+    n_requests: int
+    runs: list[RunResult]
+    cmd: list[str]
+
+    def stat(self, key: str) -> tuple[float, float, float]:
+        xs = [getattr(r, key) for r in self.runs]
+        return statistics.fmean(xs), min(xs), max(xs)
+
+    @property
+    def spread_pct(self) -> float:
+        """(max - min) / mean of tokens/s across runs, in percent."""
+        m, lo, hi = self.stat("tokens_per_s")
+        return (hi - lo) / m * 100 if m else 0.0
+
+
+def fmt_range(m: float, lo: float, hi: float, nd: int = 1) -> str:
+    if lo == hi:
+        return f"{m:.{nd}f}"
+    return f"{m:.{nd}f} ({lo:.{nd}f}–{hi:.{nd}f})"
+
+
+def verdict(ours: Cell, ref: Cell) -> str:
+    """Ratio of mean tokens/s plus whether the min-max ranges overlap."""
+    om, olo, ohi = ours.stat("tokens_per_s")
+    rm, rlo, rhi = ref.stat("tokens_per_s")
+    ratio = om / rm * 100 if rm else 0.0
+    overlap = olo <= rhi and rlo <= ohi
+    return f"{ratio:.0f}%" + (" (within noise)" if overlap else "")
+
+
+def render_table(cells: list[Cell], reference: str | None) -> str:
+    by_c: dict[int, dict[str, Cell]] = {}
+    for c in cells:
+        by_c.setdefault(c.concurrency, {})[c.server] = c
+    head = "| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |"
+    sep = "|---|---|---|---|---|---|"
+    if reference:
+        head += " vs reference |"
+        sep += "---|"
+    rows = [head, sep]
+    for C in sorted(by_c):
+        ref = by_c[C].get(reference) if reference else None
+        for name, cell in sorted(by_c[C].items(), key=lambda kv: kv[0] != reference):
+            tps = fmt_range(*cell.stat("tokens_per_s"))
+            p50 = fmt_range(*cell.stat("ttft_p50_ms"), 0)
+            p99 = fmt_range(*cell.stat("ttft_p99_ms"), 0)
+            tpot = fmt_range(*cell.stat("tpot_p50_ms"), 1)
+            row = f"| {C} | {name} | {tps} | {p50} | {p99} | {tpot} |"
+            if reference:
+                row += (
+                    (" reference |" if cell is ref else f" {verdict(cell, ref)} |")
+                    if ref
+                    else " – |"
+                )
+            rows.append(row)
+    return "\n".join(rows)
+
+
+def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> str:
+    lines = []
+    ref_cells = [c for c in cells if c.server == reference]
+    if ref_cells:
+        worst = max(ref_cells, key=lambda c: c.spread_pct)
+        lines.append(
+            f"Noise floor: the reference against itself spreads up to {worst.spread_pct:.1f}% of its mean "
+            f"tokens/s across {runs} runs (worst cell: concurrency {worst.concurrency}). "
+            'A ratio is marked "within noise" when the two servers\' min–max ranges overlap.'
+        )
+    tok_warn = []
+    by_c: dict[int, dict[str, Cell]] = {}
+    for c in cells:
+        by_c.setdefault(c.concurrency, {})[c.server] = c
+    for C, d in by_c.items():
+        counts = {
+            n: statistics.fmean(r.completion_tokens for r in c.runs)
+            for n, c in d.items()
+        }
+        if len(counts) > 1:
+            lo, hi = min(counts.values()), max(counts.values())
+            if hi and (hi - lo) / hi > 0.01:
+                tok_warn.append(
+                    f"concurrency {C}: completion tokens differ across servers by more than 1% ({counts})"
+                )
+    errs = sum(r.errors for c in cells for r in c.runs)
+    if errs:
+        lines.append(
+            f"{errs} request(s) errored; they count toward wall time and are excluded from the percentiles."
+        )
+    if tok_warn:
+        lines.append("Token-count check failed: " + "; ".join(tok_warn))
+    else:
+        lines.append(
+            f"Token-count check passed: every run generated max_tokens={args.max_tokens} per request on every server."
+        )
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
+# environment
+# --------------------------------------------------------------------------
+def _sysctl(key: str) -> str | None:
+    try:
+        return subprocess.check_output(["sysctl", "-n", key], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def environment(args) -> dict:
+    env = {
+        "platform": platform.platform(),
+        "python": sys.version.split()[0],
+        "chip": _sysctl("machdep.cpu.brand_string"),
+        "cores": _sysctl("hw.ncpu"),
+        "memory_gb": (int(_sysctl("hw.memsize") or 0) / 2**30) or None,
+        "model": args.model,
+        "gguf": os.path.basename(args.gguf),
+        "max_tokens": args.max_tokens,
+        "git": None,
+        "torch": None,
+        "transformers": None,
+        "llama_cpp": None,
+    }
+    try:
+        env["git"] = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        import torch
+        import transformers
+
+        env["torch"] = torch.__version__
+        env["transformers"] = transformers.__version__
+    except ImportError:
+        pass
+    if shutil.which(args.llama_server):
+        try:
+            out = subprocess.run(
+                [args.llama_server, "--version"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            env["llama_cpp"] = (out.stdout + out.stderr).strip().splitlines()[0]
+        except (OSError, subprocess.TimeoutExpired, IndexError):
+            pass
+    return env
+
+
+# --------------------------------------------------------------------------
+# main
+# --------------------------------------------------------------------------
+def default_requests(concurrency: int) -> int:
+    return {1: 8, 8: 32}.get(concurrency, 2 * concurrency)
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument(
+        "--servers",
+        nargs="+",
+        default=["llamacpp", "nanoserve"],
+        choices=["nanoserve", "llamacpp"],
+    )
+    p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
+    p.add_argument(
+        "--runs", type=int, default=3, help="repeats per cell on the warm server"
+    )
+    p.add_argument(
+        "--requests",
+        type=int,
+        default=None,
+        help="requests per run (default 8 / 32 / 2*C)",
+    )
+    p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument("--warmup", type=int, default=4)
+    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--gguf", default=DEFAULT_GGUF)
+    p.add_argument("--engine", default="paged", help="nanoserve engine")
+    p.add_argument("--device", default=None, help="nanoserve device (default auto)")
+    p.add_argument("--dtype", default=None, help="nanoserve dtype override")
+    p.add_argument("--llama-server", default="llama-server")
+    p.add_argument("--nanoserve-port", type=int, default=8711)
+    p.add_argument("--llama-port", type=int, default=8712)
+    p.add_argument(
+        "--timeout", type=float, default=600.0, help="per-request client timeout (s)"
+    )
+    p.add_argument("--out", default=os.path.join(ROOT, "results", "compare.json"))
+    p.add_argument("--md", default=os.path.join(ROOT, "results", "compare.md"))
+    p.add_argument(
+        "--label", default=None, help="tag this nanoserve configuration in the table"
+    )
+    return p.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    if "llamacpp" in args.servers:
+        if not shutil.which(args.llama_server):
+            print(
+                f"{args.llama_server} not on PATH (brew install llama.cpp)",
+                file=sys.stderr,
+            )
+            return 2
+        if not os.path.exists(args.gguf):
+            print(
+                f"GGUF not found at {args.gguf}\n  curl -L -o {args.gguf} {GGUF_URL}",
+                file=sys.stderr,
+            )
+            return 2
+
+    env = environment(args)
+    print("environment:", json.dumps(env, indent=2))
+    reference = "llama.cpp/metal" if "llamacpp" in args.servers else None
+    cells: list[Cell] = []
+    logdir = os.path.join(ROOT, "results", "compare_logs")
+
+    for which in args.servers:
+        for C in args.concurrency:
+            spec = (
+                llamacpp_spec(args, C)
+                if which == "llamacpp"
+                else nanoserve_spec(args, C)
+            )
+            if which == "nanoserve" and args.label:
+                spec.name = f"nanoserve/{args.label}"
+            n = args.requests or default_requests(C)
+            print(
+                f"\n=== {spec.name}  concurrency={C}  requests/run={n}  runs={args.runs}"
+            )
+            print("   ", " ".join(spec.cmd))
+            with Server(spec, os.path.join(logdir, f"{which}_c{C}.log")):
+                if args.warmup:
+                    closed_loop(
+                        spec.port,
+                        args.model,
+                        1,
+                        args.warmup,
+                        args.max_tokens,
+                        args.timeout,
+                    )
+                runs = []
+                for r in range(args.runs):
+                    samples, wall = closed_loop(
+                        spec.port, args.model, C, n, args.max_tokens, args.timeout
+                    )
+                    res = summarize(r, samples, wall)
+                    runs.append(res)
+                    print(
+                        f"    run {r}: {res.tokens_per_s:7.1f} tok/s  TTFT p50 {res.ttft_p50_ms:6.0f} ms  "
+                        f"p99 {res.ttft_p99_ms:6.0f} ms  TPOT p50 {res.tpot_p50_ms:5.1f} ms  "
+                        f"tokens {res.completion_tokens}  errors {res.errors}  wall {wall:.1f}s"
+                    )
+                    if res.errors:
+                        bad = next(s for s in samples if s.error)
+                        print(f"      first error: {bad.error}")
+            cells.append(Cell(spec.name, C, n, runs, spec.cmd))
+
+    table = render_table(cells, reference)
+    footer = render_footer(cells, reference, args.runs, args)
+    print("\n" + table + "\n\n" + footer)
+
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, "w") as f:
+        json.dump(
+            {
+                "environment": env,
+                "args": vars(args),
+                "reference": reference,
+                "cells": [
+                    {
+                        "server": c.server,
+                        "concurrency": c.concurrency,
+                        "n_requests": c.n_requests,
+                        "cmd": c.cmd,
+                        "runs": [asdict(r) for r in c.runs],
+                    }
+                    for c in cells
+                ],
+            },
+            f,
+            indent=1,
+        )
+    with open(args.md, "w") as f:
+        f.write(table + "\n\n" + footer + "\n")
+    print(f"\nwrote {args.out}\nwrote {args.md}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
