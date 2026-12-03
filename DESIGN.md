@@ -255,3 +255,20 @@ python -m bench.compare --servers nanoserve --concurrency 8 --runs 1   # one cel
 
 The harness starts and stops the servers itself; it needs `llama-server` on
 PATH and the fp16 GGUF under `models/` (the Makefile target fetches it).
+
+### 3.4 Status, 2026-12-03 (provisional, not README material)
+
+Three full-table attempts so far, none clean enough for the README. The
+harness flagged every one, each for a cause the previous attempt had not
+guarded against: sibling benchmarks and `mediaanalysisd` (02:00), five hung
+Chrome renderers at 100% CPU each (06:13), then a sibling's `raft_sim` at
+200% CPU and an Ollama daemon that loaded a 3B model onto the GPU (09:40).
+The cells that were individually clean in the 08:27 attempt (every run
+under load 4, no foreign process above 50% CPU or 1 GB resident) read:
+nanoserve/paged 76% of llama.cpp at concurrency 1 (23.9 vs 31.7 tok/s, TTFT
+p50 99 vs 45 ms) and 68% at concurrency 8 (140.0 vs 204.5 tok/s, TTFT p50
+573 vs 272 ms); the concurrency-32 cell was destroyed by the Ollama load and
+is unknown (295 tok/s, 53%, in a run that was contended for other reasons).
+These are provisional: they move to the README only from a table whose
+footer says "Machine was quiet", in the exclusive window scheduled for the
+evening of 2026-12-03.
