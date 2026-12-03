@@ -361,6 +361,7 @@ class RunResult:
     wall: float
     load_1m_before: float
     load_1m_after: float
+    foreign_cpu: list  # [(command, %cpu)] of other processes above 20% before the run
     requests: int
     errors: int
     completion_tokens: int
@@ -371,8 +372,71 @@ class RunResult:
     samples: list[dict]
 
 
+def foreign_processes(min_cpu: float = 20.0) -> list[tuple[str, float]]:
+    """Processes above min_cpu percent CPU that are not the servers or this
+    harness. Recorded before every run: the load average lags a minute and
+    says nothing about GPU users such as mediaanalysisd, which cost nanoserve
+    a 5x slowdown in one session without pushing load above 3."""
+    try:
+        out = subprocess.check_output(["ps", "-Ao", "pcpu,comm", "-r"], text=True)
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    found = []
+    ours = ("llama-server", "serve.py", "bench.compare", "python")
+    for line in out.splitlines()[1:]:
+        parts = line.strip().split(None, 1)
+        if len(parts) != 2:
+            continue
+        try:
+            cpu = float(parts[0])
+        except ValueError:
+            continue
+        if cpu < min_cpu:
+            break
+        cmd = parts[1]
+        if any(o in cmd for o in ours):
+            continue
+        found.append((os.path.basename(cmd), cpu))
+    return found
+
+
+def wait_quiet(max_load: float, max_cpu: float, max_wait: float, label: str) -> float:
+    """Block until the load average is under max_load and no foreign process
+    is above max_cpu for 10 consecutive seconds, or max_wait elapses. Returns
+    the seconds waited. mediaanalysisd (Photos) and sibling benchmarks both
+    come and go; waiting them out is cheaper than throwing a run away."""
+    t0 = time.perf_counter()
+    quiet_since = None
+    while time.perf_counter() - t0 < max_wait:
+        load = os.getloadavg()[0]
+        busy = [f for f in foreign_processes() if f[1] >= max_cpu]
+        if load <= max_load and not busy:
+            if quiet_since is None:
+                quiet_since = time.perf_counter()
+            elif time.perf_counter() - quiet_since >= 10:
+                return time.perf_counter() - t0
+        else:
+            if quiet_since is None and time.perf_counter() - t0 < 1:
+                print(
+                    f"    waiting for a quiet machine before {label}: load {load:.1f} busy {busy}",
+                    flush=True,
+                )
+            quiet_since = None
+        time.sleep(2)
+    print(
+        f"    gave up waiting after {max_wait:.0f}s; running anyway (will be flagged)",
+        flush=True,
+    )
+    return time.perf_counter() - t0
+
+
 def summarize(
-    run: int, samples: list[Sample], wall: float, load_before: float, load_after: float
+    run: int,
+    samples: list[Sample],
+    wall: float,
+    load_before: float,
+    load_after: float,
+    foreign: list,
 ) -> RunResult:
     ok = [s for s in samples if s.error is None]
     toks = sum(s.completion_tokens for s in ok)
@@ -383,6 +447,7 @@ def summarize(
         wall=wall,
         load_1m_before=load_before,
         load_1m_after=load_after,
+        foreign_cpu=foreign,
         requests=len(samples),
         errors=len(samples) - len(ok),
         completion_tokens=toks,
@@ -486,19 +551,22 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
         for c in cells
         for r in c.runs
         if r.load_1m_before > args.max_load
+        or any(cpu >= args.max_foreign_cpu for _, cpu in r.foreign_cpu)
     ]
     if busy:
         worst = max(busy, key=lambda b: b[3])
         lines.append(
             f"CONTENTION: {len(busy)} run(s) started with a 1-minute load average above "
-            f"{args.max_load:.0f} (worst {worst[3]:.1f} before {worst[0]} concurrency {worst[1]} "
-            f"run {worst[2]}). Another process was using the machine; these numbers are not "
-            "a clean measurement and must not go in the README."
+            f"{args.max_load:.0f} or with another process above {args.max_foreign_cpu:.0f}% CPU "
+            f"(worst load {worst[3]:.1f} before {worst[0]} concurrency {worst[1]} run {worst[2]}). "
+            "Another process was using the machine; these numbers are not a clean measurement "
+            "and must not go in the README."
         )
     else:
         lines.append(
             f"Machine was quiet: every run started with a 1-minute load average at or below "
-            f"{args.max_load:.0f} (max {max(r.load_1m_before for c in cells for r in c.runs):.1f})."
+            f"{args.max_load:.0f} (max {max(r.load_1m_before for c in cells for r in c.runs):.1f}) "
+            f"and no other process above {args.max_foreign_cpu:.0f}% CPU."
         )
     errs = sum(r.errors for c in cells for r in c.runs)
     if errs:
@@ -617,6 +685,18 @@ def parse_args(argv=None):
         default=4.0,
         help="1-minute load average above which a run is flagged as contended",
     )
+    p.add_argument(
+        "--max-foreign-cpu",
+        type=float,
+        default=50.0,
+        help="percent CPU of any other process above which a run is flagged as contended",
+    )
+    p.add_argument(
+        "--wait-quiet",
+        type=float,
+        default=900.0,
+        help="seconds to wait for a quiet machine before each run (0 = never wait)",
+    )
     return p.parse_args(argv)
 
 
@@ -675,17 +755,28 @@ def main(argv=None) -> int:
                     )
                 runs = []
                 for r in range(args.runs):
+                    if args.wait_quiet > 0:
+                        wait_quiet(
+                            args.max_load,
+                            args.max_foreign_cpu,
+                            args.wait_quiet,
+                            f"run {r}",
+                        )
                     load_before = os.getloadavg()[0]
+                    foreign = foreign_processes()
                     samples, wall = closed_loop(
                         spec.port, args.model, C, n, args.max_tokens, args.timeout
                     )
-                    res = summarize(r, samples, wall, load_before, os.getloadavg()[0])
+                    res = summarize(
+                        r, samples, wall, load_before, os.getloadavg()[0], foreign
+                    )
                     runs.append(res)
                     print(
                         f"    run {r}: {res.tokens_per_s:7.1f} tok/s  TTFT p50 {res.ttft_p50_ms:6.0f} ms  "
                         f"p99 {res.ttft_p99_ms:6.0f} ms  TPOT p50 {res.tpot_p50_ms:5.1f} ms  "
                         f"tokens {res.completion_tokens}  errors {res.errors}  wall {wall:.1f}s  "
                         f"load {res.load_1m_before:.1f}->{res.load_1m_after:.1f}"
+                        + (f"  foreign {res.foreign_cpu}" if res.foreign_cpu else "")
                     )
                     if res.errors:
                         bad = next(s for s in samples if s.error)
