@@ -7,9 +7,10 @@ on:
     - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC: the model-loading oracles
   workflow_dispatch:
 
-# A newer push to the same ref cancels the run in flight.
+# A newer push to the same ref cancels the push run in flight; the event
+# name keeps a push from cancelling a scheduled or dispatched oracle run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
