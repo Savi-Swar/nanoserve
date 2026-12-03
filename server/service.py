@@ -33,6 +33,7 @@ from http.server import BaseHTTPRequestHandler
 
 from .engine import ENGINES
 from .request import Request, SamplingParams
+from .stops import StopWatch
 
 
 class _Metrics:
@@ -51,16 +52,45 @@ class _Metrics:
 class _Stream:
     """A live SSE connection's buffer: bounded token queue + a done signal."""
 
-    __slots__ = ("done", "ids", "q", "req", "sent", "sent_role", "status")
+    __slots__ = ("done", "q", "req", "sent_role", "status")
 
     def __init__(self, maxbuf: int):
         self.q: queue.Queue[str] = queue.Queue(maxsize=maxbuf)
         self.done = threading.Event()
         self.status = "running"
-        self.ids: list[int] = []
-        self.sent = ""
         self.req: Request | None = None
         self.sent_role = False  # chat stream: first delta carries the role
+
+
+class _Track:
+    """Per-request token bookkeeping in the service: the ids seen so far, the
+    incremental decode, the stop matcher, and the stream (if any) to feed.
+    Created for every request that streams or carries stop sequences; the
+    plain benchmark path (neither) pays nothing."""
+
+    __slots__ = ("cut", "ids", "sent", "stop_ids", "stopped", "stream", "watch")
+
+    def __init__(self, stop=(), stop_token_ids=(), stream: _Stream | None = None):
+        self.ids: list[int] = []
+        self.sent = 0  # characters released (no stop strings)
+        self.watch = StopWatch(stop) if stop else None
+        self.stop_ids = set(stop_token_ids)
+        self.stream = stream
+        self.cut: int | None = None  # output tokens kept when a stop hit
+        self.stopped = False
+
+
+def _tokens_before(model, ids: list[int], nchars: int) -> int:
+    """Smallest n such that the first n tokens decode to at least nchars
+    characters: the tokens that carry the text before a stop string."""
+    lo, hi = 0, len(ids)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if len(model.decode_text(ids[:mid])) >= nchars:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
 
 
 def finish_reason(req: Request) -> str | None:
@@ -69,6 +99,8 @@ def finish_reason(req: Request) -> str | None:
     normally (cancelled / timeout / rejected)."""
     if req.status != "done":
         return None
+    if req.stop_hit:
+        return "stop"
     return "length" if req.num_output >= req.sampling.max_tokens else "stop"
 
 
@@ -94,6 +126,7 @@ class InferenceService:
         self.metrics = _Metrics()
         self._events: dict[int, threading.Event] = {}
         self._streams: dict[int, _Stream] = {}
+        self._tracks: dict[int, _Track] = {}
         self._lock = threading.Lock()
         self._ctr = 0
         self.draining = False
@@ -124,7 +157,17 @@ class InferenceService:
             self._ctr += 1
         return rid
 
-    def _admit(self, prompt, max_tokens, temperature=0.0, ignore_eos=False):
+    def _admit(
+        self,
+        prompt,
+        max_tokens,
+        temperature=0.0,
+        ignore_eos=False,
+        top_p=1.0,
+        stop=(),
+        stop_token_ids=(),
+        stream: _Stream | None = None,
+    ):
         """Shared admission: shed if draining or overloaded, else build+submit a
         request. Returns the Request or None (shed)."""
         if self.draining or self.queue_depth() >= self.max_queue:
@@ -138,30 +181,60 @@ class InferenceService:
             SamplingParams(
                 max_tokens=int(max_tokens),
                 temperature=float(temperature),
+                top_p=float(top_p),
                 ignore_eos=bool(ignore_eos),
+                stop=tuple(stop),
+                stop_token_ids=tuple(stop_token_ids),
             ),
         )
         if self.request_timeout is not None:
             req.deadline = time.perf_counter() + self.request_timeout
+        if stop or stop_token_ids or stream is not None:
+            with self._lock:
+                self._tracks[rid] = _Track(stop, stop_token_ids, stream)
         with self.metrics.lock:
             self.metrics.accepted += 1
         return req
 
     # --- engine callbacks ---------------------------------------------
     def _on_token(self, req: Request, tok: int):
-        st = self._streams.get(req.id)
-        if st is None:
+        tr = self._tracks.get(req.id)
+        if tr is None or tr.stopped:
             return
-        st.ids.append(tok)
-        full = self.m.decode_text(st.ids)
-        delta, st.sent = full[len(st.sent) :], full
-        if not delta:
+        tr.ids.append(tok)
+        if tok in tr.stop_ids:
+            tr.cut = len(tr.ids) - 1  # the stop token itself is not output
+            self._stop(req, tr)
+            return
+        full = self.m.decode_text(tr.ids)
+        if tr.watch is not None:
+            delta = tr.watch.feed(full)
+            if tr.watch.hit is not None:
+                tr.cut = _tokens_before(self.m, tr.ids, tr.watch.hit)
+                if delta:
+                    self._push(req, tr, delta)
+                self._stop(req, tr)
+                return
+        else:
+            delta, tr.sent = full[tr.sent :], len(full)
+        if delta:
+            self._push(req, tr, delta)
+
+    def _push(self, req: Request, tr: _Track, delta: str):
+        if tr.stream is None:
             return
         try:
-            st.q.put_nowait(delta)
+            tr.stream.q.put_nowait(delta)
         except queue.Full:
             # client can't keep up -> shed it rather than stall the batch
             self.engine.cancel(req.id)
+
+    def _stop(self, req: Request, tr: _Track):
+        """A stop sequence matched: end the request as done. The engine evicts
+        the row on its next pass; any token it generates meanwhile is cut."""
+        tr.stopped = True
+        req.stop_hit = True
+        self.engine.cancel(req.id, status="done")
 
     def _on_finish(self, req: Request):
         with self.metrics.lock:
@@ -173,6 +246,17 @@ class InferenceService:
                 self.metrics.timed_out += 1
             if req.first_token_time and req.arrival_time:
                 self.metrics.ttft.append(req.ttft)
+        with self._lock:
+            tr = self._tracks.pop(req.id, None)
+        if tr is not None:
+            if tr.cut is not None:
+                del req.output_tokens[tr.cut :]
+                full = self.m.decode_text(req.output_tokens)
+                req.text = tr.watch.cut(full) if tr.watch is not None else full
+            elif tr.watch is not None:
+                tail = tr.watch.flush(self.m.decode_text(tr.ids))
+                if tail:
+                    self._push(req, tr, tail)
         st = self._streams.get(req.id)
         if st is not None:
             st.status = req.status
@@ -199,8 +283,13 @@ class InferenceService:
         max_tokens: int = 64,
         temperature: float = 0.0,
         ignore_eos: bool = False,
+        top_p: float = 1.0,
+        stop=(),
+        stop_token_ids=(),
     ):
-        req = self._admit(prompt, max_tokens, temperature, ignore_eos)
+        req = self._admit(
+            prompt, max_tokens, temperature, ignore_eos, top_p, stop, stop_token_ids
+        )
         if req is None:
             return None
         ev = threading.Event()
@@ -211,7 +300,11 @@ class InferenceService:
         with self._lock:
             self._events.pop(req.id, None)
         return {
-            "text": self.m.decode_text(req.output_tokens),
+            "text": (
+                req.text
+                if req.text is not None
+                else self.m.decode_text(req.output_tokens)
+            ),
             "tokens": req.num_output,
             "prompt_tokens": req.prompt_len,
             "cached_tokens": req.cached_tokens,
@@ -227,11 +320,16 @@ class InferenceService:
         max_tokens: int = 64,
         temperature: float = 0.0,
         ignore_eos: bool = False,
+        top_p: float = 1.0,
+        stop=(),
+        stop_token_ids=(),
     ):
-        req = self._admit(prompt, max_tokens, temperature, ignore_eos)
+        st = _Stream(self.stream_buffer)
+        req = self._admit(
+            prompt, max_tokens, temperature, ignore_eos, top_p, stop, stop_token_ids, st
+        )
         if req is None:
             return None, None
-        st = _Stream(self.stream_buffer)
         st.req = req
         with self._lock:
             self._streams[req.id] = st
@@ -392,10 +490,13 @@ def make_handler(service: InferenceService):
         def _generate(self, body):
             prompt = body.get("prompt", "")
             max_tokens = int(body.get("max_tokens", 64))
+            stop = body.get("stop") or []
+            if isinstance(stop, str):
+                stop = [stop]
             if body.get("stream"):
                 self._stream_native(prompt, max_tokens)
             else:
-                out = service.generate(prompt, max_tokens)
+                out = service.generate(prompt, max_tokens, stop=stop)
                 if out is None:
                     self._send(503, '{"error":"overloaded; retry later"}')
                 else:
@@ -443,8 +544,42 @@ def make_handler(service: InferenceService):
                 ignore_eos = bool(body.get("ignore_eos", False))
                 if max_tokens < 1:
                     return self._error(400, "max_tokens must be >= 1")
+                tp = body.get("top_p")
+                top_p = float(tp) if tp is not None else 1.0
+                if not 0.0 < top_p <= 1.0:
+                    return self._error(400, "top_p must be in (0, 1]")
+                stop = body.get("stop") or []
+                if isinstance(stop, str):
+                    stop = [stop]
+                if (
+                    not isinstance(stop, list)
+                    or len(stop) > 4
+                    or not all(isinstance(x, str) and x for x in stop)
+                ):
+                    return self._error(
+                        400, "stop must be a non-empty string or up to 4 of them"
+                    )
+                stop_ids = body.get("stop_token_ids") or []
+                if not isinstance(stop_ids, list) or not all(
+                    isinstance(x, int) and not isinstance(x, bool) for x in stop_ids
+                ):
+                    return self._error(400, "stop_token_ids must be a list of ints")
+                for k in ("n", "best_of"):
+                    if body.get(k) not in (None, 1):
+                        return self._error(400, f"{k} > 1 is not supported")
+                for k in (
+                    "logprobs",
+                    "top_logprobs",
+                    "echo",
+                    "presence_penalty",
+                    "frequency_penalty",
+                    "logit_bias",
+                ):
+                    if body.get(k):
+                        return self._error(400, f"{k} is not supported")
             except (TypeError, ValueError) as e:
                 return self._error(400, f"bad parameter: {e}")
+            sampling = {"top_p": top_p, "stop": stop, "stop_token_ids": stop_ids}
 
             model = body.get("model") or service.m.model_name
             rid_str = f"{'chatcmpl' if chat else 'cmpl'}-{service._ctr}"
@@ -465,9 +600,12 @@ def make_handler(service: InferenceService):
                     rid_str,
                     created,
                     include_usage,
+                    sampling,
                 )
 
-            out = service.generate(prompt, max_tokens, temperature, ignore_eos)
+            out = service.generate(
+                prompt, max_tokens, temperature, ignore_eos, **sampling
+            )
             if out is None:
                 return self._error(503, "overloaded; retry later", "server_error")
             if chat:
@@ -513,8 +651,11 @@ def make_handler(service: InferenceService):
             rid_str,
             created,
             include_usage,
+            sampling,
         ):
-            rid, st = service.begin_stream(prompt, max_tokens, temperature, ignore_eos)
+            rid, st = service.begin_stream(
+                prompt, max_tokens, temperature, ignore_eos, **sampling
+            )
             if rid is None:
                 return self._error(503, "overloaded; retry later", "server_error")
             obj = "chat.completion.chunk" if chat else "text_completion"

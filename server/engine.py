@@ -35,7 +35,10 @@ class Engine:
         self._q: "queue.Queue" = queue.Queue()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
-        self._cancelled: set[int] = set()
+        # request id -> final status for requests to drop mid-flight:
+        # "cancelled" (client gone), or "done" (the service saw a stop
+        # sequence and ends the request cooperatively)
+        self._cancelled: dict[int, str] = {}
         self._has_deadlines = False
 
     def submit(self, req: Request):
@@ -46,12 +49,14 @@ class Engine:
         self._emit("queued", req)
         self._q.put(req)
 
-    def cancel(self, req_id: int):
+    def cancel(self, req_id: int, status: str = "cancelled"):
         """Ask the engine to drop a request mid-flight (e.g. the client hung
         up). Idempotent; the worker reaps it on its next iteration and returns
-        its KV blocks to the free list."""
+        its KV blocks to the free list. status="done" ends a request that
+        finished for a reason the engine does not know about (a stop
+        sequence matched by the service)."""
         with self._lock:
-            self._cancelled.add(req_id)
+            self._cancelled.setdefault(req_id, status)
 
     def start(self):
         def _guarded():
@@ -85,11 +90,9 @@ class Engine:
         """A queued request that was cancelled or expired before it ever ran:
         finalize it in place (release its waiter) and don't admit it."""
         with self._lock:
-            hit = req.id in self._cancelled
-            if hit:
-                self._cancelled.discard(req.id)
+            hit = self._cancelled.pop(req.id, None)
         if hit:
-            req.status = "cancelled"
+            req.status = hit
         elif req.deadline is not None and now >= req.deadline:
             req.status = "timeout"
         else:
@@ -108,14 +111,14 @@ class Engine:
         with self._lock:
             if not self._cancelled and not self._has_deadlines:
                 return []
-            cancelled = set(self._cancelled)
+            cancelled = dict(self._cancelled)
         dead = []
         for i in range(state.size):
             if not state.active[i]:
                 continue
             r = state.reqs[i]
             if r.id in cancelled:
-                r.status = "cancelled"
+                r.status = cancelled[r.id]
             elif r.deadline is not None and now >= r.deadline:
                 r.status = "timeout"
             else:
@@ -125,7 +128,7 @@ class Engine:
         if dead:
             with self._lock:
                 for i in dead:
-                    self._cancelled.discard(state.reqs[i].id)
+                    self._cancelled.pop(state.reqs[i].id, None)
         return dead
 
 

@@ -145,7 +145,19 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    `POST /v1/chat/completions` (streaming and not, with `usage`), and
    `GET /v1/models`, so the same client code benchmarks nanoserve and the
    reference, and so anything that speaks OpenAI can point at nanoserve. The
-   old `/generate` stays.
+   old `/generate` stays. Added 2026-12-03: `stop` (string or up to four
+   strings, OpenAI semantics: cut before the match, never streamed past
+   it, `finish_reason: "stop"`), `stop_token_ids` (the vLLM extension),
+   `top_p`, and `usage.prompt_tokens_details.cached_tokens`. Parameters
+   nanoserve does not implement return 400 instead of being silently
+   ignored: `n`/`best_of` above 1, `logprobs`, `top_logprobs`, `echo`,
+   `presence_penalty`, `frequency_penalty`, `logit_bias`; `seed` is
+   accepted and ignored (greedy is deterministic anyway). Stop strings are
+   matched by the service on the decoded text (`server/stops.py`), holding
+   back any suffix that could still become a stop so a stream never emits
+   text that is later cut; a match ends the request through the engine's
+   cancel path with status done, so its KV blocks come back on the next
+   scheduling pass. Verified on 0.5B in `tests/test_stop_sequences.py`.
 3. **Make the Mac path fast enough to be worth comparing.** Today the Mac
    runs fp32 on CPU because MPS matmul was broken for this model at the time.
    The quarter's first engineering item is to re-establish MPS as the device

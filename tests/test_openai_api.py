@@ -65,7 +65,8 @@ class _StubService:
         self.last = r
         return r
 
-    def generate(self, prompt, max_tokens=64, temperature=0.0, ignore_eos=False):
+    def generate(self, prompt, max_tokens=64, temperature=0.0, ignore_eos=False, **kw):
+        self.last_kw = kw
         if self.shed:
             return None
         n_out = max_tokens if ignore_eos else min(max_tokens, 3)
@@ -80,7 +81,10 @@ class _StubService:
             "ttft_ms": 1.0,
         }
 
-    def begin_stream(self, prompt, max_tokens=64, temperature=0.0, ignore_eos=False):
+    def begin_stream(
+        self, prompt, max_tokens=64, temperature=0.0, ignore_eos=False, **kw
+    ):
+        self.last_kw = kw
         if self.shed:
             return None, None
         n_out = max_tokens if ignore_eos else min(max_tokens, 3)
@@ -268,3 +272,78 @@ def test_finish_reason():
     assert finish_reason(r) == "stop"
     r.status = "cancelled"
     assert finish_reason(r) is None
+
+
+def test_sampling_and_stop_parameters_are_passed_through(server):
+    svc, port = server
+    status, _ = _post(
+        port,
+        "/v1/completions",
+        {"prompt": "p", "max_tokens": 2, "top_p": 0.9, "stop": "\n"},
+    )
+    assert status == 200
+    assert svc.last_kw == {"top_p": 0.9, "stop": ["\n"], "stop_token_ids": []}
+    status, _ = _post(
+        port,
+        "/v1/chat/completions",
+        {
+            "messages": [{"role": "user", "content": "hi"}],
+            "stop": ["###", "END"],
+            "stop_token_ids": [151645],
+            "stream": True,
+        },
+    )
+    assert status == 200
+    assert svc.last_kw == {
+        "top_p": 1.0,
+        "stop": ["###", "END"],
+        "stop_token_ids": [151645],
+    }
+
+
+def test_unsupported_or_invalid_parameters_are_400(server):
+    _, port = server
+    bad = [
+        {"n": 2},
+        {"best_of": 3},
+        {"logprobs": 5},
+        {"top_logprobs": 1},
+        {"echo": True},
+        {"presence_penalty": 0.5},
+        {"frequency_penalty": 1},
+        {"logit_bias": {"50256": -100}},
+        {"top_p": 0},
+        {"top_p": 1.5},
+        {"stop": ["a", "b", "c", "d", "e"]},
+        {"stop": [1]},
+        {"stop_token_ids": ["x"]},
+        {"stop_token_ids": [True]},
+    ]
+    for extra in bad:
+        status, data = _post(port, "/v1/completions", {"prompt": "p", **extra})
+        assert status == 400, (extra, data)
+        assert json.loads(data)["error"]["type"] == "invalid_request_error"
+    # the harmless ones are accepted: n=1, seed, null logprobs, zero penalties
+    status, _ = _post(
+        port,
+        "/v1/completions",
+        {
+            "prompt": "p",
+            "n": 1,
+            "seed": 7,
+            "logprobs": None,
+            "presence_penalty": 0,
+            "frequency_penalty": 0.0,
+            "stop": "",
+        },
+    )
+    assert status == 200
+
+
+def test_finish_reason_is_stop_when_a_stop_sequence_cut_the_output():
+    r = Request(1, "p", SamplingParams(max_tokens=3))
+    r.output_tokens = [1, 2, 3]
+    r.status = "done"
+    assert finish_reason(r) == "length"
+    r.stop_hit = True
+    assert finish_reason(r) == "stop"

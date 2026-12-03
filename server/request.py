@@ -11,6 +11,8 @@ class SamplingParams:
     temperature: float = 0.0  # 0.0 => greedy (deterministic, best for benchmarking)
     top_p: float = 1.0
     ignore_eos: bool = False  # keep generating until max_tokens (stable token counts)
+    stop: tuple = ()  # stop strings; the service enforces them on decoded text
+    stop_token_ids: tuple = ()  # stop token ids; likewise enforced by the service
 
     @property
     def greedy(self) -> bool:
@@ -48,6 +50,8 @@ class Request:
     # status walks: queued -> running -> done | cancelled | timeout
     status: str = "new"
     deadline: float | None = None  # perf_counter time to evict by (timeout)
+    stop_hit: bool = False  # ended on a stop string / stop token (finish_reason "stop")
+    text: str | None = None  # final text when a stop cut it (else decode output_tokens)
 
     @property
     def finished_ok(self) -> bool:
