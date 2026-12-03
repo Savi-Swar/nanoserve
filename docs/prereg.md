@@ -1,6 +1,8 @@
 # PREREGISTRATION: a $30 audit of nanoserve vs vLLM (draft)
 
-Status: DRAFT. This file becomes PREREGISTRATION.md in the nanoserve repo. It is
+Status: DRAFT, never run. The 4090/A100 study below did not happen; the
+measured preregistration is the smaller T4 one in `results/scale_serve*.json`.
+The original draft status follows. This file becomes PREREGISTRATION.md in the nanoserve repo. It is
 committed and its hash made public (tag + GitHub issue timestamp) BEFORE any paid
 GPU is rented. After that commit, nothing in sections 1 through 6 changes; every
 correction goes in the amendment log (section 7) with a date and a reason.

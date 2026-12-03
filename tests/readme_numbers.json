@@ -1,0 +1,625 @@
+{
+ "_doc": "README number -> committed source; see tests/test_readme_numbers.py",
+ "numbers": [
+  {
+   "text": "24.4",
+   "expr": "rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "126.3",
+   "expr": "rx(S, r'(?m)^\\s+static\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "242.8",
+   "expr": "rx(S, r'(?m)^\\s+continuous\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "262.0",
+   "expr": "rx(S, r'(?m)^\\s+continuous_fused\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "206.0",
+   "expr": "rx(S, r'(?m)^\\s+paged\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "251.7",
+   "expr": "rx(S, r'(?m)^\\s+paged_fused\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "578.3",
+   "expr": "rx(S, r'(?m)^\\s+paged_fused_graph\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "62.9",
+   "expr": "rx(S, r'(?m)^\\s+naive\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "7.3",
+   "expr": "rx(S, r'(?m)^\\s+static\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.5",
+   "expr": "rx(S, r'(?m)^\\s+continuous\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.2",
+   "expr": "rx(S, r'(?m)^\\s+continuous_fused\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.3",
+   "expr": "rx(S, r'(?m)^\\s+paged\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.4",
+   "expr": "rx(S, r'(?m)^\\s+paged_fused\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.57",
+   "expr": "rx(S, r'(?m)^\\s+paged_fused_graph\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "574",
+   "expr": "rx(S, r'(?m)^\\s+paged_fused_graph\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "5.2",
+   "expr": "rx(S, r'(?m)^\\s+static\\s+([\\d.]+) tok/s')/rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "9.9",
+   "expr": "rx(S, r'continuous vs naive: ([\\d.]+)x')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "10.7",
+   "expr": "rx(S, r'continuous_fused vs naive: ([\\d.]+)x')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "8.4",
+   "expr": "rx(S, r'paged vs naive: ([\\d.]+)x')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "10.3",
+   "expr": "rx(S, r'paged_fused vs naive: ([\\d.]+)x')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "23.7",
+   "expr": "rx(S, r'paged_fused_graph vs naive: ([\\d.]+)x')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "15",
+   "expr": [
+    "100*(1-rx(S, r'(?m)^\\s+paged\\s+([\\d.]+) tok/s')/rx(S, r'(?m)^\\s+continuous\\s+([\\d.]+) tok/s'))",
+    "rx('results/scale_serve.json', r'\\((\\d+)% band\\)')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "4",
+   "expr": [
+    "rx(S, r'measured ~= (\\d+)')",
+    "rx(S, r'reserve \\d+% vs paged (\\d+)%')",
+    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"(\\d+)\",\\s+\"8\",\\s+\"16\"')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "8",
+   "expr": [
+    "rx('results/contention.txt', r'(?m)^\\s+(8)\\s+[\\d.]+')",
+    "j('results/sweep_7B_cont.json')['runs'][0]['rate']",
+    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"(\\d+)\"')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "16",
+   "expr": [
+    "j('results/vllm_3B.json')['rate']",
+    "j('results/sweep_7B_graph.json')['runs'][1]['rate']",
+    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"8\",\\s+\"(\\d+)\"')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "32",
+   "expr": [
+    "j('results/vllm_3B.json')['n']",
+    "max(r['batch'] for r in j('results/kernel_bench.json')['rows'])",
+    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['n']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "48",
+   "expr": [
+    "j('results/vllm_3B.json')['max_tokens']",
+    "j('results/sweep_7B_cont.json')['runs'][0]['max_tokens']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "24",
+   "expr": "j('results/sweep_7B_cont.json')['runs'][0]['n']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "128",
+   "expr": [
+    "rx(S, r'reserve \\d+ vs paged (\\d+)')",
+    "j('results/graph_bench.json')['rows'][0]['ctx']",
+    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['max_tokens']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "2048",
+   "expr": "j('results/kernel_bench.json')['seq_len']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "4.5",
+   "expr": "min(r['split_speedup'] for r in j('results/kernel_bench.json')['rows'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "7.8",
+   "expr": "max(r['split_speedup'] for r in j('results/kernel_bench.json')['rows'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "39",
+   "expr": "rx(S, r'predicted B\\*=(\\d+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "53",
+   "expr": "rx(S, r'Qwen2.5-1.5B[^\\n]*B\\* (\\d+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "82",
+   "expr": "rx(S, r'Qwen2.5-3B[^\\n]*B\\* (\\d+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "34.0",
+   "expr": "j('results/graph_bench.json')['rows'][0]['eager_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "9.4",
+   "expr": "j('results/graph_bench.json')['rows'][0]['graph_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1,715",
+   "expr": "rx(S, r'vLLM reference: ([\\d.]+) tok/s')",
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "966",
+   "expr": "rx(S, r'vLLM reference: [\\d.]+ tok/s \\(TTFT p99 (\\d+) ms\\)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "34",
+   "expr": "rx(S, r'best is (\\d+)% of vLLM')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "543.8",
+   "expr": "j('results/match.json')['nanoserve']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "20.9",
+   "expr": "j('results/match.json')['nanoserve']['ci']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "631.1",
+   "expr": "j('results/match.json')['vllm']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "64.8",
+   "expr": "j('results/match.json')['vllm']['ci']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.86",
+   "expr": "j('results/match.json')['ratio']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.75",
+   "expr": "j('results/match.json')['ratio_interval'][0]",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.00",
+   "expr": "j('results/match.json')['ratio_interval'][1]",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "232.0",
+   "expr": "j('results/scale_serve.json')['measured']['3B']['paged_fused_graph']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "386.1",
+   "expr": "j('results/vllm_3B.json')['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.0",
+   "expr": "rx(S, r'continuous ([\\d.]+), paged')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.4",
+   "expr": "rx(S, r'continuous [\\d.]+, paged ([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.2",
+   "expr": "rx(S, r'static ([\\d.]+), continuous')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.0",
+   "expr": "rx(S, r'naive ([\\d.]+), static')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "500",
+   "expr": "rx(S, r'SLO (\\d+)ms TTFT')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "50",
+   "expr": "rx(S, r'/ (\\d+)ms TPOT')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "68",
+   "expr": "rx(S, r'reserve (\\d+)% vs paged')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "42",
+   "expr": "rx(S, r'reserve (\\d+) vs paged')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "256",
+   "expr": "rx(S, r'seqs in (\\d+) MiB')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "1.0",
+   "expr": [
+    "rx(S, r'generic: peak ([\\d.]+)x')",
+    "rx(S, r'Qwen2.5-1.5B\\s+generic ([\\d.]+)')"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2",
+   "expr": "rx(S, r'net LOSS at batch>=(\\d+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "5.4",
+   "expr": "rx(S, r'grounded: peak ([\\d.]+)x')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.7",
+   "expr": "rx(S, r'\"grounded\": \\{\"exact\": true, \"tokens_per_forward\": ([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.07",
+   "expr": "rx(S, r'Qwen2.5-0.5B\\s+generic ([\\d.]+)')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "4.0",
+   "expr": "rx(S, r'Qwen2.5-0.5B\\s+generic [\\d.]+\\s+grounded ([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "27.9",
+   "expr": "rx(S, r'\"8\": \\{[^}]*\"perplexity\": ([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "28.7",
+   "expr": "rx(S, r'\"fp16_perplexity\": ([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "443",
+   "expr": "rx(S, r'\"4\": \\{[^}]*\"perplexity\": ([\\d.]+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "70",
+   "expr": "100*rx(S, r'\"shared\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "6",
+   "expr": [
+    "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
+    "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "12",
+   "expr": "100*min(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "18",
+   "expr": "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "0",
+   "expr": "100*min(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "427.7",
+   "expr": "rx('results/contention.txt', r'(?m)^\\s+1\\s+[\\d.]+\\s+([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "4.1",
+   "expr": "rx('results/contention.txt', r'(?m)^\\s+8\\s+[\\d.]+\\s+([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "365.5",
+   "expr": "rx('results/contention.txt', r'(?m)^\\s+8\\s+[\\d.]+\\s+[\\d.]+\\s+([\\d.]+)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "66.9",
+   "expr": "min(j('results/latency_cont.json')['engines']['continuous_fused']['p99_per_run'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "67.9",
+   "expr": "max(j('results/latency_cont.json')['engines']['continuous_fused']['p99_per_run'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "71.5",
+   "expr": "min(j('results/latency_cont.json')['engines']['continuous']['p99_per_run'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "74.7",
+   "expr": "max(j('results/latency_cont.json')['engines']['continuous']['p99_per_run'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "154.6",
+   "expr": "j('results/latency.json')['engines']['paged_fused']['max']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "29.2",
+   "expr": "j('results/scale_serve.json')['P2_fit']['pred_3B_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "30.8",
+   "expr": "j('results/scale_serve.json')['verdicts']['P2 3B t(B1,c128) ms (15% band)']['measured']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "262",
+   "expr": "j('results/scale_serve.json')['P2_fit']['bw_w_gbs']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "105.5",
+   "expr": "j('results/scale_serve_predictions.json')['calibration']['bw_w_gbs_range'][0]",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "184.3",
+   "expr": "j('results/scale_serve_predictions.json')['calibration']['bw_w_gbs_range'][1]",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.81",
+   "expr": "j('results/scale_serve.json')['vllm_ratios']['0.5B']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.68",
+   "expr": "j('results/scale_serve.json')['vllm_ratios']['1.5B']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.60",
+   "expr": "j('results/scale_serve.json')['vllm_ratios']['3B']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "15.2",
+   "expr": "rx('docs/prereg.md', r'\\| Qwen2.5-7B \\|[^\\n]*\\| ([\\d.]+) GB \\|')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "114.5",
+   "expr": "j('results/sweep_7B_cont.json')['runs'][0]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "114.9",
+   "expr": "j('results/sweep_7B_fused.json')['runs'][0]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "119.2",
+   "expr": "j('results/sweep_7B_graph.json')['runs'][0]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "125.8",
+   "expr": "j('results/sweep_7B_graph.json')['runs'][1]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "97.3",
+   "expr": "j('results/sweep_7B_pp2.json')['runs'][0]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "93.9",
+   "expr": "j('results/sweep_7B_pp2t.json')['runs'][0]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "151.3",
+   "expr": "j('results/sweep_7B_decodeheavy.json')['runs'][0]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "142.1",
+   "expr": "j('results/sweep_7B_decodeheavy.json')['runs'][1]['throughput']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.48",
+   "expr": "j('results/sweep_7B_cont.json')['runs'][0]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "3.68",
+   "expr": "j('results/sweep_7B_fused.json')['runs'][0]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "3.39",
+   "expr": "j('results/sweep_7B_graph.json')['runs'][0]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "4.22",
+   "expr": "j('results/sweep_7B_graph.json')['runs'][1]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.50",
+   "expr": "j('results/sweep_7B_pp2.json')['runs'][0]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.59",
+   "expr": "j('results/sweep_7B_pp2t.json')['runs'][0]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "15.30",
+   "expr": "j('results/sweep_7B_decodeheavy.json')['runs'][0]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "2.34",
+   "expr": "j('results/sweep_7B_decodeheavy.json')['runs'][1]['ttft']['p99']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "37",
+   "expr": [
+    "j('results/sweep_7B_cont.json')['runs'][0]['gpu']['mean']",
+    "j('results/sweep_7B_pp2.json')['runs'][0]['gpu']['mean']",
+    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['gpu']['mean']",
+    "j('results/sweep_7B_decodeheavy.json')['runs'][1]['gpu']['mean']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "36",
+   "expr": "j('results/sweep_7B_fused.json')['runs'][0]['gpu']['mean']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "38",
+   "expr": [
+    "j('results/sweep_7B_graph.json')['runs'][0]['gpu']['mean']",
+    "j('results/sweep_7B_graph.json')['runs'][1]['gpu']['mean']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "35",
+   "expr": "j('results/sweep_7B_pp2t.json')['runs'][0]['gpu']['mean']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "20",
+   "expr": [
+    "rx('tests/test_engines_tiny.py', r'threading\\.Barrier\\((\\d+)\\)')",
+    "rx('bench/compare.py', r'min_cpu: float = ([\\d.]+)')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "14",
+   "expr": "rx('tests/test_engines_tiny.py', r'metrics\\.shed == (\\d+)')",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "3.6",
+   "expr": "rx('Makefile', r'loads \\(([\\d.]+) GB\\)')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.15",
+   "expr": "rx('uv.lock', r'name = \"torch\"\\nversion = \"(\\d+\\.\\d+)')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1",
+   "literal": "batch size 1, 1-token prompts and the naive row's own 1x: configuration, not a measurement"
+  },
+  {
+   "text": "503",
+   "literal": "the HTTP status code returned to a shed request"
+  },
+  {
+   "text": "2026",
+   "literal": "the year of the T4 runs (results/summary.txt was committed 2026-08-31)"
+  }
+ ]
+}

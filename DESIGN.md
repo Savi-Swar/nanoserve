@@ -108,8 +108,8 @@ Behaviours: load shedding with 503 once pending + active reaches
 request and the engine frees its blocks); bounded per-stream token buffers so
 a slow reader is shed instead of stalling the shared batch; per-request
 timeouts; graceful drain on SIGTERM; structured per-request lifecycle logs.
-Sampling over HTTP is greedy only (temperature is forced to 0). There is no
-OpenAI-compatible surface yet.
+Sampling over HTTP is greedy only (temperature is forced to 0). The
+OpenAI-compatible `/v1` surface was added later; section 2 describes it.
 
 ### 1.5 Benchmark rig
 
@@ -303,6 +303,29 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    (`bench/weight_quant_study.py`, and `bench.compare --quant` paired with
    a Q8_0 or Q4_0 GGUF so the row is like for like). Not built: activation
    quantization, GPTQ/AWQ-style calibration, a quantized LM head.
+9. **The scheduler and service under CI** (2026-12-03, from the portfolio
+   review). `tests/tiny.py` builds the real `ModelRunner` around a random
+   2-layer Qwen2 (hidden 64, byte-level tokenizer, no download), and
+   `tests/test_engines_tiny.py` drives the CPU engines and
+   `InferenceService` with it on every push. CI also lints and
+   format-checks the whole tree, builds the C++ extension so its tests run,
+   and runs the model-loading oracles weekly. The tiny tests found three
+   bugs, each
+   fixed with a test that fails without the fix:
+   - Admission could overshoot `--max-queue`: the depth check and the
+     enqueue were separate steps, so a burst of concurrent submits all saw
+     room. The service now owns an in-flight counter, checked and reserved
+     under one lock and released when a request finishes; 20 concurrent
+     submits against a limit of 6 admit exactly 6.
+   - The gather-path paged step let rows that had finished but were not yet
+     evicted keep writing KV and advancing their length, which ran past
+     their block reservation (an IndexError at small block sizes). Finished
+     rows now neither write nor advance. The fused and graphed CUDA paths
+     have the same shape and were not changed or retested here; that needs
+     a CUDA box.
+   - Streaming emitted U+FFFD when a multi-byte character was split across
+     tokens. Trailing replacement characters are now held back until the
+     next token completes them, and flushed at finish.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

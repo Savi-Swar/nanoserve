@@ -1,146 +1,219 @@
 # nanoserve
 
+[![CI](https://github.com/Savi-Swar/nanoserve/actions/workflows/ci.yml/badge.svg)](https://github.com/Savi-Swar/nanoserve/actions/workflows/ci.yml)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Savi-Swar/nanoserve/blob/main/notebooks/nanoserve_gpu.ipynb)
 
-A from-scratch LLM inference server in Python and PyTorch, no custom CUDA. The
-model is a stock Qwen2.5-0.5B. The part I built is the scheduler, the layer that
-decides how requests share the GPU. The repo then uses it as an audit rig to test
-which published inference optimizations actually help on realistic workloads.
+**The question:** which published LLM-serving optimizations actually pay off
+on realistic workloads, and by how much, when each is measured on its own
+against a reference server on the same hardware?
 
-![throughput vs load](results/throughput_vs_rate.png)
+nanoserve is a from-scratch inference server in Python and PyTorch built to
+answer that. It has a continuous batcher, a paged KV cache, a Triton decode
+kernel, CUDA graphs, and an OpenAI-compatible HTTP API. The models are stock
+Qwen2.5 checkpoints. The T4 ladder and the audit use Qwen2.5-0.5B, the scale
+runs use 1.5B and 3B, the pipeline-parallel runs use 7B, and the Mac
+comparison serves 1.5B-Instruct. The scheduler, the layer that decides how
+requests share the accelerator, is the part I built. The rest of the repo uses
+it as an audit rig. Each optimization is checked token-exact against
+single-sequence decoding before any speed number is taken.
 
-## Prior results on a T4 (fp16, Kaggle, 2026)
+## Benchmark: nanoserve vs llama.cpp on this Mac
 
-Everything in this section and in "What it found" was measured on a Kaggle
-T4 GPU with the 0.5B model and is **not reproduced by the Mac harness above**.
-The vLLM comparisons (34% of vLLM on the best 0.5B engine ladder run; 86% of
-vLLM on the matched workload at 0.5B, 60% at 3B) and the vLLM bug reports are
-from that machine. Treat them as prior measurements on other hardware.
+<!-- compare:start -->
 
-| engine | throughput | vs naive | p99 TTFT |
-|---|---|---|---|
-| naive | 24.4 tok/s | 1x | 63 s |
-| static batching | 126.3 tok/s | 5.2x | 7.3 s |
-| continuous batching | 242.8 tok/s | 9.9x | 2.5 s |
-| paged KV (gather + SDPA) | 206.0 tok/s | 8.4x | 3.3 s |
-| paged KV + triton kernel | 251.7 tok/s | 10.3x | 2.4 s |
-| continuous + triton kernel | 262.0 tok/s | 10.7x | 2.2 s |
+_Pending: no uncontended `make compare` run is committed yet (`results/compare.json` is absent), so this README makes no throughput claim against llama.cpp on this Mac. `bench/fill_readme.py` writes this block from that file and CI fails if the two disagree._
+
+<!-- compare:end -->
+
+`make compare` writes this block (`bench/compare.py`, then
+`bench/fill_readme.py`). No number in it is typed by hand. Both servers get
+the same 32 prompts through the same streaming OpenAI-style client at a fixed
+concurrency. EOS is ignored on both, so every request emits exactly
+`max_tokens` tokens, and the harness checks this. The reference server's own
+run-to-run spread is the noise floor. Before each run the harness records the
+load average and every other process above 20% CPU, and waits for the machine
+to go quiet. It refuses to write the block if any run was contended.
+[DESIGN.md](DESIGN.md) §3 has the full procedure. It needs
+`brew install llama.cpp` and `make gguf`, a 3.6 GB download.
+
+## Prior results on a T4 GPU
+
+Everything in this section was measured on a Kaggle T4 with fp16 weights in 2026. The Mac benchmark does not reproduce any of it: vLLM does not run on
+macOS, and the Triton kernel and CUDA graphs need CUDA.
+[results/summary.txt](results/summary.txt) is the output of
+`scripts/gpu_run.py` from 2026-08-31. The raw per-study JSON behind it was not
+kept when that session ended, so summary.txt is the committed artifact for
+every row that cites it. Those rows are single runs. The rows that cite a JSON
+file use that file, and the text says how many runs it holds.
+
+![throughput vs offered load](results/throughput_vs_rate.png)
+
+_T4, Qwen2.5-0.5B, fp16: peak output tok/s per engine against offered load,
+one run per point ([results/summary.txt](results/summary.txt),
+2026-08-31)._
+
+**The engine ladder.** Qwen2.5-0.5B on an open-loop Poisson load at 4, 8 and
+16 req/s, with 32 requests and 48-token outputs. Each row is that engine's
+peak across the rates, one run.
+
+| engine                           | peak throughput | vs naive  | TTFT p99   |
+| -------------------------------- | --------------- | --------- | ---------- |
+| naive                            | 24.4 tok/s      | 1x        | 62.9 s     |
+| static batching                  | 126.3 tok/s     | 5.2x      | 7.3 s      |
+| continuous batching              | 242.8 tok/s     | 9.9x      | 2.5 s      |
+| paged KV (gather + SDPA)         | 206.0 tok/s     | 8.4x      | 3.3 s      |
+| paged KV + Triton kernel         | 251.7 tok/s     | 10.3x     | 2.4 s      |
+| continuous + Triton kernel       | 262.0 tok/s     | 10.7x     | 2.2 s      |
 | **paged + kernel + CUDA graphs** | **578.3 tok/s** | **23.7x** | **0.57 s** |
 
-(one internally consistent T4 run; earlier runs put the pre-graph engines
-at 273-287 tok/s, same ladder shape)
+The decode attention is a hand-written Triton kernel. It uses online softmax,
+native GQA and block-table indexing over the paged pool, with split-K
+flash-decoding. At op level it is 4.5x to 7.8x faster than the PyTorch SDPA
+path at a 2048-token context and batch 1 to 32
+([results/kernel_bench.json](results/kernel_bench.json)). With SDPA the
+measured decode-scaling knee sat at about batch 4, against a roofline
+prediction of 39. With the kernel, throughput still scaled linearly at the
+largest batch that fit
+([results/crossover_triton.json](results/crossover_triton.json)). Capturing
+the whole fused decode step in a CUDA graph removed the launch overhead that
+dominated it. The step at batch 1 and a 128-token context falls from 34.0 ms
+to 9.4 ms ([results/graph_bench.json](results/graph_bench.json)).
+[docs/kernel.md](docs/kernel.md) has the details and the failed attempts.
 
-The decode attention is a hand-written Triton kernel (online softmax, native
-GQA, block-table indexing over the paged pool, split-K flash-decoding): 5-8x
-over the PyTorch SDPA path at op level, and it moves the measured decode-
-scaling knee from B~4 out beyond the testable range. Capturing the whole
-fused decode step in CUDA graphs then removed the launch overhead that
-dominated it: the step falls from 34 to 9.4 ms, and the graphed engine more
-than doubles the eager one end to end (+88.7% at the 5-run noise floor,
-419.8 vs 222.4 tok/s). Details and the instructive failures in
-[docs/kernel.md](docs/kernel.md). Best engine reaches 34% of vLLM (1,715
-tok/s) and beats vLLM's TTFT p99 on this workload (574 ms vs 966 ms).
-Measured as goodput (req/s meeting a 500 ms TTFT / 50 ms TPOT SLO)
-continuous sustains roughly 200x naive.
+**Against vLLM.** On the same ladder workload, vLLM reached 1,715 tok/s, so the
+best nanoserve engine runs at 34% of vLLM. Its TTFT p99 is lower than vLLM's:
+574 ms against 966 ms. On an offered load matched to vLLM's (16 req/s, 32
+requests, 48-token outputs, five runs per system), the graphed engine reached
+543.8 ± 20.9 tok/s against vLLM's 631.1 ± 64.8. That is a ratio of 0.86, with
+a five-run interval of [0.75, 1.00]
+([results/match.json](results/match.json)). At 3B on the same workload, with
+one run per system, it reached 232.0 tok/s against 386.1
+([results/scale_serve.json](results/scale_serve.json),
+[results/vllm_3B.json](results/vllm_3B.json)). [HANDOFF.md](HANDOFF.md)
+tracks reproducing the vLLM rows on a GPU box.
+
+**Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
+SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for
+naive (summary.txt).
 
 ## What it found
 
-- The paged cache's throughput penalty was the attention path, not paging.
-  Gather-paged runs 16-19% behind continuous; with the kernel reading the pool
-  through the block table directly, paged matches continuous while keeping the
-  68%->4% fragmentation win.
-- Speculative decoding is a net loss under batching on generic traffic. I built
-  speculation inside the continuous batch (token-exact) and measured it drop from
-  0.97x to 0.40x as the batch grows on generic prose, while staying a 2-5x win on
-  repetitive text. That matches a cost model that predicts the win/loss crossover
-  from acceptance rate and the roofline batch size. The usual "2.7x speculative
-  decoding" figure is a batch-1, grounded-workload number.
-- Static batching has the worst TTFT tail of any engine on the real Azure trace,
-  worse than naive, from head-of-line blocking. The synthetic benchmark hid this.
-- Paged KV cuts fragmentation from 68% to 4% (3x more sequences per byte) but runs
-  about 16% slower than continuous, past the noise floor. It buys capacity, not
-  speed.
-- 8-bit KV is nearly free (perplexity 27.9 vs 28.7 fp16, half the memory). Prefix
-  caching saves 70% of prefill on shared prompts. My naive 4-bit quantizer falls
-  apart (perplexity 443).
-- A C++ port of the scheduler hot path only claims what a pre-written gate
-  licenses: Python overhead is 9.5-15.8% of a decode step on the gather path but
-  0.2-3.2% on the fused path, so the C++ story is proven differently - identical
-  scheduling decisions by hash over replayed traces, a lock-free allocator whose
-  naive CAS loop collapsed ~100x under contention until backoff fixed it, and
-  serving token-identical output through the C++ allocator ([docs/cpp.md](docs/cpp.md)).
-- The kernel's latency claim survived the noise rule twice: continuous_fused
-  p99 inter-token latency 67-70 ms vs continuous 74-77 ms, per-run ranges
-  non-overlapping in two independent runs.
-- Tail measurement caught two real bugs: a 2-second worst-case inter-token gap
-  (Triton JIT compiling a kernel variant inside a request; every variant now
-  compiles at engine start, and the re-run measured max falling from 1380 to
-  155 ms) and an admission wedge where a request too big to ever fit killed
-  the engine thread and starved the queue (now rejected).
+- **The paged cache's throughput penalty came from the attention path, not
+  from paging.** With gather plus SDPA, paged runs at 206.0 tok/s against
+  continuous at 242.8, about 15% behind. When the kernel reads the pool
+  through the block table directly, paged reaches 251.7 against 262.0 for
+  continuous with the kernel. It keeps the fragmentation win: 68% of reserved
+  KV is wasted with contiguous reservation and 4% with paged, so 128
+  sequences fit in 256 MiB instead of 42. These are all single runs.
+- **Speculative decoding is a net loss under batching on generic traffic.**
+  Speculation inside the continuous batch is token-exact. On generic prose it
+  peaks at 1.0x against plain continuous batching and is a net loss from batch
+  2 upward. On repetitive, grounded text it stays a win, peaking at 5.4x. At
+  batch 1, prompt-lookup drafting commits 2.7 tokens per forward on grounded
+  text and 1.07 on generic text. The often-quoted speculative speedup is a
+  batch-1 figure on a grounded workload (summary.txt).
+- **Static batching has the worst TTFT tail of any engine on the Azure trace,
+  worse than naive, because of head-of-line blocking.** The synthetic
+  benchmark hid this. The trace run's raw output was not kept;
+  [docs/writeup.md](docs/writeup.md) has its table.
+- **8-bit KV is nearly free; 4-bit is not.** 8-bit KV gives perplexity 27.9
+  against 28.7 for fp16, at half the memory. A naive 4-bit quantizer gives 443. Prefix caching skips 70% of prefill when prompts share a prefix and 6%
+  when they do not, with identical output (summary.txt).
+- **The C++ port of the scheduler hot path claims only what a pre-written gate
+  allows.** Python overhead is 12% to 18% of a decode step on the gather path
+  and 0% to 6% on the fused path
+  ([results/overhead_gate.json](results/overhead_gate.json)). So the C++ work
+  is justified on other grounds:
+  - It makes identical scheduling decisions to the Python scheduler, checked
+    by hash over replayed traces.
+  - It serves token-identical output through the C++ allocator.
+  - It has a lock-free allocator. Its naive CAS loop fell from 427.7 to 4.1
+    Mops/s at 8 threads, and a Treiber stack with backoff holds 365.5
+    ([results/contention.txt](results/contention.txt),
+    [docs/cpp.md](docs/cpp.md)).
+- **The kernel's latency claim survived the noise rule.** Over five runs on
+  the T4, p99 inter-token latency per run ranged from 66.9 to 67.9 ms for
+  continuous with the kernel, and from 71.5 to 74.7 ms for continuous. The
+  ranges do not overlap ([results/latency_cont.json](results/latency_cont.json)).
+- **Measuring the tail caught two real bugs.**
+  - A worst-case inter-token gap of seconds, caused by Triton JIT-compiling a
+    kernel variant inside a request. Every variant now compiles at engine
+    start, and the re-run's worst gap was 154.6 ms
+    ([results/latency.json](results/latency.json)). The pre-fix run is not
+    committed.
+  - An admission wedge, where a request too big to ever fit killed the engine
+    thread. Such requests are now rejected.
+- **Predictions were committed before measurement.** A two-bandwidth cost
+  model was calibrated only on 0.5B. Its preregistered two-point fit predicted
+  the 3B decode step at 29.2 ms, and the measurement was 30.8 ms, inside the
+  15% band. Its interval priors were falsified in one consistent direction:
+  the T4 streams weights at 262 GB/s, outside the prior range of 105.5 to
+  184.3. Its claim about vLLM was wrong. The percent-of-vLLM falls with scale,
+  0.81 to 0.68 to 0.60 at 0.5B, 1.5B and 3B, because what remains at scale is
+  kernel quality, not overhead
+  ([results/scale_serve.json](results/scale_serve.json),
+  [results/scale_serve_predictions.json](results/scale_serve_predictions.json)).
+- **A model bigger than the GPU.** Qwen2.5-7B (15.2 GB in fp16) does not fit
+  on one T4, so the runner shards layers and their KV pools across two. The
+  output stays token-exact through the cut. All rows are single runs:
 
-- Predictions committed before measurement: a two-bandwidth cost model
-  calibrated only on 0.5B predicted the 3B decode step within 5.4% via its
-  preregistered two-point fit, while its interval priors were falsified in a
-  single consistent direction (the T4 streams weights at 262 GB/s, faster
-  than the prior allowed) and its direction claim about vLLM was cleanly
-  wrong: matched-workload percent-of-vLLM falls with scale (86% at 0.5B with
-  5-run error bars [75%, 100%], 60% at 3B) because what remains at scale is
-  kernel quality, not overhead.
+  | engine (7B, two T4s)  | load                   | tok/s | TTFT p99 | GPU util | source                                                         |
+  | --------------------- | ---------------------- | ----- | -------- | -------- | -------------------------------------------------------------- |
+  | continuous            | 8 req/s, 24 × 48 tok   | 114.5 | 3.48 s   | 37%      | [sweep_7B_cont.json](results/sweep_7B_cont.json)               |
+  | paged + kernel        | 8 req/s, 24 × 48 tok   | 114.9 | 3.68 s   | 36%      | [sweep_7B_fused.json](results/sweep_7B_fused.json)             |
+  | + CUDA graphs         | 8 req/s, 24 × 48 tok   | 119.2 | 3.39 s   | 38%      | [sweep_7B_graph.json](results/sweep_7B_graph.json)             |
+  | + CUDA graphs         | 16 req/s, 24 × 48 tok  | 125.8 | 4.22 s   | 38%      | [sweep_7B_graph.json](results/sweep_7B_graph.json)             |
+  | microbatch interleave | 8 req/s, 24 × 48 tok   | 97.3  | 0.50 s   | 37%      | [sweep_7B_pp2.json](results/sweep_7B_pp2.json)                 |
+  | interleave, threaded  | 8 req/s, 24 × 48 tok   | 93.9  | 0.59 s   | 35%      | [sweep_7B_pp2t.json](results/sweep_7B_pp2t.json)               |
+  | CUDA graphs           | 16 req/s, 32 × 128 tok | 151.3 | 15.30 s  | 37%      | [sweep_7B_decodeheavy.json](results/sweep_7B_decodeheavy.json) |
+  | graphs + interleave   | 16 req/s, 32 × 128 tok | 142.1 | 2.34 s   | 37%      | [sweep_7B_decodeheavy.json](results/sweep_7B_decodeheavy.json) |
 
-- A model bigger than the GPU: Qwen2.5-7B (15.2 GB fp16) does not fit one
-  T4, so the runner shards layers and their KV pools across two, token-exact
-  through the cut, 116.7 tok/s under continuous batching (8x naive). The 36%
-  GPU utilization is the pipeline bubble, and microbatch interleaving failed
-  to fill it twice; the diagnostic explains why (the step is 71%
-  python-issue-bound on this host, so no issue order or thread can overlap
-  it) and hands interleaving a consolation prize: TTFT p99 falls 3.5s to
-  0.54s from the doubled admission capacity. Per-stage CUDA graphs then cut
-  the decode step to the measured hardware floor for serial stages (~66 ms
-  of weight reads), worth 174-180 tok/s at depth 32, 12x naive, token-exact
-  and four capture bugs deep (including positions constant-folded by a
-  compiled wrapper). The graph-plus-interleave rematch removed every
-  software obstacle it found (a 27.7 ms pinned-memory stall among them) and
-  still measured parity; the substrate probe explains it: this host
-  overlaps raw kernels 1.91x but pipeline chains only 1.21x with
-  peer-to-peer disabled, and that window goes to per-round python. The
-  interleave's real value, measured twice: TTFT p99 15.3 s to 2.34 s under
-  overload ([docs/pp.md](docs/pp.md)).
+  The GPU utilization near 37% is the pipeline bubble. Interleaving
+  microbatches did not fill it, because on this host the per-round Python
+  issue time is larger than the overlap the hardware allows.
+  [docs/pp.md](docs/pp.md) has the diagnostics. The interleave's measured
+  value is the TTFT tail under overload: p99 fell from 15.30 s to 2.34 s at a
+  small cost in throughput.
 
-Method, tables, and the numbers that didn't hold up are in
-[docs/writeup.md](docs/writeup.md).
+[docs/writeup.md](docs/writeup.md) has the method, the tables, and the numbers
+that did not hold up. Its tables come from earlier runs than summary.txt;
+each doc's status line says which.
 
 ## The audit
 
-Implement published optimizations one at a time in a rig I control, ablate each
-in isolation, and measure them on workloads I pick instead of the one each paper
-picked for itself. Everything is measured past a noise floor (`make noise`) and
-checked token-exact against naive before any speed number.
+Each published optimization is implemented in a rig I control and ablated in
+isolation, on workloads I pick instead of the one its paper picked. Every one
+is checked token-exact against naive before any speed number is taken. The
+comparisons that claim a speedup are marked with their run count. The T4 rows
+below are single runs from summary.txt unless a file is named.
 
-| optimization | result | `make` |
-|---|---|---|
-| spec decoding, batch 1 | 2.7x on repetitive text, 1.0x on generic. A workload property, not a method one. | `spec` |
-| spec decoding, in the batch | net loss on generic once you batch (0.97x to 0.40x), 2-5x win on grounded. Matches the cost model. | `spec-batched` |
-| prefix caching | holds up: 70% of prefill saved on a shared prompt, ~0 without, output identical | `prefix` |
-| KV quantization | 8-bit nearly lossless (ppl 27.9 vs 28.7), 4-bit collapses (443) | `kvquant` |
-| goodput under SLO | continuous sustains ~200x naive's sustainable load | `goodput` |
-| roofline crossover | predicted B* around 39; measured knee at B~4 on a T4 (real overheads pull it ~10x in) | `crossover` |
-| scale axis | predicted then measured at 0.5B/1.5B/3B: B* 39→53→82 (matches), generic spec acceptance stays ~1.0, so the batched-generic inversion holds across scale; grounded 4.0 and 8-bit KV stay cheap too | `scale-predict` / `scale` |
-| chunked prefill | left out; its payoff is tail latency the noise floor would bury | |
+| optimization                | result                                                                                                                             | `make`                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| spec decoding, batch 1      | 2.7 tokens per forward on grounded text, 1.07 on generic: a property of the workload, not the method                               | `spec`                    |
+| spec decoding, in the batch | peak 1.0x and a net loss from batch 2 on generic, up to 5.4x on grounded                                                           | `spec-batched`            |
+| prefix caching              | 70% of prefill saved with a shared prefix, 6% without, output identical                                                            | `prefix`                  |
+| KV quantization             | 8-bit nearly lossless (perplexity 27.9 vs 28.7), 4-bit collapses (443)                                                             | `kvquant`                 |
+| goodput under SLO           | 3.0 req/s continuous, 0.0 naive                                                                                                    | `goodput`                 |
+| roofline crossover          | predicted B* of 39, measured knee near batch 4 with SDPA; real overheads pull it in                                                | `crossover`               |
+| scale axis                  | at 0.5B, 1.5B and 3B the predicted B* moves 39, 53, 82; generic batch-1 spec stays near 1.0 tokens per forward and grounded at 4.0 | `scale-predict` / `scale` |
+| chunked prefill             | left out: its payoff is tail latency the noise floor would bury                                                                    |                           |
 
 ## Running it
 
 ```bash
-uv sync                  # .venv with torch, transformers, pytest, ruff
-make compare             # the benchmark table at the top of this README (needs llama.cpp + make gguf)
-make all                 # memory ablation + engine sweep + graphs -> results/
-make audit               # spec + prefix + KV-quant ablations
-make bench DEVICE=cuda   # the sweep on a GPU
+uv sync                                  # .venv with torch, transformers, pytest, ruff
+uv run python -m pytest -q               # fast tests, no download
+make compare                             # the Mac benchmark block (needs llama.cpp + make gguf)
+make all                                 # memory ablation + engine sweep + graphs -> results/
+make audit                               # spec + prefix + KV-quant ablations
+make bench DEVICE=cuda                   # the sweep on a GPU
 ```
 
-`make` with no target lists everything. The full GPU pipeline (ladder, trace,
-audit, batched-spec, goodput, vLLM ceiling) is one command,
-`python scripts/gpu_run.py`, or the Colab/Kaggle notebook linked above. See
-[docs/gpu_run.md](docs/gpu_run.md). There's also a Dockerfile:
+Every `make` target runs through `uv run`, and `make` with no target lists
+them all. The full GPU pipeline (ladder, trace, audit, batched spec, goodput,
+vLLM ceiling) is one command, `uv run python scripts/gpu_run.py`, or the
+Colab/Kaggle notebook linked at the top. See [docs/gpu_run.md](docs/gpu_run.md).
+There is also a Dockerfile:
 
 ```bash
 docker build -t nanoserve . && docker run --rm -v $(pwd)/results:/app/results nanoserve
@@ -148,12 +221,11 @@ docker build -t nanoserve . && docker run --rm -v $(pwd)/results:/app/results na
 
 ## Serving
 
-It runs as an actual HTTP server with a real request lifecycle, not just a
-benchmark loop. Concurrent clients land in one shared queue and the continuous
-batcher serves them together.
+It runs as an HTTP server with a real request lifecycle. Concurrent clients
+land in one shared queue, and the continuous batcher serves them together.
 
 ```bash
-python serve.py --engine paged --port 8000 --model Qwen/Qwen2.5-1.5B-Instruct --log
+uv run python serve.py --engine paged --port 8000 --model Qwen/Qwen2.5-1.5B-Instruct --log
 # picks CUDA, else MPS (Apple Silicon, fp16), else CPU
 
 # OpenAI-compatible: point any OpenAI client at http://localhost:8000/v1
@@ -170,25 +242,35 @@ curl -s  -XPOST localhost:8000/generate -d '{"prompt":"The capital of France is"
 curl -sN -XPOST localhost:8000/generate -d '{"prompt":"Tell me a story","max_tokens":64,"stream":true}'
 ```
 
-`/v1/completions` and `/v1/chat/completions` follow the OpenAI shapes: JSON
-or SSE streaming, `finish_reason`, `usage` (in the final chunk when
-`stream_options.include_usage` is set), `data: [DONE]`. Chat requests go
-through the model's chat template. The benchmark harness drives nanoserve and
-llama.cpp through this endpoint with one client.
+`/v1/completions` and `/v1/chat/completions` follow the OpenAI shapes:
 
-- **Backpressure / load shedding** — a request is admitted only while the queue is
-  under `--max-queue`; past that it's a 503 instead of an unbounded queue. A 20-way
-  burst against a 6-deep queue served 7 and shed 13.
-- **Cancellation on disconnect** — `stream:true` streams tokens over SSE; when a
-  client hangs up, the engine evicts that sequence from the running batch mid-step
-  and returns its KV blocks to the pool. `make cancel-chaos` proves zero block
-  leakage across thousands of abort cycles (allocator stress + the real paged engine
-  killing a random subset of each batch mid-stream).
-- **Timeouts** (`--request-timeout`), **graceful shutdown** (SIGTERM drains
-  in-flight work), and **structured per-request logs** (`--log`: `queued →
-  scheduled → first_token → finished|cancelled|timeout`, traceable by id).
+- JSON or SSE streaming, ending with `data: [DONE]`;
+- `finish_reason`;
+- `usage`, sent in the final chunk when `stream_options.include_usage` is set;
+- `response_format` with a JSON schema, for constrained decoding.
 
-`/metrics` is Prometheus text:
+Chat requests go through the model's chat template. The benchmark harness
+drives nanoserve and llama.cpp through this endpoint with one client.
+
+- **Backpressure and load shedding.** A request is admitted only while fewer
+  than `--max-queue` requests are in flight. The check and the reservation
+  happen in one step, so a burst cannot overshoot. Past the limit the server
+  returns a 503 instead of queueing without bound.
+  `tests/test_engines_tiny.py` fires 20 concurrent requests against a limit of
+  6: 6 are served and 14 shed.
+- **Cancellation on disconnect.** `stream:true` streams tokens over SSE. When a
+  client hangs up, the engine evicts that sequence from the running batch
+  mid-step and returns its KV blocks to the pool. `make cancel-chaos` checks
+  that no block leaks across thousands of abort cycles: allocator stress, plus
+  the real paged engine killing a random subset of each batch mid-stream.
+- **Lifecycle.**
+  - Timeouts: `--request-timeout`.
+  - Graceful shutdown: SIGTERM drains in-flight work.
+  - Structured per-request logs: `--log` records `queued → scheduled →
+first_token → finished|cancelled|timeout`, traceable by id.
+
+`/metrics` is Prometheus text. The values below are an illustrative example,
+not a measurement:
 
 ```
 $ curl -s localhost:8000/metrics
@@ -208,28 +290,38 @@ Four engines, each a step up from the last:
 naive           one request at a time             baseline
 static batching wait for N, run together          GPU idles when short reqs finish
 continuous      evict finished, admit waiting     slot reused right away
-paged KV cache  block allocator + free list        3x concurrency per byte
+paged KV cache  block allocator + free list       more sequences per byte
 ```
 
-Paged stores KV in fixed blocks from a free list, so a sequence grows on demand
-instead of reserving room for the longest length it might reach. On 64
-length-skewed sequences that drops fragmentation from 68% to 4%. It costs about
-16% throughput against the contiguous engine because the per-step block gather is
-real work even after vectorizing it. The gain is capacity under memory pressure.
+The paged engine stores KV in fixed blocks from a free list. A sequence grows
+on demand instead of reserving room for the longest length it might reach. On
+length-skewed sequences that drops fragmentation from 68% to 4%. With gather
+plus SDPA it costs about 15% throughput against the contiguous engine, in one
+T4 run, because the per-step block gather is real work even after vectorizing
+it. The gain is capacity under memory pressure.
 
 ## Correctness
 
-Batched, paged, speculative (single-sequence and in-batch), and prefix-cached
-decoding are all checked token-for-token against naive single-sequence decoding
-under greedy, including 1-token prompts, permutation across batch positions, block
-boundaries, and speculative accept/reject. These change speed and memory, not the
-output. Separately, a chaos harness asserts the KV block pool never leaks under
-cancellation: every block is always either free or in exactly one sequence, across
-thousands of mid-stream abort cycles (`make cancel-chaos`).
+Each of these is checked token-for-token against naive single-sequence
+decoding under greedy:
+
+- batched decoding;
+- paged decoding;
+- speculative decoding, both single-sequence and in-batch, and with a draft
+  model;
+- prefix-cached decoding;
+- batching over int8 and int4 weight-quantized models, against the same
+  quantized model.
+
+The checks include 1-token prompts, permutation across batch positions, block
+boundaries, and speculative accept and reject. These change speed and memory,
+not the output. Separately, a chaos harness asserts that the KV block pool
+never leaks under cancellation. Every block is always either free or in
+exactly one sequence (`make cancel-chaos`).
 
 ```bash
-python -m pytest -q                                        # fast tests
-RUN_SLOW=1 python -m pytest tests/test_equivalence.py -q    # the token-exactness oracle (loads the model)
+uv run python -m pytest -q                      # fast tests (engines + service on a tiny random model)
+RUN_SLOW=1 uv run python -m pytest -q -rs       # adds the oracles that load Qwen2.5-0.5B
 ```
 
 ## Layout
@@ -237,62 +329,73 @@ RUN_SLOW=1 python -m pytest tests/test_equivalence.py -q    # the token-exactnes
 ```
 server/
   request.py       Request + SamplingParams, latency/SLO properties
-  model.py         ModelRunner: prefill / decode / decode_many, sampling
+  model.py         ModelRunner: prefill / decode / decode_many, sampling, weight quant
   batched.py       BatchState: left-padded contiguous batched KV
   paged_cache.py   BlockAllocator: free list, block tables, fragmentation metrics
   paged_exec.py    PagedKVStore + PagedBatchState: KV in blocks, vectorized gather
+  prefix_blocks.py block-level prefix sharing for the paged engine
   speculative.py   single-sequence prompt-lookup speculative decoding
   spec_batched.py  speculative decoding inside the continuous batch (paged)
+  spec_draft.py    draft-model speculative decoding with adaptive k
+  constrained.py   JSON-schema constrained decoding (pushdown automaton + vocab index)
+  weight_quant.py  weight-only int8 / int4 linear layers
+  stops.py         stop strings across token boundaries
   prefix_cache.py  prefix KV reuse
   kv_quant.py      low-bit KV cache quantization
-  engine.py        naive / static / continuous / paged / spec-in-batch engines
-  service.py       HTTP service: OpenAI /v1 + native /generate, backpressure, /metrics
+  kernels/         Triton decode attention
+  engine.py        naive / static / continuous / paged / fused / graph engines
+  service.py       HTTP service: OpenAI /v1 + native /generate, admission, /metrics
 serve.py           run it as a server
+cpp/               C++ scheduler hot path + lock-free allocator (pybind11, `make cpp`)
 bench/
-  compare.py       THE benchmark: nanoserve vs llama.cpp on this machine -> README table
+  compare.py       nanoserve vs llama.cpp on this machine -> the README block
+  fill_readme.py   pastes results/compare.json into README.md; --check for CI
   workload.py      open-loop Poisson load generator + prompt bank
   trace.py         Azure LLM inference trace replay
-  synthetic_trace.py  synthetic long-context (RAG-style) workload
   metrics.py       throughput, TTFT/e2e/queue/TPOT tails, goodput
-  gpu.py           nvidia-smi utilization sampler (no-op off CUDA)
-  run_bench.py     one engine, one workload -> report
-  sweep.py         engine x rate grid -> results/sweep.json
+  sweep.py         engine x rate grid
   repeat.py        N-run stats: mean, 95% CI, noise floor
-  memory_study.py  KV fragmentation ablation
-  cancel_chaos.py  block-leak chaos harness: cancel/abort cycles, zero-leak invariant
-  goodput_study.py req/s meeting a TTFT + TPOT SLO
-  spec_study.py    speculative decoding tokens/forward (batch 1)
-  spec_batched_study.py  spec-in-batch vs continuous
-  spec_cost.py     analytical spec speedup / crossover model
-  prefix_study.py  prefix caching prefill savings
-  kv_quant_study.py  KV quant memory vs perplexity
-  trace_compare.py all engines on the real trace
-  roofline.py      analytical throughput ceiling + predicted crossover
-  crossover_study.py  measured vs predicted decode crossover batch
-  scale_predict.py predicted moving crossover across model size (GPU-free)
-  scale_study.py   rerun the audit at 0.5B / 1.5B / 3B
   regression.py    perf-regression gate for CI
-  plot.py          sweep grid -> PNGs
+  *_study.py       one ablation each (memory, goodput, spec, prefix, kv_quant,
+                   constrained, spec_draft, weight_quant, scale, latency, storm)
+  roofline.py      analytical throughput ceiling + predicted crossover
   vllm_ref.py      vLLM reference ceiling
-scripts/gpu_run.py   the whole GPU pipeline -> results/summary.txt
-notebooks/           Kaggle/Colab GPU + scale notebooks
-DESIGN.md            architecture as it is, the quarter plan, benchmark methodology
-docs/                writeup.md, research.md, frontier/, gpu_run.md
-tests/               fast tests + a guarded token-exactness oracle
+scripts/gpu_run.py the whole GPU pipeline -> results/summary.txt
+notebooks/         Kaggle/Colab GPU + scale notebooks
+DESIGN.md          architecture as it is, the plan, benchmark methodology
+docs/              writeup.md, kernel.md, cpp.md, pp.md, research.md, frontier/
+tests/             fast tests (tiny.py: a random 2-layer model for the engines),
+                   plus guarded oracles that load the real model
 ```
 
-On Apple Silicon the server runs fp16 on MPS (token-exact against CPU fp32
-greedy on torch 2.15; bf16 is not and stays off). The MPS matmul failure that
-once forced CPU is gone. CUDA runs fp16; CPU fp32.
+On Apple Silicon the server runs fp16 on MPS. That is token-exact against CPU
+fp32 greedy on torch 2.15; bf16 is not, so it stays off. CUDA runs fp16 and
+CPU runs fp32.
 
 ## CI
 
-GitHub Actions installs with uv, lints the files this quarter touched with
-ruff, runs `pytest -q` (fast tests, no GPU, including the OpenAI API tests
-against a stub service) and a perf-regression gate (`bench.regression
---check`) that fails the build if paged fragmentation or allocator throughput
-regresses past a threshold. It uses a deterministic no-model
-proxy so CI needs no GPU. Refresh the baseline with `bench.regression --update-baseline`.
+GitHub Actions installs with uv and runs these on every push:
+
+- `ruff check .` and `ruff format --check .` over the whole tree;
+- `make cpp` to build the C++ extension, so its tests run instead of
+  skipping;
+- `bench.fill_readme --check`, which requires the benchmark block to match
+  `results/compare.json`, or to hold the pending notice while that file is
+  absent;
+- `pytest -q -rs`.
+
+The fast suite runs every CPU engine and the real `InferenceService` over a
+random 2-layer Qwen2 with a byte-level tokenizer (`tests/tiny.py`). That
+covers admission and shedding, cancellation, timeouts, drain and streaming,
+with no download.
+
+A perf-regression gate (`bench.regression --check`) uses a deterministic
+no-model proxy. It fails the build if paged fragmentation or capacity
+regresses past its threshold. Allocator ops/s only warns, because runner
+timing is noisy. A weekly scheduled job, also runnable on demand, runs the
+model-loading oracles on the real Qwen2.5-0.5B on CPU.
+`tests/test_readme_numbers.py` fails if a number in this README is not
+generated or mapped to a committed result.
 
 ## License
 

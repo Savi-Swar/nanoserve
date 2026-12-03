@@ -29,10 +29,3 @@ days". Tailscale Funnel is free, needs a Tailscale account (GitHub login
 works) and gives a stable `*.ts.net` hostname with HTTPS. Recommendation:
 Tailscale Funnel, zero cost, no domain. Savi must sign in to Tailscale on
 this Mac once; the session will do the rest.
-
-## 3. Shared notes folder writes were denied under auto mode
-
-Writing hand-over notes into the shared side-session-notes folder was denied
-twice by the auto-mode permission classifier on 2026-12-02 ("Unsanctioned
-Communication"). It worked once bypass permissions were on. If auto mode
-returns, expect the same.

@@ -1,5 +1,10 @@
 # nanoserve writeup
 
+> Status: an earlier snapshot. Its tables come from T4 runs before the one in
+> `results/summary.txt` (2026-08-31), so its numbers differ from the README's.
+> The README's numbers are the committed ones; this file keeps the method and
+> the reasoning.
+
 A from-scratch LLM inference server. The model is a stock Qwen2.5-0.5B; the
 scheduler and KV-cache memory manager are written by hand in Python/PyTorch with
 no custom CUDA. Every throughput step is a scheduling decision, measured on the

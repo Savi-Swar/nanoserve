@@ -1,5 +1,9 @@
 # The decode-attention kernel
 
+> Status: the op-level table here is from an earlier run than
+> `results/kernel_bench.json`. The README quotes the committed JSON (4.5x to
+> 7.8x); this file keeps the design and the failed attempts.
+
 The 16%-of-vLLM gap in the original numbers had one owner: decode attention ran
 as `repeat_kv` copies plus unfused SDPA over a contiguous gather of the paged
 pool, all orchestrated from Python. This writes that path out of existence: a

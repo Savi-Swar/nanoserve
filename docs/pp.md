@@ -1,5 +1,10 @@
 # Serving a model bigger than the GPU
 
+> Status: the tables here are from runs before the committed
+> `results/sweep_7B_*.json`, and several diagnostics (pp_diag, overlap_probe)
+> were never committed as data. The README's 7B table uses only the committed
+> JSON; treat the other numbers here as notes.
+
 Qwen2.5-7B is 15.2 GB of fp16 weights; a T4 has 14.6 GB usable. Serving it
 at all requires splitting the model, so this chapter runs on a two-T4 pair:
 layers 0-11 with the embeddings on gpu0 (6.2 GiB), layers 12-27 with the
