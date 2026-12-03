@@ -21,10 +21,11 @@ SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
 MODEL = os.environ.get("NANOSERVE_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 ENGINE = os.environ.get("NANOSERVE_ENGINE", "paged_fused_graph")
 RUNS = os.environ.get("NANOSERVE_RUNS", "5")
-WORK = "/kaggle/working"
-REPO = f"{WORK}/nanoserve"
-OUT = f"{WORK}/out"
-VLLM_VENV = f"{WORK}/venv-vllm"
+# the repo and both venvs live outside /kaggle/working, so the kernel output
+# (everything under /kaggle/working) is only the results
+REPO = "/tmp/nanoserve"
+OUT = "/kaggle/working/out"
+VLLM_VENV = "/tmp/venv-vllm"
 
 
 def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
@@ -34,6 +35,11 @@ def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
 
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
+    # the image's uv settings send installs to the system interpreter; log
+    # them and clear them so each venv gets its own packages
+    for k in sorted(os.environ):
+        if k.startswith("UV_") or k in ("VIRTUAL_ENV", "PIP_TARGET"):
+            print(f"unset {k}={os.environ.pop(k)}", flush=True)
     sh("nvidia-smi")
     sh(
         f"rm -rf {REPO} && git clone -q https://github.com/Savi-Swar/nanoserve.git {REPO}"
@@ -41,11 +47,14 @@ def main() -> int:
     sh(f"git checkout -q {SHA} && git log --oneline -1", cwd=REPO)
     sh(f"{sys.executable} -m pip install -q uv")
     sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
-    sh(f"VIRTUAL_ENV={VLLM_VENV} uv pip install -q vllm")
+    # --python, not VIRTUAL_ENV: the Kaggle image points uv at the system
+    # interpreter, and the first run installed vLLM there
+    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
     sh(
         f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
     )
     sh("uv sync -q --python 3.12", cwd=REPO)
+    sh(".venv/bin/python -c 'import sys; print(sys.prefix)'", cwd=REPO)
     sh(
         ".venv/bin/python -c 'import torch; print(torch.__version__, "
         "torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0))'",
