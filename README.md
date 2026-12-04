@@ -160,10 +160,9 @@ session, `Qwen/Qwen2.5-1.5B-Instruct` in fp16, the README's own harness
 (`bench.compare`: greedy 128-token completions, five runs per cell), vLLM
 `0.34.0` against `paged_fused_graph`, run twice with the server order
 swapped. Every run started at a 1-minute load of 1.9 or below with no other
-process over the harness's limits; the load was 5.08 when the first
-comparison began, just after the session installed vLLM. The files record
-commit `51ae345`, a clean checkout, made before studies recorded a dirty
-flag. nanoserve matches vLLM at concurrency 1
+process over the harness's limits; the session's load was 5.08 when the
+first comparison began. The files record commit `51ae345` (no dirty flag
+existed then). nanoserve matches vLLM at concurrency 1
 (108% and 110% of its tokens/s, within noise in both orders), with a higher
 TTFT p50 (48 against 34 ms). It falls to 74% at concurrency 8 and to 52%
 and 53% at concurrency 32 ([vLLM first](results/compare_t4_vllm_first.md),
