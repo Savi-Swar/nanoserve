@@ -16,6 +16,15 @@ work at best). Draft length adapts per request: it grows by one after a fully
 accepted round and halves after a round that accepted nothing, between 1 and
 `max_k`, so a request the draft predicts badly stops paying for long drafts.
 
+Hybrid drafting (`lookup=N`, `serve.py --draft-lookup N`): before asking
+the draft model, look for the last N context tokens earlier in the context
+(prompt lookup) and, on a hit, propose what followed them, up to
+`lookup_max` tokens, at the cost of no forward at all. Only on a miss does
+the draft model run; its cache catches up lazily on the tokens committed
+meanwhile (one multi-token forward). Code edits, rewrites and quoted
+material hit often; open prose rarely does and costs what plain draft-model
+speculation costs. The adaptive k only learns from draft-model rounds.
+
 Batch-1 by design (one request at a time, like the naive engine): the
 roadmap's claim is "1.8x or better on greedy generation", which is a latency
 claim at low concurrency. The batched variant with prompt-lookup drafting is
@@ -28,6 +37,19 @@ import time
 
 from .engine import _SENTINEL, ENGINES, Engine, _sample_one
 from .request import Request
+
+
+def prompt_lookup(context: list[int], ngram: int, max_len: int) -> list[int]:
+    """The continuation after the most recent earlier occurrence of the last
+    `ngram` tokens of `context`, at most `max_len` tokens; [] when none."""
+    if max_len <= 0 or len(context) <= ngram:
+        return []
+    pat = context[-ngram:]
+    first = pat[0]
+    for i in range(len(context) - ngram - 1, -1, -1):
+        if context[i] == first and context[i : i + ngram] == pat:
+            return context[i + ngram : i + ngram + max_len]
+    return []
 
 
 class GreedyDrafter:
@@ -50,7 +72,9 @@ class GreedyDrafter:
         else:
             self.cache, self.cur = None, 0
 
-    def propose(self, context: list[int], k: int) -> list[int]:
+    last_source = "model"
+
+    def propose(self, context: list[int], k: int, limit=None) -> list[int]:
         m = self.m
         pending = context[self.cur :]
         if self.cache is None:
@@ -85,13 +109,26 @@ class DraftSpecEngine(Engine):
         max_k: int = 6,
         start_k: int = 4,
         drafter_factory=None,
+        lookup: int = 0,
+        lookup_max: int = 10,
         **_ignored,
     ):
         super().__init__(model, on_finish, on_token, on_event)
         if draft_model is None and drafter_factory is None:
             raise ValueError("spec_draft needs a draft model (serve.py --draft-model)")
         self.draft_model = draft_model
-        self.drafter_factory = drafter_factory or (lambda: GreedyDrafter(draft_model))
+        if drafter_factory is None:
+            if lookup:
+
+                def drafter_factory():
+                    return HybridDrafter(GreedyDrafter(draft_model), lookup, lookup_max)
+
+            else:
+
+                def drafter_factory():
+                    return GreedyDrafter(draft_model)
+
+        self.drafter_factory = drafter_factory
         self.max_k = max_k
         self.start_k = min(start_k, max_k)
         # instrumentation
@@ -100,6 +137,9 @@ class DraftSpecEngine(Engine):
         self.proposed = 0
         self.accepted = 0
         self.fallback = 0
+        self.lookup_rounds = 0
+        self.lookup_proposed = 0
+        self.lookup_accepted = 0
 
     # --- worker ----------------------------------------------------------
     def _run(self):
@@ -182,7 +222,12 @@ class DraftSpecEngine(Engine):
             if self._dead(req):
                 break
             remaining = max_new - req.num_output - 1  # -1: the target's own token
-            draft = drafter.propose(context, min(k, remaining)) if remaining > 0 else []
+            draft = (
+                drafter.propose(context, min(k, remaining), limit=remaining)
+                if remaining > 0
+                else []
+            )
+            src = getattr(drafter, "last_source", "model")
             logits, cache, _ = m.decode_many([context[cur]] + draft, cache, cur)
             self.forwards += 1
             self.proposed += len(draft)
@@ -191,12 +236,16 @@ class DraftSpecEngine(Engine):
             while acc < len(draft) and draft[acc] == preds[acc]:
                 acc += 1
             self.accepted += acc
+            if src == "lookup":
+                self.lookup_rounds += 1
+                self.lookup_proposed += len(draft)
+                self.lookup_accepted += acc
             committed = draft[:acc] + [preds[acc]]
             cur += 1 + acc
             m.crop_cache(cache, cur)
             # the drafter holds context + draft[:-1]; draft[:acc] is committed
             drafter.commit(len(context) + min(acc, max(0, len(draft) - 1)))
-            if draft:
+            if draft and src == "model":
                 if acc == len(draft):
                     k = min(self.max_k, k + 1)
                 elif acc == 0:
@@ -224,7 +273,35 @@ class DraftSpecEngine(Engine):
             "proposed": self.proposed,
             "accepted": self.accepted,
             "fallback_requests": self.fallback,
+            "lookup_rounds": self.lookup_rounds,
+            "lookup_proposed": self.lookup_proposed,
+            "lookup_accepted": self.lookup_accepted,
         }
+
+
+class HybridDrafter:
+    """Prompt lookup first; the draft model only on a miss."""
+
+    def __init__(self, inner, ngram: int = 3, lookup_max: int = 10):
+        self.inner = inner
+        self.ngram = ngram
+        self.lookup_max = lookup_max
+        self.last_source = "model"
+
+    def start(self, ids: list[int]):
+        self.inner.start(ids)
+
+    def propose(self, context: list[int], k: int, limit=None) -> list[int]:
+        cap = self.lookup_max if limit is None else min(self.lookup_max, limit)
+        hit = prompt_lookup(context, self.ngram, cap)
+        if hit:
+            self.last_source = "lookup"
+            return hit
+        self.last_source = "model"
+        return self.inner.propose(context, k)
+
+    def commit(self, n: int):
+        self.inner.commit(n)
 
 
 ENGINES["spec_draft"] = DraftSpecEngine

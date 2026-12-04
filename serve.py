@@ -99,6 +99,14 @@ def main():
         "--draft-k", type=int, default=6, help="spec_draft: longest draft per step"
     )
     p.add_argument(
+        "--draft-lookup",
+        type=int,
+        default=0,
+        metavar="N",
+        help="spec_draft: try prompt lookup on the last N tokens before the draft "
+        "model (0 = off); a hit costs no draft forward",
+    )
+    p.add_argument(
         "--public",
         action="store_true",
         help="internet-facing limits (server/public_limits.py): body size, "
@@ -242,6 +250,7 @@ def _serve(a, model, loras):
         prefix_cache=a.prefix_cache,
         draft_model=draft,
         draft_k=a.draft_k,
+        draft_lookup=a.draft_lookup,
         loras=loras,
         max_loras=a.max_loras,
         max_lora_rank=a.max_lora_rank,

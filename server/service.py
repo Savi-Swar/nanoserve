@@ -127,6 +127,7 @@ class InferenceService:
         prefix_cache=False,
         draft_model=None,
         draft_k=6,
+        draft_lookup=0,
         loras=None,
         max_loras=0,
         max_lora_rank=16,
@@ -179,6 +180,7 @@ class InferenceService:
         if engine == "spec_draft":
             cfg["draft_model"] = draft_model
             cfg["max_k"] = draft_k
+            cfg["lookup"] = draft_lookup
         self.engine = ENGINES[engine](
             model,
             on_finish=self._on_finish,
@@ -503,6 +505,11 @@ class InferenceService:
             ("nanoserve_spec_draft_tokens_total", s["proposed"]),
             ("nanoserve_spec_accepted_tokens_total", s["accepted"]),
             ("nanoserve_spec_fallback_requests_total", s["fallback_requests"]),
+            ("nanoserve_spec_lookup_rounds_total", s.get("lookup_rounds", 0)),
+            (
+                "nanoserve_spec_lookup_accepted_tokens_total",
+                s.get("lookup_accepted", 0),
+            ),
         ]
 
     def _prefix_rows(self) -> list:

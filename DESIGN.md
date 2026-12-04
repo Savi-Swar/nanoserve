@@ -309,7 +309,12 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    forward rounds differently from k one-token steps). The first run of
    the study aborted on it; the study now records exact rows and the first
    divergence, and `--strict` aborts for CPU fp32 runs, where the oracle
-   is exact. Fixed alongside: `serve.py --engine spec_cont`
+   is exact. First lever built: hybrid drafting (`--draft-lookup N`).
+   Prompt lookup on the last N tokens proposes first, at no forward cost and
+   up to 10 tokens; the 0.5B runs only on a miss and catches its cache up
+   lazily. Exactness and the bookkeeping are tested against fake models
+   (`tests/test_spec_draft_logic.py`); the speedup is measured by
+   `bench.spec_draft_study --lookup 3 --label hybrid` in the next lock slot. Fixed alongside: `serve.py --engine spec_cont`
    crashed at startup because the engine did not accept the service's
    streaming callbacks; it now streams every committed token and honours
    cancel, deadlines and stop strings.

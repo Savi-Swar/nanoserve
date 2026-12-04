@@ -10,7 +10,9 @@ token-identical and where the first one diverges (fp16 near-ties; --strict
 aborts instead, for CPU fp32 runs). Reports tokens/s mean and min-max per engine, the speedup
 per run, acceptance rate and tokens per target forward, with the load average
 and foreign processes at start and end (bench.compare's quiet-machine
-helpers). Roadmap target: 1.8x or better on greedy generation.
+helpers). Roadmap target: 1.8x or better on greedy generation. `--lookup N`
+runs the hybrid drafter (prompt lookup on the last N tokens first, the draft
+model only on a miss); write it under its own `--label`.
 
     uv run python -m bench.spec_draft_study --device mps --runs 5
     uv run python -m bench.spec_draft_study --target Qwen/Qwen2.5-0.5B \\
@@ -110,6 +112,12 @@ def parse_args(argv=None):
     p.add_argument("--groups", nargs="+", default=list(PROMPTS))
     p.add_argument("--label", default=None)
     p.add_argument(
+        "--lookup",
+        type=int,
+        default=0,
+        help="hybrid drafting: prompt lookup on the last N tokens first (0 = off)",
+    )
+    p.add_argument(
         "--strict",
         action="store_true",
         help="abort when any speculative output differs from plain (use on CPU fp32)",
@@ -143,7 +151,9 @@ def main(argv=None) -> int:
         rows = []
         for run in range(a.runs):
             plain = NaiveEngine(target)
-            spec = DraftSpecEngine(target, draft_model=draft, max_k=a.k)
+            spec = DraftSpecEngine(
+                target, draft_model=draft, max_k=a.k, lookup=a.lookup
+            )
             order = [("plain", plain), ("spec", spec)]
             if run % 2:
                 order.reverse()
@@ -178,6 +188,8 @@ def main(argv=None) -> int:
                 "speedup": got["spec"][1] / got["plain"][1],
                 "accept_rate": s["draft_accept_rate"],
                 "tokens_per_forward": s["tokens_per_forward"],
+                "lookup_rounds": s["lookup_rounds"],
+                "lookup_accepted": s["lookup_accepted"],
                 "load_avg": os.getloadavg()[0],
             }
             rows.append(row)

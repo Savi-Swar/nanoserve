@@ -176,3 +176,76 @@ def test_cancel_mid_request_stops_with_status():
 def test_needs_a_draft():
     with pytest.raises(ValueError):
         DraftSpecEngine(FakeModel(target_next))
+
+
+# --------------------------------------------------------------------------
+# hybrid drafting: prompt lookup first, the draft model only on a miss
+# --------------------------------------------------------------------------
+def test_prompt_lookup_takes_the_most_recent_occurrence():
+    from server.spec_draft import prompt_lookup
+
+    ctx = [1, 2, 3, 9, 9, 1, 2, 3, 7, 8, 1, 2, 3]
+    assert prompt_lookup(ctx, 3, 4) == [7, 8, 1, 2]
+    assert prompt_lookup(ctx, 3, 1) == [7]
+    assert prompt_lookup(ctx, 3, 0) == []
+    assert prompt_lookup([4, 5, 6], 3, 4) == []  # nothing earlier
+    assert prompt_lookup([1, 2], 3, 4) == []  # shorter than the n-gram
+    assert prompt_lookup([5, 6, 5, 6], 2, 9) == [5, 6]  # stops at the end
+
+
+def hybrid(target_fn, draft_fn, ngram=2, lookup_max=8):
+    from server.spec_draft import HybridDrafter
+
+    dm = FakeModel(draft_fn)
+    return dm, (lambda: HybridDrafter(GreedyDrafter(dm), ngram, lookup_max))
+
+
+@pytest.mark.parametrize("n", [1, 3, 9, 60])
+def test_hybrid_is_exact_and_lookup_spares_the_draft_model(n):
+    # the target depends on the last two tokens only, so its output cycles
+    # and the context soon repeats: lookup hits, a useless draft model rarely runs
+    target = FakeModel(target_next)
+    dm, factory = hybrid(target_next, lambda c: EOS + 1)
+    eng = DraftSpecEngine(target, drafter_factory=factory, max_k=4)
+    req = run(eng, [3, 9, 4], n)
+    assert req.output_tokens == naive(target, [3, 9, 4], n)
+    s = eng.stats()
+    if n == 60:
+        assert s["lookup_rounds"] > 0 and s["lookup_accepted"] > 0
+        assert s["tokens_per_forward"] > 2
+        assert dm.calls < s["forwards"]  # the draft model skipped the hit rounds
+
+
+def test_hybrid_wrong_lookups_and_partial_drafts_stay_exact():
+    # a prompt full of decoys: every 2-gram the target produces also appears
+    # earlier followed by something else
+    target = FakeModel(target_next)
+    ref = naive(target, [6, 1], 30)
+    decoys = []
+    for a, b in zip(ref, ref[1:]):
+        decoys += [a, b, (b * 5) % (V - 1) + 1]
+
+    def sometimes_wrong(ctx):
+        t = target_next(ctx)
+        return t if len(ctx) % 4 else (t % (V - 1)) + 1
+
+    dm, factory = hybrid(target_next, sometimes_wrong)
+    eng = DraftSpecEngine(target, drafter_factory=factory)
+    prompt = decoys + [6, 1]
+    req = run(eng, prompt, 50)
+    assert req.output_tokens == naive(target, prompt, 50)
+    assert eng.stats()["lookup_rounds"] > 0
+
+
+def test_hybrid_respects_max_tokens_exactly():
+    target = FakeModel(target_next)
+    for n in range(1, 14):
+        dm, factory = hybrid(target_next, target_next, lookup_max=16)
+        eng = DraftSpecEngine(target, drafter_factory=factory)
+        # [2, 7] then its true continuation, then [2, 7] again: the lookup
+        # proposes up to 16 correct tokens at once, more than max_tokens
+        prompt = [2, 7] + naive(target, [2, 7], 40) + [2, 7]
+        req = run(eng, prompt, n)
+        assert req.output_tokens == naive(target, prompt, n), n
+        # n <= 2 leaves no room for a draft after the target's own token
+        assert eng.stats()["lookup_rounds"] == (1 if n > 2 else 0), n

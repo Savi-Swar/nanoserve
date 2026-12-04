@@ -59,7 +59,7 @@ class Corrupting:
     def start(self, ids):
         self.inner.start(ids)
 
-    def propose(self, context, k):
+    def propose(self, context, k, limit=None):
         out = self.inner.propose(context, k)
         fixed = []
         for t in out:

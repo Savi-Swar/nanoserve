@@ -14,7 +14,7 @@ architecture as it is, the quarter plan, and the benchmark methodology.
 - `make compare` (`R=5` default): the README benchmark table, nanoserve vs llama.cpp on this Mac. Needs `brew install llama.cpp` and `make gguf` (3.6 GB download). Writes `results/compare.json` and `results/compare.md`; `bench.fill_readme` pastes the block. Contended runs are kept out of `results/` (`results/compare_logs/` is ignored).
 - `python -m bench.compare --servers nanoserve --concurrency 8 --runs 3 --label <name>`: one cell while iterating on the engine.
 - `python -m bench.constrained_suite --cases 1000 --device mps`: the schema-violation suite for constrained decoding (`response_format: json_schema`); exits non-zero on any violation. `--cases 12 --device cpu --model Qwen/Qwen2.5-0.5B --label smoke` is the daytime smoke.
-- `python -m bench.spec_draft_study --device mps --runs 5`: draft-model speculative decoding (0.5B-Instruct drafting for 1.5B-Instruct) vs plain greedy, per prompt group; serve it with `serve.py --engine spec_draft --draft-model Qwen/Qwen2.5-0.5B-Instruct`.
+- `python -m bench.spec_draft_study --device mps --runs 5`: draft-model speculative decoding (0.5B-Instruct drafting for 1.5B-Instruct) vs plain greedy, per prompt group; serve it with `serve.py --engine spec_draft --draft-model Qwen/Qwen2.5-0.5B-Instruct`. `--lookup 3 --label hybrid` (serve: `--draft-lookup 3`) tries prompt lookup before the draft model.
 - `python -m bench.weight_quant_study --device mps`: weight-only int8/int4 (`serve.py --quant int8|int4`) vs unquantized: bytes, perplexity, top-1 agreement, decode tok/s at B=1 and 8. Quantized rows in `bench.compare` (`--quant`) must be paired with a GGUF of the same precision.
 
 ## Rules that matter here
