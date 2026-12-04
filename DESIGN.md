@@ -514,10 +514,11 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     Kaggle T4 at `cc15c43` against the plain graphed engine in the same
     session (README, "Compiling the graphed step"): 1.06x at batch 8 and
     1.04x at batch 32 direct, about 1.06x and 1.05x served, every row
-    token-exact. Costs: the first capture compiles for about a minute, and
-    the remaining small kernels are the rotary concatenation and the KV
-    writes next to attention, which compilation cannot reach; a fused
-    rotary + KV-write + attention kernel is the next step for them.
+    token-exact. Costs: the first capture compiles for about a minute.
+    Among the remaining small kernels are a concatenation and an indexing
+    kernel (56 calls each) that by name look like the rotary concatenation
+    and the KV writes next to attention, which compilation cannot reach; a
+    fused rotary + KV-write + attention kernel is being tried for them.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

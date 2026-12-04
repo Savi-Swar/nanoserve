@@ -587,7 +587,10 @@
   },
   {
    "text": "0.50",
-   "expr": "j('results/sweep_7B_pp2.json')['runs'][0]['ttft']['p99']",
+   "expr": [
+    "j('results/sweep_7B_pp2.json')['runs'][0]['ttft']['p99']",
+    "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][2]['gpu_ms_per_step']"
+   ],
    "fmt": "{:.2f}"
   },
   {

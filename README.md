@@ -238,21 +238,28 @@ measured it against the plain graphed engine in the same session
 ([direct check](results/graph_compile_check_t4.json)). Direct engine, five
 runs each: every row is token-exact at batch 8 and 32; 433.5 against 407.7
 tok/s at batch 8 (1.06x) and 1,114.8 against 1,072.3 at batch 32 (1.04x),
-ranges apart. The first capture takes 64 s against 2.1 s while inductor
-compiles. Served alone at concurrency 8, in both engine orders, it gives
+ranges apart. The first capture at batch 8 takes 64 s against 2.1 s while
+inductor compiles. Served alone at concurrency 8, in both engine orders, it gives
 384.5 tok/s in each against 363.3 and 363.2 (TPOT p50 19.9 against 21.2 ms);
 at concurrency 32, 1,101.9 and 1,103.0 against 1,052.3 and 1,053.5 (26.9
-against 28.2 ms)
-([graph first](results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.md),
-[compiled first](results/compare_t4_fuse_compiled_first_paged_fused_graph_compiled.md)).
+against 28.2 ms) (compiled engine:
+[graph first](results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.md),
+[compiled first](results/compare_t4_fuse_compiled_first_paged_fused_graph_compiled.md);
+plain engine:
+[graph first](results/compare_t4_fuse_graph_first_paged_fused_graph.md),
+[compiled first](results/compare_t4_fuse_compiled_first_paged_fused_graph.md)).
 The step profile ([results/stepprof_t4_compiled.json](results/stepprof_t4_compiled.json))
 shows where it comes from: at batch 8 the GPU work outside GEMM and
 attention falls from 3.33 to 2.34 ms per step, against about 1.3 for vLLM
-in the earlier session. The RMSNorm reductions leave the top kernels and
-generic elementwise launches drop from 169 to 112 per step. What survives
-sits next to attention, where compilation stops: the rotary concatenation
-(56 calls, 0.29 ms) and the KV-pool writes (56 calls, 0.27 ms). This engine
-has not yet been measured against vLLM in the same session.
+in the earlier session. The eager RMSNorm reductions leave the top
+kernels, and the most-launched elementwise kernel drops from 169 to 112
+launches per step. The largest remaining small kernels include that
+elementwise kernel (0.50 ms), a concatenation (56 calls, 0.29 ms) and an
+indexing kernel (56 calls, 0.27 ms); by name the last two look like the
+rotary concatenation and the KV-pool writes next to attention, where
+compilation stops, though the profile names kernels, not the ops that
+launched them. This engine has not yet been measured against vLLM in the
+same session.
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
