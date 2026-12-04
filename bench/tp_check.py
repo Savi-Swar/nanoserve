@@ -3,10 +3,10 @@
 Runs the same chat-templated prompts, greedy, EOS ignored, through the
 fused paged engine path twice: unsharded on one device, then split across
 --tp ranks (server/tensor_parallel.py). Reports the fraction of rows whose
-tokens are identical, the first position where any row diverges (fp16
-all-reduce sums in a different order than one matmul, so near-ties can
-flip late in a sequence; that is the expected failure shape, a bug diverges
-at token 0), the control channel's token-mismatch count, and decode tok/s
+tokens are identical, the first position where any row diverges (the
+expected cause is the fp16 all-reduce summing in a different order than one
+matmul, so near-ties flip late in a sequence; not yet isolated by a run with
+an fp32 all-reduce. A sharding bug would diverge at token 0), the control channel's token-mismatch count, and decode tok/s
 for both: one full-batch warm-up (with every decode-kernel specialization
 compiled first) and then --runs timed repetitions per path, mean and
 min-max. Both paths run the same dtype, asserted: the first two Kaggle runs

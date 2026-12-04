@@ -185,7 +185,8 @@ HTTP server and the load generator. The roadmap's 1.7x is not met. A direct-engi
 agrees once both paths run fp16: at batch 16 the two T4s decode 232
 against 307 tok/s on one (0.76x, three runs each, ranges apart), 13 of 16
 rows match the single-GPU output token for token, the first divergence is
-at token 88 (fp16 sums the all-reduce in a different order), and the
+at token 88 (probably the fp16 all-reduce summing in a different order;
+not yet measured), and the
 control channel saw no mismatch
 ([results/tp_check.json](results/tp_check.json)). Its first two runs
 reported a speedup because their single-GPU baseline ran in fp32 (an
