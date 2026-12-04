@@ -229,6 +229,23 @@ directly. At
 batch 32 the steps are 24.6 and 21.5 ms, and the served TPOT sits
 7.1 ms above nanoserve's step against 2.1 ms for vLLM.
 
+**Shared-prefix serving.** Another session ran the same harness on the
+shared-prefix workload: the 32 prompts behind one long system preamble,
+commit `b541bef`, clean tree, both orders, every run started at a 1-minute
+load of 1.1 or below
+([vLLM first](results/compare_t4_prefix_vllm_first.md),
+[nanoserve first](results/compare_t4_prefix_nanoserve_first.md)). The
+prefix cache needs the gather engine (`paged`), so both nanoserve rows run
+it; vLLM caches prefixes by default. With `--prefix-cache`, TTFT p50 falls
+from 496 to 408 ms at concurrency 8 and from 2,082 to 1,629 at 32 with vLLM
+first (496 to 403 and 2,080 to 1,673 with nanoserve first), TTFT p99 at
+concurrency 1 falls 36% (to 58 ms), and tokens/s at 32 rises from 382.2
+to 404.8 (385.4 to 398.8), with the five-run ranges apart in both orders.
+The engine underneath is the limit: the gather path runs at 34% to 41% of
+vLLM, whose TTFT p50 is 91 and 179 ms at those concurrencies. Running
+the prefix cache on the fused graphed engine is the open step for this
+workload.
+
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
 concurrency 8 and 0.79x at concurrency 32, though TTFT p50 at 32 is lower
