@@ -333,6 +333,7 @@ curl -sN -XPOST localhost:8000/v1/chat/completions -H 'content-type: application
 
 # native
 curl -s localhost:8000/healthz
+curl -s localhost:8000/info      # model, engine, device, effective dtype
 curl -s localhost:8000/metrics
 curl -s  -XPOST localhost:8000/generate -d '{"prompt":"The capital of France is","max_tokens":16}'
 curl -sN -XPOST localhost:8000/generate -d '{"prompt":"Tell me a story","max_tokens":64,"stream":true}'

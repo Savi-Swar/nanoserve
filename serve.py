@@ -283,7 +283,7 @@ def _serve(a, model, loras):
         + ")"
     )
     print(
-        "  POST /generate   POST /generate {stream:true}   GET /metrics   GET /healthz"
+        "  POST /generate   POST /generate {stream:true}   GET /metrics   GET /healthz   GET /info"
     )
 
     # serve in a background thread; the main thread waits for a shutdown signal

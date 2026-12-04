@@ -4,6 +4,7 @@
     POST /generate  {"prompt": "...", "stream": true}              -> SSE token stream
     GET  /metrics   Prometheus-style text
     GET  /healthz   200 ok  (503 while draining)
+    GET  /info      model, engine, device, effective dtype, quant, tp world size
 
 Request lifecycle over raw throughput:
 
@@ -495,6 +496,25 @@ class InferenceService:
         self.engine.stop()
         self.telemetry.close()
 
+    def info(self) -> dict:
+        """What is actually serving: benchmarks record this per cell, so a
+        silent fallback (a dtype, a device) shows up in the result file."""
+        m = self.m
+        tp = getattr(m, "tp", None)
+        try:
+            weights = str(next(m.model.parameters()).dtype)
+        except (AttributeError, StopIteration):
+            weights = None
+        return {
+            "model": getattr(m, "model_name", None),
+            "engine": self.engine_name,
+            "device": str(getattr(m, "device", None)),
+            "dtype": str(getattr(m, "dtype", None)),
+            "weights_dtype": weights,
+            "quant": getattr(m, "quant", None),
+            "tp": getattr(tp, "world", 1) if tp is not None else 1,
+        }
+
     def _spec_rows(self) -> list:
         eng = self.engine
         if not hasattr(eng, "stats") or not hasattr(eng, "proposed"):
@@ -640,6 +660,8 @@ def make_handler(service: InferenceService, limits=None):
                     self._send(200, "ok\n", "text/plain")
             elif self.path == "/metrics":
                 self._send(200, service.prometheus(), "text/plain; version=0.0.4")
+            elif self.path == "/info" and hasattr(service, "info"):
+                self._json(200, service.info())
             elif self.path == "/v1/models":
                 base = service.m.model_name
                 card = {

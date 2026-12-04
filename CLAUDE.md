@@ -10,7 +10,7 @@ architecture as it is, the quarter plan, and the benchmark methodology.
 - `uv run ruff check . && uv run ruff format --check .`: whole-tree lint and format, as CI runs them.
 - `make cpp`: build the pybind11 C++ extension (CI builds it so `tests/test_cpp_*` run).
 - `uv run python -m bench.fill_readme --check`: the README benchmark block matches `results/compare.json`, or holds the pending notice while that file is absent.
-- `make serve`: OpenAI-compatible server on :8000 (`/v1/completions`, `/v1/chat/completions`, `/v1/models`, plus native `/generate`, `/metrics`, `/healthz`). `--prefix-cache` turns on block-level prefix sharing in the paged engine.
+- `make serve`: OpenAI-compatible server on :8000 (`/v1/completions`, `/v1/chat/completions`, `/v1/models`, plus native `/generate`, `/metrics`, `/healthz`, `/info` (effective device and dtype; `bench.compare` records it per cell)). `--prefix-cache` turns on block-level prefix sharing in the paged engine.
 - `make compare` (`R=5` default): the README benchmark table, nanoserve vs llama.cpp on this Mac. Needs `brew install llama.cpp` and `make gguf` (3.6 GB download). Writes `results/compare.json` and `results/compare.md`; `bench.fill_readme` pastes the block. Contended runs are kept out of `results/` (`results/compare_logs/` is ignored).
 - `python -m bench.compare --servers nanoserve --concurrency 8 --runs 3 --label <name>`: one cell while iterating on the engine.
 - `python -m bench.constrained_suite --cases 1000 --device mps`: the schema-violation suite for constrained decoding (`response_format: json_schema`); exits non-zero on any violation. `--cases 12 --device cpu --model Qwen/Qwen2.5-0.5B --label smoke` is the daytime smoke.

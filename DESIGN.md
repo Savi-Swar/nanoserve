@@ -469,13 +469,15 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     the HTTP server and the load generator: 4 cores for two ranks, the
     server and the client (`environment.cores`). The same
     session's `tp_check` reported 13/16 rows token-exact and a 1.41x
-    speedup; a second run with a full-batch warm-up and 3 timed runs gave
-    the same 1.42x, which ruled out the warm-up explanation I first wrote
-    here. The real cause: its single-GPU baseline was built with
+    speedup (both invalid, see below); a second run with a full-batch
+    warm-up and 3 timed runs gave the same, also invalid, 1.42x, which ruled
+    out the warm-up explanation I first wrote here. The real cause: its single-GPU baseline was built with
     `device="cuda:0"`, and `pick_dtype` matched only the bare strings
     "cuda" and "mps", so that baseline ran fp32 while the ranks ran fp16.
-    Both the speedup and the row agreement compared different precisions;
-    neither is committed. `pick_dtype` now keys on the device type
+    Both the speedup and the row agreement compared different precisions,
+    so both are invalid; neither is committed. `bench.compare` now records
+    each nanoserve server's `GET /info` (device, effective dtype, weight
+    dtype, tp) per cell, so the served runs' precision is in the file. `pick_dtype` now keys on the device type
     (`tests/test_model_dtype.py`) and `tp_check` asserts both paths' dtype.
     The served comparison was unaffected (`--device cuda`) and a second
     session reproduced it, 0.75x and 0.80x

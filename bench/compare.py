@@ -260,6 +260,7 @@ class Server:
         self.spec = spec
         self.log_path = log_path
         self.proc: subprocess.Popen | None = None
+        self.info: dict | None = None
 
     def __enter__(self):
         os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
@@ -274,7 +275,21 @@ class Server:
         )
         OUR_PIDS.add(self.proc.pid)
         self.wait_ready()
+        self.info = self.fetch_info()
         return self
+
+    def fetch_info(self) -> dict | None:
+        """nanoserve's GET /info: the effective device and dtype, recorded
+        per cell (vLLM and llama.cpp answer 404; their precision is in cmd)."""
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", self.spec.port, timeout=5)
+            c.request("GET", "/info")
+            r = c.getresponse()
+            body = r.read()
+            c.close()
+            return json.loads(body) if r.status == 200 else None
+        except (OSError, ValueError):
+            return None
 
     def wait_ready(self, timeout: float = 600.0):
         t0 = time.perf_counter()
@@ -677,6 +692,7 @@ class Cell:
     n_requests: int
     runs: list[RunResult]
     cmd: list[str]
+    info: dict | None = None
 
     def stat(self, key: str) -> tuple[float, float, float]:
         xs = [getattr(r, key) for r in self.runs]
@@ -1138,7 +1154,7 @@ def main(argv=None) -> int:
                 f"\n=== {spec.name}  concurrency={C}  requests/run={n}  runs={args.runs}"
             )
             print("   ", " ".join(spec.cmd))
-            with Server(spec, os.path.join(logdir, f"{which}_c{C}.log")):
+            with Server(spec, os.path.join(logdir, f"{which}_c{C}.log")) as srv:
                 if args.warmup:
                     closed_loop(
                         spec.port,
@@ -1212,7 +1228,8 @@ def main(argv=None) -> int:
                     if res.errors:
                         bad = next(s for s in samples if s.error)
                         print(f"      first error: {bad.error}")
-            cells.append(Cell(spec.name, C, n, runs, spec.cmd))
+                info = srv.info
+            cells.append(Cell(spec.name, C, n, runs, spec.cmd, info))
 
     table = render_table(cells, reference)
     footer = render_footer(cells, reference, args.runs, args)
@@ -1231,6 +1248,7 @@ def main(argv=None) -> int:
                         "concurrency": c.concurrency,
                         "n_requests": c.n_requests,
                         "cmd": c.cmd,
+                        "server_info": c.info,
                         "runs": [asdict(r) for r in c.runs],
                     }
                     for c in cells

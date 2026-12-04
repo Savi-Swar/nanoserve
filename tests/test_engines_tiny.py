@@ -149,6 +149,34 @@ def svc(m):
     s.stop()
 
 
+def test_info_reports_the_effective_device_and_dtype(svc, m):
+    import http.client
+    import json
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from server.service import make_handler
+
+    info = svc.info()
+    assert info["engine"] == "paged" and info["tp"] == 1
+    assert info["dtype"] == str(m.dtype) == info["weights_dtype"]
+    assert info["device"] == str(m.device)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(svc))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=5)
+        c.request("GET", "/info")
+        r = c.getresponse()
+        assert r.status == 200 and json.loads(r.read()) == info
+        # bench.compare records exactly this per cell
+        from bench.compare import Server, ServerSpec
+
+        srv = Server(ServerSpec("nanoserve/x", [], httpd.server_address[1]), "")
+        assert srv.fetch_info() == info
+    finally:
+        httpd.shutdown()
+
+
 def test_generate_and_stream_match_reference(svc, m, ref):
     out = svc.generate(PROMPTS[0], max_tokens=N, ignore_eos=True)
     assert out["status"] == "done" and out["tokens"] == N
