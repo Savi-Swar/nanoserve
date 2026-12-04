@@ -69,7 +69,15 @@ def rx(path: str, pattern: str) -> float:
 
 
 def evaluate(expr: str) -> float:
-    env = {"j": j, "rx": rx, "S": "results/summary.txt", "min": min, "max": max}
+    env = {
+        "j": j,
+        "rx": rx,
+        "S": "results/summary.txt",
+        "min": min,
+        "max": max,
+        "sum": sum,
+        "len": len,
+    }
     return eval(expr, {"__builtins__": {}}, env)  # noqa: S307 (committed manifest)
 
 

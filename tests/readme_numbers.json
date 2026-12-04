@@ -133,7 +133,8 @@
     "j('results/sweep_7B_cont.json')['runs'][0]['rate']",
     "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"(\\d+)\"')",
     "j('results/metal_study.json')['cells'][1]['batch']",
-    "j('results/weight_quant.json')['args']['batches'][1]"
+    "j('results/weight_quant.json')['args']['batches'][1]",
+    "j('results/compare_t4_vllm_first.json')['cells'][1]['concurrency']"
    ],
    "fmt": "{:.0f}"
   },
@@ -153,7 +154,8 @@
     "max(r['batch'] for r in j('results/kernel_bench.json')['rows'])",
     "j('results/sweep_7B_decodeheavy.json')['runs'][0]['n']",
     "j('results/metal_study.json')['cells'][2]['batch']",
-    "j('results/spec_draft.json')['results']['prose']['first_divergence_min']"
+    "j('results/spec_draft.json')['results']['prose']['first_divergence_min']",
+    "j('results/compare_t4_vllm_first.json')['cells'][2]['concurrency']"
    ],
    "fmt": "{:.0f}"
   },
@@ -161,7 +163,8 @@
    "text": "48",
    "expr": [
     "j('results/vllm_3B.json')['max_tokens']",
-    "j('results/sweep_7B_cont.json')['runs'][0]['max_tokens']"
+    "j('results/sweep_7B_cont.json')['runs'][0]['max_tokens']",
+    "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==1 for r in c['runs'])/5)"
    ],
    "fmt": "{:.0f}"
   },
@@ -175,7 +178,8 @@
    "expr": [
     "rx(S, r'reserve \\d+ vs paged (\\d+)')",
     "j('results/graph_bench.json')['rows'][0]['ctx']",
-    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['max_tokens']"
+    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['max_tokens']",
+    "j('results/compare_t4_vllm_first.json')['environment']['max_tokens']"
    ],
    "fmt": "{:.0f}"
   },
@@ -201,7 +205,10 @@
   },
   {
    "text": "53",
-   "expr": "rx(S, r'Qwen2.5-1.5B[^\\n]*B\\* (\\d+)')",
+   "expr": [
+    "rx(S, r'Qwen2.5-1.5B[^\\n]*B\\* (\\d+)')",
+    "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -231,7 +238,10 @@
   },
   {
    "text": "34",
-   "expr": "rx(S, r'best is (\\d+)% of vLLM')",
+   "expr": [
+    "rx(S, r'best is (\\d+)% of vLLM')",
+    "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])/5)"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -764,6 +774,57 @@
    "text": "1.5",
    "expr": "j('results/spec_draft.json')['results']['prose']['runs'][-1]['load_avg']",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "108",
+   "expr": "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==1 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "110",
+   "expr": "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==1 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "74",
+   "expr": [
+    "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==8 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/5)",
+    "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==8 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/5)"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "52",
+   "expr": "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "0.74",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==8 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==8 for r in c['runs'])/5)",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.79",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "335",
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "475",
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "90",
+   "literal": "the roadmap's target for concurrency 8, not a measurement"
+  },
+  {
+   "text": "1.7",
+   "literal": "the roadmap's target for 2-GPU serving, not a measurement"
   }
  ]
 }

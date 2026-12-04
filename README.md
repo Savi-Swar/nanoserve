@@ -155,6 +155,31 @@ one run per system, it reached 232.0 tok/s against 386.1
 [results/vllm_3B.json](results/vllm_3B.json)). [HANDOFF.md](HANDOFF.md)
 tracks reproducing the vLLM rows on a GPU box.
 
+**Same-session comparison against vLLM, December 2026.** One Kaggle
+session, `Qwen/Qwen2.5-1.5B-Instruct` in fp16, the README's own harness
+(`bench.compare`: greedy 128-token completions, five runs per cell, quiet
+by its own checks), vLLM `0.34.0` against `paged_fused_graph`, run twice
+with the server order swapped. nanoserve matches vLLM at concurrency 1
+(108% and 110% of its tokens/s, within noise in both orders), with a higher
+TTFT p50 (48 against 34 ms). It falls to 74% at concurrency 8 and to 52%
+and 53% at concurrency 32 ([vLLM first](results/compare_t4_vllm_first.md),
+[nanoserve first](results/compare_t4_nanoserve_first.md)). The roadmap's
+90% of vLLM at concurrency 8 is not met.
+
+**Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
+`--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
+concurrency 8 and 0.79x at concurrency 32, though TTFT p50 at 32 is lower
+(335 against 475 ms) ([results/compare_t4_tp.md](results/compare_t4_tp.md)).
+Both ranks are token-exact against each other (the control channel saw no
+mismatch). The likely cause: the T4s are joined over PCIe, every layer adds
+two all-reduces, and at this size a decode step is launch-bound rather than
+bandwidth-bound, so halving the weights per GPU saves less than the
+synchronization costs. The roadmap's 1.7x is not met. A direct-engine check
+from the same session reported a speedup, but it timed one run after a
+warm-up that let the tensor-parallel ranks reuse kernels the single-GPU run
+had compiled; it is not committed, and the corrected `bench/tp_check.py`
+reruns on Kaggle.
+
 **Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
 SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for
 naive (summary.txt).

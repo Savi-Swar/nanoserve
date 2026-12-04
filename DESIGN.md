@@ -455,7 +455,26 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     decode paths, an admission mid-decode, token-exact against the
     unsharded model, zero mismatches). The GPU numbers come from Kaggle's
     two T4s (`bench/tp_check.py` for greedy agreement and
-    `bench.compare --servers nanoserve nanoserve_tp`).
+    `bench.compare --servers nanoserve nanoserve_tp`). First measurement,
+    2026-12-04, 3B-Instruct on Kaggle's 2xT4 (`results/compare_t4_tp.json`):
+    served with `--tp 2` it is 0.74x the single-T4 tokens/s at concurrency 8
+    and 0.79x at 32 (TPOT 72.6 against 53.7 ms at 8); TTFT p50 at 32 is
+    lower, 335 against 475 ms, consistent with prefill (compute-bound)
+    splitting better than decode. A negative
+    result against the roadmap's 1.7x. Likely cause, not yet isolated: the
+    T4s share PCIe with no NVLink, each step adds 72 all-reduces plus one
+    gloo control broadcast, and a 3B decode step on a T4 is launch-bound,
+    so the halved weight reads save little while every sync point puts both
+    ranks in lockstep with each other's CPU jitter, on a host that also runs
+    the HTTP server and the load generator (CPU count not recorded; the
+    fixed `tp_check` records it). The same
+    session's `tp_check` showed 13/16 rows token-exact (first divergence at
+    token 70, fp16 all-reduce order) and 0 control mismatches; its 1.41x
+    speedup was a warm-up artifact (one timed run; the single-GPU path paid
+    the Triton JIT that the TP ranks then loaded from the disk cache) and is
+    not committed. Next: the fixed `tp_check` (full-batch warm-up, 3 timed
+    runs), then a per-step breakdown (all-reduce time, control broadcast,
+    idle) to say which of those it is.
 14. **Status page** (2026-12-03). The outside probe
     (`.github/workflows/uptime.yml`, every 15 minutes from a GitHub
     runner) now also renders `uptime/STATUS.md` and a 90-day bar SVG on

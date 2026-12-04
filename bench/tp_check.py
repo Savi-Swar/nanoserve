@@ -7,7 +7,12 @@ tokens are identical, the first position where any row diverges (fp16
 all-reduce sums in a different order than one matmul, so near-ties can
 flip late in a sequence; that is the expected failure shape, a bug diverges
 at token 0), the control channel's token-mismatch count, and decode tok/s
-for both. Writes results/tp_check[_label].json.
+for both: one full-batch warm-up (with every decode-kernel specialization
+compiled first) and then --runs timed repetitions per path, mean and
+min-max. An earlier version timed one run after a 2-prompt warm-up, so the
+single-device path paid the Triton JIT compile and the TP ranks, started
+after it, loaded the kernels from the on-disk cache: the reported speedup was
+inflated. Writes results/tp_check[_label].json.
 
     python -m bench.tp_check --model Qwen/Qwen2.5-3B-Instruct --tp 2      # 2 GPUs
     python -m bench.tp_check --model Qwen/Qwen2.5-0.5B-Instruct --device cpu \\
@@ -20,6 +25,7 @@ import argparse
 import json
 import os
 import socket
+import statistics
 import time
 
 import torch
@@ -39,6 +45,7 @@ def _run(runner, prompts, max_tokens):
     from server.request import Request, SamplingParams
 
     pat.use_triton_attention(runner.model)
+    pat.warm_decode_kernels(runner.model, block_size=16)
     per = (max(map(len, prompts)) + max_tokens) // 16 + 2
     st = PagedBatchState(runner, num_blocks=per * len(prompts) + 8, fused=True)
     reqs = [
@@ -64,6 +71,21 @@ def _run(runner, prompts, max_tokens):
     ) / wall
 
 
+def _timed(runner, prompts, a):
+    """Full-batch warm-up, then --runs timed runs: (first run's tokens, tok/s list)."""
+    _run(runner, prompts, 8)
+    out, tps = None, []
+    for _ in range(a.runs):
+        toks, t = _run(runner, prompts, a.max_tokens)
+        out = out or toks
+        tps.append(t)
+    return out, tps
+
+
+def _spread(v):
+    return {"mean": statistics.fmean(v), "min": min(v), "max": max(v), "runs": v}
+
+
 def _rank(rank, a, port, q):
     import torch.distributed as dist
 
@@ -78,8 +100,7 @@ def _rank(rank, a, port, q):
     try:
         if rank == 0:
             prompts = _prompts(r.tokenizer, a.batch)
-            _run(r, prompts[:2], 4)  # warm
-            out, tps = _run(r, prompts, a.max_tokens)
+            out, tps = _timed(r, prompts, a)
             tp.send(("stop",))
             q.put(("lead", out, tps))
         else:
@@ -96,6 +117,7 @@ def main(argv=None) -> int:
     p.add_argument("--tp", type=int, default=2)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument("--runs", type=int, default=3, help="timed runs per path")
     p.add_argument("--label", default=None)
     a = p.parse_args(argv)
 
@@ -104,8 +126,7 @@ def main(argv=None) -> int:
     dev = "cuda:0" if a.device == "cuda" else "cpu"
     single = ModelRunner(a.model, device=dev)
     prompts = _prompts(single.tokenizer, a.batch)
-    _run(single, prompts[:2], 4)
-    ref, ref_tps = _run(single, prompts, a.max_tokens)
+    ref, ref_tps = _timed(single, prompts, a)
     del single
     if a.device == "cuda":
         torch.cuda.empty_cache()
@@ -139,9 +160,11 @@ def main(argv=None) -> int:
         "rows_token_exact": exact,
         "first_divergence": first,
         "control_mismatches": got.get("worker", [0])[0],
-        "single_tok_s": ref_tps,
-        "tp_tok_s": tp_tps,
-        "speedup": tp_tps / ref_tps,
+        "cpu_count": os.cpu_count(),
+        "single_tok_s": _spread(ref_tps),
+        "tp_tok_s": _spread(tp_tps),
+        "speedup": statistics.fmean(tp_tps) / statistics.fmean(ref_tps),
+        "ranges_overlap": min(tp_tps) <= max(ref_tps) and min(ref_tps) <= max(tp_tps),
         "exitcodes": [pr.exitcode for pr in procs],
     }
     name = "tp_check" + (f"_{a.label}" if a.label else "")
