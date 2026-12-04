@@ -585,6 +585,78 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     concurrency 32 rose from 963.0 to 1,032.0 tok/s; at concurrency 8 the
     changes are within a few percent. Drift over the session is not
     separated from the changes.
+17. **Fused rotary + KV write + paged decode attention** (2026-12-04,
+    `server/kernels/fused_rope_attention.py`; roadmap row "custom attention
+    kernel", the CUDA half; item 10 is the Metal half). Behind
+    `NANOSERVE_FUSED_ATTN` (default 0). With 1, each eligible attention
+    module (Qwen2/Llama/Mistral) takes q/k/v straight from the projections
+    and one Triton launch per layer (two with split-K) does rotary on q and
+    k, writes k and v into the paged pool, and runs paged decode attention,
+    replacing ~13 small kernels per layer (rotary mul/neg/cat/add for q and
+    k, two `index_copy_`, `lens + 1`). It stays CUDA-graph capturable and
+    works under the compiled graph engine (the launch sits behind
+    `torch.compiler.disable`, the same graph break `cache.update` was).
+    Measured on a Kaggle T4, Qwen2.5-1.5B shapes, kernel
+    `saviturswarup1/nanoserve-attn` version 2 at a832ff7:
+    - Exactness: output and both pools bit-identical to the unfused path
+      over GQA groups 1, 4, 6 and 7, head_dim 64 and 128, lengths 1 to 4096 ending
+      mid-block and on a block edge, scattered block ids, splits 1 and 4;
+      graph replay after new lengths/tables equals eager
+      (`results/fused_attn_correct.json`). Served greedy output through
+      both graph engines, 32 rows x 128 tokens: 32/32 rows token-exact off
+      vs on (`results/fused_attn_serve_t4.json`).
+    - Attention block per step (28 layers, each variant in one CUDA graph,
+      9 interleaved repeats, means including each variant's first-repeat
+      outlier, `results/fused_attn_micro_t4_short.json`,
+      context 128): batch 8, 2.47 ms (2.10-4.44) unfused against 1.07 ms
+      (0.91-1.94) fused, attention alone 0.98; batch 32, 3.87 (3.71-3.95)
+      against 2.43 (2.39-2.54), attention alone 2.35. The fused launch
+      costs attention plus about 0.1 ms.
+    - Decode step (`bench.stepprof`, 20 steps, two runs per flag
+      alternating, `results/stepprof_t4_attn_f{0,1,2}_r{1,2}.json`):
+      paged_fused_graph batch 8, 19.1/19.8 ms (18.7-23.3) to 18.1/18.2 ms
+      (17.8-18.4), 418/404 to 442/439 tok/s, 1238 to 874 kernels per step;
+      batch 32, 25.4/26.2 (24.9-27.0) to 24.6/25.1 (24.4-25.8), within
+      noise. paged_fused_graph_compiled batch 8, 18.4/18.3 (17.9-19.7) to
+      16.6/17.2 (16.5-19.8), ranges overlap through one 19.8 ms step;
+      batch 32, 24.3/25.0 (24.1-25.6) to 23.0/23.5 (22.7-23.6), 1315/1282
+      to 1389/1364 tok/s, 839 to 419 kernels per step.
+    - Long context (`results/fused_attn_micro_t4_longctx.json`, contexts
+      512, 2048, 8192 at batch 1 and 8, splits 1 to 32): the fused launch
+      is faster than unfused by mean at every point, by 0.9 to 2.5 ms per
+      step (ranges overlap at 8192 tokens, batch 8, where a step is
+      32-42 ms). The bigger finding is attention itself: it reaches at
+      most 59 GB/s of unique KV on a 320 GB/s card, and the graph engine's
+      pinned split count of 1 costs 4x at batch 1, 8192 tokens (17.5 ms
+      per step at S=1 against 4.3 at S=32). Split chunks are computed from
+      the device lengths, so a fixed split count would be graph-safe; not
+      done here.
+    - What did not win: (a) version 1 (2f3b4b9, `results/*_v1.json`) wrote
+      rotary with plain `*` and `+`; Triton 3.9's default FP fusion folded
+      them into one fp16 FMA, rotated k came out an ulp off, and
+      paged_fused_graph served 26/32 rows token-exact. Fixed with `mul.rn` /
+      `add.rn` inline PTX. (b) Version 1 also took the new token from
+      registers inside the attention loop (a `tl.where` per tile) instead of
+      store + block barrier; that cost 0.3 to 1.2 ms per step over attention
+      alone and was slower than unfused at 8192 tokens, batch 8 (44.7 against
+      42.8 ms). (c) A GQA-grouped kernel (flag 2: one program per kv head,
+      all six query heads per tile, fp32 `tl.dot`) to cut repeated KV reads.
+      Attention block: 31.7 ms (31.3-32.4) against the per-head kernel's
+      32.3 (31.7-33.4) at its best split, 8192 tokens, batch 8, within
+      noise. Each kernel at its best split elsewhere: slower at 2048 and
+      8192 tokens batch 1 and at 512 and 2048 batch 8, faster only at 512
+      batch 1 (0.556 against 0.579 ms); within noise at 128 tokens. Decode step (stepprof): within noise of
+      flag 1 at batch 8 and 32 in both engines. The per-head kernel's repeat
+      reads evidently hit L2; the 59 GB/s ceiling is not redundant DRAM
+      traffic. Token-exact through both engines too, but its output is not
+      bit-identical to the unfused path: 9 of its 10 correctness cases differ,
+      by at most 1.2e-4 (the pools are exact).
+    - Served end to end (`results/fused_attn_serve_t4.json`, 32 requests
+      x 128 tokens through the engine loop, prefill included, 3 runs):
+      paged_fused_graph 1031-1051 tok/s off, 1059-1083 with flag 1,
+      1100-1110 with flag 2; paged_fused_graph_compiled 1122-1132 off,
+      1124-1142 flag 1, 1105-1133 flag 2. The flag-2 graph gain does not
+      show in the per-step profile, so it is not claimed.
 18. **Decode GEMMs: merged projections and a skinny GEMM** (2026-12-04,
     `server/decode_gemm.py`, `server/kernels/skinny_gemm.py`; T4 runs in
     one Kaggle session, `scripts/kaggle_gemv.py`). At batch 8 a graphed

@@ -303,6 +303,8 @@ def environment(args, runner) -> dict:
         "dtype": str(runner.dtype),
         "torch": torch.__version__,
         **git_state(),
+        # A/B flag of the fused rotary + KV write + attention launch
+        "fused_attn": os.environ.get("NANOSERVE_FUSED_ATTN", "0"),
         "load_avg": os.getloadavg(),
     }
     try:

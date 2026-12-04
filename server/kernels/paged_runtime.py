@@ -132,6 +132,16 @@ class NanoPagedCache(DynamicCache):
         handle = PagedKV(kf, vf, tables, lens + 1, self._bs, self._max_len + 1)
         return handle, handle
 
+    def fused_args(self, layer_idx: int):
+        """What the fused rotary + KV write + attention launch needs for one
+        layer (kernels/fused_rope_attention.py): the layer's flat pools, the
+        tables, lengths BEFORE this token, write slots, block size, and the
+        max length AFTER this token. No pool write here: the kernel does it."""
+        kf = self._store._flat(self._store.key[layer_idx])
+        vf = self._store._flat(self._store.val[layer_idx])
+        tables, lens, slots = self._on(kf.device)
+        return kf, vf, tables, lens, slots, self._bs, self._max_len + 1
+
     # transformers queries these while building masks / positions; keep them
     # consistent with a cache of length max_len that q_len tokens will extend.
     def get_seq_length(self, layer_idx: int = 0):
