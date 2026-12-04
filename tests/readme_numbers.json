@@ -142,7 +142,8 @@
     "j('results/weight_quant.json')['args']['batches'][1]",
     "j('results/compare_t4_vllm_first.json')['cells'][1]['concurrency']",
     "j('results/lora_study.json')['args']['swap_every']",
-    "j('results/stepprof_t4_v7.json')['results'][2]['B']"
+    "j('results/stepprof_t4_v7.json')['results'][2]['B']",
+    "j('results/stepprof_t4_attn_f0_r1.json')['results'][0]['B']"
    ],
    "fmt": "{:.0f}"
   },
@@ -172,7 +173,10 @@
     "j('results/stepprof_t4_v7.json')['results'][3]['B']",
     "j('results/vllm_m0.json')['n']",
     "j('results/sweep_0.5B.json')['runs'][0]['n']",
-    "rx('bench/scale_study.py', r'SPEC_N = (\\d+)')"
+    "rx('bench/scale_study.py', r'SPEC_N = (\\d+)')",
+    "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph']['rows']",
+    "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph']['rows_token_exact']",
+    "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph_compiled']['rows_token_exact']"
    ],
    "fmt": "{:.0f}"
   },
@@ -201,7 +205,8 @@
     "j('results/graph_bench.json')['rows'][0]['ctx']",
     "j('results/sweep_7B_decodeheavy.json')['runs'][0]['max_tokens']",
     "j('results/compare_t4_vllm_first.json')['environment']['max_tokens']",
-    "j('results/vllm.json')['max_tokens']"
+    "j('results/vllm.json')['max_tokens']",
+    "j('results/fused_attn_serve_t4.json')['max_tokens']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1038,7 +1043,10 @@
   },
   {
    "text": "18.1",
-   "expr": "100*j('results/lora_study.json')['conditions']['hotswap']['cost_vs_base']",
+   "expr": [
+    "100*j('results/lora_study.json')['conditions']['hotswap']['cost_vs_base']",
+    "j('results/stepprof_t4_attn_f1_r1.json')['results'][0]['step_ms_mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1184,7 +1192,10 @@
   },
   {
    "text": "19.1",
-   "expr": "j('results/stepprof_t4_v7.json')['results'][2]['step_ms_mean']",
+   "expr": [
+    "j('results/stepprof_t4_v7.json')['results'][2]['step_ms_mean']",
+    "j('results/stepprof_t4_attn_f0_r1.json')['results'][0]['step_ms_mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1470,7 +1481,10 @@
   },
   {
    "text": "26",
-   "expr": "100*(j('results/match.json')['vllm']['runs'][0]/(sum(j('results/match.json')['vllm']['runs'][1:])/4)-1)",
+   "expr": [
+    "100*(j('results/match.json')['vllm']['runs'][0]/(sum(j('results/match.json')['vllm']['runs'][1:])/4)-1)",
+    "j('results/fused_attn_serve_t4_v1.json')['engines']['paged_fused_graph']['rows_token_exact']"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -1770,7 +1784,10 @@
   },
   {
    "text": "25.0",
-   "expr": "100*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['hotswap']['cost_vs_base']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['hotswap']['cost_vs_base'])/2",
+   "expr": [
+    "100*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['hotswap']['cost_vs_base']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['hotswap']['cost_vs_base'])/2",
+    "j('results/stepprof_t4_attn_f0_r2.json')['results'][3]['step_ms_mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1871,6 +1888,38 @@
    "text": "1.62",
    "expr": "max(r['load_1m_before'] for F in [j('results/compare_t4_vllm_first_compiled.json'),j('results/compare_t4_nanoserve_first_compiled.json')] for c in F['cells'] for r in c['runs'])",
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "24.3",
+   "expr": "j('results/stepprof_t4_attn_f0_r1.json')['results'][3]['step_ms_mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "23.0",
+   "expr": "j('results/stepprof_t4_attn_f1_r1.json')['results'][3]['step_ms_mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "23.5",
+   "expr": "j('results/stepprof_t4_attn_f1_r2.json')['results'][3]['step_ms_mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "19.8",
+   "expr": [
+    "j('results/stepprof_t4_attn_f0_r2.json')['results'][0]['step_ms_mean']",
+    "j('results/stepprof_t4_attn_f1_r2.json')['results'][2]['step_ms_max']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "18.2",
+   "expr": "j('results/stepprof_t4_attn_f1_r2.json')['results'][0]['step_ms_mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "17",
+   "literal": "the DESIGN.md item number of the fused attention entry, not a measurement"
   }
  ]
 }

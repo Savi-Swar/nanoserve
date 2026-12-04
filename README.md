@@ -336,6 +336,29 @@ with drift between Kaggle sessions
 ([vLLM first](results/compare_t4_vllm_first_compiled.md),
 [nanoserve first](results/compare_t4_nanoserve_first_compiled.md)).
 
+**Fusing rotary, the KV write and attention.** Behind
+`NANOSERVE_FUSED_ATTN=1` (off by default), one Triton launch per layer
+applies rotary to q and k, writes k and v into the paged pool and runs paged
+decode attention, in place of about a dozen small kernels ([DESIGN.md](DESIGN.md)
+item 17). A Kaggle T4 session at commit `a832ff7`, clean tree, checked its
+output and both KV pools bit for bit against the unfused path
+([kernel checks](results/fused_attn_correct.json)) and served 32 rows of 128
+tokens token-exact with the flag on, on both graphed engines
+([serving check](results/fused_attn_serve_t4.json)). The whole decode step,
+two profiles each with the flag off and on
+([off](results/stepprof_t4_attn_f0_r1.json),
+[off again](results/stepprof_t4_attn_f0_r2.json),
+[on](results/stepprof_t4_attn_f1_r1.json),
+[on again](results/stepprof_t4_attn_f1_r2.json)): the compiled engine at
+batch 32 goes from 24.3 and 25.0 ms per step to 23.0 and 23.5, and the
+graphed engine at batch 8 from 19.1 and 19.8 to 18.1 and 18.2, ranges apart
+in both. The compiled engine at batch 8 overlaps (one 19.8 ms step with the
+flag on) and the graphed engine at batch 32 is within noise. Served
+throughput with the flag on has not been measured, so the flag stays off.
+The first version lost exactness: Triton fused the rotary into an fp16
+multiply-add one ulp off, and on the graphed engine 26 of 32 rows matched
+([v1 serving check](results/fused_attn_serve_t4_v1.json)).
+
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,
 commit `b541bef`, clean tree, both orders, every run started at a 1-minute
