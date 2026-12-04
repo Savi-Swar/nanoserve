@@ -1,0 +1,57 @@
+{
+ "env": {
+  "date": "2026-12-04T02:34+00:00",
+  "load_avg": [
+   2.32177734375,
+   2.0703125,
+   0.986328125
+  ],
+  "git": "1dc0ca0",
+  "git_dirty": false,
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "device": "cuda",
+  "tp": 2,
+  "batch": 16,
+  "max_tokens": 128,
+  "runs": 3,
+  "label": null
+ },
+ "rows": 16,
+ "rows_token_exact": 13,
+ "first_divergence": 88,
+ "control_mismatches": 0,
+ "cpu_count": 4,
+ "dtype": "torch.float16",
+ "single_tok_s": {
+  "mean": 306.84859217986224,
+  "min": 302.57185174243403,
+  "max": 309.2591974801251,
+  "runs": [
+   309.2591974801251,
+   308.7147273170275,
+   302.57185174243403
+  ]
+ },
+ "tp_tok_s": {
+  "mean": 231.81422861284776,
+  "min": 228.12591269266466,
+  "max": 235.02554897847006,
+  "runs": [
+   235.02554897847006,
+   232.29122416740856,
+   228.12591269266466
+  ]
+ },
+ "speedup": 0.755467792653152,
+ "ranges_overlap": false,
+ "exitcodes": [
+  0,
+  0
+ ]
+}

@@ -481,8 +481,12 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     (`tests/test_model_dtype.py`) and `tp_check` asserts both paths' dtype.
     The served comparison was unaffected (`--device cuda`) and a second
     session reproduced it, 0.75x and 0.80x
-    (`results/compare_t4_tp_rerun.json`). Next: the fixed `tp_check`, then
-    a per-step breakdown (all-reduce time, control broadcast, idle).
+    (`results/compare_t4_tp_rerun.json`). The fixed `tp_check` (fp16 both
+    paths, clean tree at 1dc0ca0, `results/tp_check.json`) agrees with the
+    served numbers: 0.76x at batch 16 (232 against 307 tok/s), 13/16 rows
+    identical to the single GPU, first divergence at token 88, 0 control
+    mismatches. Next: a per-step breakdown (all-reduce time, control
+    broadcast, idle) to say which part of the step the second GPU loses.
 14. **Status page** (2026-12-03). The outside probe
     (`.github/workflows/uptime.yml`, every 15 minutes from a GitHub
     runner) now also renders `uptime/STATUS.md` and a 90-day bar SVG on

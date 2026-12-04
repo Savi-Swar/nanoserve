@@ -144,7 +144,9 @@
    "expr": [
     "j('results/vllm_3B.json')['rate']",
     "j('results/sweep_7B_graph.json')['runs'][1]['rate']",
-    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"8\",\\s+\"(\\d+)\"')"
+    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"8\",\\s+\"(\\d+)\"')",
+    "j('results/tp_check.json')['args']['batch']",
+    "j('results/tp_check.json')['rows']"
    ],
    "fmt": "{:.0f}"
   },
@@ -844,6 +846,31 @@
    "text": "0.80",
    "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp_rerun.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp_rerun.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==32 for r in c['runs'])/5)",
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "232",
+   "expr": "j('results/tp_check.json')['tp_tok_s']['mean']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "307",
+   "expr": "j('results/tp_check.json')['single_tok_s']['mean']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "0.76",
+   "expr": "j('results/tp_check.json')['speedup']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "13",
+   "expr": "j('results/tp_check.json')['rows_token_exact']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "88",
+   "expr": "j('results/tp_check.json')['first_divergence']",
+   "fmt": "{:.0f}"
   }
  ]
 }

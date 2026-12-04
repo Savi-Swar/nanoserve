@@ -182,11 +182,15 @@ all-reduces, and at this size a decode step is launch-bound rather than
 bandwidth-bound, so halving the weights per GPU saves less than the
 synchronization costs, on a 4-core host that also runs both ranks, the
 HTTP server and the load generator. The roadmap's 1.7x is not met. A direct-engine check
-from both sessions reported a speedup, but its single-GPU baseline ran in
-fp32 against fp16 tensor-parallel ranks (an indexed device such as
-`cuda:0` fell through to the CPU dtype; fixed in `server/model.py`), so
-neither its speedup nor its row agreement is valid. It is not committed and
-reruns on Kaggle with the fix.
+agrees once both paths run fp16: at batch 16 the two T4s decode 232
+against 307 tok/s on one (0.76x, three runs each, ranges apart), 13 of 16
+rows match the single-GPU output token for token, the first divergence is
+at token 88 (fp16 sums the all-reduce in a different order), and the
+control channel saw no mismatch
+([results/tp_check.json](results/tp_check.json)). Its first two runs
+reported a speedup because their single-GPU baseline ran in fp32 (an
+indexed device such as `cuda:0` fell through to the CPU dtype; fixed in
+`server/model.py`); those runs are not committed.
 
 **Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
 SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for
