@@ -17,6 +17,8 @@ commit (__SHA__ is replaced at push time), uv sync, then:
    compiled graph engine's tokens per variant at batch 8.
 
 Everything lands in /kaggle/working/out for `kaggle kernels output`.
+NANOSERVE_BENCH=0 NANOSERVE_BATCHES="1 2 4" NANOSERVE_LABEL=t4_gemv_small
+reruns 3 and 4 at other batches against the committed dispatch table.
 
     NANOSERVE_SHA=<commit> python scripts/kaggle_gemv.py
 """
@@ -31,6 +33,11 @@ import sys
 SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
 MODEL = os.environ.get("NANOSERVE_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 REPEATS = os.environ.get("NANOSERVE_REPEATS", "3")
+BATCHES = os.environ.get("NANOSERVE_BATCHES", "8 32")
+# "0": skip the microbench and use the committed T4 dispatch table (a
+# stepprof-only session, e.g. the small batches after the main run)
+BENCH = os.environ.get("NANOSERVE_BENCH", "1") != "0"
+LABEL = os.environ.get("NANOSERVE_LABEL", "t4_gemv")
 REPO = "/tmp/nanoserve"
 OUT = "/kaggle/working/out"
 TABLE = "results/gemv_dispatch_t4.json"
@@ -71,34 +78,46 @@ def main() -> int:
         check=False,
         log=f"{OUT}/pytest_cuda.txt",
     )
-    rc |= sh(
-        f"{py} -m bench.gemv_bench --model {MODEL} --label t4 --repeats 7",
-        cwd=REPO,
-        check=False,
-        log=f"{OUT}/gemv_bench.txt",
-    )
+    if BENCH:
+        rc |= sh(
+            f"{py} -m bench.gemv_bench --model {MODEL} --label t4 --repeats 7",
+            cwd=REPO,
+            check=False,
+            log=f"{OUT}/gemv_bench.txt",
+        )
     if os.path.exists(f"{REPO}/{TABLE}"):
         rc |= sh(
             f"{py} -m bench.stepprof --device cuda --model {MODEL} "
-            "--engines paged_fused_graph --batches 8 32 --steps 20 "
+            f"--engines paged_fused_graph --batches {BATCHES} --steps 20 "
             f"--variants off merge merge_gemv --repeats {REPEATS} "
-            f"--gemv-table {TABLE} --label t4_gemv",
+            f"--gemv-table {TABLE} --label {LABEL}",
             cwd=REPO,
             check=False,
             log=f"{OUT}/stepprof.txt",
         )
-        rc |= sh(
-            f"{py} -m bench.gemv_check --model {MODEL} --batch 8 32 "
-            f"--runs {REPEATS} --gemv-table {TABLE} --compiled-batch 8 --label t4",
-            cwd=REPO,
-            check=False,
-            log=f"{OUT}/gemv_check.txt",
-        )
+        if BENCH:
+            rc |= sh(
+                f"{py} -m bench.gemv_check --model {MODEL} --batch {BATCHES} "
+                f"--runs {REPEATS} --gemv-table {TABLE} --compiled-batch 8 "
+                "--label t4",
+                cwd=REPO,
+                check=False,
+                log=f"{OUT}/gemv_check.txt",
+            )
+        else:  # served tokens at the small batches, no compiled engine
+            rc |= sh(
+                f"{py} -m bench.gemv_check --model {MODEL} --batch {BATCHES} "
+                f"--runs {REPEATS} --gemv-table {TABLE} --label {LABEL}",
+                cwd=REPO,
+                check=False,
+                log=f"{OUT}/gemv_check.txt",
+            )
     for name in (
         "gemv_bench_t4.json",
         "gemv_dispatch_t4.json",
-        "stepprof_t4_gemv.json",
+        f"stepprof_{LABEL}.json",
         "gemv_check_t4.json",
+        f"gemv_check_{LABEL}.json",
     ):
         if os.path.exists(f"{REPO}/results/{name}"):
             shutil.copy(f"{REPO}/results/{name}", OUT)

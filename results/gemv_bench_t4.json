@@ -1,0 +1,6742 @@
+{
+  "environment": {
+    "date": "2026-12-04T20:34+00:00",
+    "device": "Tesla T4",
+    "torch": "2.15.0+cu132",
+    "triton": "3.9.0",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "git": "37871ae",
+    "git_dirty": false,
+    "bench_lock": null,
+    "bg_work": null
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "ms": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "repeats": 7,
+    "peak_gbs": 320.0,
+    "quick": false,
+    "label": "t4",
+    "out": null,
+    "table_out": null
+  },
+  "weight_bytes_per_step": 3087138816,
+  "peak_gbs_spec": 320.0,
+  "floor_ms_at_spec_peak": 9.647308800000001,
+  "copy_bandwidth": {
+    "gbs": {
+      "mean": 242.33582255911307,
+      "min": 241.60737410973104,
+      "max": 242.56275616346736,
+      "runs": [
+        241.60737410973104,
+        242.38928097258494,
+        242.47684917527909,
+        242.4856225316789,
+        242.56275616346736,
+        242.23353729789508,
+        242.49612006016937,
+        242.21605373514313,
+        242.47509980215287,
+        242.41553174302874
+      ]
+    },
+    "bytes": 536870912
+  },
+  "floor_ms_at_copy_bandwidth": 12.72717570012901,
+  "shapes": [
+    {
+      "name": "q",
+      "N": 1536,
+      "K": 1536,
+      "calls": 28,
+      "bias": true,
+      "layout": "unmerged"
+    },
+    {
+      "name": "k",
+      "N": 256,
+      "K": 1536,
+      "calls": 28,
+      "bias": true,
+      "layout": "unmerged"
+    },
+    {
+      "name": "v",
+      "N": 256,
+      "K": 1536,
+      "calls": 28,
+      "bias": true,
+      "layout": "unmerged"
+    },
+    {
+      "name": "gate",
+      "N": 8960,
+      "K": 1536,
+      "calls": 28,
+      "bias": false,
+      "layout": "unmerged"
+    },
+    {
+      "name": "up",
+      "N": 8960,
+      "K": 1536,
+      "calls": 28,
+      "bias": false,
+      "layout": "unmerged"
+    },
+    {
+      "name": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "calls": 28,
+      "bias": true,
+      "layout": "merged"
+    },
+    {
+      "name": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "calls": 28,
+      "bias": false,
+      "layout": "merged"
+    },
+    {
+      "name": "o",
+      "N": 1536,
+      "K": 1536,
+      "calls": 28,
+      "bias": false,
+      "layout": "both"
+    },
+    {
+      "name": "down",
+      "N": 1536,
+      "K": 8960,
+      "calls": 28,
+      "bias": false,
+      "layout": "both"
+    },
+    {
+      "name": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "calls": 1,
+      "bias": false,
+      "layout": "both"
+    }
+  ],
+  "predicted_gemm_ms_per_step": {
+    "torch_unmerged": {
+      "1": 16.68865844919568,
+      "2": 14.553063431382181,
+      "4": 14.715609940602665,
+      "8": 14.895130670922143,
+      "16": 16.04434033873535,
+      "32": 21.341923133532205
+    },
+    "torch_merged": {
+      "1": 15.169062083108084,
+      "2": 13.640435214837392,
+      "4": 13.870087895506904,
+      "8": 14.107897673902055,
+      "16": 14.285857724575768,
+      "32": 20.486352483431496
+    },
+    "table_unmerged": {
+      "1": 13.28430043004808,
+      "2": 13.90703861287662,
+      "4": 14.648933139159567,
+      "8": 14.895130670922143,
+      "16": 16.04434033873535,
+      "32": 21.341923133532205
+    },
+    "table_merged": {
+      "1": 12.53405127071199,
+      "2": 12.62064878713517,
+      "4": 13.78177749883561,
+      "8": 14.107897673902055,
+      "16": 14.285857724575768,
+      "32": 20.486352483431496
+    }
+  },
+  "rows": [
+    {
+      "shape": "q",
+      "N": 1536,
+      "K": 1536,
+      "M": 1,
+      "bias": true,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4727808,
+      "torch_ms": {
+        "mean": 0.032942095540818714,
+        "min": 0.032891732454299924,
+        "max": 0.03299306631088257,
+        "runs": [
+          0.03297280073165894,
+          0.03299306631088257,
+          0.032891732454299924,
+          0.03297546704610189,
+          0.03291040062904358,
+          0.03292373418807983,
+          0.03292746742566426
+        ]
+      },
+      "torch_gbs_best": 143.7384913235829,
+      "torch_gbs_mean": 143.51873863463695,
+      "configs_tried": 63,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.028404723746435982,
+        "min": 0.028296534220377603,
+        "max": 0.02850773334503174,
+        "runs": [
+          0.028313599030176797,
+          0.028433066606521607,
+          0.028381333748499552,
+          0.02850773334503174,
+          0.028296534220377603,
+          0.02846720019976298,
+          0.0284335990746816
+        ]
+      },
+      "kernel_gbs_best": 167.08081502770378,
+      "kernel_gbs_mean": 166.44442812414997,
+      "speedup_mean": 1.1597400430606915,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 2,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.028816888729731243,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.028906666570239596,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.030374222331576876,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.030619555049472384,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03131644593344794,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0014019012451171875,
+        "max_abs_err_torch_vs_fp32": 0.0014019012451171875,
+        "max_abs_diff_kernel_vs_torch": 0.0,
+        "frac_elems_bitwise_equal_torch": 1.0,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "q",
+      "N": 1536,
+      "K": 1536,
+      "M": 2,
+      "bias": true,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4733952,
+      "torch_ms": {
+        "mean": 0.028361523719060987,
+        "min": 0.028173333406448363,
+        "max": 0.029092266162236532,
+        "runs": [
+          0.029092266162236532,
+          0.02822879950205485,
+          0.0282586673895518,
+          0.028246933221817018,
+          0.028173333406448363,
+          0.028283200661341348,
+          0.02824746568997701
+        ]
+      },
+      "torch_gbs_best": 168.02953103577318,
+      "torch_gbs_mean": 166.91458635624866,
+      "configs_tried": 57,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.032914742969331286,
+        "min": 0.032836800813674925,
+        "max": 0.03300639986991882,
+        "runs": [
+          0.03288373351097107,
+          0.03292266726493835,
+          0.03297119935353597,
+          0.03290506601333618,
+          0.03287733395894368,
+          0.032836800813674925,
+          0.03300639986991882
+        ]
+      },
+      "kernel_gbs_best": 144.16605402157631,
+      "kernel_gbs_mean": 143.82466861159807,
+      "speedup_mean": 0.8616662674682645,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.032947556840048894,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03561244408289591,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03612444467014737,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03640800052218967,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.036694222026401095,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0017843246459960938,
+        "max_abs_err_torch_vs_fp32": 0.0017843246459960938,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.990234375,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "q",
+      "N": 1536,
+      "K": 1536,
+      "M": 4,
+      "bias": true,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4746240,
+      "torch_ms": {
+        "mean": 0.028441219102768672,
+        "min": 0.028364799420038857,
+        "max": 0.028597867488861083,
+        "runs": [
+          0.02846346696217855,
+          0.028399999936421713,
+          0.028428266445795696,
+          0.028597867488861083,
+          0.028401599327723185,
+          0.028432534138361613,
+          0.028364799420038857
+        ]
+      },
+      "torch_gbs_best": 167.32852327687985,
+      "torch_gbs_mean": 166.8789225542715,
+      "configs_tried": 45,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.04743337120328631,
+        "min": 0.047313066323598225,
+        "max": 0.04753599961598714,
+        "runs": [
+          0.047313066323598225,
+          0.04753599961598714,
+          0.04743306636810303,
+          0.047475198904673256,
+          0.047350935141245526,
+          0.047514132658640545,
+          0.04741119941075643
+        ]
+      },
+      "kernel_gbs_best": 100.31562882731042,
+      "kernel_gbs_mean": 100.0611991009226,
+      "speedup_mean": 0.5996035782672388,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 128,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.047627554999457464,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.04829066660669115,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.05060266786151462,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.050973332590527005,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.05150577757093641,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019392967224121094,
+        "max_abs_err_torch_vs_fp32": 0.0019392967224121094,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9918619990348816,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "q",
+      "N": 1536,
+      "K": 1536,
+      "M": 8,
+      "bias": true,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4770816,
+      "torch_ms": {
+        "mean": 0.028919923589343116,
+        "min": 0.028842665751775107,
+        "max": 0.02900960048039754,
+        "runs": [
+          0.02900960048039754,
+          0.02889866630236308,
+          0.028906132777531943,
+          0.028910932938257854,
+          0.028842665751775107,
+          0.02891626755396525,
+          0.028955199321111045
+        ]
+      },
+      "torch_gbs_best": 165.40828927043205,
+      "torch_gbs_mean": 164.96641096790546,
+      "configs_tried": 28,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.0834572950998942,
+        "min": 0.08327840169270834,
+        "max": 0.08370133241017659,
+        "runs": [
+          0.08327840169270834,
+          0.0835045337677002,
+          0.08338560263315836,
+          0.08344106674194336,
+          0.08335839907328288,
+          0.08370133241017659,
+          0.08353172938028972
+        ]
+      },
+      "kernel_gbs_best": 57.287554792465734,
+      "kernel_gbs_mean": 57.16475706874482,
+      "speedup_mean": 0.34652361491859296,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 64,
+        "block_k": 32,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.08347200022803412,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.08375822173224555,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.08427821927600437,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.08692710929446751,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.0894613332218594,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019526481628417969,
+        "max_abs_err_torch_vs_fp32": 0.0019526481628417969,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9908040761947632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "q",
+      "N": 1536,
+      "K": 1536,
+      "M": 16,
+      "bias": true,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4819968,
+      "torch_ms": {
+        "mean": 0.027729066780635286,
+        "min": 0.02384480039278666,
+        "max": 0.030651734272638956,
+        "runs": [
+          0.030618133147557576,
+          0.03058026631673177,
+          0.030651734272638956,
+          0.030554133653640746,
+          0.02392266591389974,
+          0.023931733767191567,
+          0.02384480039278666
+        ]
+      },
+      "torch_gbs_best": 202.1391632809851,
+      "torch_gbs_mean": 173.82366446482956,
+      "configs_tried": 15,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.37233874911353704,
+        "min": 0.2694485346476237,
+        "max": 0.5052501360575358,
+        "runs": [
+          0.504798412322998,
+          0.5052501360575358,
+          0.5047530810038249,
+          0.27404588063557944,
+          0.2740565299987793,
+          0.274018669128418,
+          0.2694485346476237
+        ]
+      },
+      "kernel_gbs_best": 17.88826948457301,
+      "kernel_gbs_mean": 12.945115198123657,
+      "speedup_mean": 0.07447268608666856,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.5049706565009223,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5062808990478516,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5103208753797743,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5112044546339247,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5112560060289171,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019497871398925781,
+        "max_abs_err_torch_vs_fp32": 0.0019497871398925781,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9906820058822632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "q",
+      "N": 1536,
+      "K": 1536,
+      "M": 32,
+      "bias": true,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4918272,
+      "torch_ms": {
+        "mean": 0.0366460953439985,
+        "min": 0.036410133043924965,
+        "max": 0.03696906566619873,
+        "runs": [
+          0.03647786776224772,
+          0.03662453492482503,
+          0.036410133043924965,
+          0.0366922656695048,
+          0.03696906566619873,
+          0.03666773239771525,
+          0.036681067943572995
+        ]
+      },
+      "torch_gbs_best": 135.0797590897739,
+      "torch_gbs_mean": 134.20998755343416,
+      "configs_tried": 5,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.38348060789562405,
+        "min": 0.38298826217651366,
+        "max": 0.38424479166666664,
+        "runs": [
+          0.38298826217651366,
+          0.3831439971923828,
+          0.3831242561340332,
+          0.38413333892822266,
+          0.38338826497395834,
+          0.38424479166666664,
+          0.38334134419759114
+        ]
+      },
+      "kernel_gbs_best": 12.841834817729323,
+      "kernel_gbs_mean": 12.82534735456208,
+      "speedup_mean": 0.09556179527589789,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.38462400436401367,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.38693510161505806,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.387043555577596,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.38806488778856063,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.39727287822299534,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019526481628417969,
+        "max_abs_err_torch_vs_fp32": 0.003283977508544922,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.5943197011947632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "k",
+      "N": 256,
+      "K": 1536,
+      "M": 1,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 790528,
+      "torch_ms": {
+        "mean": 0.005617599987557956,
+        "min": 0.005595599859952926,
+        "max": 0.005646000057458878,
+        "runs": [
+          0.005604400113224983,
+          0.005635200068354607,
+          0.005595599859952926,
+          0.005595599859952926,
+          0.005633199959993363,
+          0.00561319999396801,
+          0.005646000057458878
+        ]
+      },
+      "torch_gbs_best": 141.27672095671446,
+      "torch_gbs_mean": 140.72344092688826,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.006756400104079928,
+        "min": 0.006707199662923813,
+        "max": 0.006835599988698959,
+        "runs": [
+          0.0067344002425670626,
+          0.006707199662923813,
+          0.006744000315666199,
+          0.006709200143814087,
+          0.0067840002477169035,
+          0.00678040012717247,
+          0.006835599988698959
+        ]
+      },
+      "kernel_gbs_best": 117.86260134313518,
+      "kernel_gbs_mean": 117.00432002578277,
+      "speedup_mean": 0.8314486858416962,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.006748000159859657,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.006990666811664899,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.00707266665995121,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007134666666388512,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007149999961256981,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009717941284179688,
+        "max_abs_err_torch_vs_fp32": 0.0009717941284179688,
+        "max_abs_diff_kernel_vs_torch": 0.0,
+        "frac_elems_bitwise_equal_torch": 1.0,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "k",
+      "N": 256,
+      "K": 1536,
+      "M": 2,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 794112,
+      "torch_ms": {
+        "mean": 0.009537142940929957,
+        "min": 0.009522400051355361,
+        "max": 0.009547600150108337,
+        "runs": [
+          0.009538800269365311,
+          0.009545999765396117,
+          0.009547600150108337,
+          0.009523200243711472,
+          0.009545200318098069,
+          0.009522400051355361,
+          0.009536799788475037
+        ]
+      },
+      "torch_gbs_best": 83.39410187739077,
+      "torch_gbs_mean": 83.26518800425643,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.0072758857692990985,
+        "min": 0.0071772001683712006,
+        "max": 0.007680000364780426,
+        "runs": [
+          0.00721919983625412,
+          0.007231999933719635,
+          0.00721919983625412,
+          0.007680000364780426,
+          0.0071772001683712006,
+          0.007182800024747848,
+          0.007220800220966339
+        ]
+      },
+      "kernel_gbs_best": 110.64370247043234,
+      "kernel_gbs_mean": 109.14299992872186,
+      "speedup_mean": 1.3107878880084027,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.007254000132282575,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.00759066641330719,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.00763600009183089,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007895333071549734,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.00795333335796992,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0015788078308105469,
+        "max_abs_err_torch_vs_fp32": 0.0015788078308105469,
+        "max_abs_diff_kernel_vs_torch": 0.0009765625,
+        "frac_elems_bitwise_equal_torch": 0.994140625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "k",
+      "N": 256,
+      "K": 1536,
+      "M": 4,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 801280,
+      "torch_ms": {
+        "mean": 0.009511542852435792,
+        "min": 0.009453199803829193,
+        "max": 0.009582000225782395,
+        "runs": [
+          0.009523200243711472,
+          0.009453199803829193,
+          0.009582000225782395,
+          0.009527199715375901,
+          0.009497600048780442,
+          0.009527599811553955,
+          0.009470000118017196
+        ]
+      },
+      "torch_gbs_best": 84.76283339271288,
+      "torch_gbs_mean": 84.24290490315164,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.008311028565679278,
+        "min": 0.008275199681520462,
+        "max": 0.00834439992904663,
+        "runs": [
+          0.00834439992904663,
+          0.008275199681520462,
+          0.008295200020074844,
+          0.008294399827718735,
+          0.008299600332975388,
+          0.00833280012011528,
+          0.008335600048303604
+        ]
+      },
+      "kernel_gbs_best": 96.82908338627244,
+      "kernel_gbs_mean": 96.41165274162546,
+      "speedup_mean": 1.1444483408123618,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.008362666393319765,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.008585333203275999,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.009068666646877924,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.009086666628718376,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.009256666526198387,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0015039443969726562,
+        "max_abs_err_torch_vs_fp32": 0.0015039443969726562,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.98828125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "k",
+      "N": 256,
+      "K": 1536,
+      "M": 8,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 815616,
+      "torch_ms": {
+        "mean": 0.008711942923920494,
+        "min": 0.008448000252246856,
+        "max": 0.008883199840784072,
+        "runs": [
+          0.008448000252246856,
+          0.008628799766302108,
+          0.008776400238275528,
+          0.008767200261354446,
+          0.008883199840784072,
+          0.008729600161314011,
+          0.008750399947166443
+        ]
+      },
+      "torch_gbs_best": 96.54545166272649,
+      "torch_gbs_mean": 93.6204480587852,
+      "configs_tried": 13,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.01025125714285033,
+        "min": 0.010137599706649781,
+        "max": 0.010677599906921386,
+        "runs": [
+          0.010188800096511842,
+          0.010188800096511842,
+          0.01023479998111725,
+          0.010677599906921386,
+          0.010163199901580811,
+          0.010137599706649781,
+          0.010168000310659408
+        ]
+      },
+      "kernel_gbs_best": 80.4545477826467,
+      "kernel_gbs_mean": 79.56253449059619,
+      "speedup_mean": 0.84984141969325,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 4,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.010600666205088297,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.010879999647537867,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.011806666851043701,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.012083332985639572,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.012091333667437235,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018057823181152344,
+        "max_abs_err_torch_vs_fp32": 0.0023927688598632812,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.58056640625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "k",
+      "N": 256,
+      "K": 1536,
+      "M": 16,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 844288,
+      "torch_ms": {
+        "mean": 0.008862285635301045,
+        "min": 0.008802399784326554,
+        "max": 0.008912800252437592,
+        "runs": [
+          0.008831200003623963,
+          0.008802399784326554,
+          0.008883199840784072,
+          0.008857599645853042,
+          0.008854000270366669,
+          0.008894799649715424,
+          0.008912800252437592
+        ]
+      },
+      "torch_gbs_best": 95.91566171572086,
+      "torch_gbs_mean": 95.26752293301818,
+      "configs_tried": 8,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.035925828984805515,
+        "min": 0.03586280047893524,
+        "max": 0.03612160086631775,
+        "runs": [
+          0.03586280047893524,
+          0.03612160086631775,
+          0.03591679930686951,
+          0.035873600840568544,
+          0.03591679930686951,
+          0.035899201035499574,
+          0.035890001058578494
+        ]
+      },
+      "kernel_gbs_best": 23.542165941444257,
+      "kernel_gbs_mean": 23.500863413815267,
+      "speedup_mean": 0.24668284311683564,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.03592666735251745,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.038058665891488395,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03822933385769526,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.038261999686559044,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.041175333162148796,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0017347335815429688,
+        "max_abs_err_torch_vs_fp32": 0.0021715164184570312,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.581298828125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "k",
+      "N": 256,
+      "K": 1536,
+      "M": 32,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 901632,
+      "torch_ms": {
+        "mean": 0.008826571490083422,
+        "min": 0.008699200302362441,
+        "max": 0.008908800035715102,
+        "runs": [
+          0.008699200302362441,
+          0.008908800035715102,
+          0.008887200057506562,
+          0.008808799833059312,
+          0.008806400001049042,
+          0.008869200199842452,
+          0.008806400001049042
+        ]
+      },
+      "torch_gbs_best": 103.64538907733206,
+      "torch_gbs_mean": 102.14974194827242,
+      "configs_tried": 3,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.06813302891595023,
+        "min": 0.06812160015106201,
+        "max": 0.06815400123596191,
+        "runs": [
+          0.06815400123596191,
+          0.06812360286712646,
+          0.06813160181045533,
+          0.06812279820442199,
+          0.06815080046653747,
+          0.06812679767608643,
+          0.06812160015106201
+        ]
+      },
+      "kernel_gbs_best": 13.235625675271862,
+      "kernel_gbs_mean": 13.23340550604707,
+      "speedup_mean": 0.12954908405689688,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.06855933368206024,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.0727893312772115,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.08059733112653096,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.001949310302734375,
+        "max_abs_err_torch_vs_fp32": 0.0026273727416992188,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.600341796875,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "v",
+      "N": 256,
+      "K": 1536,
+      "M": 1,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 790528,
+      "torch_ms": {
+        "mean": 0.0056066856320415226,
+        "min": 0.005592000111937523,
+        "max": 0.005621999874711037,
+        "runs": [
+          0.005606399849057198,
+          0.005607999861240387,
+          0.005606399849057198,
+          0.005604799836874008,
+          0.005592000111937523,
+          0.005621999874711037,
+          0.005607200041413307
+        ]
+      },
+      "torch_gbs_best": 141.3676652674631,
+      "torch_gbs_mean": 140.99738274645347,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.006813028454780579,
+        "min": 0.006760799884796142,
+        "max": 0.006998799741268158,
+        "runs": [
+          0.0067840002477169035,
+          0.006760799884796142,
+          0.006998799741268158,
+          0.006773199886083603,
+          0.006763199716806412,
+          0.0067727997899055484,
+          0.006838399916887283
+        ]
+      },
+      "kernel_gbs_best": 116.92817617302346,
+      "kernel_gbs_mean": 116.03180659627229,
+      "speedup_mean": 0.8229358895613319,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.0068720001727342606,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007040000210205714,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007089333608746529,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007125333572427432,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007296000296870868,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0015535354614257812,
+        "max_abs_err_torch_vs_fp32": 0.0015535354614257812,
+        "max_abs_diff_kernel_vs_torch": 0.0,
+        "frac_elems_bitwise_equal_torch": 1.0,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "v",
+      "N": 256,
+      "K": 1536,
+      "M": 2,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 794112,
+      "torch_ms": {
+        "mean": 0.009536914420979365,
+        "min": 0.009497600048780442,
+        "max": 0.00957920029759407,
+        "runs": [
+          0.00957920029759407,
+          0.009523200243711472,
+          0.009545999765396117,
+          0.009497600048780442,
+          0.009557600319385528,
+          0.009531600028276443,
+          0.009523200243711472
+        ]
+      },
+      "torch_gbs_best": 83.61185940883766,
+      "torch_gbs_mean": 83.26718317332359,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.007198914246899742,
+        "min": 0.007151199877262116,
+        "max": 0.00724480003118515,
+        "runs": [
+          0.007211200147867203,
+          0.007151199877262116,
+          0.007186000049114227,
+          0.0071911998093128204,
+          0.007212799787521362,
+          0.007195200026035309,
+          0.00724480003118515
+        ]
+      },
+      "kernel_gbs_best": 111.0459802032594,
+      "kernel_gbs_mean": 110.30996797079356,
+      "speedup_mean": 1.3247712215889358,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.007254666959245999,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007627333203951518,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007631333544850349,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.00793800006310145,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.007957333077987036,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018239021301269531,
+        "max_abs_err_torch_vs_fp32": 0.0018239021301269531,
+        "max_abs_diff_kernel_vs_torch": 3.0517578125e-05,
+        "frac_elems_bitwise_equal_torch": 0.9921875,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "v",
+      "N": 256,
+      "K": 1536,
+      "M": 4,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 801280,
+      "torch_ms": {
+        "mean": 0.009481599926948548,
+        "min": 0.009455999732017517,
+        "max": 0.009504800289869308,
+        "runs": [
+          0.009497199952602387,
+          0.009455999732017517,
+          0.00947519987821579,
+          0.009471999853849411,
+          0.009468399733304978,
+          0.009504800289869308,
+          0.009497600048780442
+        ]
+      },
+      "torch_gbs_best": 84.73773505797679,
+      "torch_gbs_mean": 84.50894428930783,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.008300799876451492,
+        "min": 0.008281199634075165,
+        "max": 0.008321999758481979,
+        "runs": [
+          0.008308000117540359,
+          0.008292400091886521,
+          0.008291999995708465,
+          0.008321999758481979,
+          0.008281199634075165,
+          0.008294399827718735,
+          0.008315599709749221
+        ]
+      },
+      "kernel_gbs_best": 96.7589281029917,
+      "kernel_gbs_mean": 96.53045633266596,
+      "speedup_mean": 1.1422513574681956,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.008386666576067606,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.008547333379586538,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.0090873334556818,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.009096666549642881,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.009251999979217848,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018768310546875,
+        "max_abs_err_torch_vs_fp32": 0.0018768310546875,
+        "max_abs_diff_kernel_vs_torch": 0.0009765625,
+        "frac_elems_bitwise_equal_torch": 0.9912109375,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "v",
+      "N": 256,
+      "K": 1536,
+      "M": 8,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 815616,
+      "torch_ms": {
+        "mean": 0.008724285768611091,
+        "min": 0.008473599702119828,
+        "max": 0.008858799934387207,
+        "runs": [
+          0.008473599702119828,
+          0.00867680013179779,
+          0.008858799934387207,
+          0.008774799853563308,
+          0.008755200356245042,
+          0.008739600330591202,
+          0.008791200071573257
+        ]
+      },
+      "torch_gbs_best": 96.25377981874202,
+      "torch_gbs_mean": 93.48799679791394,
+      "configs_tried": 13,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.010203085733311518,
+        "min": 0.010183999687433243,
+        "max": 0.010238000005483628,
+        "runs": [
+          0.010213600099086761,
+          0.010238000005483628,
+          0.010186000168323517,
+          0.010188800096511842,
+          0.010188800096511842,
+          0.010222399979829789,
+          0.010183999687433243
+        ]
+      },
+      "kernel_gbs_best": 80.08798360495301,
+      "kernel_gbs_mean": 79.93816981632706,
+      "speedup_mean": 0.8550634579230898,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 4,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.01032533310353756,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.010751999914646149,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.011895333727200827,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.012060667077700296,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.012378666549921036,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018649101257324219,
+        "max_abs_err_torch_vs_fp32": 0.003238201141357422,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.572265625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "v",
+      "N": 256,
+      "K": 1536,
+      "M": 16,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 844288,
+      "torch_ms": {
+        "mean": 0.008872628637722561,
+        "min": 0.008778399974107742,
+        "max": 0.008934400230646133,
+        "runs": [
+          0.008778399974107742,
+          0.008828400075435639,
+          0.008912000060081481,
+          0.008844400197267533,
+          0.00888039991259575,
+          0.008934400230646133,
+          0.008930400013923645
+        ]
+      },
+      "torch_gbs_best": 96.17789147114085,
+      "torch_gbs_mean": 95.15646765722329,
+      "configs_tried": 8,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.035844171047210695,
+        "min": 0.03581039905548096,
+        "max": 0.03587839901447296,
+        "runs": [
+          0.03581039905548096,
+          0.03585399985313416,
+          0.03584040105342865,
+          0.035846000909805296,
+          0.03583999872207642,
+          0.03583999872207642,
+          0.03587839901447296
+        ]
+      },
+      "kernel_gbs_best": 23.576615236595014,
+      "kernel_gbs_mean": 23.5544016037637,
+      "speedup_mean": 0.24753337512077872,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.03601066768169403,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.038015998899936676,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03827200084924698,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03835733234882355,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.04142399877309799,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018782615661621094,
+        "max_abs_err_torch_vs_fp32": 0.002968311309814453,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.593017578125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "v",
+      "N": 256,
+      "K": 1536,
+      "M": 32,
+      "bias": true,
+      "weight_copies": 16,
+      "calls_per_graph": 16,
+      "bytes_per_call": 901632,
+      "torch_ms": {
+        "mean": 0.008846742979117802,
+        "min": 0.008797600120306014,
+        "max": 0.00892999991774559,
+        "runs": [
+          0.00892999991774559,
+          0.008832000195980072,
+          0.008797600120306014,
+          0.008813200145959854,
+          0.008904000371694564,
+          0.008810800313949586,
+          0.008839599788188934
+        ]
+      },
+      "torch_gbs_best": 102.48613118012891,
+      "torch_gbs_mean": 101.91682997101277,
+      "configs_tried": 3,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.06814217141696385,
+        "min": 0.0680899977684021,
+        "max": 0.0682752013206482,
+        "runs": [
+          0.06813480257987976,
+          0.06812160015106201,
+          0.06814879775047303,
+          0.0682752013206482,
+          0.06811519861221313,
+          0.0680899977684021,
+          0.06810960173606873
+        ]
+      },
+      "kernel_gbs_best": 13.241768681896065,
+      "kernel_gbs_mean": 13.231630006077857,
+      "speedup_mean": 0.12982772334894252,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.06852266689141591,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.07272266844908397,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.08058000107606252,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019507408142089844,
+        "max_abs_err_torch_vs_fp32": 0.0033140182495117188,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.5928955078125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate",
+      "N": 8960,
+      "K": 1536,
+      "M": 1,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27546112,
+      "torch_ms": {
+        "mean": 0.1510637709072658,
+        "min": 0.15088560581207275,
+        "max": 0.1515015959739685,
+        "runs": [
+          0.15089199542999268,
+          0.15088560581207275,
+          0.1513543963432312,
+          0.15098479986190796,
+          0.1515015959739685,
+          0.15088640451431273,
+          0.15094159841537474
+        ]
+      },
+      "torch_gbs_best": 182.5628883003495,
+      "torch_gbs_mean": 182.3475730452264,
+      "configs_tried": 63,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.11854582854679653,
+        "min": 0.11812800168991089,
+        "max": 0.11882719993591309,
+        "runs": [
+          0.11812800168991089,
+          0.11852719783782958,
+          0.11861200332641601,
+          0.1186400055885315,
+          0.11865999698638915,
+          0.11842639446258545,
+          0.11882719993591309
+        ]
+      },
+      "kernel_gbs_best": 233.1886733537512,
+      "kernel_gbs_mean": 232.36677610402833,
+      "speedup_mean": 1.2743069305693255,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.10738399624824524,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.10965333382288615,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11648666858673096,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11938666303952535,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11960400144259135,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009746551513671875,
+        "max_abs_err_torch_vs_fp32": 0.0009746551513671875,
+        "max_abs_diff_kernel_vs_torch": 0.0009765625,
+        "frac_elems_bitwise_equal_torch": 0.9987723231315613,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate",
+      "N": 8960,
+      "K": 1536,
+      "M": 2,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27567104,
+      "torch_ms": {
+        "mean": 0.13528662749699186,
+        "min": 0.11867120265960693,
+        "max": 0.13814879655838014,
+        "runs": [
+          0.13808560371398926,
+          0.13792799711227416,
+          0.13810319900512696,
+          0.13811039924621582,
+          0.13814879655838014,
+          0.13795919418334962,
+          0.11867120265960693
+        ]
+      },
+      "torch_gbs_best": 232.29817666104464,
+      "torch_gbs_mean": 203.76813665942674,
+      "configs_tried": 52,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.170990971156529,
+        "min": 0.12101919651031494,
+        "max": 0.18001919984817505,
+        "runs": [
+          0.17970000505447387,
+          0.18001919984817505,
+          0.1798176050186157,
+          0.17967599630355835,
+          0.17974720001220704,
+          0.17695759534835814,
+          0.12101919651031494
+        ]
+      },
+      "kernel_gbs_best": 227.7911669794498,
+      "kernel_gbs_mean": 161.21964694126711,
+      "speedup_mean": 0.791191643523373,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.12537733713785806,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.126418670018514,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14267866810162863,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14282533526420593,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14339066545168558,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0017638206481933594,
+        "max_abs_err_torch_vs_fp32": 0.0017638206481933594,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9908482432365417,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate",
+      "N": 8960,
+      "K": 1536,
+      "M": 4,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27609088,
+      "torch_ms": {
+        "mean": 0.13415142638342722,
+        "min": 0.11937919855117798,
+        "max": 0.1395535945892334,
+        "runs": [
+          0.13941760063171388,
+          0.13931599855422974,
+          0.1395535945892334,
+          0.13944799900054933,
+          0.13946479558944702,
+          0.12248079776763916,
+          0.11937919855117798
+        ]
+      },
+      "torch_gbs_best": 231.2721842253276,
+      "torch_gbs_mean": 205.80540024292105,
+      "configs_tried": 35,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.23627416917255945,
+        "min": 0.15207359790802003,
+        "max": 0.2685920000076294,
+        "runs": [
+          0.26854400634765624,
+          0.26851279735565187,
+          0.26858959197998045,
+          0.2685447931289673,
+          0.2685920000076294,
+          0.159062397480011,
+          0.15207359790802003
+        ]
+      },
+      "kernel_gbs_best": 181.5508305175961,
+      "kernel_gbs_mean": 116.85191020536865,
+      "speedup_mean": 0.5677786397608774,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.14607333143552145,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14856533209482828,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.19416000445683798,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.1949066718419393,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.21104133129119873,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019407272338867188,
+        "max_abs_err_torch_vs_fp32": 0.0019407272338867188,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9913225769996643,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate",
+      "N": 8960,
+      "K": 1536,
+      "M": 8,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27693056,
+      "torch_ms": {
+        "mean": 0.13538434164864677,
+        "min": 0.11898880004882813,
+        "max": 0.1419263958930969,
+        "runs": [
+          0.1419263958930969,
+          0.14181360006332397,
+          0.14183440208435058,
+          0.14171119928359985,
+          0.14187599420547486,
+          0.11953999996185302,
+          0.11898880004882813
+        ]
+      },
+      "torch_gbs_best": 232.73666083392644,
+      "torch_gbs_mean": 204.5513954033901,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.40469039508274623,
+        "min": 0.22727439403533936,
+        "max": 0.47517919540405273,
+        "runs": [
+          0.4745903968811035,
+          0.474507999420166,
+          0.47517919540405273,
+          0.47456798553466795,
+          0.47484478950500486,
+          0.23186800479888917,
+          0.22727439403533936
+        ]
+      },
+      "kernel_gbs_best": 121.84855279250662,
+      "kernel_gbs_mean": 68.43022798783662,
+      "speedup_mean": 0.33453806488529336,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.22860799233118692,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2940586606661479,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.29499733448028564,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.4103720188140869,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.415829340616862,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0012569427490234375,
+        "max_abs_err_torch_vs_fp32": 0.0012569427490234375,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9910016655921936,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate",
+      "N": 8960,
+      "K": 1536,
+      "M": 16,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27860992,
+      "torch_ms": {
+        "mean": 0.14606445687157768,
+        "min": 0.14498080015182496,
+        "max": 0.14830000400543214,
+        "runs": [
+          0.1482751965522766,
+          0.14830000400543214,
+          0.14505360126495362,
+          0.14498080015182496,
+          0.14569040536880493,
+          0.14499839544296264,
+          0.1451527953147888
+        ]
+      },
+      "torch_gbs_best": 192.17021820009106,
+      "torch_gbs_mean": 190.74450141211184,
+      "configs_tried": 7,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 1.1734280041285923,
+        "min": 1.0788512229919434,
+        "max": 1.5719696044921876,
+        "runs": [
+          1.5719696044921876,
+          1.0892288208007812,
+          1.1104767799377442,
+          1.1572135925292968,
+          1.0788512229919434,
+          1.0893775939941406,
+          1.1168784141540526
+        ]
+      },
+      "kernel_gbs_best": 25.824684077137167,
+      "kernel_gbs_mean": 23.74324790440812,
+      "speedup_mean": 0.12447670957030521,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 1.195847988128662,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.2033572991689045,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.2068853378295898,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.213470697402954,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.5832613309224446,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018815994262695312,
+        "max_abs_err_torch_vs_fp32": 0.0018815994262695312,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9943220019340515,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate",
+      "N": 8960,
+      "K": 1536,
+      "M": 32,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 28196864,
+      "torch_ms": {
+        "mean": 0.14765279974256243,
+        "min": 0.1475600004196167,
+        "max": 0.14774479866027831,
+        "runs": [
+          0.14766639471054077,
+          0.14774479866027831,
+          0.1477120041847229,
+          0.1476151943206787,
+          0.14766080379486085,
+          0.14761040210723878,
+          0.1475600004196167
+        ]
+      },
+      "torch_gbs_best": 191.08744862982186,
+      "torch_gbs_mean": 190.96735076586538,
+      "configs_tried": 2,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 2.1914320264543803,
+        "min": 2.184908866882324,
+        "max": 2.1976655960083007,
+        "runs": [
+          2.195575141906738,
+          2.1969696044921876,
+          2.184908866882324,
+          2.187473678588867,
+          2.1976655960083007,
+          2.1899280548095703,
+          2.1875032424926757
+        ]
+      },
+      "kernel_gbs_best": 12.905281509628583,
+      "kernel_gbs_mean": 12.866866806551611,
+      "speedup_mean": 0.06737731216854431,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 2.1506773630777993,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.161322593688965,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019402503967285156,
+        "max_abs_err_torch_vs_fp32": 0.0019402503967285156,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9941964149475098,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "up",
+      "N": 8960,
+      "K": 1536,
+      "M": 1,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27546112,
+      "torch_ms": {
+        "mean": 0.11535005910055977,
+        "min": 0.11489440202713012,
+        "max": 0.11572480201721191,
+        "runs": [
+          0.11489440202713012,
+          0.11490880250930786,
+          0.11516720056533813,
+          0.11545599699020385,
+          0.11572480201721191,
+          0.1157080054283142,
+          0.11559120416641236
+        ]
+      },
+      "torch_gbs_best": 239.75155894449506,
+      "torch_gbs_mean": 238.80448969675754,
+      "configs_tried": 63,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.10825120040348599,
+        "min": 0.1078495979309082,
+        "max": 0.10864080190658569,
+        "runs": [
+          0.1078495979309082,
+          0.10789040327072144,
+          0.10788719654083252,
+          0.10859520435333252,
+          0.10864080190658569,
+          0.10861439704895019,
+          0.10828080177307128
+        ]
+      },
+      "kernel_gbs_best": 255.41228273884613,
+      "kernel_gbs_mean": 254.46472553955107,
+      "speedup_mean": 1.0655776441334057,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.10829599698384602,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.10956799983978271,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11101866761843364,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11134533087412517,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11688933769861858,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009758472442626953,
+        "max_abs_err_torch_vs_fp32": 0.0009758472442626953,
+        "max_abs_diff_kernel_vs_torch": 0.00048828125,
+        "frac_elems_bitwise_equal_torch": 0.9988839626312256,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "up",
+      "N": 8960,
+      "K": 1536,
+      "M": 2,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27567104,
+      "torch_ms": {
+        "mean": 0.1168645705495562,
+        "min": 0.11668720245361328,
+        "max": 0.11703679561614991,
+        "runs": [
+          0.11703679561614991,
+          0.11693999767303467,
+          0.11694639921188354,
+          0.11679840087890625,
+          0.11668720245361328,
+          0.11680400371551514,
+          0.11683919429779052
+        ]
+      },
+      "torch_gbs_best": 236.24787826204644,
+      "torch_gbs_mean": 235.8893193237742,
+      "configs_tried": 52,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.10837760141917638,
+        "min": 0.10813440084457397,
+        "max": 0.10858559608459473,
+        "runs": [
+          0.1085360050201416,
+          0.10834159851074218,
+          0.10813440084457397,
+          0.10824559926986695,
+          0.10831600427627563,
+          0.10858559608459473,
+          0.10848400592803956
+        ]
+      },
+      "kernel_gbs_best": 254.93371013007538,
+      "kernel_gbs_mean": 254.36163597473993,
+      "speedup_mean": 1.078309254119349,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.10958932836850484,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.1110213299592336,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11248133579889934,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11344800392786662,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11921067039171855,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0014448165893554688,
+        "max_abs_err_torch_vs_fp32": 0.0014448165893554688,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9902901649475098,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "up",
+      "N": 8960,
+      "K": 1536,
+      "M": 4,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27609088,
+      "torch_ms": {
+        "mean": 0.11857279879706246,
+        "min": 0.11832799911499023,
+        "max": 0.11885360479354859,
+        "runs": [
+          0.11832799911499023,
+          0.11885360479354859,
+          0.11845920085906983,
+          0.11864479780197143,
+          0.1186303973197937,
+          0.11866719722747802,
+          0.11842639446258545
+        ]
+      },
+      "torch_gbs_best": 233.32675450017288,
+      "torch_gbs_mean": 232.8450393353116,
+      "configs_tried": 35,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.13405714205333163,
+        "min": 0.13341280221939086,
+        "max": 0.13464879989624023,
+        "runs": [
+          0.13341280221939086,
+          0.13430559635162354,
+          0.1336519956588745,
+          0.13464879989624023,
+          0.13429759740829467,
+          0.1345023989677429,
+          0.13358080387115479
+        ]
+      },
+      "kernel_gbs_best": 206.94481744411752,
+      "kernel_gbs_mean": 205.95014616242034,
+      "speedup_mean": 0.8844944549831663,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 128,
+        "split_k": 4,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.1364146669705709,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.1374786694844564,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14028799533843994,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14429866274197897,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.15204266707102457,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0016489028930664062,
+        "max_abs_err_torch_vs_fp32": 0.0016489028930664062,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9907644987106323,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "up",
+      "N": 8960,
+      "K": 1536,
+      "M": 8,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27693056,
+      "torch_ms": {
+        "mean": 0.11998308726719446,
+        "min": 0.11971759796142578,
+        "max": 0.12032480239868164,
+        "runs": [
+          0.11986960172653198,
+          0.11988240480422974,
+          0.12032480239868164,
+          0.12012720108032227,
+          0.11984560489654542,
+          0.11971759796142578,
+          0.12011439800262451
+        ]
+      },
+      "torch_gbs_best": 231.31984329424137,
+      "torch_gbs_mean": 230.80799661646796,
+      "configs_tried": 16,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.22502971717289516,
+        "min": 0.21863839626312256,
+        "max": 0.23449440002441407,
+        "runs": [
+          0.22425599098205568,
+          0.21879200935363768,
+          0.23449440002441407,
+          0.22501521110534667,
+          0.21863839626312256,
+          0.22396481037139893,
+          0.23004720211029053
+        ]
+      },
+      "kernel_gbs_best": 126.66144864451216,
+      "kernel_gbs_mean": 123.06399504880874,
+      "speedup_mean": 0.533187744154737,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 64,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.22418133417765299,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2267306645711263,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.23474266131718954,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.24795466661453247,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2525453368822734,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.00159454345703125,
+        "max_abs_err_torch_vs_fp32": 0.00159454345703125,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9906947612762451,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "up",
+      "N": 8960,
+      "K": 1536,
+      "M": 16,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27860992,
+      "torch_ms": {
+        "mean": 0.144917026587895,
+        "min": 0.144814395904541,
+        "max": 0.1449959993362427,
+        "runs": [
+          0.14495840072631835,
+          0.14488240480422973,
+          0.1449959993362427,
+          0.14491039514541626,
+          0.14491039514541626,
+          0.144814395904541,
+          0.14494719505310058
+        ]
+      },
+      "torch_gbs_best": 192.39103837691283,
+      "torch_gbs_mean": 192.2547864525896,
+      "configs_tried": 7,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 1.100938047681536,
+        "min": 1.0819208145141601,
+        "max": 1.1220343589782715,
+        "runs": [
+          1.115495204925537,
+          1.1019760131835938,
+          1.1220343589782715,
+          1.0952183723449707,
+          1.088818359375,
+          1.0819208145141601,
+          1.1011032104492187
+        ]
+      },
+      "kernel_gbs_best": 25.75141510010699,
+      "kernel_gbs_mean": 25.306593825758338,
+      "speedup_mean": 0.1316305008198014,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 32,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 1.0541093349456787,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.0668106873830159,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.0716160138448079,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.0746253331502278,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.0767359733581543,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019178390502929688,
+        "max_abs_err_torch_vs_fp32": 0.0019178390502929688,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9941057562828064,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "up",
+      "N": 8960,
+      "K": 1536,
+      "M": 32,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 28196864,
+      "torch_ms": {
+        "mean": 0.14759325810841153,
+        "min": 0.14735840559005736,
+        "max": 0.1477239966392517,
+        "runs": [
+          0.14761359691619874,
+          0.1477239966392517,
+          0.14747120141983033,
+          0.1476680040359497,
+          0.14735840559005736,
+          0.147707998752594,
+          0.1476096034049988
+        ]
+      },
+      "torch_gbs_best": 191.34886732177367,
+      "torch_gbs_mean": 191.04439024774817,
+      "configs_tried": 2,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 2.205637495858329,
+        "min": 2.197398376464844,
+        "max": 2.212705612182617,
+        "runs": [
+          2.2077951431274414,
+          2.2008928298950194,
+          2.2019584655761717,
+          2.197398376464844,
+          2.2123504638671876,
+          2.212705612182617,
+          2.2063615798950194
+        ]
+      },
+      "kernel_gbs_best": 12.831930842400494,
+      "kernel_gbs_mean": 12.783997394380133,
+      "speedup_mean": 0.06691637151869115,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 2,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 2.1801625887552896,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.1876093546549478,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.001911163330078125,
+        "max_abs_err_torch_vs_fp32": 0.001911163330078125,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9941754937171936,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "M": 1,
+      "bias": true,
+      "weight_copies": 4,
+      "calls_per_graph": 8,
+      "bytes_per_call": 6302720,
+      "torch_ms": {
+        "mean": 0.029415885891233173,
+        "min": 0.029300799965858458,
+        "max": 0.029572799801826477,
+        "runs": [
+          0.029300799965858458,
+          0.029388800263404846,
+          0.02945440113544464,
+          0.029572799801826477,
+          0.02943600118160248,
+          0.029319199919700622,
+          0.029439198970794677
+        ]
+      },
+      "torch_gbs_best": 215.1040247141369,
+      "torch_gbs_mean": 214.26245747976614,
+      "configs_tried": 63,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.02638194305556161,
+        "min": 0.026316800713539125,
+        "max": 0.026479199528694153,
+        "runs": [
+          0.02637360095977783,
+          0.026340800523757934,
+          0.026479199528694153,
+          0.026372000575065613,
+          0.026470398902893065,
+          0.026320800185203552,
+          0.026316800713539125
+        ]
+      },
+      "kernel_gbs_best": 239.4941569306127,
+      "kernel_gbs_mean": 238.90279752049256,
+      "speedup_mean": 1.1150007347556599,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.02661066750685374,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.026880001028378803,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.02845866729815801,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.0288426677385966,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.02898666759332021,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018796920776367188,
+        "max_abs_err_torch_vs_fp32": 0.0018796920776367188,
+        "max_abs_diff_kernel_vs_torch": 0.00048828125,
+        "frac_elems_bitwise_equal_torch": 0.99951171875,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "M": 2,
+      "bias": true,
+      "weight_copies": 4,
+      "calls_per_graph": 8,
+      "bytes_per_call": 6309888,
+      "torch_ms": {
+        "mean": 0.0339902856520244,
+        "min": 0.033846399188041686,
+        "max": 0.03435199856758118,
+        "runs": [
+          0.03396640121936798,
+          0.03394080102443695,
+          0.033846399188041686,
+          0.03435199856758118,
+          0.03394559919834137,
+          0.0339352011680603,
+          0.03394559919834137
+        ]
+      },
+      "torch_gbs_best": 186.42715772936208,
+      "torch_gbs_mean": 185.6379809395392,
+      "configs_tried": 57,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.026946285792759487,
+        "min": 0.026881599426269533,
+        "max": 0.027033600211143493,
+        "runs": [
+          0.02696560025215149,
+          0.02694239914417267,
+          0.026956000924110414,
+          0.026931199431419372,
+          0.027033600211143493,
+          0.026881599426269533,
+          0.026913601160049438
+        ]
+      },
+      "kernel_gbs_best": 234.72889019519357,
+      "kernel_gbs_mean": 234.1654077496453,
+      "speedup_mean": 1.2614089345537056,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.027136000494162243,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.02739199995994568,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.028893334170182545,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.029174665609995525,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.029781334102153778,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019063949584960938,
+        "max_abs_err_torch_vs_fp32": 0.0019063949584960938,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.990478515625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "M": 4,
+      "bias": true,
+      "weight_copies": 4,
+      "calls_per_graph": 8,
+      "bytes_per_call": 6324224,
+      "torch_ms": {
+        "mean": 0.03427840002945491,
+        "min": 0.03409920036792755,
+        "max": 0.034406399726867674,
+        "runs": [
+          0.0342848002910614,
+          0.03409920036792755,
+          0.03415040075778961,
+          0.03434320092201233,
+          0.034406399726867674,
+          0.034360799193382266,
+          0.03430399894714355
+        ]
+      },
+      "torch_gbs_best": 185.46546346430844,
+      "torch_gbs_mean": 184.49589229852296,
+      "configs_tried": 45,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.03112445729119437,
+        "min": 0.03094879984855652,
+        "max": 0.031376001238822934,
+        "runs": [
+          0.031118398904800414,
+          0.03094879984855652,
+          0.030976000428199767,
+          0.031227201223373413,
+          0.03115760087966919,
+          0.031067198514938353,
+          0.031376001238822934
+        ]
+      },
+      "kernel_gbs_best": 204.34472518956073,
+      "kernel_gbs_mean": 203.19146261191932,
+      "speedup_mean": 1.101333260488781,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 128,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.03126266598701477,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03316533317168554,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.033370666205883026,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.033442666133244835,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03358000020186106,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019397735595703125,
+        "max_abs_err_torch_vs_fp32": 0.0019397735595703125,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9915771484375,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "M": 8,
+      "bias": true,
+      "weight_copies": 4,
+      "calls_per_graph": 8,
+      "bytes_per_call": 6352896,
+      "torch_ms": {
+        "mean": 0.03496342854840415,
+        "min": 0.03482800126075745,
+        "max": 0.03504000008106232,
+        "runs": [
+          0.03497360050678253,
+          0.03504000008106232,
+          0.035027998685836795,
+          0.03500159978866577,
+          0.034918400645256045,
+          0.03495439887046814,
+          0.03482800126075745
+        ]
+      },
+      "torch_gbs_best": 182.40771132502925,
+      "torch_gbs_mean": 181.7011735907109,
+      "configs_tried": 28,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.046860114165714804,
+        "min": 0.0463375985622406,
+        "max": 0.04715520143508911,
+        "runs": [
+          0.04715520143508911,
+          0.04710400104522705,
+          0.04705280065536499,
+          0.04679679870605469,
+          0.046779999136924745,
+          0.04679439961910248,
+          0.0463375985622406
+        ]
+      },
+      "kernel_gbs_best": 137.10024250537708,
+      "kernel_gbs_mean": 135.57150069105242,
+      "speedup_mean": 0.7461234179831585,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 64,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.04727466901143392,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.049574668208758034,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.054070666432380676,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.055757333834966026,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.05659866829713186,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019283294677734375,
+        "max_abs_err_torch_vs_fp32": 0.0019283294677734375,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9908447265625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "M": 16,
+      "bias": true,
+      "weight_copies": 4,
+      "calls_per_graph": 8,
+      "bytes_per_call": 6410240,
+      "torch_ms": {
+        "mean": 0.03493165756974902,
+        "min": 0.034760001301765445,
+        "max": 0.03503920137882233,
+        "runs": [
+          0.034760001301765445,
+          0.034841600060462954,
+          0.0349839985370636,
+          0.03503920137882233,
+          0.035020801424980166,
+          0.03495439887046814,
+          0.03492160141468048
+        ]
+      },
+      "torch_gbs_best": 184.41426236869637,
+      "torch_gbs_mean": 183.50803958273363,
+      "configs_tried": 15,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.2528741700308664,
+        "min": 0.24765439033508302,
+        "max": 0.25568959712982176,
+        "runs": [
+          0.24765439033508302,
+          0.2532871961593628,
+          0.25568959712982176,
+          0.2554944038391113,
+          0.25504159927368164,
+          0.25212481021881106,
+          0.25082719326019287
+        ]
+      },
+      "kernel_gbs_best": 25.883813290476187,
+      "kernel_gbs_mean": 25.34952462411464,
+      "speedup_mean": 0.13813849617572718,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.2511293292045593,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.25179600715637207,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2521546681722005,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2522853414217631,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2524999976158142,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019478797912597656,
+        "max_abs_err_torch_vs_fp32": 0.0019583702087402344,
+        "max_abs_diff_kernel_vs_torch": 0.00390625,
+        "frac_elems_bitwise_equal_torch": 0.98931884765625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "qkv",
+      "N": 2048,
+      "K": 1536,
+      "M": 32,
+      "bias": true,
+      "weight_copies": 4,
+      "calls_per_graph": 8,
+      "bytes_per_call": 6524928,
+      "torch_ms": {
+        "mean": 0.031622628654752453,
+        "min": 0.031564798951148984,
+        "max": 0.0316864013671875,
+        "runs": [
+          0.0316864013671875,
+          0.03160800039768219,
+          0.031597599387168884,
+          0.031641599535942075,
+          0.031618401408195496,
+          0.031641599535942075,
+          0.031564798951148984
+        ]
+      },
+      "torch_gbs_best": 206.7153353359942,
+      "torch_gbs_mean": 206.33730583366264,
+      "configs_tried": 5,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.5051209177289689,
+        "min": 0.5050367832183837,
+        "max": 0.5051864147186279,
+        "runs": [
+          0.5051472187042236,
+          0.5051864147186279,
+          0.5051392078399658,
+          0.5050367832183837,
+          0.5051392078399658,
+          0.5051047801971436,
+          0.5050928115844726
+        ]
+      },
+      "kernel_gbs_best": 12.919708458499638,
+      "kernel_gbs_mean": 12.917556511688671,
+      "speedup_mean": 0.06260407665738385,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 4,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.5092626810073853,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5108946561813354,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5140426556269327,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5213040113449097,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5589400132497152,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019512176513671875,
+        "max_abs_err_torch_vs_fp32": 0.0019512176513671875,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9903717041015625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "M": 1,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 55089152,
+      "torch_ms": {
+        "mean": 0.2268930264881679,
+        "min": 0.22540481090545655,
+        "max": 0.22777199745178223,
+        "runs": [
+          0.22540481090545655,
+          0.22606959342956542,
+          0.22727680206298828,
+          0.227020788192749,
+          0.22727680206298828,
+          0.22777199745178223,
+          0.2274303913116455
+        ]
+      },
+      "torch_gbs_best": 244.40095922844569,
+      "torch_gbs_mean": 242.79790724583071,
+      "configs_tried": 48,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.21324948242732455,
+        "min": 0.2120192050933838,
+        "max": 0.21396479606628419,
+        "runs": [
+          0.2120192050933838,
+          0.21345279216766358,
+          0.21321680545806884,
+          0.2130359888076782,
+          0.21354799270629882,
+          0.21350879669189454,
+          0.21396479606628419
+        ]
+      },
+      "kernel_gbs_best": 259.83095246365065,
+      "kernel_gbs_mean": 258.3319376579232,
+      "speedup_mean": 1.0639792599050881,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.21383466323216757,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2140386700630188,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.21795467535654703,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.23116799195607504,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.23260132471720377,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009756088256835938,
+        "max_abs_err_torch_vs_fp32": 0.0009756088256835938,
+        "max_abs_diff_kernel_vs_torch": 0.00048828125,
+        "frac_elems_bitwise_equal_torch": 0.9991629719734192,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "M": 2,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 55128064,
+      "torch_ms": {
+        "mean": 0.2330026285988944,
+        "min": 0.23208959102630616,
+        "max": 0.23367760181427003,
+        "runs": [
+          0.23208959102630616,
+          0.23301119804382325,
+          0.2332632064819336,
+          0.2331592082977295,
+          0.23367760181427003,
+          0.2332159996032715,
+          0.23260159492492677
+        ]
+      },
+      "torch_gbs_best": 237.52923927446412,
+      "torch_gbs_mean": 236.59846385210085,
+      "configs_tried": 37,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.2136117730821882,
+        "min": 0.2132904052734375,
+        "max": 0.21401600837707518,
+        "runs": [
+          0.2132904052734375,
+          0.21401600837707518,
+          0.21361279487609863,
+          0.2135983943939209,
+          0.21386001110076905,
+          0.21355199813842773,
+          0.21335279941558838
+        ]
+      },
+      "kernel_gbs_best": 258.46480965388963,
+      "kernel_gbs_mean": 258.07596278314304,
+      "speedup_mean": 1.09077615543805,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.21657600005467734,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2173746625582377,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.22178000211715698,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.23638000090916952,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2379093368848165,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0013728141784667969,
+        "max_abs_err_torch_vs_fp32": 0.0013728141784667969,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9909877181053162,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "M": 4,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 55205888,
+      "torch_ms": {
+        "mean": 0.23568297113691059,
+        "min": 0.23472959995269777,
+        "max": 0.23659119606018067,
+        "runs": [
+          0.23659119606018067,
+          0.23472959995269777,
+          0.23501040935516357,
+          0.23592720031738282,
+          0.23639039993286132,
+          0.2363744020462036,
+          0.23475759029388427
+        ]
+      },
+      "torch_gbs_best": 235.18929019231055,
+      "torch_gbs_mean": 234.23791601782867,
+      "configs_tried": 24,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.2601748602730887,
+        "min": 0.2573312044143677,
+        "max": 0.2634768009185791,
+        "runs": [
+          0.25843520164489747,
+          0.257586407661438,
+          0.25907120704650877,
+          0.26333279609680177,
+          0.2634768009185791,
+          0.2619904041290283,
+          0.2573312044143677
+        ]
+      },
+      "kernel_gbs_best": 214.53242767676437,
+      "kernel_gbs_mean": 212.18763389381263,
+      "speedup_mean": 0.9058637367558472,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 128,
+        "split_k": 2,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.28595199187596637,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.29546000560124713,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2976413369178772,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.304639995098114,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.3139680027961731,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0010395050048828125,
+        "max_abs_err_torch_vs_fp32": 0.0010395050048828125,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9909737706184387,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "M": 8,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 55361536,
+      "torch_ms": {
+        "mean": 0.23864468847002301,
+        "min": 0.2378848075866699,
+        "max": 0.2393320083618164,
+        "runs": [
+          0.2386863946914673,
+          0.23915519714355468,
+          0.2378848075866699,
+          0.2393320083618164,
+          0.2379784107208252,
+          0.2381959915161133,
+          0.23928000926971435
+        ]
+      },
+      "torch_gbs_best": 232.7241346836738,
+      "torch_gbs_mean": 231.98310574154746,
+      "configs_tried": 10,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.4648558820996965,
+        "min": 0.43588080406188967,
+        "max": 0.4825888156890869,
+        "runs": [
+          0.43588080406188967,
+          0.4825888156890869,
+          0.46305279731750487,
+          0.4635471820831299,
+          0.46965761184692384,
+          0.459827184677124,
+          0.4794367790222168
+        ]
+      },
+      "kernel_gbs_best": 127.01072284922037,
+      "kernel_gbs_mean": 119.09397757846752,
+      "speedup_mean": 0.5133734941506913,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 64,
+        "split_k": 2,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.4961080153783162,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5023560126622518,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5105293194452921,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5143693288167318,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.5285973151524862,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0017919540405273438,
+        "max_abs_err_torch_vs_fp32": 0.0017919540405273438,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9909807443618774,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "M": 16,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 55672832,
+      "torch_ms": {
+        "mean": 0.2387108564376831,
+        "min": 0.23859200477600098,
+        "max": 0.23884799480438232,
+        "runs": [
+          0.23884799480438232,
+          0.23874800205230712,
+          0.23859200477600098,
+          0.23872079849243164,
+          0.23864879608154296,
+          0.23878560066223145,
+          0.23863279819488525
+        ]
+      },
+      "torch_gbs_best": 233.33905112314102,
+      "torch_gbs_mean": 233.2228740276575,
+      "configs_tried": 4,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 2.1732128960745674,
+        "min": 2.1666303634643556,
+        "max": 2.1908632278442384,
+        "runs": [
+          2.1908632278442384,
+          2.1668352127075194,
+          2.181265640258789,
+          2.1694463729858398,
+          2.1693647384643553,
+          2.168084716796875,
+          2.1666303634643556
+        ]
+      },
+      "kernel_gbs_best": 25.695583768604333,
+      "kernel_gbs_mean": 25.61775337361598,
+      "speedup_mean": 0.1098423706526231,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 64,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 2.135817368825277,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.160421371459961,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.171226660410563,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.2084973653157554,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018777847290039062,
+        "max_abs_err_torch_vs_fp32": 0.0018777847290039062,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9906215071678162,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "gate_up",
+      "N": 17920,
+      "K": 1536,
+      "M": 32,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 56295424,
+      "torch_ms": {
+        "mean": 0.28738674436296735,
+        "min": 0.28688559532165525,
+        "max": 0.28805840015411377,
+        "runs": [
+          0.2871311902999878,
+          0.28742160797119143,
+          0.28688559532165525,
+          0.28805840015411377,
+          0.28737521171569824,
+          0.2876032114028931,
+          0.28723199367523194
+        ]
+      },
+      "torch_gbs_best": 196.2295246538319,
+      "torch_gbs_mean": 195.8873368525978,
+      "configs_tried": 1,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 4.346851512363979,
+        "min": 4.344175338745117,
+        "max": 4.349949645996094,
+        "runs": [
+          4.348379135131836,
+          4.3451072692871096,
+          4.349593734741211,
+          4.344652938842773,
+          4.349949645996094,
+          4.346102523803711,
+          4.344175338745117
+        ]
+      },
+      "kernel_gbs_best": 12.95882868674951,
+      "kernel_gbs_mean": 12.950850481061053,
+      "speedup_mean": 0.06611377074775572,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 4.32093874613444,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.001926422119140625,
+        "max_abs_err_torch_vs_fp32": 0.001926422119140625,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.99420166015625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "o",
+      "N": 1536,
+      "K": 1536,
+      "M": 1,
+      "bias": false,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4724736,
+      "torch_ms": {
+        "mean": 0.032288228613989695,
+        "min": 0.03223466674486796,
+        "max": 0.032358400026957196,
+        "runs": [
+          0.03229066729545593,
+          0.03226133386294047,
+          0.032285332679748535,
+          0.032281599442164105,
+          0.03230560024579366,
+          0.032358400026957196,
+          0.03223466674486796
+        ]
+      },
+      "torch_gbs_best": 146.57313002164724,
+      "torch_gbs_mean": 146.32998472864156,
+      "configs_tried": 63,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.028371275890441167,
+        "min": 0.028268265724182128,
+        "max": 0.028548266490300497,
+        "runs": [
+          0.028331200281778973,
+          0.028268265724182128,
+          0.02839413285255432,
+          0.028361066182454427,
+          0.02833013335863749,
+          0.02836586634318034,
+          0.028548266490300497
+        ]
+      },
+      "kernel_gbs_best": 167.139224107343,
+      "kernel_gbs_mean": 166.53237655737064,
+      "speedup_mean": 1.1380605066432077,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.020195555355813768,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.021845334106021456,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.02236355510022905,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.022868444522221882,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.02332533399264018,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009753704071044922,
+        "max_abs_err_torch_vs_fp32": 0.0009753704071044922,
+        "max_abs_diff_kernel_vs_torch": 9.5367431640625e-07,
+        "frac_elems_bitwise_equal_torch": 0.9993489980697632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "o",
+      "N": 1536,
+      "K": 1536,
+      "M": 2,
+      "bias": false,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4730880,
+      "torch_ms": {
+        "mean": 0.028166476601646062,
+        "min": 0.028065067529678345,
+        "max": 0.028345600763956705,
+        "runs": [
+          0.028345600763956705,
+          0.028288000822067262,
+          0.028085867563883465,
+          0.028081599871317545,
+          0.028116265932718914,
+          0.02818293372790019,
+          0.028065067529678345
+        ]
+      },
+      "torch_gbs_best": 168.56827424331593,
+      "torch_gbs_mean": 167.9613700679738,
+      "configs_tried": 57,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.04004708585285005,
+        "min": 0.04002133210500081,
+        "max": 0.040072532494862874,
+        "runs": [
+          0.04003680149714152,
+          0.04004960060119629,
+          0.04005653460820516,
+          0.04002133210500081,
+          0.040046934286753336,
+          0.04004586537679036,
+          0.040072532494862874
+        ]
+      },
+      "kernel_gbs_best": 118.20895885194332,
+      "kernel_gbs_mean": 118.13294024397322,
+      "speedup_mean": 0.7033339880245375,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 2,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.0277528895272149,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.028154667880800035,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.02921244502067566,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.032758222685919866,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.03299555513593885,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009696483612060547,
+        "max_abs_err_torch_vs_fp32": 0.0009696483612060547,
+        "max_abs_diff_kernel_vs_torch": 0.0009765625,
+        "frac_elems_bitwise_equal_torch": 0.986328125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "o",
+      "N": 1536,
+      "K": 1536,
+      "M": 4,
+      "bias": false,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4743168,
+      "torch_ms": {
+        "mean": 0.028319543032419115,
+        "min": 0.02822879950205485,
+        "max": 0.028571200370788575,
+        "runs": [
+          0.028571200370788575,
+          0.028318933645884194,
+          0.028288000822067262,
+          0.02822879950205485,
+          0.028286399443944295,
+          0.028250133991241454,
+          0.028293333450953164
+        ]
+      },
+      "torch_gbs_best": 168.02584890847842,
+      "torch_gbs_mean": 167.48744831688157,
+      "configs_tried": 45,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.05571085668745495,
+        "min": 0.0556714653968811,
+        "max": 0.05578399896621704,
+        "runs": [
+          0.055700266361236574,
+          0.05574239889780681,
+          0.05569226741790771,
+          0.05578399896621704,
+          0.0556714653968811,
+          0.055672534306844074,
+          0.05571306546529134
+        ]
+      },
+      "kernel_gbs_best": 85.19926619833016,
+      "kernel_gbs_mean": 85.13902463589423,
+      "speedup_mean": 0.5083307763744396,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 4,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.03475822342766656,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.036348445547951594,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.036502222220102944,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.043543110291163124,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.044095112217797175,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009751319885253906,
+        "max_abs_err_torch_vs_fp32": 0.0009791851043701172,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9892578125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "o",
+      "N": 1536,
+      "K": 1536,
+      "M": 8,
+      "bias": false,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4767744,
+      "torch_ms": {
+        "mean": 0.02881881906872704,
+        "min": 0.02878133257230123,
+        "max": 0.028841066360473632,
+        "runs": [
+          0.02878133257230123,
+          0.02883946696917216,
+          0.028841066360473632,
+          0.02881866693496704,
+          0.028785600264867147,
+          0.028837333122889202,
+          0.028828267256418863
+        ]
+      },
+      "torch_gbs_best": 165.6540394029015,
+      "torch_gbs_mean": 165.43856251118052,
+      "configs_tried": 28,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.09742849554334368,
+        "min": 0.09737652937571208,
+        "max": 0.09748533566792807,
+        "runs": [
+          0.0974128007888794,
+          0.09737652937571208,
+          0.09741653601328532,
+          0.09744106928507487,
+          0.09748533566792807,
+          0.09739039738972982,
+          0.09747680028279622
+        ]
+      },
+      "kernel_gbs_best": 48.96194216990838,
+      "kernel_gbs_mean": 48.935826971473055,
+      "speedup_mean": 0.295794561006089,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 2,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.052784889936447144,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.06128978066974216,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.06296088960435656,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.06297600269317627,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.06594844659169515,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009770393371582031,
+        "max_abs_err_torch_vs_fp32": 0.0009801387786865234,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.991943359375,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "o",
+      "N": 1536,
+      "K": 1536,
+      "M": 16,
+      "bias": false,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4816896,
+      "torch_ms": {
+        "mean": 0.023280304954165502,
+        "min": 0.023251734177271523,
+        "max": 0.0233733336130778,
+        "runs": [
+          0.02327893376350403,
+          0.023254400491714476,
+          0.023256532351175942,
+          0.0233733336130778,
+          0.023289066553115845,
+          0.023251734177271523,
+          0.02325813372929891
+        ]
+      },
+      "torch_gbs_best": 207.1628706605676,
+      "torch_gbs_mean": 206.90862982609352,
+      "configs_tried": 15,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.24085851396833147,
+        "min": 0.24050347010294595,
+        "max": 0.24117867151896158,
+        "runs": [
+          0.24108373324076335,
+          0.2407589276631673,
+          0.24117867151896158,
+          0.24097919464111328,
+          0.24050347010294595,
+          0.24081013997395834,
+          0.24069546063741049
+        ]
+      },
+      "kernel_gbs_best": 20.0283846130709,
+      "kernel_gbs_mean": 19.998861242801382,
+      "speedup_mean": 0.09665552016660885,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 32,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.24086756176418728,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.24156800905863443,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2751004430982802,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.27759289741516113,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.28196356031629777,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0016999244689941406,
+        "max_abs_err_torch_vs_fp32": 0.0016999244689941406,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.990478515625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "o",
+      "N": 1536,
+      "K": 1536,
+      "M": 32,
+      "bias": false,
+      "weight_copies": 6,
+      "calls_per_graph": 12,
+      "bytes_per_call": 4915200,
+      "torch_ms": {
+        "mean": 0.03249752407982236,
+        "min": 0.03237973252932231,
+        "max": 0.03259733319282532,
+        "runs": [
+          0.032556267579396565,
+          0.03237973252932231,
+          0.03255786697069804,
+          0.03259733319282532,
+          0.03243893384933472,
+          0.032551467418670654,
+          0.03240106701850891
+        ]
+      },
+      "torch_gbs_best": 151.79865971866545,
+      "torch_gbs_mean": 151.24844551009463,
+      "configs_tried": 5,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.3821635745820545,
+        "min": 0.3817743937174479,
+        "max": 0.3827946662902832,
+        "runs": [
+          0.3817743937174479,
+          0.3820730527242025,
+          0.3827946662902832,
+          0.38209546407063805,
+          0.3819178581237793,
+          0.3824351946512858,
+          0.3820543924967448
+        ]
+      },
+      "kernel_gbs_best": 12.874619358672208,
+      "kernel_gbs_mean": 12.861508335469722,
+      "speedup_mean": 0.08503563981827053,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.38295822673373753,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.38701510429382324,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.39026933246188694,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.39041156238979763,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.41159465577867294,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009765625,
+        "max_abs_err_torch_vs_fp32": 0.0009765625,
+        "max_abs_diff_kernel_vs_torch": 0.0009765625,
+        "frac_elems_bitwise_equal_torch": 0.9965006709098816,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "down",
+      "N": 1536,
+      "K": 8960,
+      "M": 1,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27546112,
+      "torch_ms": {
+        "mean": 0.11614342757633754,
+        "min": 0.11366399526596069,
+        "max": 0.11678800582885743,
+        "runs": [
+          0.11678800582885743,
+          0.11652799844741821,
+          0.11657999753952027,
+          0.11652959585189819,
+          0.11651920080184937,
+          0.11639519929885864,
+          0.11366399526596069
+        ]
+      },
+      "torch_gbs_best": 242.34685694045208,
+      "torch_gbs_mean": 237.1732311920516,
+      "configs_tried": 74,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.11553600004741124,
+        "min": 0.11162240505218506,
+        "max": 0.11713680028915405,
+        "runs": [
+          0.11713680028915405,
+          0.11705119609832763,
+          0.11710159778594971,
+          0.11708719730377197,
+          0.11689120531082153,
+          0.1118615984916687,
+          0.11162240505218506
+        ]
+      },
+      "kernel_gbs_best": 246.77941661552447,
+      "kernel_gbs_mean": 238.4201633144319,
+      "speedup_mean": 1.0052574741091698,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.10764933625857036,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.10914132992426555,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.10958266258239746,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.10972133278846741,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.1102239986260732,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009756088256835938,
+        "max_abs_err_torch_vs_fp32": 0.0009756088256835938,
+        "max_abs_diff_kernel_vs_torch": 0.00048828125,
+        "frac_elems_bitwise_equal_torch": 0.9973958730697632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "down",
+      "N": 1536,
+      "K": 8960,
+      "M": 2,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27567104,
+      "torch_ms": {
+        "mean": 0.11848742961883545,
+        "min": 0.11808480024337768,
+        "max": 0.11893759965896607,
+        "runs": [
+          0.11811840534210205,
+          0.11808480024337768,
+          0.11828399896621704,
+          0.11851119995117188,
+          0.11893759965896607,
+          0.11884560585021972,
+          0.1186303973197937
+        ]
+      },
+      "torch_gbs_best": 233.45175622250326,
+      "torch_gbs_mean": 232.65846924590363,
+      "configs_tried": 64,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.11134331396647863,
+        "min": 0.11056400537490844,
+        "max": 0.11221359968185425,
+        "runs": [
+          0.11056400537490844,
+          0.11063519716262818,
+          0.11088800430297852,
+          0.11145919561386108,
+          0.11220159530639648,
+          0.11221359968185425,
+          0.11144160032272339
+        ]
+      },
+      "kernel_gbs_best": 249.33163289918326,
+      "kernel_gbs_mean": 247.58652332100908,
+      "speedup_mean": 1.064162951486316,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.10840400060017903,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11212799946467082,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11342533429463704,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11409067114194234,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.11523866653442383,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0009722709655761719,
+        "max_abs_err_torch_vs_fp32": 0.0009722709655761719,
+        "max_abs_diff_kernel_vs_torch": 0.0009765625,
+        "frac_elems_bitwise_equal_torch": 0.9544271230697632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "down",
+      "N": 1536,
+      "K": 8960,
+      "M": 4,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27609088,
+      "torch_ms": {
+        "mean": 0.11942342860358102,
+        "min": 0.11905839443206787,
+        "max": 0.11975680589675904,
+        "runs": [
+          0.11905839443206787,
+          0.11919440031051635,
+          0.11941839456558227,
+          0.11945919990539551,
+          0.11944960355758667,
+          0.11962720155715942,
+          0.11975680589675904
+        ]
+      },
+      "torch_gbs_best": 231.89534960303152,
+      "torch_gbs_mean": 231.18652950123152,
+      "configs_tried": 49,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.13825165714536394,
+        "min": 0.1354688048362732,
+        "max": 0.1404031991958618,
+        "runs": [
+          0.1354688048362732,
+          0.1358847975730896,
+          0.1384943962097168,
+          0.13854880332946778,
+          0.13857120275497437,
+          0.1404031991958618,
+          0.14039039611816406
+        ]
+      },
+      "kernel_gbs_best": 203.80402730627307,
+      "kernel_gbs_mean": 199.70167859160327,
+      "speedup_mean": 0.8638119142254759,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 128,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.13728533188501993,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.13900533318519592,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14335999886194864,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.14697200059890747,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.1493333379427592,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0016484260559082031,
+        "max_abs_err_torch_vs_fp32": 0.0016484260559082031,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.95947265625,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "down",
+      "N": 1536,
+      "K": 8960,
+      "M": 8,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27693056,
+      "torch_ms": {
+        "mean": 0.11983188561030797,
+        "min": 0.11931840181350709,
+        "max": 0.12100479602813721,
+        "runs": [
+          0.12100479602813721,
+          0.12026560306549072,
+          0.11965440511703491,
+          0.11952159404754639,
+          0.11955759525299073,
+          0.11931840181350709,
+          0.11950080394744873
+        ]
+      },
+      "torch_gbs_best": 232.09375569146357,
+      "torch_gbs_mean": 231.0992258776393,
+      "configs_tried": 29,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 0.285161372593471,
+        "min": 0.27431840896606446,
+        "max": 0.31893200874328614,
+        "runs": [
+          0.31893200874328614,
+          0.292193603515625,
+          0.2810368061065674,
+          0.27604639530181885,
+          0.27612159252166746,
+          0.27431840896606446,
+          0.2774807929992676
+        ]
+      },
+      "kernel_gbs_best": 100.95223322553561,
+      "kernel_gbs_mean": 97.11362990063701,
+      "speedup_mean": 0.4202248169885952,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 16,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 0.212991992632548,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.23622665802637735,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2363026738166809,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.23800400892893472,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 0.2613426645596822,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0010046958923339844,
+        "max_abs_err_torch_vs_fp32": 0.0010211467742919922,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9586588740348816,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "down",
+      "N": 1536,
+      "K": 8960,
+      "M": 16,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 27860992,
+      "torch_ms": {
+        "mean": 0.11900845766067504,
+        "min": 0.11874639987945557,
+        "max": 0.11939200162887573,
+        "runs": [
+          0.11904879808425903,
+          0.11925519704818725,
+          0.11894559860229492,
+          0.11939200162887573,
+          0.11874639987945557,
+          0.11875920295715332,
+          0.1189120054244995
+        ]
+      },
+      "torch_gbs_best": 234.6259931103836,
+      "torch_gbs_mean": 234.1093443916326,
+      "configs_tried": 15,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 1.1465942927769253,
+        "min": 1.121177577972412,
+        "max": 1.1588616371154785,
+        "runs": [
+          1.1539456367492675,
+          1.1487071990966797,
+          1.1438136100769043,
+          1.121177577972412,
+          1.143552017211914,
+          1.1561023712158203,
+          1.1588616371154785
+        ]
+      },
+      "kernel_gbs_best": 24.849758456983302,
+      "kernel_gbs_mean": 24.298910412787546,
+      "speedup_mean": 0.1037929967124201,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 64,
+        "split_k": 4,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 1.1064173380533855,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.1129653453826904,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.1154359976450603,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.1182293097178142,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.122389316558838,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0016665458679199219,
+        "max_abs_err_torch_vs_fp32": 0.0016665458679199219,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9541829824447632,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "down",
+      "N": 1536,
+      "K": 8960,
+      "M": 32,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 28196864,
+      "torch_ms": {
+        "mean": 0.15672320127487183,
+        "min": 0.15647120475769044,
+        "max": 0.15723999738693237,
+        "runs": [
+          0.1565359950065613,
+          0.15656720399856566,
+          0.15723999738693237,
+          0.1570304036140442,
+          0.15647120475769044,
+          0.15656960010528564,
+          0.1566480040550232
+        ]
+      },
+      "torch_gbs_best": 180.2048117649848,
+      "torch_gbs_mean": 179.9150589742384,
+      "configs_tried": 5,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 2.2465336935860774,
+        "min": 2.2376447677612306,
+        "max": 2.257395935058594,
+        "runs": [
+          2.257395935058594,
+          2.2441144943237306,
+          2.2476999282836916,
+          2.2418432235717773,
+          2.2376447677612306,
+          2.2479047775268555,
+          2.2491327285766602
+        ]
+      },
+      "kernel_gbs_best": 12.601135089110251,
+      "kernel_gbs_mean": 12.55127580792708,
+      "speedup_mean": 0.06976223046301125,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 8,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 2.2183252970377603,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 8,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.2426439921061196,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 2,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.2495106061299643,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 4,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.267669359842936,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 16,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.329322655995687,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0016813278198242188,
+        "max_abs_err_torch_vs_fp32": 0.002472400665283203,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.5899658203125,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "M": 1,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 467054336,
+      "torch_ms": {
+        "mean": 3.836326163155692,
+        "min": 3.797197723388672,
+        "max": 3.8492671966552736,
+        "runs": [
+          3.797197723388672,
+          3.8492671966552736,
+          3.8483776092529296,
+          3.835007095336914,
+          3.847127151489258,
+          3.846575164794922,
+          3.830731201171875
+        ]
+      },
+      "torch_gbs_best": 122.99974086764021,
+      "torch_gbs_mean": 121.74521042700124,
+      "configs_tried": 18,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 1.777959660121373,
+        "min": 1.7713224411010742,
+        "max": 1.7833471298217773,
+        "runs": [
+          1.7756807327270507,
+          1.7822711944580079,
+          1.7713224411010742,
+          1.776834487915039,
+          1.7764543533325194,
+          1.7833471298217773,
+          1.7798072814941406
+        ]
+      },
+      "kernel_gbs_best": 263.67550320746443,
+      "kernel_gbs_mean": 262.6911883749468,
+      "speedup_mean": 2.1577127137371632,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 1.7877413431803386,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.8066147168477376,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.9362986882527669,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 1.941373348236084,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.048085371653239,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0015125274658203125,
+        "max_abs_err_torch_vs_fp32": 0.0015125274658203125,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.998071551322937,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "M": 2,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 467361280,
+      "torch_ms": {
+        "mean": 2.0583242416381835,
+        "min": 2.0355520248413086,
+        "max": 2.083724021911621,
+        "runs": [
+          2.052746391296387,
+          2.0373815536499023,
+          2.083724021911621,
+          2.0355520248413086,
+          2.0704776763916017,
+          2.068839263916016,
+          2.059548759460449
+        ]
+      },
+      "torch_gbs_best": 229.59928034088708,
+      "torch_gbs_mean": 227.05911466506146,
+      "configs_tried": 15,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 1.9787490027291434,
+        "min": 1.967902374267578,
+        "max": 1.992140007019043,
+        "runs": [
+          1.9718271255493165,
+          1.9910648345947266,
+          1.967902374267578,
+          1.9817991256713867,
+          1.9687055587768554,
+          1.9778039932250977,
+          1.992140007019043
+        ]
+      },
+      "kernel_gbs_best": 237.4921063723725,
+      "kernel_gbs_mean": 236.1902794924484,
+      "speedup_mean": 1.0402149230646676,
+      "kernel_wins": true,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 256,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 1.9544893900553386,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.061556021372477,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.128342628479004,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.277345339457194,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 2.3565546671549478,
+          "cfg": {
+            "block_n": 128,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019078254699707031,
+        "max_abs_err_torch_vs_fp32": 0.0019078254699707031,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9907000064849854,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "M": 4,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 467975168,
+      "torch_ms": {
+        "mean": 2.1743662970406668,
+        "min": 2.1500415802001953,
+        "max": 2.197812080383301,
+        "runs": [
+          2.197812080383301,
+          2.1608560562133787,
+          2.182148742675781,
+          2.1500415802001953,
+          2.1789703369140625,
+          2.1726119995117186,
+          2.1781232833862303
+        ]
+      },
+      "torch_gbs_best": 217.658659399706,
+      "torch_gbs_mean": 215.22370386117493,
+      "configs_tried": 11,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 2.783630507332938,
+        "min": 2.7583335876464843,
+        "max": 2.801254463195801,
+        "runs": [
+          2.7583335876464843,
+          2.771343994140625,
+          2.7848039627075196,
+          2.789383125305176,
+          2.789178466796875,
+          2.801254463195801,
+          2.791115951538086
+        ]
+      },
+      "kernel_gbs_best": 169.65865553603845,
+      "kernel_gbs_mean": 168.1168412140942,
+      "speedup_mean": 0.7811260479121486,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 32,
+        "block_k": 128,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 2.7332986195882163,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 3.000173250834147,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 256,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 3.1065613428751626,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 3.335246721903483,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 3.5509398778279624,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018458366394042969,
+        "max_abs_err_torch_vs_fp32": 0.0018458366394042969,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9907329082489014,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "M": 8,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 469202944,
+      "torch_ms": {
+        "mean": 2.2846506663731168,
+        "min": 2.238310432434082,
+        "max": 2.3433631896972655,
+        "runs": [
+          2.3433631896972655,
+          2.238310432434082,
+          2.274078369140625,
+          2.3049264907836915,
+          2.2984216690063475,
+          2.2395904541015623,
+          2.293864059448242
+        ]
+      },
+      "torch_gbs_best": 209.62371313694797,
+      "torch_gbs_mean": 205.37185439595441,
+      "configs_tried": 6,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 4.660755266462053,
+        "min": 4.647781753540039,
+        "max": 4.671684646606446,
+        "runs": [
+          4.647987365722656,
+          4.6678417205810545,
+          4.648908615112305,
+          4.647781753540039,
+          4.671684646606446,
+          4.671232986450195,
+          4.66984977722168
+        ]
+      },
+      "kernel_gbs_best": 100.9520173021519,
+      "kernel_gbs_mean": 100.67101085017248,
+      "speedup_mean": 0.4901889362895853,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 128,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 4.601014773050944,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 128,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 4.731597264607747,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 5.677755991617839,
+          "cfg": {
+            "block_n": 64,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 6.2389265696207685,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 7.081301371256511,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0018205642700195312,
+        "max_abs_err_torch_vs_fp32": 0.0018205642700195312,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9907979369163513,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "M": 16,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 471658496,
+      "torch_ms": {
+        "mean": 2.639781979152134,
+        "min": 2.587156867980957,
+        "max": 2.749888801574707,
+        "runs": [
+          2.601866340637207,
+          2.6681760787963866,
+          2.6261480331420897,
+          2.587156867980957,
+          2.59763126373291,
+          2.749888801574707,
+          2.6476064682006837
+        ]
+      },
+      "torch_gbs_best": 182.30765278956082,
+      "torch_gbs_mean": 178.67327670427198,
+      "configs_tried": 3,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 19.148756190708703,
+        "min": 18.988706970214842,
+        "max": 19.312850952148438,
+        "runs": [
+          18.988706970214842,
+          19.080441284179688,
+          19.15269317626953,
+          19.135897827148437,
+          19.106687927246092,
+          19.264015197753906,
+          19.312850952148438
+        ]
+      },
+      "kernel_gbs_best": 24.83889486207936,
+      "kernel_gbs_mean": 24.631286298838386,
+      "speedup_mean": 0.13785657683776875,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 64,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 18.96727752685547,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 64,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 19.39626693725586,
+          "cfg": {
+            "block_n": 32,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        },
+        {
+          "ms": 19.761133829752605,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.0019450187683105469,
+        "max_abs_err_torch_vs_fp32": 0.0019450187683105469,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9907275438308716,
+        "deterministic": true,
+        "ok": true
+      }
+    },
+    {
+      "shape": "lm_head",
+      "N": 151936,
+      "K": 1536,
+      "M": 32,
+      "bias": false,
+      "weight_copies": 1,
+      "calls_per_graph": 8,
+      "bytes_per_call": 476569600,
+      "torch_ms": {
+        "mean": 6.255909729003906,
+        "min": 5.703773498535156,
+        "max": 6.82629165649414,
+        "runs": [
+          5.897364807128906,
+          5.703773498535156,
+          5.839923858642578,
+          6.712934875488282,
+          6.783660125732422,
+          6.0274192810058596,
+          6.82629165649414
+        ]
+      },
+      "torch_gbs_best": 83.55338796717517,
+      "torch_gbs_mean": 76.17910434201254,
+      "configs_tried": 1,
+      "configs_failed": 0,
+      "kernel_ms": {
+        "mean": 39.443327985491074,
+        "min": 39.010205078125,
+        "max": 40.0237060546875,
+        "runs": [
+          39.010205078125,
+          39.141275024414064,
+          39.224072265625,
+          39.19996643066406,
+          39.63095397949219,
+          39.87311706542969,
+          40.0237060546875
+        ]
+      },
+      "kernel_gbs_best": 12.216536648438098,
+      "kernel_gbs_mean": 12.082388184265344,
+      "speedup_mean": 0.15860501759144396,
+      "kernel_wins": false,
+      "best_cfg": {
+        "block_n": 16,
+        "block_k": 32,
+        "split_k": 1,
+        "num_warps": 4,
+        "dot": false
+      },
+      "top_configs": [
+        {
+          "ms": 39.00987752278646,
+          "cfg": {
+            "block_n": 16,
+            "block_k": 32,
+            "split_k": 1,
+            "num_warps": 4,
+            "dot": false
+          }
+        }
+      ],
+      "numerics": {
+        "max_abs_err_kernel_vs_fp32": 0.001949310302734375,
+        "max_abs_err_torch_vs_fp32": 0.001949310302734375,
+        "max_abs_diff_kernel_vs_torch": 0.001953125,
+        "frac_elems_bitwise_equal_torch": 0.9941926598548889,
+        "deterministic": true,
+        "ok": true
+      }
+    }
+  ]
+}
