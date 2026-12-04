@@ -126,12 +126,13 @@ def unfused_triton(c, num_splits):
     )  # fmt: skip
 
 
-def fused(c, num_splits):
+def fused(c, num_splits, grouped=False):
     from server.kernels import fused_rope_attention as fra
 
     return fra.fused_rope_kv_paged_attention(
         c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
         c["tables"], c["lens"], c["slots"], BS, num_splits=num_splits,
+        grouped=grouped,
     )  # fmt: skip
 
 
@@ -152,12 +153,13 @@ def correct(a) -> dict:
     for i, (B, h, hkv, d, lens) in enumerate(CASES):
         base = make_case(B, h, hkv, d, lens, "cuda", torch.float16, seed=i)
         ref_out, ref_c = reference(_clone(base))
-        for S in (1, 4):
+        for S, grouped in ((1, False), (4, False), (1, True), (4, True)):
             u, f = _clone(base), _clone(base)
             out_u = unfused_triton(u, S)
-            out_f = fused(f, S)
+            out_f = fused(f, S, grouped)
             torch.cuda.synchronize()
             row = {
+                "kernel": "gqa" if grouped else "per_head",
                 "B": B,
                 "H": h,
                 "H_kv": hkv,
@@ -180,7 +182,7 @@ def correct(a) -> dict:
                 ),
             }
             row["pass"] = (
-                row["out_bitexact_vs_unfused"]
+                (grouped or row["out_bitexact_vs_unfused"])
                 and row["k_pool_bitexact"]
                 and row["v_pool_bitexact"]
                 and row["max_abs_vs_torch_ref"] < 4e-3
@@ -188,13 +190,13 @@ def correct(a) -> dict:
             ok &= row["pass"]
             rows.append(row)
             print(json.dumps(row), flush=True)
-    g = graph_replay_check()
+    g = [graph_replay_check(False), graph_replay_check(True)]
     print(json.dumps(g), flush=True)
-    ok &= g["pass"]
+    ok &= all(x["pass"] for x in g)
     return {"cases": rows, "graph": g, "all_pass": ok}
 
 
-def graph_replay_check() -> dict:
+def graph_replay_check(grouped: bool = False) -> dict:
     """Capture the fused launch in a CUDA graph at one set of lengths and
     tables, then copy in longer lengths, new tables and new q/k/v and
     replay: the replay must equal an eager launch on the new inputs."""
@@ -211,11 +213,11 @@ def graph_replay_check() -> dict:
     s = torch.cuda.Stream()
     s.wait_stream(torch.cuda.current_stream())
     with torch.cuda.stream(s):
-        fused(st, 1)
+        fused(st, 1, grouped)
     torch.cuda.current_stream().wait_stream(s)
     g = torch.cuda.CUDAGraph()
     with torch.cuda.graph(g):
-        out = fused(st, 1)
+        out = fused(st, 1, grouped)
     # new inputs
     for key in ("q", "k", "v", "cos", "sin", "lens", "slots"):
         st[key].copy_(b[key])
@@ -225,10 +227,14 @@ def graph_replay_check() -> dict:
     st["v_pool"].zero_()
     st["k_pool"][: b["k_pool"].shape[0]] = b["k_pool"]
     st["v_pool"][: b["v_pool"].shape[0]] = b["v_pool"]
-    want = fused(_clone(st), 1)
+    want = fused(_clone(st), 1, grouped)
     g.replay()
     torch.cuda.synchronize()
-    return {"pass": bool(torch.equal(out, want)), "check": "graph replay == eager"}
+    return {
+        "pass": bool(torch.equal(out, want)),
+        "check": "graph replay == eager",
+        "kernel": "gqa" if grouped else "per_head",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -252,6 +258,8 @@ def _variant(kind, S):
         for c in layers:
             if kind == "fused":
                 fused(c, S)
+            elif kind == "fused_gqa":
+                fused(c, S, grouped=True)
             elif kind == "unfused":
                 unfused_triton(c, S)  # includes the lens + 1 the cache does
             else:  # attention alone, lengths precomputed
@@ -291,7 +299,7 @@ def micro(a) -> dict:
             splits = sorted(set(a.splits) | {1})
             names, graphs = [], []
             for S in splits:
-                for kind in ("unfused", "fused", "attn_only"):
+                for kind in ("unfused", "fused", "fused_gqa", "attn_only"):
                     names.append(f"{kind}_s{S}")
                     graphs.append(_capture(_variant(kind, S), layers))
             times = {n: [] for n in names}
@@ -397,30 +405,34 @@ def serve(a) -> dict:
         ("paged_fused_graph_compiled", CompiledGraphPagedEngine),
     ):
         per = {}
-        for flag in (False, True):
-            fra.FUSED_ATTN = flag
+        for flag in ("off", "on", "gqa"):
+            fra.FUSED_ATTN = flag != "off"
+            fra.FUSED_GROUPED = flag == "gqa"
             calls0 = fra.FUSED_CALLS
             t0 = time.perf_counter()
             toks, tps = _serve_once(runner, cls, prompts, a.max_tokens, a.runs)
-            per["on" if flag else "off"] = {
+            per[flag] = {
                 "tokens": toks,
                 "tok_s": _spread(tps),
                 "wall_s": time.perf_counter() - t0,
                 "fused_launches_eager": fra.FUSED_CALLS - calls0,
             }
-        off, on = per["off"]["tokens"], per["on"]["tokens"]
+        off, on, gq = (per[k]["tokens"] for k in ("off", "on", "gqa"))
         res[name] = {
             "rows": len(off),
             "rows_token_exact": sum(x == y for x, y in zip(off, on)),
             "first_divergence": _first_divergence(off, on),
             "tok_s_off": per["off"]["tok_s"],
             "tok_s_on": per["on"]["tok_s"],
+            "gqa_rows_token_exact": sum(x == y for x, y in zip(off, gq)),
+            "gqa_first_divergence": _first_divergence(off, gq),
+            "tok_s_gqa": per["gqa"]["tok_s"],
             "build_and_run_s": {k: per[k]["wall_s"] for k in per},
             "fused_launches_eager_on": per["on"]["fused_launches_eager"],
         }
         print(name, json.dumps({k: v for k, v in res[name].items()}), flush=True)
         res[name]["tokens_off"] = off
-    fra.FUSED_ATTN = False
+    fra.FUSED_ATTN = fra.FUSED_GROUPED = False
     return {"engines": res, "batch": a.batch, "max_tokens": a.max_tokens}
 
 

@@ -145,3 +145,21 @@ def test_fused_kernel_bitexact_vs_unfused(case, splits):
     assert torch.equal(unfused_triton(u, splits), fused(f, splits))
     assert torch.equal(u["k_pool"], f["k_pool"])
     assert torch.equal(u["v_pool"], f["v_pool"])
+
+
+@pytest.mark.skipif(
+    not (HAS_TRITON and torch.cuda.is_available()), reason="needs CUDA + Triton"
+)
+@pytest.mark.parametrize("splits", [1, 4])
+@pytest.mark.parametrize("case", CASES, ids=lambda c: f"B{c[0]}H{c[1]}kv{c[2]}D{c[3]}")
+def test_grouped_kernel_close_and_pools_exact(case, splits):
+    from bench.fused_attn_bench import _clone, fused, unfused_triton
+
+    B, h, hkv, d, lens = case
+    base = make_case(B, h, hkv, d, lens, "cuda", torch.float16, seed=2)
+    u, f = _clone(base), _clone(base)
+    want = unfused_triton(u, splits)
+    got = fused(f, splits, grouped=True)
+    torch.testing.assert_close(got, want, atol=4e-3, rtol=0)
+    assert torch.equal(u["k_pool"], f["k_pool"])
+    assert torch.equal(u["v_pool"], f["v_pool"])

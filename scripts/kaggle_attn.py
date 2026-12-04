@@ -12,11 +12,12 @@ commit, builds the venv from uv.lock, then in one session:
    batch 8 and 32): the attention block per step, unfused vs fused vs
    attention alone, each in a CUDA graph, interleaved repeats;
 3. the long-context sweep: context 512, 2048, 8192 at batch 1 and 8, split
-   counts 1, 2, 4, 8, 16 for all three variants;
+   counts 1 to 32 for every variant (unfused, fused, fused GQA-grouped,
+   attention alone);
 4. bench.stepprof for paged_fused_graph and paged_fused_graph_compiled at
-   batch 8 and 32 with NANOSERVE_FUSED_ATTN off and on, twice each,
-   alternating (off, on, off, on) so drift hits both;
-5. bench.fused_attn_bench serve: both graph engines, flag off vs on, the
+   batch 8 and 32 with NANOSERVE_FUSED_ATTN 0, 1 and 2, twice each,
+   alternating (0, 1, 2, 0, 1, 2) so drift hits all of them;
+5. bench.fused_attn_bench serve: both graph engines, flag 0 vs 1 vs 2, the
    same greedy requests through the engine loop, token exactness and tok/s.
 
 Everything lands in /kaggle/working/out for `kaggle kernels output`.
@@ -84,11 +85,11 @@ def main() -> int:
     if "longctx" in PHASES:
         rc |= sh(
             f"{PY} -m bench.fused_attn_bench micro --ctx 512 2048 8192 --batches 1 8 "
-            "--splits 1 2 4 8 16 --repeats 7 --label t4_longctx"
+            "--splits 1 2 4 8 16 32 --repeats 7 --label t4_longctx"
         )
     if "stepprof" in PHASES:
         for rep in (1, 2):
-            for flag in (0, 1):
+            for flag in (0, 1, 2):
                 rc |= sh(
                     f"NANOSERVE_FUSED_ATTN={flag} {PY} -m bench.stepprof --device cuda "
                     f"--model {MODEL} --engines paged_fused_graph "
