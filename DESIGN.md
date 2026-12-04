@@ -524,7 +524,15 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     it was disabled and re-enabled (`gh workflow disable/enable`), and there
     was still none at 05:19Z. The first scheduled run fired 2026-12-04
     13:52Z, about 15 hours after it landed and 10 after the re-enable.
-    Manual dispatch works; the cadence is still unproven.
+    It was the only scheduled run in the first 19 hours, so on 2026-12-04
+    the workflow was changed to chain itself: a dispatched run probes every
+    15 minutes for 5.5 h, committing each probe, then dispatches the next
+    run (separate concurrency groups keep a cron run from displacing a
+    pending chained one); the cron stays as a fallback that restarts the
+    chain when no chained run is queued or running. That run's probe got no
+    answer within 20 s while the server process was up (it had been running
+    since about 22:39Z the day before); it stays in the record as a failed
+    probe with the cause not established.
     On 2026-12-04 the uptime percentage stopped being a target (it is still
     reported). The endpoint is instead tested by a 72 h soak from outside
     (`bench/soak.py`, `.github/workflows/soak.yml`): a stdlib-only client on
