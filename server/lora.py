@@ -14,6 +14,14 @@ two batched matmuls over per-row gathered weights, the BGMV shape from
 Punica / S-LoRA written in plain torch. A batch where every row is slot 0
 skips the adapter math entirely.
 
+The per-row gather (A[slot]^T and scale * B[slot]^T, made contiguous) is
+cached on each projection and rebuilt only when the bank's epoch moves:
+set_rows with a different slot list, or any load/unload. In decode a row
+keeps its slot until a request joins or leaves, so a steady batch pays two
+ops per projection per step (bmm, then baddbmm into the base output)
+instead of seven. The cache costs batch x (in + out) x R values per
+projection.
+
 Hot swap: load() and unload() only queue work; the engine thread applies it
 at the start of its next forward (apply_pending), so the slot tensors never
 change under a running forward. A slot is reused only after every request
@@ -49,6 +57,9 @@ class LoRALinear(nn.Module):
         dev, dt = base.weight.device, base.weight.dtype
         self.A = torch.zeros(S, R, base.in_features, device=dev, dtype=dt)
         self.B = torch.zeros(S, base.out_features, R, device=dev, dtype=dt)
+        self._epoch = -1
+        self._aT: torch.Tensor | None = None  # [B, in, R]
+        self._bT: torch.Tensor | None = None  # [B, R, out], scale folded in
 
     @property
     def weight(self):  # code that inspects q_proj.weight still works
@@ -59,11 +70,14 @@ class LoRALinear(nn.Module):
         idx = self.bank.rows
         if idx is None:
             return y
-        # x [B, T, in]; per-row adapter weights gathered by slot
-        a = self.A.index_select(0, idx)  # [B, R, in]
-        b = self.B.index_select(0, idx)  # [B, out, R]
-        s = self.bank.scale_t.index_select(0, idx).to(x.dtype)[:, None, None]
-        return y + torch.bmm(torch.bmm(x, a.transpose(1, 2)) * s, b.transpose(1, 2))
+        if self._epoch != self.bank.epoch:
+            # per-row adapter weights gathered by slot, once per epoch
+            s = self.bank.scale_t.index_select(0, idx).to(self.B.dtype)[:, None, None]
+            self._aT = self.A.index_select(0, idx).transpose(1, 2).contiguous()
+            self._bT = (self.B.index_select(0, idx) * s).transpose(1, 2).contiguous()
+            self._epoch = self.bank.epoch
+        # x [B, T, in] -> [B, T, R] -> += [B, T, out]
+        return torch.baddbmm(y, torch.bmm(x, self._aT), self._bT)
 
 
 class LoRABank:
@@ -101,6 +115,10 @@ class LoRABank:
         self.refs = [0] * (max_adapters + 1)
         self.draining: set[str] = set()
         self.rows: torch.Tensor | None = None
+        self._row_slots: list[int] | None = None
+        # bumped whenever rows or slot contents change; LoRALinear caches its
+        # gathered weights per epoch
+        self.epoch = 0
         self._lock = threading.Lock()
         self._pending: list[tuple] = []
         self.loads = 0
@@ -111,6 +129,8 @@ class LoRABank:
         for key, lin in self.layers.items():
             setattr(self._parents[key], key[1], lin.base)
         self.rows = None
+        self._row_slots = None
+        self.epoch += 1
 
     def attach(self) -> None:
         for key, lin in self.layers.items():
@@ -178,6 +198,7 @@ class LoRABank:
                 if self.refs[slot] == 0:
                     self._free(name)
         self.scale_t = torch.tensor(self.scale, device=self.device)
+        self.epoch += 1
 
     def _write(self, slot: int, parsed: dict) -> None:
         r = parsed["r"]
@@ -223,10 +244,16 @@ class LoRABank:
                 if s == slot and name in self.draining:
                     self._free(name)
                     self.scale_t = torch.tensor(self.scale, device=self.device)
+                    self.epoch += 1
 
     def set_rows(self, slots: list[int]) -> None:
         """Slots of the rows in the next forward, in batch order."""
         self.apply_pending()
+        slots = list(slots)
+        if slots == self._row_slots:
+            return  # same rows as the last forward: keep the cached gathers
+        self._row_slots = slots
+        self.epoch += 1
         if not any(slots):
             self.rows = None
         else:

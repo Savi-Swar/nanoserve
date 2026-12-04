@@ -347,11 +347,17 @@ class PagedContinuousEngine(Engine):
         alloc_backend: str = "py",
         graphs: bool = False,
         prefix_cache: bool = False,
+        overlap: bool = False,
+        graph_compile: bool = False,
     ):
         super().__init__(model, on_finish, on_token, on_event)
         from .paged_exec import PagedBatchState
 
         self.max_batch = max_batch
+        # issue decode step N+1 before reading step N's tokens, so the host
+        # work between steps (token callbacks, finish handling, the next
+        # step's input prep) overlaps the GPU instead of idling it
+        self.overlap = overlap
         if fused:
             # decode attention reads the paged pool directly (Triton kernel on
             # CUDA); switches the model's attention implementation over and
@@ -372,15 +378,41 @@ class PagedContinuousEngine(Engine):
             graphs=graphs,
             graph_buckets=graph_buckets_for(max_batch),
             prefix_cache=prefix_cache,
+            graph_compile=graph_compile,
         )
+        from .loopprof import LoopProf
+
+        self._loop_prof = LoopProf.from_env()
+
+    def _wants_admit(self, pending: list[Request]) -> bool:
+        return bool(pending) and self.state.size < self.max_batch
+
+    def _deliver(self, got: list[int], finished: list[int]) -> None:
+        """Token callbacks for the rows that got a token, then evict and
+        finish the rows that are done."""
+        if self.on_token:
+            for i in got:
+                r = self.state.reqs[i]
+                self.on_token(r, r.output_tokens[-1])
+        finished = sorted(finished)
+        done_reqs = [self.state.reqs[i] for i in finished]
+        if finished:
+            self.state.evict(finished)
+        for r in done_reqs:
+            r.status = "done"
+            self._emit("finish", r)
+            self.on_finish(r)
 
     def _run(self):
         stop = False
         pending: list[Request] = []
+        inflight = None  # overlap: a decode step issued but not yet retired
         while True:
             if self.state.size == 0 and not pending and self._q.empty():
                 item = self._q.get()
                 if item is _SENTINEL:
+                    if self._loop_prof is not None:
+                        self._loop_prof.dump()
                     return
                 pending.append(item)
             while not self._q.empty() and len(pending) < self.max_batch:
@@ -392,7 +424,18 @@ class PagedContinuousEngine(Engine):
 
             # drop anything cancelled/expired before it was ever admitted
             now = time.perf_counter()
+            t_admit = now
             pending = [r for r in pending if not self._skip_before_admit(r, now)]
+
+            # the batch can change only with no step in flight
+            if inflight is not None and (
+                stop
+                or self._wants_admit(pending)
+                or self._cancelled
+                or self._has_deadlines
+            ):
+                self._deliver(*self.state.retire(inflight))
+                inflight = None
 
             # admit whatever currently fits in the block budget, as ONE
             # batched prefill. Admitting one request per add() call ran a
@@ -450,7 +493,8 @@ class PagedContinuousEngine(Engine):
 
             # evict cancelled / timed-out sequences mid-batch, freeing their KV
             # blocks *before* we notify the caller (watcher sees pool reclaimed).
-            dead = self._collect_dead(self.state, time.perf_counter())
+            t_evict = time.perf_counter()
+            dead = self._collect_dead(self.state, t_evict)
             if dead:
                 dead_reqs = [self.state.reqs[i] for i in dead]
                 self.state.evict(dead)
@@ -459,20 +503,49 @@ class PagedContinuousEngine(Engine):
                     self.on_finish(r)
 
             if self.state.size > 0:
-                finished = sorted(self.state.step())
-                if self.on_token:
-                    for i in range(self.state.size):
-                        r = self.state.reqs[i]
-                        self.on_token(r, r.output_tokens[-1])
-                done_reqs = [self.state.reqs[i] for i in finished]
-                if finished:
-                    self.state.evict(finished)
-                for r in done_reqs:
-                    r.status = "done"
-                    self._emit("finish", r)
-                    self.on_finish(r)
+                batch = self.state.size
+                t_step = time.perf_counter()
+                st = self.state
+                drained = None
+                if self.overlap and st.can_overlap():
+                    f = inflight if inflight is not None else st.launch()
+                    inflight = None
+                    if not (stop or self._wants_admit(pending) or not self._q.empty()):
+                        inflight = st.launch(f)
+                    got, finished = st.retire(f)
+                    if finished and inflight is not None:
+                        # the step in flight also ran the finished rows; drain
+                        # it so they can be evicted (their samples are dropped)
+                        drained = st.retire(inflight)
+                        inflight = None
+                else:
+                    finished = st.step()
+                    got = list(range(st.size))
+                t_tok = time.perf_counter()
+                if drained is None:
+                    self._deliver(got, finished)
+                else:
+                    if self.on_token:
+                        # step N's tokens first; rows that also got a token
+                        # in the drained step have it one from the end
+                        again = set(drained[0])
+                        for i in got:
+                            r = st.reqs[i]
+                            self.on_token(r, r.output_tokens[-2 if i in again else -1])
+                    self._deliver(drained[0], finished + drained[1])
+                t_fin = time.perf_counter()
+                if self._loop_prof is not None:
+                    self._loop_prof.record(
+                        batch,
+                        admit=t_evict - t_admit,
+                        evict=t_step - t_evict,
+                        step=t_tok - t_step,
+                        deliver=t_fin - t_tok,
+                    )
 
             if stop and self.state.size == 0 and not pending and self._q.empty():
+                if self._loop_prof is not None:
+                    self._loop_prof.dump()
                 return
 
 
@@ -498,6 +571,8 @@ class FusedPagedEngine(PagedContinuousEngine):
         block_size: int = 16,
         alloc_backend: str = "py",
         graphs: bool = False,
+        overlap: bool = True,
+        graph_compile: bool = False,
     ):
         super().__init__(
             model,
@@ -510,6 +585,8 @@ class FusedPagedEngine(PagedContinuousEngine):
             fused=True,
             alloc_backend=alloc_backend,
             graphs=graphs,
+            overlap=overlap,
+            graph_compile=graph_compile,
         )
         self._attn_model = model.model
 
@@ -536,6 +613,8 @@ class GraphPagedEngine(FusedPagedEngine):
         max_batch: int = 16,
         num_blocks: int = 4096,
         block_size: int = 16,
+        overlap: bool = True,
+        graph_compile: bool = False,
     ):
         super().__init__(
             model,
@@ -546,7 +625,22 @@ class GraphPagedEngine(FusedPagedEngine):
             num_blocks=num_blocks,
             block_size=block_size,
             graphs=True,
+            overlap=overlap,
+            graph_compile=graph_compile,
         )
+
+
+class CompiledGraphPagedEngine(GraphPagedEngine):
+    """paged_fused_graph with the captured step built from inductor-compiled
+    decoder layers (kernels/graph_step.compiled_layers): the small ops
+    between the GEMMs fused into Triton kernels. Capture takes longer (one
+    compile per batch bucket). CUDA only; elsewhere it is paged_fused."""
+
+    name = "paged_fused_graph_compiled"
+
+    def __init__(self, model, *args, **kwargs):
+        kwargs.setdefault("graph_compile", True)
+        super().__init__(model, *args, **kwargs)
 
 
 class InterleavedPagedEngine(Engine):
@@ -848,6 +942,7 @@ ENGINES = {
     ContinuousFusedEngine.name: ContinuousFusedEngine,
     CppPagedEngine.name: CppPagedEngine,
     GraphPagedEngine.name: GraphPagedEngine,
+    CompiledGraphPagedEngine.name: CompiledGraphPagedEngine,
     InterleavedPagedEngine.name: InterleavedPagedEngine,
     GraphInterleavedEngine.name: GraphInterleavedEngine,
     ThreadedInterleavedEngine.name: ThreadedInterleavedEngine,

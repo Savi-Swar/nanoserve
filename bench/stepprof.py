@@ -90,11 +90,11 @@ def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int
     per_seq = (len(prompt_ids) + max_tokens + 15) // 16 + 1
     if kind == "paged":
         state = PagedBatchState(runner, num_blocks=per_seq * B + 32, block_size=16)
-    elif kind in ("paged_fused", "paged_fused_graph"):
+    elif kind in ("paged_fused", "paged_fused_graph", "paged_fused_graph_compiled"):
         # the caller switched the model to the kernel (fused_attention)
         from server.engine import graph_buckets_for
 
-        graphs = kind == "paged_fused_graph"
+        graphs = kind.startswith("paged_fused_graph")
         state = PagedBatchState(
             runner,
             num_blocks=per_seq * B + 32,
@@ -102,6 +102,7 @@ def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int
             fused=True,
             graphs=graphs,
             graph_buckets=graph_buckets_for(B) if graphs else (1,),
+            graph_compile=kind == "paged_fused_graph_compiled",
         )
     elif kind == "continuous":
         state = BatchState(runner)
@@ -193,7 +194,7 @@ def profile_batch(
         # device time of every kernel, per step; busy < step wall means the
         # GPU idles between kernels (CPU issue, sync, Python), busy close to
         # the wall means the kernels themselves are the lever
-        kern = [e for e in ka if _dev_time(e) > 0]
+        kern = [e for e in ka if _is_kernel(e) and _dev_time(e) > 0]
         busy = sum(_dev_time(e) for e in kern) / 1e3 / prof_steps
         gpu = {
             "gpu_busy_ms_per_step": busy,
@@ -224,6 +225,15 @@ def profile_batch(
         "top_ops": top_ops,
         **gpu,
     }
+
+
+def _is_kernel(e) -> bool:
+    """A device-side event (kernel, memcpy, memset). CPU ops such as aten::mm
+    also carry self device time (their kernels'), so counting them would add
+    every eager kernel twice; graph replays have no such ops."""
+    from torch.autograd import DeviceType
+
+    return getattr(e, "device_type", None) == DeviceType.CUDA
 
 
 def _dev_time(e) -> float:

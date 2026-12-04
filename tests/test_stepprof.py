@@ -114,3 +114,21 @@ def test_dev_time_reads_either_attribute_name():
     assert stepprof._dev_time(New()) == 250.0
     assert stepprof._dev_time(Old()) == 120.0
     assert stepprof._dev_time(Cpu()) == 0.0
+
+
+def test_only_device_events_count_as_gpu_busy():
+    """aten::mm carries its kernels' device time too; counting it as well
+    would double every eager GEMM."""
+    from torch.autograd import DeviceType
+
+    class Kernel:
+        device_type = DeviceType.CUDA
+        self_device_time_total = 100.0
+
+    class Op:
+        device_type = DeviceType.CPU
+        self_device_time_total = 100.0
+
+    assert stepprof._is_kernel(Kernel())
+    assert not stepprof._is_kernel(Op())
+    assert not stepprof._is_kernel(object())

@@ -1,0 +1,55 @@
+{
+ "pid": 153,
+ "steps": 2040,
+ "wall_s": 63.8,
+ "by_batch": {
+  "1": {
+   "steps": 1022,
+   "admit_ms": 0.671,
+   "evict_ms": 0.002,
+   "step_ms": 17.508,
+   "deliver_ms": 0.092,
+   "loop_ms": 18.273
+  },
+  "2": {
+   "steps": 1,
+   "admit_ms": 52.036,
+   "evict_ms": 0.004,
+   "step_ms": 17.408,
+   "deliver_ms": 0.095,
+   "loop_ms": 69.544
+  },
+  "4": {
+   "steps": 2,
+   "admit_ms": 27.464,
+   "evict_ms": 0.003,
+   "step_ms": 20.831,
+   "deliver_ms": 0.496,
+   "loop_ms": 48.794
+  },
+  "6": {
+   "steps": 1,
+   "admit_ms": 0.002,
+   "evict_ms": 0.001,
+   "step_ms": 18.291,
+   "deliver_ms": 1.476,
+   "loop_ms": 19.77
+  },
+  "7": {
+   "steps": 6,
+   "admit_ms": 0.002,
+   "evict_ms": 0.001,
+   "step_ms": 18.521,
+   "deliver_ms": 1.632,
+   "loop_ms": 20.156
+  },
+  "8": {
+   "steps": 1008,
+   "admit_ms": 0.472,
+   "evict_ms": 0.002,
+   "step_ms": 19.313,
+   "deliver_ms": 0.533,
+   "loop_ms": 20.32
+  }
+ }
+}

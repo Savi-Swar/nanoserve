@@ -24,9 +24,22 @@ What makes the fused path capturable:
 
 Capture happens at engine construction (after the attention switch and the
 JIT warmup), never inside a request.
+
+compile_layers=True (engine paged_fused_graph_compiled) captures the step
+over inductor-compiled decoder layers instead of eager ones. Dynamo breaks
+each layer's graph at the paged attention call (a custom kernel plus a cache
+object), so what it compiles is the work between the GEMMs: RMSNorm,
+rotary, the residual adds and SiLU-times-up, each chain fused into a few
+Triton kernels. The compiled layers are swapped in only for the capture;
+prefill and every eager path keep the plain modules, and after capture the
+graphs hold the fused kernels, so replay pays nothing for dynamo.
+emulate_precision_casts keeps fp16 intermediates rounded where eager
+rounds them, which is what lets the fused step stay token-exact.
 """
 
 from __future__ import annotations
+
+import contextlib
 
 import torch
 
@@ -45,8 +58,10 @@ class GraphedDecode:
         buckets: list[int],
         table_cap: int,
         scratch_block: int,
+        compile_layers: bool = False,
     ):
         self.m = model
+        self.compiled = compile_layers
         self.store = store
         self.bs = block_size
         self.buckets = sorted(buckets)
@@ -71,8 +86,9 @@ class GraphedDecode:
         pat.FORCE_NUM_SPLITS = 1
         prev_mask = self._register_no_mask()
         try:
-            for Bp in self.buckets:
-                self._capture(Bp)
+            with compiled_layers(model) if compile_layers else contextlib.nullcontext():
+                for Bp in self.buckets:
+                    self._capture(Bp)
         finally:
             pat.FORCE_NUM_SPLITS = prev_force
             self._register_mask(prev_mask)
@@ -166,3 +182,42 @@ class GraphedDecode:
             self.lens[B:Bp].fill_(1)
         self.graphs[Bp].replay()
         return self.out[Bp][:B]
+
+
+def _decoder_layers(model) -> list:
+    inner = getattr(model, "model", model)
+    return list(getattr(inner, "layers", []))
+
+
+@contextlib.contextmanager
+def compiled_layers(model):
+    """Swap each decoder layer's forward and the final norm's for
+    torch.compile'd versions for the duration of the block, then restore the
+    plain ones. The layers share one code object, and with inbuilt nn.Module
+    inlining (torch >= 2.5) their parameters are graph inputs, so all of them
+    reuse one compiled graph per input shape. The recompile limit is raised
+    for the block because each graph bucket is a new batch size."""
+    import torch._dynamo
+    import torch._inductor.config as icfg
+
+    mods = _decoder_layers(model)
+    norm = getattr(getattr(model, "model", model), "norm", None)
+    if norm is not None:
+        mods.append(norm)
+    prev = (
+        torch._dynamo.config.cache_size_limit,
+        getattr(icfg, "emulate_precision_casts", None),
+    )
+    torch._dynamo.config.cache_size_limit = max(prev[0], 64)
+    if prev[1] is not None:
+        icfg.emulate_precision_casts = True
+    try:
+        for mod in mods:
+            mod.forward = torch.compile(mod.forward, dynamic=False)
+        yield mods
+    finally:
+        for mod in mods:
+            mod.__dict__.pop("forward", None)
+        torch._dynamo.config.cache_size_limit = prev[0]
+        if prev[1] is not None:
+            icfg.emulate_precision_casts = prev[1]
