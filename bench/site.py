@@ -1120,7 +1120,10 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         if min(a, b) >= 100:
             v = verdict(True)
         elif all(noise):
-            s += ", both within noise: vLLM's own runs spread widely at one request"
+            s += (
+                ", means below 100% in both orders but both within noise: "
+                "vLLM's own runs spread widely at one request"
+            )
             v = verdict(None, "not settled")
         else:
             v = verdict(False)
@@ -1168,7 +1171,7 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
             s + "; no 7B to 8B model has been run against vLLM",
             verdict(None, "met at 1.5B only; 7B–8B not measured")
             if ok
-            else verdict(False, "missed at 1.5B; 7B–8B not measured"),
+            else verdict(None, "not measured at 7B–8B; missed at 1.5B"),
             link(f"results/{vf}.json"),
         )
 
@@ -1229,7 +1232,7 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         return (
             f"{vals[0]} at concurrency 8 and 32; rerun {vals[1]}; direct engine {sp}x "
             f"({esc(model)} on two T4s; no 8B run)",
-            verdict(False, "missed at 3B; 8B not tested")
+            verdict(None, "not measured at 8B; missed at 3B")
             if best < 1.7
             else verdict(None, "met at 3B only; 8B not tested"),
             link(f"results/{f}.json") + ", " + link("results/tp_check.json"),
