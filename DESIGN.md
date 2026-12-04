@@ -519,6 +519,25 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     kernel (56 calls each) that by name look like the rotary concatenation
     and the KV writes next to attention, which compilation cannot reach; a
     fused rotary + KV-write + attention kernel is being tried for them.
+16. **Serving loop** (2026-12-04, `server/loopprof.py`, `server/service.py`,
+    `server/paged_exec.py`). The served TPOT sat 3.3 ms above the decode
+    step at batch 8 and 7.1 ms at batch 32 on the T4, against 0.5 and 2.1
+    ms for vLLM, so the loop around the step was timed before changing it:
+    `NANOSERVE_LOOP_PROF` splits every pass into admission, eviction, step
+    and delivery by batch size and dumps the totals atomically. Two changes
+    came out of it. Incremental detokenization keeps per-row decode state
+    and decodes only the new tokens, holding back an incomplete UTF-8 tail
+    so a stream never emits a split character (`tests/test_detok.py`).
+    Overlap splits a step into launch and retire: the engine issues step
+    n+1 on the GPU, then retires step n, whose sampled tokens were copied
+    into one half of a pinned double buffer, so host bookkeeping runs while
+    the GPU works; a row that finished at step n has already been fed to
+    step n+1, and that extra token is discarded. Measured on a Kaggle T4,
+    commits in sequence in one session (README, "The serving loop"): at
+    batch 32 the pass fell from 30.9 to 28.7 ms and served throughput at
+    concurrency 32 rose from 963.0 to 1,032.0 tok/s; at concurrency 8 the
+    changes are within a few percent. Drift over the session is not
+    separated from the changes.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

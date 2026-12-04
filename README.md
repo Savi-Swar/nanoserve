@@ -229,11 +229,37 @@ directly. At
 batch 32 the steps are 24.6 and 21.5 ms, and the served TPOT sits
 7.1 ms above nanoserve's step against 2.1 ms for vLLM.
 
+**The serving loop.** The step-versus-TPOT difference above pointed at the
+loop around the step. An opt-in timer (`server/loopprof.py`, set
+`NANOSERVE_LOOP_PROF`) splits each pass into admission, eviction, the step,
+and delivery (the per-row callbacks that detokenize and stream). Two
+changes followed: incremental detokenization (`fd348bc`: each row decodes
+only its new tokens instead of its whole output every step) and overlap
+(`a42ca28`: the next step is issued before the host waits for the previous
+step's tokens, through a pinned double buffer). Another Kaggle session ran
+the three commits one after another, nanoserve alone, two runs each
+([results/loopprof_t4/](results/loopprof_t4/)). At batch 32 delivery fell
+from 1.88 to 0.95 ms per pass with incremental detokenization, and overlap
+cut the wait for the step from 27.9 to 26.0 ms; the whole pass went from
+30.9 to 28.7 ms, matching the served TPOT p50 of 28.8 ms in the same
+run. Served throughput at concurrency 32 went from 963.0 to 971.1
+to 1,032.0 tok/s (TPOT p50 31.2, 30.9, 28.8 ms). At concurrency 8 the three
+are within a few percent of each other (354.4, 350.1, 358.1 tok/s): delivery
+fell from 0.53 to 0.29 ms, but the 19.3 ms step dominates the pass. The
+commits ran in sequence on one card, so drift over the session is not
+separated from the changes. In the same session `a42ca28` against vLLM, in
+both orders, reached 74% and 80% at concurrency 8 and 79% and 83% at
+concurrency 32 (1,023.6 tok/s in both orders against 1,302.3 and 1,239.3),
+against 73% at both in the earlier session. At concurrency 1 it is 80% and
+122%, with vLLM's runs across the two orders spread from 34.6 to 65.9 tok/s
+([vLLM first](results/compare_t4_vllm_first_v8.md),
+[nanoserve first](results/compare_t4_nanoserve_first_v8.md)).
+
 **Compiling the graphed step.** The engine `paged_fused_graph_compiled`
 runs each decoder layer and the final norm through `torch.compile`
 (inductor) while the CUDA graph is captured, so the graph replays
 inductor's fused Triton kernels instead of the eager ones; compilation
-stops at paged attention. A fourth Kaggle session (commit `cc15c43`)
+stops at paged attention. A separate Kaggle session (commit `cc15c43`)
 measured it against the plain graphed engine in the same session
 ([direct check](results/graph_compile_check_t4.json)). Direct engine, five
 runs each: every row is token-exact at batch 8 and 32; 433.5 against 407.7
