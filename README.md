@@ -141,6 +141,17 @@ the load rose to 2.9).
   1-minute load under 2.5; the study began with a Chrome renderer at 80.7%
   CPU, WindowServer at 40.9% and 7.1 GiB of swap in use, and neither process
   was over the harness's limit by its end).
+  The gather cache (`6c406ad`: each adapted projection keeps its gathered
+  adapter weights until the batch's rows or the adapter bank change) was
+  measured against its parent `b541bef` on a Kaggle T4 in one session,
+  same study on CUDA, three runs per condition, in two rounds with the
+  commit order reversed: the cost with every row on a different adapter
+  fell from 37.2% to 20.0% and while hot-swapping from 38.5% to 25.0% (means of
+  the two rounds; mixed throughput 357.8 to 452.9 tok/s, the plain model
+  569.4 and 566.3). Still a miss against 5%
+  ([before](results/lora_study_t4_b541bef_r0.json),
+  [after](results/lora_study_t4_6c406ad_r0.json); the `_r1` files hold the
+  reversed round). The Mac figures above predate the cache.
 
 ## Prior results on a T4 GPU
 

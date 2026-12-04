@@ -1,0 +1,159 @@
+{
+ "env": {
+  "date": "2026-12-04T19:13+00:00",
+  "load_avg": [
+   1.08642578125,
+   1.12353515625,
+   0.677734375
+  ],
+  "git": "b541bef",
+  "git_result_paths": [
+   "results/lora_study_t4_6c406ad_r0.json",
+   "results/lora_study_t4_6c406ad_r1.json",
+   "results/lora_study_t4_b541bef_r0.json"
+  ],
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "lora_params_per_adapter": 4358144,
+  "row_gates": [
+   {
+    "run": 0,
+    "cond": "base",
+    "load_1m_at_start": 1.08642578125
+   },
+   {
+    "run": 0,
+    "cond": "idle",
+    "load_1m_at_start": 1.07275390625
+   },
+   {
+    "run": 0,
+    "cond": "mixed",
+    "load_1m_at_start": 1.06689453125
+   },
+   {
+    "run": 0,
+    "cond": "hotswap",
+    "load_1m_at_start": 1.05126953125
+   },
+   {
+    "run": 1,
+    "cond": "idle",
+    "load_1m_at_start": 1.04296875
+   },
+   {
+    "run": 1,
+    "cond": "mixed",
+    "load_1m_at_start": 1.0390625
+   },
+   {
+    "run": 1,
+    "cond": "hotswap",
+    "load_1m_at_start": 1.02978515625
+   },
+   {
+    "run": 1,
+    "cond": "base",
+    "load_1m_at_start": 1.02490234375
+   },
+   {
+    "run": 2,
+    "cond": "mixed",
+    "load_1m_at_start": 1.0947265625
+   },
+   {
+    "run": 2,
+    "cond": "hotswap",
+    "load_1m_at_start": 1.07958984375
+   },
+   {
+    "run": 2,
+    "cond": "base",
+    "load_1m_at_start": 1.06689453125
+   },
+   {
+    "run": 2,
+    "cond": "idle",
+    "load_1m_at_start": 1.05615234375
+   }
+  ],
+  "load_avg_end": [
+   1.05126953125,
+   1.09423828125,
+   0.72802734375
+  ],
+  "foreign_cpu_end": [],
+  "foreign_mem_end": []
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "batch": 32,
+  "adapters": 50,
+  "rank": 16,
+  "swap_every": 8,
+  "runs": 3,
+  "max_tokens": 128,
+  "label": "t4_b541bef_r1"
+ },
+ "swaps_per_run": 15,
+ "conditions": {
+  "base": {
+   "tok_s": [
+    567.3966642681155,
+    574.9231330122171,
+    567.7531874277346
+   ],
+   "mean": 570.0243282360224,
+   "min": 567.3966642681155,
+   "max": 574.9231330122171,
+   "cost_vs_base": 0.0,
+   "within_noise": false
+  },
+  "idle": {
+   "tok_s": [
+    570.0696327099014,
+    563.5753502004349,
+    570.8551886447799
+   ],
+   "mean": 568.1667238517053,
+   "min": 563.5753502004349,
+   "max": 570.8551886447799,
+   "cost_vs_base": 0.003258815970303419,
+   "within_noise": true
+  },
+  "mixed": {
+   "tok_s": [
+    360.128577585275,
+    354.1127802989024,
+    361.97833245724155
+   ],
+   "mean": 358.739896780473,
+   "min": 354.1127802989024,
+   "max": 361.97833245724155,
+   "cost_vs_base": 0.3706586210265497,
+   "within_noise": false
+  },
+  "hotswap": {
+   "tok_s": [
+    350.4332046849148,
+    347.2718256995444,
+    351.6934476372933
+   ],
+   "mean": 349.7994926739175,
+   "min": 347.2718256995444,
+   "max": 351.6934476372933,
+   "cost_vs_base": 0.3863428710904411,
+   "within_noise": false
+  }
+ }
+}
