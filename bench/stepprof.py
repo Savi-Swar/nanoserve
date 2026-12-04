@@ -193,7 +193,7 @@ def profile_batch(
         # device time of every kernel, per step; busy < step wall means the
         # GPU idles between kernels (CPU issue, sync, Python), busy close to
         # the wall means the kernels themselves are the lever
-        kern = [e for e in ka if _dev_time(e) > 0]
+        kern = [e for e in ka if _is_kernel(e) and _dev_time(e) > 0]
         busy = sum(_dev_time(e) for e in kern) / 1e3 / prof_steps
         gpu = {
             "gpu_busy_ms_per_step": busy,
@@ -224,6 +224,15 @@ def profile_batch(
         "top_ops": top_ops,
         **gpu,
     }
+
+
+def _is_kernel(e) -> bool:
+    """A device-side event (kernel, memcpy, memset). CPU ops such as aten::mm
+    also carry self device time (their kernels'), so counting them would add
+    every eager kernel twice; graph replays have no such ops."""
+    from torch.autograd import DeviceType
+
+    return getattr(e, "device_type", None) == DeviceType.CUDA
 
 
 def _dev_time(e) -> float:

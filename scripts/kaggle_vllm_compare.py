@@ -8,7 +8,9 @@ and runs bench.compare with vLLM as the reference at concurrency 1, 8 and
 checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
 Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
-kernels per decode step, fused eager vs graphed, batch 8 and 32).
+kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
+"vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
+at the same batches and prompt, so the two kernel lists can be compared.
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -40,7 +42,9 @@ def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
     return subprocess.run(cmd, shell=True, cwd=cwd, check=check).returncode
 
 
-def vllm_phase() -> int:
+def install_vllm() -> None:
+    if os.path.exists(f"{VLLM_VENV}/bin/python"):
+        return
     sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
     # --python, not VIRTUAL_ENV: the Kaggle image points uv at the system
     # interpreter, and the first run installed vLLM there
@@ -48,6 +52,20 @@ def vllm_phase() -> int:
     sh(
         f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
     )
+
+
+def vprof_phase() -> int:
+    install_vllm()
+    return sh(
+        f"{VLLM_VENV}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
+        "--batches 8 32 --out results/stepprof_t4_vllm.json",
+        cwd=REPO,
+        check=False,
+    )
+
+
+def vllm_phase() -> int:
+    install_vllm()
     rc = 0
     # both server orders: the T4 heats and drops its clocks under load, so a
     # server measured first on a cold card can look faster than it is
@@ -114,6 +132,8 @@ def main() -> int:
             cwd=REPO,
             check=False,
         )
+    if "vprof" in PHASES:
+        rc |= vprof_phase()
     if "vllm" in PHASES:
         rc |= vllm_phase()
     for name in (
@@ -121,6 +141,7 @@ def main() -> int:
         "compare_t4_tp.json",
         "compare_t4_tp.md",
         "stepprof_t4.json",
+        "stepprof_t4_vllm.json",
     ):
         if os.path.exists(f"{REPO}/results/{name}"):
             shutil.copy(f"{REPO}/results/{name}", OUT)
