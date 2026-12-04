@@ -23,7 +23,7 @@ does all of it:
   output is bit-identical too (checked on a T4 by bench.fused_attn_bench).
 
 A first version took the new token's k/v from registers inside the loop
-(a tl.where per tile) instead of the store + barrier; it cost 0.3 to 1 ms
+(a tl.where per tile) instead of the store + barrier; it cost 0.3 to 1.2 ms
 per step over attention alone and lost at 8192 tokens.
 
 NANOSERVE_FUSED_ATTN=2 selects a GQA-grouped variant instead: one program
