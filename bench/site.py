@@ -1,0 +1,1603 @@
+"""Build the static results page (GitHub Pages) from the committed results.
+
+    python3 bench/site.py --out _site [--commit SHA]
+
+Writes ``_site/index.html`` and copies every results file the page reads into
+``_site/results/``, so each number on the page can be traced to a file. Every
+number is computed from committed JSON in ``results/``; nothing is typed in.
+
+Where the README states the same quantity, the page computes it with the
+README's own expression: ``tests/readme_numbers.json`` maps each README number
+to an ``expr`` over committed files and a ``fmt``. The page builds the same
+expression strings, and when one is in the manifest it formats the value with
+the manifest's ``fmt``, so the page and the README agree by construction.
+``tests/test_site.py`` checks that, plus the Mac table against the README's
+generated block.
+
+A missing results file turns its section into "not recorded yet" instead of
+failing the build. Standard library only, so the Pages job needs no torch.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import shutil
+import statistics
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = "https://github.com/Savi-Swar/nanoserve"
+UPTIME_STATUS = f"{REPO}/blob/uptime/uptime/STATUS.md"
+
+STYLE = """
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1b1f23}
+h1{font-size:1.7rem}h4{font-size:.95rem;margin:1rem 0 .2rem}h2{font-size:1.25rem;margin-top:2.2rem;border-bottom:1px solid #e1e4e8;padding-bottom:.3rem}h3{font-size:1.05rem;margin-top:1.4rem}
+table{border-collapse:collapse;width:100%;margin:.8rem 0}th,td{border:1px solid #e1e4e8;padding:.35rem .6rem;text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}th{background:#f6f8fa}td.l{text-align:left}
+.meta{color:#586069;font-size:.9rem}.missed{color:#b31d28;font-weight:600}.met{color:#22863a;font-weight:600}.other{color:#6a737d;font-weight:600}
+.missing{color:#6a737d;font-style:italic}code{background:#f6f8fa;padding:.1rem .3rem;border-radius:3px}
+"""
+
+
+class Missing(Exception):
+    """A results file the page needs is not committed."""
+
+    def __init__(self, path: str):
+        super().__init__(path)
+        self.path = path
+
+
+def esc(x: object) -> str:
+    return html.escape(str(x))
+
+
+# ---------------------------------------------------------------------------
+# Reading results through the README manifest's expressions
+# ---------------------------------------------------------------------------
+
+
+class Ctx:
+    """Loads results under ``root`` and formats numbers.
+
+    ``n(expr, fmt)`` evaluates an expression in the README manifest's language
+    (``j(path)`` loads JSON). If the README manifest holds the identical
+    expression, its ``fmt`` wins, so the string equals the README's text.
+    Every call is logged in ``used`` for the consistency test, and every file
+    read is logged in ``read`` so the build can copy it next to the page."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.read: set[str] = set()
+        self.used: list[tuple[str, str, str]] = []
+        self._cache: dict[str, object] = {}
+        self.manifest: dict[str, tuple[str, str]] = {}
+        mpath = root / "tests" / "readme_numbers.json"
+        if mpath.exists():
+            for e in json.loads(mpath.read_text())["numbers"]:
+                exprs = e.get("expr", [])
+                for x in exprs if isinstance(exprs, list) else [exprs]:
+                    self.manifest[x] = (e["text"], e["fmt"])
+
+    def j(self, path: str):
+        if path not in self._cache:
+            p = self.root / path
+            if not p.exists():
+                raise Missing(path)
+            self._cache[path] = json.loads(p.read_text())
+            self.read.add(path)
+        return self._cache[path]
+
+    def rx(self, path: str, pattern: str) -> float:
+        p = self.root / path
+        if not p.exists():
+            raise Missing(path)
+        self.read.add(path)
+        m = re.search(pattern, p.read_text())
+        if not m:
+            raise ValueError(f"{pattern!r} not found in {path}")
+        return float(m.group(1).replace(",", ""))
+
+    def evaluate(self, expr: str):
+        env = {
+            "j": self.j,
+            "rx": self.rx,
+            "S": "results/summary.txt",
+            "min": min,
+            "max": max,
+            "sum": sum,
+            "len": len,
+        }
+        return eval(expr, {"__builtins__": {}}, env)  # noqa: S307 (expressions built here)
+
+    def n(self, expr: str | list[str], fmt: str = "{:.1f}") -> str:
+        """Format expr; given a list of equivalent spellings, the first one the
+        README manifest holds is used, so the page ties to the README."""
+        if isinstance(expr, list):
+            expr = next((x for x in expr if x in self.manifest), expr[0])
+        if expr in self.manifest:
+            fmt = self.manifest[expr][1]
+        s = fmt.format(self.evaluate(expr))
+        self.used.append((expr, fmt, s))
+        return s
+
+    # expression builders: the same strings tests/readme_numbers.json uses
+
+    def cell(self, f: str, server: str, conc: int) -> dict:
+        for c in self.j(f"results/{f}.json")["cells"]:
+            if c["server"] == server and c["concurrency"] == conc:
+                return c
+        raise KeyError(f"{f}: no cell {server} at concurrency {conc}")
+
+    def _gen(self, f: str, server: str, conc: int, key: str) -> str:
+        return (
+            f"r['{key}'] for c in j('results/{f}.json')['cells'] "
+            f"if c['server']=='{server}' and c['concurrency']=={conc} for r in c['runs']"
+        )
+
+    def mean(self, f: str, server: str, conc: int, key: str = "tokens_per_s") -> str:
+        k = len(self.cell(f, server, conc)["runs"])
+        return f"(sum({self._gen(f, server, conc, key)})/{k})"
+
+    def ext(
+        self, op: str, f: str, server: str, conc: int, key: str = "tokens_per_s"
+    ) -> str:
+        return f"{op}({self._gen(f, server, conc, key)})"
+
+    def pct(self, f: str, ours: str, ref: str, conc: int) -> str:
+        return f"100*{self.mean(f, ours, conc)}/{self.mean(f, ref, conc)}"
+
+    def ratio(self, f: str, num: str, den: str, conc: int) -> str:
+        return f"{self.mean(f, num, conc)}/{self.mean(f, den, conc)}"
+
+    def mac_mean(self, server: str, conc: int, key: str) -> list[str]:
+        """Mean over runs of a results/compare.json cell, in both spellings the
+        README manifest uses for that file (with and without outer parens)."""
+        k = len(self.cell("compare", server, conc)["runs"])
+        inner = (
+            f"sum([r['{key}'] for x in j('results/compare.json')['cells'] "
+            f"if x['server']=='{server}' and x['concurrency']=={conc} "
+            f"for r in x['runs']])/{k}"
+        )
+        return [f"({inner})", inner]
+
+    def runs(self, f: str, server: str, conc: int, key: str = "tokens_per_s"):
+        return [r[key] for r in self.cell(f, server, conc)["runs"]]
+
+
+def overlap(a: list[float], b: list[float]) -> bool:
+    return min(a) <= max(b) and min(b) <= max(a)
+
+
+def link(path: str, label: str | None = None) -> str:
+    """Link to a copied results file (on the site) and its source on GitHub."""
+    name = label or Path(path).name
+    return f'<a href="{esc(path)}">{esc(name)}</a>'
+
+
+def gh(path: str, label: str | None = None) -> str:
+    return f'<a href="{REPO}/blob/main/{esc(path)}">{esc(label or path)}</a>'
+
+
+def env_of(d: dict) -> tuple[str, dict]:
+    for k in ("environment", "env"):
+        if isinstance(d.get(k), dict):
+            return k, d[k]
+    return "", {}
+
+
+def meta(ctx: Ctx, path: str, extra: str = "") -> str:
+    """Date, commit, machine and load as recorded in the file."""
+    d = ctx.j(path)
+    ek, e = env_of(d)
+    if not e:
+        return (
+            f'<p class="meta">{link(path)} records no date, commit, machine or '
+            f"load.{(' ' + extra) if extra else ''}</p>"
+        )
+    base = f"j('{path}')['{ek}']"
+    parts = []
+    if e.get("date"):
+        parts.append(esc(e["date"]))
+    if e.get("git"):
+        dirty = e.get("git_dirty")
+        flag = {True: ", dirty tree", False: ", clean tree"}.get(
+            dirty, ", no dirty flag recorded"
+        )
+        parts.append(f"commit <code>{esc(e['git'])}</code>{flag}")
+    machine = [str(e[k]) for k in ("gpu", "chip") if e.get(k) and e.get(k) != "x86_64"]
+    if e.get("cores"):
+        machine.append(f"{e['cores']} cores")
+    elif d.get("cpu_count"):
+        machine.append(f"{d['cpu_count']} host cores")
+    if e.get("device"):
+        machine.append(str(e["device"]))
+    if e.get("torch"):
+        machine.append(f"torch {e['torch']}")
+    if e.get("vllm"):
+        machine.append(f"vLLM {e['vllm']}")
+    if machine:
+        parts.append(esc(", ".join(machine)))
+    for key in ("load_avg_at_start", "load_avg"):
+        if isinstance(e.get(key), list):
+            parts.append(f"1-minute load at start {ctx.n(f'{base}[{key!r}][0]')}")
+            break
+    for key in ("swap_used_mb", "swap_used_mb_at_start"):
+        if e.get(key):
+            parts.append(f"swap in use {ctx.n(f'{base}[{key!r}]/1024')} GiB")
+            break
+    for key in ("foreign_cpu", "foreign_cpu_at_start"):
+        if e.get(key):
+            busy = ", ".join(
+                f"{esc(name)} at {ctx.n(f'{base}[{key!r}][{i}][1]')}% CPU"
+                for i, (name, _) in enumerate(e[key])
+            )
+            parts.append(f"other processes: {busy}")
+            break
+    if "cells" in d and all("runs" in c for c in d["cells"]):
+        expr = (
+            f"max(r['load_1m_before'] for c in j('{path}')['cells'] for r in c['runs'])"
+        )
+        parts.append(f"every run started at a 1-minute load of {ctx.n(expr)} or below")
+    text = "; ".join(parts)
+    return f'<p class="meta">{link(path)}: {text}.{(" " + extra) if extra else ""}</p>'
+
+
+def table(head: list[str], rows: list[list[str]]) -> str:
+    h = "".join(f"<th>{c}</th>" for c in head)
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f"<table><tr>{h}</tr>{body}</table>"
+
+
+def missing(path: str) -> str:
+    return f'<p class="missing">not recorded yet: <code>{esc(path)}</code> is not committed.</p>'
+
+
+def guarded(fn, ctx: Ctx) -> str:
+    try:
+        return fn(ctx)
+    except Missing as m:
+        return missing(m.path)
+
+
+# ---------------------------------------------------------------------------
+# Sections
+# ---------------------------------------------------------------------------
+
+
+def fmt_range(m: float, lo: float, hi: float, nd: int = 1) -> str:
+    """bench/compare.py's cell format, so the Mac table matches the README's."""
+    if lo == hi:
+        return f"{m:.{nd}f}"
+    return f"{m:.{nd}f} ({lo:.{nd}f}–{hi:.{nd}f})"
+
+
+def _stat(cell: dict, key: str) -> tuple[float, float, float]:
+    xs = [r[key] for r in cell["runs"]]
+    return statistics.fmean(xs), min(xs), max(xs)
+
+
+def mac_rows(d: dict) -> list[list[str]]:
+    """The README benchmark table's rows, cell for cell, from compare.json."""
+    ref = d["reference"]
+    by: dict[int, dict[str, dict]] = {}
+    for c in d["cells"]:
+        by.setdefault(c["concurrency"], {})[c["server"]] = c
+    rows = []
+    for conc in sorted(by):
+        r = by[conc][ref]
+        for name, cell in sorted(by[conc].items(), key=lambda kv: kv[0] != ref):
+            if cell is r:
+                vs = "reference"
+            else:
+                om, olo, ohi = _stat(cell, "tokens_per_s")
+                rm, rlo, rhi = _stat(r, "tokens_per_s")
+                vs = f"{om / rm * 100:.0f}%" + (
+                    " (within noise)" if olo <= rhi and rlo <= ohi else ""
+                )
+            rows.append(
+                [
+                    str(conc),
+                    name,
+                    fmt_range(*_stat(cell, "tokens_per_s")),
+                    fmt_range(*_stat(cell, "ttft_p50_ms"), 0),
+                    fmt_range(*_stat(cell, "ttft_p99_ms"), 0),
+                    fmt_range(*_stat(cell, "tpot_p50_ms"), 1),
+                    vs,
+                ]
+            )
+    return rows
+
+
+def sec_mac(ctx: Ctx) -> str:
+    p = "results/compare.json"
+    d = ctx.j(p)
+    e = d["environment"]
+    rows = mac_rows(d)
+    ref = d["reference"]
+    spread = max(
+        (lambda m, lo, hi: (hi - lo) / m * 100)(*_stat(c, "tokens_per_s"))
+        for c in d["cells"]
+        if c["server"] == ref
+    )
+    return (
+        meta(ctx, p) + f"<p>Serving <code>{esc(e['model'])}</code> in fp16 with greedy "
+        f"{esc(e['max_tokens'])}-token completions, the same GGUF weights for "
+        f"llama.cpp ({esc((e.get('llama_cpp') or '').removeprefix('version: '))}), the same client, "
+        f"{esc(d['args']['runs'])} runs per cell, {e['memory_gb']:.0f} GB of memory.</p>"
+        + table(
+            [
+                "Concurrency",
+                "Server",
+                "Output tok/s mean (min–max)",
+                "TTFT p50 ms",
+                "TTFT p99 ms",
+                "TPOT p50 ms",
+                "vs llama.cpp",
+            ],
+            [[esc(c) for c in r] for r in rows],
+        )
+        + f'<p class="meta">Noise floor: llama.cpp against itself spreads up to '
+        f"{spread:.1f}% of its mean tokens/s across runs. A ratio is marked "
+        "“within noise” when the two servers' min–max ranges overlap. "
+        f"Source table: {link('results/compare.md')}.</p>" + _mac_notes(ctx, d)
+    )
+
+
+def _mac_ttft(ctx: Ctx, d: dict) -> list[tuple[int, str, str, str, bool]]:
+    """(concurrency, ours, reference, percent above, within 10%) for TTFT p50."""
+    ref = d["reference"]
+    ours = sorted({c["server"] for c in d["cells"]} - {ref})[0]
+    out = []
+    for conc in sorted({c["concurrency"] for c in d["cells"]}):
+        o, r = (
+            ctx.mac_mean(ours, conc, "ttft_p50_ms"),
+            ctx.mac_mean(ref, conc, "ttft_p50_ms"),
+        )
+        above = f"100*({o[0]}/{r[0]}-1)"
+        ok = float(ctx.evaluate(above)) <= 10
+        out.append(
+            (conc, ctx.n(o, "{:.0f}"), ctx.n(r, "{:.0f}"), ctx.n(above, "{:.0f}"), ok)
+        )
+    return out
+
+
+def _mac_notes(ctx: Ctx, d: dict) -> str:
+    ref = d["reference"]
+    ours = sorted({c["server"] for c in d["cells"]} - {ref})[0]
+    J = "j('results/compare.json')['cells']"
+
+    def swap(server: str, op: str) -> str:
+        return ctx.n(
+            f"{op}([r['swap_used_mb']/1024 for x in {J} if x['server']=='{server}' "
+            "for r in x['runs']])",
+            "{:.1f}",
+        )
+
+    cmax = max(c["concurrency"] for c in d["cells"])
+    t = f"[r['ttft_p50_ms'] for x in {J} if x['server']=='{ref}' and x['concurrency']=={cmax} for r in x['runs']]"
+    ttft = "; ".join(
+        f"concurrency {c}: {o} against {r} ms ({a}% above, "
+        f"{'inside' if ok else 'outside'} the roadmap's 10%)"
+        for c, o, r, a, ok in _mac_ttft(ctx, d)
+    )
+    return (
+        "<p>What the table does not show. Swap in use was uneven between the "
+        f"servers: {esc(ref)}'s runs started with {swap(ref, 'min')} to "
+        f"{swap(ref, 'max')} GiB and {esc(ours)}'s with {swap(ours, 'min')} to "
+        f"{swap(ours, 'max')} GiB. Each latency cell is the mean of the runs' own "
+        f"percentiles; at concurrency {cmax} one llama.cpp run had a TTFT p50 of "
+        f"{ctx.n(f'max({t})', '{:.0f}')} ms and the others "
+        f"{ctx.n(f'min({t})', '{:.0f}')} to {ctx.n(f'max(({t})[1:])', '{:.0f}')} ms.</p>"
+        f"<p>TTFT p50 against llama.cpp: {ttft}.</p>"
+    )
+
+
+def _t4_table(ctx: Ctx, f: str) -> str:
+    p = f"results/{f}.json"
+    d = ctx.j(p)
+    ref = d["reference"]
+    ours = sorted({c["server"] for c in d["cells"]} - {ref})[0]
+    rows = []
+    for conc in sorted({c["concurrency"] for c in d["cells"]}):
+        o, v = ctx.runs(f, ours, conc), ctx.runs(f, ref, conc)
+        pct = ctx.n(ctx.pct(f, ours, ref, conc), "{:.0f}") + "%"
+        rows.append(
+            [
+                str(conc),
+                f"{ctx.n(ctx.mean(f, ours, conc), '{:,.1f}')} ({min(o):,.1f}–{max(o):,.1f})",
+                f"{ctx.n(ctx.mean(f, ref, conc), '{:,.1f}')} ({min(v):,.1f}–{max(v):,.1f})",
+                pct + (" (within noise)" if overlap(o, v) else ""),
+                ctx.n(ctx.mean(f, ours, conc, "ttft_p50_ms"), "{:,.0f}")
+                + " / "
+                + ctx.n(ctx.mean(f, ref, conc, "ttft_p50_ms"), "{:,.0f}"),
+                ctx.n(ctx.mean(f, ours, conc, "tpot_p50_ms"))
+                + " / "
+                + ctx.n(ctx.mean(f, ref, conc, "tpot_p50_ms")),
+            ]
+        )
+    runs = f"{d['args']['runs']} runs per cell."
+    return meta(ctx, p, runs) + table(
+        [
+            "Concurrency",
+            f"{esc(ours)} tok/s (min–max)",
+            f"{esc(ref)} tok/s (min–max)",
+            "% of vLLM",
+            "TTFT p50 ms (ours / vLLM)",
+            "TPOT p50 ms (ours / vLLM)",
+        ],
+        rows,
+    )
+
+
+def _first_session(ctx: Ctx) -> str:
+    out = []
+    for f, label in (
+        ("compare_t4_vllm_first", "vLLM first"),
+        ("compare_t4_nanoserve_first", "nanoserve first"),
+    ):
+        d = ctx.j(f"results/{f}.json")
+        ref = d["reference"]
+        ours = sorted({c["server"] for c in d["cells"]} - {ref})[0]
+        concs = sorted({c["concurrency"] for c in d["cells"]})
+        cells = ", ".join(
+            f"{ctx.n(ctx.pct(f, ours, ref, c), '{:.0f}')}% at {c}" for c in concs
+        )
+        out.append(f"{label} ({link(f'results/{f}.json')}): {cells}")
+    e = env_of(ctx.j("results/compare_t4_vllm_first.json"))[1]
+    return (
+        f"<p>The first session, commit <code>{esc(e.get('git'))}</code> (before CUDA "
+        "graphs covered the larger batches), measured nanoserve at "
+        + "; ".join(out)
+        + " of vLLM's tokens/s.</p>"
+    )
+
+
+def _match(ctx: Ctx) -> str:
+    p = "results/match.json"
+    d = ctx.j(p)
+    w = ctx.j("results/vllm_m0.json")
+    M = "j('results/match.json')"
+    no, vr = d["nanoserve"]["runs"], d["vllm"]["runs"]
+    rows = [
+        [
+            f"nanoserve <code>{esc(d['nanoserve']['engine'])}</code>",
+            ctx.n(f"{M}['nanoserve']['mean']"),
+            "±" + ctx.n(f"{M}['nanoserve']['ci']"),
+            f"{min(no):.1f}–{max(no):.1f}",
+            str(len(no)),
+        ],
+        [
+            "vLLM",
+            ctx.n(f"{M}['vllm']['mean']"),
+            "±" + ctx.n(f"{M}['vllm']['ci']"),
+            f"{min(vr):.1f}–{max(vr):.1f}",
+            str(len(vr)),
+        ],
+    ]
+    lo = ctx.n(f"{M}['ratio_interval'][0]", "{:.2f}")
+    hi = ctx.n(f"{M}['ratio_interval'][1]", "{:.2f}")
+    lo_v, hi_v = d["ratio_interval"]
+    parity = (
+        "so parity is not excluded"
+        if lo_v <= 1 <= hi_v
+        else ("so nanoserve is slower" if hi_v < 1 else "so nanoserve is faster")
+    )
+    noise = "overlap" if overlap(no, vr) else "do not overlap"
+    ratio = ctx.n(M + "['ratio']", "{:.2f}")
+    first = ctx.n(f"{M}['vllm']['runs'][0]")
+    rest = ctx.n(
+        f"100*({M}['vllm']['runs'][0]/(sum({M}['vllm']['runs'][1:])/{len(vr) - 1})-1)",
+        "{:.0f}",
+    )
+    # the per-run files match.json was computed from (bench/match_compare.py)
+    srcs = sorted(x.name for x in (ctx.root / "results").glob("vllm_m*.json"))
+    v_src = [ctx.j(f"results/{s}")["throughput"] for s in srcs]
+    rep = ctx.j("results/repeat.json")["engines"].get(d["nanoserve"]["engine"], {})
+    same = v_src == vr and rep.get("throughputs") == no
+    return (
+        f'<p class="meta">{link(p)}, computed from {link("results/repeat.json")} '
+        f"(nanoserve) and {', '.join(link('results/' + s) for s in srcs)} (vLLM); its "
+        f"runs {'equal' if same else 'do NOT equal'} those files' throughputs. T4, "
+        f"<code>{esc(w['model'])}</code>, open-loop load at {w['rate']:.0f} req/s, "
+        f"{w['n']} requests, {w['max_tokens']}-token outputs. The files record no "
+        "commit or load.</p>"
+        + table(["System", "tok/s mean", "interval", "min–max", "runs"], rows)
+        + f"<p>Interval: {esc(d.get('interval', 'as stored in the file'))}. Ratio of "
+        f"means {ratio}, "
+        f"interval [{lo}, {hi}], {parity}. The two min–max ranges {noise}. vLLM's "
+        f"spread comes mostly from its first run, {first} tok/s, {rest}% above the "
+        "mean of its other runs.</p>"
+    )
+
+
+def _scale3b(ctx: Ctx) -> str:
+    v = ctx.j("results/vllm_3B.json")
+    ours = ctx.n("j('results/scale_serve.json')['measured']['3B']['paged_fused_graph']")
+    theirs = ctx.n("j('results/vllm_3B.json')['throughput']")
+    ratio = ctx.n("j('results/scale_serve.json')['vllm_ratios']['3B']", "{:.2f}")
+    return (
+        f"<p>At 3B, one run per system: nanoserve {ours} tok/s against vLLM's "
+        f"{theirs} ({ratio} of vLLM; "
+        f"vLLM at {v['rate']:.0f} req/s, {v['n']} requests, {v['max_tokens']}-token outputs; "
+        f"{link('results/scale_serve.json')}, {link('results/vllm_3B.json')}). "
+        "Single runs, so no interval.</p>"
+    )
+
+
+def _session(ctx: Ctx, tag: str) -> str:
+    out = ""
+    for order, label in (("vllm", "vLLM first"), ("nanoserve", "nanoserve first")):
+        out += f"<h4>{label}</h4>" + guarded(
+            lambda c, f=f"compare_t4_{order}_first_{tag}": _t4_table(c, f), ctx
+        )
+    return out
+
+
+def sec_t4(ctx: Ctx) -> str:
+    return (
+        "<p>Prior measurements on a Kaggle T4, not this Mac: vLLM does not run on "
+        "macOS. <code>Qwen/Qwen2.5-1.5B-Instruct</code> in fp16, the same harness as "
+        "the Mac table (greedy completions; the run count per cell is shown with "
+        "each table), run twice per session with the server order swapped.</p>"
+        "<h3>Latest session: incremental detokenization and the overlapped step</h3>"
+        "<p>The engine after the serving-loop changes described "
+        '<a href="#loop">below</a>.</p>'
+        + _session(ctx, "v8")
+        + "<h3>Earlier session: CUDA graphs up to the batch limit</h3>"
+        + _session(ctx, "v6")
+        + guarded(_first_session, ctx)
+        + "<h3>Qwen2.5-0.5B on a matched offered load</h3>"
+        + guarded(_match, ctx)
+        + guarded(_scale3b, ctx)
+    )
+
+
+def sec_stepprof(ctx: Ctx) -> str:
+    p, q = "results/stepprof_t4_v7.json", "results/stepprof_t4_vllm_v7.json"
+    ns, vl = ctx.j(p), ctx.j(q)
+    v6 = "compare_t4_vllm_first_v6"
+    gs = "nanoserve/paged_fused_graph"
+    i8 = next(
+        i
+        for i, r in enumerate(ns["results"])
+        if r["engine"] == "paged_fused_graph" and r["B"] == 8
+    )
+    i32 = next(
+        i
+        for i, r in enumerate(ns["results"])
+        if r["engine"] == "paged_fused_graph" and r["B"] == 32
+    )
+    v8 = next(i for i, r in enumerate(vl["results"]) if r["B"] == 8)
+    v32 = next(i for i, r in enumerate(vl["results"]) if r["B"] == 32)
+    N, V = f"j('{p}')['results']", f"j('{q}')['results']"
+    nk, vk = ns["results"][i8]["top_kernels"], vl["results"][v8]["top_kernels"]
+    same = nk[0]["kernel"] == vk[0]["kernel"]
+    rest_n = f"({N}[{i8}]['gpu_busy_ms_per_step']-{N}[{i8}]['top_kernels'][0]['gpu_ms_per_step']-{N}[{i8}]['top_kernels'][1]['gpu_ms_per_step'])"
+    rest_v = f"({V}[{v8}]['gpu_busy_ms_per_step']-{V}[{v8}]['top_kernels'][0]['gpu_ms_per_step']-{V}[{v8}]['top_kernels'][1]['gpu_ms_per_step'])"
+    tpot = {
+        (s, b): ctx.mean(v6, s, b, "tpot_p50_ms")
+        for s in (gs, "vllm/cuda")
+        for b in (8, 32)
+    }
+    rows = [
+        [
+            "top GEMM kernel, ms per step",
+            ctx.n(f"{N}[{i8}]['top_kernels'][0]['gpu_ms_per_step']", "{:.2f}"),
+            ctx.n(f"{V}[{v8}]['top_kernels'][0]['gpu_ms_per_step']", "{:.2f}"),
+        ],
+        [
+            "its calls per step",
+            ctx.n(f"{N}[{i8}]['top_kernels'][0]['calls_per_step']", "{:.0f}"),
+            ctx.n(f"{V}[{v8}]['top_kernels'][0]['calls_per_step']", "{:.0f}"),
+        ],
+        [
+            "attention, ms per step",
+            ctx.n(f"{N}[{i8}]['top_kernels'][1]['gpu_ms_per_step']", "{:.2f}"),
+            ctx.n(f"{V}[{v8}]['top_kernels'][1]['gpu_ms_per_step']", "{:.2f}"),
+        ],
+        [
+            "rest of the GPU work, ms per step",
+            ctx.n(rest_n, "{:.2f}"),
+            ctx.n(rest_v, "{:.2f}"),
+        ],
+        [
+            "measured decode step, ms",
+            ctx.n(f"{N}[{i8}]['step_ms_mean']"),
+            ctx.n(f"{V}[{v8}]['step_ms']"),
+        ],
+        [
+            "served TPOT p50 at concurrency 8, ms (vLLM-first session)",
+            ctx.n(tpot[(gs, 8)]),
+            ctx.n(tpot[("vllm/cuda", 8)]),
+        ],
+        [
+            "served TPOT minus step, ms",
+            ctx.n(f"({tpot[(gs, 8)]}-{N}[{i8}]['step_ms_mean'])"),
+            ctx.n(f"({tpot[('vllm/cuda', 8)]}-{V}[{v8}]['step_ms'])"),
+        ],
+    ]
+    rows32 = [
+        [
+            "measured decode step, ms",
+            ctx.n(f"{N}[{i32}]['step_ms_mean']"),
+            ctx.n(f"{V}[{v32}]['step_ms']"),
+        ],
+        [
+            "served TPOT p50 at concurrency 32, ms",
+            ctx.n(tpot[(gs, 32)]),
+            ctx.n(tpot[("vllm/cuda", 32)]),
+        ],
+        [
+            "served TPOT minus step, ms",
+            ctx.n(f"({tpot[(gs, 32)]}-{N}[{i32}]['step_ms_mean'])"),
+            ctx.n(f"({tpot[('vllm/cuda', 32)]}-{V}[{v32}]['step_ms'])"),
+        ],
+    ]
+    over = ctx.n(f"({V}[{v8}]['gpu_busy_ms_per_step']-{V}[{v8}]['step_ms'])", "{:.2f}")
+    ve = vl.get("environment", {})
+    return (
+        meta(ctx, p) + f'<p class="meta">{link(q)}: vLLM {esc(ve.get("vllm", ""))}, '
+        f"torch {esc(ve.get('torch', ''))}, {esc(ve.get('gpu', ''))}; "
+        f"method: {esc(ve.get('method', ''))}. The file records no date, commit or load.</p>"
+        "<p>One decode step of <code>paged_fused_graph</code> profiled on the same T4 "
+        f"as vLLM. The top GEMM kernel is {'the same' if same else 'a different'} "
+        f"kernel on both (<code>{esc(nk[0]['kernel'][:60])}{'…' if len(nk[0]['kernel']) > 60 else ''}</code>). The remaining "
+        "gap is small unfused kernels (RMSNorm, rotary, residual adds, KV writes) "
+        "against vLLM's compiled fusions, plus time in the serving loop outside the "
+        "step, which this profile does not time directly.</p>"
+        "<h3>Batch 8</h3>"
+        + table(["", "nanoserve", "vLLM"], rows)
+        + f'<p class="meta">vLLM\'s kernel total exceeds its measured step by {over} ms, '
+        "so its residual is no finer than that.</p>"
+        "<h3>Batch 32</h3>" + table(["", "nanoserve", "vLLM"], rows32)
+    )
+
+
+LOOP_STEPS = {
+    "d4a78aa": "before",
+    "fd348bc": "incremental detokenization",
+    "a42ca28": "plus the overlapped step",
+}
+
+
+def sec_loop(ctx: Ctx) -> str:
+    base = ctx.root / "results" / "loopprof_t4"
+    if not base.is_dir():
+        raise Missing("results/loopprof_t4/")
+    commits = sorted(
+        (d.name for d in base.iterdir() if (d / "compare_c32.json").exists()),
+        key=lambda c: ctx.j(f"results/loopprof_t4/{c}/compare_c32.json")["environment"][
+            "date"
+        ],
+    )
+    if not commits:
+        raise Missing("results/loopprof_t4/<commit>/compare_c32.json")
+
+    def served(c: str, conc: int, key: str) -> str:
+        f = f"results/loopprof_t4/{c}/compare_c{conc}.json"
+        n = sum(len(x["runs"]) for x in ctx.j(f)["cells"])
+        fmt = "{:,.1f}" if key == "tokens_per_s" else "{:.1f}"
+        return ctx.n(
+            f"(sum(r['{key}'] for c in j('{f}')['cells'] for r in c['runs'])/{n})", fmt
+        )
+
+    def prof(c: str, b: int, key: str, fmt: str) -> str:
+        return ctx.n(
+            f"j('results/loopprof_t4/{c}/c{b}.json')['by_batch']['{b}']['{key}']", fmt
+        )
+
+    rows32, rows8 = [], []
+    for c in commits:
+        label = f"<code>{esc(c)}</code> {esc(LOOP_STEPS.get(c, ''))}"
+        rows32.append(
+            [
+                label,
+                prof(c, 32, "deliver_ms", "{:.2f}"),
+                prof(c, 32, "step_ms", "{:.1f}"),
+                prof(c, 32, "loop_ms", "{:.1f}"),
+                served(c, 32, "tpot_p50_ms"),
+                served(c, 32, "tokens_per_s"),
+            ]
+        )
+        rows8.append(
+            [
+                label,
+                prof(c, 8, "deliver_ms", "{:.2f}"),
+                prof(c, 8, "step_ms", "{:.1f}"),
+                prof(c, 8, "loop_ms", "{:.1f}"),
+                served(c, 8, "tpot_p50_ms"),
+                served(c, 8, "tokens_per_s"),
+            ]
+        )
+    runs = sum(
+        len(x["runs"])
+        for x in ctx.j(f"results/loopprof_t4/{commits[-1]}/compare_c32.json")["cells"]
+    )
+    head = [
+        "Commit",
+        "deliver ms/pass",
+        "wait for step ms/pass",
+        "whole pass ms",
+        "served TPOT p50 ms",
+        "served tok/s",
+    ]
+    return (
+        "<p>An opt-in timer (<code>server/loopprof.py</code>) splits each pass of "
+        "the serving loop into admission, eviction, the step and delivery (the "
+        "per-row callbacks that detokenize and stream). Two changes followed: "
+        "incremental detokenization, and an overlapped step (the next step is "
+        "issued before the host waits for the previous step's tokens). One Kaggle "
+        f"T4 session ran the commits one after another, nanoserve alone, {runs} runs "
+        "each. They ran in sequence on one card, so drift over the session is not "
+        "separated from the changes.</p>"
+        + meta(ctx, f"results/loopprof_t4/{commits[-1]}/compare_c32.json")
+        + "<h3>Concurrency 32</h3>"
+        + table(head, rows32)
+        + "<h3>Concurrency 8</h3>"
+        + table(head, rows8)
+        + "<p>The last commit against vLLM in the same session is the latest T4 "
+        'session <a href="#t4">above</a>.</p>'
+    )
+
+
+def sec_compiled(ctx: Ctx) -> str:
+    p = "results/graph_compile_check_t4.json"
+    d = ctx.j(p)
+    R = f"j('{p}')['results']"
+    rows = []
+    for i, r in enumerate(d["results"]):
+        g, c = r["graph_tok_s"], r["compiled_tok_s"]
+        cm = ctx.n(f"{R}[{i}]['compiled_tok_s']['mean']", "{:,.1f}")
+        gm = ctx.n(f"{R}[{i}]['graph_tok_s']['mean']", "{:,.1f}")
+        rows.append(
+            [
+                str(r["batch"]),
+                f"{cm} ({c['min']:,.1f}–{c['max']:,.1f})",
+                f"{gm} ({g['min']:,.1f}–{g['max']:,.1f})",
+                ctx.n(f"{R}[{i}]['speedup']", "{:.2f}")
+                + "x"
+                + (" (within noise)" if r["ranges_overlap"] else ""),
+                f"{r['rows_token_exact']} of {r['rows']}",
+                ctx.n(f"{R}[{i}]['build_s']['compiled']", "{:.1f}")
+                + " / "
+                + ctx.n(f"{R}[{i}]['build_s']['graph']", "{:.1f}"),
+            ]
+        )
+    out = (
+        "<p>The engine <code>paged_fused_graph_compiled</code> runs each decoder "
+        "layer and the final norm through <code>torch.compile</code> while the CUDA "
+        "graph is captured, so the graph replays inductor's fused kernels; "
+        "compilation stops at paged attention. Measured against the plain graphed "
+        "engine in the same Kaggle T4 session. It has not yet been measured against "
+        "vLLM in the same session.</p>"
+        + meta(ctx, p)
+        + "<h3>Direct engine</h3>"
+        + table(
+            [
+                "Batch",
+                "compiled tok/s (min–max)",
+                "graphed tok/s (min–max)",
+                "speedup",
+                "rows token-exact",
+                "first capture s (compiled / graphed)",
+            ],
+            rows,
+        )
+    )
+
+    def served(ctx: Ctx) -> str:
+        rows = []
+        for order in ("graph", "compiled"):
+            for conc in (8, 32):
+                cells = []
+                for eng in ("paged_fused_graph_compiled", "paged_fused_graph"):
+                    f = f"results/compare_t4_fuse_{order}_first_{eng}.json"
+                    n = len(
+                        [
+                            r
+                            for c in ctx.j(f)["cells"]
+                            if c["concurrency"] == conc
+                            for r in c["runs"]
+                        ]
+                    )
+                    gen = f"for c in j('{f}')['cells'] if c['concurrency']=={conc} for r in c['runs'])/{n})"
+                    cells.append(ctx.n(f"(sum(r['tokens_per_s'] {gen}", "{:,.1f}"))
+                    cells.append(ctx.n(f"(sum(r['tpot_p50_ms'] {gen}", "{:.1f}"))
+                rows.append([f"{order} engine first", str(conc), *cells])
+        f0 = "results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.json"
+        return (
+            "<h3>Served alone, both engine orders</h3>"
+            + meta(ctx, f0)
+            + table(
+                [
+                    "Order",
+                    "Concurrency",
+                    "compiled tok/s",
+                    "compiled TPOT p50 ms",
+                    "graphed tok/s",
+                    "graphed TPOT p50 ms",
+                ],
+                rows,
+            )
+        )
+
+    def prof(ctx: Ctx) -> str:
+        q = "results/stepprof_t4_compiled.json"
+        sp = ctx.j(q)
+        idx = {(r["engine"], r["B"]): i for i, r in enumerate(sp["results"])}
+        g, c = idx[("paged_fused_graph", 8)], idx[("paged_fused_graph_compiled", 8)]
+        S = f"j('{q}')['results']"
+
+        def rest(i: int) -> str:
+            return ctx.n(
+                f"({S}[{i}]['gpu_busy_ms_per_step']-{S}[{i}]['top_kernels'][0]['gpu_ms_per_step']"
+                f"-{S}[{i}]['top_kernels'][1]['gpu_ms_per_step'])",
+                "{:.2f}",
+            )
+
+        def kern(i: int, k: int, key: str, fmt: str) -> str:
+            return ctx.n(f"{S}[{i}]['top_kernels'][{k}]['{key}']", fmt)
+
+        return (
+            "<h3>Step profile at batch 8</h3>"
+            + meta(ctx, q)
+            + table(
+                ["", "graphed", "compiled"],
+                [
+                    [
+                        "GPU work outside GEMM and attention, ms per step",
+                        rest(g),
+                        rest(c),
+                    ],
+                    [
+                        "third-largest kernel, launches per step",
+                        kern(g, 2, "calls_per_step", "{:.0f}"),
+                        kern(c, 2, "calls_per_step", "{:.0f}"),
+                    ],
+                    [
+                        "third-largest kernel, ms per step",
+                        kern(g, 2, "gpu_ms_per_step", "{:.2f}"),
+                        kern(c, 2, "gpu_ms_per_step", "{:.2f}"),
+                    ],
+                ],
+            )
+            + f'<p class="meta">Third-largest kernel: <code>{esc(sp["results"][g]["top_kernels"][2]["kernel"][:50])}</code> '
+            f"(graphed), <code>{esc(sp['results'][c]['top_kernels'][2]['kernel'][:50])}</code> (compiled).</p>"
+        )
+
+    return out + guarded(served, ctx) + guarded(prof, ctx)
+
+
+def sec_prefix(ctx: Ctx) -> str:
+    out = []
+    for f, label in (
+        ("compare_t4_prefix_vllm_first", "vLLM first"),
+        ("compare_t4_prefix_nanoserve_first", "nanoserve first"),
+    ):
+        p = f"results/{f}.json"
+        d = ctx.j(p)
+        ref = d["reference"]
+        a, b = "nanoserve/paged", "nanoserve/paged+prefix"
+        rows = []
+        for conc in sorted({c["concurrency"] for c in d["cells"]}):
+            ra, rb = ctx.runs(f, a, conc), ctx.runs(f, b, conc)
+            apart = "apart" if not overlap(ra, rb) else "overlap"
+            rows.append(
+                [
+                    str(conc),
+                    ctx.n(ctx.mean(f, a, conc, "ttft_p50_ms"), "{:,.0f}")
+                    + " → "
+                    + ctx.n(ctx.mean(f, b, conc, "ttft_p50_ms"), "{:,.0f}"),
+                    ctx.n(ctx.mean(f, a, conc, "ttft_p99_ms"), "{:,.0f}")
+                    + " → "
+                    + ctx.n(ctx.mean(f, b, conc, "ttft_p99_ms"), "{:,.0f}"),
+                    ctx.n(ctx.mean(f, a, conc))
+                    + " → "
+                    + ctx.n(ctx.mean(f, b, conc))
+                    + f" (ranges {apart})",
+                    ctx.n(ctx.pct(f, a, ref, conc), "{:.0f}")
+                    + "% / "
+                    + ctx.n(ctx.pct(f, b, ref, conc), "{:.0f}")
+                    + "%",
+                    ctx.n(ctx.mean(f, ref, conc, "ttft_p50_ms"), "{:,.0f}"),
+                ]
+            )
+        out.append(
+            f"<h3>{label}</h3>"
+            + meta(ctx, p)
+            + table(
+                [
+                    "Concurrency",
+                    "TTFT p50 ms, off → on",
+                    "TTFT p99 ms, off → on",
+                    "tok/s, off → on",
+                    "% of vLLM, off / on",
+                    "vLLM TTFT p50 ms",
+                ],
+                rows,
+            )
+        )
+    return (
+        "<p>T4, <code>Qwen/Qwen2.5-1.5B-Instruct</code>, the 32 prompts behind one "
+        "long shared system preamble. The prefix cache needs the gather engine "
+        "(<code>paged</code>), so both nanoserve rows run it, without and with "
+        "<code>--prefix-cache</code>; vLLM caches prefixes by default. The gather "
+        "engine is not the fast one, so the percent-of-vLLM here measures that "
+        "engine, not the cache. Running the cache on the fused graphed engine is "
+        "the open step.</p>" + "".join(out)
+    )
+
+
+def sec_spec(ctx: Ctx) -> str:
+    p, h = "results/spec_draft.json", "results/spec_draft_hybrid.json"
+    d = ctx.j(p)
+    hy = ctx.j(h)
+    a = d["args"]
+
+    def spd(base: str) -> str:
+        m = ctx.n(base + "['speedup']['mean']", "{:.2f}")
+        lo = ctx.n(base + "['speedup']['min']", "{:.2f}")
+        hi = ctx.n(base + "['speedup']['max']", "{:.2f}")
+        return f"{m}x ({lo}–{hi})"
+
+    rows = []
+    for g in d["results"]:
+        r = d["results"][g]
+        div = r["first_divergence_min"]
+        exact = f"{r['rows_exact_min']} of {r['runs'][0]['rows']}" + (
+            f", first divergence at token {div}" if div is not None else ""
+        )
+        rows.append(
+            [
+                esc(g),
+                spd(f"j('{p}')['results']['{g}']"),
+                spd(f"j('{h}')['results']['{g}']")
+                if g in hy["results"]
+                else "not recorded yet",
+                f"{r['accept_rate']['mean']:.2f}",
+                exact,
+            ]
+        )
+    gate = ctx.n(f"j('{p}')['results']['code']['runs'][0]['gates']['spec']['max_load']")
+    prose_load = ctx.n(
+        f"max(r['load_avg'] for r in j('{p}')['results']['prose']['runs'])"
+    )
+    return (
+        meta(
+            ctx,
+            p,
+            f"Each timed pass started only once the 1-minute load was under {gate}; during the prose passes it rose to {prose_load}.",
+        )
+        + meta(ctx, h)
+        + f"<p>Apple M4, <code>{esc(a['draft'])}</code> drafting for "
+        f"<code>{esc(a['target'])}</code> at batch 1, k = {esc(a['k'])}, "
+        f"{esc(a['runs'])} runs per group, speedup over plain greedy decoding. The "
+        f"hybrid column tries prompt lookup ({esc(hy['args']['lookup'])} tokens) "
+        "before calling the draft model.</p>"
+        + table(
+            [
+                "Prompt group",
+                "draft model (min–max)",
+                "lookup, then draft (min–max)",
+                "acceptance",
+                "rows token-exact vs plain greedy (fp16)",
+            ],
+            rows,
+        )
+        + "<p>Speculation is lossless in exact arithmetic and the CPU fp32 oracle "
+        "test is token-exact. In fp16 on MPS it is not always: verifying several "
+        "tokens in one forward rounds differently from one token at a time, and the "
+        "column above shows where that changed the output.</p>"
+    )
+
+
+def sec_quant(ctx: Ctx) -> str:
+    def block(p: str, speeds: bool) -> str:
+        d = ctx.j(p)
+        res = d["results"]
+        R = f"j('{p}')['results']"
+        rows = []
+        for m in res:
+            ppl = ctx.n(f"{R}['{m}']['perplexity']", "{:.3f}")
+            dppl = "baseline"
+            if m != "none":
+                dppl = ctx.n(
+                    f"100*({R}['{m}']['perplexity']/{R}['none']['perplexity']-1)",
+                    "{:.1f}",
+                )
+                dppl = ("" if dppl.startswith("-") else "+") + dppl + "%"
+            row = [
+                "fp16" if m == "none" else esc(m),
+                ctx.n(f"{R}['{m}']['bytes']/2**20", "{:.0f}"),
+                ppl,
+                dppl,
+            ]
+            if speeds:
+                for b in d["args"]["batches"]:
+                    reps = res[m]["speed"][str(b)]
+                    if len(reps) == 2:
+                        expr = (
+                            f"({R}['{m}']['speed']['{b}'][0]['tok_s']/2 + "
+                            f"{R}['{m}']['speed']['{b}'][1]['tok_s']/2)"
+                        )
+                    else:
+                        expr = f"(sum(x['tok_s'] for x in {R}['{m}']['speed']['{b}'])/{len(reps)})"
+                    row.append(ctx.n(expr))
+            rows.append(row)
+        head = ["Weights", "MiB", "held-out perplexity", "vs fp16"]
+        if speeds:
+            head += [f"decode tok/s, batch {b}" for b in d["args"]["batches"]]
+        return table(head, rows)
+
+    p, q = "results/weight_quant.json", "results/weight_quant_3b.json"
+    d = ctx.j(p)
+    out = (
+        meta(ctx, p)
+        + f"<p>Weight-only quantization of <code>{esc(d['args']['model'])}</code> on "
+        f"Apple M4 (MPS). Lossy by design, so it is judged by perplexity, not token "
+        f"exactness. Speeds are the mean of {esc(d['args']['reps'])} repetitions of "
+        f"{esc(d['args']['steps'])} decode steps.</p>"
+        + block(p, True)
+        + "<p>The fused int8 matmul wins as a matrix-vector product (batch 1) and "
+        "loses as a matrix-matrix one (batch 8), so it pays for single-stream "
+        "latency only.</p>"
+    )
+    try:
+        d3 = ctx.j(q)
+        out += (
+            f"<h3>{esc(d3['args']['model'])}</h3>"
+            + meta(ctx, q)
+            + block(q, False)
+            + "<p>Speeds for 3B are not shown: the machine swapped during that "
+            "run.</p>"
+        )
+    except Missing as m:
+        out += missing(m.path)
+    return out
+
+
+def sec_metal(ctx: Ctx) -> str:
+    p = "results/metal_study.json"
+    d = ctx.j(p)
+    rows = []
+    for i, c in enumerate(d["cells"]):
+        C = f"j('{p}')['cells'][{i}]['paths']"
+        pm, pg = c["paths"]["fused_metal"], c["paths"]["paged"]
+        agree = all(x.get("agree_with_paged") == 1.0 for x in c["paths"].values())
+        metal_mean = ctx.n(C + "['fused_metal']['mean']")
+        paged_mean = ctx.n(C + "['paged']['mean']")
+        rows.append(
+            [
+                str(c["batch"]),
+                f"{metal_mean} ({pm['min']:.1f}–{pm['max']:.1f})",
+                f"{paged_mean} ({pg['min']:.1f}–{pg['max']:.1f})",
+                ctx.n(f"{C}['fused_metal']['mean']/{C}['paged']['mean']", "{:.2f}")
+                + "x"
+                + (" (within noise)" if overlap(pm["tok_s"], pg["tok_s"]) else ""),
+                "yes" if agree else "no",
+            ]
+        )
+    return (
+        meta(ctx, p)
+        + "<p>The fused engine reads K and V straight from the paged pool in a Metal "
+        "kernel instead of gathering each sequence's cache every step. Timed on the "
+        f"engine directly (not over HTTP), {esc(d['args']['runs'])} runs per cell.</p>"
+        + table(
+            [
+                "Batch",
+                "Metal kernel tok/s (min–max)",
+                "gather engine tok/s (min–max)",
+                "speedup",
+                "all outputs token-exact",
+            ],
+            rows,
+        )
+    )
+
+
+def sec_lora(ctx: Ctx) -> str:
+    p = "results/lora_study.json"
+    d = ctx.j(p)
+    a = d["args"]
+    C = f"j('{p}')['conditions']"
+    label = {
+        "base": "plain model, no adapters",
+        "idle": "adapters installed, every row on the base model",
+        "mixed": "every row on a different adapter",
+        "hotswap": f"mixed, plus an adapter swapped every {a['swap_every']} steps",
+    }
+    rows = []
+    for k, c in d["conditions"].items():
+        cost = (
+            "baseline"
+            if k == "base"
+            else ctx.n(f"100*{C}['{k}']['cost_vs_base']", "{:.1f}") + "%"
+        )
+        mean = ctx.n(f"{C}['{k}']['mean']")
+        lo = ctx.n(f"{C}['{k}']['min']")
+        hi = ctx.n(f"{C}['{k}']['max']")
+        rows.append(
+            [
+                esc(label.get(k, k)),
+                f"{mean} ({lo}–{hi})",
+                cost,
+                "" if k == "base" else ("yes" if c["within_noise"] else "no"),
+            ]
+        )
+    gate = ctx.n(f"max(g['max_load'] for g in j('{p}')['env']['row_gates'])")
+    arg = {
+        k: ctx.n(f"j('{p}')['args']['{k}']", "{:.0f}")
+        for k in ("adapters", "rank", "batch", "swap_every")
+    }
+    return (
+        meta(ctx, p, f"Each run started at a 1-minute load under {gate}.")
+        + f"<p>Apple M4, <code>{esc(a['model'])}</code>, {arg['adapters']} rank-"
+        f"{arg['rank']} adapters, a batch of {arg['batch']}, hot-swap every "
+        f"{arg['swap_every']} decode steps, {esc(a['runs'])} runs per condition.</p>"
+        + table(
+            [
+                "Condition",
+                "tok/s mean (min–max)",
+                "cost vs plain",
+                "within noise of plain",
+            ],
+            rows,
+        )
+    )
+
+
+def sec_tp(ctx: Ctx) -> str:
+    out = []
+    for f, label in (
+        ("compare_t4_tp", "First session"),
+        ("compare_t4_tp_rerun", "Rerun"),
+    ):
+        p = f"results/{f}.json"
+        try:
+            d = ctx.j(p)
+        except Missing as m:
+            out.append(f"<h3>{label}</h3>" + missing(m.path))
+            continue
+        one, two = "nanoserve/paged_fused", "nanoserve/paged_fused+tp2"
+        rows = []
+        for conc in sorted({c["concurrency"] for c in d["cells"]}):
+            r1, r2 = ctx.runs(f, one, conc), ctx.runs(f, two, conc)
+            rows.append(
+                [
+                    str(conc),
+                    f"{ctx.n(ctx.mean(f, one, conc))} ({min(r1):.1f}–{max(r1):.1f})",
+                    f"{ctx.n(ctx.mean(f, two, conc))} ({min(r2):.1f}–{max(r2):.1f})",
+                    ctx.n(ctx.ratio(f, two, one, conc), "{:.2f}") + "x",
+                    ctx.n(ctx.mean(f, one, conc, "ttft_p50_ms"), "{:,.0f}")
+                    + " / "
+                    + ctx.n(ctx.mean(f, two, conc, "ttft_p50_ms"), "{:,.0f}"),
+                ]
+            )
+        out.append(
+            f"<h3>{label}</h3>"
+            + meta(ctx, p)
+            + table(
+                [
+                    "Concurrency",
+                    "one T4 tok/s (min–max)",
+                    "two T4s tok/s (min–max)",
+                    "two / one",
+                    "TTFT p50 ms (one / two)",
+                ],
+                rows,
+            )
+        )
+
+    def check(ctx: Ctx) -> str:
+        p = "results/tp_check.json"
+        d = ctx.j(p)
+
+        J = f"j('{p}')"
+        batch = ctx.n(J + "['args']['batch']", "{:.0f}")
+        tp_s = ctx.n(J + "['tp_tok_s']['mean']", "{:.0f}")
+        one_s = ctx.n(J + "['single_tok_s']['mean']", "{:.0f}")
+        speed = ctx.n(J + "['speedup']", "{:.2f}")
+        exact = ctx.n(J + "['rows_token_exact']", "{:.0f}")
+        nrows = ctx.n(J + "['rows']", "{:.0f}")
+        div = ctx.n(J + "['first_divergence']", "{:.0f}")
+        apart = "overlap" if d["ranges_overlap"] else "apart"
+        return (
+            "<h3>Direct-engine check</h3>"
+            + meta(ctx, p)
+            + f"<p>Batch {batch}, {d['args']['runs']} runs each: two T4s decode "
+            f"{tp_s} tok/s against {one_s} on one ({speed}x, ranges {apart}). "
+            f"{exact} of {nrows} rows match the single-GPU output token for token; "
+            f"the first divergence is at token {div} (probably the fp16 all-reduce "
+            "summing in a different order; not measured). Control-channel "
+            f"mismatches: {d['control_mismatches']}.</p>"
+        )
+
+    intro = ""
+    if (ctx.root / "results/compare_t4_tp.json").exists():
+        e = ctx.j("results/compare_t4_tp.json")["environment"]
+        intro = (
+            f"<p><code>{esc(e['model'])}</code> served with <code>--tp 2</code> on "
+            "two T4s joined over PCIe, against the same engine on one T4. The host "
+            f"has {esc(e.get('cores'))} cores and also runs both ranks, the HTTP "
+            "server and the load generator.</p>"
+        )
+    return intro + "".join(out) + guarded(check, ctx)
+
+
+def sec_constrained(ctx: Ctx) -> str:
+    p, b = (
+        "results/constrained_suite.json",
+        "results/constrained_suite_before_budget.json",
+    )
+    d = ctx.j(p)
+    s = d["summary"]
+    S = f"j('{p}')['summary']"
+    before = ""
+    if (ctx.root / b).exists():
+        bs = ctx.j(b)["summary"]
+        before = (
+            f"<p>The first run ({link(b)}) had {bs['violations']} {'violation' if bs['violations'] == 1 else 'violations'}: a "
+            "document cut mid-number by <code>max_tokens</code>. The constraint now "
+            "knows the token budget and only allows tokens after which the document "
+            "can still be closed in the tokens left.</p>"
+        )
+    cases = ctx.n(S + "['cases']", "{:,.0f}")
+    return (
+        meta(ctx, p) + f"<p>{cases} random nested JSON schemas through "
+        f"<code>response_format</code>, every output validated with jsonschema, "
+        f"<code>{esc(d['args']['model'])}</code> on {esc(d['args']['device'])}.</p>"
+        + table(
+            [
+                "Cases",
+                "schema violations",
+                "errors",
+                "stopped at max_tokens",
+                "constrained tok/s",
+                "unconstrained tok/s",
+            ],
+            [
+                [
+                    ctx.n(S + "['cases']", "{:,.0f}"),
+                    ctx.n(S + "['violations']", "{:.0f}"),
+                    str(s["errors"]),
+                    str(s["length_stops"]),
+                    ctx.n(S + "['constrained_tok_s']"),
+                    ctx.n(S + "['unconstrained_tok_s']"),
+                ]
+            ],
+        )
+        + before
+    )
+
+
+def sec_uptime(ctx: Ctx) -> str:
+    return (
+        "<p>An outside probe (<code>.github/workflows/uptime.yml</code>) checks the "
+        "public endpoint on a schedule and renders a status page on the "
+        f'<code>uptime</code> branch: <a href="{UPTIME_STATUS}">STATUS.md</a>. It is '
+        "reported, not a target: the roadmap's uptime goal was replaced by a soak "
+        "test (72 h of scripted load from GitHub runners, <code>bench/soak.py</code>), "
+        "and the probe's schedule has not yet been shown to fire on time.</p>"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Targets and misses
+# ---------------------------------------------------------------------------
+
+
+def verdict(ok: bool | None, text: str | None = None) -> str:
+    if ok is None:
+        return f'<span class="other">{esc(text or "not settled")}</span>'
+    cls = "met" if ok else "missed"
+    return f'<span class="{cls}">{esc(text or cls)}</span>'
+
+
+def target_rows(ctx: Ctx) -> list[list[str]]:
+    rows: list[list[str]] = []
+    vf, nf = "compare_t4_vllm_first_v8", "compare_t4_nanoserve_first_v8"
+    gs, vr = "nanoserve/paged_fused_graph", "vllm/cuda"
+
+    def row(target: str, fn) -> None:
+        try:
+            measured, v, src = fn()
+        except Missing as m:
+            measured, v, src = (
+                "not recorded yet",
+                verdict(None, "not recorded yet"),
+                f"<code>{esc(m.path)}</code>",
+            )
+        rows.append([target, measured, v, src])
+
+    def bench_table():
+        e = ctx.j("results/compare.json")["environment"]
+        when = e.get("date", "")[:10]
+        return (
+            f"committed, runs dated {esc(when)}",
+            verdict(bool(when) and when <= "2026-12-04"),
+            link("results/compare.json"),
+        )
+
+    def pct_at(conc: int, goal: float, model_note: str):
+        a = float(ctx.evaluate(ctx.pct(vf, gs, vr, conc)))
+        b = float(ctx.evaluate(ctx.pct(nf, gs, vr, conc)))
+        s = (
+            f"{ctx.n(ctx.pct(vf, gs, vr, conc), '{:.0f}')}% and "
+            f"{ctx.n(ctx.pct(nf, gs, vr, conc), '{:.0f}')}% "
+            f"({model_note}, T4, both orders)"
+        )
+        return a, b, s
+
+    def c8():
+        a, b, s = pct_at(8, 90, "1.5B")
+        return (
+            s,
+            verdict(min(a, b) >= 90),
+            link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json"),
+        )
+
+    def c1():
+        a, b, s = pct_at(1, 100, "1.5B")
+        src = link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json")
+        apart = [not overlap(ctx.runs(f, gs, 1), ctx.runs(f, vr, 1)) for f in (vf, nf)]
+        if min(a, b) >= 100 and all(apart):
+            return s, verdict(True), src
+        if max(a, b) < 100 and all(apart):
+            return s, verdict(False), src
+        if all(apart):
+            s += "; within each order the ranges are apart, but on opposite sides"
+            return s, verdict(None, "not settled: server order decides it"), src
+        s += "; the ranges overlap in at least one order"
+        return s, verdict(None, "not settled: within noise"), src
+
+    def ttft_mac():
+        cells = _mac_ttft(ctx, ctx.j("results/compare.json"))
+        text = "; ".join(
+            f"concurrency {c}: {o} vs {r} ms (+{a}%)" for c, o, r, a, _ in cells
+        )
+        met = [str(c) for c, *_, ok in cells if ok]
+        missed = [str(c) for c, *_, ok in cells if not ok]
+        if not missed:
+            v = verdict(True)
+        elif met:
+            v = verdict(
+                False,
+                f"missed at concurrency {' and '.join(missed)}; met at {' and '.join(met)}",
+            )
+        else:
+            v = verdict(False)
+        return text + " (1.5B, Apple M4)", v, link("results/compare.json")
+
+    def ttft_t4():
+        parts, missed = [], []
+        for conc in (1, 8, 32):
+            vals = []
+            for f in (vf, nf):
+                o = ctx.mean(f, gs, conc, "ttft_p50_ms")
+                v = ctx.mean(f, vr, conc, "ttft_p50_ms")
+                if float(ctx.evaluate(f"{o}/{v}")) > 1.10:
+                    missed.append(conc)
+                vals.append(f"{ctx.n(o, '{:,.0f}')} vs {ctx.n(v, '{:,.0f}')} ms")
+            parts.append(f"concurrency {conc}: " + " and ".join(vals))
+        return (
+            "; ".join(parts) + " (1.5B, T4, both orders)",
+            verdict(not missed),
+            link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json"),
+        )
+
+    def c32():
+        a, b, s = pct_at(32, 90, "1.5B")
+        ok = min(a, b) >= 90
+        return (
+            s + "; no 7B to 8B model has been run against vLLM",
+            verdict(None, "met at 1.5B only; 7B–8B not measured")
+            if ok
+            else verdict(None, "not measured at 7B–8B; below 90% at 1.5B"),
+            link(f"results/{vf}.json"),
+        )
+
+    def spec():
+        best = 0.0
+        groups = []
+        for p in ("results/spec_draft.json", "results/spec_draft_hybrid.json"):
+            d = ctx.j(p)
+            for g in d["results"]:
+                e = f"j('{p}')['results']['{g}']['speedup']['mean']"
+                best = max(best, float(ctx.evaluate(e)))
+            groups.append(
+                ", ".join(
+                    esc(g)
+                    + " "
+                    + ctx.n(f"j('{p}')['results']['{g}']['speedup']['mean']", "{:.2f}")
+                    + "x"
+                    for g in d["results"]
+                )
+            )
+        return (
+            f"draft model: {groups[0]}; lookup then draft: {groups[1]} (1.5B, M4, batch 1)",
+            verdict(best >= 1.8),
+            link("results/spec_draft.json")
+            + ", "
+            + link("results/spec_draft_hybrid.json"),
+        )
+
+    def constrained():
+        S = "j('results/constrained_suite.json')['summary']"
+        v = int(ctx.evaluate(S + "['violations']"))
+        n = int(ctx.evaluate(S + "['cases']"))
+        vs = ctx.n(S + "['violations']", "{:.0f}")
+        ns = ctx.n(S + "['cases']", "{:,.0f}")
+        return (
+            f"{vs} violations on {ns} cases",
+            verdict(v == 0 and n >= 1000),
+            link("results/constrained_suite.json"),
+        )
+
+    def tp():
+        f, g = "compare_t4_tp", "compare_t4_tp_rerun"
+        one, two = "nanoserve/paged_fused", "nanoserve/paged_fused+tp2"
+        vals = []
+        best = 0.0
+        for ff in (f, g):
+            for conc in (8, 32):
+                best = max(best, float(ctx.evaluate(ctx.ratio(ff, two, one, conc))))
+            vals.append(
+                " and ".join(
+                    ctx.n(ctx.ratio(ff, two, one, conc), "{:.2f}") + "x"
+                    for conc in (8, 32)
+                )
+            )
+        sp = ctx.n("j('results/tp_check.json')['speedup']", "{:.2f}")
+        best = max(best, float(ctx.evaluate("j('results/tp_check.json')['speedup']")))
+        model = ctx.j(f"results/{f}.json")["environment"]["model"].split("/")[-1]
+        return (
+            f"{vals[0]} at concurrency 8 and 32; rerun {vals[1]}; direct engine {sp}x "
+            f"({esc(model)} on two T4s; no 8B run)",
+            verdict(None, "not measured at 8B; missed at 3B")
+            if best < 1.7
+            else verdict(None, "met at 3B only; 8B not tested"),
+            link(f"results/{f}.json") + ", " + link("results/tp_check.json"),
+        )
+
+    def lora():
+        C = "j('results/lora_study.json')['conditions']"
+        costs = {
+            k: float(ctx.evaluate(f"{C}['{k}']['cost_vs_base']"))
+            for k in ("mixed", "hotswap")
+        }
+        n = int(ctx.evaluate("j('results/lora_study.json')['args']['adapters']"))
+        mixed = ctx.n(f"100*{C}['mixed']['cost_vs_base']", "{:.1f}")
+        hot = ctx.n(f"100*{C}['hotswap']['cost_vs_base']", "{:.1f}")
+        return (
+            f"{mixed}% with every row on a different adapter, {hot}% while "
+            f"hot-swapping ({n} adapters)",
+            verdict(max(costs.values()) < 0.05 and n >= 50),
+            link("results/lora_study.json"),
+        )
+
+    row("Benchmark table in the README by 12-04", bench_table)
+    row("90% of vLLM tokens/s at concurrency 8 (1B to 3B model)", c8)
+    row("100% of vLLM tokens/s at concurrency 1 (1B to 3B model)", c1)
+    row("TTFT p50 within 10% of the reference: Mac, against llama.cpp", ttft_mac)
+    row("TTFT p50 within 10% of the reference: T4, against vLLM", ttft_t4)
+    row("90% of vLLM throughput at concurrency 32 (7B to 8B model, one GPU)", c32)
+    row("Speculative decoding 1.8x or better on greedy generation", spec)
+    row("Constrained decoding: 0 schema violations on a 1,000-case suite", constrained)
+    row("2-GPU serving at 1.7x single-GPU throughput (8B model)", tp)
+    row("50 LoRA adapters hot-swapped with under 5% throughput cost", lora)
+    rows.append(
+        [
+            "72 h soak of the public endpoint under scripted load, with rate "
+            "limits and a status page (replaced 99.9% over 90 days)",
+            "soak workflow built (<code>.github/workflows/soak.yml</code>), not yet run; "
+            f'the uptime probe is reported on the <a href="{UPTIME_STATUS}">uptime branch</a>',
+            verdict(None, "not yet run"),
+            "",
+        ]
+    )
+    return rows
+
+
+def sec_targets(ctx: Ctx) -> str:
+    return (
+        "<p>Each row is a roadmap target, the measured value from the committed "
+        "files, and whether it was met. The verdicts are computed from the files. "
+        "A ratio whose min–max range overlaps the reference's is not counted as a "
+        "win or a loss.</p>"
+        + table(["Roadmap target", "Measured", "Verdict", "Source"], target_rows(ctx))
+    )
+
+
+# ---------------------------------------------------------------------------
+# Page
+# ---------------------------------------------------------------------------
+
+SECTIONS = [
+    ("targets", "Targets and misses", sec_targets),
+    ("mac", "nanoserve against llama.cpp on an Apple M4", sec_mac),
+    ("t4", "nanoserve against vLLM on a T4", sec_t4),
+    (
+        "stepprof",
+        "Where the concurrency-8 gap is: one decode step against vLLM",
+        sec_stepprof,
+    ),
+    ("loop", "Serving loop", sec_loop),
+    ("compiled", "Compiled graph step", sec_compiled),
+    ("prefix", "Shared-prefix serving", sec_prefix),
+    ("spec", "Speculative decoding with a draft model", sec_spec),
+    ("quant", "Weight-only int8 and int4", sec_quant),
+    ("metal", "Paged decode attention as a Metal kernel", sec_metal),
+    ("lora", "Many LoRA adapters in one batch", sec_lora),
+    ("tp", "Tensor parallel on two T4s", sec_tp),
+    ("constrained", "JSON-schema constrained decoding", sec_constrained),
+    ("uptime", "Uptime probe", sec_uptime),
+]
+
+
+def render(root: Path, commit: str | None = None) -> tuple[str, Ctx]:
+    ctx = Ctx(root)
+    body = []
+    for anchor, title, fn in SECTIONS:
+        body.append(f'<h2 id="{anchor}">{esc(title)}</h2>{guarded(fn, ctx)}')
+    toc = " · ".join(
+        f'<a href="#{a}">{esc(t.split(":")[0])}</a>' for a, t, _ in SECTIONS
+    )
+    built = f" Built from commit <code>{esc(commit[:7])}</code>." if commit else ""
+    page = (
+        "<!doctype html><html lang=en><head><meta charset=utf-8>"
+        "<title>nanoserve: measured results</title>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        f"<style>{STYLE}</style></head><body>"
+        "<h1>nanoserve: measured results</h1>"
+        "<p>nanoserve is a from-scratch LLM inference server in Python and PyTorch: a "
+        "continuous batcher, a paged KV cache, decode-attention kernels (Triton on "
+        "CUDA, Metal on Apple Silicon), CUDA graphs and an OpenAI-compatible HTTP "
+        "API. It is built to answer one question: which published serving "
+        "optimizations pay off on realistic workloads, and by how much, measured one "
+        "at a time against a reference server on the same hardware.</p>"
+        "<p>Every number below is computed from a committed JSON file in "
+        "<code>results/</code>, copied next to this page and linked from each "
+        "section with the commit, machine and load it records. Misses are listed "
+        "as plainly as wins. Lossless changes (batching, paging, prefix caching, "
+        "the attention kernels, speculative decoding) are checked token-exact "
+        "against single-sequence greedy decoding before any speed is taken. "
+        "Quantization is lossy by design and is judged by perplexity instead. In "
+        "fp16 on a GPU, speculative decoding and tensor parallel can leave plain "
+        "greedy output after many tokens; the sections below say where. "
+        f'Source: <a href="{REPO}">github.com/Savi-Swar/nanoserve</a>; '
+        f'method and narrative: the <a href="{REPO}#readme">README</a> and '
+        f'<a href="{REPO}/blob/main/DESIGN.md">DESIGN.md</a>.{built}</p>'
+        f'<p class="meta">{toc}</p>' + "".join(body) + "</body></html>"
+    )
+    return page, ctx
+
+
+def build(out: Path, root: Path = ROOT, commit: str | None = None) -> Path:
+    page, ctx = render(root, commit)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "results").mkdir(exist_ok=True)
+    for rel in sorted(ctx.read):
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / rel, out / rel)
+    (out / "index.html").write_text(page)
+    (out / ".nojekyll").write_text("")
+    return out / "index.html"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", type=Path, default=ROOT / "_site")
+    ap.add_argument("--root", type=Path, default=ROOT, help="repo root to read")
+    ap.add_argument("--commit", default=None)
+    a = ap.parse_args(argv)
+    p = build(a.out, a.root, a.commit)
+    n = sum(1 for f in (a.out / "results").rglob("*") if f.is_file())
+    print(f"wrote {p} and {n} results files")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

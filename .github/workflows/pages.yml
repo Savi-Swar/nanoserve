@@ -1,0 +1,42 @@
+# Publish the results page to GitHub Pages from the committed JSON in
+# results/. Served at https://saviturswarup.com/nanoserve/ (the user site's
+# custom domain plus this repo's project Pages). bench/site.py is stdlib only,
+# so the job needs no uv, torch or model; every number on the page is read
+# from a results file that is copied next to it.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - "results/**"
+      - "bench/site.py"
+      - "tests/readme_numbers.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build site
+        run: python3 bench/site.py --out _site --commit "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
