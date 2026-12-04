@@ -145,11 +145,15 @@ def main(argv=None) -> int:
     for cond in CONDITIONS:  # warm every condition (MPS graph caches)
         run_once(runner, bank, cond, prompts[:2], small, pool)
 
+    from bench.quiet import gate
+
     tps = {c: [] for c in CONDITIONS}
+    gates = []
     swaps = 0
     for run in range(a.runs):
         order = CONDITIONS[run % 4 :] + CONDITIONS[: run % 4]
         for cond in order:
+            gates.append({"run": run, "cond": cond, **gate(f"run {run} {cond}")})
             t, s = run_once(runner, bank, cond, prompts, a, pool)
             tps[cond].append(t)
             swaps = max(swaps, s)
@@ -157,6 +161,7 @@ def main(argv=None) -> int:
 
     from bench.compare import foreign_processes
 
+    env["row_gates"] = gates
     env["load_avg_end"] = os.getloadavg()
     env["foreign_cpu_end"], env["foreign_mem_end"] = foreign_processes()
     base = tps["base"]

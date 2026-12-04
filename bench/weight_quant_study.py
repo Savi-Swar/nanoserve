@@ -173,7 +173,10 @@ def measure_cell(a, mode: str, rep: int, state: dict) -> dict:
             f"agreement {statistics.fmean(cell['top1_agreement']):.3f}",
             flush=True,
         )
+    from bench.quiet import gate
+
     for B in a.batches:
+        g = gate(f"rep {rep} {mode} B={B}")
         row = profile_batch(m, "paged", B, state["ctx_ids"], a.steps, 3, 4)
         cell["speed"][str(B)] = {
             "step_ms_mean": row["step_ms_mean"],
@@ -181,6 +184,7 @@ def measure_cell(a, mode: str, rep: int, state: dict) -> dict:
             "step_ms_max": row["step_ms_max"],
             "tok_s": row["tok_s"],
             "load_avg": os.getloadavg()[0],
+            "gate": g,
         }
         print(
             f"  rep {rep} {mode} B={B}: {row['step_ms_mean']:.1f} ms/step "
