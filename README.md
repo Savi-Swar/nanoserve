@@ -321,8 +321,20 @@ elementwise kernel (0.50 ms), a concatenation (56 calls, 0.29 ms) and an
 indexing kernel (56 calls, 0.27 ms); by name the last two look like the
 rotary concatenation and the KV-pool writes next to attention, where
 compilation stops, though the profile names kernels, not the ops that
-launched them. This engine has not yet been measured against vLLM in the
-same session.
+launched them. Against vLLM in a later Kaggle session (commit `3f9a49c`,
+clean tree, five runs per cell, both server orders, every run started at a
+1-minute load of 1.6 or below), the compiled engine reached 80% and 81% of
+vLLM's throughput at concurrency 8 (383.3 and 383.8 tok/s against 476.5 and
+475.9) and 85% in both orders at concurrency 32 (1,104.3 and 1,104.2 against
+1,304.1 and 1,305.3), ranges apart in every cell. TPOT p50 is 19.9 against
+16.4 ms at concurrency 8 and 26.7 against 23.4 ms at 32; TTFT p50 at
+concurrency 8 is 134 against 64 and 66 ms. At concurrency 1 it is 83% and 95%
+with ranges overlapping in both orders, so that cell does not separate the
+servers. This session is not the one that measured `a42ca28` above at
+74–80% and 79–83%, so the change between the two mixes the compiled step
+with drift between Kaggle sessions
+([vLLM first](results/compare_t4_vllm_first_compiled.md),
+[nanoserve first](results/compare_t4_nanoserve_first_compiled.md)).
 
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,
