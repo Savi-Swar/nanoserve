@@ -26,6 +26,7 @@ results/compare_logs/
 .megapowers/
 
 # build outputs
+_site/
 bench_contention
 build/
 dist/
