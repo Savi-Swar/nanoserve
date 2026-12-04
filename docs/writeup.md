@@ -455,16 +455,17 @@ predictions, judged by rules written down with them: 2 held, 8 falsified,
   separates nanoserve from vLLM at scale is not per-step overhead, which
   shrinks; it is kernel quality, which grows with the GEMMs.
 
-That 81% needed its own honesty pass, because it disagrees with the 34%
-headline above and came from one run of each system. Rerun properly (five
-runs per system on the same five workload seeds, rate 16, 32 requests,
-48-token outputs): the graphed engine does 543.8 +/- 20.9 tok/s against
-vLLM's 631.1 +/- 64.8, a matched-workload ratio of 86% with the CI-derived
-interval [75%, 100%]. The 34% compares nanoserve's short-output ladder
-against vLLM running its default longer decodes at saturation; the 86% is
-the same offered load on both systems. Both are real; they are different
-operating points. Worth noting in passing: vLLM's run-to-run throughput
-variance on this workload is three times ours.
+That 81% needed its own honesty pass, because it came from one run of each
+system. Rerun properly (five runs per system on the same five workload
+seeds, rate 16, 32 requests, 48-token outputs): the graphed engine does
+543.8 +/- 29.5 tok/s against vLLM's 631.1 +/- 91.7 (95% Student-t, four
+degrees of freedom), a matched-workload ratio of 86% with an interval of
+[71%, 106%], so parity is not excluded. vLLM's first run (754.1) sits well
+above its other four. An earlier draft of this writeup led with "34% of
+vLLM"; that compared nanoserve's 48-token ladder against a vLLM run with
+128-token outputs and more requests, so it was not a matched comparison and
+is withdrawn. Worth noting in passing: vLLM's run-to-run throughput
+variance on this workload is about three times ours.
 
 ## Why the cost model nailed it and the roofline missed by 10×
 
@@ -656,8 +657,9 @@ For an ML-infra / systems screener:
   from B~4 to beyond the testable range; token-exactness held via a tie-aware
   oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
   by batch, static buffers, replay-safe as sequences grow): the step fell 34
-  to 9.4 ms and the serving ladder jumped from 10.7x to 23.7x naive, 34% of
-  vLLM with a better TTFT p99 than vLLM on the same T4 workload.
+  to 9.4 ms and the serving ladder jumped from 10.7x to 23.7x naive; on a
+  matched workload (five runs each) that is 86% of vLLM's throughput on the
+  same T4, interval [71%, 106%].
 - Moved the scheduler's hot path to C++ (lock-free block allocator, one
   pybind crossing per decode step) after a written 15% overhead gate scoped
   what it could claim; proved Python/C++ equivalence by hashing every
