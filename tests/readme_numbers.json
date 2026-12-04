@@ -1943,6 +1943,16 @@
    "text": "3.087",
    "expr": "j('results/gemv_bench_t4.json')['weight_bytes_per_step']/1e9",
    "fmt": "{:.3f}"
+  },
+  {
+   "text": "56.0",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][0]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "110.0",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][1]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:.1f}"
   }
  ]
 }

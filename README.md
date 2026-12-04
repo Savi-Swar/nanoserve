@@ -275,12 +275,13 @@ is token-exact against both flags off
 [batch 1, 2 and 4](results/gemv_check_t4_gemv_small.json), commit `480da0b`).
 Merging takes batch 32 from 1,039.6 to 1,054.4 tok/s, ranges apart, and
 batch 8 from 385.7 to 389.9, ranges overlapping. The skinny GEMM wins only
-at the smallest batches: 55.0 to 60.7 tok/s at batch 1 and 108.6 to 116.3 at
-batch 2. At batch 4 it gives 214.1 against 214.2 for merging alone, and from
+at the smallest batches: at batch 1, off gives 55.0 tok/s, merged 56.0 and
+merged with the skinny GEMM 60.7; at batch 2, 108.6, 110.0 and 116.3. At
+batch 4 it gives 214.1 against 214.2 for merging alone, and from
 batch 8 up the table never selects it, because it loses to cuBLAS in
 every shape there. At batch 8 the merged GEMMs take 13.85 ms per step,
-against 12.73 ms to read the 3.087 GB of fp16 weights once at the copy
-bandwidth the same session measured, so little is left there for a GEMM
+against 12.73 ms to read the 3.087 GB of fp16 weights once at the best copy
+bandwidth of 10 runs in the same session, so little is left there for a GEMM
 kernel to win.
 
 **The serving loop.** The step-versus-TPOT difference above pointed at the

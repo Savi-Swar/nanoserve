@@ -607,7 +607,7 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
 
     The floor. Qwen2.5-1.5B reads 3.087 GB of fp16 weights per decode step
     (28 layers plus the tied 151936 x 1536 lm_head): 9.65 ms at the T4's
-    320 GB/s spec, 12.73 ms at the 242.6 GB/s a device-to-device copy
+    320 GB/s spec, 12.73 ms at the 242.6 GB/s (best of 10 runs) a device-to-device copy
     measured in the same session (`results/gemv_bench_t4.json`). The
     measured batch-8 GEMM time, 13.85 ms merged, is 223 GB/s: 92% of what
     the copy reaches. At batch 8 cuBLAS is already near bandwidth, and
