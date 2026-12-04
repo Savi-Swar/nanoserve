@@ -1023,10 +1023,19 @@ def use_triton_attention(model) -> str:
         pass
     prev = model.config._attn_implementation
     model.config._attn_implementation = ATTN_NAME
+    # NANOSERVE_FUSED_ATTN=1: rotary + KV write + attention in one launch per
+    # layer on the paged decode path (kernels/fused_rope_attention.py)
+    from . import fused_rope_attention as fra
+
+    if fra.FUSED_ATTN:
+        fra.install_fused_attention(model)
     return prev
 
 
 def restore_attention(model, prev: str):
+    from . import fused_rope_attention as fra
+
+    fra.uninstall_fused_attention(model)
     model.config._attn_implementation = prev
 
 
@@ -1069,3 +1078,7 @@ def warm_decode_kernels(model, block_size: int = 16) -> None:
         decode_attention(q, k, v, mask_add=None, num_splits=s)
         decode_attention(q, k, v, mask_add=mask, num_splits=s)
     torch.cuda.synchronize()
+    from . import fused_rope_attention as fra
+
+    if fra.FUSED_ATTN:
+        fra.warm_fused_kernels(model, block_size=block_size)
