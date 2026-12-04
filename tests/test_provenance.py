@@ -51,3 +51,14 @@ def test_result_files_are_listed_but_do_not_make_the_tree_dirty(tmp_path):
     (root / "a.py").write_text("x = 3\n")
     s2 = git_state(str(root))
     assert s2["git_dirty"] is True and s2["git_dirty_paths"] == ["a.py"]
+
+
+def test_lock_state_reads_the_mode(tmp_path):
+    from bench.provenance import lock_state
+
+    f = tmp_path / "lock"
+    f.write_text("nanoserve 2026-12-04T04:25:00Z HARD timing: x\n")
+    assert lock_state(str(f))["bg_work"] is False
+    f.write_text("nanoserve 2026-12-04T04:25:00Z SOFT setup\n")
+    assert lock_state(str(f))["bg_work"] is True
+    assert lock_state(str(tmp_path / "none")) == {"bench_lock": None, "bg_work": None}

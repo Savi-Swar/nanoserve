@@ -25,7 +25,30 @@ def _git(*args: str, root: str) -> str:
     return subprocess.check_output(["git", *args], cwd=root, text=True)
 
 
+LOCK = os.path.expanduser("~/Projects/.bench-lock")
+
+
+def lock_state(path: str = LOCK) -> dict:
+    """The bench lock at the time of the run (BENCH-PROTOCOL v2): its line,
+    and bg_work, true unless the lock was HARD (only a HARD slot pauses
+    other sessions' builds, so only HARD timings are headline numbers)."""
+    try:
+        with open(path) as f:
+            line = f.read().strip()
+    except OSError:
+        return {"bench_lock": None, "bg_work": None}
+    fields = line.split()
+    mode = fields[2] if len(fields) > 2 else None
+    return {"bench_lock": line, "bg_work": mode != "HARD"}
+
+
 def git_state(root: str = ROOT) -> dict:
+    out = _git_state(root)
+    out.update(lock_state())
+    return out
+
+
+def _git_state(root: str) -> dict:
     try:
         head = _git("rev-parse", "--short", "HEAD", root=root).strip()
         status = _git("status", "--porcelain", "--untracked-files=all", root=root)
