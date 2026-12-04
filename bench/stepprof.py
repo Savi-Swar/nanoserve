@@ -15,6 +15,8 @@ phase, so it perturbs the step; its total is reported next to the clean
 step time and the two should be read together.
 
     uv run python -m bench.stepprof --device mps --batches 1 8 32
+    python -m bench.stepprof --device cuda --engines paged_fused paged_fused_graph \
+        --batches 8 32      # CUDA: adds GPU busy time and the top kernels per step
     uv run python -m bench.stepprof --model Qwen/Qwen2.5-0.5B --device cpu --batches 1 2 --steps 3
 """
 
@@ -85,15 +87,54 @@ def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int
         )
         for i in range(B)
     ]
+    per_seq = (len(prompt_ids) + max_tokens + 15) // 16 + 1
     if kind == "paged":
-        per_seq = (len(prompt_ids) + max_tokens + 15) // 16 + 1
         state = PagedBatchState(runner, num_blocks=per_seq * B + 32, block_size=16)
+    elif kind in ("paged_fused", "paged_fused_graph"):
+        # the caller switched the model to the kernel (fused_attention)
+        from server.engine import graph_buckets_for
+
+        graphs = kind == "paged_fused_graph"
+        state = PagedBatchState(
+            runner,
+            num_blocks=per_seq * B + 32,
+            block_size=16,
+            fused=True,
+            graphs=graphs,
+            graph_buckets=graph_buckets_for(B) if graphs else (1,),
+        )
     elif kind == "continuous":
         state = BatchState(runner)
     else:
         raise ValueError(f"unknown engine {kind}")
     state.add(reqs)
     return state
+
+
+class fused_attention:
+    """Switch the model's attention to the paged kernel for the fused kinds
+    and restore it afterwards, so engines can be profiled in any order."""
+
+    def __init__(self, runner, kind: str):
+        self.runner, self.on = runner, kind.startswith("paged_fused")
+        self.prev = None
+
+    def __enter__(self):
+        if self.on:
+            from server.kernels.paged_attention_triton import (
+                use_triton_attention,
+                warm_decode_kernels,
+            )
+
+            self.prev = use_triton_attention(self.runner.model)
+            warm_decode_kernels(self.runner.model, block_size=16)
+        return self
+
+    def __exit__(self, *exc):
+        if self.on:
+            from server.kernels.paged_attention_triton import restore_attention
+
+            restore_attention(self.runner.model, self.prev)
 
 
 @torch.no_grad()
@@ -126,9 +167,11 @@ def profile_batch(
     phases = {k: bucket.get(k, 0.0) / steps * 1e3 for k in PHASES}
     other = (instrumented - sum(bucket.values())) / steps * 1e3
 
-    with torch.profiler.profile(
-        activities=[torch.profiler.ProfilerActivity.CPU]
-    ) as prof:
+    cuda = str(runner.device).startswith("cuda")
+    acts = [torch.profiler.ProfilerActivity.CPU]
+    if cuda:
+        acts.append(torch.profiler.ProfilerActivity.CUDA)
+    with torch.profiler.profile(activities=acts) as prof:
         for _ in range(prof_steps):
             state.step()
         runner.sync()
@@ -145,6 +188,24 @@ def profile_batch(
         }
         for e in top
     ]
+    gpu = {}
+    if cuda:
+        # device time of every kernel, per step; busy < step wall means the
+        # GPU idles between kernels (CPU issue, sync, Python), busy close to
+        # the wall means the kernels themselves are the lever
+        kern = [e for e in ka if _dev_time(e) > 0]
+        busy = sum(_dev_time(e) for e in kern) / 1e3 / prof_steps
+        gpu = {
+            "gpu_busy_ms_per_step": busy,
+            "top_kernels": [
+                {
+                    "kernel": e.key[:120],
+                    "gpu_ms_per_step": round(_dev_time(e) / 1e3 / prof_steps, 3),
+                    "calls_per_step": round(e.count / prof_steps, 1),
+                }
+                for e in sorted(kern, key=lambda e: -_dev_time(e))[:rows]
+            ],
+        }
     mean = statistics.fmean(walls)
     return {
         "engine": kind,
@@ -161,7 +222,18 @@ def profile_batch(
         "cpu_ms_per_step": cpu_ms,
         "aten_calls_per_step": launches,
         "top_ops": top_ops,
+        **gpu,
     }
+
+
+def _dev_time(e) -> float:
+    """Self device time of a profiler event in us (the attribute was renamed
+    from cuda to device across torch versions)."""
+    for name in ("self_device_time_total", "self_cuda_time_total"):
+        v = getattr(e, name, None)
+        if v:
+            return float(v)
+    return 0.0
 
 
 def render_table(results: list[dict]) -> str:
@@ -251,10 +323,21 @@ def main(argv=None) -> int:
     results = []
     for kind in args.engines:
         for B in args.batches:
-            r = profile_batch(
-                runner, kind, B, prompt_ids, args.steps, args.warm, args.rows
-            )
+            with fused_attention(runner, kind):
+                r = profile_batch(
+                    runner, kind, B, prompt_ids, args.steps, args.warm, args.rows
+                )
             results.append(r)
+            if "gpu_busy_ms_per_step" in r:
+                print(
+                    f"  GPU busy {r['gpu_busy_ms_per_step']:.1f} of "
+                    f"{r['step_ms_mean']:.1f} ms; top kernels: "
+                    + "; ".join(
+                        f"{k['kernel'][:40]} {k['gpu_ms_per_step']:.2f}"
+                        for k in r["top_kernels"][:4]
+                    ),
+                    flush=True,
+                )
             print(
                 f"{kind} B={B}: {r['step_ms_mean']:.1f} ms/step -> {r['tok_s']:.1f} tok/s; "
                 f"gather {r['phases_ms']['gather']:.1f} forward {r['phases_ms']['forward']:.1f} "

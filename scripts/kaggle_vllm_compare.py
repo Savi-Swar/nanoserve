@@ -7,6 +7,8 @@ and runs bench.compare with vLLM as the reference at concurrency 1, 8 and
 32 in both server orders. Phase "tp" (the T4 x2 machine has two cards)
 checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
+Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
+kernels per decode step, fused eager vs graphed, batch 8 and 32).
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -86,6 +88,16 @@ def main() -> int:
         cwd=REPO,
     )
     rc = 0
+    if "prof" in PHASES:
+        # where a decode step goes on the T4: GPU-busy time and top kernels
+        # per step, fused eager vs graphed, at the batches where the gap is
+        rc |= sh(
+            f".venv/bin/python -m bench.stepprof --device cuda --model {MODEL} "
+            "--engines paged_fused paged_fused_graph --batches 8 32 --steps 20 "
+            "--label t4",
+            cwd=REPO,
+            check=False,
+        )
     if "tp" in PHASES:
         rc |= sh(
             f".venv/bin/python -m bench.tp_check --model {TP_MODEL} --tp 2 "
@@ -104,7 +116,12 @@ def main() -> int:
         )
     if "vllm" in PHASES:
         rc |= vllm_phase()
-    for name in ("tp_check.json", "compare_t4_tp.json", "compare_t4_tp.md"):
+    for name in (
+        "tp_check.json",
+        "compare_t4_tp.json",
+        "compare_t4_tp.md",
+        "stepprof_t4.json",
+    ):
         if os.path.exists(f"{REPO}/results/{name}"):
             shutil.copy(f"{REPO}/results/{name}", OUT)
     for tag in ("vllm_first", "nanoserve_first"):
