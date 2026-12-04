@@ -59,9 +59,10 @@ tree that became commits `85bb4e8` to `51ae345`; the result files' `git`
 field names its parent, `14406ab` (studies now also record a dirty flag and
 a hash of the uncommitted code). No other process held 1 GB or more when
 any of them started, but the machine was less quiet than for the table: swap
-in use at the start was 4.1 to 7.2 GiB, and the speculative-decoding study started
-at load 5.1 with a Chrome renderer at 52.6% CPU (load 3.9 after its first
-run, 1.5 after its last). It is rerun in the next quiet slot.
+in use at the start was 4.1 to 7.2 GiB. The speculative-decoding study was
+rerun on 4 December under the bench lock at commit `154bd97` (clean tree):
+it started at load 1.6 with no other busy process, and each of its 30 timed
+passes waited for a 1-minute load under 2.5.
 
 - **Paged decode attention as a Metal kernel.** The fused engine reads K and
   V straight from the paged pool in a Metal kernel instead of gathering
@@ -74,11 +75,18 @@ run, 1.5 after its last). It is rerun in the next quiet slot.
   ([results/metal_study.json](results/metal_study.json)). The table is
   re-measured with this engine in the next quiet window.
 - **Speculative decoding with a draft model.** Qwen2.5-0.5B-Instruct
-  drafting for the 1.5B at batch 1 gives 1.41x on code, 1.25x on structured
-  rewrites and 1.00x on open prose
-  ([results/spec_draft.json](results/spec_draft.json)). The roadmap target
-  is 1.8x; this machine does not reach it. In fp16 one prose output of
-  three leaves plain greedy at token 32, because verifying several tokens
+  drafting for the 1.5B at batch 1 gives 1.40x on code, 1.27x on structured
+  rewrites and 1.00x on open prose, the means of five runs
+  ([results/spec_draft.json](results/spec_draft.json)). Trying prompt
+  lookup first (`--lookup 3`: propose what followed the last 3 tokens
+  where they already occur in the context, and call the draft model only
+  on a miss) lifts structured rewrites to 1.34x (1.30 to 1.38, clear of
+  plain drafting's 1.24 to 1.29); code (1.40x) and prose (1.03x) are
+  within noise of plain drafting
+  ([results/spec_draft_hybrid.json](results/spec_draft_hybrid.json),
+  same lock and gate, started with a Chrome renderer at 33.4% CPU). The
+  roadmap target is 1.8x; this machine does not reach it. In fp16 one
+  prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32
   oracle is exact.
 - **Weight-only int8 and int4.** int8 cuts the weights from 2944 to 1696
@@ -88,7 +96,11 @@ run, 1.5 after its last). It is rerun in the next quiet slot.
   as a matrix-matrix one, so it pays for single-stream latency only. int4
   reaches 44.2 tok/s at batch 1 for 10.7% more perplexity (speeds are the
   mean of two repetitions of 20 decode steps per batch size;
-  [results/weight_quant.json](results/weight_quant.json)).
+  [results/weight_quant.json](results/weight_quant.json)). At 3B
+  (`Qwen/Qwen2.5-3B-Instruct`) int8 cuts the weights from 5886 to 3242 MiB
+  with perplexity 11.340 against 11.329, and int4 to 2000 MiB for 13.127,
+  15.8% more ([results/weight_quant_3b.json](results/weight_quant_3b.json)).
+  The 3B speeds are not reported: the machine swapped during that run.
 - **JSON-schema constrained decoding.** 1,000 random nested schemas,
   every output validated with jsonschema:
   0 violations, constrained decoding at 24.8 tok/s
@@ -98,6 +110,17 @@ run, 1.5 after its last). It is rerun in the next quiet slot.
   `max_tokens` ([before](results/constrained_suite_before_budget.json));
   the constraint now knows the token budget and only allows tokens after
   which the document can still be closed in the tokens left.
+- **Many LoRA adapters in one batch.** 50 rank-16 adapters on q/k/v/o, a
+  batch of 32 with every row on a different adapter: throughput falls from
+  284.0 tok/s (280.1 to 287.8) for the plain model to 241.1 (236.7 to
+  246.8), a 15.1% cost, and to 232.5 (230.0 to 235.2), 18.1%, while one
+  adapter is unloaded and a fresh one loaded every 8 decode steps. With the
+  adapters installed and every row on the base model it runs 286.9, within
+  noise of plain. The roadmap target is under 5%, so this is a miss
+  ([results/lora_study.json](results/lora_study.json); five runs per
+  condition at commit `154bd97` under the bench lock, each started at a
+  1-minute load under 2.5; the study began with a Chrome renderer at 80.7%
+  CPU, gone by its end).
 
 ## Prior results on a T4 GPU
 
@@ -168,6 +191,34 @@ TTFT p50 (48 against 34 ms). It falls to 74% at concurrency 8 and to 52%
 and 53% at concurrency 32 ([vLLM first](results/compare_t4_vllm_first.md),
 [nanoserve first](results/compare_t4_nanoserve_first.md)). The roadmap's
 90% of vLLM at concurrency 8 is not met.
+
+**After the graph-bucket fix.** CUDA graphs had been captured only for
+small batches, so concurrency 32 decoded eagerly. With buckets up to the
+batch limit, a second Kaggle session (commit `bb5365c`, clean tree, same
+harness, both orders; every run started at a 1-minute load of 1.9 or
+below) measured 73% of vLLM at concurrency 32 in both orders (948.9 and
+946.5 against 1,300.3 and 1,302.9 tok/s), with TPOT p50 31.7 and 31.8 ms
+against vLLM's 23.6. Concurrency 8 stays at 73%
+([vLLM first](results/compare_t4_vllm_first_v6.md),
+[nanoserve first](results/compare_t4_nanoserve_first_v6.md)). Concurrency 1
+does not reproduce the first session's parity: nanoserve held 48.3 and
+48.2 tok/s, but vLLM's own runs spread from 47.1 to 66.5 in this
+session (they averaged 43.3 in the first), so the ratio (85% and 95%)
+moves with vLLM's run-to-run spread at one request.
+
+**Where the concurrency-8 gap is.** A third session profiled one decode
+step at batch 8 for both servers on the same card (`bench.stepprof`,
+`scripts/vllm_stepprof.py`; [nanoserve](results/stepprof_t4_v7.json),
+[vLLM](results/stepprof_t4_vllm_v7.json)). GEMM time is level: both run the
+same cutlass kernel, for 13.86 and 13.84 ms per step (197 calls against
+vLLM's 113, which fuses q/k/v and gate/up), and attention takes 1.09 and
+1.10 ms. The rest of the GPU work takes 3.25 ms against 1.26: small unfused
+kernels (RMSNorm, rotary, residual adds, KV writes) against vLLM's compiled
+Triton fusions. The served TPOT from the second session (22.3 ms) is
+3.3 ms above nanoserve's 19.1 ms step, while vLLM's (16.4 ms) sits
+0.5 ms above its 16.0: the rest is the serving loop outside the step. At
+batch 32 the steps are 24.6 and 21.5 ms, and the served TPOT sits
+7.1 ms above nanoserve's step against 2.1 ms for vLLM.
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
@@ -495,7 +546,10 @@ A perf-regression gate (`bench.regression --check`) uses a deterministic
 no-model proxy. It fails the build if paged fragmentation or capacity
 regresses past its threshold. Allocator ops/s only warns, because runner
 timing is noisy. A weekly scheduled job, also runnable on demand, runs the
-model-loading oracles on the real Qwen2.5-0.5B on CPU.
+model-loading oracles on the real Qwen2.5-0.5B on CPU. An outside probe
+(`.github/workflows/uptime.yml`) checks the public endpoint and renders a
+status page; GitHub's schedule for it has been unreliable (no scheduled
+run yet), while manual dispatch works.
 `tests/test_readme_numbers.py` fails if a number in this README is not
 generated or mapped to a committed result.
 

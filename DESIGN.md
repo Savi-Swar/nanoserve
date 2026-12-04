@@ -494,6 +494,9 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     current state, uptime over 24 hours, 7, 30 and 90 days, outages,
     longest outage and the largest gap between probes, so a thin record is
     visible as thin.
+    GitHub's schedule has been unreliable: no scheduled run had fired 70
+    minutes after the schedule was enabled (2026-12-04), while manual
+    dispatch works. Left as a known limit rather than worked around.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within
