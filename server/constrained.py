@@ -352,6 +352,40 @@ class JsonAutomaton:
     def accepts(self, text: str) -> bool:
         return self.final(self.feed(self.start, text))
 
+    def min_close(self, state) -> int:
+        """Characters in the shortest text that completes the document from
+        state (0 when it is already complete). Breadth-first over automaton
+        states; in a string body the only useful move is the closing quote.
+        Single-character tokens exist for every structural character, so
+        this is also an upper bound on the tokens needed to finish."""
+        if state is None:
+            return 1 << 30
+        memo = self.__dict__.setdefault("_close_memo", {})
+        hit = memo.get(state)
+        if hit is not None:
+            return hit
+        frontier, seen, depth = [state], {state}, 0
+        result = 1 << 30
+        while frontier and depth < 4096:
+            nxt = []
+            for st in frontier:
+                if self.final(st):
+                    result = depth
+                    break
+                fc = self.first_chars(st)
+                for c in sorted(fc) if fc is not None else ['"', "]"]:
+                    n2 = self.step(st, c)
+                    if n2 is not None and n2 not in seen:
+                        seen.add(n2)
+                        nxt.append(n2)
+            if result != 1 << 30:
+                break
+            frontier, depth = nxt, depth + 1
+        if len(memo) > 200_000:
+            memo.clear()
+        memo[state] = result
+        return result
+
     def first_chars(self, state: tuple):
         """Characters that are valid next from state, or None meaning 'any
         character the string body accepts' (checked per token instead)."""
@@ -554,6 +588,35 @@ class TokenMasker:
         self._cache[state] = t
         return t
 
+    def next_close(self, state: tuple) -> tuple[torch.Tensor, torch.Tensor]:
+        """(allowed ids, min_close after each) for state, cached: what the
+        budget check compares against the tokens left."""
+        key = ("close", self._canon(state))
+        hit = self._cache.get(key)
+        if hit is not None:
+            return hit
+        auto = self.auto
+        ids = self.allowed_ids(state)
+        cur = auto.min_close(state)
+        close = torch.full((len(ids),), cur, dtype=torch.int32)
+        body = bool(state) and isinstance(auto.nodes[state[-1][0]], Str)
+        if body:
+            # plain characters inside a string never change what it takes to
+            # finish (the closing quote and everything after it): only tokens
+            # with a quote, backslash or control character need the automaton
+            sp = torch.tensor(self.vi.body_special, dtype=torch.long)
+            check = torch.isin(ids, sp).nonzero().flatten().tolist()
+        else:
+            check = range(len(ids))
+        for j in check:
+            i = int(ids[j])
+            if i == self.eos_id:
+                close[j] = 0
+            else:
+                close[j] = auto.min_close(auto.feed(state, self.texts[i]))
+        self._cache[key] = (ids, close)
+        return ids, close
+
     def mask(self, state: tuple, vocab_size: int, device) -> torch.Tensor:
         """Boolean [vocab_size] mask of allowed tokens, cached on the device."""
         key = (self._canon(state), str(device))
@@ -575,20 +638,37 @@ class TokenMasker:
 class TokenConstraint:
     """One request's position in the automaton."""
 
-    def __init__(self, masker: TokenMasker):
+    def __init__(self, masker: TokenMasker, budget: int | None = None):
         self.masker = masker
         self.state = masker.auto.start
         self.done = False
         self.broken = False  # a sampled token the automaton rejected (a bug)
+        # max_tokens: near the end of the budget only tokens after which the
+        # document can still be finished in the tokens left are allowed, so a
+        # request cut by max_tokens still ends on a complete document
+        self.budget = budget
+        self.used = 0
+        self.forced = 0  # steps where the budget narrowed the mask
 
     def apply(self, logits: torch.Tensor) -> torch.Tensor:
         """Mask one row of logits ([vocab]) in place and return it."""
         if self.done:
             return logits
         m = self.masker.mask(self.state, logits.shape[-1], logits.device)
+        if self.budget is not None:
+            left = self.budget - self.used - 1  # tokens after this one
+            ids, close = self.masker.next_close(self.state)
+            over = close > left
+            if bool(over.any()):
+                keep = ids[~over]
+                if len(keep):  # else the budget was too small from the start
+                    self.forced += 1
+                    m = torch.zeros_like(m)
+                    m[keep.to(m.device)] = True
         return logits.masked_fill_(~m, float("-inf"))
 
     def advance(self, token_id: int):
+        self.used += 1
         if self.done:
             return
         if token_id == self.masker.eos_id and self.masker.auto.final(self.state):

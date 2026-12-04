@@ -379,3 +379,75 @@ def test_constraint_flags_a_token_outside_the_mask():
     c = TokenConstraint(masker)
     c.advance(VOCAB.index("}"))
     assert c.broken and c.done
+
+
+# --------------------------------------------------------------------------
+# max_tokens: the document must close within the budget
+# --------------------------------------------------------------------------
+CHAR_VOCAB = (
+    ["<eos>"] + [chr(c) for c in range(32, 127)] + ["999", '{"', '": ', "[[", ", "]
+)
+
+
+class _CharTok:
+    all_special_ids = [0]
+
+    def __len__(self):
+        return len(CHAR_VOCAB)
+
+    def decode(self, ids):
+        return "".join(CHAR_VOCAB[i] for i in ids)
+
+
+def _greedy_under_budget(schema, budget, prefer):
+    """Drive the constraint with a 'model' that always prefers the tokens in
+    `prefer` (in order) and otherwise the first allowed token."""
+    masker = TokenMasker(_CharTok(), schema, eos_id=0)
+    c = TokenConstraint(masker, budget=budget)
+    base = torch.zeros(len(CHAR_VOCAB))
+    for rank, t in enumerate(prefer):
+        base[CHAR_VOCAB.index(t)] = 100.0 - rank
+    base[0] = -50.0  # EOS last: the model never wants to stop
+    text = ""
+    for _ in range(budget):
+        logits = c.apply(base.clone())
+        tok = int(logits.argmax())
+        if tok == 0:
+            break
+        c.advance(tok)
+        text += CHAR_VOCAB[tok]
+    return text, c
+
+
+@pytest.mark.parametrize("budget", [6, 9, 20, 41])
+def test_budget_closes_an_endless_integer_array(budget):
+    # suite case 359: the model kept extending 32-digit integers until
+    # max_tokens cut the array mid-number
+    schema = {"type": "array", "items": {"type": "integer"}, "minItems": 1}
+    text, c = _greedy_under_budget(schema, budget, ["999", "9", ", ", ","])
+    assert json.loads(text) and all(isinstance(x, int) for x in json.loads(text))
+    assert c.complete and not c.broken and c.used <= budget
+    assert c.forced > 0
+
+
+def test_budget_closes_nested_objects_the_model_keeps_opening():
+    schema = SCHEMAS["nested"]
+    auto = TokenMasker(_CharTok(), schema, eos_id=0).auto
+    need = auto.min_close(auto.start)
+    for budget in (need, need + 3, need + 25):
+        text, c = _greedy_under_budget(schema, budget, ["[[", "[", '{"', "9", "a"])
+        assert c.complete and not c.broken, (budget, text)
+        assert auto.accepts(text)
+        json.loads(text)
+
+
+def test_min_close_counts_the_shortest_completion():
+    auto = TokenMasker(_CharTok(), SCHEMAS["person"], eos_id=0).auto
+    st = auto.feed(auto.start, '{"name": "Al')
+    # '"', ', "age": ', a one-digit age, ', "member": ', 'true', '}'
+    rest = '", "age": 0, "member": true}'
+    assert auto.min_close(st) == len(rest) and auto.accepts('{"name": "Al' + rest)
+    assert (
+        auto.min_close(auto.feed(auto.start, '{"name": "", "age": 7, "member": true}'))
+        == 0
+    )
