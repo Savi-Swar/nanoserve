@@ -217,6 +217,8 @@ class PagedBatchState:
         tp = getattr(model, "tp", None)
         self._tp = tp if tp is not None and tp.rank == 0 and tp.world > 1 else None
         if self._tp is not None:
+            from .decode_gemm import is_merged
+
             if graphs or alloc_backend != "py":
                 raise ValueError("tensor parallel needs graphs=False, alloc_backend=py")
             self._tp.send(
@@ -227,6 +229,9 @@ class PagedBatchState:
                         "block_size": block_size,
                         "fused": fused,
                         "prefix_cache": prefix_cache,
+                        # merged q/k/v, gate/up (server/decode_gemm.py):
+                        # the workers mirror rank 0's layout
+                        "merge_proj": is_merged(model.model),
                     },
                 )
             )

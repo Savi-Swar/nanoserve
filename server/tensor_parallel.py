@@ -183,7 +183,12 @@ def worker_loop(runner) -> None:
         op = tp.recv()
         kind = op[0]
         if kind == "init":
-            kw = op[1]
+            kw = dict(op[1])
+            if kw.pop("merge_proj", False):
+                from .decode_gemm import is_merged, merge_projections
+
+                if not is_merged(runner.model):
+                    merge_projections(runner.model)
             if kw.get("fused"):
                 from .kernels.paged_attention_triton import (
                     use_triton_attention,

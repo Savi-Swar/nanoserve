@@ -349,8 +349,11 @@ class PagedContinuousEngine(Engine):
         prefix_cache: bool = False,
         overlap: bool = False,
         graph_compile: bool = False,
+        merge_proj: bool | None = None,
+        gemv: str | dict | None = None,
     ):
         super().__init__(model, on_finish, on_token, on_event)
+        from . import decode_gemm
         from .paged_exec import PagedBatchState
 
         self.max_batch = max_batch
@@ -369,6 +372,11 @@ class PagedContinuousEngine(Engine):
 
             self._prev_attn_impl = use_triton_attention(model.model)
             warm_decode_kernels(model.model, block_size=block_size)
+        # merged q/k/v and gate/up, and the skinny-GEMM dispatch table
+        # (server/decode_gemm.py); both off unless asked for, by kwarg or by
+        # NANOSERVE_MERGE_PROJ / NANOSERVE_GEMV_TABLE. Applied before the
+        # state so CUDA graphs capture the merged forward.
+        self.decode_gemm = decode_gemm.apply(model, merge=merge_proj, gemv=gemv)
         self.state = PagedBatchState(
             model,
             num_blocks=num_blocks,
@@ -383,6 +391,10 @@ class PagedContinuousEngine(Engine):
         from .loopprof import LoopProf
 
         self._loop_prof = LoopProf.from_env()
+
+    def stop(self):
+        super().stop()
+        self.decode_gemm.undo()
 
     def _wants_admit(self, pending: list[Request]) -> bool:
         return bool(pending) and self.state.size < self.max_batch
@@ -573,6 +585,8 @@ class FusedPagedEngine(PagedContinuousEngine):
         graphs: bool = False,
         overlap: bool = True,
         graph_compile: bool = False,
+        merge_proj: bool | None = None,
+        gemv: str | dict | None = None,
     ):
         super().__init__(
             model,
@@ -587,6 +601,8 @@ class FusedPagedEngine(PagedContinuousEngine):
             graphs=graphs,
             overlap=overlap,
             graph_compile=graph_compile,
+            merge_proj=merge_proj,
+            gemv=gemv,
         )
         self._attn_model = model.model
 
@@ -615,6 +631,8 @@ class GraphPagedEngine(FusedPagedEngine):
         block_size: int = 16,
         overlap: bool = True,
         graph_compile: bool = False,
+        merge_proj: bool | None = None,
+        gemv: str | dict | None = None,
     ):
         super().__init__(
             model,
@@ -627,6 +645,8 @@ class GraphPagedEngine(FusedPagedEngine):
             graphs=True,
             overlap=overlap,
             graph_compile=graph_compile,
+            merge_proj=merge_proj,
+            gemv=gemv,
         )
 
 
