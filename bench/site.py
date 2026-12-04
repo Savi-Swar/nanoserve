@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import html
 import json
-import math
 import re
 import shutil
 import statistics
@@ -53,87 +52,6 @@ class Missing(Exception):
 
 def esc(x: object) -> str:
     return html.escape(str(x))
-
-
-# ---------------------------------------------------------------------------
-# Student's t, for intervals on five-run means (stdlib has no t quantile)
-# ---------------------------------------------------------------------------
-
-
-def _betacf(a: float, b: float, x: float) -> float:
-    """Continued fraction for the incomplete beta (modified Lentz)."""
-    tiny = 1e-300
-    qab, qap, qam = a + b, a + 1.0, a - 1.0
-    c, d = 1.0, 1.0 - qab * x / qap
-    d = 1.0 / (d if abs(d) > tiny else tiny)
-    h = d
-    for m in range(1, 300):
-        m2 = 2 * m
-        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
-        d = 1.0 + aa * d
-        d = 1.0 / (d if abs(d) > tiny else tiny)
-        c = 1.0 + aa / c
-        c = c if abs(c) > tiny else tiny
-        h *= d * c
-        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
-        d = 1.0 + aa * d
-        d = 1.0 / (d if abs(d) > tiny else tiny)
-        c = 1.0 + aa / c
-        c = c if abs(c) > tiny else tiny
-        delta = d * c
-        h *= delta
-        if abs(delta - 1.0) < 1e-14:
-            break
-    return h
-
-
-def betainc(a: float, b: float, x: float) -> float:
-    """Regularized incomplete beta I_x(a, b)."""
-    if x <= 0.0:
-        return 0.0
-    if x >= 1.0:
-        return 1.0
-    lbeta = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
-    front = math.exp(lbeta + a * math.log(x) + b * math.log1p(-x))
-    if x < (a + 1.0) / (a + b + 2.0):
-        return front * _betacf(a, b, x) / a
-    return 1.0 - front * _betacf(b, a, 1.0 - x) / b
-
-
-def t_cdf(t: float, df: float) -> float:
-    tail = 0.5 * betainc(df / 2.0, 0.5, df / (df + t * t))
-    return 1.0 - tail if t > 0 else tail
-
-
-def t_ppf(q: float, df: float) -> float:
-    """Quantile of Student's t (q > 0.5), by bisection on the CDF."""
-    lo, hi = 0.0, 1e4
-    for _ in range(200):
-        mid = (lo + hi) / 2
-        if t_cdf(mid, df) < q:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2
-
-
-def t_half(xs: list[float], conf: float = 0.95) -> float:
-    """Half-width of the t interval on the mean of xs."""
-    n = len(xs)
-    return t_ppf(0.5 + conf / 2, n - 1) * statistics.stdev(xs) / math.sqrt(n)
-
-
-def ratio_t_interval(
-    num: list[float], den: list[float], conf: float = 0.95
-) -> tuple[float, float, float]:
-    """Interval on mean(num)/mean(den): delta method on the log ratio, Welch df."""
-    mn, md = statistics.fmean(num), statistics.fmean(den)
-    a = statistics.variance(num) / (len(num) * mn * mn)
-    b = statistics.variance(den) / (len(den) * md * md)
-    df = (a + b) ** 2 / (a * a / (len(num) - 1) + b * b / (len(den) - 1))
-    half = t_ppf(0.5 + conf / 2, df) * math.sqrt(a + b)
-    r = mn / md
-    return r * math.exp(-half), r * math.exp(half), df
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +112,11 @@ class Ctx:
         }
         return eval(expr, {"__builtins__": {}}, env)  # noqa: S307 (expressions built here)
 
-    def n(self, expr: str, fmt: str = "{:.1f}") -> str:
+    def n(self, expr: str | list[str], fmt: str = "{:.1f}") -> str:
+        """Format expr; given a list of equivalent spellings, the first one the
+        README manifest holds is used, so the page ties to the README."""
+        if isinstance(expr, list):
+            expr = next((x for x in expr if x in self.manifest), expr[0])
         if expr in self.manifest:
             fmt = self.manifest[expr][1]
         s = fmt.format(self.evaluate(expr))
@@ -229,6 +151,17 @@ class Ctx:
 
     def ratio(self, f: str, num: str, den: str, conc: int) -> str:
         return f"{self.mean(f, num, conc)}/{self.mean(f, den, conc)}"
+
+    def mac_mean(self, server: str, conc: int, key: str) -> list[str]:
+        """Mean over runs of a results/compare.json cell, in both spellings the
+        README manifest uses for that file (with and without outer parens)."""
+        k = len(self.cell("compare", server, conc)["runs"])
+        inner = (
+            f"sum([r['{key}'] for x in j('results/compare.json')['cells'] "
+            f"if x['server']=='{server}' and x['concurrency']=={conc} "
+            f"for r in x['runs']])/{k}"
+        )
+        return [f"({inner})", inner]
 
     def runs(self, f: str, server: str, conc: int, key: str = "tokens_per_s"):
         return [r[key] for r in self.cell(f, server, conc)["runs"]]
@@ -409,7 +342,56 @@ def sec_mac(ctx: Ctx) -> str:
         + f'<p class="meta">Noise floor: llama.cpp against itself spreads up to '
         f"{spread:.1f}% of its mean tokens/s across runs. A ratio is marked "
         "“within noise” when the two servers' min–max ranges overlap. "
-        f"Source table: {link('results/compare.md')}.</p>"
+        f"Source table: {link('results/compare.md')}.</p>" + _mac_notes(ctx, d)
+    )
+
+
+def _mac_ttft(ctx: Ctx, d: dict) -> list[tuple[int, str, str, str, bool]]:
+    """(concurrency, ours, reference, percent above, within 10%) for TTFT p50."""
+    ref = d["reference"]
+    ours = sorted({c["server"] for c in d["cells"]} - {ref})[0]
+    out = []
+    for conc in sorted({c["concurrency"] for c in d["cells"]}):
+        o, r = (
+            ctx.mac_mean(ours, conc, "ttft_p50_ms"),
+            ctx.mac_mean(ref, conc, "ttft_p50_ms"),
+        )
+        above = f"100*({o[0]}/{r[0]}-1)"
+        ok = float(ctx.evaluate(above)) <= 10
+        out.append(
+            (conc, ctx.n(o, "{:.0f}"), ctx.n(r, "{:.0f}"), ctx.n(above, "{:.0f}"), ok)
+        )
+    return out
+
+
+def _mac_notes(ctx: Ctx, d: dict) -> str:
+    ref = d["reference"]
+    ours = sorted({c["server"] for c in d["cells"]} - {ref})[0]
+    J = "j('results/compare.json')['cells']"
+
+    def swap(server: str, op: str) -> str:
+        return ctx.n(
+            f"{op}([r['swap_used_mb']/1024 for x in {J} if x['server']=='{server}' "
+            "for r in x['runs']])",
+            "{:.1f}",
+        )
+
+    cmax = max(c["concurrency"] for c in d["cells"])
+    t = f"[r['ttft_p50_ms'] for x in {J} if x['server']=='{ref}' and x['concurrency']=={cmax} for r in x['runs']]"
+    ttft = "; ".join(
+        f"concurrency {c}: {o} against {r} ms ({a}% above, "
+        f"{'inside' if ok else 'outside'} the roadmap's 10%)"
+        for c, o, r, a, ok in _mac_ttft(ctx, d)
+    )
+    return (
+        "<p>What the table does not show. Swap in use was uneven between the "
+        f"servers: {esc(ref)}'s runs started with {swap(ref, 'min')} to "
+        f"{swap(ref, 'max')} GiB and {esc(ours)}'s with {swap(ours, 'min')} to "
+        f"{swap(ours, 'max')} GiB. Each latency cell is the mean of the runs' own "
+        f"percentiles; at concurrency {cmax} one llama.cpp run had a TTFT p50 of "
+        f"{ctx.n(f'max({t})', '{:.0f}')} ms and the others "
+        f"{ctx.n(f'min({t})', '{:.0f}')} to {ctx.n(f'max(({t})[1:])', '{:.0f}')} ms.</p>"
+        f"<p>TTFT p50 against llama.cpp: {ttft}.</p>"
     )
 
 
@@ -477,29 +459,38 @@ def _match(ctx: Ctx) -> str:
     p = "results/match.json"
     d = ctx.j(p)
     w = ctx.j("results/vllm_m0.json")
+    M = "j('results/match.json')"
     no, vr = d["nanoserve"]["runs"], d["vllm"]["runs"]
-    lo, hi, df = ratio_t_interval(no, vr)
     rows = [
         [
             f"nanoserve <code>{esc(d['nanoserve']['engine'])}</code>",
-            ctx.n("j('results/match.json')['nanoserve']['mean']"),
-            f"±{t_half(no):.1f}",
+            ctx.n(f"{M}['nanoserve']['mean']"),
+            "±" + ctx.n(f"{M}['nanoserve']['ci']"),
             f"{min(no):.1f}–{max(no):.1f}",
             str(len(no)),
         ],
         [
             "vLLM",
-            ctx.n("j('results/match.json')['vllm']['mean']"),
-            f"±{t_half(vr):.1f}",
+            ctx.n(f"{M}['vllm']['mean']"),
+            "±" + ctx.n(f"{M}['vllm']['ci']"),
             f"{min(vr):.1f}–{max(vr):.1f}",
             str(len(vr)),
         ],
     ]
-    ratio_expr = "j('results/match.json')['ratio']"
-    noise = (
-        "overlap, so by this repo's rule the gap is within noise"
-        if overlap(no, vr)
-        else "do not overlap"
+    lo = ctx.n(f"{M}['ratio_interval'][0]", "{:.2f}")
+    hi = ctx.n(f"{M}['ratio_interval'][1]", "{:.2f}")
+    lo_v, hi_v = d["ratio_interval"]
+    parity = (
+        "so parity is not excluded"
+        if lo_v <= 1 <= hi_v
+        else ("so nanoserve is slower" if hi_v < 1 else "so nanoserve is faster")
+    )
+    noise = "overlap" if overlap(no, vr) else "do not overlap"
+    ratio = ctx.n(M + "['ratio']", "{:.2f}")
+    first = ctx.n(f"{M}['vllm']['runs'][0]")
+    rest = ctx.n(
+        f"100*({M}['vllm']['runs'][0]/(sum({M}['vllm']['runs'][1:])/{len(vr) - 1})-1)",
+        "{:.0f}",
     )
     # the per-run files match.json was computed from (bench/match_compare.py)
     srcs = sorted(x.name for x in (ctx.root / "results").glob("vllm_m*.json"))
@@ -513,13 +504,12 @@ def _match(ctx: Ctx) -> str:
         f"<code>{esc(w['model'])}</code>, open-loop load at {w['rate']:.0f} req/s, "
         f"{w['n']} requests, {w['max_tokens']}-token outputs. The files record no "
         "commit or load.</p>"
-        + table(["System", "tok/s mean", "95% t interval", "min–max", "runs"], rows)
-        + f"<p>Ratio of means {ctx.n(ratio_expr, '{:.2f}')}, "
-        f"95% interval {lo:.2f} to {hi:.2f} (delta method on the log ratio, Student's t "
-        f"with Welch's {df:.1f} degrees of freedom). The two min–max ranges {noise}. "
-        "The file's stored <code>ci</code> fields use a normal 1.96 multiplier; with "
-        f"{len(no)} and {len(vr)} runs a t interval is the honest one, and it is "
-        "wider.</p>"
+        + table(["System", "tok/s mean", "interval", "min–max", "runs"], rows)
+        + f"<p>Interval: {esc(d.get('interval', 'as stored in the file'))}. Ratio of "
+        f"means {ratio}, "
+        f"interval [{lo}, {hi}], {parity}. The two min–max ranges {noise}. vLLM's "
+        f"spread comes mostly from its first run, {first} tok/s, {rest}% above the "
+        "mean of its other runs.</p>"
     )
 
 
@@ -1135,20 +1125,39 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
             v = verdict(False)
         return s, v, link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json")
 
-    def ttft():
-        parts, worst = [], 0.0
+    def ttft_mac():
+        cells = _mac_ttft(ctx, ctx.j("results/compare.json"))
+        text = "; ".join(
+            f"concurrency {c}: {o} vs {r} ms (+{a}%)" for c, o, r, a, _ in cells
+        )
+        met = [str(c) for c, *_, ok in cells if ok]
+        missed = [str(c) for c, *_, ok in cells if not ok]
+        if not missed:
+            v = verdict(True)
+        elif met:
+            v = verdict(
+                False,
+                f"missed at concurrency {' and '.join(missed)}; met at {' and '.join(met)}",
+            )
+        else:
+            v = verdict(False)
+        return text + " (1.5B, Apple M4)", v, link("results/compare.json")
+
+    def ttft_t4():
+        parts, missed = [], []
         for conc in (1, 8, 32):
             vals = []
             for f in (vf, nf):
-                o = float(ctx.evaluate(ctx.mean(f, gs, conc, "ttft_p50_ms")))
-                v = float(ctx.evaluate(ctx.mean(f, vr, conc, "ttft_p50_ms")))
-                worst = max(worst, o / v - 1)
-                vals.append(f"{o:,.0f} vs {v:,.0f} ms")
+                o = ctx.mean(f, gs, conc, "ttft_p50_ms")
+                v = ctx.mean(f, vr, conc, "ttft_p50_ms")
+                if float(ctx.evaluate(f"{o}/{v}")) > 1.10:
+                    missed.append(conc)
+                vals.append(f"{ctx.n(o, '{:,.0f}')} vs {ctx.n(v, '{:,.0f}')} ms")
             parts.append(f"concurrency {conc}: " + " and ".join(vals))
         return (
             "; ".join(parts) + " (1.5B, T4, both orders)",
-            verdict(worst <= 0.10),
-            link(f"results/{vf}.json"),
+            verdict(not missed),
+            link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json"),
         )
 
     def c32():
@@ -1218,8 +1227,10 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         model = ctx.j(f"results/{f}.json")["environment"]["model"].split("/")[-1]
         return (
             f"{vals[0]} at concurrency 8 and 32; rerun {vals[1]}; direct engine {sp}x "
-            f"({esc(model)}, not 8B, two T4s)",
-            verdict(best >= 1.7),
+            f"({esc(model)} on two T4s; no 8B run)",
+            verdict(False, "missed at 3B; 8B not tested")
+            if best < 1.7
+            else verdict(None, "met at 3B only; 8B not tested"),
             link(f"results/{f}.json") + ", " + link("results/tp_check.json"),
         )
 
@@ -1242,7 +1253,8 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
     row("Benchmark table in the README by 12-04", bench_table)
     row("90% of vLLM tokens/s at concurrency 8 (1B to 3B model)", c8)
     row("100% of vLLM tokens/s at concurrency 1 (1B to 3B model)", c1)
-    row("TTFT p50 within 10% of vLLM (1B to 3B model)", ttft)
+    row("TTFT p50 within 10% of the reference: Mac, against llama.cpp", ttft_mac)
+    row("TTFT p50 within 10% of the reference: T4, against vLLM", ttft_t4)
     row("90% of vLLM throughput at concurrency 32 (7B to 8B model, one GPU)", c32)
     row("Speculative decoding 1.8x or better on greedy generation", spec)
     row("Constrained decoding: 0 schema violations on a 1,000-case suite", constrained)

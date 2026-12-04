@@ -64,7 +64,17 @@ MUST_TIE = {
     "24.8",
     "543.8",
     "631.1",
+    "29.5",
+    "91.7",
     "0.86",
+    "0.71",
+    "1.06",
+    "754.1",
+    "282",
+    "271",
+    "99",
+    "771",
+    "170",
     "232.0",
     "386.1",
 }
@@ -111,7 +121,8 @@ def test_scoped_claims_are_not_on_the_page(rendered):
     assert "results/summary.txt" not in ctx.read
     assert not any("best is" in expr for expr, _, _ in ctx.used)
     assert "every optimization is token-exact" not in page.lower()
-    assert "t interval" in page
+    # intervals come from the committed file, not recomputed on the page
+    assert any("['ratio_interval'][0]" in expr for expr, _, _ in ctx.used)
 
 
 def readme_mac_rows() -> list[list[str]]:
@@ -214,14 +225,7 @@ def test_build_copies_every_file_it_reads(tmp_path):
 def test_targets_table_judges_every_row(rendered):
     _, ctx = rendered
     rows = site.target_rows(site.Ctx(ROOT))
-    assert len(rows) == 10
+    assert len(rows) == 11
     for target, measured, verdict, _ in rows:
         assert re.search(r'class="(met|missed|other)"', verdict), target
         assert "not recorded yet" not in measured, target
-
-
-def test_t_quantiles():
-    assert site.t_ppf(0.975, 4) == pytest.approx(2.776445, abs=1e-4)
-    assert site.t_ppf(0.975, 10) == pytest.approx(2.228139, abs=1e-4)
-    assert site.t_ppf(0.975, 1e6) == pytest.approx(1.959966, abs=1e-4)
-    assert site.t_ppf(0.975, 4.5) < site.t_ppf(0.975, 4)
