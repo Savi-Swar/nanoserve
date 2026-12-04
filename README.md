@@ -557,9 +557,10 @@ regresses past its threshold. Allocator ops/s only warns, because runner
 timing is noisy. A weekly scheduled job, also runnable on demand, runs the
 model-loading oracles on the real Qwen2.5-0.5B on CPU. An outside probe
 (`.github/workflows/uptime.yml`) checks the public endpoint and renders a
-status page. Its first scheduled run fired on 4 December, about ten hours
-after the schedule was enabled, so the cadence is still unproven; manual
-dispatch works.
+status page. Its first scheduled run fired at `13:52Z` on 4 December, about
+fifteen hours after the workflow landed on main and about ten hours after it
+was disabled and re-enabled in GitHub (`04:09Z`) to restart the schedule, so
+the cadence is still unproven; manual dispatch works.
 `tests/test_readme_numbers.py` fails if a number in this README is not
 generated or mapped to a committed result.
 
