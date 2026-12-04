@@ -1920,6 +1920,26 @@
   {
    "text": "17",
    "literal": "the DESIGN.md item number of the fused attention entry, not a measurement"
+  },
+  {
+   "text": "1,038.2",
+   "expr": "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph']['tok_s_off']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,071.1",
+   "expr": "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph']['tok_s_on']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,125.7",
+   "expr": "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph_compiled']['tok_s_off']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,133.1",
+   "expr": "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph_compiled']['tok_s_on']['mean']",
+   "fmt": "{:,.1f}"
   }
  ]
 }

@@ -339,8 +339,8 @@ with drift between Kaggle sessions
 **Fusing rotary, the KV write and attention.** Behind
 `NANOSERVE_FUSED_ATTN=1` (off by default), one Triton launch per layer
 applies rotary to q and k, writes k and v into the paged pool and runs paged
-decode attention, in place of about a dozen small kernels ([DESIGN.md](DESIGN.md)
-item 17). A Kaggle T4 session at commit `a832ff7`, clean tree, checked its
+decode attention, in place of about thirteen small kernels per layer on the
+graphed engine and fifteen on the compiled one ([DESIGN.md](DESIGN.md) item 17). A Kaggle T4 session at commit `a832ff7`, clean tree, checked its
 output and both KV pools bit for bit against the unfused path
 ([kernel checks](results/fused_attn_correct.json)) and served 32 rows of 128
 tokens token-exact with the flag on, on both graphed engines
@@ -353,8 +353,13 @@ two profiles each with the flag off and on
 batch 32 goes from 24.3 and 25.0 ms per step to 23.0 and 23.5, and the
 graphed engine at batch 8 from 19.1 and 19.8 to 18.1 and 18.2, ranges apart
 in both. The compiled engine at batch 8 overlaps (one 19.8 ms step with the
-flag on) and the graphed engine at batch 32 is within noise. Served
-throughput with the flag on has not been measured, so the flag stays off.
+flag on) and the graphed engine at batch 32 is within noise. The serving
+check also timed generation through the engine loop, prefill included, three
+runs per setting in one session with every flag-off run before the flag-on
+ones: 1,038.2 against 1,071.1 tok/s on the graphed engine, ranges apart, and
+1,125.7 against 1,133.1 on the compiled engine, ranges overlapping. The runs
+were neither interleaved nor order-swapped and the gain is a few percent,
+so it is not claimed, and the flag stays off by default.
 The first version lost exactness: Triton fused the rotary into an fp16
 multiply-add one ulp off, and on the graphed engine 26 of 32 rows matched
 ([v1 serving check](results/fused_attn_serve_t4_v1.json)).

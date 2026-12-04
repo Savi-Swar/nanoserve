@@ -239,7 +239,7 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    row before sampling in `_sample_batch` and in the naive engine, so it
    composes with batching, paging and prefix caching. API:
    `response_format: {"type": "json_schema", "json_schema": {"schema":
-...}}`; `json_object` and schema features outside the subset (type
+   ...}}`; `json_object` and schema features outside the subset (type
    unions, `anyOf`, `additionalProperties`, enums whose JSON encodings are
    prefixes of one another) return 400 rather than being partially
    honoured. Verified: `tests/test_constrained.py` (random valid instances
@@ -420,9 +420,9 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     `results/metal_study.json`, 5 runs, path order rotating). Throughput
     against the gather engine: +3.5% at batch 1 (ranges do not overlap,
     26.14 against 25.25 tok/s), 1.13x at batch 8, 1.20x at batch 32; the same handle path without the kernel (slot gather
-    - SDPA per layer) is 0.81 to 0.83x, so the gain is the kernel, not the
-      plumbing. The README's comparison table still runs `--engine paged`
-      and is re-measured with `paged_fused` in the next quiet window.
+    + SDPA per layer) is 0.81 to 0.83x, so the gain is the kernel, not the
+    plumbing. The README's comparison table still runs `--engine paged`
+    and is re-measured with `paged_fused` in the next quiet window.
 11. **Multi-LoRA serving** (2026-12-03, `server/lora.py`; roadmap row "50
     LoRA adapters hot-swapped with under 5% throughput cost"). Each target
     projection (q/k/v/o by default) is wrapped once at startup; adapters
@@ -599,14 +599,15 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     Measured on a Kaggle T4, Qwen2.5-1.5B shapes, kernel
     `saviturswarup1/nanoserve-attn` version 2 at a832ff7:
     - Exactness: output and both pools bit-identical to the unfused path
-      over GQA groups 1 to 7, head_dim 64 and 128, lengths 1 to 4096 ending
+      over GQA groups 1, 4, 6 and 7, head_dim 64 and 128, lengths 1 to 4096 ending
       mid-block and on a block edge, scattered block ids, splits 1 and 4;
       graph replay after new lengths/tables equals eager
       (`results/fused_attn_correct.json`). Served greedy output through
       both graph engines, 32 rows x 128 tokens: 32/32 rows token-exact off
       vs on (`results/fused_attn_serve_t4.json`).
     - Attention block per step (28 layers, each variant in one CUDA graph,
-      9 interleaved repeats, `results/fused_attn_micro_t4_short.json`,
+      9 interleaved repeats, means including each variant's first-repeat
+      outlier, `results/fused_attn_micro_t4_short.json`,
       context 128): batch 8, 2.47 ms (2.10-4.44) unfused against 1.07 ms
       (0.91-1.94) fused, attention alone 0.98; batch 32, 3.87 (3.71-3.95)
       against 2.43 (2.39-2.54), attention alone 2.35. The fused launch
@@ -647,7 +648,9 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
       batch 1 (0.556 against 0.579 ms); within noise at 128 tokens. Decode step (stepprof): within noise of
       flag 1 at batch 8 and 32 in both engines. The per-head kernel's repeat
       reads evidently hit L2; the 59 GB/s ceiling is not redundant DRAM
-      traffic. Token-exact through both engines too.
+      traffic. Token-exact through both engines too, but its output is not
+      bit-identical to the unfused path: 9 of its 10 correctness cases differ,
+      by at most 1.2e-4 (the pools are exact).
     - Served end to end (`results/fused_attn_serve_t4.json`, 32 requests
       x 128 tokens through the engine loop, prefill included, 3 runs):
       paged_fused_graph 1031-1051 tok/s off, 1059-1083 with flag 1,
