@@ -1726,6 +1726,10 @@
    "text": "65.9",
    "expr": "max(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v8.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "72",
+   "literal": "the soak's target length in hours (Savi's 2026-12-04 revision): configuration, not a measurement"
   }
  ]
 }

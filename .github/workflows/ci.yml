@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches-ignore: [uptime] # the probe log (uptime.yml), not code
+    branches-ignore: [uptime, soak] # probe and soak logs (uptime.yml, soak.yml), not code
   pull_request:
   schedule:
     - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC: the model-loading oracles
