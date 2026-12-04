@@ -196,7 +196,8 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    written; the run needs a smaller pool or the 0.5B on this 16 GB box. Not yet on the fused or graphed
    paths.
 5. **Admission and prefill at concurrency.** The clean concurrency-8 cell of
-   the provisional 08:27 attempt on 2026-12-03 (section 3.5) put nanoserve's
+   the provisional 08:27 attempt on 2026-12-03 (section 3.5; no result file
+   from it is committed, so this cannot be re-derived) put nanoserve's
    TTFT p50 at 573 ms vs 272 ms; that attempt's concurrency-32 cell was
    contended and is not quoted. The paged engine admitted pending
    requests one per `add()` call, a separate batch-1 prefill each, and
@@ -632,7 +633,9 @@ nanoserve/paged 76% of llama.cpp at concurrency 1 (23.9 vs 31.7 tok/s, TTFT
 p50 99 vs 45 ms) and 68% at concurrency 8 (140.0 vs 204.5 tok/s, TTFT p50
 573 vs 272 ms); the concurrency-32 cell was destroyed by the Ollama load and
 is unknown (295 tok/s, 53%, in a run that was contended for other reasons).
-These were provisional and never went into the README. The table that
+These were provisional and never went into the README, and no result file
+from that attempt is committed, so they are recorded here as history and
+cannot be re-derived. The table that
 replaced them was measured in the exclusive window on the evening of
 2026-12-03 (17:48, `results/compare.json`); its footer says "Machine was
 quiet".
