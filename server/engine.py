@@ -373,6 +373,9 @@ class PagedContinuousEngine(Engine):
             graph_buckets=graph_buckets_for(max_batch),
             prefix_cache=prefix_cache,
         )
+        from .loopprof import LoopProf
+
+        self._loop_prof = LoopProf.from_env()
 
     def _run(self):
         stop = False
@@ -381,6 +384,8 @@ class PagedContinuousEngine(Engine):
             if self.state.size == 0 and not pending and self._q.empty():
                 item = self._q.get()
                 if item is _SENTINEL:
+                    if self._loop_prof is not None:
+                        self._loop_prof.dump()
                     return
                 pending.append(item)
             while not self._q.empty() and len(pending) < self.max_batch:
@@ -392,6 +397,7 @@ class PagedContinuousEngine(Engine):
 
             # drop anything cancelled/expired before it was ever admitted
             now = time.perf_counter()
+            t_admit = now
             pending = [r for r in pending if not self._skip_before_admit(r, now)]
 
             # admit whatever currently fits in the block budget, as ONE
@@ -450,7 +456,8 @@ class PagedContinuousEngine(Engine):
 
             # evict cancelled / timed-out sequences mid-batch, freeing their KV
             # blocks *before* we notify the caller (watcher sees pool reclaimed).
-            dead = self._collect_dead(self.state, time.perf_counter())
+            t_evict = time.perf_counter()
+            dead = self._collect_dead(self.state, t_evict)
             if dead:
                 dead_reqs = [self.state.reqs[i] for i in dead]
                 self.state.evict(dead)
@@ -459,7 +466,10 @@ class PagedContinuousEngine(Engine):
                     self.on_finish(r)
 
             if self.state.size > 0:
+                batch = self.state.size
+                t_step = time.perf_counter()
                 finished = sorted(self.state.step())
+                t_tok = time.perf_counter()
                 if self.on_token:
                     for i in range(self.state.size):
                         r = self.state.reqs[i]
@@ -471,8 +481,18 @@ class PagedContinuousEngine(Engine):
                     r.status = "done"
                     self._emit("finish", r)
                     self.on_finish(r)
+                if self._loop_prof is not None:
+                    self._loop_prof.record(
+                        batch,
+                        admit=t_evict - t_admit,
+                        evict=t_step - t_evict,
+                        step=t_tok - t_step,
+                        deliver=time.perf_counter() - t_tok,
+                    )
 
             if stop and self.state.size == 0 and not pending and self._q.empty():
+                if self._loop_prof is not None:
+                    self._loop_prof.dump()
                 return
 
 

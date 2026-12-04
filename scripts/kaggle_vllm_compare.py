@@ -11,6 +11,10 @@ Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
 kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
 "vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
 at the same batches and prompt, so the two kernel lists can be compared.
+Phase "loop" splits the serving loop outside the decode step
+(server.loopprof): nanoserve alone at concurrency 8 and 32 with
+NANOSERVE_LOOP_PROF set, at each commit in NANOSERVE_LOOP_SHAS (default:
+the pinned one), so a loop change is compared within one session.
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -29,6 +33,7 @@ MODEL = os.environ.get("NANOSERVE_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 ENGINE = os.environ.get("NANOSERVE_ENGINE", "paged_fused_graph")
 RUNS = os.environ.get("NANOSERVE_RUNS", "5")
 PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
+LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
@@ -62,6 +67,25 @@ def vprof_phase() -> int:
         cwd=REPO,
         check=False,
     )
+
+
+def loop_phase() -> int:
+    rc = 0
+    for sha in LOOP_SHAS or [SHA]:
+        sh(f"git checkout -q {sha} && git log --oneline -1", cwd=REPO)
+        d = f"{OUT}/loopprof/{sha[:7]}"
+        os.makedirs(d, exist_ok=True)
+        for c in (8, 32):
+            rc |= sh(
+                f"NANOSERVE_LOOP_PROF={d}/c{c}.json .venv/bin/python -m bench.compare "
+                f"--servers nanoserve --engine {ENGINE} --device cuda --model {MODEL} "
+                f"--concurrency {c} --runs 2 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+                f"--out {d}/compare_c{c}.json --md {d}/compare_c{c}.md",
+                cwd=REPO,
+                check=False,
+            )
+    sh(f"git checkout -q {SHA}", cwd=REPO)
+    return rc
 
 
 def vllm_phase() -> int:
@@ -132,6 +156,8 @@ def main() -> int:
             cwd=REPO,
             check=False,
         )
+    if "loop" in PHASES:
+        rc |= loop_phase()
     if "vprof" in PHASES:
         rc |= vprof_phase()
     if "vllm" in PHASES:
