@@ -34,7 +34,7 @@ UPTIME_STATUS = f"{REPO}/blob/uptime/uptime/STATUS.md"
 
 STYLE = """
 body{font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1b1f23}
-h1{font-size:1.7rem}h2{font-size:1.25rem;margin-top:2.2rem;border-bottom:1px solid #e1e4e8;padding-bottom:.3rem}h3{font-size:1.05rem;margin-top:1.4rem}
+h1{font-size:1.7rem}h4{font-size:.95rem;margin:1rem 0 .2rem}h2{font-size:1.25rem;margin-top:2.2rem;border-bottom:1px solid #e1e4e8;padding-bottom:.3rem}h3{font-size:1.05rem;margin-top:1.4rem}
 table{border-collapse:collapse;width:100%;margin:.8rem 0}th,td{border:1px solid #e1e4e8;padding:.35rem .6rem;text-align:right;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left}th{background:#f6f8fa}td.l{text-align:left}
 .meta{color:#586069;font-size:.9rem}.missed{color:#b31d28;font-weight:600}.met{color:#22863a;font-weight:600}.other{color:#6a737d;font-weight:600}
@@ -527,17 +527,27 @@ def _scale3b(ctx: Ctx) -> str:
     )
 
 
+def _session(ctx: Ctx, tag: str) -> str:
+    out = ""
+    for order, label in (("vllm", "vLLM first"), ("nanoserve", "nanoserve first")):
+        out += f"<h4>{label}</h4>" + guarded(
+            lambda c, f=f"compare_t4_{order}_first_{tag}": _t4_table(c, f), ctx
+        )
+    return out
+
+
 def sec_t4(ctx: Ctx) -> str:
     return (
         "<p>Prior measurements on a Kaggle T4, not this Mac: vLLM does not run on "
         "macOS. <code>Qwen/Qwen2.5-1.5B-Instruct</code> in fp16, the same harness as "
-        "the Mac table (greedy completions, the run count per cell shown with each table), run twice with the "
-        "server order swapped. These are the latest runs, after CUDA graphs were "
-        "captured up to the batch limit.</p>"
-        "<h3>vLLM first</h3>"
-        + guarded(lambda c: _t4_table(c, "compare_t4_vllm_first_v6"), ctx)
-        + "<h3>nanoserve first</h3>"
-        + guarded(lambda c: _t4_table(c, "compare_t4_nanoserve_first_v6"), ctx)
+        "the Mac table (greedy completions; the run count per cell is shown with "
+        "each table), run twice per session with the server order swapped.</p>"
+        "<h3>Latest session: incremental detokenization and the overlapped step</h3>"
+        "<p>The engine after the serving-loop changes described "
+        '<a href="#loop">below</a>.</p>'
+        + _session(ctx, "v8")
+        + "<h3>Earlier session: CUDA graphs up to the batch limit</h3>"
+        + _session(ctx, "v6")
         + guarded(_first_session, ctx)
         + "<h3>Qwen2.5-0.5B on a matched offered load</h3>"
         + guarded(_match, ctx)
@@ -644,6 +654,221 @@ def sec_stepprof(ctx: Ctx) -> str:
         "so its residual is no finer than that.</p>"
         "<h3>Batch 32</h3>" + table(["", "nanoserve", "vLLM"], rows32)
     )
+
+
+LOOP_STEPS = {
+    "d4a78aa": "before",
+    "fd348bc": "incremental detokenization",
+    "a42ca28": "plus the overlapped step",
+}
+
+
+def sec_loop(ctx: Ctx) -> str:
+    base = ctx.root / "results" / "loopprof_t4"
+    if not base.is_dir():
+        raise Missing("results/loopprof_t4/")
+    commits = sorted(
+        (d.name for d in base.iterdir() if (d / "compare_c32.json").exists()),
+        key=lambda c: ctx.j(f"results/loopprof_t4/{c}/compare_c32.json")["environment"][
+            "date"
+        ],
+    )
+    if not commits:
+        raise Missing("results/loopprof_t4/<commit>/compare_c32.json")
+
+    def served(c: str, conc: int, key: str) -> str:
+        f = f"results/loopprof_t4/{c}/compare_c{conc}.json"
+        n = sum(len(x["runs"]) for x in ctx.j(f)["cells"])
+        fmt = "{:,.1f}" if key == "tokens_per_s" else "{:.1f}"
+        return ctx.n(
+            f"(sum(r['{key}'] for c in j('{f}')['cells'] for r in c['runs'])/{n})", fmt
+        )
+
+    def prof(c: str, b: int, key: str, fmt: str) -> str:
+        return ctx.n(
+            f"j('results/loopprof_t4/{c}/c{b}.json')['by_batch']['{b}']['{key}']", fmt
+        )
+
+    rows32, rows8 = [], []
+    for c in commits:
+        label = f"<code>{esc(c)}</code> {esc(LOOP_STEPS.get(c, ''))}"
+        rows32.append(
+            [
+                label,
+                prof(c, 32, "deliver_ms", "{:.2f}"),
+                prof(c, 32, "step_ms", "{:.1f}"),
+                prof(c, 32, "loop_ms", "{:.1f}"),
+                served(c, 32, "tpot_p50_ms"),
+                served(c, 32, "tokens_per_s"),
+            ]
+        )
+        rows8.append(
+            [
+                label,
+                prof(c, 8, "deliver_ms", "{:.2f}"),
+                prof(c, 8, "step_ms", "{:.1f}"),
+                prof(c, 8, "loop_ms", "{:.1f}"),
+                served(c, 8, "tpot_p50_ms"),
+                served(c, 8, "tokens_per_s"),
+            ]
+        )
+    runs = sum(
+        len(x["runs"])
+        for x in ctx.j(f"results/loopprof_t4/{commits[-1]}/compare_c32.json")["cells"]
+    )
+    head = [
+        "Commit",
+        "deliver ms/pass",
+        "wait for step ms/pass",
+        "whole pass ms",
+        "served TPOT p50 ms",
+        "served tok/s",
+    ]
+    return (
+        "<p>An opt-in timer (<code>server/loopprof.py</code>) splits each pass of "
+        "the serving loop into admission, eviction, the step and delivery (the "
+        "per-row callbacks that detokenize and stream). Two changes followed: "
+        "incremental detokenization, and an overlapped step (the next step is "
+        "issued before the host waits for the previous step's tokens). One Kaggle "
+        f"T4 session ran the commits one after another, nanoserve alone, {runs} runs "
+        "each. They ran in sequence on one card, so drift over the session is not "
+        "separated from the changes.</p>"
+        + meta(ctx, f"results/loopprof_t4/{commits[-1]}/compare_c32.json")
+        + "<h3>Concurrency 32</h3>"
+        + table(head, rows32)
+        + "<h3>Concurrency 8</h3>"
+        + table(head, rows8)
+        + "<p>The last commit against vLLM in the same session is the latest T4 "
+        'session <a href="#t4">above</a>.</p>'
+    )
+
+
+def sec_compiled(ctx: Ctx) -> str:
+    p = "results/graph_compile_check_t4.json"
+    d = ctx.j(p)
+    R = f"j('{p}')['results']"
+    rows = []
+    for i, r in enumerate(d["results"]):
+        g, c = r["graph_tok_s"], r["compiled_tok_s"]
+        cm = ctx.n(f"{R}[{i}]['compiled_tok_s']['mean']", "{:,.1f}")
+        gm = ctx.n(f"{R}[{i}]['graph_tok_s']['mean']", "{:,.1f}")
+        rows.append(
+            [
+                str(r["batch"]),
+                f"{cm} ({c['min']:,.1f}–{c['max']:,.1f})",
+                f"{gm} ({g['min']:,.1f}–{g['max']:,.1f})",
+                ctx.n(f"{R}[{i}]['speedup']", "{:.2f}")
+                + "x"
+                + (" (within noise)" if r["ranges_overlap"] else ""),
+                f"{r['rows_token_exact']} of {r['rows']}",
+                ctx.n(f"{R}[{i}]['build_s']['compiled']", "{:.1f}")
+                + " / "
+                + ctx.n(f"{R}[{i}]['build_s']['graph']", "{:.1f}"),
+            ]
+        )
+    out = (
+        "<p>The engine <code>paged_fused_graph_compiled</code> runs each decoder "
+        "layer and the final norm through <code>torch.compile</code> while the CUDA "
+        "graph is captured, so the graph replays inductor's fused kernels; "
+        "compilation stops at paged attention. Measured against the plain graphed "
+        "engine in the same Kaggle T4 session. It has not yet been measured against "
+        "vLLM in the same session.</p>"
+        + meta(ctx, p)
+        + "<h3>Direct engine</h3>"
+        + table(
+            [
+                "Batch",
+                "compiled tok/s (min–max)",
+                "graphed tok/s (min–max)",
+                "speedup",
+                "rows token-exact",
+                "first capture s (compiled / graphed)",
+            ],
+            rows,
+        )
+    )
+
+    def served(ctx: Ctx) -> str:
+        rows = []
+        for order in ("graph", "compiled"):
+            for conc in (8, 32):
+                cells = []
+                for eng in ("paged_fused_graph_compiled", "paged_fused_graph"):
+                    f = f"results/compare_t4_fuse_{order}_first_{eng}.json"
+                    n = len(
+                        [
+                            r
+                            for c in ctx.j(f)["cells"]
+                            if c["concurrency"] == conc
+                            for r in c["runs"]
+                        ]
+                    )
+                    gen = f"for c in j('{f}')['cells'] if c['concurrency']=={conc} for r in c['runs'])/{n})"
+                    cells.append(ctx.n(f"(sum(r['tokens_per_s'] {gen}", "{:,.1f}"))
+                    cells.append(ctx.n(f"(sum(r['tpot_p50_ms'] {gen}", "{:.1f}"))
+                rows.append([f"{order} engine first", str(conc), *cells])
+        f0 = "results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.json"
+        return (
+            "<h3>Served alone, both engine orders</h3>"
+            + meta(ctx, f0)
+            + table(
+                [
+                    "Order",
+                    "Concurrency",
+                    "compiled tok/s",
+                    "compiled TPOT p50 ms",
+                    "graphed tok/s",
+                    "graphed TPOT p50 ms",
+                ],
+                rows,
+            )
+        )
+
+    def prof(ctx: Ctx) -> str:
+        q = "results/stepprof_t4_compiled.json"
+        sp = ctx.j(q)
+        idx = {(r["engine"], r["B"]): i for i, r in enumerate(sp["results"])}
+        g, c = idx[("paged_fused_graph", 8)], idx[("paged_fused_graph_compiled", 8)]
+        S = f"j('{q}')['results']"
+
+        def rest(i: int) -> str:
+            return ctx.n(
+                f"({S}[{i}]['gpu_busy_ms_per_step']-{S}[{i}]['top_kernels'][0]['gpu_ms_per_step']"
+                f"-{S}[{i}]['top_kernels'][1]['gpu_ms_per_step'])",
+                "{:.2f}",
+            )
+
+        def kern(i: int, k: int, key: str, fmt: str) -> str:
+            return ctx.n(f"{S}[{i}]['top_kernels'][{k}]['{key}']", fmt)
+
+        return (
+            "<h3>Step profile at batch 8</h3>"
+            + meta(ctx, q)
+            + table(
+                ["", "graphed", "compiled"],
+                [
+                    [
+                        "GPU work outside GEMM and attention, ms per step",
+                        rest(g),
+                        rest(c),
+                    ],
+                    [
+                        "third-largest kernel, launches per step",
+                        kern(g, 2, "calls_per_step", "{:.0f}"),
+                        kern(c, 2, "calls_per_step", "{:.0f}"),
+                    ],
+                    [
+                        "third-largest kernel, ms per step",
+                        kern(g, 2, "gpu_ms_per_step", "{:.2f}"),
+                        kern(c, 2, "gpu_ms_per_step", "{:.2f}"),
+                    ],
+                ],
+            )
+            + f'<p class="meta">Third-largest kernel: <code>{esc(sp["results"][g]["top_kernels"][2]["kernel"][:50])}</code> '
+            f"(graphed), <code>{esc(sp['results'][c]['top_kernels'][2]['kernel'][:50])}</code> (compiled).</p>"
+        )
+
+    return out + guarded(served, ctx) + guarded(prof, ctx)
 
 
 def sec_prefix(ctx: Ctx) -> str:
@@ -1073,7 +1298,7 @@ def verdict(ok: bool | None, text: str | None = None) -> str:
 
 def target_rows(ctx: Ctx) -> list[list[str]]:
     rows: list[list[str]] = []
-    vf, nf = "compare_t4_vllm_first_v6", "compare_t4_nanoserve_first_v6"
+    vf, nf = "compare_t4_vllm_first_v8", "compare_t4_nanoserve_first_v8"
     gs, vr = "nanoserve/paged_fused_graph", "vllm/cuda"
 
     def row(target: str, fn) -> None:
@@ -1116,18 +1341,17 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
 
     def c1():
         a, b, s = pct_at(1, 100, "1.5B")
-        noise = [overlap(ctx.runs(f, gs, 1), ctx.runs(f, vr, 1)) for f in (vf, nf)]
-        if min(a, b) >= 100:
-            v = verdict(True)
-        elif all(noise):
-            s += (
-                ", means below 100% in both orders but both within noise: "
-                "vLLM's own runs spread widely at one request"
-            )
-            v = verdict(None, "not settled")
-        else:
-            v = verdict(False)
-        return s, v, link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json")
+        src = link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json")
+        apart = [not overlap(ctx.runs(f, gs, 1), ctx.runs(f, vr, 1)) for f in (vf, nf)]
+        if min(a, b) >= 100 and all(apart):
+            return s, verdict(True), src
+        if max(a, b) < 100 and all(apart):
+            return s, verdict(False), src
+        if all(apart):
+            s += "; within each order the ranges are apart, but on opposite sides"
+            return s, verdict(None, "not settled: server order decides it"), src
+        s += "; the ranges overlap in at least one order"
+        return s, verdict(None, "not settled: within noise"), src
 
     def ttft_mac():
         cells = _mac_ttft(ctx, ctx.j("results/compare.json"))
@@ -1171,7 +1395,7 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
             s + "; no 7B to 8B model has been run against vLLM",
             verdict(None, "met at 1.5B only; 7B–8B not measured")
             if ok
-            else verdict(None, "not measured at 7B–8B; missed at 1.5B"),
+            else verdict(None, "not measured at 7B–8B; below 90% at 1.5B"),
             link(f"results/{vf}.json"),
         )
 
@@ -1300,6 +1524,8 @@ SECTIONS = [
         "Where the concurrency-8 gap is: one decode step against vLLM",
         sec_stepprof,
     ),
+    ("loop", "Serving loop", sec_loop),
+    ("compiled", "Compiled graph step", sec_compiled),
     ("prefix", "Shared-prefix serving", sec_prefix),
     ("spec", "Speculative decoding with a draft model", sec_spec),
     ("quant", "Weight-only int8 and int4", sec_quant),
@@ -1354,6 +1580,7 @@ def build(out: Path, root: Path = ROOT, commit: str | None = None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     (out / "results").mkdir(exist_ok=True)
     for rel in sorted(ctx.read):
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / rel, out / rel)
     (out / "index.html").write_text(page)
     (out / ".nojekyll").write_text("")
@@ -1367,7 +1594,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--commit", default=None)
     a = ap.parse_args(argv)
     p = build(a.out, a.root, a.commit)
-    n = len(list((a.out / "results").iterdir()))
+    n = sum(1 for f in (a.out / "results").rglob("*") if f.is_file())
     print(f"wrote {p} and {n} results files")
     return 0
 

@@ -75,6 +75,41 @@ MUST_TIE = {
     "99",
     "771",
     "170",
+    # latest T4 session against vLLM (v8)
+    "80",
+    "79",
+    "83",
+    "122",
+    "1,023.6",
+    "1,302.3",
+    "1,239.3",
+    # serving loop
+    "1.88",
+    "0.95",
+    "26.0",
+    "28.7",
+    "28.8",
+    "963.0",
+    "1,032.0",
+    "354.4",
+    "358.1",
+    "19.3",
+    # compiled graph step
+    "433.5",
+    "407.7",
+    "1,114.8",
+    "1.06",
+    "1.04",
+    "64",
+    "384.5",
+    "363.3",
+    "1,101.9",
+    "1,053.5",
+    "26.9",
+    "3.33",
+    "2.34",
+    "169",
+    "112",
     "232.0",
     "386.1",
 }
@@ -211,8 +246,9 @@ def test_build_copies_every_file_it_reads(tmp_path):
     site.build(out, commit="0123456789abcdef")
     page = (out / "index.html").read_text()
     assert "Built from commit <code>0123456</code>" in page
-    copied = {p.name for p in (out / "results").iterdir()}
-    assert "compare.json" in copied and "lora_study.json" in copied
+    res = out / "results"
+    copied = {str(p.relative_to(res)) for p in res.rglob("*") if p.is_file()}
+    assert {"compare.json", "lora_study.json", "loopprof_t4/a42ca28/c32.json"} <= copied
     for name in copied:
         assert (out / "results" / name).read_bytes() == (
             ROOT / "results" / name
