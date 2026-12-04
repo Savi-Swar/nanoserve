@@ -10,7 +10,20 @@ GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
 Phase "prefix" serves the shared-prefix workload with the gather engine
 without and with --prefix-cache, vLLM as the reference, both orders.
 Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
-kernels per decode step, fused eager vs graphed, batch 8 and 32).
+kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
+"vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
+at the same batches and prompt, so the two kernel lists can be compared.
+Phase "fuse" measures the compiled graph engine against the plain one in
+the same session: bench.graph_compile_check (greedy agreement, tok/s,
+capture time), bench.stepprof on both engines, and bench.compare serving
+each engine alone at concurrency 8 and 32, in both orders.
+Phase "loop" splits the serving loop outside the decode step
+(server.loopprof): nanoserve alone at concurrency 8 and 32 with
+NANOSERVE_LOOP_PROF set, at each commit in NANOSERVE_LOOP_SHAS (default:
+the pinned one), so a loop change is compared within one session.
+Phase "lora" runs bench.lora_study on CUDA at each commit in
+NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
+commit order, so a LoRA change gets a before/after within one session.
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -29,6 +42,8 @@ MODEL = os.environ.get("NANOSERVE_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 ENGINE = os.environ.get("NANOSERVE_ENGINE", "paged_fused_graph")
 RUNS = os.environ.get("NANOSERVE_RUNS", "5")
 PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
+LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
+LORA_SHAS = [s for s in os.environ.get("NANOSERVE_LORA_SHAS", "").split(",") if s]
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
@@ -42,7 +57,9 @@ def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
     return subprocess.run(cmd, shell=True, cwd=cwd, check=check).returncode
 
 
-def vllm_phase() -> int:
+def install_vllm() -> None:
+    if os.path.exists(f"{VLLM_VENV}/bin/python"):
+        return
     sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
     # --python, not VIRTUAL_ENV: the Kaggle image points uv at the system
     # interpreter, and the first run installed vLLM there
@@ -50,6 +67,94 @@ def vllm_phase() -> int:
     sh(
         f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
     )
+
+
+def vprof_phase() -> int:
+    install_vllm()
+    return sh(
+        f"{VLLM_VENV}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
+        "--batches 8 32 --out results/stepprof_t4_vllm.json",
+        cwd=REPO,
+        check=False,
+    )
+
+
+def fuse_phase() -> int:
+    rc = sh(
+        f".venv/bin/python -m bench.graph_compile_check --model {MODEL} "
+        "--batch 8 32 --label t4",
+        cwd=REPO,
+        check=False,
+    )
+    rc |= sh(
+        f".venv/bin/python -m bench.stepprof --device cuda --model {MODEL} "
+        "--engines paged_fused_graph paged_fused_graph_compiled --batches 8 32 "
+        "--steps 20 --label t4_compiled",
+        cwd=REPO,
+        check=False,
+    )
+    for tag, engines in (
+        ("graph_first", ("paged_fused_graph", "paged_fused_graph_compiled")),
+        ("compiled_first", ("paged_fused_graph_compiled", "paged_fused_graph")),
+    ):
+        for eng in engines:
+            rc |= sh(
+                f".venv/bin/python -m bench.compare --servers nanoserve --engine {eng} "
+                f"--label {eng} --device cuda --model {MODEL} --concurrency 8 32 "
+                f"--runs {RUNS} --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+                f"--out {OUT}/fuse/{tag}_{eng}.json --md {OUT}/fuse/{tag}_{eng}.md",
+                cwd=REPO,
+                check=False,
+            )
+    for name in ("graph_compile_check_t4.json", "stepprof_t4_compiled.json"):
+        if os.path.exists(f"{REPO}/results/{name}"):
+            shutil.copy(f"{REPO}/results/{name}", OUT)
+    return rc
+
+
+def loop_phase() -> int:
+    rc = 0
+    for sha in LOOP_SHAS or [SHA]:
+        sh(f"git checkout -q {sha} && git log --oneline -1", cwd=REPO)
+        d = f"{OUT}/loopprof/{sha[:7]}"
+        os.makedirs(d, exist_ok=True)
+        for c in (8, 32):
+            rc |= sh(
+                f"NANOSERVE_LOOP_PROF={d}/c{c}.json .venv/bin/python -m bench.compare "
+                f"--servers nanoserve --engine {ENGINE} --device cuda --model {MODEL} "
+                f"--concurrency {c} --runs 2 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+                f"--out {d}/compare_c{c}.json --md {d}/compare_c{c}.md",
+                cwd=REPO,
+                check=False,
+            )
+    sh(f"git checkout -q {SHA}", cwd=REPO)
+    return rc
+
+
+def lora_phase(rounds: int = 2) -> int:
+    rc = 0
+    shas = LORA_SHAS or [SHA]
+    os.makedirs(f"{OUT}/lora", exist_ok=True)
+    for r in range(rounds):
+        # alternate the order so drift over the session hits both commits
+        for sha in shas if r % 2 == 0 else shas[::-1]:
+            sh(f"git checkout -q {sha} && git log --oneline -1", cwd=REPO)
+            label = f"t4_{sha[:7]}_r{r}"
+            rc |= sh(
+                f".venv/bin/python -m bench.lora_study --device cuda --model {MODEL} "
+                f"--batch 32 --runs 3 --label {label}",
+                cwd=REPO,
+                check=False,
+            )
+            f = f"{REPO}/results/lora_study_{label}.json"
+            if os.path.exists(f):
+                shutil.copy(f, f"{OUT}/lora/")
+    sh(f"git checkout -q {SHA}", cwd=REPO)
+    return rc
+
+
+def vllm_phase() -> int:
+    install_vllm()
     rc = 0
     # both server orders: the T4 heats and drops its clocks under load, so a
     # server measured first on a cold card can look faster than it is
@@ -143,6 +248,15 @@ def main() -> int:
             cwd=REPO,
             check=False,
         )
+    if "loop" in PHASES:
+        rc |= loop_phase()
+    if "lora" in PHASES:
+        rc |= lora_phase()
+    if "fuse" in PHASES:
+        os.makedirs(f"{OUT}/fuse", exist_ok=True)
+        rc |= fuse_phase()
+    if "vprof" in PHASES:
+        rc |= vprof_phase()
     if "vllm" in PHASES:
         rc |= vllm_phase()
     if "prefix" in PHASES:
@@ -152,6 +266,7 @@ def main() -> int:
         "compare_t4_tp.json",
         "compare_t4_tp.md",
         "stepprof_t4.json",
+        "stepprof_t4_vllm.json",
     ):
         if os.path.exists(f"{REPO}/results/{name}"):
             shutil.copy(f"{REPO}/results/{name}", OUT)

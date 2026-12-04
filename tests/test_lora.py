@@ -102,6 +102,41 @@ def test_mixed_batch_matches_merged_weights(adapters, fused):
         assert got[i] == _run(ref_runner, [_req(0, p)])[0], (i, a)
 
 
+def test_gather_cache_follows_rows_and_bank_changes(adapters):
+    """The per-projection gather cache must match the uncached math after
+    every kind of change: a steady batch keeps it, a new row order or a
+    freed slot (same slot list, contents changed) rebuilds it."""
+    m, bank = _with_bank(adapters)
+    lin = bank.layers[(0, "q_proj")]
+    torch.manual_seed(0)
+    x = torch.randn(2, 3, lin.base.in_features)
+    sx, sy = bank.slots["x"], bank.slots["y"]
+
+    def ref(slots):
+        idx = torch.tensor(slots)
+        a, b = lin.A[idx], lin.B[idx]
+        s = bank.scale_t[idx][:, None, None]
+        return lin.base(x) + torch.bmm(
+            torch.bmm(x, a.transpose(1, 2)) * s, b.transpose(1, 2)
+        )
+
+    bank.set_rows([sx, sy])
+    torch.testing.assert_close(lin(x), ref([sx, sy]))
+    epoch = bank.epoch
+    bank.set_rows([sx, sy])
+    assert bank.epoch == epoch  # steady batch: cache kept
+    torch.testing.assert_close(lin(x), ref([sx, sy]))
+    bank.set_rows([sy, sx])
+    torch.testing.assert_close(lin(x), ref([sy, sx]))
+    bank.set_rows([sx, sy])
+    bank.unload("y")  # no refs: freed (zeroed) at the next apply_pending
+    bank.set_rows([sx, sy])  # same list, slot sy now empty
+    assert bank.epoch > epoch
+    got = lin(x)
+    torch.testing.assert_close(got, ref([sx, sy]))
+    torch.testing.assert_close(got[1], lin.base(x)[1])  # row 2 is base again
+
+
 def test_peft_round_trip(tmp_path, adapters):
     write_peft(tmp_path / "x", adapters["x"])
     back = read_peft(tmp_path / "x")

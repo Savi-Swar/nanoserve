@@ -1,0 +1,31 @@
+{
+ "pid": 1089,
+ "steps": 2032,
+ "wall_s": 64.8,
+ "by_batch": {
+  "1": {
+   "steps": 1023,
+   "admit_ms": 0.73,
+   "evict_ms": 0.002,
+   "step_ms": 18.536,
+   "deliver_ms": 0.06,
+   "loop_ms": 19.329
+  },
+  "2": {
+   "steps": 1,
+   "admit_ms": 51.323,
+   "evict_ms": 0.004,
+   "step_ms": 17.563,
+   "deliver_ms": 0.073,
+   "loop_ms": 68.962
+  },
+  "8": {
+   "steps": 1008,
+   "admit_ms": 0.492,
+   "evict_ms": 0.002,
+   "step_ms": 19.343,
+   "deliver_ms": 0.29,
+   "loop_ms": 20.127
+  }
+ }
+}

@@ -186,7 +186,9 @@ def test_generate_and_stream_match_reference(svc, m, ref):
     assert svc.engine.state.alloc.num_free == 64
 
 
-@pytest.mark.parametrize("engine", ["paged_fused", "paged_fused_graph"])
+@pytest.mark.parametrize(
+    "engine", ["paged_fused", "paged_fused_graph", "paged_fused_graph_compiled"]
+)
 def test_service_serves_the_fused_engines(m, ref, engine):
     """serve.py exposes the fused and graphed engines (the T4 comparison
     runs them). Off CUDA they take the gather fallback, so the output must
@@ -355,3 +357,61 @@ def test_stream_never_emits_a_split_character_placeholder(m):
         s.stop()
     assert "".join(pieces) == "中!😀"
     assert all("\ufffd" not in p for p in pieces)
+
+
+@pytest.mark.parametrize("overlap", [False, True])
+def test_overlapped_steps_stay_exact_through_churn(m, overlap):
+    """Overlap issues step N+1 before step N's tokens are read. Under churn
+    (more requests than batch slots, staggered max_tokens so rows finish
+    while a step is in flight, arrivals mid-decode) every request must get
+    exactly its solo greedy output, every token must reach on_token once and
+    in order, and every block must come back."""
+    from server.engine import FusedPagedEngine
+
+    lens = [5, 17, 9, 24, 3, 12, 20, 7]
+    prompts = [
+        PROMPTS[i % len(PROMPTS)] + "!" * (i // len(PROMPTS)) for i in range(len(lens))
+    ]
+
+    def solo(p, n):
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp(n))]
+        while len(toks) < n:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp(n)))
+        return toks
+
+    want = [solo(p, n) for p, n in zip(prompts, lens)]
+    seen: dict[int, list[int]] = {}
+    done = threading.Event()
+    finished = []
+
+    def on_finish(r):
+        finished.append(r)
+        if len(finished) == len(lens):
+            done.set()
+
+    eng = FusedPagedEngine(
+        m,
+        on_finish=on_finish,
+        on_token=lambda r, t: seen.setdefault(r.id, []).append(t),
+        max_batch=3,
+        num_blocks=64,
+        block_size=4,
+        overlap=overlap,
+    )
+    eng.start()
+    try:
+        reqs = [Request(i, p, _sp(n)) for i, (p, n) in enumerate(zip(prompts, lens))]
+        for i, r in enumerate(reqs):
+            eng.submit(r)
+            if i % 3 == 2:
+                time.sleep(0.01)  # some arrive mid-decode
+        assert done.wait(60)
+    finally:
+        eng.stop()
+    for r, w in zip(reqs, want):
+        assert r.status == "done"
+        assert r.output_tokens == w, r.id
+        assert seen[r.id] == w, r.id
+    assert eng.state.alloc.num_free == 64
