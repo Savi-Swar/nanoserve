@@ -542,7 +542,14 @@ def sec_t4(ctx: Ctx) -> str:
         "macOS. <code>Qwen/Qwen2.5-1.5B-Instruct</code> in fp16, the same harness as "
         "the Mac table (greedy completions; the run count per cell is shown with "
         "each table), run twice per session with the server order swapped.</p>"
-        "<h3>Latest session: incremental detokenization and the overlapped step</h3>"
+        "<h3>Latest session: the compiled graph step</h3>"
+        "<p>The engine <code>paged_fused_graph_compiled</code> described "
+        '<a href="#compiled">below</a>, at commit <code>3f9a49c</code>, which '
+        "includes the serving-loop changes. A different Kaggle session from the "
+        "one below, so the change between the two mixes the engine with drift "
+        "between sessions.</p>"
+        + _session(ctx, "compiled")
+        + "<h3>Earlier session: incremental detokenization and the overlapped step</h3>"
         "<p>The engine after the serving-loop changes described "
         '<a href="#loop">below</a>.</p>'
         + _session(ctx, "v8")
@@ -771,8 +778,8 @@ def sec_compiled(ctx: Ctx) -> str:
         "layer and the final norm through <code>torch.compile</code> while the CUDA "
         "graph is captured, so the graph replays inductor's fused kernels; "
         "compilation stops at paged attention. Measured against the plain graphed "
-        "engine in the same Kaggle T4 session. It has not yet been measured against "
-        "vLLM in the same session.</p>"
+        "engine in the same Kaggle T4 session. Its run against vLLM is the latest "
+        'T4 session <a href="#t4">above</a>.</p>'
         + meta(ctx, p)
         + "<h3>Direct engine</h3>"
         + table(
@@ -1298,8 +1305,9 @@ def verdict(ok: bool | None, text: str | None = None) -> str:
 
 def target_rows(ctx: Ctx) -> list[list[str]]:
     rows: list[list[str]] = []
-    vf, nf = "compare_t4_vllm_first_v8", "compare_t4_nanoserve_first_v8"
-    gs, vr = "nanoserve/paged_fused_graph", "vllm/cuda"
+    # the latest engine against vLLM: the compiled graph step
+    vf, nf = "compare_t4_vllm_first_compiled", "compare_t4_nanoserve_first_compiled"
+    gs, vr = "nanoserve/paged_fused_graph_compiled", "vllm/cuda"
 
     def row(target: str, fn) -> None:
         try:
@@ -1332,7 +1340,7 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         return a, b, s
 
     def c8():
-        a, b, s = pct_at(8, 90, "1.5B")
+        a, b, s = pct_at(8, 90, "1.5B, compiled engine")
         return (
             s,
             verdict(min(a, b) >= 90),
@@ -1340,7 +1348,7 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         )
 
     def c1():
-        a, b, s = pct_at(1, 100, "1.5B")
+        a, b, s = pct_at(1, 100, "1.5B, compiled engine")
         src = link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json")
         apart = [not overlap(ctx.runs(f, gs, 1), ctx.runs(f, vr, 1)) for f in (vf, nf)]
         if min(a, b) >= 100 and all(apart):
@@ -1383,13 +1391,13 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
                 vals.append(f"{ctx.n(o, '{:,.0f}')} vs {ctx.n(v, '{:,.0f}')} ms")
             parts.append(f"concurrency {conc}: " + " and ".join(vals))
         return (
-            "; ".join(parts) + " (1.5B, T4, both orders)",
+            "; ".join(parts) + " (1.5B, compiled engine, T4, both orders)",
             verdict(not missed),
             link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json"),
         )
 
     def c32():
-        a, b, s = pct_at(32, 90, "1.5B")
+        a, b, s = pct_at(32, 90, "1.5B, compiled engine")
         ok = min(a, b) >= 90
         return (
             s + "; no 7B to 8B model has been run against vLLM",
