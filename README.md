@@ -261,6 +261,28 @@ directly. At
 batch 32 the steps are 24.6 and 21.5 ms, and the served TPOT sits
 7.1 ms above nanoserve's step against 2.1 ms for vLLM.
 
+**Merging the decode projections.** Two flags in `server/decode_gemm.py`,
+both off by default ([DESIGN.md](DESIGN.md) item 18). The first merges each
+layer's q, k and v projections into one GEMM and its gate and up
+projections into another, which cuts GEMM launches per decode step from 197
+to 113 ([step profile](results/stepprof_t4_gemv.json)). The second routes a
+projection to a Triton skinny GEMM wherever a T4 dispatch table, built from
+a per-shape benchmark ([results/gemv_dispatch_t4.json](results/gemv_dispatch_t4.json)),
+says it beats cuBLAS. Kaggle T4 sessions generated 128 tokens per row on
+the graphed engine, the variants interleaved, three runs each, and every row
+is token-exact against both flags off
+([batch 8 and 32](results/gemv_check_t4.json), commit `37871ae`;
+[batch 1, 2 and 4](results/gemv_check_t4_gemv_small.json), commit `480da0b`).
+Merging takes batch 32 from 1,039.6 to 1,054.4 tok/s, ranges apart, and
+batch 8 from 385.7 to 389.9, ranges overlapping. The skinny GEMM wins only
+at the smallest batches: 55.0 to 60.7 tok/s at batch 1 and 108.6 to 116.3 at
+batch 2. At batch 4 it gives 214.1 against 214.2 for merging alone, and from
+batch 8 up the table never selects it, because it loses to cuBLAS in
+every shape there. At batch 8 the merged GEMMs take 13.85 ms per step,
+against 12.73 ms to read the 3.087 GB of fp16 weights once at the copy
+bandwidth the same session measured, so little is left there for a GEMM
+kernel to win.
+
 **The serving loop.** The step-versus-TPOT difference above pointed at the
 loop around the step. An opt-in timer (`server/loopprof.py`, set
 `NANOSERVE_LOOP_PROF`) splits each pass into admission, eviction, the step,
