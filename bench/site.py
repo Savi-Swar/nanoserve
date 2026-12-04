@@ -1054,7 +1054,8 @@ def sec_uptime(ctx: Ctx) -> str:
         "public endpoint on a schedule and renders a status page on the "
         f'<code>uptime</code> branch: <a href="{UPTIME_STATUS}">STATUS.md</a>. It is '
         "reported, not a target: the roadmap's uptime goal was replaced by a soak "
-        "test, and the probe's schedule has not yet been shown to fire on time.</p>"
+        "test (72 h of scripted load from GitHub runners, <code>bench/soak.py</code>), "
+        "and the probe's schedule has not yet been shown to fire on time.</p>"
     )
 
 
@@ -1262,9 +1263,11 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
     row("50 LoRA adapters hot-swapped with under 5% throughput cost", lora)
     rows.append(
         [
-            "99.9% uptime over 90 days",
-            f'probe reported on the <a href="{UPTIME_STATUS}">uptime branch</a>',
-            verdict(None, "not a target"),
+            "72 h soak of the public endpoint under scripted load, with rate "
+            "limits and a status page (replaced 99.9% over 90 days)",
+            "soak workflow built (<code>.github/workflows/soak.yml</code>), not yet run; "
+            f'the uptime probe is reported on the <a href="{UPTIME_STATUS}">uptime branch</a>',
+            verdict(None, "not yet run"),
             "",
         ]
     )
