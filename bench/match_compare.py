@@ -2,7 +2,9 @@
 
 The single-run 81% needs the same discipline every other headline got: five
 runs of each system on the identical workload, a 95% CI each, and a ratio
-quoted as an interval. Reads results/repeat.json (nanoserve side, from
+quoted as an interval. The CI is a Student-t interval (n - 1 degrees of
+freedom, the critical values bench.repeat uses): with five runs a normal 1.96
+would understate it by about 30%. Reads results/repeat.json (nanoserve side, from
 bench.repeat) and results/vllm_m*.json (five vllm_ref runs).
 
     python -m bench.match_compare
@@ -14,13 +16,23 @@ import glob
 import json
 import math
 
+from bench.repeat import _tcrit
+
 
 def ci95(xs):
+    """Mean and the half-width of its two-sided 95% Student-t interval."""
     n = len(xs)
+    if n < 2:
+        raise ValueError("a confidence interval needs at least two runs")
     mean = sum(xs) / n
-    var = sum((x - mean) ** 2 for x in xs) / max(1, n - 1)
-    half = 1.96 * math.sqrt(var / n)
+    var = sum((x - mean) ** 2 for x in xs) / (n - 1)
+    half = _tcrit(n - 1) * math.sqrt(var / n)
     return mean, half
+
+
+def ratio_interval(om, oh, vm, vh):
+    """Conservative interval for om/vm from the two means' intervals."""
+    return (om - oh) / (vm + vh), (om + oh) / (vm - vh)
 
 
 def main():
@@ -36,8 +48,7 @@ def main():
             vs.append(json.load(f)["throughput"])
     vm, vh = ci95(vs)
 
-    lo = (om - oh) / (vm + vh)
-    hi = (om + oh) / (vm - vh)
+    lo, hi = ratio_interval(om, oh, vm, vh)
     print(f"{name}: {om:.1f} +/- {oh:.1f} tok/s (n={len(xs)})")
     print(f"vllm:   {vm:.1f} +/- {vh:.1f} tok/s (n={len(vs)})")
     print(
@@ -49,6 +60,7 @@ def main():
         "vllm": {"mean": vm, "ci": vh, "runs": vs},
         "ratio": om / vm,
         "ratio_interval": [lo, hi],
+        "interval": "95% Student-t on each mean (n - 1 df), ratio bounds from both",
     }
     with open("results/match.json", "w") as f:
         json.dump(out, f, indent=2)

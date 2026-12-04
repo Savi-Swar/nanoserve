@@ -7,6 +7,8 @@ and runs bench.compare with vLLM as the reference at concurrency 1, 8 and
 32 in both server orders. Phase "tp" (the T4 x2 machine has two cards)
 checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
+Phase "prefix" serves the shared-prefix workload with the gather engine
+without and with --prefix-cache, vLLM as the reference, both orders.
 Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
 kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
 "vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
@@ -172,6 +174,33 @@ def vllm_phase() -> int:
     return rc
 
 
+def prefix_phase() -> int:
+    """The shared-prefix workload (32 prompts behind one ~300-token
+    preamble): the gather engine without and with --prefix-cache (the prefix
+    cache needs the gather path), vLLM (prefix caching on by default in its
+    V1 engine) as the reference. Both server orders."""
+    sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
+    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
+    sh(
+        f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
+    )
+    rc = 0
+    for tag, order in (
+        ("vllm_first", "vllm nanoserve nanoserve_prefix"),
+        ("nanoserve_first", "nanoserve_prefix nanoserve vllm"),
+    ):
+        rc |= sh(
+            f".venv/bin/python -m bench.compare --workload shared-prefix --servers {order} "
+            f"--vllm-python {VLLM_VENV}/bin/python --engine paged --device cuda "
+            f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+            "--wait-quiet 60 --max-swap-gb 0 "
+            f"--out results/compare_t4_prefix_{tag}.json --md results/compare_t4_prefix_{tag}.md",
+            cwd=REPO,
+            check=False,
+        )
+    return rc
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
@@ -230,6 +259,8 @@ def main() -> int:
         rc |= vprof_phase()
     if "vllm" in PHASES:
         rc |= vllm_phase()
+    if "prefix" in PHASES:
+        rc |= prefix_phase()
     for name in (
         "tp_check.json",
         "compare_t4_tp.json",
@@ -239,7 +270,12 @@ def main() -> int:
     ):
         if os.path.exists(f"{REPO}/results/{name}"):
             shutil.copy(f"{REPO}/results/{name}", OUT)
-    for tag in ("vllm_first", "nanoserve_first"):
+    for tag in (
+        "vllm_first",
+        "nanoserve_first",
+        "prefix_vllm_first",
+        "prefix_nanoserve_first",
+    ):
         for ext in ("json", "md"):
             f = f"{REPO}/results/compare_t4_{tag}.{ext}"
             if os.path.exists(f):
