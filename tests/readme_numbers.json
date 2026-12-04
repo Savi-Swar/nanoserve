@@ -222,7 +222,8 @@
    "text": "53",
    "expr": [
     "rx(S, r'Qwen2.5-1.5B[^\\n]*B\\* (\\d+)')",
-    "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)"
+    "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
+    "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_vllm_first.json')['cells'] if c['server']=='nanoserve/paged' and c['concurrency']==1 for r in c['runs'])/5)"
    ],
    "fmt": "{:.0f}"
   },
@@ -1319,6 +1320,39 @@
   {
    "text": "179",
    "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "56",
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_vllm_first.json')['cells'] if c['server']=='nanoserve/paged+prefix' and c['concurrency']==1 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "54",
+   "expr": [
+    "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged' and c['concurrency']==1 for r in c['runs'])/5)",
+    "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged+prefix' and c['concurrency']==1 for r in c['runs'])/5)"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "92",
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "166",
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "67",
+   "expr": "min(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "177",
+   "expr": "max(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])",
    "fmt": "{:.0f}"
   }
  ]

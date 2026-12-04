@@ -239,10 +239,14 @@ prefix cache needs the gather engine (`paged`), so both nanoserve rows run
 it; vLLM caches prefixes by default. With `--prefix-cache`, TTFT p50 falls
 from 496 to 408 ms at concurrency 8 and from 2,082 to 1,629 at 32 with vLLM
 first (496 to 403 and 2,080 to 1,673 with nanoserve first), TTFT p99 at
-concurrency 1 falls 36% (to 58 ms), and tokens/s at 32 rises from 382.2
+concurrency 1 falls 36% (to 58 ms) while its p50 does not improve (53 to
+56 ms and 54 to 54), so at one request the cache trims the tail only; and
+tokens/s at 32 rises from 382.2
 to 404.8 (385.4 to 398.8), with the five-run ranges apart in both orders.
-The engine underneath is the limit: the gather path runs at 34% to 41% of
-vLLM, whose TTFT p50 is 91 and 179 ms at those concurrencies. Running
+The ratios are consistent with the engine underneath being the limit: the
+gather path runs at 34% to 41% of vLLM, whose TTFT p50 is 91 and 179 ms at
+those concurrencies with vLLM first (92 and 166 with nanoserve first; its
+concurrency-8 runs alone span 67 to 177 ms). Running
 the prefix cache on the fused graphed engine is the open step for this
 workload.
 
