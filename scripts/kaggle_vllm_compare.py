@@ -19,6 +19,9 @@ Phase "loop" splits the serving loop outside the decode step
 (server.loopprof): nanoserve alone at concurrency 8 and 32 with
 NANOSERVE_LOOP_PROF set, at each commit in NANOSERVE_LOOP_SHAS (default:
 the pinned one), so a loop change is compared within one session.
+Phase "lora" runs bench.lora_study on CUDA at each commit in
+NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
+commit order, so a LoRA change gets a before/after within one session.
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -38,6 +41,7 @@ ENGINE = os.environ.get("NANOSERVE_ENGINE", "paged_fused_graph")
 RUNS = os.environ.get("NANOSERVE_RUNS", "5")
 PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
 LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
+LORA_SHAS = [s for s in os.environ.get("NANOSERVE_LORA_SHAS", "").split(",") if s]
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
@@ -125,6 +129,28 @@ def loop_phase() -> int:
     return rc
 
 
+def lora_phase(rounds: int = 2) -> int:
+    rc = 0
+    shas = LORA_SHAS or [SHA]
+    os.makedirs(f"{OUT}/lora", exist_ok=True)
+    for r in range(rounds):
+        # alternate the order so drift over the session hits both commits
+        for sha in shas if r % 2 == 0 else shas[::-1]:
+            sh(f"git checkout -q {sha} && git log --oneline -1", cwd=REPO)
+            label = f"t4_{sha[:7]}_r{r}"
+            rc |= sh(
+                f".venv/bin/python -m bench.lora_study --device cuda --model {MODEL} "
+                f"--batch 32 --runs 3 --label {label}",
+                cwd=REPO,
+                check=False,
+            )
+            f = f"{REPO}/results/lora_study_{label}.json"
+            if os.path.exists(f):
+                shutil.copy(f, f"{OUT}/lora/")
+    sh(f"git checkout -q {SHA}", cwd=REPO)
+    return rc
+
+
 def vllm_phase() -> int:
     install_vllm()
     rc = 0
@@ -195,6 +221,8 @@ def main() -> int:
         )
     if "loop" in PHASES:
         rc |= loop_phase()
+    if "lora" in PHASES:
+        rc |= lora_phase()
     if "fuse" in PHASES:
         os.makedirs(f"{OUT}/fuse", exist_ok=True)
         rc |= fuse_phase()
