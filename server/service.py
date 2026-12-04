@@ -77,16 +77,45 @@ class _Track:
     Created for every request that streams or carries stop sequences; the
     plain benchmark path (neither) pays nothing."""
 
-    __slots__ = ("cut", "ids", "sent", "stop_ids", "stopped", "stream", "watch")
+    __slots__ = (
+        "cut",
+        "ids",
+        "prefix",
+        "read",
+        "sent",
+        "stop_ids",
+        "stopped",
+        "stream",
+        "text",
+        "watch",
+    )
 
     def __init__(self, stop=(), stop_token_ids=(), stream: _Stream | None = None):
         self.ids: list[int] = []
         self.sent = 0  # characters released (no stop strings)
+        self.text = ""  # decoded text of ids, up to the last whole character
+        self.prefix = 0  # ids[prefix:read] is the window already in text
+        self.read = 0
         self.watch = StopWatch(stop) if stop else None
         self.stop_ids = set(stop_token_ids)
         self.stream = stream
         self.cut: int | None = None  # output tokens kept when a stop hit
         self.stopped = False
+
+
+def detok_step(model, tr: _Track) -> str:
+    """Text of tr.ids so far, decoding only the tail since the last whole
+    character instead of every id on every token (that was O(n^2) per
+    request, on the engine thread, for every streaming row). Same text as
+    decode(ids).rstrip(U+FFFD) for a byte-level tokenizer: the window starts
+    at a character boundary, and a trailing partial character waits for its
+    last byte."""
+    prev = model.decode_text(tr.ids[tr.prefix : tr.read])
+    new = model.decode_text(tr.ids[tr.prefix :])
+    if len(new) > len(prev) and not new.endswith("\ufffd"):
+        tr.text += new[len(prev) :]
+        tr.prefix, tr.read = tr.read, len(tr.ids)
+    return tr.text
 
 
 def _tokens_before(model, ids: list[int], nchars: int) -> int:
@@ -279,7 +308,7 @@ class InferenceService:
         # a character split across tokens decodes as a trailing U+FFFD until
         # its last byte arrives; never stream that placeholder (the client
         # would keep it while the final text has the real character)
-        full = self.m.decode_text(tr.ids).rstrip("\ufffd")
+        full = detok_step(self.m, tr)
         if tr.watch is not None:
             delta = tr.watch.feed(full)
             if tr.watch.hit is not None:
