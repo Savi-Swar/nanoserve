@@ -323,7 +323,7 @@ rotary concatenation and the KV-pool writes next to attention, where
 compilation stops, though the profile names kernels, not the ops that
 launched them. Against vLLM in a later Kaggle session (commit `3f9a49c`,
 clean tree, five runs per cell, both server orders, every run started at a
-1-minute load of 1.6 or below), the compiled engine reached 80% and 81% of
+1-minute load of 1.62 or below), the compiled engine reached 80% and 81% of
 vLLM's throughput at concurrency 8 (383.3 and 383.8 tok/s against 476.5 and
 475.9) and 85% in both orders at concurrency 32 (1,104.3 and 1,104.2 against
 1,304.1 and 1,305.3), ranges apart in every cell. TPOT p50 is 19.9 against

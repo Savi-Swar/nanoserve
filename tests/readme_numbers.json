@@ -880,10 +880,7 @@
   },
   {
    "text": "1.6",
-   "expr": [
-    "j('results/spec_draft.json')['environment']['load_avg'][0]",
-    "max(r['load_1m_before'] for F in [j('results/compare_t4_vllm_first_compiled.json'),j('results/compare_t4_nanoserve_first_compiled.json')] for c in F['cells'] for r in c['runs'])"
-   ],
+   "expr": "j('results/spec_draft.json')['environment']['load_avg'][0]",
    "fmt": "{:.1f}"
   },
   {
@@ -1869,6 +1866,11 @@
    "text": "66",
    "expr": "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_nanoserve_first_compiled.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/5)",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "1.62",
+   "expr": "max(r['load_1m_before'] for F in [j('results/compare_t4_vllm_first_compiled.json'),j('results/compare_t4_nanoserve_first_compiled.json')] for c in F['cells'] for r in c['runs'])",
+   "fmt": "{:.2f}"
   }
  ]
 }
