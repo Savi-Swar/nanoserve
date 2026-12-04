@@ -99,12 +99,18 @@ def headline(d: dict, when: str) -> str:
     )
 
 
+# formatters (prettier) must not re-pad the generated table, or --check
+# reports it stale after any unrelated README edit
+NOFMT = ("<!-- prettier-ignore-start -->", "<!-- prettier-ignore-end -->")
+
+
 def block(d: dict, md: str, when: str) -> str:
-    return "\n".join([START, "", headline(d, when), "", md.strip(), "", END])
+    body = [headline(d, when), "", md.strip()]
+    return "\n".join([START, NOFMT[0], "", *body, "", NOFMT[1], END])
 
 
 def pending_block() -> str:
-    return "\n".join([START, "", PENDING, "", END])
+    return "\n".join([START, NOFMT[0], "", PENDING, "", NOFMT[1], END])
 
 
 def expected_block(json_path: Path, md_path: Path) -> str:

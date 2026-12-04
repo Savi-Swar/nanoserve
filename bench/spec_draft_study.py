@@ -5,8 +5,9 @@ drafted by Qwen2.5-0.5B-Instruct), batch 1, greedy, chat-templated prompts in
 three groups (code, structured rewrite, open prose: acceptance differs a lot
 between them), EOS ignored so every request decodes exactly --max-tokens.
 Each run times the plain engine and the speculative engine on the same
-prompts, alternating order between runs; outputs must be token-identical or
-the run aborts. Reports tokens/s mean and min-max per engine, the speedup
+prompts, alternating order between runs, and records how many outputs are
+token-identical and where the first one diverges (fp16 near-ties; --strict
+aborts instead, for CPU fp32 runs). Reports tokens/s mean and min-max per engine, the speedup
 per run, acceptance rate and tokens per target forward, with the load average
 and foreign processes at start and end (bench.compare's quiet-machine
 helpers). Roadmap target: 1.8x or better on greedy generation.
@@ -108,6 +109,11 @@ def parse_args(argv=None):
     p.add_argument("--k", type=int, default=6, help="longest draft")
     p.add_argument("--groups", nargs="+", default=list(PROMPTS))
     p.add_argument("--label", default=None)
+    p.add_argument(
+        "--strict",
+        action="store_true",
+        help="abort when any speculative output differs from plain (use on CPU fp32)",
+    )
     return p.parse_args(argv)
 
 
@@ -144,12 +150,29 @@ def main(argv=None) -> int:
             got = {}
             for name, eng in order:
                 got[name] = time_engine(eng, prompts, a.max_tokens, target.sync)
-            if got["plain"][0] != got["spec"][0]:
+            # greedy is exact in exact arithmetic; in fp16 the k-token
+            # verify forward rounds differently from k one-token steps, so a
+            # near-tie can flip late in a sequence (CPU fp32 is the exactness
+            # oracle: tests/test_spec_draft.py). Record, abort only if --strict.
+            exact, first_div = 0, None
+            for pa, sp in zip(got["plain"][0], got["spec"][0]):
+                if pa == sp:
+                    exact += 1
+                    continue
+                i = next(
+                    (j for j, (x, y) in enumerate(zip(pa, sp)) if x != y),
+                    min(len(pa), len(sp)),
+                )
+                first_div = i if first_div is None else min(first_div, i)
+            if exact < len(prompts) and a.strict:
                 raise SystemExit(
                     f"{g} run {run}: speculative output differs from plain"
                 )
             s = spec.stats()
             row = {
+                "rows_exact": exact,
+                "rows": len(prompts),
+                "first_divergence": first_div,
                 "plain_tok_s": got["plain"][1],
                 "spec_tok_s": got["spec"][1],
                 "speedup": got["spec"][1] / got["plain"][1],
@@ -162,7 +185,8 @@ def main(argv=None) -> int:
                 f"{g} run {run}: plain {row['plain_tok_s']:.1f} tok/s, "
                 f"spec {row['spec_tok_s']:.1f} tok/s, x{row['speedup']:.2f}, "
                 f"accept {row['accept_rate']:.2f}, "
-                f"{row['tokens_per_forward']:.2f} tok/fwd, load {row['load_avg']:.1f}",
+                f"{row['tokens_per_forward']:.2f} tok/fwd, "
+                f"exact {row['rows_exact']}/{row['rows']}, load {row['load_avg']:.1f}",
                 flush=True,
             )
 
@@ -170,8 +194,13 @@ def main(argv=None) -> int:
             v = [r[k] for r in rows]
             return {"mean": statistics.fmean(v), "min": min(v), "max": max(v)}
 
+        divs = [
+            r["first_divergence"] for r in rows if r["first_divergence"] is not None
+        ]
         results[g] = {
             "runs": rows,
+            "rows_exact_min": min(r["rows_exact"] for r in rows),
+            "first_divergence_min": min(divs) if divs else None,
             **{
                 k: agg(k)
                 for k in (
@@ -184,8 +213,11 @@ def main(argv=None) -> int:
             },
         }
 
-    print("\n| prompts | plain tok/s | spec tok/s | speedup | accept | tok/forward |")
-    print("|---|---|---|---|---|---|")
+    print(
+        "\n| prompts | plain tok/s | spec tok/s | speedup | accept | tok/forward "
+        "| exact rows (min) | first divergence |"
+    )
+    print("|---|---|---|---|---|---|---|---|")
     for g, r in results.items():
 
         def cell(k, f="{:.1f}"):
@@ -194,7 +226,8 @@ def main(argv=None) -> int:
         print(
             f"| {g} | {cell('plain_tok_s')} | {cell('spec_tok_s')} | "
             f"{cell('speedup', '{:.2f}')}x | {cell('accept_rate', '{:.2f}')} | "
-            f"{cell('tokens_per_forward', '{:.2f}')} |"
+            f"{cell('tokens_per_forward', '{:.2f}')} | "
+            f"{r['rows_exact_min']}/{len(PROMPTS[g])} | {r['first_divergence_min']} |"
         )
     env["load_avg_end"] = os.getloadavg()
     out = os.path.join(

@@ -96,6 +96,45 @@ PROMPTS = [
 ]
 
 
+# The shared-prefix workload: one long system preamble (about 300 tokens),
+# then each of the 32 prompts as the question. A server that reuses the
+# preamble's KV prefills only the question; one that does not prefills all of
+# it every time. Measures the serving-path prefix cache against llama.cpp's
+# own prompt cache.
+_RULES = [
+    "Answer in plain English and define any term a first-year student might not know.",
+    "Prefer short paragraphs and concrete examples over abstract statements.",
+    "When a question has a common misconception attached, correct it explicitly.",
+    "If a question is ambiguous, state the reading you chose before answering.",
+    "Never invent citations, version numbers, statistics or quotations.",
+    "When code helps, keep it under fifteen lines and explain what each part does.",
+    "Mention the main trade-off whenever you recommend one option over another.",
+    "Use metric units, and give imperial equivalents only when they are customary.",
+    "Keep safety advice factual and proportionate, without moralizing.",
+    "If the honest answer is that nobody knows, say so and say what is known.",
+    "Avoid filler openings; start with the substance of the answer.",
+    "Write numbers as digits when they are measurements and as words otherwise.",
+    "When comparing more than two things, a short list is clearer than prose.",
+    "Do not repeat the question back before answering it.",
+    "End with one sentence that tells the reader what to try or read next.",
+    "Assume the reader is curious and capable, not lazy or careless.",
+]
+SHARED_PREFIX = (
+    "You are the assistant for an online learning platform used by university "
+    "students in many countries. Your job is to explain ideas clearly, check the "
+    "reasoning behind them, and help the student build an accurate mental model "
+    "rather than memorize a phrase. Follow these house rules in every answer:\n"
+    + "\n".join(f"{i + 1}. {r}" for i, r in enumerate(_RULES))
+    + "\n\nThe student's question follows.\n\nQuestion: "
+)
+WORKLOADS = {
+    "short": PROMPTS,
+    "shared-prefix": [SHARED_PREFIX + q for q in PROMPTS],
+}
+# rough prompt-token ceilings per workload, for sizing KV and context
+PROMPT_TOKENS = {"short": 128, "shared-prefix": 640}
+
+
 # --------------------------------------------------------------------------
 # servers
 # --------------------------------------------------------------------------
@@ -108,11 +147,13 @@ class ServerSpec:
     env: dict = field(default_factory=dict)
 
 
-def nanoserve_spec(args, concurrency: int) -> ServerSpec:
+def nanoserve_spec(
+    args, concurrency: int, prefix_cache: bool = False, tp: int = 1
+) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
     # slack for the admission gate
-    per_seq = (128 + args.max_tokens + 15) // 16 + 1
+    per_seq = (PROMPT_TOKENS[args.workload] + args.max_tokens + 15) // 16 + 1
     blocks = per_seq * concurrency + 32
     cmd = [
         sys.executable,
@@ -135,6 +176,13 @@ def nanoserve_spec(args, concurrency: int) -> ServerSpec:
     if args.dtype:
         cmd += ["--dtype", args.dtype]
     name = f"nanoserve/{args.engine}"
+    if prefix_cache:
+        cmd += ["--prefix-cache"]
+        name += "+prefix"
+    if tp > 1:
+        # tensor parallel across tp GPUs (serve.py --tp)
+        cmd += ["--tp", str(tp)]
+        name += f"+tp{tp}"
     if getattr(args, "quant", None):
         # weight-only int8/int4: compare against a GGUF of the same precision
         # (Q8_0 / Q4_0), not the f16 reference, or the row is not like for like
@@ -146,7 +194,7 @@ def nanoserve_spec(args, concurrency: int) -> ServerSpec:
 def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     # --parallel divides the context among slots; 512 tokens per slot covers
     # the longest prompt plus max_tokens with room to spare
-    ctx = max(512 * concurrency, 2048)
+    ctx = max((PROMPT_TOKENS[args.workload] + 384) * concurrency, 2048)
     cmd = [
         args.llama_server,
         "-m",
@@ -368,6 +416,7 @@ def closed_loop(
     n_requests: int,
     max_tokens: int,
     timeout: float,
+    prompts: list[str] = PROMPTS,
 ) -> tuple[list[Sample], float]:
     """C workers, each one request at a time, until n_requests are done."""
     samples: list[Sample] = []
@@ -381,8 +430,8 @@ def closed_loop(
                 if i >= n_requests:
                     return
                 counter["next"] = i + 1
-            pid = i % len(PROMPTS)
-            s = one_request(port, model, PROMPTS[pid], max_tokens, i, pid, timeout)
+            pid = i % len(prompts)
+            s = one_request(port, model, prompts[pid], max_tokens, i, pid, timeout)
             with lock:
                 samples.append(s)
 
@@ -418,6 +467,48 @@ class RunResult:
     ttft_p99_ms: float
     tpot_p50_ms: float
     samples: list[dict]
+    gpu: dict | None = None  # gpu_state() before the run
+
+
+def own_tree(roots: set[int], pid_ppid: list[tuple[int, int]]) -> set[int]:
+    """roots plus every descendant: a server's worker processes are the
+    server (vLLM runs its engine in a child, VLLM::EngineCore)."""
+    children: dict[int, list[int]] = {}
+    for pid, ppid in pid_ppid:
+        children.setdefault(ppid, []).append(pid)
+    seen, stack = set(roots), list(roots)
+    while stack:
+        for c in children.get(stack.pop(), []):
+            if c not in seen:
+                seen.add(c)
+                stack.append(c)
+    return seen
+
+
+def gpu_state() -> dict | None:
+    """SM clock, temperature and power of GPU 0 before a run (nvidia-smi),
+    so a throttling T4 is visible next to its numbers. None without one."""
+    if not shutil.which("nvidia-smi"):
+        return None
+    try:
+        out = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-gpu=clocks.sm,temperature.gpu,power.draw,clocks_throttle_reasons.active",
+                "--format=csv,noheader,nounits",
+            ],
+            text=True,
+            timeout=10,
+        )
+        sm, temp, power, reasons = [x.strip() for x in out.splitlines()[0].split(",")]
+        return {
+            "sm_mhz": float(sm),
+            "temp_c": float(temp),
+            "power_w": float(power),
+            "throttle": reasons,
+        }
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
 
 
 def foreign_processes(
@@ -432,21 +523,28 @@ def foreign_processes(
     from 295 to 58 tok/s while load stayed under 4. Ours is decided by pid,
     not name: Ollama's runner is also called llama-server."""
     try:
-        out = subprocess.check_output(["ps", "-Ao", "pid,pcpu,rss,comm"], text=True)
+        out = subprocess.check_output(
+            ["ps", "-Ao", "pid,ppid,pcpu,rss,comm"], text=True
+        )
     except (OSError, subprocess.CalledProcessError):
         return [], []
-    cpu_hogs, mem_hogs = [], []
+    procs = []
     for line in out.splitlines()[1:]:
-        parts = line.strip().split(None, 3)
-        if len(parts) != 4:
+        parts = line.strip().split(None, 4)
+        if len(parts) != 5:
             continue
         try:
-            pid, cpu, rss_kb = int(parts[0]), float(parts[1]), float(parts[2])
+            pid, ppid = int(parts[0]), int(parts[1])
+            cpu, rss_kb = float(parts[2]), float(parts[3])
         except ValueError:
             continue
-        if pid in OUR_PIDS:
+        procs.append((pid, ppid, cpu, rss_kb, parts[4]))
+    ours = own_tree(OUR_PIDS, [(p[0], p[1]) for p in procs])
+    cpu_hogs, mem_hogs = [], []
+    for pid, _, cpu, rss_kb, comm in procs:
+        if pid in ours:
             continue
-        name = os.path.basename(parts[3])
+        name = os.path.basename(comm)
         if cpu >= min_cpu:
             cpu_hogs.append((name, cpu))
         if rss_kb / 1024 >= min_mem_mb:
@@ -477,6 +575,28 @@ def memory_state() -> tuple[float, float]:
     except (OSError, subprocess.CalledProcessError, IndexError, ValueError):
         pass
     return swap, avail
+
+
+def memory_free_pct() -> float | None:
+    """System-wide free memory percentage: macOS `memory_pressure` (what the
+    kernel itself counts as reclaimable), else MemAvailable / MemTotal from
+    /proc/meminfo. None when neither is available."""
+    try:
+        out = subprocess.check_output(["memory_pressure"], text=True, timeout=30)
+        for line in out.splitlines():
+            if "free percentage" in line:
+                return float(line.rsplit(":", 1)[1].strip().rstrip("%"))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    try:
+        info = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, _, v = line.partition(":")
+                info[k] = float(v.split()[0])
+        return 100.0 * info["MemAvailable"] / info["MemTotal"]
+    except (OSError, KeyError, ValueError, ZeroDivisionError):
+        return None
 
 
 def wait_quiet(
@@ -643,6 +763,12 @@ def preflight(args) -> str | None:
             f"another process holds {args.refuse_foreign_mem_gb:.0f} GB or more resident: "
             f"{big}; stop it (a second model server such as Ollama) and rerun"
         )
+    free = memory_free_pct()
+    if free is not None and free < args.min_free_pct:
+        return (
+            f"memory_pressure shows {free:.0f}% free (need {args.min_free_pct:.0f}%); "
+            "the machine is short of memory. Quit the large processes and rerun"
+        )
     if args.max_swap_gb > 0 and swap_mb > args.max_swap_gb * 1024:
         return (
             f"swap in use is {swap_mb / 1024:.1f} GB (limit {args.max_swap_gb:.0f} GB, "
@@ -745,6 +871,30 @@ def _first_line(cmd: list[str]) -> str | None:
         return None
 
 
+def _gpus() -> str | None:
+    """Every visible GPU ("2x Tesla T4, 15360 MiB, 580.x" when identical)."""
+    try:
+        out = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,driver_version",
+                "--format=csv,noheader",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = [x.strip() for x in out.splitlines() if x.strip()]
+    if not lines:
+        return None
+    if len(set(lines)) == 1:
+        return lines[0] if len(lines) == 1 else f"{len(lines)}x {lines[0]}"
+    return "; ".join(lines)
+
+
 def _meminfo_gb() -> float | None:
     try:
         with open("/proc/meminfo") as f:
@@ -761,18 +911,11 @@ def environment(args) -> dict:
         "chip": _sysctl("machdep.cpu.brand_string") or platform.processor() or None,
         "cores": _sysctl("hw.ncpu") or os.cpu_count(),
         "memory_gb": (int(_sysctl("hw.memsize") or 0) / 2**30) or _meminfo_gb(),
-        "gpu": _first_line(
-            [
-                "nvidia-smi",
-                "--query-gpu=name,memory.total,driver_version",
-                "--format=csv,noheader",
-            ]
-        )
-        if shutil.which("nvidia-smi")
-        else None,
+        "gpu": _gpus() if shutil.which("nvidia-smi") else None,
         "model": args.model,
         "gguf": os.path.basename(args.gguf),
         "max_tokens": args.max_tokens,
+        "workload": args.workload,
         "git": None,
         "torch": None,
         "transformers": None,
@@ -825,7 +968,7 @@ def parse_args(argv=None):
         "--servers",
         nargs="+",
         default=["llamacpp", "nanoserve"],
-        choices=["nanoserve", "llamacpp", "vllm"],
+        choices=["nanoserve", "nanoserve_prefix", "nanoserve_tp", "llamacpp", "vllm"],
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -838,6 +981,13 @@ def parse_args(argv=None):
         help="requests per run (default 8 / 32 / 2*C)",
     )
     p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument(
+        "--workload",
+        default="short",
+        choices=sorted(WORKLOADS),
+        help="short: 32 short prompts; shared-prefix: the same 32 behind one "
+        "~300-token preamble (nanoserve_prefix serves it with --prefix-cache)",
+    )
     p.add_argument("--warmup", type=int, default=4)
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--gguf", default=DEFAULT_GGUF)
@@ -859,6 +1009,7 @@ def parse_args(argv=None):
         help="interpreter of the venv vLLM is installed in",
     )
     p.add_argument("--vllm-port", type=int, default=8713)
+    p.add_argument("--tp", type=int, default=2, help="GPUs for the nanoserve_tp server")
     p.add_argument(
         "--vllm-gpu-mem",
         type=float,
@@ -896,7 +1047,22 @@ def parse_args(argv=None):
         "--max-swap-gb",
         type=float,
         default=2.0,
-        help="refuse to start when swap in use is above this many GB (0 = never refuse)",
+        help="refuse to start when swap in use is above this many GB (0 = never "
+        "refuse; stale swap from earlier work does not drain without a reboot, so "
+        "--min-free-pct and --max-swap-growth-gb are the live memory gates)",
+    )
+    p.add_argument(
+        "--min-free-pct",
+        type=float,
+        default=30.0,
+        help="refuse to start when memory_pressure shows less free memory than this",
+    )
+    p.add_argument(
+        "--max-swap-growth-gb",
+        type=float,
+        default=1.0,
+        help="abort (write nothing) when swap grows by more than this during the table "
+        "(0 = never abort)",
     )
     p.add_argument(
         "--refuse-foreign-mem-gb",
@@ -934,6 +1100,7 @@ def main(argv=None) -> int:
     env["date"] = datetime.datetime.now().astimezone().isoformat(timespec="minutes")
     env["swap_used_mb_at_start"], env["mem_available_mb_at_start"] = memory_state()
     env["foreign_cpu_at_start"], env["foreign_mem_at_start"] = foreign_processes()
+    env["memory_free_pct_at_start"] = memory_free_pct()
     print("environment:", json.dumps(env, indent=2))
     reason = preflight(args)
     if reason:
@@ -962,6 +1129,10 @@ def main(argv=None) -> int:
                 "llamacpp": llamacpp_spec,
                 "vllm": vllm_spec,
                 "nanoserve": nanoserve_spec,
+                "nanoserve_prefix": lambda a, c: nanoserve_spec(
+                    a, c, prefix_cache=True
+                ),
+                "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
             }[which](args, C)
             if which == "nanoserve" and args.label:
                 spec.name = f"nanoserve/{args.label}"
@@ -979,6 +1150,7 @@ def main(argv=None) -> int:
                         args.warmup,
                         args.max_tokens,
                         args.timeout,
+                        WORKLOADS[args.workload],
                     )
                 runs = []
                 for r in range(args.runs):
@@ -993,8 +1165,15 @@ def main(argv=None) -> int:
                     load_before = os.getloadavg()[0]
                     foreign, foreign_mem = foreign_processes()
                     swap_mb, avail_mb = memory_state()
+                    gpu = gpu_state()
                     samples, wall = closed_loop(
-                        spec.port, args.model, C, n, args.max_tokens, args.timeout
+                        spec.port,
+                        args.model,
+                        C,
+                        n,
+                        args.max_tokens,
+                        args.timeout,
+                        WORKLOADS[args.workload],
                     )
                     res = summarize(
                         r,
@@ -1007,7 +1186,23 @@ def main(argv=None) -> int:
                         swap_mb,
                         avail_mb,
                     )
+                    res.gpu = gpu
                     runs.append(res)
+                    grown = memory_state()[0] - env["swap_used_mb_at_start"]
+                    env["swap_growth_mb_max"] = max(
+                        env.get("swap_growth_mb_max", 0.0), grown
+                    )
+                    if (
+                        args.max_swap_growth_gb > 0
+                        and grown > args.max_swap_growth_gb * 1024
+                    ):
+                        print(
+                            f"ABORTING: swap grew {grown / 1024:.1f} GB since the start "
+                            f"(limit {args.max_swap_growth_gb:.1f} GB); the machine is "
+                            "paging, so no result is written",
+                            file=sys.stderr,
+                        )
+                        return 3
                     print(
                         f"    run {r}: {res.tokens_per_s:7.1f} tok/s  TTFT p50 {res.ttft_p50_ms:6.0f} ms  "
                         f"p99 {res.ttft_p99_ms:6.0f} ms  TPOT p50 {res.tpot_p50_ms:5.1f} ms  "

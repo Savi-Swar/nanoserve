@@ -16,34 +16,51 @@ def _comm(pid: int) -> str:
 
 
 def test_foreign_processes_excludes_our_pids_by_pid_not_name():
-    # a child that burns CPU; the old filter excluded by name ("python"), which
-    # also hid Ollama's runner because it is called llama-server like ours
-    child = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    # a CPU burner that is NOT our descendant (the shell exits, so launchd
+    # adopts it; our own children count as ours, see own_tree). The old
+    # filter excluded by name ("python"), which also hid Ollama's runner
+    # because it is called llama-server like ours
+    pid = int(
+        subprocess.check_output(
+            [
+                "sh",
+                "-c",
+                f"'{sys.executable}' -c 'while True: pass' >/dev/null 2>&1 & echo $!",
+            ],
+            text=True,
+        )
+    )
     try:
         time.sleep(1.5)
-        name = _comm(child.pid)
+        name = _comm(pid)
         before, _ = compare.foreign_processes(min_cpu=20.0)
         assert name in [n for n, _ in before], (name, before)
-        compare.OUR_PIDS.add(child.pid)
+        compare.OUR_PIDS.add(pid)
         after, _ = compare.foreign_processes(min_cpu=20.0)
         n_before = sum(1 for n, _ in before if n == name)
         n_after = sum(1 for n, _ in after if n == name)
         assert n_after == n_before - 1, (before, after)
     finally:
-        compare.OUR_PIDS.discard(child.pid)
-        child.kill()
-        child.wait()
+        compare.OUR_PIDS.discard(pid)
+        os.kill(pid, 9)
 
 
 def test_self_is_never_foreign():
     assert os.getpid() in compare.OUR_PIDS
     cpu, mem = compare.foreign_processes(min_cpu=0.0, min_mem_mb=0.0)
     me = _comm(os.getpid())
-    # thresholds of 0 list every other process; ours is filtered by pid, so the
-    # count of processes sharing our executable name is one less than ps shows
-    out = subprocess.check_output(["ps", "-Ao", "comm="], text=True)
-    n_ps = sum(1 for line in out.splitlines() if os.path.basename(line.strip()) == me)
-    assert sum(1 for n, _ in mem if n == me) == n_ps - 1
+    # thresholds of 0 list every other process; ours and our descendants are
+    # filtered by pid, so the count sharing our executable name is what ps
+    # shows minus our own tree's members of that name
+    out = subprocess.check_output(["ps", "-Ao", "pid=,ppid=,comm="], text=True)
+    rows = [line.split(None, 2) for line in out.splitlines()]
+    pairs = [(int(p), int(pp)) for p, pp, _ in rows]
+    ours = compare.own_tree(compare.OUR_PIDS, pairs)
+    named = [int(p) for p, _, c in rows if os.path.basename(c.strip()) == me]
+    assert os.getpid() in ours
+    expect = sum(1 for pid in named if pid not in ours)
+    # a process may start or exit between the two ps calls: allow one either way
+    assert abs(sum(1 for n, _ in mem if n == me) - expect) <= 1
     assert all(isinstance(n, str) and n == os.path.basename(n) for n, _ in cpu + mem)
     assert mem == sorted(mem, key=lambda x: -x[1])
 
@@ -65,6 +82,8 @@ def _args(**kw):
         max_foreign_mem_mb=1024.0,
         max_swap_gb=2.0,
         refuse_foreign_mem_gb=4.0,
+        min_free_pct=30.0,
+        max_swap_growth_gb=1.0,
         max_tokens=128,
     )
     base.update(kw)
@@ -125,6 +144,7 @@ def test_footer_quiet_when_nothing_trips():
 
 
 def test_preflight_refuses_on_swap_or_large_foreign_process(monkeypatch):
+    monkeypatch.setattr(compare, "memory_free_pct", lambda: 50.0)
     monkeypatch.setattr(compare, "memory_state", lambda: (3 * 1024.0, 2048.0))
     monkeypatch.setattr(compare, "foreign_processes", lambda: ([], []))
     reason = compare.preflight(_args())
@@ -138,3 +158,40 @@ def test_preflight_refuses_on_swap_or_large_foreign_process(monkeypatch):
     reason = compare.preflight(_args())
     assert reason and "llama-server" in reason and "9800" in reason
     assert compare.preflight(_args(refuse_foreign_mem_gb=16)) is None
+
+
+def test_our_children_are_ours():
+    # vLLM runs its engine in a child process; a child of ours is never foreign
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        out = subprocess.check_output(["ps", "-Ao", "pid=,ppid="], text=True)
+        pairs = [tuple(map(int, line.split())) for line in out.splitlines()]
+        assert child.pid in compare.own_tree(compare.OUR_PIDS, pairs)
+    finally:
+        child.kill()
+        child.wait()
+
+
+def test_own_tree_includes_every_descendant():
+    from bench.compare import own_tree
+
+    # 10 -> 11 -> 12 (a server's engine core and its worker), 20 unrelated
+    pairs = [(10, 1), (11, 10), (12, 11), (20, 1), (21, 20)]
+    assert own_tree({10}, pairs) == {10, 11, 12}
+
+
+def test_preflight_uses_free_memory_not_stale_swap(monkeypatch):
+    # 4.2 GB of stale swap with half the memory free: start (swap gate off)
+    monkeypatch.setattr(compare, "memory_state", lambda: (4.2 * 1024, 8000.0))
+    monkeypatch.setattr(compare, "foreign_processes", lambda: ([], []))
+    monkeypatch.setattr(compare, "memory_free_pct", lambda: 50.0)
+    assert compare.preflight(_args(max_swap_gb=0)) is None
+    # short of memory: refuse, whatever the swap gate says
+    monkeypatch.setattr(compare, "memory_free_pct", lambda: 22.0)
+    reason = compare.preflight(_args(max_swap_gb=0))
+    assert reason and "22% free" in reason and "30%" in reason
+
+
+def test_memory_free_pct_reads_the_system():
+    v = compare.memory_free_pct()
+    assert v is None or 0.0 <= v <= 100.0

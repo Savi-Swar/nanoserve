@@ -44,16 +44,27 @@ jobs:
           [ -n "$out" ] || out="000,20"
           echo "$ts,$out" | tee -a log/uptime/probes.csv
 
+      - name: Get the status page renderer
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: bench/uptime.py
+          sparse-checkout-cone-mode: false
+
+      - name: Render the status page (uptime/STATUS.md, uptime/status.svg)
+        run: python3 src/bench/uptime.py render log/uptime/probes.csv --out log/uptime
+
       - name: Commit the probe
         run: |
           cd log
           git config user.name "nanoserve-uptime"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add uptime/probes.csv
+          git add uptime/probes.csv uptime/STATUS.md uptime/status.svg
           git commit -q -m "uptime: probe $(tail -1 uptime/probes.csv)"
           for i in 1 2 3; do
             git push -q origin HEAD:uptime && exit 0
             git fetch -q --depth 1 origin uptime
-            git rebase -q FETCH_HEAD || { git rebase --abort; exit 1; }
+            # probes.csv is append-only; the rendered page is regenerated next probe
+            git rebase -q -X theirs FETCH_HEAD || { git rebase --abort; exit 1; }
           done
           exit 1

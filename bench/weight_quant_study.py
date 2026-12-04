@@ -17,6 +17,12 @@ measured on the same inputs:
 Run order alternates between repetitions so drift does not favour a mode.
 Records load average and foreign processes at start and end.
 
+Each load runs in its own interpreter by default (`--no-isolate` to turn it
+off): the reference pass, then one subprocess per (repetition, mode). On a
+16 GB Mac the 3B in fp16 (5.9 GB) ran out of GPU memory on its second load
+in one process even after `empty_cache`; a fresh process starts from an
+empty allocator every time, and the parent only merges JSON.
+
     uv run python -m bench.weight_quant_study --device mps --model Qwen/Qwen2.5-1.5B-Instruct
     uv run python -m bench.weight_quant_study --device cpu --model Qwen/Qwen2.5-0.5B \\
         --batches 1 --steps 3 --gen 16 --label smoke
@@ -108,70 +114,146 @@ def parse_args(argv=None):
     p.add_argument("--reps", type=int, default=2, help="speed repetitions per mode")
     p.add_argument("--gen", type=int, default=64, help="reference continuation length")
     p.add_argument("--label", default=None)
+    p.add_argument(
+        "--isolate",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="one subprocess per model load (default on)",
+    )
+    # internal: what a child process does, and where it reads/writes state
+    p.add_argument("--_role", default=None, help=argparse.SUPPRESS)
+    p.add_argument("--_mode", default=None, help=argparse.SUPPRESS)
+    p.add_argument("--_rep", type=int, default=0, help=argparse.SUPPRESS)
+    p.add_argument("--_state", default=None, help=argparse.SUPPRESS)
+    p.add_argument("--_out", default=None, help=argparse.SUPPRESS)
     return p.parse_args(argv)
 
 
-def main(argv=None) -> int:
-    a = parse_args(argv)
-    from bench.stepprof import environment, profile_batch
+def _load(a, mode):
     from server.model import ModelRunner
+
+    return ModelRunner(
+        a.model,
+        device=a.device,
+        quant=None if mode == "none" else mode,
+        group_size=a.group_size,
+    )
+
+
+def reference(a) -> dict:
+    """The unquantized pass every mode is scored against."""
+    from bench.stepprof import environment
+
+    m = _load(a, "none")
+    env = environment(a, m)
+    prompts = [render(m.tokenizer, p) for p in PROMPTS]
+    refs = [greedy(m, p, a.gen) for p in prompts]
+    ctx_ids = m.encode(PASSAGE)[:64]
+    free(m)
+    return {"env": env, "prompts": prompts, "refs": refs, "ctx_ids": ctx_ids}
+
+
+def measure_cell(a, mode: str, rep: int, state: dict) -> dict:
+    """Load `mode` once; quality on rep 0, decode speed at every batch."""
+    from bench.stepprof import profile_batch
     from server.weight_quant import model_bytes
 
-    def load(mode):
-        return ModelRunner(
-            a.model,
-            device=a.device,
-            quant=None if mode == "none" else mode,
-            group_size=a.group_size,
+    m = _load(a, mode)
+    m.warmup()
+    cell: dict = {"speed": {}}
+    if rep == 0:
+        cell["bytes"] = model_bytes(m.model)
+        cell["quant_report"] = m.quant_report
+        cell["perplexity"] = perplexity(m, PASSAGE)
+        cell["top1_agreement"] = [
+            agreement(m, p, ref) for p, ref in zip(state["prompts"], state["refs"])
+        ]
+        print(
+            f"{mode}: {cell['bytes'] / 2**20:.0f} MiB, ppl {cell['perplexity']:.3f}, "
+            f"agreement {statistics.fmean(cell['top1_agreement']):.3f}",
+            flush=True,
         )
+    for B in a.batches:
+        row = profile_batch(m, "paged", B, state["ctx_ids"], a.steps, 3, 4)
+        cell["speed"][str(B)] = {
+            "step_ms_mean": row["step_ms_mean"],
+            "step_ms_min": row["step_ms_min"],
+            "step_ms_max": row["step_ms_max"],
+            "tok_s": row["tok_s"],
+            "load_avg": os.getloadavg()[0],
+        }
+        print(
+            f"  rep {rep} {mode} B={B}: {row['step_ms_mean']:.1f} ms/step "
+            f"({row['step_ms_min']:.1f}-{row['step_ms_max']:.1f}), "
+            f"{row['tok_s']:.1f} tok/s, load {os.getloadavg()[0]:.1f}",
+            flush=True,
+        )
+    free(m)
+    return cell
 
-    ref_model = load("none")
-    env = environment(a, ref_model)
-    print("environment:", json.dumps(env), flush=True)
-    prompts = [render(ref_model.tokenizer, p) for p in PROMPTS]
-    refs = [greedy(ref_model, p, a.gen) for p in prompts]
-    free(ref_model)
 
-    ctx_ids = None
-    results = {}
-    for rep in range(a.reps):
-        modes = a.modes if rep % 2 == 0 else list(reversed(a.modes))
-        for mode in modes:
-            m = load(mode)
-            m.warmup()
-            r = results.setdefault(mode, {"speed": {}})
-            if rep == 0:
-                r["bytes"] = model_bytes(m.model)
-                r["quant_report"] = m.quant_report
-                r["perplexity"] = perplexity(m, PASSAGE)
-                r["top1_agreement"] = [
-                    agreement(m, p, ref) for p, ref in zip(prompts, refs)
-                ]
-                print(
-                    f"{mode}: {r['bytes'] / 2**20:.0f} MiB, ppl {r['perplexity']:.3f}, "
-                    f"agreement {statistics.fmean(r['top1_agreement']):.3f}",
-                    flush=True,
-                )
-            if ctx_ids is None:
-                ctx_ids = m.encode(PASSAGE)[:64]
-            for B in a.batches:
-                row = profile_batch(m, "paged", B, ctx_ids, a.steps, 3, 4)
-                r["speed"].setdefault(str(B), []).append(
-                    {
-                        "step_ms_mean": row["step_ms_mean"],
-                        "step_ms_min": row["step_ms_min"],
-                        "step_ms_max": row["step_ms_max"],
-                        "tok_s": row["tok_s"],
-                        "load_avg": os.getloadavg()[0],
-                    }
-                )
-                print(
-                    f"  rep {rep} {mode} B={B}: {row['step_ms_mean']:.1f} ms/step "
-                    f"({row['step_ms_min']:.1f}-{row['step_ms_max']:.1f}), "
-                    f"{row['tok_s']:.1f} tok/s, load {os.getloadavg()[0]:.1f}",
-                    flush=True,
-                )
-            free(m)
+def _child(a, argv, role: str, state_path: str, out: str, mode=None, rep=0):
+    """Run one role in a fresh interpreter; raise if it fails."""
+    import subprocess
+    import sys
+
+    cmd = [sys.executable, "-m", "bench.weight_quant_study", *argv]
+    cmd += ["--no-isolate", "--_role", role, "--_state", state_path, "--_out", out]
+    if mode is not None:
+        cmd += ["--_mode", mode, "--_rep", str(rep)]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    rc = subprocess.call(cmd, cwd=root)
+    if rc != 0:
+        raise SystemExit(f"{role} {mode or ''} rep {rep} exited {rc}")
+    with open(out) as f:
+        return json.load(f)
+
+
+def merge(results: dict, mode: str, cell: dict) -> None:
+    r = results.setdefault(mode, {"speed": {}})
+    for k, v in cell.items():
+        if k != "speed":
+            r[k] = v
+    for B, row in cell["speed"].items():
+        r["speed"].setdefault(B, []).append(row)
+
+
+def main(argv=None) -> int:
+    import sys
+    import tempfile
+
+    a = parse_args(argv)
+    if a._role == "reference":
+        with open(a._out, "w") as f:
+            json.dump(reference(a), f)
+        return 0
+    if a._role == "cell":
+        with open(a._state) as f:
+            state = json.load(f)
+        with open(a._out, "w") as f:
+            json.dump(measure_cell(a, a._mode, a._rep, state), f)
+        return 0
+
+    raw = list(sys.argv[1:] if argv is None else argv)
+    results: dict = {}
+    with tempfile.TemporaryDirectory(prefix="wq_") as tmp:
+        sp = os.path.join(tmp, "state.json")
+        if a.isolate:
+            state = _child(a, raw, "reference", sp, sp)
+        else:
+            state = reference(a)
+        env = state["env"]
+        env["isolated_loads"] = a.isolate
+        print("environment:", json.dumps(env), flush=True)
+        for rep in range(a.reps):
+            modes = a.modes if rep % 2 == 0 else list(reversed(a.modes))
+            for mode in modes:
+                if a.isolate:
+                    out = os.path.join(tmp, f"{mode}_{rep}.json")
+                    cell = _child(a, raw, "cell", sp, out, mode, rep)
+                else:
+                    cell = measure_cell(a, mode, rep, state)
+                merge(results, mode, cell)
 
     base = results.get("none")
     print(

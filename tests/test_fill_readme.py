@@ -93,9 +93,13 @@ def test_block_replaces_only_between_markers(tmp_path):
     args = _write(tmp_path)
     assert fill_readme.main(args) == 0
     out = (tmp_path / "README.md").read_text()
-    assert out.startswith("# x\n\nintro\n\n<!-- compare:start -->\n\n**Headline (")
+    assert out.startswith(
+        "# x\n\nintro\n\n<!-- compare:start -->\n<!-- prettier-ignore-start -->\n\n**Headline ("
+    )
     assert "| 1 | a |" in out and "Noise floor: 5%." in out
-    assert out.endswith("\n\n<!-- compare:end -->\n\ntail\n")
+    assert out.endswith(
+        "\n\n<!-- prettier-ignore-end -->\n<!-- compare:end -->\n\ntail\n"
+    )
     assert "old" not in out
     # a second pass is a no-op and --check passes
     assert fill_readme.main(args) == 0
