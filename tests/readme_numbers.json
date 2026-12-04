@@ -1730,6 +1730,46 @@
   {
    "text": "72",
    "literal": "the soak's target length in hours (Savi's 2026-12-04 revision): configuration, not a measurement"
+  },
+  {
+   "text": "37.2",
+   "expr": "100*(j('results/lora_study_t4_b541bef_r0.json')['conditions']['mixed']['cost_vs_base']+j('results/lora_study_t4_b541bef_r1.json')['conditions']['mixed']['cost_vs_base'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "20.0",
+   "expr": "100*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['mixed']['cost_vs_base']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['mixed']['cost_vs_base'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "38.5",
+   "expr": "100*(j('results/lora_study_t4_b541bef_r0.json')['conditions']['hotswap']['cost_vs_base']+j('results/lora_study_t4_b541bef_r1.json')['conditions']['hotswap']['cost_vs_base'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "25.0",
+   "expr": "100*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['hotswap']['cost_vs_base']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['hotswap']['cost_vs_base'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "357.8",
+   "expr": "1*(j('results/lora_study_t4_b541bef_r0.json')['conditions']['mixed']['mean']+j('results/lora_study_t4_b541bef_r1.json')['conditions']['mixed']['mean'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "452.9",
+   "expr": "1*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['mixed']['mean']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['mixed']['mean'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "569.4",
+   "expr": "1*(j('results/lora_study_t4_b541bef_r0.json')['conditions']['base']['mean']+j('results/lora_study_t4_b541bef_r1.json')['conditions']['base']['mean'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "566.3",
+   "expr": "1*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['base']['mean']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['base']['mean'])/2",
+   "fmt": "{:.1f}"
   }
  ]
 }
