@@ -1,9 +1,12 @@
-"""Kaggle kernel: nanoserve against vLLM on one T4, same client, same model.
+"""Kaggle kernel: nanoserve against vLLM on one T4, and tensor parallel on two.
 
 Pushed as a GPU + internet script kernel (see HANDOFF.md section 1). It
 clones this repo at a pinned commit, builds two venvs (nanoserve from
 uv.lock; vLLM on its own, since it pins its own torch and transformers),
-and runs bench.compare with vLLM as the reference at concurrency 1 and 8.
+and runs bench.compare with vLLM as the reference at concurrency 1, 8 and
+32 in both server orders. Phase "tp" (the T4 x2 machine has two cards)
+checks tensor-parallel greedy agreement (bench.tp_check) and measures one
+GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -21,6 +24,8 @@ SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
 MODEL = os.environ.get("NANOSERVE_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 ENGINE = os.environ.get("NANOSERVE_ENGINE", "paged_fused_graph")
 RUNS = os.environ.get("NANOSERVE_RUNS", "5")
+PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
+TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -31,6 +36,33 @@ VLLM_VENV = "/tmp/venv-vllm"
 def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
     print(f"\n$ {cmd}", flush=True)
     return subprocess.run(cmd, shell=True, cwd=cwd, check=check).returncode
+
+
+def vllm_phase() -> int:
+    sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
+    # --python, not VIRTUAL_ENV: the Kaggle image points uv at the system
+    # interpreter, and the first run installed vLLM there
+    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
+    sh(
+        f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
+    )
+    rc = 0
+    # both server orders: the T4 heats and drops its clocks under load, so a
+    # server measured first on a cold card can look faster than it is
+    for tag, order in (
+        ("vllm_first", "vllm nanoserve"),
+        ("nanoserve_first", "nanoserve vllm"),
+    ):
+        rc |= sh(
+            f".venv/bin/python -m bench.compare --servers {order} "
+            f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} --device cuda "
+            f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+            "--wait-quiet 60 --max-swap-gb 0 "
+            f"--out results/compare_t4_{tag}.json --md results/compare_t4_{tag}.md",
+            cwd=REPO,
+            check=False,
+        )
+    return rc
 
 
 def main() -> int:
@@ -46,13 +78,6 @@ def main() -> int:
     )
     sh(f"git checkout -q {SHA} && git log --oneline -1", cwd=REPO)
     sh(f"{sys.executable} -m pip install -q uv")
-    sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
-    # --python, not VIRTUAL_ENV: the Kaggle image points uv at the system
-    # interpreter, and the first run installed vLLM there
-    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
-    sh(
-        f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
-    )
     sh("uv sync -q --python 3.12", cwd=REPO)
     sh(".venv/bin/python -c 'import sys; print(sys.prefix)'", cwd=REPO)
     sh(
@@ -60,17 +85,33 @@ def main() -> int:
         "torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0))'",
         cwd=REPO,
     )
-    rc = sh(
-        ".venv/bin/python -m bench.compare --servers vllm nanoserve "
-        f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} --device cuda "
-        f"--model {MODEL} --concurrency 1 8 --runs {RUNS} --wait-quiet 60 "
-        "--max-swap-gb 0 --out results/compare_t4.json --md results/compare_t4.md",
-        cwd=REPO,
-        check=False,
-    )
-    for f in ("results/compare_t4.json", "results/compare_t4.md"):
-        if os.path.exists(f"{REPO}/{f}"):
-            shutil.copy(f"{REPO}/{f}", OUT)
+    rc = 0
+    if "tp" in PHASES:
+        rc |= sh(
+            f".venv/bin/python -m bench.tp_check --model {TP_MODEL} --tp 2 "
+            "--batch 16 --max-tokens 128",
+            cwd=REPO,
+            check=False,
+        )
+        rc |= sh(
+            ".venv/bin/python -m bench.compare --servers nanoserve nanoserve_tp "
+            f"--engine paged_fused --device cuda --model {TP_MODEL} --tp 2 "
+            f"--concurrency 8 32 --runs {RUNS} --warmup 8 --wait-quiet 60 "
+            "--max-swap-gb 0 --out results/compare_t4_tp.json "
+            "--md results/compare_t4_tp.md",
+            cwd=REPO,
+            check=False,
+        )
+    if "vllm" in PHASES:
+        rc |= vllm_phase()
+    for name in ("tp_check.json", "compare_t4_tp.json", "compare_t4_tp.md"):
+        if os.path.exists(f"{REPO}/results/{name}"):
+            shutil.copy(f"{REPO}/results/{name}", OUT)
+    for tag in ("vllm_first", "nanoserve_first"):
+        for ext in ("json", "md"):
+            f = f"{REPO}/results/compare_t4_{tag}.{ext}"
+            if os.path.exists(f):
+                shutil.copy(f, OUT)
     logs = f"{REPO}/results/compare_logs"
     if os.path.isdir(logs):
         shutil.copytree(logs, f"{OUT}/compare_logs", dirs_exist_ok=True)

@@ -55,6 +55,9 @@ class Request:
         default=None, repr=False
     )  # constrained decoding state
     text: str | None = None  # final text when a stop cut it (else decode output_tokens)
+    adapter: str | None = None  # LoRA adapter name (server/lora.py); None = base model
+    trace_id: str | None = None  # W3C trace id (caller's traceparent, or ours)
+    span_id: str | None = None  # this server's span for the request
 
     @property
     def finished_ok(self) -> bool:

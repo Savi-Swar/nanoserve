@@ -41,6 +41,7 @@ from .constrained import (
 from .engine import ENGINES
 from .request import Request, SamplingParams
 from .stops import StopWatch
+from .telemetry import Telemetry, new_span_id, new_trace_id, parse_traceparent
 
 
 class _Metrics:
@@ -126,6 +127,11 @@ class InferenceService:
         prefix_cache=False,
         draft_model=None,
         draft_k=6,
+        loras=None,
+        max_loras=0,
+        max_lora_rank=16,
+        lora_admin=False,
+        trace_file=None,
     ):
         self.m = model
         self.engine_name = engine
@@ -133,6 +139,7 @@ class InferenceService:
         self.request_timeout = request_timeout  # seconds, or None
         self.stream_buffer = stream_buffer
         self.metrics = _Metrics()
+        self.telemetry = Telemetry(trace_file)
         self._events: dict[int, threading.Event] = {}
         self._streams: dict[int, _Stream] = {}
         self._tracks: dict[int, _Track] = {}
@@ -143,6 +150,26 @@ class InferenceService:
         self._inflight = 0  # admitted, not yet finished (see queue_depth)
         self.draining = False
         self._log = log
+
+        # multi-LoRA: a slot bank wrapped around the model's projections before
+        # the engine starts (server/lora.py); requests pick an adapter by the
+        # OpenAI "model" field. Paged engines only (per-row slots live there).
+        self.lora = None
+        self.lora_admin = lora_admin
+        if loras or max_loras:
+            if engine not in ("paged", "paged_fused"):
+                raise ValueError("LoRA adapters need --engine paged or paged_fused")
+            if prefix_cache:
+                raise ValueError("LoRA adapters and --prefix-cache are exclusive")
+            from .lora import LoRABank
+
+            self.lora = LoRABank(
+                model.model, max(max_loras, len(loras or {})), max_lora_rank
+            )
+            for name, path in (loras or {}).items():
+                self.lora.load(name, path)
+            self.lora.apply_pending()
+        model.lora = self.lora
 
         cfg = {"max_batch": max_batch}
         if engine in ("paged", "paged_fused", "paged_fused_graph", "spec_cont"):
@@ -187,6 +214,8 @@ class InferenceService:
         stop_token_ids=(),
         stream: _Stream | None = None,
         schema=None,
+        adapter=None,
+        trace=None,
     ):
         """Shared admission: shed if draining or overloaded, else build+submit a
         request. Returns the Request or None (shed)."""
@@ -205,10 +234,15 @@ class InferenceService:
                 stop_token_ids=tuple(stop_token_ids),
             ),
         )
+        req.adapter = adapter
+        if trace is not None:
+            req.trace_id, req.span_id = trace
         if self.request_timeout is not None:
             req.deadline = time.perf_counter() + self.request_timeout
         if schema is not None:
-            req.constraint = TokenConstraint(self.masker_for(schema))
+            req.constraint = TokenConstraint(
+                self.masker_for(schema), budget=int(max_tokens)
+            )
         with self._lock:  # check and reserve the slot in one step
             if self._inflight >= self.max_queue:
                 admitted = False
@@ -221,6 +255,7 @@ class InferenceService:
             return self._shed()
         with self.metrics.lock:
             self.metrics.accepted += 1
+        self.telemetry.counter("queue_depth", self._inflight)
         return req
 
     def _shed(self):
@@ -297,6 +332,8 @@ class InferenceService:
                 tail = self.m.decode_text(tr.ids)[tr.sent :]
                 if tail:  # held-back bytes of an incomplete character
                     self._push(req, tr, tail)
+        self.telemetry.on_finish(req, finish_reason(req))
+        self.telemetry.counter("queue_depth", self._inflight)
         st = self._streams.get(req.id)
         if st is not None:
             st.status = req.status
@@ -345,6 +382,8 @@ class InferenceService:
         stop=(),
         stop_token_ids=(),
         schema=None,
+        adapter=None,
+        trace=None,
     ):
         req = self._admit(
             prompt,
@@ -355,6 +394,8 @@ class InferenceService:
             stop,
             stop_token_ids,
             schema=schema,
+            adapter=adapter,
+            trace=trace,
         )
         if req is None:
             return None
@@ -390,6 +431,8 @@ class InferenceService:
         stop=(),
         stop_token_ids=(),
         schema=None,
+        adapter=None,
+        trace=None,
     ):
         st = _Stream(self.stream_buffer)
         req = self._admit(
@@ -402,6 +445,8 @@ class InferenceService:
             stop_token_ids,
             st,
             schema=schema,
+            adapter=adapter,
+            trace=trace,
         )
         if req is None:
             return None, None
@@ -446,6 +491,7 @@ class InferenceService:
 
     def stop(self):
         self.engine.stop()
+        self.telemetry.close()
 
     def _spec_rows(self) -> list:
         eng = self.engine
@@ -493,25 +539,65 @@ class InferenceService:
             )
         acc, comp, shed, canc, tmo, out = snap
         rows = [
-            ("nanoserve_requests_accepted_total", acc),
-            ("nanoserve_requests_completed_total", comp),
-            ("nanoserve_requests_shed_total", shed),
-            ("nanoserve_requests_cancelled_total", canc),
-            ("nanoserve_requests_timed_out_total", tmo),
-            ("nanoserve_queue_depth", self.queue_depth()),
-            ("nanoserve_draining", int(self.draining)),
+            ("nanoserve_requests_accepted_total", acc, "Requests admitted."),
+            ("nanoserve_requests_completed_total", comp, "Requests finished."),
+            ("nanoserve_requests_shed_total", shed, "Requests refused (overload)."),
+            ("nanoserve_requests_cancelled_total", canc, "Requests cancelled."),
+            ("nanoserve_requests_timed_out_total", tmo, "Requests past deadline."),
+            ("nanoserve_queue_depth", self.queue_depth(), "Admitted, not finished."),
+            ("nanoserve_draining", int(self.draining), "1 while shutting down."),
+            *self._engine_rows(),
             *self._prefix_rows(),
             *self._spec_rows(),
-            ("nanoserve_output_tokens_total", out),
-            ("nanoserve_throughput_tokens_per_second", round(tput, 1)),
-            ("nanoserve_ttft_p99_ms", round(p99, 1)),
+            ("nanoserve_output_tokens_total", out, "Output tokens generated."),
+            (
+                "nanoserve_throughput_tokens_per_second",
+                round(tput, 1),
+                "Output tokens per second since start.",
+            ),
+            ("nanoserve_ttft_p99_ms", round(p99, 1), "TTFT p99, last 256 requests."),
         ]
-        return "".join(f"{k} {v}\n" for k, v in rows)
+        lines = []
+        for row in rows:
+            k, v = row[0], row[1]
+            help_ = row[2] if len(row) > 2 else k.replace("_", " ")
+            kind = "counter" if k.endswith("_total") else "gauge"
+            lines += [f"# HELP {k} {help_}", f"# TYPE {k} {kind}", f"{k} {v}"]
+        lines += self.telemetry.lines()
+        return "\n".join(lines) + "\n"
+
+    def _engine_rows(self) -> list:
+        """Running batch, KV pool and adapter gauges, where the engine has them."""
+        rows = []
+        state = getattr(self.engine, "state", None)
+        if state is not None and hasattr(state, "size"):
+            rows.append(
+                ("nanoserve_running_requests", state.size, "Rows in the batch.")
+            )
+        alloc = getattr(state, "alloc", None)
+        if alloc is not None and hasattr(alloc, "num_free"):
+            total = getattr(alloc, "num_blocks", None)
+            rows.append(("nanoserve_kv_blocks_free", alloc.num_free, "Free KV blocks."))
+            if total is not None:
+                rows.append(("nanoserve_kv_blocks_total", total, "KV pool size."))
+        if self.lora is not None:
+            rows.append(
+                ("nanoserve_adapters_loaded", len(self.lora.names()), "LoRA adapters.")
+            )
+        return rows
 
 
 def make_handler(service: InferenceService, limits=None):
     """limits: a server.public_limits.PublicLimits for `serve.py --public`
     (body size, max_tokens cap, rate limits), or None for no limits."""
+
+    bank = getattr(service, "lora", None)  # server.lora.LoRABank or None
+    # adapter admin reads local paths: never on an internet-facing handler
+    admin = (
+        bool(getattr(service, "lora_admin", False))
+        and bank is not None
+        and limits is None
+    )
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -523,6 +609,8 @@ def make_handler(service: InferenceService, limits=None):
             b = body.encode() if isinstance(body, str) else body
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            if getattr(self, "_tp_out", None):
+                self.send_header("traceparent", self._tp_out)
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
             self.send_header("Content-Length", str(len(b)))
@@ -537,6 +625,7 @@ def make_handler(service: InferenceService, limits=None):
 
         # --- GET ---------------------------------------------------------
         def do_GET(self):
+            self._tp_out = None  # keep-alive: no trace header from a prior POST
             if self.path == "/healthz":
                 if service.draining:
                     self._send(503, "draining\n", "text/plain")
@@ -545,20 +634,16 @@ def make_handler(service: InferenceService, limits=None):
             elif self.path == "/metrics":
                 self._send(200, service.prometheus(), "text/plain; version=0.0.4")
             elif self.path == "/v1/models":
-                self._json(
-                    200,
-                    {
-                        "object": "list",
-                        "data": [
-                            {
-                                "id": service.m.model_name,
-                                "object": "model",
-                                "created": int(service.metrics.start),
-                                "owned_by": "nanoserve",
-                            }
-                        ],
-                    },
-                )
+                base = service.m.model_name
+                card = {
+                    "object": "model",
+                    "created": int(service.metrics.start),
+                    "owned_by": "nanoserve",
+                }
+                data = [{"id": base, **card}]
+                if bank is not None:
+                    data += [{"id": n, "parent": base, **card} for n in bank.names()]
+                self._json(200, {"object": "list", "data": data})
             else:
                 self._send(404, "not found\n", "text/plain")
 
@@ -608,14 +693,46 @@ def make_handler(service: InferenceService, limits=None):
             except (ValueError, UnicodeDecodeError):
                 self._error(400, "bad json")
                 return
+            # W3C trace context: join the caller's trace, or start one
+            parent = parse_traceparent(self.headers.get("traceparent"))
+            trace_id = parent[0] if parent else new_trace_id()
+            span_id = new_span_id()
+            self._trace = (trace_id, span_id)
+            self._tp_out = f"00-{trace_id}-{span_id}-01"
             if self.path == "/generate":
                 self._generate(body)
             elif self.path == "/v1/completions":
                 self._openai(body, chat=False)
             elif self.path == "/v1/chat/completions":
                 self._openai(body, chat=True)
+            elif self.path == "/v1/adapters" and admin:
+                self._load_adapter(body)
             else:
                 self._error(404, "not found")
+
+        # --- adapter admin (serve.py --lora-admin; never with --public) ----
+        def _load_adapter(self, body):
+            name, path = body.get("name"), body.get("path")
+            if not isinstance(name, str) or not name or not isinstance(path, str):
+                return self._error(400, "need string fields name and path")
+            if name == service.m.model_name:
+                return self._error(400, "adapter name collides with the base model")
+            try:
+                bank.load(name, path)
+            except (OSError, ValueError, RuntimeError, KeyError) as e:
+                return self._error(400, f"cannot load adapter: {e}")
+            self._json(200, {"loaded": name})
+
+        def do_DELETE(self):
+            prefix = "/v1/adapters/"
+            if not (admin and self.path.startswith(prefix)):
+                return self._error(404, "not found")
+            name = self.path[len(prefix) :]
+            try:
+                bank.unload(name)
+            except KeyError:
+                return self._error(404, f"adapter {name!r} not loaded")
+            self._json(200, {"unloaded": name})
 
         # --- native API: POST /generate ------------------------------------
         def _generate(self, body):
@@ -631,14 +748,14 @@ def make_handler(service: InferenceService, limits=None):
             if body.get("stream"):
                 self._stream_native(prompt, max_tokens)
             else:
-                out = service.generate(prompt, max_tokens, stop=stop)
+                out = service.generate(prompt, max_tokens, stop=stop, trace=self._trace)
                 if out is None:
                     self._send(503, '{"error":"overloaded; retry later"}')
                 else:
                     self._send(200, json.dumps(out))
 
         def _stream_native(self, prompt, max_tokens):
-            rid, st = service.begin_stream(prompt, max_tokens)
+            rid, st = service.begin_stream(prompt, max_tokens, trace=self._trace)
             if rid is None:
                 self._send(503, '{"error":"overloaded; retry later"}')
                 return
@@ -740,14 +857,22 @@ def make_handler(service: InferenceService, limits=None):
                         400,
                         f"response_format type {kind!r} is not supported; use json_schema",
                     )
+            model = body.get("model") or service.m.model_name
+            adapter = None
+            if bank is not None and model != service.m.model_name:
+                if model not in bank.names():
+                    return self._error(
+                        404, f"model {model!r} not found", "model_not_found"
+                    )
+                adapter = model
             sampling = {
                 "top_p": top_p,
                 "stop": stop,
                 "stop_token_ids": stop_ids,
                 "schema": schema,
+                "adapter": adapter,
+                "trace": self._trace,
             }
-
-            model = body.get("model") or service.m.model_name
             rid_str = f"{'chatcmpl' if chat else 'cmpl'}-{service._ctr}"
             created = int(time.time())
             obj = "chat.completion" if chat else "text_completion"
@@ -871,6 +996,8 @@ def make_handler(service: InferenceService, limits=None):
         def _sse_headers(self):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
+            if getattr(self, "_tp_out", None):
+                self.send_header("traceparent", self._tp_out)
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "close")
             self.end_headers()

@@ -390,7 +390,15 @@ class PagedContinuousEngine(Engine):
             still, newly = [], []
             alloc = self.state.alloc
             budget = alloc.num_free
+            bank = getattr(self.model, "lora", None)
             for req in pending:
+                if req.adapter and (bank is None or not bank.has(req.adapter)):
+                    # unloaded between submit and admission (or never loaded)
+                    req.status = "rejected"
+                    req.finish_time = time.perf_counter()
+                    self._emit("rejected", req)
+                    self.on_finish(req)
+                    continue
                 room = self.state.size + len(newly) < self.max_batch
                 need = alloc.blocks_for(
                     len(req.input_ids(self.model)) + req.sampling.max_tokens

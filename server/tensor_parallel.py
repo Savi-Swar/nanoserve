@@ -1,0 +1,216 @@
+"""Tensor parallel serving: one model split across N GPUs (Megatron-style).
+
+Weights: in every decoder layer q/k/v and gate/up are column-parallel (each
+rank holds 1/N of the attention heads and of the MLP width); o_proj and
+down_proj are row-parallel, followed by one all-reduce each. So a layer
+costs two all-reduces of the hidden state, every rank holds 1/N of the
+layer weights and 1/N of the KV cache (its own KV heads), and embeddings and
+the LM head stay replicated (every rank computes identical logits).
+
+HF's Qwen2 modules run unchanged on the shards: attention reshapes with -1
+heads and the query/KV head ratio is the same on every rank, so only the
+Linear weights and a few config counts change.
+
+Control: only rank 0 serves HTTP and schedules. Its PagedBatchState
+broadcasts each state operation (init, add, step, evict) over a gloo group
+before running it; workers replay the same operations on their own
+PagedBatchState over their shard, so every forward's all-reduces line up
+across ranks. Each step also carries rank 0's sampled tokens; a worker that
+sampled differently adopts rank 0's tokens and counts a mismatch (the
+all-reduced logits are identical on every rank, so this stays 0 in
+practice; tests assert it).
+
+    python serve.py --tp 2 --engine paged_fused --model Qwen/Qwen2.5-3B-Instruct
+"""
+
+from __future__ import annotations
+
+import os
+
+import torch
+import torch.distributed as dist
+from torch import nn
+from torch.nn import functional as F
+
+COLUMN = ("q_proj", "k_proj", "v_proj", "gate_proj", "up_proj")
+ROW = ("o_proj", "down_proj")
+
+
+class RowParallelLinear(nn.Module):
+    """y = all_reduce(x_shard @ W_shard^T) + b: the input dim is split."""
+
+    def __init__(self, weight: torch.Tensor, bias: torch.Tensor | None, group):
+        super().__init__()
+        self.weight = nn.Parameter(weight, requires_grad=False)
+        self.bias = None if bias is None else nn.Parameter(bias, requires_grad=False)
+        self.group = group
+        self.in_features = weight.shape[1]
+        self.out_features = weight.shape[0]
+
+    def forward(self, x):
+        y = F.linear(x, self.weight)
+        dist.all_reduce(y, group=self.group)
+        return y if self.bias is None else y + self.bias
+
+
+def _cols(lin: nn.Linear, rank: int, world: int) -> nn.Linear:
+    n = lin.out_features // world
+    sl = slice(rank * n, (rank + 1) * n)
+    out = nn.Linear(lin.in_features, n, bias=lin.bias is not None)
+    out.weight = nn.Parameter(lin.weight.data[sl].clone(), requires_grad=False)
+    if lin.bias is not None:
+        out.bias = nn.Parameter(lin.bias.data[sl].clone(), requires_grad=False)
+    return out
+
+
+def _rows(lin: nn.Linear, rank: int, world: int, group) -> RowParallelLinear:
+    n = lin.in_features // world
+    w = lin.weight.data[:, rank * n : (rank + 1) * n].clone()
+    b = None if lin.bias is None else lin.bias.data.clone()
+    return RowParallelLinear(w, b, group)
+
+
+def shard_model(model: nn.Module, rank: int, world: int, group=None) -> None:
+    """In place: keep this rank's shard of every decoder layer."""
+    cfg = model.config
+    heads, kv = cfg.num_attention_heads, cfg.num_key_value_heads
+    if heads % world or kv % world or cfg.intermediate_size % world:
+        raise ValueError(
+            f"tp={world} must divide heads {heads}, kv heads {kv} and "
+            f"intermediate size {cfg.intermediate_size}"
+        )
+    head_dim = getattr(cfg, "head_dim", None) or cfg.hidden_size // heads
+    for layer in model.model.layers:
+        for parent in (layer.self_attn, layer.mlp):
+            for name in COLUMN:
+                if hasattr(parent, name):
+                    setattr(parent, name, _cols(getattr(parent, name), rank, world))
+            for name in ROW:
+                if hasattr(parent, name):
+                    setattr(
+                        parent, name, _rows(getattr(parent, name), rank, world, group)
+                    )
+    # per-rank counts, read by the paged KV store (n_kv_heads per rank)
+    cfg.head_dim = head_dim
+    cfg.num_attention_heads = heads // world
+    cfg.num_key_value_heads = kv // world
+    cfg.intermediate_size //= world
+    cfg.tp_size = world
+
+
+class TPControl:
+    """Object channel from rank 0 to the workers (gloo, CPU)."""
+
+    def __init__(self, rank: int, world: int, group):
+        self.rank, self.world, self.group = rank, world, group
+        self.mismatches = 0
+        self.ops = 0
+
+    def send(self, op) -> None:
+        dist.broadcast_object_list([op], src=0, group=self.group)
+        self.ops += 1
+
+    def recv(self):
+        box = [None]
+        dist.broadcast_object_list(box, src=0, group=self.group)
+        self.ops += 1
+        return box[0]
+
+
+def init_process(rank: int, world: int, port: int, device_type: str):
+    """torch.distributed setup: nccl for the all-reduces on CUDA (gloo on
+    CPU), plus a gloo group for control messages."""
+    os.environ.setdefault("MASTER_ADDR", "127.0.0.1")
+    os.environ["MASTER_PORT"] = str(port)
+    backend = "nccl" if device_type == "cuda" else "gloo"
+    kw = {}
+    if device_type == "cuda":
+        torch.cuda.set_device(rank)
+        kw["device_id"] = torch.device("cuda", rank)
+    dist.init_process_group(backend, rank=rank, world_size=world, **kw)
+    ctrl = dist.new_group(backend="gloo") if backend != "gloo" else dist.group.WORLD
+    return dist.group.WORLD, TPControl(rank, world, ctrl)
+
+
+def load_runner(
+    model_name: str,
+    rank: int,
+    world: int,
+    group,
+    tp: TPControl,
+    device: str,
+    dtype=None,
+    model=None,
+    tokenizer=None,
+):
+    """A ModelRunner holding this rank's shard on `device`. Ranks load one
+    at a time (full checkpoint on CPU, shard, move, free), so host memory
+    peaks at about one full model plus one shard, not N full models."""
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    from .model import ModelRunner, pick_dtype
+
+    dtype = dtype or pick_dtype(device.split(":")[0])
+    r = ModelRunner.__new__(ModelRunner)
+    for turn in range(world):
+        if turn == rank:
+            m = model
+            if m is None:
+                m = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=dtype)
+            shard_model(m, rank, world, group)
+            r.model = m.to(device).eval()
+            r.tokenizer = tokenizer or AutoTokenizer.from_pretrained(model_name)
+        dist.barrier(group=tp.group)
+    r.pipeline = False
+    r.device = device
+    r.dtype = dtype
+    r.eos_id = r.tokenizer.eos_token_id
+    r.model_name = model_name
+    r.quant = None
+    r.quant_report = None
+    r.tp = tp
+    return r
+
+
+def worker_loop(runner) -> None:
+    """Ranks > 0: replay rank 0's batch-state operations until "stop"."""
+    from .paged_exec import PagedBatchState
+    from .request import Request
+
+    tp = runner.tp
+    state = None
+    while True:
+        op = tp.recv()
+        kind = op[0]
+        if kind == "init":
+            kw = op[1]
+            if kw.get("fused"):
+                from .kernels.paged_attention_triton import (
+                    use_triton_attention,
+                    warm_decode_kernels,
+                )
+
+                use_triton_attention(runner.model)
+                warm_decode_kernels(runner.model, block_size=kw["block_size"])
+            state = PagedBatchState(runner, **kw)
+        elif kind == "add":
+            reqs = []
+            for rid, ids, sampling in op[1]:
+                r = Request(rid, "", sampling, prompt_ids=list(ids))
+                reqs.append(r)
+            state.add(reqs)
+        elif kind == "step":
+            lead = op[1]
+            if lead is not None and lead != state.last_tok:
+                # adopt rank 0's tokens (see module docstring)
+                tp.mismatches += 1
+                for i, t in enumerate(lead):
+                    state.last_tok[i] = t
+                    state.reqs[i].output_tokens[-1] = t
+            state.step()
+        elif kind == "evict":
+            state.evict(op[1])
+        elif kind == "stop":
+            return
+        else:
+            raise RuntimeError(f"unknown tp op {kind!r}")

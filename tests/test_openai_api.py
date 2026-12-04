@@ -288,7 +288,9 @@ def test_sampling_and_stop_parameters_are_passed_through(server):
         {"prompt": "p", "max_tokens": 2, "top_p": 0.9, "stop": "\n"},
     )
     assert status == 200
-    assert svc.last_kw == {
+    kw = {k: v for k, v in svc.last_kw.items() if k not in ("adapter", "trace")}
+    assert svc.last_kw["adapter"] is None and len(svc.last_kw["trace"][0]) == 32
+    assert kw == {
         "top_p": 0.9,
         "stop": ["\n"],
         "stop_token_ids": [],
@@ -305,7 +307,8 @@ def test_sampling_and_stop_parameters_are_passed_through(server):
         },
     )
     assert status == 200
-    assert svc.last_kw == {
+    kw = {k: v for k, v in svc.last_kw.items() if k not in ("adapter", "trace")}
+    assert kw == {
         "top_p": 1.0,
         "stop": ["###", "END"],
         "stop_token_ids": [151645],
@@ -392,3 +395,37 @@ def test_response_format_json_schema_is_compiled_and_passed(server):
         port, "/v1/completions", {"prompt": "p", "response_format": {"type": "text"}}
     )
     assert status == 200
+
+
+def test_traceparent_is_joined_and_echoed(server):
+    svc, port = server
+    tid, parent = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    c.request(
+        "POST",
+        "/v1/completions",
+        json.dumps({"prompt": "p", "max_tokens": 2}),
+        {"Content-Type": "application/json", "traceparent": f"00-{tid}-{parent}-01"},
+    )
+    r = c.getresponse()
+    r.read()
+    echo = r.getheader("traceparent")
+    assert r.status == 200 and echo.startswith(f"00-{tid}-") and echo.endswith("-01")
+    span = echo.split("-")[2]
+    assert span != parent and svc.last_kw["trace"] == (tid, span)
+    # a malformed header starts a fresh trace instead of failing the request
+    c.request(
+        "POST",
+        "/v1/completions",
+        json.dumps({"prompt": "p", "max_tokens": 2}),
+        {"Content-Type": "application/json", "traceparent": "00-zz-yy-01"},
+    )
+    r = c.getresponse()
+    r.read()
+    assert r.status == 200 and tid not in r.getheader("traceparent")
+    # GET on the same keep-alive connection carries no stale trace header
+    c.request("GET", "/v1/models")
+    r = c.getresponse()
+    r.read()
+    assert r.getheader("traceparent") is None
+    c.close()

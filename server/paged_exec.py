@@ -197,11 +197,36 @@ class PagedBatchState:
         prefix_cache: bool = False,
     ):
         self.m = model
+        # tensor parallel (server/tensor_parallel.py): rank 0 broadcasts each
+        # state operation so the workers' forwards line up with its own
+        tp = getattr(model, "tp", None)
+        self._tp = tp if tp is not None and tp.rank == 0 and tp.world > 1 else None
+        if self._tp is not None:
+            if graphs or alloc_backend != "py":
+                raise ValueError("tensor parallel needs graphs=False, alloc_backend=py")
+            self._tp.send(
+                (
+                    "init",
+                    {
+                        "num_blocks": num_blocks,
+                        "block_size": block_size,
+                        "fused": fused,
+                        "prefix_cache": prefix_cache,
+                    },
+                )
+            )
         self.store = PagedKVStore(model, num_blocks, block_size)
         # prefix_cache: leading full blocks shared across sequences with the
         # same token prefix (server/prefix_blocks.py); hits prefill only the
         # suffix. Gather path and python allocator only for now.
         self.prefix_cache = prefix_cache
+        # multi-LoRA (server/lora.py): one adapter slot per row, 0 = base
+        self.lora = getattr(model, "lora", None)
+        self.row_slots: list[int] = []
+        if self.lora is not None and (prefix_cache or graphs):
+            # a cached prefix's KV depends on the adapter that wrote it, and a
+            # captured graph would freeze the per-row slot tensor
+            raise ValueError("LoRA adapters need prefix_cache=False and graphs=False")
         if prefix_cache:
             if fused or graphs or alloc_backend != "py":
                 raise ValueError(
@@ -306,6 +331,15 @@ class PagedBatchState:
         enc = [r.input_ids(self.m) for r in reqs]
         for r, ids in zip(reqs, enc):
             r.prompt_len = len(ids)
+        if self._tp is not None:
+            self._tp.send(
+                ("add", [(r.id, ids, r.sampling) for r, ids in zip(reqs, enc)])
+            )
+        if self.lora is not None:
+            self._new_slots = {id(r): self.lora.acquire(r.adapter) for r in reqs}
+            self.lora.set_rows([self._new_slots[id(r)] for r in reqs])
+        elif any(r.adapter for r in reqs):
+            raise ValueError("request names a LoRA adapter but none are loaded")
         if self.prefix_cache:
             # requests whose leading blocks are in the pool prefill only their
             # suffix, one at a time; the rest take the batched path
@@ -373,6 +407,8 @@ class PagedBatchState:
         self.true_len.append(len(ids))
         self.last_tok.append(tok)
         self.active.append(True)
+        if self.lora is not None:
+            self.row_slots.append(self._new_slots.pop(id(r)))
 
     @torch.no_grad()
     def _add_batched(self, reqs: list[Request], enc: list[list[int]]):
@@ -438,6 +474,8 @@ class PagedBatchState:
     # --- one decode iteration ------------------------------------------
     @torch.no_grad()
     def step(self) -> list[int]:
+        if self._tp is not None:
+            self._tp.send(("step", list(self.last_tok)))
         if self.fused:
             return self._step_fused()
         return self._step_gather()
@@ -500,6 +538,8 @@ class PagedBatchState:
         slots = blk * bs + lens_t % bs
 
         cache = NanoPagedCache(self.store, tables_t, lens_t, slots, bs, max_len=T_max)
+        if self.lora is not None:
+            self.lora.set_rows(self.row_slots)
         last = self._last_to_dev(B, dev)
         pos = lens_t.unsqueeze(1)
         out = self.m.model(
@@ -562,6 +602,8 @@ class PagedBatchState:
         for li in range(self.store.n_layers):
             cache.update(keys[li], vals[li], li)
 
+        if self.lora is not None:
+            self.lora.set_rows(self.row_slots)
         last = torch.tensor(self.last_tok, device=dev).unsqueeze(1)
         pos = torch.tensor(self.true_len, device=dev).unsqueeze(1)
         full_mask = torch.cat(
@@ -628,6 +670,8 @@ class PagedBatchState:
 
     # --- eviction ------------------------------------------------------
     def evict(self, rows: list[int]):
+        if self._tp is not None:
+            self._tp.send(("evict", list(rows)))
         drop = set(rows)
         for i in rows:
             if self.prefix_cache:
@@ -640,7 +684,11 @@ class PagedBatchState:
                 )
                 self.alloc.register(self.sids[i], toks, stored)
             self.alloc.free_seq(self.sids[i])
+            if self.lora is not None:
+                self.lora.release(self.row_slots[i])
         keep = [i for i in range(self.size) if i not in drop]
+        if self.lora is not None:
+            self.row_slots = [self.row_slots[i] for i in keep]
         self.reqs = [self.reqs[i] for i in keep]
         self.sids = [self.sids[i] for i in keep]
         self.ids = [self.ids[i] for i in keep]

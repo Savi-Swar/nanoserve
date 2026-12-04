@@ -1,0 +1,157 @@
+"""Tensor parallel on a real checkpoint: greedy agreement and step time.
+
+Runs the same chat-templated prompts, greedy, EOS ignored, through the
+fused paged engine path twice: unsharded on one device, then split across
+--tp ranks (server/tensor_parallel.py). Reports the fraction of rows whose
+tokens are identical, the first position where any row diverges (fp16
+all-reduce sums in a different order than one matmul, so near-ties can
+flip late in a sequence; that is the expected failure shape, a bug diverges
+at token 0), the control channel's token-mismatch count, and decode tok/s
+for both. Writes results/tp_check[_label].json.
+
+    python -m bench.tp_check --model Qwen/Qwen2.5-3B-Instruct --tp 2      # 2 GPUs
+    python -m bench.tp_check --model Qwen/Qwen2.5-0.5B-Instruct --device cpu \\
+        --batch 4 --max-tokens 16 --label smoke                           # gloo on CPU
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import socket
+import time
+
+import torch
+import torch.multiprocessing as mp
+
+from bench.spec_draft_study import PROMPTS, environment, render
+
+
+def _prompts(tok, n):
+    flat = [p for g in PROMPTS.values() for p in g]
+    return [render(tok, flat[i % len(flat)]) for i in range(n)]
+
+
+def _run(runner, prompts, max_tokens):
+    from server.kernels import paged_attention_triton as pat
+    from server.paged_exec import PagedBatchState
+    from server.request import Request, SamplingParams
+
+    pat.use_triton_attention(runner.model)
+    per = (max(map(len, prompts)) + max_tokens) // 16 + 2
+    st = PagedBatchState(runner, num_blocks=per * len(prompts) + 8, fused=True)
+    reqs = [
+        Request(
+            i,
+            "",
+            SamplingParams(max_tokens=max_tokens, temperature=0.0, ignore_eos=True),
+            prompt_ids=list(p),
+        )
+        for i, p in enumerate(prompts)
+    ]
+    runner.sync()
+    t0 = time.perf_counter()
+    st.add(reqs)
+    while st.size:
+        done = sorted(st.step())
+        if done:
+            st.evict(done)
+    runner.sync()
+    wall = time.perf_counter() - t0
+    return [r.output_tokens for r in reqs], sum(
+        len(r.output_tokens) for r in reqs
+    ) / wall
+
+
+def _rank(rank, a, port, q):
+    import torch.distributed as dist
+
+    from server.tensor_parallel import init_process, load_runner, worker_loop
+
+    cuda = a.device == "cuda"
+    group, tp = init_process(rank, a.tp, port, "cuda" if cuda else "cpu")
+    dev = f"cuda:{rank}" if cuda else "cpu"
+    dtype = torch.float16 if cuda else torch.float32
+    r = load_runner(a.model, rank, a.tp, group, tp, dev, dtype)
+    r.sync = (lambda: torch.cuda.synchronize(rank)) if cuda else (lambda: None)
+    try:
+        if rank == 0:
+            prompts = _prompts(r.tokenizer, a.batch)
+            _run(r, prompts[:2], 4)  # warm
+            out, tps = _run(r, prompts, a.max_tokens)
+            tp.send(("stop",))
+            q.put(("lead", out, tps))
+        else:
+            worker_loop(r)
+            q.put(("worker", tp.mismatches))
+    finally:
+        dist.destroy_process_group()
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--model", default="Qwen/Qwen2.5-3B-Instruct")
+    p.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
+    p.add_argument("--tp", type=int, default=2)
+    p.add_argument("--batch", type=int, default=16)
+    p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument("--label", default=None)
+    a = p.parse_args(argv)
+
+    from server.model import ModelRunner
+
+    dev = "cuda:0" if a.device == "cuda" else "cpu"
+    single = ModelRunner(a.model, device=dev)
+    prompts = _prompts(single.tokenizer, a.batch)
+    _run(single, prompts[:2], 4)
+    ref, ref_tps = _run(single, prompts, a.max_tokens)
+    del single
+    if a.device == "cuda":
+        torch.cuda.empty_cache()
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    ctx = mp.get_context("spawn")
+    q = ctx.Queue()
+    procs = [ctx.Process(target=_rank, args=(r, a, port, q)) for r in range(a.tp)]
+    for pr in procs:
+        pr.start()
+    got = {}
+    for _ in range(2 if a.tp > 1 else 1):
+        m = q.get(timeout=3600)
+        got[m[0]] = m[1:]
+    for pr in procs:
+        pr.join(timeout=60)
+    out, tp_tps = got["lead"]
+    exact = sum(x == y for x, y in zip(ref, out))
+    first = None
+    for x, y in zip(ref, out):
+        for i, (u, v) in enumerate(zip(x, y)):
+            if u != v:
+                first = i if first is None else min(first, i)
+                break
+    res = {
+        "env": environment(a),
+        "args": vars(a),
+        "rows": len(ref),
+        "rows_token_exact": exact,
+        "first_divergence": first,
+        "control_mismatches": got.get("worker", [0])[0],
+        "single_tok_s": ref_tps,
+        "tp_tok_s": tp_tps,
+        "speedup": tp_tps / ref_tps,
+        "exitcodes": [pr.exitcode for pr in procs],
+    }
+    name = "tp_check" + (f"_{a.label}" if a.label else "")
+    path = os.path.join(os.path.dirname(__file__), "..", "results", f"{name}.json")
+    with open(path, "w") as f:
+        json.dump(res, f, indent=1)
+    print(json.dumps({k: v for k, v in res.items() if k != "env"}, indent=1))
+    ok = all(c == 0 for c in res["exitcodes"]) and res["control_mismatches"] == 0
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

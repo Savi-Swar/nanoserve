@@ -1,0 +1,196 @@
+"""Multi-LoRA throughput cost: 50 adapters in one batch vs the plain model.
+
+Roadmap metric: 50 LoRA adapters hot-swapped with under 5% throughput cost.
+Same model, same paged engine path, same prompts, greedy, EOS ignored, every
+row decoding --max-tokens. Conditions per run (order rotates between runs):
+
+    base      the plain model, no adapter code in the forward at all
+              (LoRABank.detach(): the original nn.Linear modules)
+    idle      the bank installed, every row on slot 0 (base model):
+              what serving LoRA costs requests that use none
+    mixed     --adapters synthetic rank --rank adapters on q/k/v/o loaded;
+              row i uses adapter i mod --adapters, so a batch of 32 carries
+              32 different adapters
+    hotswap   mixed, plus one adapter unloaded and a fresh one loaded every
+              --swap-every decode steps while the batch decodes (rows on a
+              draining adapter keep it until they finish)
+
+Reported: output tokens/s mean and min-max per condition, and each
+condition's cost vs base, marked "within noise" when the ranges overlap.
+
+    uv run python -m bench.lora_study --device mps --batch 32 --runs 5
+    uv run python -m bench.lora_study --model Qwen/Qwen2.5-0.5B-Instruct \\
+        --batch 4 --adapters 6 --runs 1 --max-tokens 16 --label smoke
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import time
+
+import torch
+
+from bench.spec_draft_study import PROMPTS, environment, render
+
+CONDITIONS = ("base", "idle", "mixed", "hotswap")
+
+
+def run_once(runner, bank, cond, prompts, a, pool) -> float:
+    from server.paged_exec import PagedBatchState
+    from server.request import Request, SamplingParams
+
+    if cond == "base":
+        bank.detach()
+        runner.lora = None
+    else:
+        bank.attach()
+        runner.lora = bank
+    names = sorted(bank.slots)
+    reqs = []
+    for i, p in enumerate(prompts):
+        r = Request(
+            i,
+            "",
+            SamplingParams(max_tokens=a.max_tokens, temperature=0.0, ignore_eos=True),
+            prompt_ids=list(p),
+        )
+        if cond in ("mixed", "hotswap"):
+            r.adapter = names[i % len(names)]
+        reqs.append(r)
+    per_seq = (max(map(len, prompts)) + a.max_tokens) // 16 + 2
+    state = PagedBatchState(runner, num_blocks=per_seq * len(prompts) + 8)
+    swaps = 0
+    runner.sync()
+    t0 = time.perf_counter()
+    state.add(reqs)
+    step = 0
+    while state.size:
+        done = sorted(state.step())
+        if done:
+            state.evict(done)
+        step += 1
+        if cond == "hotswap" and step % a.swap_every == 0:
+            # out with the oldest-loaded adapter, in with a fresh one
+            live = bank.names()
+            victim = live[swaps % len(live)]
+            bank.unload(victim)
+            bank.load(f"hot{swaps}", pool[swaps % len(pool)])
+            swaps += 1
+    runner.sync()
+    wall = time.perf_counter() - t0
+    if cond == "hotswap":
+        # put the original 50 back for the next run
+        bank.apply_pending()
+        for n in list(bank.slots):
+            if n.startswith("hot"):
+                bank.unload(n)
+        bank.apply_pending()
+        for k in range(a.adapters):
+            if f"a{k}" not in bank.slots:
+                bank.load(f"a{k}", pool[k])
+        bank.apply_pending()
+    toks = sum(len(r.output_tokens) for r in reqs)
+    return toks / wall, swaps
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    p.add_argument("--device", default=None)
+    p.add_argument("--batch", type=int, default=32)
+    p.add_argument("--adapters", type=int, default=50)
+    p.add_argument("--rank", type=int, default=16)
+    p.add_argument("--swap-every", type=int, default=8)
+    p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument("--label", default=None)
+    return p.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    a = parse_args(argv)
+    from server.lora import LoRABank, random_adapter
+    from server.model import ModelRunner
+
+    runner = ModelRunner(a.model, device=a.device)
+    # a hot-swapped-out adapter keeps its slot until its rows finish, so the
+    # bank needs one spare slot per swap in a run
+    spare = a.max_tokens // a.swap_every + 2
+    bank = LoRABank(runner.model, max_adapters=a.adapters + spare, max_rank=a.rank)
+    pool = [
+        random_adapter(runner.model, r=a.rank, alpha=2.0 * a.rank, seed=k, std=0.02)
+        for k in range(a.adapters)
+    ]
+    for k in range(a.adapters):
+        bank.load(f"a{k}", pool[k])
+    bank.apply_pending()
+    tok = runner.tokenizer
+    flat = [p for g in PROMPTS.values() for p in g]
+    prompts = [render(tok, flat[i % len(flat)]) for i in range(a.batch)]
+    env = environment(a)
+    env.update(
+        model=a.model,
+        device=str(runner.device),
+        dtype=str(runner.dtype),
+        torch=torch.__version__,
+        lora_params_per_adapter=sum(
+            A.numel() + B.numel() for A, B in pool[0]["weights"].values()
+        ),
+    )
+
+    small = argparse.Namespace(**{**vars(a), "max_tokens": 4})
+    for cond in CONDITIONS:  # warm every condition (MPS graph caches)
+        run_once(runner, bank, cond, prompts[:2], small, pool)
+
+    tps = {c: [] for c in CONDITIONS}
+    swaps = 0
+    for run in range(a.runs):
+        order = CONDITIONS[run % 4 :] + CONDITIONS[: run % 4]
+        for cond in order:
+            t, s = run_once(runner, bank, cond, prompts, a, pool)
+            tps[cond].append(t)
+            swaps = max(swaps, s)
+        print(f"run {run}: " + "  ".join(f"{c} {tps[c][-1]:.1f}" for c in CONDITIONS))
+
+    from bench.compare import foreign_processes
+
+    env["load_avg_end"] = os.getloadavg()
+    env["foreign_cpu_end"], env["foreign_mem_end"] = foreign_processes()
+    base = tps["base"]
+    rows = {}
+    for c in CONDITIONS:
+        v = tps[c]
+        overlap = not (min(v) > max(base) or max(v) < min(base))
+        rows[c] = {
+            "tok_s": v,
+            "mean": statistics.mean(v),
+            "min": min(v),
+            "max": max(v),
+            "cost_vs_base": 1.0 - statistics.mean(v) / statistics.mean(base),
+            "within_noise": c != "base" and overlap,
+        }
+    out = {"env": env, "args": vars(a), "swaps_per_run": swaps, "conditions": rows}
+    name = "lora_study" + (f"_{a.label}" if a.label else "")
+    path = os.path.join(os.path.dirname(__file__), "..", "results", f"{name}.json")
+    with open(path, "w") as f:
+        json.dump(out, f, indent=1)
+    print()
+    print(
+        f"B={a.batch}, {a.adapters} adapters rank {a.rank}, {swaps} hot swaps per run"
+    )
+    print("| condition | tok/s mean (min–max) | cost vs base |")
+    print("|---|---|---|")
+    for c, r in rows.items():
+        cost = "baseline" if c == "base" else f"{100 * r['cost_vs_base']:.1f}%"
+        if r["within_noise"]:
+            cost += " (within noise)"
+        print(f"| {c} | {r['mean']:.1f} ({r['min']:.1f}–{r['max']:.1f}) | {cost} |")
+    print(f"\nwrote {os.path.normpath(path)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

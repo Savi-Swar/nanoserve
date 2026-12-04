@@ -104,14 +104,62 @@ def main():
         help="internet-facing limits (server/public_limits.py): body size, "
         "max_tokens cap, no ignore_eos, per-client and global rate limits",
     )
+    p.add_argument(
+        "--lora",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="serve a PEFT LoRA adapter as model NAME (repeatable; paged engines)",
+    )
+    p.add_argument(
+        "--max-loras", type=int, default=0, help="adapter slots (default: --lora count)"
+    )
+    p.add_argument("--max-lora-rank", type=int, default=16)
+    p.add_argument(
+        "--lora-admin",
+        action="store_true",
+        help="POST /v1/adapters {name, path} and DELETE /v1/adapters/NAME hot-swap "
+        "adapters from local paths (refused with --public)",
+    )
+    p.add_argument(
+        "--trace-file",
+        default=None,
+        help="write per-request spans as Chrome trace events (open in ui.perfetto.dev)",
+    )
+    p.add_argument(
+        "--tp",
+        type=int,
+        default=1,
+        help="tensor parallel across this many GPUs (server/tensor_parallel.py)",
+    )
+    p.add_argument(
+        "--tp-port", type=int, default=29517, help="rendezvous port for --tp"
+    )
     p.add_argument("--public-max-tokens", type=int, default=128)
     p.add_argument("--public-per-client-per-min", type=float, default=20.0)
     p.add_argument("--public-global-per-min", type=float, default=120.0)
     a = p.parse_args()
     if a.public and a.host not in ("127.0.0.1", "::1", "localhost"):
         p.error("--public serves through a local tunnel: keep --host on loopback")
+    if a.public and a.lora_admin:
+        p.error("--lora-admin loads files from local paths: never with --public")
+    loras = {}
+    for item in a.lora:
+        name, sep, path = item.partition("=")
+        if not sep or not name or not path:
+            p.error(f"--lora expects NAME=PATH, got {item!r}")
+        loras[name] = path
+    if a.lora_admin and not (loras or a.max_loras):
+        a.max_loras = 8
     if a.engine == "spec_draft" and not a.draft_model:
         p.error("--engine spec_draft needs --draft-model")
+
+    if a.tp > 1:
+        if a.engine not in ("paged", "paged_fused"):
+            p.error("--tp needs --engine paged or paged_fused")
+        if a.draft_model or a.quant or loras or a.max_loras or a.lora_admin:
+            p.error("--tp does not combine with --draft-model, --quant or LoRA yet")
+        return _spawn_tp(a, loras)
 
     print(f"loading {a.model} ...")
     dtype = getattr(torch, a.dtype) if a.dtype else None
@@ -122,6 +170,60 @@ def main():
         + "; warming up ..."
     )
     model.warmup()
+    _serve(a, model, loras)
+
+
+def _spawn_tp(a, loras):
+    """One process per GPU; rank 0 serves, the rest replay its batch ops.
+    SIGINT/SIGTERM go to rank 0, which drains and then stops the workers."""
+    import os
+
+    import torch.multiprocessing as mp
+
+    ctx = mp.spawn(_tp_rank, args=(a, loras), nprocs=a.tp, join=False)
+    lead = ctx.processes[0].pid
+
+    def forward(*_):
+        try:
+            os.kill(lead, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+    signal.signal(signal.SIGTERM, forward)
+    signal.signal(signal.SIGINT, forward)
+    while not ctx.join():
+        pass
+
+
+def _tp_rank(rank, a, loras):
+    import torch.distributed as dist
+
+    from server.tensor_parallel import init_process, load_runner, worker_loop
+
+    cuda = torch.cuda.is_available() and a.device in (None, "cuda")
+    if cuda and torch.cuda.device_count() < a.tp:
+        raise SystemExit(
+            f"--tp {a.tp} needs {a.tp} GPUs, found {torch.cuda.device_count()}"
+        )
+    group, tp = init_process(rank, a.tp, a.tp_port, "cuda" if cuda else "cpu")
+    dtype = getattr(torch, a.dtype) if a.dtype else None
+    device = f"cuda:{rank}" if cuda else "cpu"
+    if rank == 0:
+        print(f"loading {a.model} as {a.tp} tensor-parallel shards on {device}... ")
+    model = load_runner(a.model, rank, a.tp, group, tp, device, dtype)
+    try:
+        if rank:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            worker_loop(model)
+        else:
+            _serve(a, model, loras)
+            tp.send(("stop",))
+    finally:
+        dist.destroy_process_group()
+
+
+def _serve(a, model, loras):
     draft = None
     if a.draft_model:
         draft = ModelRunner(a.draft_model, device=a.device, dtype=model.dtype)
@@ -140,6 +242,11 @@ def main():
         prefix_cache=a.prefix_cache,
         draft_model=draft,
         draft_k=a.draft_k,
+        loras=loras,
+        max_loras=a.max_loras,
+        max_lora_rank=a.max_lora_rank,
+        lora_admin=a.lora_admin,
+        trace_file=a.trace_file,
     )
     # the stdlib default listen backlog is 5: a burst of 32 concurrent
     # connects overflowed it and the kernel reset the extras (measured as
