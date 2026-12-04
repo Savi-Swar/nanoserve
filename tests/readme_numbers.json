@@ -602,7 +602,10 @@
   },
   {
    "text": "2.34",
-   "expr": "j('results/sweep_7B_decodeheavy.json')['runs'][1]['ttft']['p99']",
+   "expr": [
+    "j('results/sweep_7B_decodeheavy.json')['runs'][1]['ttft']['p99']",
+    "(j('results/stepprof_t4_compiled.json')['results'][2]['gpu_busy_ms_per_step']-j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][0]['gpu_ms_per_step']-j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][1]['gpu_ms_per_step'])"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -1186,7 +1189,10 @@
   },
   {
    "text": "2.1",
-   "expr": "((sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)-j('results/stepprof_t4_vllm_v7.json')['results'][1]['step_ms'])",
+   "expr": [
+    "((sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)-j('results/stepprof_t4_vllm_v7.json')['results'][1]['step_ms'])",
+    "j('results/graph_compile_check_t4.json')['results'][0]['build_s']['graph']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1232,6 +1238,132 @@
   {
    "text": "0.25",
    "expr": "(j('results/stepprof_t4_vllm_v7.json')['results'][0]['gpu_busy_ms_per_step']-j('results/stepprof_t4_vllm_v7.json')['results'][0]['step_ms'])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "433.5",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][0]['compiled_tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "407.7",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][0]['graph_tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.06",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][0]['speedup']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1,114.8",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][1]['compiled_tok_s']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,072.3",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][1]['graph_tok_s']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1.04",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][1]['speedup']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "64",
+   "expr": "j('results/graph_compile_check_t4.json')['results'][0]['build_s']['compiled']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "384.5",
+   "expr": [
+    "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.json')['cells'] if c['concurrency']==8 for r in c['runs'])/5)",
+    "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_compiled_first_paged_fused_graph_compiled.json')['cells'] if c['concurrency']==8 for r in c['runs'])/5)"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "363.3",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph.json')['cells'] if c['concurrency']==8 for r in c['runs'])/5)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "363.2",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_compiled_first_paged_fused_graph.json')['cells'] if c['concurrency']==8 for r in c['runs'])/5)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "19.9",
+   "expr": "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.json')['cells'] if c['concurrency']==8 for r in c['runs'])/5)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "21.2",
+   "expr": "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph.json')['cells'] if c['concurrency']==8 for r in c['runs'])/5)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1,101.9",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.json')['cells'] if c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,103.0",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_compiled_first_paged_fused_graph_compiled.json')['cells'] if c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,052.3",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph.json')['cells'] if c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,053.5",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_fuse_compiled_first_paged_fused_graph.json')['cells'] if c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "26.9",
+   "expr": "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph_compiled.json')['cells'] if c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "28.2",
+   "expr": "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_fuse_graph_first_paged_fused_graph.json')['cells'] if c['concurrency']==32 for r in c['runs'])/5)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.33",
+   "expr": "(j('results/stepprof_t4_compiled.json')['results'][0]['gpu_busy_ms_per_step']-j('results/stepprof_t4_compiled.json')['results'][0]['top_kernels'][0]['gpu_ms_per_step']-j('results/stepprof_t4_compiled.json')['results'][0]['top_kernels'][1]['gpu_ms_per_step'])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "169",
+   "expr": "j('results/stepprof_t4_compiled.json')['results'][0]['top_kernels'][2]['calls_per_step']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "112",
+   "expr": "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][2]['calls_per_step']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "56",
+   "expr": [
+    "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][3]['calls_per_step']",
+    "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][5]['calls_per_step']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "0.29",
+   "expr": "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][3]['gpu_ms_per_step']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.27",
+   "expr": "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][5]['gpu_ms_per_step']",
    "fmt": "{:.2f}"
   }
  ]

@@ -500,6 +500,24 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     was still none at 05:19Z. The first scheduled run fired 2026-12-04
     13:52Z, about 15 hours after it landed and 10 after the re-enable.
     Manual dispatch works; the cadence is still unproven.
+15. **Compiled graph step** (2026-12-04, `server/kernels/graph_step.py`
+    `compiled_layers`, engine `paged_fused_graph_compiled`). While the
+    CUDA graph is captured, each decoder layer's and the final norm's
+    `forward` is swapped for `torch.compile(forward, dynamic=False)`, so the
+    graph records inductor's fused Triton kernels; the originals are
+    restored afterwards, also on an exception. Dynamo breaks the graph at
+    paged attention (a Triton kernel reading the pool through the block
+    table), so each layer compiles as the pieces around it.
+    `cache_size_limit` is raised to 64 (one entry per layer and batch
+    bucket) and `emulate_precision_casts` keeps fp16 rounding where eager
+    has it (meant to keep the output token-exact; not ablated). Measured on a
+    Kaggle T4 at `cc15c43` against the plain graphed engine in the same
+    session (README, "Compiling the graphed step"): 1.06x at batch 8 and
+    1.04x at batch 32 direct, about 1.06x and 1.05x served, every row
+    token-exact. Costs: the first capture compiles for about a minute, and
+    the remaining small kernels are the rotary concatenation and the KV
+    writes next to attention, which compilation cannot reach; a fused
+    rotary + KV-write + attention kernel is the next step for them.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within
