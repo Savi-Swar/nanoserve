@@ -90,11 +90,11 @@ def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int
     per_seq = (len(prompt_ids) + max_tokens + 15) // 16 + 1
     if kind == "paged":
         state = PagedBatchState(runner, num_blocks=per_seq * B + 32, block_size=16)
-    elif kind in ("paged_fused", "paged_fused_graph"):
+    elif kind in ("paged_fused", "paged_fused_graph", "paged_fused_graph_compiled"):
         # the caller switched the model to the kernel (fused_attention)
         from server.engine import graph_buckets_for
 
-        graphs = kind == "paged_fused_graph"
+        graphs = kind.startswith("paged_fused_graph")
         state = PagedBatchState(
             runner,
             num_blocks=per_seq * B + 32,
@@ -102,6 +102,7 @@ def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int
             fused=True,
             graphs=graphs,
             graph_buckets=graph_buckets_for(B) if graphs else (1,),
+            graph_compile=kind == "paged_fused_graph_compiled",
         )
     elif kind == "continuous":
         state = BatchState(runner)

@@ -209,6 +209,7 @@ class PagedBatchState:
         graph_buckets=(1, 2, 4, 8, 16),
         graph_max_ctx: int = 4096,
         prefix_cache: bool = False,
+        graph_compile: bool = False,
     ):
         self.m = model
         # tensor parallel (server/tensor_parallel.py): rank 0 broadcasts each
@@ -288,6 +289,7 @@ class PagedBatchState:
                     list(graph_buckets),
                     cap,
                     scratch,
+                    compile_layers=graph_compile,
                 )
         self.block_size = block_size
         # fused: decode attention reads the pool directly (Triton kernel on

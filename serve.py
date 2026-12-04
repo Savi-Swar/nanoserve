@@ -31,12 +31,15 @@ def main():
         "--engine",
         default="continuous",
         # paged_fused / paged_fused_graph: Triton kernel (+ CUDA graphs) on
-        # CUDA; elsewhere they fall back to the gather path of `paged`
+        # CUDA; elsewhere they fall back to the gather path of `paged`.
+        # paged_fused_graph_compiled: the graphs captured over
+        # inductor-compiled layers (small ops fused between the GEMMs)
         choices=[
             "continuous",
             "paged",
             "paged_fused",
             "paged_fused_graph",
+            "paged_fused_graph_compiled",
             "spec_cont",
             "spec_draft",
         ],

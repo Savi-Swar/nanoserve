@@ -186,7 +186,9 @@ def test_generate_and_stream_match_reference(svc, m, ref):
     assert svc.engine.state.alloc.num_free == 64
 
 
-@pytest.mark.parametrize("engine", ["paged_fused", "paged_fused_graph"])
+@pytest.mark.parametrize(
+    "engine", ["paged_fused", "paged_fused_graph", "paged_fused_graph_compiled"]
+)
 def test_service_serves_the_fused_engines(m, ref, engine):
     """serve.py exposes the fused and graphed engines (the T4 comparison
     runs them). Off CUDA they take the gather fallback, so the output must

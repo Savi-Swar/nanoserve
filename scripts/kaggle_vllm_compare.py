@@ -11,6 +11,10 @@ Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
 kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
 "vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
 at the same batches and prompt, so the two kernel lists can be compared.
+Phase "fuse" measures the compiled graph engine against the plain one in
+the same session: bench.graph_compile_check (greedy agreement, tok/s,
+capture time), bench.stepprof on both engines, and bench.compare serving
+each engine alone at concurrency 8 and 32, in both orders.
 Phase "loop" splits the serving loop outside the decode step
 (server.loopprof): nanoserve alone at concurrency 8 and 32 with
 NANOSERVE_LOOP_PROF set, at each commit in NANOSERVE_LOOP_SHAS (default:
@@ -67,6 +71,39 @@ def vprof_phase() -> int:
         cwd=REPO,
         check=False,
     )
+
+
+def fuse_phase() -> int:
+    rc = sh(
+        f".venv/bin/python -m bench.graph_compile_check --model {MODEL} "
+        "--batch 8 32 --label t4",
+        cwd=REPO,
+        check=False,
+    )
+    rc |= sh(
+        f".venv/bin/python -m bench.stepprof --device cuda --model {MODEL} "
+        "--engines paged_fused_graph paged_fused_graph_compiled --batches 8 32 "
+        "--steps 20 --label t4_compiled",
+        cwd=REPO,
+        check=False,
+    )
+    for tag, engines in (
+        ("graph_first", ("paged_fused_graph", "paged_fused_graph_compiled")),
+        ("compiled_first", ("paged_fused_graph_compiled", "paged_fused_graph")),
+    ):
+        for eng in engines:
+            rc |= sh(
+                f".venv/bin/python -m bench.compare --servers nanoserve --engine {eng} "
+                f"--label {eng} --device cuda --model {MODEL} --concurrency 8 32 "
+                f"--runs {RUNS} --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+                f"--out {OUT}/fuse/{tag}_{eng}.json --md {OUT}/fuse/{tag}_{eng}.md",
+                cwd=REPO,
+                check=False,
+            )
+    for name in ("graph_compile_check_t4.json", "stepprof_t4_compiled.json"):
+        if os.path.exists(f"{REPO}/results/{name}"):
+            shutil.copy(f"{REPO}/results/{name}", OUT)
+    return rc
 
 
 def loop_phase() -> int:
@@ -158,6 +195,9 @@ def main() -> int:
         )
     if "loop" in PHASES:
         rc |= loop_phase()
+    if "fuse" in PHASES:
+        os.makedirs(f"{OUT}/fuse", exist_ok=True)
+        rc |= fuse_phase()
     if "vprof" in PHASES:
         rc |= vprof_phase()
     if "vllm" in PHASES:

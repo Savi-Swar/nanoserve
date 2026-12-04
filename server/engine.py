@@ -348,6 +348,7 @@ class PagedContinuousEngine(Engine):
         graphs: bool = False,
         prefix_cache: bool = False,
         overlap: bool = False,
+        graph_compile: bool = False,
     ):
         super().__init__(model, on_finish, on_token, on_event)
         from .paged_exec import PagedBatchState
@@ -377,6 +378,7 @@ class PagedContinuousEngine(Engine):
             graphs=graphs,
             graph_buckets=graph_buckets_for(max_batch),
             prefix_cache=prefix_cache,
+            graph_compile=graph_compile,
         )
         from .loopprof import LoopProf
 
@@ -570,6 +572,7 @@ class FusedPagedEngine(PagedContinuousEngine):
         alloc_backend: str = "py",
         graphs: bool = False,
         overlap: bool = True,
+        graph_compile: bool = False,
     ):
         super().__init__(
             model,
@@ -583,6 +586,7 @@ class FusedPagedEngine(PagedContinuousEngine):
             alloc_backend=alloc_backend,
             graphs=graphs,
             overlap=overlap,
+            graph_compile=graph_compile,
         )
         self._attn_model = model.model
 
@@ -610,6 +614,7 @@ class GraphPagedEngine(FusedPagedEngine):
         num_blocks: int = 4096,
         block_size: int = 16,
         overlap: bool = True,
+        graph_compile: bool = False,
     ):
         super().__init__(
             model,
@@ -621,7 +626,21 @@ class GraphPagedEngine(FusedPagedEngine):
             block_size=block_size,
             graphs=True,
             overlap=overlap,
+            graph_compile=graph_compile,
         )
+
+
+class CompiledGraphPagedEngine(GraphPagedEngine):
+    """paged_fused_graph with the captured step built from inductor-compiled
+    decoder layers (kernels/graph_step.compiled_layers): the small ops
+    between the GEMMs fused into Triton kernels. Capture takes longer (one
+    compile per batch bucket). CUDA only; elsewhere it is paged_fused."""
+
+    name = "paged_fused_graph_compiled"
+
+    def __init__(self, model, *args, **kwargs):
+        kwargs.setdefault("graph_compile", True)
+        super().__init__(model, *args, **kwargs)
 
 
 class InterleavedPagedEngine(Engine):
@@ -923,6 +942,7 @@ ENGINES = {
     ContinuousFusedEngine.name: ContinuousFusedEngine,
     CppPagedEngine.name: CppPagedEngine,
     GraphPagedEngine.name: GraphPagedEngine,
+    CompiledGraphPagedEngine.name: CompiledGraphPagedEngine,
     InterleavedPagedEngine.name: InterleavedPagedEngine,
     GraphInterleavedEngine.name: GraphInterleavedEngine,
     ThreadedInterleavedEngine.name: ThreadedInterleavedEngine,
