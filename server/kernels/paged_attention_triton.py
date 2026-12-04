@@ -24,6 +24,7 @@ M2 replaces the contiguous K/V with block-table indexing into the paged pool.
 from __future__ import annotations
 
 import math
+import os
 
 import torch
 
@@ -902,6 +903,9 @@ def reference_split_decode_attention(q, k, v, mask_add=None, scale=None, num_spl
 # transformers integration: register as a custom attention implementation
 # ---------------------------------------------------------------------------
 ATTN_NAME = "nanoserve_triton"
+# the Metal paged kernel on MPS (server/kernels/paged_attention_metal.py);
+# NANOSERVE_METAL=0 keeps the gather + SDPA fallback for A/B runs
+METAL_PAGED = os.environ.get("NANOSERVE_METAL", "1") != "0"
 
 
 def _attention_forward(
@@ -937,6 +941,19 @@ def _attention_forward(
                 max_len=h.max_len,
             )
             KERNEL_CALLS += 1
+            return out[:, None, :, :], None
+        if query.is_mps and METAL_PAGED and query.dtype == torch.float16:
+            from .paged_attention_metal import paged_decode_attention_metal
+
+            out = paged_decode_attention_metal(
+                query[:, :, 0, :],
+                h.k_flat,
+                h.v_flat,
+                h.tables,
+                h.lens,
+                h.block_size,
+                scale=scaling,
+            )
             return out[:, None, :, :], None
         return gather_sdpa_fallback(query, h, scale=scaling).transpose(1, 2), None
 
