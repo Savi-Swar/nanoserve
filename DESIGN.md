@@ -83,7 +83,8 @@ Two substrates behind one `BatchState` interface (`add / step / evict`):
   tensor with one `index_select` per layer and scatters the new token back;
   that gather is the paged engine's throughput cost against contiguous: 15%
   on the T4 (206.0 against 242.8 tok/s, `results/summary.txt`; an earlier
-  T4 run in `docs/writeup.md` measured 16.3%), and about 6% on CPU in
+  T4 run in `docs/writeup.md` measured 16.3%, provisional: its output was
+  not committed), and about 6% on CPU in
   `docs/writeup.md`, inside that box's run-to-run noise. The fused path
   (Triton) removes it on CUDA.
 

@@ -91,7 +91,10 @@ Two things this run resolved:
   gather (one `index_select` per layer over a flattened block table, still
   token-exact), paged jumps to 237.2, and a 5-run noise-floor comparison
   (`bench/repeat.py`) puts it at **−16.3% vs continuous, past the ±5% floor →
-  DISTINGUISHABLE.** So the honest answer survives the confound-kill: paged is
+  DISTINGUISHABLE.** (Provisional: that run's output was not committed;
+  `results/repeat.json` was later overwritten by the matched-workload runs.
+  The committed single-run figure is 15%, 206.0 against 242.8 tok/s in
+  `results/summary.txt`.) So the honest answer survives the confound-kill: paged is
   genuinely ~16% slower than the contiguous engine even done right, because the
   per-step block gather is a real (now cheap, but nonzero) cost. Paged's win is
   memory capacity (3x concurrency, below), not speed — confirmed cleanly, not
