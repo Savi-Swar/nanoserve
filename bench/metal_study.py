@@ -123,6 +123,9 @@ def main(argv=None) -> int:
         run_path(runner, path, warm, 4)
 
     cells = []
+    from bench.quiet import gate
+
+    gates = env.setdefault("row_gates", [])
     for B in a.batches:
         prompts = [render(tok, flat[i % len(flat)]) for i in range(B)]
         tps = {p: [] for p in PATHS}
@@ -132,6 +135,9 @@ def main(argv=None) -> int:
             order = PATHS[run % 3 :] + PATHS[: run % 3]
             outs = {}
             for path in order:
+                gates.append(
+                    {"B": B, "run": run, "path": path, **gate(f"B={B} {path}")}
+                )
                 outs[path], t = run_path(runner, path, prompts, a.max_tokens)
                 tps[path].append(t)
             for path in PATHS:

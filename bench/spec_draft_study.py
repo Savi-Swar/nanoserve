@@ -139,6 +139,8 @@ def main(argv=None) -> int:
             raise SystemExit("draft and target tokenizers differ")
         draft.warmup()
 
+    from bench.quiet import gate
+
     results = {}
     for g in a.groups:
         prompts = [render(target.tokenizer, p) for p in PROMPTS[g]]
@@ -152,7 +154,9 @@ def main(argv=None) -> int:
             if run % 2:
                 order.reverse()
             got = {}
+            gates = {}
             for name, eng in order:
+                gates[name] = gate(f"{g} run {run} {name}")
                 got[name] = time_engine(eng, prompts, a.max_tokens, target.sync)
             # greedy is exact in exact arithmetic; in fp16 the k-token
             # verify forward rounds differently from k one-token steps, so a
@@ -185,6 +189,7 @@ def main(argv=None) -> int:
                 "lookup_rounds": s["lookup_rounds"],
                 "lookup_accepted": s["lookup_accepted"],
                 "load_avg": os.getloadavg()[0],
+                "gates": gates,
             }
             rows.append(row)
             print(

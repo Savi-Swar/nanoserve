@@ -310,6 +310,21 @@ class ContinuousBatchEngine(Engine):
                 return
 
 
+def graph_buckets_for(max_batch: int) -> list[int]:
+    """CUDA-graph batch buckets: powers of two up to max_batch, plus
+    max_batch itself. A batch replays the smallest bucket that holds it
+    (padded rows hit a scratch block). The list used to stop at 16 whatever
+    max_batch was, so at --max-batch 32 every batch above 16 ran the eager
+    fused step: on a T4 that was TPOT 47.9 ms against vLLM's 25.0 at
+    concurrency 32 (results/compare_t4_vllm_first.json)."""
+    out, b = [], 1
+    while b < max_batch:
+        out.append(b)
+        b *= 2
+    out.append(max_batch)
+    return out
+
+
 class PagedContinuousEngine(Engine):
     """Continuous batching whose KV lives in a paged block pool. Same admit/
     evict scheduling as ContinuousBatchEngine, but admission is gated by the
@@ -355,7 +370,7 @@ class PagedContinuousEngine(Engine):
             fused=fused,
             alloc_backend=alloc_backend,
             graphs=graphs,
-            graph_buckets=[b for b in (1, 2, 4, 8, 16) if b <= max_batch],
+            graph_buckets=graph_buckets_for(max_batch),
             prefix_cache=prefix_cache,
         )
 

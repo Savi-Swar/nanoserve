@@ -98,3 +98,19 @@ def test_render_table_and_top_ops():
     )
     top = stepprof.render_top(rows[0])
     assert "aten::linear" in top and "x197" in top
+
+
+def test_dev_time_reads_either_attribute_name():
+    class New:
+        self_device_time_total = 250.0
+
+    class Old:
+        self_device_time_total = 0
+        self_cuda_time_total = 120.0
+
+    class Cpu:
+        pass
+
+    assert stepprof._dev_time(New()) == 250.0
+    assert stepprof._dev_time(Old()) == 120.0
+    assert stepprof._dev_time(Cpu()) == 0.0
