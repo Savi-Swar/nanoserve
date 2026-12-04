@@ -556,12 +556,32 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
       GB/s and falls to 12 GB/s at M = 32, where the per-weight FMAs make
       it compute-bound. It wins 17 cells (1.04x to 2.16x), all at M <= 4.
       The largest is the lm_head at M = 1, where cuBLAS reaches 122 GB/s and
-      the kernel 263. So at batch 8 and 32 merge_gemv is merge: the table
+      the kernel 263. At batch 8 and 32, merge_gemv is merge: the table
       covers only the 1, 2 and 4 buckets, and the stepprof cells replay the
-      full-batch bucket. At M = 1 the per-call times predict 15.17 ms
-      merged with torch alone and 12.53 ms with the table; at M = 2, 13.64
-      and 12.62. That is a prediction from microbench sums, not a step
-      measurement.
+      full-batch bucket.
+
+    Where the skinny GEMM wins: batch 1 and 2. This was measured in a second
+    session against the committed table (`results/stepprof_t4_gemv_small.json`,
+    `results/gemv_check_t4_gemv_small.json`, same method):
+
+    | B | variant | GEMM ms/step | step ms | served tok/s |
+    |---|---|---|---|---|
+    | 1 | off | 13.59 (13.52-13.63) | 18.19 (17.57-19.39) | 55.0 (54.6-55.4) |
+    | 1 | merge | 13.29 (13.28-13.29) | 17.26 (17.22-17.29) | 56.0 (55.6-56.3) |
+    | 1 | merge_gemv | 12.24 (12.23-12.24) | 16.41 (16.05-17.13) | 60.7 (60.4-60.9) |
+    | 2 | off | 13.82 (13.82-13.83) | 17.78 (17.74-17.82) | 108.6 (107.9-109.4) |
+    | 2 | merge | 13.46 (13.45-13.47) | 17.52 (17.49-17.56) | 110.0 (109.3-110.7) |
+    | 2 | merge_gemv | 12.31 (12.31-12.32) | 16.47 (16.41-16.50) | 116.3 (115.5-117.1) |
+    | 4 | off | 13.97 (13.97-13.98) | 18.08 (18.04-18.12) | 210.8 (210.0-211.9) |
+    | 4 | merge | 13.59 (13.59-13.60) | 17.83 (17.81-17.86) | 214.2 (213.1-215.5) |
+    | 4 | merge_gemv | 13.51 (13.50-13.53) | 17.83 (17.81-17.85) | 214.1 (212.5-215.4) |
+
+    At batch 1, merge plus the table cuts GEMM time 9.9% and serves 10.4%
+    more tok/s than off. At batch 2 the gains are 10.9% and 7.1%. Both are
+    outside the spread, and every row is token-exact. At batch 4 the
+    kernel's cells barely beat cuBLAS, so the step does not move. Merging
+    alone is worth 1.8% served at batch 1, 1.3% at batch 2 (within noise)
+    and 1.6% at batch 4.
     - The batch-32 GEMMs, 17.76 ms (174 GB/s), are well off the copy floor,
       but nothing here closed that gap. A tensor-core skinny kernel would
       have to come from somewhere other than Triton's sm75 dot, for example
