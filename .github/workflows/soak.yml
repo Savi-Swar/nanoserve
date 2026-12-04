@@ -80,7 +80,7 @@ jobs:
           git config user.name "nanoserve-soak"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "soak/$SOAK_ID"
-          git commit -q -m "soak $SOAK_ID: leg $LEG"
+          git commit -q -m "soak $SOAK_ID: leg $LEG [skip ci]"
           for i in 1 2 3; do
             git push -q origin HEAD:soak && exit 0
             git fetch -q --depth 1 origin soak
