@@ -2,7 +2,8 @@
 the tiny random Qwen2 split across them, against the unsharded model.
 
 Covers both decode paths (gather and fused), an admission while the batch
-is decoding, and the control channel's token check (no mismatches)."""
+is decoding, the control channel's token check (no mismatches), and merged
+q/k/v + gate/up shards (server/decode_gemm.py) on both ranks."""
 
 from __future__ import annotations
 
@@ -49,7 +50,7 @@ def _drive(runner, fused: bool) -> list[list[int]]:
     return [r.output_tokens for r in reqs + [late]]
 
 
-def _proc(rank, world, port, fused, q):
+def _proc(rank, world, port, fused, q, merge=False):
     import torch.distributed as dist
 
     from server.tensor_parallel import init_process, load_runner, worker_loop
@@ -75,12 +76,20 @@ def _proc(rank, world, port, fused, q):
                 "o": tuple(r.model.model.layers[0].self_attn.o_proj.weight.shape),
                 "kv_heads": r.model.config.num_key_value_heads,
             }
+            if merge:
+                # rank 0 merges its shards; the "init" op tells the worker
+                from server.decode_gemm import is_merged, merge_projections
+
+                merge_projections(r.model)
+                shapes["merged"] = is_merged(r.model)
             out = _drive(r, fused)
             tp.send(("stop",))
             q.put(("tokens", out, shapes))
         else:
             worker_loop(r)
-            q.put(("worker", tp.mismatches, tp.ops))
+            from server.decode_gemm import is_merged
+
+            q.put(("worker", tp.mismatches, tp.ops, is_merged(r.model)))
     finally:
         dist.destroy_process_group()
 
@@ -91,14 +100,15 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.mark.parametrize("fused", [False, True])
-def test_tp2_matches_unsharded(fused):
+@pytest.mark.parametrize("fused,merge", [(False, False), (True, False), (True, True)])
+def test_tp2_matches_unsharded(fused, merge):
     ref = _drive(tiny_runner(), fused)
     ctx = mp.get_context("spawn")
     q = ctx.Queue()
     port = _free_port()
     procs = [
-        ctx.Process(target=_proc, args=(rank, 2, port, fused, q)) for rank in range(2)
+        ctx.Process(target=_proc, args=(rank, 2, port, fused, q, merge))
+        for rank in range(2)
     ]
     for p in procs:
         p.start()
@@ -110,7 +120,9 @@ def test_tp2_matches_unsharded(fused):
         p.join(timeout=30)
         assert p.exitcode == 0
     tokens, shapes = got["tokens"]
-    mismatches, ops = got["worker"]
+    mismatches, ops, worker_merged = got["worker"]
+    # merged q/k/v and gate/up per rank (server/decode_gemm.py), mirrored
+    assert shapes.pop("merged", False) == merge and worker_merged == merge
     # tiny model: 4 heads x 16 dims, 2 kv heads; each rank holds half
     assert shapes == {"q": (32, 64), "o": (64, 32), "kv_heads": 1}
     assert tokens == ref

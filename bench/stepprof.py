@@ -196,8 +196,11 @@ def profile_batch(
         # the wall means the kernels themselves are the lever
         kern = [e for e in ka if _is_kernel(e) and _dev_time(e) > 0]
         busy = sum(_dev_time(e) for e in kern) / 1e3 / prof_steps
+        gemm = [e for e in kern if is_gemm_kernel(e.key)]
         gpu = {
             "gpu_busy_ms_per_step": busy,
+            "gemm_ms_per_step": sum(_dev_time(e) for e in gemm) / 1e3 / prof_steps,
+            "gemm_calls_per_step": sum(e.count for e in gemm) / prof_steps,
             "top_kernels": [
                 {
                     "kernel": e.key[:120],
@@ -227,6 +230,16 @@ def profile_batch(
     }
 
 
+GEMM_MARKERS = ("gemm", "cutlass", "_skinny_kernel", "_splitk_reduce", "gemv")
+
+
+def is_gemm_kernel(name: str) -> bool:
+    """A device kernel that does a projection: cuBLAS/cutlass GEMMs and
+    the Triton skinny GEMM (both its stages)."""
+    n = name.lower()
+    return not n.startswith("aten::") and any(m in n for m in GEMM_MARKERS)
+
+
 def _is_kernel(e) -> bool:
     """A device-side event (kernel, memcpy, memset). CPU ops such as aten::mm
     also carry self device time (their kernels'), so counting them would add
@@ -246,6 +259,11 @@ def _dev_time(e) -> float:
     return 0.0
 
 
+def _vtag(r: dict) -> str:
+    v = r.get("variant", "off")
+    return "" if v == "off" else f" ({v})"
+
+
 def render_table(results: list[dict]) -> str:
     head = (
         "| engine | B | step ms mean (min–max) | tok/s | gather ms | forward ms | "
@@ -256,7 +274,7 @@ def render_table(results: list[dict]) -> str:
     for r in results:
         p = r["phases_ms"]
         lines.append(
-            f"| {r['engine']} | {r['B']} | {r['step_ms_mean']:.1f} "
+            f"| {r['engine']}{_vtag(r)} | {r['B']} | {r['step_ms_mean']:.1f} "
             f"({r['step_ms_min']:.1f}–{r['step_ms_max']:.1f}) | {r['tok_s']:.1f} | "
             f"{p['gather']:.1f} | {p['forward']:.1f} | {p['scatter']:.1f} | "
             f"{r['other_ms']:.1f} | {r['cpu_ms_per_step']:.1f} | "
@@ -314,7 +332,55 @@ def parse_args(argv=None):
     p.add_argument(
         "--out", default=None, help="JSON path (default results/stepprof[_label].json)"
     )
+    p.add_argument(
+        "--variants",
+        nargs="+",
+        default=["off"],
+        choices=list(VARIANTS),
+        help="decode GEMM variants (server/decode_gemm.py), interleaved per cell",
+    )
+    p.add_argument("--gemv-table", default=None, help="dispatch table for *gemv")
+    p.add_argument(
+        "--repeats", type=int, default=1, help="rounds of the variant interleave"
+    )
     return p.parse_args(argv)
+
+
+# variant -> (merge q/k/v + gate/up, skinny-GEMM table on)
+VARIANTS = {
+    "off": (False, False),
+    "merge": (True, False),
+    "gemv": (False, True),
+    "merge_gemv": (True, True),
+}
+
+
+def summarize(results: list[dict]) -> list[dict]:
+    """Per (engine, B, variant): the per-repeat step means, GPU busy and
+    GEMM ms as mean and min-max across repeats."""
+    groups: dict = {}
+    for r in results:
+        groups.setdefault((r["engine"], r["B"], r.get("variant", "off")), []).append(r)
+    out = []
+    for (eng, B, var), rs in groups.items():
+        row = {"engine": eng, "B": B, "variant": var, "repeats": len(rs)}
+        for key in (
+            "step_ms_mean",
+            "tok_s",
+            "gpu_busy_ms_per_step",
+            "gemm_ms_per_step",
+            "gemm_calls_per_step",
+        ):
+            v = [r[key] for r in rs if key in r]
+            if v:
+                row[key] = {
+                    "mean": statistics.fmean(v),
+                    "min": min(v),
+                    "max": max(v),
+                    "runs": v,
+                }
+        out.append(row)
+    return out
 
 
 def main(argv=None) -> int:
@@ -332,33 +398,89 @@ def main(argv=None) -> int:
     env = environment(args, runner)
     print("environment:", json.dumps(env, indent=2), flush=True)
 
+    from server import decode_gemm
+
+    if any(VARIANTS[v][1] for v in args.variants):
+        from server.kernels.skinny_gemm import load_table
+
+        table = {}
+        if args.gemv_table and str(runner.device).startswith("cuda"):
+            table = load_table(args.gemv_table, torch.cuda.get_device_name(0))
+        if not table:
+            # nothing won in the microbench (or no CUDA): the gemv variants
+            # would be identical to their table-less twins
+            print("no gemv table entries: dropping the gemv variants", flush=True)
+            args.variants = [v for v in args.variants if not VARIANTS[v][1]]
+        args.gemv_table_entries = len(table)
     results = []
-    for kind in args.engines:
-        for B in args.batches:
-            with fused_attention(runner, kind):
+    cells = [
+        (kind, B, rep, var)
+        for kind in args.engines
+        for B in args.batches
+        for rep in range(args.repeats)
+        for var in args.variants
+    ]
+    for kind, B, rep, var in cells:
+        merge, gemv = VARIANTS[var]
+        with fused_attention(runner, kind):
+            # applied before the state is built, so graphs capture it;
+            # undone after the state (and its graphs) are gone
+            h = decode_gemm.apply(
+                runner, merge=merge, gemv=args.gemv_table if gemv else False
+            )
+            report = h.report()  # before undo(), which resets it
+            try:
                 r = profile_batch(
                     runner, kind, B, prompt_ids, args.steps, args.warm, args.rows
                 )
-            results.append(r)
-            if "gpu_busy_ms_per_step" in r:
-                print(
-                    f"  GPU busy {r['gpu_busy_ms_per_step']:.1f} of "
-                    f"{r['step_ms_mean']:.1f} ms; top kernels: "
-                    + "; ".join(
-                        f"{k['kernel'][:40]} {k['gpu_ms_per_step']:.2f}"
-                        for k in r["top_kernels"][:4]
-                    ),
-                    flush=True,
-                )
+            finally:
+                import gc
+
+                gc.collect()
+                h.undo()
+        r["variant"], r["rep"], r["decode_gemm"] = var, rep, report
+        if gemv and not r["decode_gemm"]["gemv_table_entries"]:
+            raise SystemExit(f"variant {var}: no gemv table applied ({report})")
+        results.append(r)
+        print(f"[{var} rep {rep}]", end=" ", flush=True)
+        if "gpu_busy_ms_per_step" in r:
             print(
-                f"{kind} B={B}: {r['step_ms_mean']:.1f} ms/step -> {r['tok_s']:.1f} tok/s; "
-                f"gather {r['phases_ms']['gather']:.1f} forward {r['phases_ms']['forward']:.1f} "
-                f"scatter {r['phases_ms']['scatter']:.1f} other {r['other_ms']:.1f} ms; "
-                f"CPU {r['cpu_ms_per_step']:.1f} ms, {r['aten_calls_per_step']:.0f} aten calls",
+                f"  GEMM {r['gemm_ms_per_step']:.2f} ms in "
+                f"{r['gemm_calls_per_step']:.0f} calls; "
+                f"GPU busy {r['gpu_busy_ms_per_step']:.1f} of "
+                f"{r['step_ms_mean']:.1f} ms; top kernels: "
+                + "; ".join(
+                    f"{k['kernel'][:40]} {k['gpu_ms_per_step']:.2f}"
+                    for k in r["top_kernels"][:4]
+                ),
                 flush=True,
             )
+        print(
+            f"{kind} B={B}: {r['step_ms_mean']:.1f} ms/step -> {r['tok_s']:.1f} tok/s; "
+            f"gather {r['phases_ms']['gather']:.1f} forward {r['phases_ms']['forward']:.1f} "
+            f"scatter {r['phases_ms']['scatter']:.1f} other {r['other_ms']:.1f} ms; "
+            f"CPU {r['cpu_ms_per_step']:.1f} ms, {r['aten_calls_per_step']:.0f} aten calls",
+            flush=True,
+        )
     print("\n" + render_table(results))
     print("\n" + render_top(max(results, key=lambda r: r["B"])))
+    summary = summarize(results)
+    if len(args.variants) > 1 or args.repeats > 1:
+        print("\nper variant, mean (min-max) over repeats:")
+        for row in summary:
+            parts = [f"{row['engine']} B={row['B']} {row['variant']}:"]
+            for key, unit in (
+                ("step_ms_mean", "ms/step"),
+                ("tok_s", "tok/s"),
+                ("gemm_ms_per_step", "GEMM ms"),
+                ("gemm_calls_per_step", "GEMM calls"),
+            ):
+                if key in row:
+                    v = row[key]
+                    parts.append(
+                        f"{v['mean']:.2f} ({v['min']:.2f}-{v['max']:.2f}) {unit}"
+                    )
+            print("  " + "  ".join(parts))
 
     out = args.out or os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -368,7 +490,14 @@ def main(argv=None) -> int:
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as f:
         json.dump(
-            {"environment": env, "args": vars(args), "results": results}, f, indent=2
+            {
+                "environment": env,
+                "args": vars(args),
+                "summary": summary,
+                "results": results,
+            },
+            f,
+            indent=2,
         )
     print(f"\nwrote {out}")
     return 0

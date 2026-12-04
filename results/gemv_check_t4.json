@@ -1,0 +1,298 @@
+{
+  "env": {
+    "date": "2026-12-04T20:38+00:00",
+    "load_avg": [
+      1.32470703125,
+      1.27880859375,
+      0.82470703125
+    ],
+    "git": "37871ae",
+    "git_result_paths": [
+      "results/gemv_bench_t4.json",
+      "results/gemv_check_t4.json",
+      "results/gemv_dispatch_t4.json",
+      "results/stepprof_t4_gemv.json"
+    ],
+    "git_dirty": false,
+    "bench_lock": null,
+    "bg_work": null,
+    "foreign_cpu": [],
+    "foreign_mem": [],
+    "swap_used_mb": 0.0,
+    "mem_available_mb": 0.0
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "engine": "paged_fused_graph",
+    "batch": [
+      8,
+      32
+    ],
+    "max_tokens": 128,
+    "runs": 3,
+    "variants": [
+      "off",
+      "merge",
+      "merge_gemv"
+    ],
+    "gemv_table": "results/gemv_dispatch_t4.json",
+    "compiled_batch": 8,
+    "label": "t4"
+  },
+  "torch": "2.15.0+cu132",
+  "gpu": "Tesla T4",
+  "results": [
+    {
+      "engine": "paged_fused_graph",
+      "batch": 8,
+      "runs": 3,
+      "variants": {
+        "off": {
+          "tok_s": {
+            "mean": 385.66551416110906,
+            "min": 381.9507719935007,
+            "max": 389.3709051211401,
+            "runs": [
+              389.3709051211401,
+              385.67486536868626,
+              381.9507719935007
+            ]
+          },
+          "build_s": 0.4545074200000272,
+          "decode_gemm": {
+            "merged_groups": 0,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 8,
+            "rows_token_exact": 8,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          }
+        },
+        "merge": {
+          "tok_s": {
+            "mean": 389.946543639627,
+            "min": 387.9314373750746,
+            "max": 392.32458706521084,
+            "runs": [
+              392.32458706521084,
+              389.5836064785956,
+              387.9314373750746
+            ]
+          },
+          "build_s": 0.42938929399997505,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 8,
+            "rows_token_exact": 8,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0111003688982405,
+          "ranges_overlap": true
+        },
+        "merge_gemv": {
+          "tok_s": {
+            "mean": 389.05971864197727,
+            "min": 387.51103183643454,
+            "max": 391.63617456189104,
+            "runs": [
+              391.63617456189104,
+              388.03194952760623,
+              387.51103183643454
+            ]
+          },
+          "build_s": 0.48030346400003054,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 57,
+            "gemv_table_entries": 13,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 8,
+            "rows_token_exact": 8,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0088009022228788,
+          "ranges_overlap": true
+        }
+      }
+    },
+    {
+      "engine": "paged_fused_graph",
+      "batch": 32,
+      "runs": 3,
+      "variants": {
+        "off": {
+          "tok_s": {
+            "mean": 1039.5627055246932,
+            "min": 1028.401382574963,
+            "max": 1045.467557912816,
+            "runs": [
+              1028.401382574963,
+              1044.819176086301,
+              1045.467557912816
+            ]
+          },
+          "build_s": 0.7001295599999366,
+          "decode_gemm": {
+            "merged_groups": 0,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 32,
+            "rows_token_exact": 32,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          }
+        },
+        "merge": {
+          "tok_s": {
+            "mean": 1054.4053334836956,
+            "min": 1046.3528428768864,
+            "max": 1060.3375622890753,
+            "runs": [
+              1046.3528428768864,
+              1060.3375622890753,
+              1056.525595285125
+            ]
+          },
+          "build_s": 0.6538145039999108,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 32,
+            "rows_token_exact": 32,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0142777611010112,
+          "ranges_overlap": false
+        },
+        "merge_gemv": {
+          "tok_s": {
+            "mean": 1055.29221655102,
+            "min": 1049.3602872446922,
+            "max": 1060.4830900175643,
+            "runs": [
+              1056.033272390803,
+              1060.4830900175643,
+              1049.3602872446922
+            ]
+          },
+          "build_s": 0.7057029149999607,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 57,
+            "gemv_table_entries": 13,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 32,
+            "rows_token_exact": 32,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0151308920017361,
+          "ranges_overlap": false
+        }
+      }
+    },
+    {
+      "engine": "paged_fused_graph_compiled",
+      "batch": 8,
+      "runs": 1,
+      "variants": {
+        "off": {
+          "tok_s": {
+            "mean": 420.40762308474876,
+            "min": 420.40762308474876,
+            "max": 420.40762308474876,
+            "runs": [
+              420.40762308474876
+            ]
+          },
+          "build_s": 0.6345051210000747,
+          "decode_gemm": {
+            "merged_groups": 0,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 8,
+            "rows_token_exact": 8,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          }
+        },
+        "merge": {
+          "tok_s": {
+            "mean": 424.24424088960643,
+            "min": 424.24424088960643,
+            "max": 424.24424088960643,
+            "runs": [
+              424.24424088960643
+            ]
+          },
+          "build_s": 0.5348865990000604,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 8,
+            "rows_token_exact": 8,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0091259472811325,
+          "ranges_overlap": false
+        },
+        "merge_gemv": {
+          "tok_s": {
+            "mean": 421.7333688894026,
+            "min": 421.7333688894026,
+            "max": 421.7333688894026,
+            "runs": [
+              421.7333688894026
+            ]
+          },
+          "build_s": 0.5978424859999905,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 57,
+            "gemv_table_entries": 13,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 8,
+            "rows_token_exact": 8,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0031534770823758,
+          "ranges_overlap": false
+        }
+      }
+    }
+  ]
+}

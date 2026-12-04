@@ -93,6 +93,12 @@ class LoRABank:
         self.targets = tuple(targets)
         self.layers: dict[tuple[int, str], LoRALinear] = {}
         self._parents: dict[tuple[int, str], nn.Module] = {}
+        # merged q/k/v or gate/up (server/decode_gemm.py) would run one GEMM
+        # past the per-projection wrappers: split them back first
+        from .decode_gemm import is_merged, unmerge_projections
+
+        if is_merged(model):
+            unmerge_projections(model)
         layers = model.model.layers
         for li, layer in enumerate(layers):
             for parent in (layer.self_attn, getattr(layer, "mlp", None)):

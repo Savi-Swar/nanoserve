@@ -657,6 +657,92 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
       1100-1110 with flag 2; paged_fused_graph_compiled 1122-1132 off,
       1124-1142 flag 1, 1105-1133 flag 2. The flag-2 graph gain does not
       show in the per-step profile, so it is not claimed.
+18. **Decode GEMMs: merged projections and a skinny GEMM** (2026-12-04,
+    `server/decode_gemm.py`, `server/kernels/skinny_gemm.py`; T4 runs in
+    one Kaggle session, `scripts/kaggle_gemv.py`). At batch 8 a graphed
+    decode step spent most of its time in 197 cuBLAS GEMMs; vLLM issues 113
+    because it merges q/k/v and gate/up. Two changes, both off by default
+    (engine kwargs `merge_proj` / `gemv`, or `NANOSERVE_MERGE_PROJ=1` /
+    `NANOSERVE_GEMV_TABLE=<table>`):
+    - Merging concatenates q/k/v (with biases) and gate/up once at engine
+      construction, one copy of the weights, undone on `stop()`. Token-exact
+      against unmerged on the tiny CPU model (paged, fused, the engine, the
+      env flag, tensor parallel with both ranks merged). Skipped when LoRA
+      adapters are loaded (the wrappers would be bypassed; `LoRABank`
+      unmerges a merged model), for quantized and pipeline-sharded models.
+    - The skinny GEMM is split-K Triton with a fixed-order reduction
+      (deterministic), dispatched per (M, N, K) from a table that
+      `bench/gemv_bench.py` writes: torch against the best config with 7
+      interleaved repeats, CUDA-graph timing, weights rotated past the L2;
+      the kernel is used only where its slowest repeat beats torch's
+      fastest.
+
+    The floor. Qwen2.5-1.5B reads 3.087 GB of fp16 weights per decode step
+    (28 layers plus the tied 151936 x 1536 lm_head): 9.65 ms at the T4's
+    320 GB/s spec, 12.73 ms at the 242.6 GB/s (best of 10 runs) a device-to-device copy
+    measured in the same session (`results/gemv_bench_t4.json`). The
+    measured batch-8 GEMM time, 13.85 ms merged, is 223 GB/s: 92% of what
+    the copy reaches. At batch 8 cuBLAS is already near bandwidth, and
+    there is little left for any kernel.
+
+    Results (`results/stepprof_t4_gemv.json`, paged_fused_graph, ctx 64,
+    3 interleaved repeats of off / merge / merge_gemv; mean, min-max):
+
+    | B   | variant | GEMM ms/step        | GEMM calls | step ms             | tok/s                  |
+    | --- | ------- | ------------------- | ---------- | ------------------- | ---------------------- |
+    | 8   | off     | 13.99 (13.92-14.04) | 197        | 19.23 (19.12-19.34) | 416.0 (413.6-418.4)    |
+    | 8   | merge   | 13.85 (13.83-13.87) | 113        | 19.11 (19.01-19.23) | 418.7 (416.1-420.8)    |
+    | 32  | off     | 18.39 (18.34-18.46) | 197        | 26.55 (26.37-26.67) | 1205.3 (1199.9-1213.7) |
+    | 32  | merge   | 17.76 (17.55-18.00) | 113        | 25.91 (25.68-26.27) | 1235.1 (1218.0-1246.0) |
+
+    Merging cuts GEMM time 1.0% at batch 8 and 3.4% at batch 32, outside
+    the spread at both. The batch-8 step is within noise; the batch-32 step
+    is 2.4% faster, outside the spread. Served through the engine
+    (`results/gemv_check_t4.json`, 128 greedy tokens per row, 3 interleaved
+    runs): batch 8 goes from 385.7 (382.0-389.4) to 389.9 (387.9-392.3)
+    tok/s, within noise; batch 32 goes from 1039.6 (1028.4-1045.5) to
+    1054.4 (1046.4-1060.3), +1.4%, outside the spread. Every row is
+    token-exact against off: 8/8 and 32/32 for merge and merge_gemv on
+    paged_fused_graph, and 8/8 on the compiled graph engine.
+
+    What did not win:
+    - tl.dot on the T4. Triton 3.9's dot form ran at 11-40 GB/s against
+      torch's 91-237 at M >= 8 (`results/gemv_bench_t4_v1.json`): 4.2-13.8x
+      slower. The microbench now tries dot tiles only on sm80 and newer.
+    - The GEMV form (CUDA cores, fp32 reduction) at M >= 8. It peaks at 136
+      GB/s and falls to 12 GB/s at M = 32, where the per-weight FMAs make
+      it compute-bound. It wins 17 cells (1.04x to 2.16x), all at M <= 4.
+      The largest is the lm_head at M = 1, where cuBLAS reaches 122 GB/s and
+      the kernel 263. At batch 8 and 32, merge_gemv is merge: the table
+      covers only the 1, 2 and 4 buckets, and the stepprof cells replay the
+      full-batch bucket.
+
+    Where the skinny GEMM wins: batch 1 and 2. This was measured in a second
+    session against the committed table (`results/stepprof_t4_gemv_small.json`,
+    `results/gemv_check_t4_gemv_small.json`, same method):
+
+    | B | variant | GEMM ms/step | step ms | served tok/s |
+    |---|---|---|---|---|
+    | 1 | off | 13.59 (13.52-13.63) | 18.19 (17.57-19.39) | 55.0 (54.6-55.4) |
+    | 1 | merge | 13.29 (13.28-13.29) | 17.26 (17.22-17.29) | 56.0 (55.6-56.3) |
+    | 1 | merge_gemv | 12.24 (12.23-12.24) | 16.41 (16.05-17.13) | 60.7 (60.4-60.9) |
+    | 2 | off | 13.82 (13.82-13.83) | 17.78 (17.74-17.82) | 108.6 (107.9-109.4) |
+    | 2 | merge | 13.46 (13.45-13.47) | 17.52 (17.49-17.56) | 110.0 (109.3-110.7) |
+    | 2 | merge_gemv | 12.31 (12.31-12.32) | 16.47 (16.41-16.50) | 116.3 (115.5-117.1) |
+    | 4 | off | 13.97 (13.97-13.98) | 18.08 (18.04-18.12) | 210.8 (210.0-211.9) |
+    | 4 | merge | 13.59 (13.59-13.60) | 17.83 (17.81-17.86) | 214.2 (213.1-215.5) |
+    | 4 | merge_gemv | 13.51 (13.50-13.53) | 17.83 (17.81-17.85) | 214.1 (212.5-215.4) |
+
+    At batch 1, merge plus the table cuts GEMM time 9.9% and serves 10.4%
+    more tok/s than off. At batch 2 the gains are 10.9% and 7.1%. Both are
+    outside the spread, and every row is token-exact. At batch 4 the
+    kernel's cells barely beat cuBLAS, so the step does not move. Merging
+    alone is worth 1.8% served at batch 1, 1.3% at batch 2 (within noise)
+    and 1.6% at batch 4.
+    - The batch-32 GEMMs, 17.76 ms (174 GB/s), are well off the copy floor,
+      but nothing here closed that gap. A tensor-core skinny kernel would
+      have to come from somewhere other than Triton's sm75 dot, for example
+      CUTLASS or a hand-written mma.sync kernel.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

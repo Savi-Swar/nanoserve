@@ -206,7 +206,8 @@
     "j('results/sweep_7B_decodeheavy.json')['runs'][0]['max_tokens']",
     "j('results/compare_t4_vllm_first.json')['environment']['max_tokens']",
     "j('results/vllm.json')['max_tokens']",
-    "j('results/fused_attn_serve_t4.json')['max_tokens']"
+    "j('results/fused_attn_serve_t4.json')['max_tokens']",
+    "j('results/gemv_check_t4.json')['args']['max_tokens']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1153,12 +1154,18 @@
   },
   {
    "text": "197",
-   "expr": "j('results/stepprof_t4_v7.json')['results'][2]['top_kernels'][0]['calls_per_step']",
+   "expr": [
+    "j('results/stepprof_t4_v7.json')['results'][2]['top_kernels'][0]['calls_per_step']",
+    "j('results/stepprof_t4_gemv.json')['results'][0]['gemm_calls_per_step']"
+   ],
    "fmt": "{:.0f}"
   },
   {
    "text": "113",
-   "expr": "j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][0]['calls_per_step']",
+   "expr": [
+    "j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][0]['calls_per_step']",
+    "j('results/stepprof_t4_gemv.json')['results'][1]['gemm_calls_per_step']"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -1940,6 +1947,81 @@
    "text": "1,133.1",
    "expr": "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph_compiled']['tok_s_on']['mean']",
    "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,039.6",
+   "expr": "j('results/gemv_check_t4.json')['results'][1]['variants']['off']['tok_s']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "1,054.4",
+   "expr": "j('results/gemv_check_t4.json')['results'][1]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "385.7",
+   "expr": "j('results/gemv_check_t4.json')['results'][0]['variants']['off']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "389.9",
+   "expr": "j('results/gemv_check_t4.json')['results'][0]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "55.0",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][0]['variants']['off']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "60.7",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][0]['variants']['merge_gemv']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "108.6",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][1]['variants']['off']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "116.3",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][1]['variants']['merge_gemv']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "214.1",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][2]['variants']['merge_gemv']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "214.2",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][2]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "13.85",
+   "expr": "sum(r['gemm_ms_per_step'] for r in j('results/stepprof_t4_gemv.json')['results'] if r['B']==8 and r['variant']=='merge')/3",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "12.73",
+   "expr": "j('results/gemv_bench_t4.json')['floor_ms_at_copy_bandwidth']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "3.087",
+   "expr": "j('results/gemv_bench_t4.json')['weight_bytes_per_step']/1e9",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "56.0",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][0]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "110.0",
+   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][1]['variants']['merge']['tok_s']['mean']",
+   "fmt": "{:.1f}"
   }
  ]
 }

@@ -1,0 +1,303 @@
+{
+  "env": {
+    "date": "2026-12-04T21:34+00:00",
+    "load_avg": [
+      1.0986328125,
+      0.97314453125,
+      0.4794921875
+    ],
+    "git": "480da0b",
+    "git_result_paths": [
+      "results/gemv_check_t4_gemv_small.json",
+      "results/stepprof_t4_gemv_small.json"
+    ],
+    "git_dirty": false,
+    "bench_lock": null,
+    "bg_work": null,
+    "foreign_cpu": [],
+    "foreign_mem": [],
+    "swap_used_mb": 0.0,
+    "mem_available_mb": 0.0
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "engine": "paged_fused_graph",
+    "batch": [
+      1,
+      2,
+      4
+    ],
+    "max_tokens": 128,
+    "runs": 3,
+    "variants": [
+      "off",
+      "merge",
+      "merge_gemv"
+    ],
+    "gemv_table": "results/gemv_dispatch_t4.json",
+    "compiled_batch": 0,
+    "label": "t4_gemv_small"
+  },
+  "torch": "2.15.0+cu132",
+  "gpu": "Tesla T4",
+  "results": [
+    {
+      "engine": "paged_fused_graph",
+      "batch": 1,
+      "runs": 3,
+      "variants": {
+        "off": {
+          "tok_s": {
+            "mean": 55.00821109934278,
+            "min": 54.59159594393284,
+            "max": 55.43392037351235,
+            "runs": [
+              55.43392037351235,
+              54.99911698058315,
+              54.59159594393284
+            ]
+          },
+          "build_s": 0.11528394999999136,
+          "decode_gemm": {
+            "merged_groups": 0,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 1,
+            "rows_token_exact": 1,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          }
+        },
+        "merge": {
+          "tok_s": {
+            "mean": 55.95516436869459,
+            "min": 55.551924595929144,
+            "max": 56.319311120208674,
+            "runs": [
+              56.319311120208674,
+              55.99425738994595,
+              55.551924595929144
+            ]
+          },
+          "build_s": 0.11432178500001555,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 1,
+            "rows_token_exact": 1,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0172147621314507,
+          "ranges_overlap": false
+        },
+        "merge_gemv": {
+          "tok_s": {
+            "mean": 60.65523257535341,
+            "min": 60.37283044285045,
+            "max": 60.923494164656766,
+            "runs": [
+              60.923494164656766,
+              60.669373118553,
+              60.37283044285045
+            ]
+          },
+          "build_s": 0.13835780700003397,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 57,
+            "gemv_table_entries": 13,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 1,
+            "rows_token_exact": 1,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.102657791685178,
+          "ranges_overlap": false
+        }
+      }
+    },
+    {
+      "engine": "paged_fused_graph",
+      "batch": 2,
+      "runs": 3,
+      "variants": {
+        "off": {
+          "tok_s": {
+            "mean": 108.5703500799965,
+            "min": 107.9019289382522,
+            "max": 109.44405321235598,
+            "runs": [
+              109.44405321235598,
+              108.36506808938134,
+              107.9019289382522
+            ]
+          },
+          "build_s": 0.215109899999959,
+          "decode_gemm": {
+            "merged_groups": 0,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 2,
+            "rows_token_exact": 2,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          }
+        },
+        "merge": {
+          "tok_s": {
+            "mean": 109.98420687823288,
+            "min": 109.32744130854213,
+            "max": 110.72450314838036,
+            "runs": [
+              110.72450314838036,
+              109.90067617777613,
+              109.32744130854213
+            ]
+          },
+          "build_s": 0.20999331299998403,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 2,
+            "rows_token_exact": 2,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.013022494605522,
+          "ranges_overlap": true
+        },
+        "merge_gemv": {
+          "tok_s": {
+            "mean": 116.26548590087516,
+            "min": 115.45279275651595,
+            "max": 117.06477411802312,
+            "runs": [
+              117.06477411802312,
+              116.27889082808645,
+              115.45279275651595
+            ]
+          },
+          "build_s": 0.2527282479999826,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 57,
+            "gemv_table_entries": 13,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 2,
+            "rows_token_exact": 2,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.070876955036147,
+          "ranges_overlap": false
+        }
+      }
+    },
+    {
+      "engine": "paged_fused_graph",
+      "batch": 4,
+      "runs": 3,
+      "variants": {
+        "off": {
+          "tok_s": {
+            "mean": 210.82871796737106,
+            "min": 209.974217766127,
+            "max": 211.9485054249571,
+            "runs": [
+              209.974217766127,
+              210.56343071102907,
+              211.9485054249571
+            ]
+          },
+          "build_s": 0.32738101099999994,
+          "decode_gemm": {
+            "merged_groups": 0,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 4,
+            "rows_token_exact": 4,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          }
+        },
+        "merge": {
+          "tok_s": {
+            "mean": 214.22498772616044,
+            "min": 213.1023006051556,
+            "max": 215.47953046602996,
+            "runs": [
+              213.1023006051556,
+              214.09313210729582,
+              215.47953046602996
+            ]
+          },
+          "build_s": 0.3104373740000028,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 0,
+            "gemv_table_entries": 0,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 4,
+            "rows_token_exact": 4,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.0161091420160084,
+          "ranges_overlap": false
+        },
+        "merge_gemv": {
+          "tok_s": {
+            "mean": 214.1065391848474,
+            "min": 212.4935531448122,
+            "max": 215.40207650605186,
+            "runs": [
+              212.4935531448122,
+              214.42398790367818,
+              215.40207650605186
+            ]
+          },
+          "build_s": 0.3559557259999906,
+          "decode_gemm": {
+            "merged_groups": 56,
+            "gemv_modules": 57,
+            "gemv_table_entries": 13,
+            "notes": []
+          },
+          "vs_off": {
+            "rows": 4,
+            "rows_token_exact": 4,
+            "first_divergence": null,
+            "tokens_equal_frac": 1.0
+          },
+          "speedup_mean": 1.015547318453948,
+          "ranges_overlap": false
+        }
+      }
+    }
+  ]
+}
