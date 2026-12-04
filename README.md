@@ -157,9 +157,13 @@ tracks reproducing the vLLM rows on a GPU box.
 
 **Same-session comparison against vLLM, December 2026.** One Kaggle
 session, `Qwen/Qwen2.5-1.5B-Instruct` in fp16, the README's own harness
-(`bench.compare`: greedy 128-token completions, five runs per cell, quiet
-by its own checks), vLLM `0.34.0` against `paged_fused_graph`, run twice
-with the server order swapped. nanoserve matches vLLM at concurrency 1
+(`bench.compare`: greedy 128-token completions, five runs per cell), vLLM
+`0.34.0` against `paged_fused_graph`, run twice with the server order
+swapped. Every run started at a 1-minute load of 1.9 or below with no other
+process over the harness's limits; the load was 5.08 when the first
+comparison began, just after the session installed vLLM. The files record
+commit `51ae345`, a clean checkout, made before studies recorded a dirty
+flag. nanoserve matches vLLM at concurrency 1
 (108% and 110% of its tokens/s, within noise in both orders), with a higher
 TTFT p50 (48 against 34 ms). It falls to 74% at concurrency 8 and to 52%
 and 53% at concurrency 32 ([vLLM first](results/compare_t4_vllm_first.md),
@@ -170,11 +174,11 @@ and 53% at concurrency 32 ([vLLM first](results/compare_t4_vllm_first.md),
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
 concurrency 8 and 0.79x at concurrency 32, though TTFT p50 at 32 is lower
 (335 against 475 ms) ([results/compare_t4_tp.md](results/compare_t4_tp.md)).
-Both ranks are token-exact against each other (the control channel saw no
-mismatch). The likely cause: the T4s are joined over PCIe, every layer adds
-two all-reduces, and at this size a decode step is launch-bound rather than
+The likely cause: the T4s are joined over PCIe, every layer adds two
+all-reduces, and at this size a decode step is launch-bound rather than
 bandwidth-bound, so halving the weights per GPU saves less than the
-synchronization costs. The roadmap's 1.7x is not met. A direct-engine check
+synchronization costs, on a 4-core host that also runs both ranks, the
+HTTP server and the load generator. The roadmap's 1.7x is not met. A direct-engine check
 from the same session reported a speedup, but it timed one run after a
 warm-up that let the tensor-parallel ranks reuse kernels the single-GPU run
 had compiled; it is not committed, and the corrected `bench/tp_check.py`

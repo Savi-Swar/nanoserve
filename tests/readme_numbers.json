@@ -122,7 +122,8 @@
    "expr": [
     "rx(S, r'measured ~= (\\d+)')",
     "rx(S, r'reserve \\d+% vs paged (\\d+)%')",
-    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"(\\d+)\",\\s+\"8\",\\s+\"16\"')"
+    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"(\\d+)\",\\s+\"8\",\\s+\"16\"')",
+    "j('results/compare_t4_tp.json')['environment']['cores']"
    ],
    "fmt": "{:.0f}"
   },
@@ -825,6 +826,16 @@
   {
    "text": "1.7",
    "literal": "the roadmap's target for 2-GPU serving, not a measurement"
+  },
+  {
+   "text": "1.9",
+   "expr": "max(r['load_1m_before'] for c in j('results/compare_t4_vllm_first.json')['cells'] for r in c['runs'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.08",
+   "expr": "j('results/compare_t4_vllm_first.json')['environment']['load_avg_at_start'][0]",
+   "fmt": "{:.2f}"
   }
  ]
 }

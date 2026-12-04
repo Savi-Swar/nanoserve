@@ -466,8 +466,8 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     gloo control broadcast, and a 3B decode step on a T4 is launch-bound,
     so the halved weight reads save little while every sync point puts both
     ranks in lockstep with each other's CPU jitter, on a host that also runs
-    the HTTP server and the load generator (CPU count not recorded; the
-    fixed `tp_check` records it). The same
+    the HTTP server and the load generator: 4 cores for two ranks, the
+    server and the client (`environment.cores`). The same
     session's `tp_check` showed 13/16 rows token-exact (first divergence at
     token 70, fp16 all-reduce order) and 0 control mismatches; its 1.41x
     speedup was a warm-up artifact (one timed run; the single-GPU path paid
