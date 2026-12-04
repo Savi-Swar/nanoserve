@@ -345,10 +345,9 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    a matrix-matrix loss on MPS. int4: 1109 MiB, +10.7% perplexity, 0.855
    agreement, 44.2 tok/s at batch 1, 146.3 at batch 8. So weight-only
    quantization here is a single-stream latency tool, not a throughput one.
-   The 3B run completed its first repetition (fp16 5886 MiB, perplexity
-   11.340, 13.7 tok/s at batch 1; int8 3435 MiB, 11.320, 18.3 tok/s; int4
-   2000 MiB, 13.127, 26.6 tok/s) and then ran out of GPU memory loading
-   the next fp16 copy on the 16 GB machine; that run is not committed. The
+   The 3B run finished its first repetition and then ran out of GPU
+   memory loading the next fp16 copy on the 16 GB machine. It wrote no
+   result file, so its numbers are not quoted here. The
    fix is one subprocess per (repetition, mode) so each load starts from a
    clean allocator. `bench.compare --quant` paired with a Q8_0 or Q4_0
    GGUF (so the row is like for like) is still to run. Not built: activation
@@ -395,8 +394,8 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     64 and 128) and token-exact against the README's gather engine on
     Qwen2.5-1.5B-Instruct at batch 1, 8 and 32 (`bench/metal_study.py`,
     `results/metal_study.json`, 5 runs, path order rotating). Throughput
-    against the gather engine: within noise at batch 1, 1.14x at batch 8,
-    1.20x at batch 32; the same handle path without the kernel (slot gather
+    against the gather engine: +3.5% at batch 1 (ranges do not overlap,
+    26.14 against 25.25 tok/s), 1.13x at batch 8, 1.20x at batch 32; the same handle path without the kernel (slot gather
     + SDPA per layer) is 0.81 to 0.83x, so the gain is the kernel, not the
     plumbing. The README's comparison table still runs `--engine paged`
     and is re-measured with `paged_fused` in the next quiet window.

@@ -922,12 +922,9 @@ def environment(args) -> dict:
         "llama_cpp": None,
         "vllm": None,
     }
-    try:
-        env["git"] = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        pass
+    from bench.provenance import git_state
+
+    env.update(git_state(ROOT))
     try:
         import torch
         import transformers

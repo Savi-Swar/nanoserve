@@ -22,7 +22,6 @@ import json
 import os
 import random
 import statistics
-import subprocess
 import time
 
 import jsonschema
@@ -96,15 +95,9 @@ def machine() -> dict:
         "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
         "load_avg": os.getloadavg(),
     }
-    try:
-        git = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            text=True,
-            cwd=os.path.dirname(__file__),
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        git = None
-    env["git"] = git
+    from bench.provenance import git_state
+
+    env.update(git_state())
     try:
         from bench.compare import foreign_processes, memory_state
 

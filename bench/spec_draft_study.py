@@ -26,7 +26,6 @@ import datetime
 import json
 import os
 import statistics
-import subprocess
 import time
 
 PROMPTS = {
@@ -53,14 +52,9 @@ def environment(a) -> dict:
         "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
         "load_avg": os.getloadavg(),
     }
-    try:
-        env["git"] = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            text=True,
-            cwd=os.path.dirname(__file__),
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        env["git"] = None
+    from bench.provenance import git_state
+
+    env.update(git_state())
     try:
         from bench.compare import foreign_processes, memory_state
 

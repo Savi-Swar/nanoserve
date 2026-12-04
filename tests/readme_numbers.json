@@ -413,7 +413,10 @@
   },
   {
    "text": "4.1",
-   "expr": "rx('results/contention.txt', r'(?m)^\\s+8\\s+[\\d.]+\\s+([\\d.]+)')",
+   "expr": [
+    "rx('results/contention.txt', r'(?m)^\\s+8\\s+[\\d.]+\\s+([\\d.]+)')",
+    "min(j('results/metal_study.json')['env']['swap_used_mb'], j('results/spec_draft.json')['environment']['swap_used_mb'], j('results/weight_quant.json')['environment']['swap_used_mb'], j('results/constrained_suite.json')['environment']['swap_used_mb'])/1024"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -603,7 +606,8 @@
    "text": "20",
    "expr": [
     "rx('tests/test_engines_tiny.py', r'threading\\.Barrier\\((\\d+)\\)')",
-    "rx('bench/compare.py', r'min_cpu: float = ([\\d.]+)')"
+    "rx('bench/compare.py', r'min_cpu: float = ([\\d.]+)')",
+    "j('results/weight_quant.json')['args']['steps']"
    ],
    "fmt": "{:.0f}"
   },
@@ -735,6 +739,31 @@
   {
    "text": "1.8",
    "literal": "the roadmap's target for speculative decoding, not a measurement"
+  },
+  {
+   "text": "7.2",
+   "expr": "max(j('results/metal_study.json')['env']['swap_used_mb'], j('results/spec_draft.json')['environment']['swap_used_mb'], j('results/weight_quant.json')['environment']['swap_used_mb'], j('results/constrained_suite.json')['environment']['swap_used_mb'])/1024",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.1",
+   "expr": "j('results/spec_draft.json')['environment']['load_avg'][0]",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "52.6",
+   "expr": "j('results/spec_draft.json')['environment']['foreign_cpu'][0][1]",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.9",
+   "expr": "j('results/spec_draft.json')['results']['code']['runs'][0]['load_avg']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.5",
+   "expr": "j('results/spec_draft.json')['results']['prose']['runs'][-1]['load_avg']",
+   "fmt": "{:.1f}"
   }
  ]
 }

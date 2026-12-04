@@ -25,7 +25,6 @@ import datetime
 import json
 import os
 import statistics
-import subprocess
 import time
 
 import torch
@@ -195,21 +194,15 @@ def render_top(r: dict, n: int = 8) -> str:
 
 
 def environment(args, runner) -> dict:
-    try:
-        git = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            text=True,
-            cwd=os.path.dirname(__file__),
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        git = None
+    from bench.provenance import git_state
+
     env = {
         "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
         "model": args.model,
         "device": str(runner.device),
         "dtype": str(runner.dtype),
         "torch": torch.__version__,
-        "git": git,
+        **git_state(),
         "load_avg": os.getloadavg(),
     }
     try:
