@@ -7,6 +7,8 @@ and runs bench.compare with vLLM as the reference at concurrency 1, 8 and
 32 in both server orders. Phase "tp" (the T4 x2 machine has two cards)
 checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
+Phase "prefix" serves the shared-prefix workload with the gather engine
+without and with --prefix-cache, vLLM as the reference, both orders.
 Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
 kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
 "vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
@@ -19,6 +21,9 @@ Phase "loop" splits the serving loop outside the decode step
 (server.loopprof): nanoserve alone at concurrency 8 and 32 with
 NANOSERVE_LOOP_PROF set, at each commit in NANOSERVE_LOOP_SHAS (default:
 the pinned one), so a loop change is compared within one session.
+Phase "lora" runs bench.lora_study on CUDA at each commit in
+NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
+commit order, so a LoRA change gets a before/after within one session.
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -38,6 +43,7 @@ ENGINE = os.environ.get("NANOSERVE_ENGINE", "paged_fused_graph")
 RUNS = os.environ.get("NANOSERVE_RUNS", "5")
 PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
 LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
+LORA_SHAS = [s for s in os.environ.get("NANOSERVE_LORA_SHAS", "").split(",") if s]
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
@@ -125,6 +131,28 @@ def loop_phase() -> int:
     return rc
 
 
+def lora_phase(rounds: int = 2) -> int:
+    rc = 0
+    shas = LORA_SHAS or [SHA]
+    os.makedirs(f"{OUT}/lora", exist_ok=True)
+    for r in range(rounds):
+        # alternate the order so drift over the session hits both commits
+        for sha in shas if r % 2 == 0 else shas[::-1]:
+            sh(f"git checkout -q {sha} && git log --oneline -1", cwd=REPO)
+            label = f"t4_{sha[:7]}_r{r}"
+            rc |= sh(
+                f".venv/bin/python -m bench.lora_study --device cuda --model {MODEL} "
+                f"--batch 32 --runs 3 --label {label}",
+                cwd=REPO,
+                check=False,
+            )
+            f = f"{REPO}/results/lora_study_{label}.json"
+            if os.path.exists(f):
+                shutil.copy(f, f"{OUT}/lora/")
+    sh(f"git checkout -q {SHA}", cwd=REPO)
+    return rc
+
+
 def vllm_phase() -> int:
     install_vllm()
     rc = 0
@@ -140,6 +168,33 @@ def vllm_phase() -> int:
             f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
             "--wait-quiet 60 --max-swap-gb 0 "
             f"--out results/compare_t4_{tag}.json --md results/compare_t4_{tag}.md",
+            cwd=REPO,
+            check=False,
+        )
+    return rc
+
+
+def prefix_phase() -> int:
+    """The shared-prefix workload (32 prompts behind one ~300-token
+    preamble): the gather engine without and with --prefix-cache (the prefix
+    cache needs the gather path), vLLM (prefix caching on by default in its
+    V1 engine) as the reference. Both server orders."""
+    sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
+    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
+    sh(
+        f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
+    )
+    rc = 0
+    for tag, order in (
+        ("vllm_first", "vllm nanoserve nanoserve_prefix"),
+        ("nanoserve_first", "nanoserve_prefix nanoserve vllm"),
+    ):
+        rc |= sh(
+            f".venv/bin/python -m bench.compare --workload shared-prefix --servers {order} "
+            f"--vllm-python {VLLM_VENV}/bin/python --engine paged --device cuda "
+            f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+            "--wait-quiet 60 --max-swap-gb 0 "
+            f"--out results/compare_t4_prefix_{tag}.json --md results/compare_t4_prefix_{tag}.md",
             cwd=REPO,
             check=False,
         )
@@ -195,6 +250,8 @@ def main() -> int:
         )
     if "loop" in PHASES:
         rc |= loop_phase()
+    if "lora" in PHASES:
+        rc |= lora_phase()
     if "fuse" in PHASES:
         os.makedirs(f"{OUT}/fuse", exist_ok=True)
         rc |= fuse_phase()
@@ -202,6 +259,8 @@ def main() -> int:
         rc |= vprof_phase()
     if "vllm" in PHASES:
         rc |= vllm_phase()
+    if "prefix" in PHASES:
+        rc |= prefix_phase()
     for name in (
         "tp_check.json",
         "compare_t4_tp.json",
@@ -211,7 +270,12 @@ def main() -> int:
     ):
         if os.path.exists(f"{REPO}/results/{name}"):
             shutil.copy(f"{REPO}/results/{name}", OUT)
-    for tag in ("vllm_first", "nanoserve_first"):
+    for tag in (
+        "vllm_first",
+        "nanoserve_first",
+        "prefix_vllm_first",
+        "prefix_nanoserve_first",
+    ):
         for ext in ("json", "md"):
             f = f"{REPO}/results/compare_t4_{tag}.{ext}"
             if os.path.exists(f):
