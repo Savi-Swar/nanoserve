@@ -688,6 +688,14 @@ status page. Its first scheduled run fired at `13:52Z` on 4 December, about
 fifteen hours after the workflow landed on main and about ten hours after it
 was disabled and re-enabled in GitHub (`04:09Z`) to restart the schedule, so
 the cadence is still unproven; manual dispatch works.
+The probe is reported, not a target. The endpoint's test is a 72-hour soak
+under scripted load from outside (`.github/workflows/soak.yml`,
+`bench/soak.py`): legs of just under six hours on GitHub runners, each
+dispatching the next, send a steady stream of streamed chat requests under
+the public rate limit, a health check every minute, and a burst every two
+hours that must draw `429` responses and no `5xx`. Each leg's log and the rendered status
+page land on the `soak` branch; time between legs counts as unmeasured, not
+up.
 `tests/test_readme_numbers.py` fails if a number in this README is not
 generated or mapped to a committed result.
 

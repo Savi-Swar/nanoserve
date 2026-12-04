@@ -1,0 +1,104 @@
+name: soak
+
+# Soak of the public endpoint under scripted load (bench/soak.py), from an
+# outside client. One leg runs the client for just under six hours (a job's
+# limit), commits the leg's CSV and the rendered status page to the `soak`
+# branch under soak/<soak_id>/, then dispatches the next leg until the legs
+# cover target_h hours. Start a soak with:
+#
+#   gh workflow run soak.yml            # new soak, id from the start time
+#
+# A leg that dies still chains (if: always()), and a 16-leg cap stops a chain
+# that never reaches the target.
+on:
+  workflow_dispatch:
+    inputs:
+      leg:
+        description: "leg number (1 starts a new soak)"
+        default: "1"
+      soak_id:
+        description: "soak id (empty on leg 1: taken from the start time)"
+        default: ""
+      target_h:
+        description: "hours of covered load to reach"
+        default: "72"
+      rate:
+        description: "steady chat requests per minute"
+        default: "3"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: soak
+  cancel-in-progress: false
+
+jobs:
+  leg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      URL: https://nanoserve.tail0904da.ts.net
+      LEG: ${{ inputs.leg }}
+      TARGET_H: ${{ inputs.target_h }}
+    steps:
+      - name: Get the client
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: bench/soak.py
+          sparse-checkout-cone-mode: false
+
+      - name: Soak id
+        run: |
+          id="${{ inputs.soak_id }}"
+          [ -n "$id" ] || id=$(date -u +%Y%m%dT%H%MZ)
+          echo "SOAK_ID=$id" >> "$GITHUB_ENV"
+          echo "LEGF=$(printf 'leg-%02d.csv' "$LEG")" >> "$GITHUB_ENV"
+          echo "soak $id, leg $LEG"
+
+      - name: Run the client (about 5.7 h)
+        run: |
+          python3 src/bench/soak.py run --url "$URL" --hours 5.7 --leg "$LEG" \
+            --rate "${{ inputs.rate }}" --out "$LEGF" || echo "client exited $?"
+
+      - name: Commit the leg and the status page
+        if: always()
+        run: |
+          git init -q log && cd log
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin soak; then
+            git checkout -q -b soak FETCH_HEAD
+          else
+            git checkout -q --orphan soak
+          fi
+          mkdir -p "soak/$SOAK_ID"
+          [ -f "../$LEGF" ] && cp "../$LEGF" "soak/$SOAK_ID/$LEGF"
+          python3 ../src/bench/soak.py render "soak/$SOAK_ID" --out "soak/$SOAK_ID" \
+            --url "$URL" --target-h "$TARGET_H"
+          git config user.name "nanoserve-soak"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "soak/$SOAK_ID"
+          git commit -q -m "soak $SOAK_ID: leg $LEG [skip ci]"
+          for i in 1 2 3; do
+            git push -q origin HEAD:soak && exit 0
+            git fetch -q --depth 1 origin soak
+            git rebase -q -X theirs FETCH_HEAD || { git rebase --abort; exit 1; }
+          done
+          exit 1
+
+      - name: Dispatch the next leg
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          covered=$(python3 src/bench/soak.py covered "log/soak/$SOAK_ID")
+          echo "covered ${covered} h of ${TARGET_H} h after leg $LEG"
+          if awk "BEGIN{exit !($covered < $TARGET_H)}" && [ "$LEG" -lt 16 ]; then
+            gh workflow run soak.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" \
+              -f leg=$((LEG + 1)) -f soak_id="$SOAK_ID" -f target_h="$TARGET_H" \
+              -f rate="${{ inputs.rate }}"
+          else
+            echo "soak $SOAK_ID done (or leg cap reached)"
+          fi
