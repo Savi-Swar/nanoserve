@@ -35,6 +35,20 @@ from .prefix_blocks import SharedBlockAllocator
 from .request import Request
 
 
+class _Inflight:
+    """A decode step issued by PagedBatchState.launch() and not yet retired:
+    its sampled tokens on the device, and on CUDA a pinned host copy plus the
+    event that marks the copy done."""
+
+    __slots__ = ("B", "event", "host", "toks")
+
+    def __init__(self, toks: torch.Tensor, B: int):
+        self.toks = toks
+        self.B = B
+        self.host: torch.Tensor | None = None
+        self.event = None
+
+
 class PagedKVStore:
     """Global block pool: per layer, key/value tensors of shape
     [num_blocks, block_size, n_kv_heads, head_dim]. A token at (block b,
@@ -502,13 +516,15 @@ class PagedBatchState:
         return torch.tensor(self.last_tok, device=dev).unsqueeze(1)
 
     @torch.no_grad()
-    def forward_async(self) -> torch.Tensor:
+    def forward_async(self, last: torch.Tensor | None = None) -> torch.Tensor:
         """Issue the fused decode forward and return this step's last-token
         logits WITHOUT synchronizing. CUDA work is queued, not finished; the
         sync happens when the caller reads the logits (sampling). Splitting
         the step here is what lets a pipeline-sharded model interleave two
         half-batches: issue A, issue B (B's first stage overlaps A's second),
-        then sample both."""
+        then sample both. `last` [B] is this step's input tokens already on
+        the device (the previous step's samples, see launch()); by default
+        they are uploaded from last_tok."""
         from .kernels.paged_runtime import NanoPagedCache
 
         dev = self.m.device
@@ -526,7 +542,7 @@ class PagedBatchState:
             and tables_t.shape[1] <= g.cap
             and T_max + 1 < g.cap * bs
         ):
-            last = self._last_to_dev(B, dev)
+            last = self._last_to_dev(B, dev) if last is None else last.view(B, 1)
             logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t)
             lens_t += 1
             for i in range(B):
@@ -540,7 +556,7 @@ class PagedBatchState:
         cache = NanoPagedCache(self.store, tables_t, lens_t, slots, bs, max_len=T_max)
         if self.lora is not None:
             self.lora.set_rows(self.row_slots)
-        last = self._last_to_dev(B, dev)
+        last = self._last_to_dev(B, dev) if last is None else last.view(B, 1)
         pos = lens_t.unsqueeze(1)
         out = self.m.model(
             input_ids=last,
@@ -583,6 +599,63 @@ class PagedBatchState:
         for i in range(B):
             self.true_len[i] += 1
         return (g, Bp, B)
+
+    # --- pipelined steps (engine overlap) --------------------------------
+    def can_overlap(self) -> bool:
+        """Whether step N+1 may be issued before step N's tokens reach the
+        host: the fused single-device path, greedy unconstrained rows (the
+        sample stays on the device), and no LoRA rows, tensor-parallel
+        workers or prefix index, which all read host state per step."""
+        return (
+            self.fused
+            and self._tp is None
+            and self.lora is None
+            and not self.prefix_cache
+            and all(
+                r.sampling.greedy and getattr(r, "constraint", None) is None
+                for r in self.reqs
+            )
+        )
+
+    @torch.no_grad()
+    def launch(self, prev: _Inflight | None = None) -> _Inflight:
+        """Issue one decode step and its greedy sample without waiting for
+        either. Input tokens come from `prev`'s samples on the device when
+        given (no host round trip), else from last_tok. On CUDA the samples
+        are copied to a pinned buffer behind an event, so retire() waits for
+        this step only, not for a step issued after it."""
+        logits = self.forward_async(last=prev.toks if prev is not None else None)
+        toks = _sample_batch(logits, self.reqs)
+        f = _Inflight(toks, self.size)
+        if toks.is_cuda:
+            pins = getattr(self, "_tok_pins", None)
+            if pins is None or pins[0].shape[0] < f.B:
+                n = max(f.B, 64)
+                pins = [
+                    torch.empty(n, dtype=torch.long, pin_memory=True) for _ in range(2)
+                ]
+                self._tok_pins, self._tok_flip = pins, 0
+            buf = pins[self._tok_flip]
+            self._tok_flip ^= 1
+            buf[: f.B].copy_(toks, non_blocking=True)
+            f.host = buf
+            f.event = torch.cuda.Event()
+            f.event.record()
+        return f
+
+    @torch.no_grad()
+    def retire(self, f: _Inflight) -> tuple[list[int], list[int]]:
+        """Read a launched step's tokens and append them. Returns (rows that
+        got a token, rows that finished). Rows already inactive (finished at
+        the step before, still in the batch because this step was issued
+        before that was known) get nothing: their sample is discarded."""
+        if f.event is not None:
+            f.event.synchronize()
+            toks = f.host[: f.B].tolist()
+        else:
+            self.m.sync()
+            toks = f.toks.tolist()
+        return self._take_tokens(toks)
 
     @torch.no_grad()
     def finish_async(self, logits: torch.Tensor) -> list[int]:
@@ -651,12 +724,15 @@ class PagedBatchState:
         """Sample the next token per row and retire whatever finished."""
         nxt = _sample_batch(logits, self.reqs)
         self.m.sync()
-        t = time.perf_counter()
+        return self._take_tokens(nxt.tolist())[1]
 
-        finished = []
-        for i, (r, tok) in enumerate(zip(self.reqs, nxt.tolist())):
+    def _take_tokens(self, toks: list[int]) -> tuple[list[int], list[int]]:
+        t = time.perf_counter()
+        got, finished = [], []
+        for i, (r, tok) in enumerate(zip(self.reqs, toks)):
             if not self.active[i]:
                 continue
+            got.append(i)
             self.last_tok[i] = tok
             r.output_tokens.append(tok)
             done = r.num_output >= r.sampling.max_tokens or (
@@ -666,7 +742,7 @@ class PagedBatchState:
                 r.finish_time = t
                 self.active[i] = False
                 finished.append(i)
-        return finished
+        return got, finished
 
     # --- eviction ------------------------------------------------------
     def evict(self, rows: list[int]):
