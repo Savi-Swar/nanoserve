@@ -1147,11 +1147,6 @@
    "fmt": "{:.2f}"
   },
   {
-   "text": "1.26",
-   "expr": "(j('results/stepprof_t4_vllm_v7.json')['results'][0]['gpu_busy_ms_per_step']-j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][0]['gpu_ms_per_step']-j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][1]['gpu_ms_per_step'])",
-   "fmt": "{:.2f}"
-  },
-  {
    "text": "22.3",
    "expr": "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==8 for r in c['runs'])/5)",
    "fmt": "{:.1f}"
@@ -1183,13 +1178,61 @@
   },
   {
    "text": "7.1",
-   "expr": "((sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)-j('results/stepprof_t4_v7.json')['results'][3]['step_ms_mean'])",
+   "expr": [
+    "((sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)-j('results/stepprof_t4_v7.json')['results'][3]['step_ms_mean'])",
+    "j('results/lora_study.json')['env']['swap_used_mb']/1024"
+   ],
    "fmt": "{:.1f}"
   },
   {
    "text": "2.1",
    "expr": "((sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)-j('results/stepprof_t4_vllm_v7.json')['results'][1]['step_ms'])",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.8",
+   "expr": "j('results/spec_draft.json')['environment']['swap_used_mb']/1024",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.9",
+   "expr": "max(r['load_avg'] for r in j('results/spec_draft.json')['results']['prose']['runs'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "25.5",
+   "expr": "j('results/spec_draft_hybrid.json')['environment']['foreign_cpu'][1][1]",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "6.4",
+   "expr": "j('results/spec_draft_hybrid.json')['environment']['swap_used_mb']/1024",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "40.9",
+   "expr": "j('results/lora_study.json')['env']['foreign_cpu'][1][1]",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "47.0",
+   "expr": "min(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "53.3",
+   "expr": "max(r['tokens_per_s'] for c in j('results/compare_t4_nanoserve_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.3",
+   "expr": "(j('results/stepprof_t4_vllm_v7.json')['results'][0]['gpu_busy_ms_per_step']-j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][0]['gpu_ms_per_step']-j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][1]['gpu_ms_per_step'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.25",
+   "expr": "(j('results/stepprof_t4_vllm_v7.json')['results'][0]['gpu_busy_ms_per_step']-j('results/stepprof_t4_vllm_v7.json')['results'][0]['step_ms'])",
+   "fmt": "{:.2f}"
   }
  ]
 }

@@ -61,8 +61,10 @@ a hash of the uncommitted code). No other process held 1 GB or more when
 any of them started, but the machine was less quiet than for the table: swap
 in use at the start was 4.1 to 7.2 GiB. The speculative-decoding study was
 rerun on 4 December under the bench lock at commit `154bd97` (clean tree):
-it started at load 1.6 with no other busy process, and each of its 30 timed
-passes waited for a 1-minute load under 2.5.
+it started at load 1.6 with 5.8 GiB of swap in use and no other busy
+process, and each of its 30 timed passes started only once the 1-minute load
+was under 2.5 (the gate checks the start of a pass; during the prose passes
+the load rose to 2.9).
 
 - **Paged decode attention as a Metal kernel.** The fused engine reads K and
   V straight from the paged pool in a Metal kernel instead of gathering
@@ -84,7 +86,8 @@ passes waited for a 1-minute load under 2.5.
   plain drafting's 1.24 to 1.29); code (1.40x) and prose (1.03x) are
   within noise of plain drafting
   ([results/spec_draft_hybrid.json](results/spec_draft_hybrid.json),
-  same lock and gate, started with a Chrome renderer at 33.4% CPU). The
+  same lock and gate, started with a Chrome renderer at 33.4% CPU,
+  WindowServer at 25.5% and 6.4 GiB of swap in use). The
   roadmap target is 1.8x; this machine does not reach it. In fp16 one
   prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32
@@ -120,7 +123,8 @@ passes waited for a 1-minute load under 2.5.
   ([results/lora_study.json](results/lora_study.json); five runs per
   condition at commit `154bd97` under the bench lock, each started at a
   1-minute load under 2.5; the study began with a Chrome renderer at 80.7%
-  CPU, gone by its end).
+  CPU, WindowServer at 40.9% and 7.1 GiB of swap in use, and neither process
+  was over the harness's limit by its end).
 
 ## Prior results on a T4 GPU
 
@@ -201,10 +205,11 @@ below) measured 73% of vLLM at concurrency 32 in both orders (948.9 and
 against vLLM's 23.6. Concurrency 8 stays at 73%
 ([vLLM first](results/compare_t4_vllm_first_v6.md),
 [nanoserve first](results/compare_t4_nanoserve_first_v6.md)). Concurrency 1
-does not reproduce the first session's parity: nanoserve held 48.3 and
-48.2 tok/s, but vLLM's own runs spread from 47.1 to 66.5 in this
-session (they averaged 43.3 in the first), so the ratio (85% and 95%)
-moves with vLLM's run-to-run spread at one request.
+does not reproduce the first session's parity. nanoserve held 48.3 and
+48.2 tok/s in the two orders; vLLM's runs spread from 47.1 to 66.5 with
+vLLM first (a ratio of 85%) and from 47.0 to 53.3 with nanoserve first
+(95%), against a mean of 43.3 in the first session. At one request the
+ratio moves with vLLM's own runs, more in the vLLM-first order.
 
 **Where the concurrency-8 gap is.** A third session profiled one decode
 step at batch 8 for both servers on the same card (`bench.stepprof`,
@@ -212,11 +217,15 @@ step at batch 8 for both servers on the same card (`bench.stepprof`,
 [vLLM](results/stepprof_t4_vllm_v7.json)). GEMM time is level: both run the
 same cutlass kernel, for 13.86 and 13.84 ms per step (197 calls against
 vLLM's 113, which fuses q/k/v and gate/up), and attention takes 1.09 and
-1.10 ms. The rest of the GPU work takes 3.25 ms against 1.26: small unfused
-kernels (RMSNorm, rotary, residual adds, KV writes) against vLLM's compiled
+1.10 ms. The rest of the GPU work takes 3.25 ms against about 1.3 (vLLM's
+kernel total exceeds its measured step by 0.25 ms, so its residual is no
+finer than that): small unfused kernels (RMSNorm, rotary, residual adds,
+KV writes) against vLLM's compiled
 Triton fusions. The served TPOT from the second session (22.3 ms) is
 3.3 ms above nanoserve's 19.1 ms step, while vLLM's (16.4 ms) sits
-0.5 ms above its 16.0: the rest is the serving loop outside the step. At
+0.5 ms above its 16.0: that difference is consistent with time spent in
+the serving loop outside the step, which this profile does not time
+directly. At
 batch 32 the steps are 24.6 and 21.5 ms, and the served TPOT sits
 7.1 ms above nanoserve's step against 2.1 ms for vLLM.
 
@@ -548,8 +557,9 @@ regresses past its threshold. Allocator ops/s only warns, because runner
 timing is noisy. A weekly scheduled job, also runnable on demand, runs the
 model-loading oracles on the real Qwen2.5-0.5B on CPU. An outside probe
 (`.github/workflows/uptime.yml`) checks the public endpoint and renders a
-status page; GitHub's schedule for it has been unreliable (no scheduled
-run yet), while manual dispatch works.
+status page. Its first scheduled run fired on 4 December, about ten hours
+after the schedule was enabled, so the cadence is still unproven; manual
+dispatch works.
 `tests/test_readme_numbers.py` fails if a number in this README is not
 generated or mapped to a committed result.
 
