@@ -1,0 +1,469 @@
+"""The fused rotary + KV write + paged decode attention kernel
+(server/kernels/fused_rope_attention.py) against the unfused path.
+
+Three modes, all CUDA (the case builder is shared with the CPU tests):
+
+correct   the fused Triton launch vs the unfused Triton path (torch rotary,
+          index_copy_ into the pool, paged_decode_attention) at the same
+          split count: output and both pools compared bit for bit; and vs
+          the pure-torch reference (fp32 tiled mirror) with a tolerance.
+          Cases cover GQA (groups 1 to 7), lengths ending mid-block and on
+          a block edge, length 1, scattered block ids, head_dim 64 and 128,
+          split counts 1 and 4; plus CUDA-graph capture and replay after the
+          lengths and tables change.
+micro     per-step time of the attention block (28 layers, separate pools so
+          L2 does not flatter the reads), each variant captured in one CUDA
+          graph and replayed: unfused (rotary + KV write + lens+1 + attention),
+          fused, and attention alone; split counts 1 and the listed ones.
+          Variants interleave within every repeat (rotated order) so clock
+          drift hits all of them; mean, min and max over repeats.
+serve     the paged_fused_graph and paged_fused_graph_compiled engines with
+          the flag off and on, the same greedy requests through the engine's
+          worker loop: per-request token exactness off vs on, and end-to-end
+          tok/s (includes prefill) over repeated runs.
+
+    python -m bench.fused_attn_bench correct
+    python -m bench.fused_attn_bench micro --ctx 128 --batches 8 32 --label short
+    python -m bench.fused_attn_bench micro --ctx 512 2048 8192 --batches 1 8 \\
+        --splits 1 2 4 8 16 --label longctx
+    python -m bench.fused_attn_bench serve --batch 32
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import statistics
+import threading
+import time
+
+import torch
+
+# Qwen2.5-1.5B attention shape (H, H_kv, D) and depth
+H, HKV, D, LAYERS = 12, 2, 128, 28
+BS = 16
+
+
+# ---------------------------------------------------------------------------
+# cases (shared with tests/test_fused_rope_attention.py)
+# ---------------------------------------------------------------------------
+def rope_cos_sin(pos: torch.Tensor, d: int, dtype, base: float = 1e6):
+    """cos/sin [B, d] the way transformers builds them (fp32, then cast)."""
+    inv = 1.0 / (base ** (torch.arange(0, d, 2, dtype=torch.float32) / d))
+    f = pos.float().cpu()[:, None] * inv[None, :]
+    emb = torch.cat((f, f), dim=-1)
+    return emb.cos().to(dtype), emb.sin().to(dtype)
+
+
+def make_case(
+    B, h, hkv, d, lens_before, device="cpu", dtype=torch.float32, seed=0, bs=BS
+):
+    """Random q/k/v, cos/sin at each row's position, pools with every row's
+    history filled, block ids scattered (a random permutation), table rows
+    padded with junk ids past the used blocks. lens_before excludes this
+    step's token; slots is where it lands."""
+    g = torch.Generator().manual_seed(seed)
+    need = [(L + 1 + bs - 1) // bs for L in lens_before]
+    nb = sum(need) + 3
+    perm = torch.randperm(nb, generator=g)
+    w = max(need) + 1
+    tables = torch.randint(0, nb, (B, w), generator=g)
+    i = 0
+    for b, n in enumerate(need):
+        tables[b, :n] = perm[i : i + n]
+        i += n
+    lens = torch.tensor(lens_before, dtype=torch.long)
+    slots = tables.gather(1, (lens // bs)[:, None])[:, 0] * bs + lens % bs
+
+    def rnd(*s):
+        return torch.randn(*s, generator=g).to(dtype)
+
+    cos, sin = rope_cos_sin(lens, d, dtype)
+    c = {
+        "q": rnd(B, h, d),
+        "k": rnd(B, hkv, d),
+        "v": rnd(B, hkv, d),
+        "cos": cos,
+        "sin": sin,
+        "k_pool": rnd(nb * bs, hkv, d),
+        "v_pool": rnd(nb * bs, hkv, d),
+        "tables": tables,
+        "lens": lens,
+        "slots": slots,
+    }
+    return {k: v.to(device) for k, v in c.items()}
+
+
+CASES = [
+    # (B, H, H_kv, D, lens before the step)
+    (4, 14, 2, 64, [0, 15, 16, 37]),  # Qwen2.5-0.5B shape, group 7, len 1, edges
+    (3, 12, 2, 128, [5, 300, 1000]),  # Qwen2.5-1.5B shape, group 6
+    (2, 8, 8, 128, [17, 2047]),  # MHA, ends on a block edge after the token
+    (5, 16, 4, 64, [1, 31, 32, 33, 700]),  # group 4
+    (1, 12, 2, 128, [4095]),  # long, one row
+]
+
+
+def _clone(c):
+    return {k: v.clone() for k, v in c.items()}
+
+
+# ---------------------------------------------------------------------------
+# correct
+# ---------------------------------------------------------------------------
+def unfused_triton(c, num_splits):
+    from server.kernels import fused_rope_attention as fra
+    from server.kernels import paged_attention_triton as pat
+
+    qr = fra.unfused_rope_kv(
+        c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"], c["slots"]
+    )
+    return pat.paged_decode_attention(
+        qr, c["k_pool"], c["v_pool"], c["tables"], c["lens"] + 1, BS,
+        num_splits=num_splits,
+    )  # fmt: skip
+
+
+def fused(c, num_splits):
+    from server.kernels import fused_rope_attention as fra
+
+    return fra.fused_rope_kv_paged_attention(
+        c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
+        c["tables"], c["lens"], c["slots"], BS, num_splits=num_splits,
+    )  # fmt: skip
+
+
+def reference(c):
+    from server.kernels import fused_rope_attention as fra
+
+    cc = {k: v.cpu() for k, v in c.items()}
+    out = fra.reference_fused_rope_kv_attention(
+        cc["q"], cc["k"], cc["v"], cc["cos"], cc["sin"], cc["k_pool"],
+        cc["v_pool"], cc["tables"], cc["lens"], cc["slots"], BS,
+    )  # fmt: skip
+    return out, cc
+
+
+def correct(a) -> dict:
+    rows = []
+    ok = True
+    for i, (B, h, hkv, d, lens) in enumerate(CASES):
+        base = make_case(B, h, hkv, d, lens, "cuda", torch.float16, seed=i)
+        ref_out, ref_c = reference(_clone(base))
+        for S in (1, 4):
+            u, f = _clone(base), _clone(base)
+            out_u = unfused_triton(u, S)
+            out_f = fused(f, S)
+            torch.cuda.synchronize()
+            row = {
+                "B": B,
+                "H": h,
+                "H_kv": hkv,
+                "D": d,
+                "lens_before": lens,
+                "splits": S,
+                "out_bitexact_vs_unfused": bool(torch.equal(out_u, out_f)),
+                "k_pool_bitexact": bool(torch.equal(u["k_pool"], f["k_pool"])),
+                "v_pool_bitexact": bool(torch.equal(u["v_pool"], f["v_pool"])),
+                "max_abs_vs_unfused": (out_u.float() - out_f.float())
+                .abs()
+                .max()
+                .item(),
+                "max_abs_vs_torch_ref": (out_f.float().cpu() - ref_out.float())
+                .abs()
+                .max()
+                .item(),
+                "k_pool_vs_torch_ref_bitexact": bool(
+                    torch.equal(f["k_pool"].cpu(), ref_c["k_pool"])
+                ),
+            }
+            row["pass"] = (
+                row["out_bitexact_vs_unfused"]
+                and row["k_pool_bitexact"]
+                and row["v_pool_bitexact"]
+                and row["max_abs_vs_torch_ref"] < 4e-3
+            )
+            ok &= row["pass"]
+            rows.append(row)
+            print(json.dumps(row), flush=True)
+    g = graph_replay_check()
+    print(json.dumps(g), flush=True)
+    ok &= g["pass"]
+    return {"cases": rows, "graph": g, "all_pass": ok}
+
+
+def graph_replay_check() -> dict:
+    """Capture the fused launch in a CUDA graph at one set of lengths and
+    tables, then copy in longer lengths, new tables and new q/k/v and
+    replay: the replay must equal an eager launch on the new inputs."""
+    a = make_case(4, 12, 2, 128, [3, 40, 100, 17], "cuda", torch.float16, seed=21)
+    b = make_case(4, 12, 2, 128, [4, 63, 200, 18], "cuda", torch.float16, seed=22)
+    nb = max(a["k_pool"].shape[0], b["k_pool"].shape[0])
+    st = _clone(a)
+    for key in ("k_pool", "v_pool"):  # same-size static pools
+        st[key] = torch.zeros(nb, 2, 128, device="cuda", dtype=torch.float16)
+        st[key][: a[key].shape[0]] = a[key]
+    w = max(a["tables"].shape[1], b["tables"].shape[1])
+    st["tables"] = torch.zeros(4, w, device="cuda", dtype=torch.long)
+    st["tables"][:, : a["tables"].shape[1]] = a["tables"]
+    s = torch.cuda.Stream()
+    s.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(s):
+        fused(st, 1)
+    torch.cuda.current_stream().wait_stream(s)
+    g = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(g):
+        out = fused(st, 1)
+    # new inputs
+    for key in ("q", "k", "v", "cos", "sin", "lens", "slots"):
+        st[key].copy_(b[key])
+    st["tables"].zero_()
+    st["tables"][:, : b["tables"].shape[1]] = b["tables"]
+    st["k_pool"].zero_()
+    st["v_pool"].zero_()
+    st["k_pool"][: b["k_pool"].shape[0]] = b["k_pool"]
+    st["v_pool"][: b["v_pool"].shape[0]] = b["v_pool"]
+    want = fused(_clone(st), 1)
+    g.replay()
+    torch.cuda.synchronize()
+    return {"pass": bool(torch.equal(out, want)), "check": "graph replay == eager"}
+
+
+# ---------------------------------------------------------------------------
+# micro
+# ---------------------------------------------------------------------------
+def _layers(B, ctx, seed):
+    """LAYERS independent pools/inputs at one (B, ctx), rows with lengths
+    ctx-1 before the step (so attention covers ctx tokens)."""
+    out = []
+    for li in range(LAYERS):
+        c = make_case(B, H, HKV, D, [ctx - 1] * B, "cuda", torch.float16, seed + li)
+        c["lens1"] = c["lens"] + 1
+        out.append(c)
+    return out
+
+
+def _variant(kind, S):
+    from server.kernels import paged_attention_triton as pat
+
+    def run(layers):
+        for c in layers:
+            if kind == "fused":
+                fused(c, S)
+            elif kind == "unfused":
+                unfused_triton(c, S)  # includes the lens + 1 the cache does
+            else:  # attention alone, lengths precomputed
+                pat.paged_decode_attention(
+                    c["q"], c["k_pool"], c["v_pool"], c["tables"], c["lens1"], BS,
+                    num_splits=S,
+                )  # fmt: skip
+
+    return run
+
+
+def _capture(fn, layers):
+    s = torch.cuda.Stream()
+    s.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(s):
+        for _ in range(2):
+            fn(layers)
+    torch.cuda.current_stream().wait_stream(s)
+    g = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(g):
+        fn(layers)
+    return g
+
+
+def _spread(v):
+    return {"mean": statistics.fmean(v), "min": min(v), "max": max(v), "runs": v}
+
+
+def micro(a) -> dict:
+    from server.kernels import paged_attention_triton as pat
+
+    rows = []
+    for ctx in a.ctx:
+        for B in a.batches:
+            layers = _layers(B, ctx, seed=1000 + ctx + B)
+            auto = pat._auto_splits(B, H, ctx, 256)
+            splits = sorted(set(a.splits) | {1})
+            names, graphs = [], []
+            for S in splits:
+                for kind in ("unfused", "fused", "attn_only"):
+                    names.append(f"{kind}_s{S}")
+                    graphs.append(_capture(_variant(kind, S), layers))
+            times = {n: [] for n in names}
+            ev0, ev1 = torch.cuda.Event(True), torch.cuda.Event(True)
+            for r in range(a.repeats):
+                order = list(range(len(names)))
+                order = order[r % len(order) :] + order[: r % len(order)]
+                for j in order:
+                    graphs[j].replay()
+                    torch.cuda.synchronize()
+                    ev0.record()
+                    for _ in range(a.replays):
+                        graphs[j].replay()
+                    ev1.record()
+                    ev1.synchronize()
+                    times[names[j]].append(ev0.elapsed_time(ev1) / a.replays)
+            kv_bytes = LAYERS * B * ctx * HKV * D * 2 * 2
+            row = {"ctx": ctx, "B": B, "auto_splits": auto, "ms_per_step": {}}
+            for n in names:
+                row["ms_per_step"][n] = _spread(times[n])
+            for S in splits:
+                t = row["ms_per_step"][f"attn_only_s{S}"]["mean"]
+                row.setdefault("attn_only_gb_s", {})[f"s{S}"] = kv_bytes / t / 1e6
+                u = row["ms_per_step"][f"unfused_s{S}"]
+                f = row["ms_per_step"][f"fused_s{S}"]
+                row.setdefault("fused_saves_ms", {})[f"s{S}"] = u["mean"] - f["mean"]
+                row.setdefault("ranges_overlap", {})[f"s{S}"] = (
+                    f["min"] <= u["max"] and u["min"] <= f["max"]
+                )
+            best = min(names, key=lambda n: row["ms_per_step"][n]["mean"])
+            row["best"] = best
+            rows.append(row)
+            print(
+                f"ctx={ctx} B={B} auto S={auto}: "
+                + "; ".join(
+                    f"{n} {row['ms_per_step'][n]['mean']:.3f}"
+                    for n in names
+                    if n.endswith(("_s1", f"_s{auto}"))
+                )
+                + f"; best {best}",
+                flush=True,
+            )
+            del graphs, layers
+            torch.cuda.empty_cache()
+    return {"rows": rows}
+
+
+# ---------------------------------------------------------------------------
+# serve
+# ---------------------------------------------------------------------------
+def _serve_once(runner, eng_cls, prompts, max_tokens, runs):
+    from server.request import Request, SamplingParams
+
+    eng = eng_cls(runner, max_batch=len(prompts), num_blocks=4096)
+    eng.start()
+    outs, tps = None, []
+    try:
+        for r in range(runs + 1):  # first run warms
+            done = threading.Semaphore(0)
+            eng.on_finish = lambda req: done.release()
+            reqs = [
+                Request(
+                    i,
+                    "",
+                    SamplingParams(
+                        max_tokens=max_tokens, temperature=0.0, ignore_eos=True
+                    ),
+                    prompt_ids=list(p),
+                )
+                for i, p in enumerate(prompts)
+            ]
+            runner.sync()
+            t0 = time.perf_counter()
+            for q in reqs:
+                eng.submit(q)
+            for _ in reqs:
+                if not done.acquire(timeout=600):
+                    raise RuntimeError("engine stalled")
+            wall = time.perf_counter() - t0
+            toks = [list(q.output_tokens) for q in reqs]
+            if r == 0:
+                outs = toks
+            else:
+                tps.append(sum(map(len, toks)) / wall)
+                if toks != outs:
+                    print("warning: tokens differ between runs", flush=True)
+    finally:
+        eng.stop()
+    return outs, tps
+
+
+def serve(a) -> dict:
+    from bench.graph_compile_check import _first_divergence, _prompts
+    from server.engine import CompiledGraphPagedEngine, GraphPagedEngine
+    from server.kernels import fused_rope_attention as fra
+    from server.model import ModelRunner
+
+    runner = ModelRunner(a.model, device="cuda", dtype=torch.float16)
+    prompts = _prompts(runner.tokenizer, a.batch)
+    res = {}
+    for name, cls in (
+        ("paged_fused_graph", GraphPagedEngine),
+        ("paged_fused_graph_compiled", CompiledGraphPagedEngine),
+    ):
+        per = {}
+        for flag in (False, True):
+            fra.FUSED_ATTN = flag
+            calls0 = fra.FUSED_CALLS
+            t0 = time.perf_counter()
+            toks, tps = _serve_once(runner, cls, prompts, a.max_tokens, a.runs)
+            per["on" if flag else "off"] = {
+                "tokens": toks,
+                "tok_s": _spread(tps),
+                "wall_s": time.perf_counter() - t0,
+                "fused_launches_eager": fra.FUSED_CALLS - calls0,
+            }
+        off, on = per["off"]["tokens"], per["on"]["tokens"]
+        res[name] = {
+            "rows": len(off),
+            "rows_token_exact": sum(x == y for x, y in zip(off, on)),
+            "first_divergence": _first_divergence(off, on),
+            "tok_s_off": per["off"]["tok_s"],
+            "tok_s_on": per["on"]["tok_s"],
+            "build_and_run_s": {k: per[k]["wall_s"] for k in per},
+            "fused_launches_eager_on": per["on"]["fused_launches_eager"],
+        }
+        print(name, json.dumps({k: v for k, v in res[name].items()}), flush=True)
+        res[name]["tokens_off"] = off
+    fra.FUSED_ATTN = False
+    return {"engines": res, "batch": a.batch, "max_tokens": a.max_tokens}
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("mode", choices=["correct", "micro", "serve"])
+    p.add_argument("--ctx", type=int, nargs="+", default=[128])
+    p.add_argument("--batches", type=int, nargs="+", default=[8, 32])
+    p.add_argument("--splits", type=int, nargs="+", default=[1])
+    p.add_argument("--repeats", type=int, default=7)
+    p.add_argument("--replays", type=int, default=20)
+    p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    p.add_argument("--batch", type=int, default=32)
+    p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument("--runs", type=int, default=3)
+    p.add_argument("--label", default=None)
+    p.add_argument("--out", default=None)
+    a = p.parse_args(argv)
+    if not torch.cuda.is_available():
+        raise SystemExit("CUDA only")
+    body = {"correct": correct, "micro": micro, "serve": serve}[a.mode](a)
+    from bench.provenance import git_state
+
+    rec = {
+        "env": {
+            "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
+            "gpu": torch.cuda.get_device_name(0),
+            "torch": torch.__version__,
+            **git_state(),
+        },
+        "args": vars(a),
+        **body,
+    }
+    out = a.out or (
+        f"results/fused_attn_{a.mode}{'_' + a.label if a.label else ''}.json"
+    )
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    with open(out, "w") as f:
+        json.dump(rec, f, indent=2)
+    print("wrote", out)
+    ok = body.get("all_pass", True)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
