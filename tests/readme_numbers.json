@@ -272,7 +272,10 @@
   },
   {
    "text": "0.75",
-   "expr": "j('results/match.json')['ratio_interval'][0]",
+   "expr": [
+    "j('results/match.json')['ratio_interval'][0]",
+    "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp_rerun.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==8 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp_rerun.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==8 for r in c['runs'])/5)"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -835,6 +838,11 @@
   {
    "text": "5.08",
    "expr": "j('results/compare_t4_vllm_first.json')['environment']['load_avg_at_start'][0]",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.80",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp_rerun.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp_rerun.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==32 for r in c['runs'])/5)",
    "fmt": "{:.2f}"
   }
  ]

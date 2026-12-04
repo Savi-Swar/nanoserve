@@ -27,8 +27,10 @@ def pick_dtype(device: str) -> torch.dtype:
     # fp16 on GPUs. MPS fp16 matmul used to fail for these head dims (Metal
     # "incompatible dimensions"); on torch 2.15 it works and is token-exact
     # against CPU fp32 greedy for Qwen2.5-1.5B (bf16 is not: it diverges after
-    # a few tokens), so MPS gets fp16 too. CPU stays fp32.
-    if device in ("cuda", "mps"):
+    # a few tokens), so MPS gets fp16 too. CPU stays fp32. Keyed on the device
+    # type: "cuda:0" used to fall through to fp32 (bench/tp_check.py's
+    # single-GPU baseline ran fp32 against fp16 tensor-parallel ranks).
+    if torch.device(device).type in ("cuda", "mps"):
         return torch.float16
     return torch.float32
 

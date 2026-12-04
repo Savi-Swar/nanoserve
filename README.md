@@ -173,15 +173,20 @@ and 53% at concurrency 32 ([vLLM first](results/compare_t4_vllm_first.md),
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
 concurrency 8 and 0.79x at concurrency 32, though TTFT p50 at 32 is lower
 (335 against 475 ms) ([results/compare_t4_tp.md](results/compare_t4_tp.md)).
+A second session at a later commit measured 0.75x and 0.80x
+([rerun](results/compare_t4_tp_rerun.md); its file marks the tree dirty only
+because the preceding check's output sat in `results/`, which provenance
+now ignores).
 The likely cause: the T4s are joined over PCIe, every layer adds two
 all-reduces, and at this size a decode step is launch-bound rather than
 bandwidth-bound, so halving the weights per GPU saves less than the
 synchronization costs, on a 4-core host that also runs both ranks, the
 HTTP server and the load generator. The roadmap's 1.7x is not met. A direct-engine check
-from the same session reported a speedup, but it timed one run after a
-warm-up that let the tensor-parallel ranks reuse kernels the single-GPU run
-had compiled; it is not committed, and the corrected `bench/tp_check.py`
-reruns on Kaggle.
+from both sessions reported a speedup, but its single-GPU baseline ran in
+fp32 against fp16 tensor-parallel ranks (an indexed device such as
+`cuda:0` fell through to the CPU dtype; fixed in `server/model.py`), so
+neither its speedup nor its row agreement is valid. It is not committed and
+reruns on Kaggle with the fix.
 
 **Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
 SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for

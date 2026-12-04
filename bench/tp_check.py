@@ -9,10 +9,10 @@ flip late in a sequence; that is the expected failure shape, a bug diverges
 at token 0), the control channel's token-mismatch count, and decode tok/s
 for both: one full-batch warm-up (with every decode-kernel specialization
 compiled first) and then --runs timed repetitions per path, mean and
-min-max. An earlier version timed one run after a 2-prompt warm-up, so the
-single-device path paid the Triton JIT compile and the TP ranks, started
-after it, loaded the kernels from the on-disk cache: the reported speedup was
-inflated. Writes results/tp_check[_label].json.
+min-max. Both paths run the same dtype, asserted: the first two Kaggle runs
+built the single-device baseline on "cuda:0", which pick_dtype then mapped to
+fp32 against fp16 ranks, so their speedup and row agreement were invalid.
+Writes results/tp_check[_label].json.
 
     python -m bench.tp_check --model Qwen/Qwen2.5-3B-Instruct --tp 2      # 2 GPUs
     python -m bench.tp_check --model Qwen/Qwen2.5-0.5B-Instruct --device cpu \\
@@ -97,6 +97,7 @@ def _rank(rank, a, port, q):
     dtype = torch.float16 if cuda else torch.float32
     r = load_runner(a.model, rank, a.tp, group, tp, dev, dtype)
     r.sync = (lambda: torch.cuda.synchronize(rank)) if cuda else (lambda: None)
+    assert r.dtype == dtype, (r.dtype, dtype)
     try:
         if rank == 0:
             prompts = _prompts(r.tokenizer, a.batch)
@@ -124,7 +125,11 @@ def main(argv=None) -> int:
     from server.model import ModelRunner
 
     dev = "cuda:0" if a.device == "cuda" else "cpu"
-    single = ModelRunner(a.model, device=dev)
+    dtype = torch.float16 if a.device == "cuda" else torch.float32
+    single = ModelRunner(a.model, device=dev, dtype=dtype)
+    # both paths must run the same dtype, or the speedup and the row
+    # agreement compare fp32 with fp16 (the first Kaggle runs did)
+    assert single.dtype == dtype and next(single.model.parameters()).dtype == dtype
     prompts = _prompts(single.tokenizer, a.batch)
     ref, ref_tps = _timed(single, prompts, a)
     del single
@@ -161,6 +166,7 @@ def main(argv=None) -> int:
         "first_divergence": first,
         "control_mismatches": got.get("worker", [0])[0],
         "cpu_count": os.cpu_count(),
+        "dtype": str(dtype),
         "single_tok_s": _spread(ref_tps),
         "tp_tok_s": _spread(tp_tps),
         "speedup": statistics.fmean(tp_tps) / statistics.fmean(ref_tps),

@@ -468,13 +468,19 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     ranks in lockstep with each other's CPU jitter, on a host that also runs
     the HTTP server and the load generator: 4 cores for two ranks, the
     server and the client (`environment.cores`). The same
-    session's `tp_check` showed 13/16 rows token-exact (first divergence at
-    token 70, fp16 all-reduce order) and 0 control mismatches; its 1.41x
-    speedup was a warm-up artifact (one timed run; the single-GPU path paid
-    the Triton JIT that the TP ranks then loaded from the disk cache) and is
-    not committed. Next: the fixed `tp_check` (full-batch warm-up, 3 timed
-    runs), then a per-step breakdown (all-reduce time, control broadcast,
-    idle) to say which of those it is.
+    session's `tp_check` reported 13/16 rows token-exact and a 1.41x
+    speedup; a second run with a full-batch warm-up and 3 timed runs gave
+    the same 1.42x, which ruled out the warm-up explanation I first wrote
+    here. The real cause: its single-GPU baseline was built with
+    `device="cuda:0"`, and `pick_dtype` matched only the bare strings
+    "cuda" and "mps", so that baseline ran fp32 while the ranks ran fp16.
+    Both the speedup and the row agreement compared different precisions;
+    neither is committed. `pick_dtype` now keys on the device type
+    (`tests/test_model_dtype.py`) and `tp_check` asserts both paths' dtype.
+    The served comparison was unaffected (`--device cuda`) and a second
+    session reproduced it, 0.75x and 0.80x
+    (`results/compare_t4_tp_rerun.json`). Next: the fixed `tp_check`, then
+    a per-step breakdown (all-reduce time, control broadcast, idle).
 14. **Status page** (2026-12-03). The outside probe
     (`.github/workflows/uptime.yml`, every 15 minutes from a GitHub
     runner) now also renders `uptime/STATUS.md` and a 90-day bar SVG on

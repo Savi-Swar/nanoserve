@@ -39,3 +39,15 @@ def test_modified_and_untracked_files_are_recorded_and_hashed(tmp_path):
 
 def test_outside_a_repo_is_unknown(tmp_path):
     assert git_state(str(tmp_path))["git_dirty"] is None
+
+
+def test_result_files_are_listed_but_do_not_make_the_tree_dirty(tmp_path):
+    root = _repo(tmp_path)
+    (root / "results").mkdir()
+    (root / "results" / "tp_check.json").write_text("{}")
+    s = git_state(str(root))
+    assert s["git_dirty"] is False
+    assert s["git_result_paths"] == ["results/tp_check.json"]
+    (root / "a.py").write_text("x = 3\n")
+    s2 = git_state(str(root))
+    assert s2["git_dirty"] is True and s2["git_dirty_paths"] == ["a.py"]
