@@ -536,6 +536,47 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     leg runs 5.7 h (a job's limit is 6), commits its CSV and the rendered
     `STATUS.md` to the `soak` branch, then dispatches the next leg until the
     legs cover 72 h; silences over 5 minutes are gaps, not uptime.
+15. **Compiled graph step** (2026-12-04, `server/kernels/graph_step.py`
+    `compiled_layers`, engine `paged_fused_graph_compiled`). While the
+    CUDA graph is captured, each decoder layer's and the final norm's
+    `forward` is swapped for `torch.compile(forward, dynamic=False)`, so the
+    graph records inductor's fused Triton kernels; the originals are
+    restored afterwards, also on an exception. Dynamo breaks the graph at
+    paged attention (a Triton kernel reading the pool through the block
+    table), so each layer compiles as the pieces around it.
+    `cache_size_limit` is raised to 64 (one entry per layer and batch
+    bucket) and `emulate_precision_casts` keeps fp16 rounding where eager
+    has it (meant to keep the output token-exact; not ablated). Measured on a
+    Kaggle T4 at `cc15c43` against the plain graphed engine in the same
+    session (README, "Compiling the graphed step"): 1.06x at batch 8 and
+    1.04x at batch 32 direct, about 1.06x and 1.05x served, every row
+    token-exact. Costs: the first capture compiles for about a minute.
+    Among the remaining small kernels are a concatenation and an indexing
+    kernel (56 calls each) that by name look like the rotary concatenation
+    and the KV writes next to attention, which compilation cannot reach; a
+    fused rotary + KV-write + attention kernel is being tried for them.
+16. **Serving loop** (2026-12-04, `server/loopprof.py`, `server/service.py`,
+    `server/paged_exec.py`). The served TPOT sat 3.3 ms above the decode
+    step at batch 8 and 7.1 ms at batch 32 on the T4, against 0.5 and 2.1
+    ms for vLLM, so the loop around the step was timed before changing it:
+    `NANOSERVE_LOOP_PROF` splits every pass into admission, eviction, step
+    and delivery by batch size and dumps the totals atomically. Two changes
+    came out of it. Incremental detokenization keeps per-row decode state
+    and decodes only the new tokens, holding back an incomplete UTF-8 tail
+    so a stream never emits a split character (`tests/test_detok.py`).
+    Overlap splits a step into launch and retire: the engine issues step
+    n+1 on the GPU, then retires step n, whose sampled tokens were copied
+    into one half of a pinned double buffer, so host bookkeeping runs while
+    the GPU works. Step n+1 is not issued on a pass that admits requests
+    or is stopping. When a row finishes at step n, step n+1 (which already
+    ran that row) is drained at once so the row can be evicted: the
+    finished row's extra sample is discarded, the others keep theirs, and
+    that pass runs without overlap. Measured on a Kaggle T4,
+    commits in sequence in one session (README, "The serving loop"): at
+    batch 32 the pass fell from 30.9 to 28.7 ms and served throughput at
+    concurrency 32 rose from 963.0 to 1,032.0 tok/s; at concurrency 8 the
+    changes are within a few percent. Drift over the session is not
+    separated from the changes.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within
