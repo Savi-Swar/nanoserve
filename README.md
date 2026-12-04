@@ -238,7 +238,10 @@ only its new tokens instead of its whole output every step) and overlap
 (`a42ca28`: the next step is issued before the host waits for the previous
 step's tokens, through a pinned double buffer). Another Kaggle session ran
 the three commits one after another, nanoserve alone, two runs each
-([results/loopprof_t4/](results/loopprof_t4/)). At batch 32 delivery fell
+(one directory per commit under `results/loopprof_t4/`:
+[before](results/loopprof_t4/d4a78aa/compare_c32.md),
+[detokenization](results/loopprof_t4/fd348bc/compare_c32.md),
+[overlap](results/loopprof_t4/a42ca28/compare_c32.md)). At batch 32 delivery fell
 from 1.88 to 0.95 ms per pass with incremental detokenization, and overlap
 cut the wait for the step from 27.9 to 26.0 ms; the whole pass went from
 30.9 to 28.7 ms, matching the served TPOT p50 of 28.8 ms in the same
