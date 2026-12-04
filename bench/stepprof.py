@@ -426,6 +426,7 @@ def main(argv=None) -> int:
             h = decode_gemm.apply(
                 runner, merge=merge, gemv=args.gemv_table if gemv else False
             )
+            report = h.report()  # before undo(), which resets it
             try:
                 r = profile_batch(
                     runner, kind, B, prompt_ids, args.steps, args.warm, args.rows
@@ -435,9 +436,9 @@ def main(argv=None) -> int:
 
                 gc.collect()
                 h.undo()
-        r["variant"], r["rep"], r["decode_gemm"] = var, rep, h.report()
+        r["variant"], r["rep"], r["decode_gemm"] = var, rep, report
         if gemv and not r["decode_gemm"]["gemv_table_entries"]:
-            raise SystemExit(f"variant {var}: no gemv table applied ({h.report()})")
+            raise SystemExit(f"variant {var}: no gemv table applied ({report})")
         results.append(r)
         print(f"[{var} rep {rep}]", end=" ", flush=True)
         if "gpu_busy_ms_per_step" in r:

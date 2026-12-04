@@ -26,9 +26,10 @@ SHAPES = [
 CFGS = [
     {"block_n": 64, "block_k": 128, "split_k": 1, "num_warps": 4},
     {"block_n": 32, "block_k": 64, "split_k": 4, "num_warps": 4},
-    {"block_n": 128, "block_k": 256, "split_k": 2, "num_warps": 8},
-    # GEMV form (no tl.dot) for M <= 4; larger M falls back to the dot form
-    {"block_n": 32, "block_k": 64, "split_k": 4, "num_warps": 4, "dot": False},
+    {"block_n": 128, "block_k": 64, "split_k": 2, "num_warps": 8},
+    # GEMV form (no tl.dot), small enough in registers for 32 rows
+    {"block_n": 16, "block_k": 32, "split_k": 4, "num_warps": 4, "dot": False},
+    {"block_n": 32, "block_k": 128, "split_k": 1, "num_warps": 4, "dot": False},
 ]
 
 
@@ -39,6 +40,9 @@ def test_kernel_matches_torch(M, N, K, bias, ci):
     cfg = CFGS[ci]
     if K // cfg["split_k"] < cfg["block_k"]:
         pytest.skip("split smaller than a K step")
+    rows = skinny_gemm.block_m(M, cfg.get("dot", True))
+    if not cfg.get("dot", True) and rows * cfg["block_k"] * cfg["block_n"] > 16384:
+        pytest.skip("GEMV tile too large for registers at this M")
     g = torch.Generator(device="cuda").manual_seed(M * 7 + N + K)
     x = torch.randn(M, K, device="cuda", dtype=torch.float16, generator=g)
     w = torch.randn(N, K, device="cuda", dtype=torch.float16, generator=g) / K**0.5

@@ -189,7 +189,9 @@ def bench_shape(s, M, repeats, gen, quick=False) -> dict:
     from server.kernels.skinny_gemm import candidate_configs
 
     cell = Cell(s["N"], s["K"], M, s["bias"], gen)
-    cfgs = candidate_configs(M, s["N"], s["K"])
+    cfgs = candidate_configs(
+        M, s["N"], s["K"], dot_ok=torch.cuda.get_device_capability() >= (8, 0)
+    )
     if quick:
         cfgs = cfgs[:4]
     tuned = []

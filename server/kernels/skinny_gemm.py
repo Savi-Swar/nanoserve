@@ -8,12 +8,15 @@ ran one cutlass 16x16 tile config (results/stepprof_t4_v7.json).
 
 The kernel: one program per (BLOCK_N output columns, K split). Each program
 streams its [BLOCK_N, K / SPLIT_K] slab of W once, multiplies it against
-the (tiny, cache-resident) x rows with tl.dot (fp16 in, fp32 accumulate)
-and either writes the fp16 result (SPLIT_K == 1, bias fused) or an fp32
+the (tiny, cache-resident) x rows, fp16 in and fp32 accumulate, and
+either writes the fp16 result (SPLIT_K == 1, bias fused) or an fp32
 partial. Split-K partials are summed by a second kernel in a fixed order,
-so the result is deterministic run to run (no atomics). x rows are padded
-to BLOCK_M = 16 or 32 (tl.dot's minimum); the padding costs tensor-core
-work, never bandwidth.
+so the result is deterministic run to run (no atomics). Two inner
+products: tl.dot (tensor cores, rows padded to 16) and a GEMV form
+(broadcast multiply and a reduction over K on the CUDA cores, rows padded
+only to a power of two). On the T4 (sm75) with Triton 3.9 the tl.dot form
+ran at ~40 GB/s against cuBLAS's ~235 (results/gemv_bench_t4_v1.json), so
+the microbench tries it only on sm80 and newer.
 
 Dispatch is a table, not a heuristic: bench/gemv_bench.py times every
 (M, N, K) the model hits, torch against the best kernel config, with
@@ -53,8 +56,8 @@ def _cdiv(a: int, b: int) -> int:
 
 
 def block_m(M: int, dot: bool = True) -> int:
-    """Rows each program holds: tl.dot needs at least 16; the GEMV path
-    (no dot, M <= 4) holds exactly the next power of two."""
+    """Rows each program holds: tl.dot needs at least 16; the GEMV form
+    holds the next power of two."""
     if not dot:
         return 1 << max(0, (M - 1).bit_length())
     return 16 if M <= 16 else 32
@@ -110,8 +113,8 @@ if HAS_TRITON:
             if DOT:
                 acc += tl.dot(xt, wt)
             else:
-                # GEMV form for M <= 4: broadcast multiply, reduce over K in
-                # fp32 (no tensor cores, no row padding)
+                # GEMV form: broadcast multiply, reduce over K in fp32 (no
+                # tensor cores, rows padded to a power of two only)
                 prod = xt.to(tl.float32)[:, :, None] * wt.to(tl.float32)[None, :, :]
                 acc += tl.sum(prod, axis=1)
             x_ptrs += BLOCK_K
@@ -166,7 +169,7 @@ def skinny_linear(
         x2 = x2.contiguous()
     M, N = x2.shape[0], w.shape[0]
     S, BN, BK = cfg["split_k"], cfg["block_n"], cfg["block_k"]
-    dot = cfg.get("dot", True) or M > 4
+    dot = cfg.get("dot", True)
     y = torch.empty(M, N, dtype=x.dtype, device=x.device)
     ws = torch.empty(S, M, N, dtype=torch.float32, device=x.device) if S > 1 else y
     bias = b if b is not None else w
@@ -233,37 +236,42 @@ def reference_skinny(
     return acc.to(x.dtype).view(*x.shape[:-1], w.shape[0])
 
 
-def candidate_configs(M: int, N: int, K: int) -> list[dict]:
+def candidate_configs(M: int, N: int, K: int, dot_ok: bool = True) -> list[dict]:
     """Configs the microbench tries for one shape: tiles of N, K steps and
     split counts that give at least one wave of programs on a 40-SM T4
     (and no more than ~50 when splitting) and leave every split at least
-    one K step."""
+    one K step. GEMV-form tiles are bounded so the [rows, K step, N tile]
+    product fits in registers; tl.dot tiles only when dot_ok (sm80+: on
+    sm75 they measured ~6x slower than cuBLAS)."""
     out = []
-    for bn in (32, 64, 128):
-        for bk in (64, 128, 256):
-            if bk > K:
-                continue
-            for s in (1, 2, 4, 8, 16):
-                if _cdiv(K, s) < bk:
+    for dot in (False, True) if dot_ok else (False,):
+        for bn in (16, 32, 64, 128):
+            for bk in (32, 64, 128, 256):
+                if bk > K or (dot and (bn < 32 or bk < 64)):
                     continue
-                progs = _cdiv(N, bn) * s
-                # wide shapes (lm_head) fill the card without splitting
-                if progs < 40 or (s > 1 and progs > 2048):
+                if not dot and block_m(M, False) * bk * bn > 16384:
                     continue
-                for nw in (4, 8) if bn == 128 else (4,):
-                    out.append(
-                        {"block_n": bn, "block_k": bk, "split_k": s, "num_warps": nw}
-                    )
-    if M <= 4:  # the GEMV form: same grid choices, no tensor cores
-        out += [
-            dict(c, dot=False)
-            for c in out
-            # the [rows, K step, N tile] product lives in registers
-            if block_m(M, False) * c["block_k"] * c["block_n"] <= 16384
-            and c["num_warps"] == 4
-        ]
+                for s in (1, 2, 4, 8, 16):
+                    if _cdiv(K, s) < bk:
+                        continue
+                    progs = _cdiv(N, bn) * s
+                    # wide shapes (lm_head) fill the card without splitting
+                    if progs < 40 or (s > 1 and progs > 2048):
+                        continue
+                    for nw in (4, 8) if bn == 128 else (4,):
+                        out.append(
+                            {
+                                "block_n": bn,
+                                "block_k": bk,
+                                "split_k": s,
+                                "num_warps": nw,
+                                "dot": dot,
+                            }
+                        )
     if not out:  # tiny shapes (tests): the smallest config that fits
-        out.append({"block_n": 32, "block_k": 64, "split_k": 1, "num_warps": 4})
+        out.append(
+            {"block_n": 16, "block_k": 32, "split_k": 1, "num_warps": 4, "dot": False}
+        )
     return out
 
 

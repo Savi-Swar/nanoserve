@@ -195,7 +195,13 @@ def test_candidate_configs_cover_the_model_shapes():
             assert cfgs
             for c in cfgs:
                 assert K // c["split_k"] >= c["block_k"]
-            assert any(c.get("dot") is False for c in cfgs) == (M <= 4)
+                if not c["dot"]:
+                    rows = skinny_gemm.block_m(M, False)
+                    assert rows * c["block_k"] * c["block_n"] <= 16384
+            assert any(not c["dot"] for c in cfgs)
+            assert not any(
+                c["dot"] for c in skinny_gemm.candidate_configs(M, N, K, dot_ok=False)
+            )
 
 
 def test_load_table_filters_and_checks_device(tmp_path):
