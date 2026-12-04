@@ -81,16 +81,23 @@ Two substrates behind one `BatchState` interface (`add / step / evict`):
   admission control is the backpressure. Fragmentation falls to 4%. On the
   non-fused path each decode step gathers the batch's KV into a contiguous
   tensor with one `index_select` per layer and scatters the new token back;
-  that gather is the paged engine's ~16% throughput cost against contiguous
-  on CPU and the T4. The fused path (Triton) removes it on CUDA.
+  that gather is the paged engine's throughput cost against contiguous: 15%
+  on the T4 (206.0 against 242.8 tok/s, `results/summary.txt`; an earlier
+  T4 run in `docs/writeup.md` measured 16.3%, provisional: its output was
+  not committed), and about 6% on CPU in
+  `docs/writeup.md`, inside that box's run-to-run noise. The fused path
+  (Triton) removes it on CUDA.
 
-Prefix caching exists as a study module (`server/prefix_cache.py`): a list of
-cached prefixes, longest-common-token-prefix lookup, suffix-only prefill
-through `decode_many`, verified token-exact. It is not wired into the
-serving engines yet; that is quarter work (section 2).
+Prefix caching started as a study module (`server/prefix_cache.py`): a list
+of cached prefixes, longest-common-token-prefix lookup, suffix-only prefill
+through `decode_many`, verified token-exact. When this section was written it
+was not wired into the serving engines; section 2 item 4 has since added
+block-level prefix sharing to the paged engine (`server/prefix_blocks.py`,
+`serve.py --prefix-cache`).
 
-KV quantization (`server/kv_quant.py`) is also a study module: 8-bit was
-measured near-lossless, naive 4-bit collapses. Not in the serving path.
+KV quantization (`server/kv_quant.py`) is also a study module: 8-bit kept
+perplexity (27.9 against 28.7 for fp16, 0.92 top-1 agreement), naive 4-bit
+collapses. Not in the serving path.
 
 ### 1.4 HTTP API
 
@@ -161,8 +168,9 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
 3. **Make the Mac path fast enough to be worth comparing.** Today the Mac
    runs fp32 on CPU because MPS matmul was broken for this model at the time.
    The quarter's first engineering item is to re-establish MPS as the device
-   (torch 2.15 on this machine; the probe result is recorded in the README's
-   "where it loses" paragraph), pick the fastest dtype that stays token-exact
+   (torch 2.15 on this machine; the README's Layout section records the
+   result: fp16 on MPS is token-exact against CPU fp32 greedy, bf16 is not),
+   pick the fastest dtype that stays token-exact
    against CPU fp32 greedy, and remove the per-step Python overhead that the
    T4 work already identified (CUDA graphs are not available on MPS, so the
    lever here is fewer, larger ops per step and a fused decode-attention
@@ -188,9 +196,11 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    nanoserve served concurrency 8 with a 424-block pool), so nothing was
    written; the run needs a smaller pool or the 0.5B on this 16 GB box. Not yet on the fused or graphed
    paths.
-5. **Admission and prefill at concurrency.** The clean cells of 2026-12-03
-   put nanoserve's TTFT p50 at 573 ms vs 272 ms at concurrency 8 and about
-   2.1 s vs 0.1 s at concurrency 32. The paged engine admitted pending
+5. **Admission and prefill at concurrency.** The clean concurrency-8 cell of
+   the provisional 08:27 attempt on 2026-12-03 (section 3.5; no result file
+   from it is committed, so this cannot be re-derived) put nanoserve's
+   TTFT p50 at 573 ms vs 272 ms; that attempt's concurrency-32 cell was
+   contended and is not quoted. The paged engine admitted pending
    requests one per `add()` call, a separate batch-1 prefill each, and
    streamed nobody's first token until the whole pass was done: a burst of
    32 arrivals paid 32 serial prefills before any client saw a byte.
@@ -199,8 +209,12 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    budget tallied against each request's whole-span reservation so the
    batch cannot overdraw the pool; the contiguous engine already did this.
    Token-exact, and the rejection and cancel guarantees hold
-   (`tests/test_batched_admission.py`, `tests/test_cancel.py`). Effect on
-   TTFT to be measured in the next quiet window. Chunked prefill (prefill
+   (`tests/test_batched_admission.py`, `tests/test_cancel.py`). The
+   committed table, measured after this change (2026-12-03 17:48,
+   `results/compare.json`), reads 282 vs 271 ms at concurrency 8 and 771 vs
+   92 ms at concurrency 32. The two measurements are different sessions, so
+   the concurrency-8 drop is consistent with this change but no A/B run
+   isolated it. Chunked prefill (prefill
    chunks interleaved with decode steps, so running sequences do not stall
    while a burst is admitted) stays on the list if the TPOT tail at
    concurrency 32 shows the stall past the noise floor.
@@ -294,14 +308,17 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    must match, code / rewrite / prose groups) in the next quiet window.
    The CPU smoke only checks the plumbing: the 0.5B drafting for itself
    gives 0.72 to 0.75x, as expected when the draft costs as much per
-   token as the target. Measured on MPS, 2026-12-03, 0.5B-Instruct
-   drafting for 1.5B-Instruct, batch 1, 128 tokens, 5 runs
-   (`results/spec_draft.json`): code 1.41x (1.38 to 1.45, acceptance
-   0.76, 4.7 tokens per target forward), structured rewrites 1.25x, open
-   prose 1.00x (acceptance 0.51). The roadmap's 1.8x is not reached here.
+   token as the target. Measured on MPS, 0.5B-Instruct drafting for
+   1.5B-Instruct, batch 1, 128 tokens, 5 runs; the committed
+   `results/spec_draft.json` is the quiet rerun under the bench lock
+   (commit 154bd97, clean tree, 2026-12-03 23:52 local time): code 1.40x
+   (1.40 to 1.41, acceptance 0.76, 4.7 tokens per target forward),
+   structured rewrites 1.27x, open prose 1.00x (acceptance 0.51), as in
+   the README. The roadmap's 1.8x is not reached here.
    The ceiling is the draft's cost: on MPS the 0.5B decodes at about half
-   the 1.5B's step time, not the ~1/5 its size suggests, because a batch-1
-   step is launch-bound, so even 4.7 tokens per verify buy only 1.4x. The
+   the 1.5B's step time, not the ~1/5 its size suggests, likely because a
+   batch-1 step is launch-bound, so even 4.7 tokens per verify buy only
+   1.4x. The
    levers are a cheaper draft (n-gram/prompt lookup, or a 2-layer head in
    the EAGLE style) and a GPU where the step is bandwidth-bound. In fp16
    the speculative and plain outputs can part ways on a near-tie: one prose
@@ -313,8 +330,11 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    Prompt lookup on the last N tokens proposes first, at no forward cost and
    up to 10 tokens; the 0.5B runs only on a miss and catches its cache up
    lazily. Exactness and the bookkeeping are tested against fake models
-   (`tests/test_spec_draft_logic.py`); the speedup is measured by
-   `bench.spec_draft_study --lookup 3 --label hybrid` in the next lock slot. Fixed alongside: `serve.py --engine spec_cont`
+   (`tests/test_spec_draft_logic.py`); the speedup, measured by
+   `bench.spec_draft_study --lookup 3 --label hybrid`
+   (`results/spec_draft_hybrid.json`), is 1.34x on structured rewrites
+   (1.30 to 1.38, clear of plain drafting's 1.24 to 1.29), with code and
+   prose within noise of plain drafting. Fixed alongside: `serve.py --engine spec_cont`
    crashed at startup because the engine did not accept the service's
    streaming callbacks; it now streams every committed token and honours
    cancel, deadlines and stop strings.
@@ -345,11 +365,15 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    a matrix-matrix loss on MPS. int4: 1109 MiB, +10.7% perplexity, 0.855
    agreement, 44.2 tok/s at batch 1, 146.3 at batch 8. So weight-only
    quantization here is a single-stream latency tool, not a throughput one.
-   The 3B run finished its first repetition and then ran out of GPU
-   memory loading the next fp16 copy on the 16 GB machine. It wrote no
-   result file, so its numbers are not quoted here. The
-   fix is one subprocess per (repetition, mode) so each load starts from a
-   clean allocator. `bench.compare --quant` paired with a Q8_0 or Q4_0
+   The first 3B run finished its first repetition and then ran out of GPU
+   memory loading the next fp16 copy on the 16 GB machine, and wrote no
+   result file. The fix is one subprocess per (repetition, mode) so each
+   load starts from a clean allocator. The rerun with it
+   (`results/weight_quant_3b.json`, commit 154bd97, `isolated_loads`)
+   gives, as in the README, int8 5886 to 3242 MiB at perplexity 11.340
+   against 11.329, and int4 2000 MiB at 13.127 (+15.8%); its speeds are
+   not quoted because the machine swapped during the run (8.2 GiB of swap
+   in use at the start). `bench.compare --quant` paired with a Q8_0 or Q4_0
    GGUF (so the row is like for like) is still to run. Not built: activation
    quantization, GPTQ/AWQ-style calibration, a quantized LM head.
 9. **The scheduler and service under CI** (2026-12-03, from the portfolio
@@ -461,7 +485,8 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     and 0.79x at 32 (TPOT 72.6 against 53.7 ms at 8); TTFT p50 at 32 is
     lower, 335 against 475 ms, consistent with prefill (compute-bound)
     splitting better than decode. A negative
-    result against the roadmap's 1.7x. Likely cause, not yet isolated: the
+    result against the roadmap's 1.7x, though at 3B: the roadmap row is for
+    8B, which these runs do not test. Likely cause, not yet isolated: the
     T4s share PCIe with no NVLink, each step adds 72 all-reduces plus one
     gloo control broadcast, and a 3B decode step on a T4 is launch-bound,
     so the halved weight reads save little while every sync point puts both
@@ -588,9 +613,10 @@ differ by more than 1%.
   roadmap's parity claim is about vLLM on a GPU; this table is the Mac proxy
   until the rented-GPU run exists, and the README says so in the row header.
 - llama.cpp runs fp16 weights with Metal kernels written in C++. nanoserve
-  runs PyTorch ops on MPS or CPU. The gap in the table is mostly kernel and
-  runtime quality, not scheduling; the "where it loses and why" paragraph
-  under the README table decomposes it as far as the measurements allow.
+  runs PyTorch ops on MPS or CPU. The gap in the table is likely mostly
+  kernel and runtime quality rather than scheduling, but no Mac measurement
+  decomposes it yet; the README's step profile ("Where the concurrency-8 gap
+  is") does that only for the T4 against vLLM.
 - TTFT at concurrency 32 on a closed loop measures queueing inside the
   server plus prefill; it is not the open-loop tail under overload, which
   stays in the Poisson tables.
@@ -606,7 +632,7 @@ python -m bench.compare --servers nanoserve --concurrency 8 --runs 1   # one cel
 The harness starts and stops the servers itself; it needs `llama-server` on
 PATH and the fp16 GGUF under `models/` (the Makefile target fetches it).
 
-### 3.4 Status, 2026-12-03 (provisional, not README material)
+### 3.5 Status, 2026-12-03 (provisional, superseded)
 
 Three full-table attempts so far, none clean enough for the README. The
 harness flagged every one, each for a cause the previous attempt had not
@@ -619,6 +645,9 @@ nanoserve/paged 76% of llama.cpp at concurrency 1 (23.9 vs 31.7 tok/s, TTFT
 p50 99 vs 45 ms) and 68% at concurrency 8 (140.0 vs 204.5 tok/s, TTFT p50
 573 vs 272 ms); the concurrency-32 cell was destroyed by the Ollama load and
 is unknown (295 tok/s, 53%, in a run that was contended for other reasons).
-These are provisional: they move to the README only from a table whose
-footer says "Machine was quiet", in the exclusive window scheduled for the
-evening of 2026-12-03.
+These were provisional and never went into the README, and no result file
+from that attempt is committed, so they are recorded here as history and
+cannot be re-derived. The table that
+replaced them was measured in the exclusive window on the evening of
+2026-12-03 (17:48, `results/compare.json`); its footer says "Machine was
+quiet".
