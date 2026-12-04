@@ -1,49 +1,43 @@
 name: uptime
 
-# Outside probe of the public endpoint: one GET /healthz from a GitHub runner
+# Outside probe of the public endpoint: GET /healthz from a GitHub runner
 # every 15 minutes, appended to uptime/probes.csv on the `uptime` branch (kept
 # off main so the probe log does not crowd its history). bench/uptime.py turns
-# the log into the uptime figure. A skipped or delayed schedule is not a
-# probe, so it counts as neither up nor down.
+# the log into the uptime figure and the status page. A skipped or delayed
+# probe is not a probe, so it counts as neither up nor down.
+#
+# GitHub's cron fired once in the first 19 hours, so the cadence no longer
+# depends on it: a dispatched run (`gh workflow run uptime.yml`) probes every
+# 15 minutes for 5.5 hours, committing each probe, then dispatches the next
+# run. The cron stays as a single-probe fallback that also restarts the chain
+# if no chained run is going (it checks for one first).
 on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      loop_hours:
+        description: "probe every 15 min for this long, then chain (0: one probe)"
+        default: "5.5"
 
 permissions:
   contents: write
-
-concurrency:
-  group: uptime
-  cancel-in-progress: false
+  actions: write
 
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
+    # chained runs and cron runs get separate groups, so a cron run can never
+    # displace a pending chained run
+    concurrency:
+      group: uptime-${{ github.event_name }}
+      cancel-in-progress: false
     env:
       URL: https://nanoserve.tail0904da.ts.net/healthz
+      LOOP_H: ${{ github.event_name == 'workflow_dispatch' && inputs.loop_hours || '0' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check out the uptime branch (create it on the first run)
-        run: |
-          git init -q log && cd log
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          if git fetch -q --depth 1 origin uptime; then
-            git checkout -q -b uptime FETCH_HEAD
-          else
-            git checkout -q --orphan uptime
-            mkdir -p uptime
-            echo "utc_iso,http_code,seconds" > uptime/probes.csv
-          fi
-
-      - name: Probe
-        run: |
-          set -o pipefail
-          ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          out=$(curl -s -o /dev/null -w '%{http_code},%{time_total}' --max-time 20 "$URL" || true)
-          [ -n "$out" ] || out="000,20"
-          echo "$ts,$out" | tee -a log/uptime/probes.csv
-
       - name: Get the status page renderer
         uses: actions/checkout@v4
         with:
@@ -51,20 +45,52 @@ jobs:
           sparse-checkout: bench/uptime.py
           sparse-checkout-cone-mode: false
 
-      - name: Render the status page (uptime/STATUS.md, uptime/status.svg)
-        run: python3 src/bench/uptime.py render log/uptime/probes.csv --out log/uptime
-
-      - name: Commit the probe
+      - name: Probe (once, or every 15 minutes for LOOP_H hours)
         run: |
-          cd log
-          git config user.name "nanoserve-uptime"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add uptime/probes.csv uptime/STATUS.md uptime/status.svg
-          git commit -q -m "uptime: probe $(tail -1 uptime/probes.csv)"
-          for i in 1 2 3; do
-            git push -q origin HEAD:uptime && exit 0
-            git fetch -q --depth 1 origin uptime
-            # probes.csv is append-only; the rendered page is regenerated next probe
-            git rebase -q -X theirs FETCH_HEAD || { git rebase --abort; exit 1; }
+          probe_once() {
+            rm -rf log && git init -q log && cd log
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+            if git fetch -q --depth 1 origin uptime; then
+              git checkout -q -b uptime FETCH_HEAD
+            else
+              git checkout -q --orphan uptime
+              mkdir -p uptime
+              echo "utc_iso,http_code,seconds" > uptime/probes.csv
+            fi
+            ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            out=$(curl -s -o /dev/null -w '%{http_code},%{time_total}' --max-time 20 "$URL" || true)
+            [ -n "$out" ] || out="000,20"
+            echo "$ts,$out" | tee -a uptime/probes.csv
+            python3 ../src/bench/uptime.py render uptime/probes.csv --out uptime
+            git config user.name "nanoserve-uptime"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add uptime/probes.csv uptime/STATUS.md uptime/status.svg
+            git commit -q -m "uptime: probe $ts,$out"
+            for i in 1 2 3; do
+              git push -q origin HEAD:uptime && { cd ..; return 0; }
+              git fetch -q --depth 1 origin uptime
+              # probes.csv is append-only; the rendered page is regenerated next probe
+              git rebase -q -X theirs FETCH_HEAD || { git rebase --abort; break; }
+            done
+            cd ..; return 1
+          }
+          end=$(( $(date +%s) + $(awk "BEGIN{print int($LOOP_H*3600)}") ))
+          while true; do
+            probe_once || echo "push failed for this probe"
+            [ "$(date +%s)" -lt "$end" ] || break
+            sleep 900
           done
-          exit 1
+
+      - name: Keep the chain going
+        if: always()
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$LOOP_H" != "0" ]; then
+            gh workflow run uptime.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f loop_hours="$LOOP_H"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            running=$(gh run list --repo "${{ github.repository }}" --workflow uptime.yml --event workflow_dispatch \
+              --json status -q '[.[] | select(.status=="in_progress" or .status=="queued")] | length')
+            if [ "$running" = "0" ]; then
+              echo "no chained run: restarting the chain"
+              gh workflow run uptime.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f loop_hours=5.5
+            fi
+          fi

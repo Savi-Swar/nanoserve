@@ -686,8 +686,13 @@ model-loading oracles on the real Qwen2.5-0.5B on CPU. An outside probe
 (`.github/workflows/uptime.yml`) checks the public endpoint and renders a
 status page. Its first scheduled run fired at `13:52Z` on 4 December, about
 fifteen hours after the workflow landed on main and about ten hours after it
-was disabled and re-enabled in GitHub (`04:09Z`) to restart the schedule, so
-the cadence is still unproven; manual dispatch works.
+was disabled and re-enabled in GitHub (`04:09Z`) to restart the schedule.
+That was the only scheduled run in its first day, so the probe now chains
+itself: a dispatched run probes every fifteen minutes for five and a half
+hours, committing each probe, then dispatches the next, and the cron is
+kept only as a fallback that restarts a broken chain. The one failed probe
+so far, at `13:52Z` (no answer within twenty seconds while the server
+process was running), stays in the record; its cause is not established.
 The probe is reported, not a target. The endpoint's test is a 72-hour soak
 under scripted load from outside (`.github/workflows/soak.yml`,
 `bench/soak.py`): legs of just under six hours on GitHub runners, each
