@@ -500,6 +500,17 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
     was still none at 05:19Z. The first scheduled run fired 2026-12-04
     13:52Z, about 15 hours after it landed and 10 after the re-enable.
     Manual dispatch works; the cadence is still unproven.
+    On 2026-12-04 the uptime percentage stopped being a target (it is still
+    reported). The endpoint is instead tested by a 72 h soak from outside
+    (`bench/soak.py`, `.github/workflows/soak.yml`): a stdlib-only client on
+    a GitHub runner sends streamed chat requests as Poisson arrivals at 3 a
+    minute (under the per-client limit of 20, so any 429 there is a
+    failure), `max_tokens` 32 to keep the Mac's duty cycle low, /healthz
+    every minute, and every two hours a burst of 30 one-token requests from
+    one client, which must draw some 429s with Retry-After and no 5xx. A
+    leg runs 5.7 h (a job's limit is 6), commits its CSV and the rendered
+    `STATUS.md` to the `soak` branch, then dispatches the next leg until the
+    legs cover 72 h; silences over 5 minutes are gaps, not uptime.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within
