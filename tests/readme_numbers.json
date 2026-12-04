@@ -88,7 +88,10 @@
   },
   {
    "text": "10.7",
-   "expr": "rx(S, r'continuous_fused vs naive: ([\\d.]+)x')",
+   "expr": [
+    "rx(S, r'continuous_fused vs naive: ([\\d.]+)x')",
+    "100*(j('results/weight_quant.json')['results']['int4']['perplexity']/j('results/weight_quant.json')['results']['none']['perplexity']-1)"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -128,7 +131,9 @@
    "expr": [
     "rx('results/contention.txt', r'(?m)^\\s+(8)\\s+[\\d.]+')",
     "j('results/sweep_7B_cont.json')['runs'][0]['rate']",
-    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"(\\d+)\"')"
+    "rx('scripts/gpu_run.py', r'\"--rates\",\\s+\"4\",\\s+\"(\\d+)\"')",
+    "j('results/metal_study.json')['cells'][1]['batch']",
+    "j('results/weight_quant.json')['args']['batches'][1]"
    ],
    "fmt": "{:.0f}"
   },
@@ -146,7 +151,9 @@
    "expr": [
     "j('results/vllm_3B.json')['n']",
     "max(r['batch'] for r in j('results/kernel_bench.json')['rows'])",
-    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['n']"
+    "j('results/sweep_7B_decodeheavy.json')['runs'][0]['n']",
+    "j('results/metal_study.json')['cells'][2]['batch']",
+    "j('results/spec_draft.json')['results']['prose']['first_divergence_min']"
    ],
    "fmt": "{:.0f}"
   },
@@ -259,7 +266,10 @@
   },
   {
    "text": "1.00",
-   "expr": "j('results/match.json')['ratio_interval'][1]",
+   "expr": [
+    "j('results/match.json')['ratio_interval'][1]",
+    "j('results/spec_draft.json')['results']['prose']['speedup']['mean']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -390,7 +400,10 @@
   },
   {
    "text": "0",
-   "expr": "100*min(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
+   "expr": [
+    "100*min(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
+    "j('results/constrained_suite.json')['summary']['violations']"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -620,6 +633,108 @@
   {
    "text": "2026",
    "literal": "the year of the T4 runs (results/summary.txt was committed 2026-08-31)"
+  },
+  {
+   "text": "168.3",
+   "expr": "j('results/metal_study.json')['cells'][1]['paths']['fused_metal']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "346.9",
+   "expr": "j('results/metal_study.json')['cells'][2]['paths']['fused_metal']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "289.9",
+   "expr": "j('results/metal_study.json')['cells'][2]['paths']['paged']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.13",
+   "expr": "j('results/metal_study.json')['cells'][1]['paths']['fused_metal']['mean']/j('results/metal_study.json')['cells'][1]['paths']['paged']['mean']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.20",
+   "expr": "j('results/metal_study.json')['cells'][2]['paths']['fused_metal']['mean']/j('results/metal_study.json')['cells'][2]['paths']['paged']['mean']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.41",
+   "expr": "j('results/spec_draft.json')['results']['code']['speedup']['mean']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.25",
+   "expr": "j('results/spec_draft.json')['results']['rewrite']['speedup']['mean']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "2944",
+   "expr": "j('results/weight_quant.json')['results']['none']['bytes']/2**20",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "1696",
+   "expr": "j('results/weight_quant.json')['results']['int8']['bytes']/2**20",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "13.365",
+   "expr": "j('results/weight_quant.json')['results']['none']['perplexity']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "13.358",
+   "expr": "j('results/weight_quant.json')['results']['int8']['perplexity']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "24.6",
+   "expr": "(j('results/weight_quant.json')['results']['none']['speed']['1'][0]['tok_s']/2 + j('results/weight_quant.json')['results']['none']['speed']['1'][1]['tok_s']/2)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "36.0",
+   "expr": "(j('results/weight_quant.json')['results']['int8']['speed']['1'][0]['tok_s']/2 + j('results/weight_quant.json')['results']['int8']['speed']['1'][1]['tok_s']/2)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "158.9",
+   "expr": "(j('results/weight_quant.json')['results']['none']['speed']['8'][0]['tok_s']/2 + j('results/weight_quant.json')['results']['none']['speed']['8'][1]['tok_s']/2)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "44.2",
+   "expr": "(j('results/weight_quant.json')['results']['int4']['speed']['1'][0]['tok_s']/2 + j('results/weight_quant.json')['results']['int4']['speed']['1'][1]['tok_s']/2)",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "148.5",
+   "expr": [
+    "j('results/metal_study.json')['cells'][1]['paths']['paged']['mean']",
+    "(j('results/weight_quant.json')['results']['int8']['speed']['8'][0]['tok_s']/2 + j('results/weight_quant.json')['results']['int8']['speed']['8'][1]['tok_s']/2)"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1,000",
+   "expr": "j('results/constrained_suite.json')['summary']['cases']",
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "24.8",
+   "expr": "j('results/constrained_suite.json')['summary']['constrained_tok_s']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "25.3",
+   "expr": "j('results/constrained_suite.json')['summary']['unconstrained_tok_s']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.8",
+   "literal": "the roadmap's target for speculative decoding, not a measurement"
   }
  ]
 }

@@ -182,7 +182,11 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    `usage.prompt_tokens_details.cached_tokens` and
    `nanoserve_prefix_*` metrics. Still to measure, in a quiet window: TTFT
    p50 and tokens/s on a shared-prefix workload against llama.cpp's own
-   prompt cache; then decide the default. Not yet on the fused or graphed
+   prompt cache; then decide the default. The first attempt (2026-12-03,
+   `bench.compare --workload shared-prefix`, about 640-token prompts)
+   aborted under the harness's swap-growth gate (swap grew 3.5 GB while
+   nanoserve served concurrency 8 with a 424-block pool), so nothing was
+   written; the run needs a smaller pool or the 0.5B on this 16 GB box. Not yet on the fused or graphed
    paths.
 5. **Admission and prefill at concurrency.** The clean cells of 2026-12-03
    put nanoserve's TTFT p50 at 573 ms vs 272 ms at concurrency 8 and about
@@ -245,7 +249,22 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    model open an escape at `maxLength` and then, the mask and the
    automaton disagreeing, run unconstrained; the 0.5B oracle caught it
    and the constraint now flags any such disagreement (`broken`) instead
-   of going quiet. The remaining work is a
+   of going quiet. The first full suite on MPS (1.5B-Instruct, 1,000
+   cases, `results/constrained_suite_before_budget.json`) had one
+   violation, and it was not a masking bug: case 359 kept extending
+   32-digit integers in an unbounded array until `max_tokens` cut the
+   document mid-number. A mask that is only locally valid cannot promise a
+   complete document under a token budget, so the constraint now knows the
+   budget: the automaton computes the length of the shortest completion
+   from any state (breadth-first over states, memoized), the masker caches
+   per state the shortest completion after each allowed token, and once a
+   token would leave more to close than tokens remain, it is masked. Every
+   structural character exists as a single token, so stepping along the
+   shortest completion always stays within budget: if the schema's
+   shortest document fits in `max_tokens`, the output is complete. Tested
+   with an adversarial driver that always prefers to extend (digits,
+   `[[`, `{"`) at budgets down to the exact minimum
+   (`tests/test_constrained.py`). The remaining work is a
    per-token mask for `additionalProperties`/free-form objects, and
    `minLength`/`pattern`, none of which the roadmap row needs.
 7. **Speculative decoding with a draft model, in the serving path** (built
@@ -275,7 +294,22 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    must match, code / rewrite / prose groups) in the next quiet window.
    The CPU smoke only checks the plumbing: the 0.5B drafting for itself
    gives 0.72 to 0.75x, as expected when the draft costs as much per
-   token as the target. Fixed alongside: `serve.py --engine spec_cont`
+   token as the target. Measured on MPS, 2026-12-03, 0.5B-Instruct
+   drafting for 1.5B-Instruct, batch 1, 128 tokens, 5 runs
+   (`results/spec_draft.json`): code 1.41x (1.38 to 1.45, acceptance
+   0.76, 4.7 tokens per target forward), structured rewrites 1.25x, open
+   prose 1.00x (acceptance 0.51). The roadmap's 1.8x is not reached here.
+   The ceiling is the draft's cost: on MPS the 0.5B decodes at about half
+   the 1.5B's step time, not the ~1/5 its size suggests, because a batch-1
+   step is launch-bound, so even 4.7 tokens per verify buy only 1.4x. The
+   levers are a cheaper draft (n-gram/prompt lookup, or a 2-layer head in
+   the EAGLE style) and a GPU where the step is bandwidth-bound. In fp16
+   the speculative and plain outputs can part ways on a near-tie: one prose
+   prompt of three diverged at token 32 in every run (the k-token verify
+   forward rounds differently from k one-token steps). The first run of
+   the study aborted on it; the study now records exact rows and the first
+   divergence, and `--strict` aborts for CPU fp32 runs, where the oracle
+   is exact. Fixed alongside: `serve.py --engine spec_cont`
    crashed at startup because the engine did not accept the service's
    streaming callbacks; it now streams every committed token and honours
    cancel, deadlines and stop strings.
@@ -298,10 +332,21 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    about 2.5, two repetitions, not README material): int8 50.3 tok/s
    (50.0 to 50.5) against 31.1 (30.7 to 31.5) at batch 1, +0.7%
    perplexity, 0.99 agreement; int4 36.0 (34.5 to 37.4) and +22%
-   perplexity. The 0.5B is the hard case for int4. The 1.5B and 3B on MPS
-   in fp16 are what the roadmap asks about and run in the next quiet window
-   (`bench/weight_quant_study.py`, and `bench.compare --quant` paired with
-   a Q8_0 or Q4_0 GGUF so the row is like for like). Not built: activation
+   perplexity. The 0.5B is the hard case for int4. Measured on MPS, 2026-12-03,
+   1.5B-Instruct (`results/weight_quant.json`, 2 repetitions): int8 cuts
+   the weights from 2944 to 1696 MiB, perplexity 13.365 to 13.358 (0.988
+   top-1 agreement), batch-1 decode 24.6 to 36.0 tok/s, but batch 8 drops
+   from 158.9 to 148.5: `_weight_int8pack_mm` is a matrix-vector win and
+   a matrix-matrix loss on MPS. int4: 1109 MiB, +10.7% perplexity, 0.855
+   agreement, 44.2 tok/s at batch 1, 146.3 at batch 8. So weight-only
+   quantization here is a single-stream latency tool, not a throughput one.
+   The 3B run completed its first repetition (fp16 5886 MiB, perplexity
+   11.340, 13.7 tok/s at batch 1; int8 3435 MiB, 11.320, 18.3 tok/s; int4
+   2000 MiB, 13.127, 26.6 tok/s) and then ran out of GPU memory loading
+   the next fp16 copy on the 16 GB machine; that run is not committed. The
+   fix is one subprocess per (repetition, mode) so each load starts from a
+   clean allocator. `bench.compare --quant` paired with a Q8_0 or Q4_0
+   GGUF (so the row is like for like) is still to run. Not built: activation
    quantization, GPTQ/AWQ-style calibration, a quantized LM head.
 9. **The scheduler and service under CI** (2026-12-03, from the portfolio
    review). `tests/tiny.py` builds the real `ModelRunner` around a random
@@ -326,6 +371,94 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    - Streaming emitted U+FFFD when a multi-byte character was split across
      tokens. Trailing replacement characters are now held back until the
      next token completes them, and flushed at finish.
+
+10. **Paged decode attention as a Metal kernel** (2026-12-03,
+    `server/kernels/paged_attention_metal.py`; roadmap row "custom attention
+    kernel ... Metal on the Mac"). The Mac counterpart of the Triton kernel:
+    one decode step's attention read straight from the paged pool through
+    the block table, compiled at startup with `torch.mps.compile_shader`.
+    One threadgroup per (sequence, query head), four simdgroups of 32
+    lanes; simdgroup s takes tokens s, s+4, ...; each lane holds head_dim/32
+    elements of q and of the output; q.k is a `simd_sum`; the softmax is the
+    online (running max, running sum) form, so K and V are read once; the
+    four partials merge through threadgroup memory; fp32 accumulation. GQA
+    maps query head h to KV head h / (H / Hkv). The fused paged engine uses
+    it on MPS for fp16 decode steps (`NANOSERVE_METAL=0` restores the
+    gather + SDPA fallback for A/B runs); prefill is unchanged. Verified
+    against dense attention over the same pool (`tests/test_paged_metal.py`:
+    GQA, lengths ending mid-block, length 1, scattered block ids, head_dim
+    64 and 128) and token-exact against the README's gather engine on
+    Qwen2.5-1.5B-Instruct at batch 1, 8 and 32 (`bench/metal_study.py`,
+    `results/metal_study.json`, 5 runs, path order rotating). Throughput
+    against the gather engine: within noise at batch 1, 1.14x at batch 8,
+    1.20x at batch 32; the same handle path without the kernel (slot gather
+    + SDPA per layer) is 0.81 to 0.83x, so the gain is the kernel, not the
+    plumbing. The README's comparison table still runs `--engine paged`
+    and is re-measured with `paged_fused` in the next quiet window.
+11. **Multi-LoRA serving** (2026-12-03, `server/lora.py`; roadmap row "50
+    LoRA adapters hot-swapped with under 5% throughput cost"). Each target
+    projection (q/k/v/o by default) is wrapped once at startup; adapters
+    live in per-projection slot banks (A [S+1, R, in], B [S+1, out, R],
+    zero-padded to the bank's max rank, slot 0 all zeros = base model).
+    Every row of a batch carries its slot, and the forward adds
+    scale * (x A[slot]^T) B[slot]^T with two batched matmuls over gathered
+    per-row weights: the BGMV shape from Punica and S-LoRA, in plain torch.
+    A batch where every row is on slot 0 skips the adapter math. Hot swap:
+    `load()` and `unload()` only queue work; the engine thread applies it
+    before its next forward, so slot tensors never change under a running
+    forward, and a slot is reused only after every request admitted with
+    the old adapter has finished (refcounts). PEFT format in
+    (`adapter_config.json`, `adapter_model.safetensors`). The OpenAI
+    `model` field picks the adapter and `/v1/models` lists them;
+    `serve.py --lora NAME=PATH`, and `--lora-admin` adds
+    `POST /v1/adapters` and `DELETE /v1/adapters/NAME` (refused with
+    `--public`, since it reads local paths). Paged and fused paged engines;
+    not with the prefix cache (a cached block's KV depends on the adapter
+    that wrote it) or CUDA graphs. Verified on the tiny model
+    (`tests/test_lora.py`): an adapter row reproduces the base model with
+    that adapter merged into its weights, token for token, in a batch
+    mixing base rows and two adapters, on both decode paths; unload during
+    decode keeps the in-flight request's weights; HTTP routing, 404 for an
+    unknown model, admin endpoints off unless asked and never on the public
+    handler. Throughput cost measured by `bench/lora_study.py`.
+12. **Metrics and tracing** (2026-12-03, `server/telemetry.py`). `/metrics`
+    is now valid Prometheus exposition (HELP and TYPE on every family;
+    checked by a parser in `tests/test_telemetry.py`) and adds cumulative
+    histograms for time to first token, time per output token, end-to-end
+    latency, queue wait, prompt and output lengths, observed once per
+    finished request so the decode loop pays nothing; counters by status
+    and finish reason and by adapter; gauges for running rows, free and
+    total KV blocks, adapters loaded. The older summary gauges keep their
+    names. `serve.py --trace-file trace.json` writes Chrome trace events
+    (open in ui.perfetto.dev): one track per request with queued, prefill
+    and decode spans, counter tracks for queue depth. A W3C `traceparent`
+    request header is joined (its trace id lands on the spans) and echoed
+    with this server's span id; a malformed one starts a fresh trace.
+13. **Tensor parallel** (2026-12-03, `server/tensor_parallel.py`; roadmap
+    row "2-GPU 8B serving at 1.7x single-GPU throughput"). Megatron
+    split: q/k/v and gate/up column-parallel, o_proj and down_proj
+    row-parallel with one all-reduce each, embeddings and LM head
+    replicated, so each rank holds 1/N of the layer weights and of the KV
+    heads and computes identical logits. HF's Qwen2 modules run unchanged
+    on the shards. Only rank 0 serves and schedules: its paged batch state
+    broadcasts each operation (init, add, step, evict) over a gloo group,
+    and workers replay them, so every all-reduce lines up; each step
+    carries rank 0's tokens and a worker that sampled differently adopts
+    them and counts a mismatch. Ranks load one at a time, so host memory
+    peaks near one full checkpoint. `serve.py --tp N` (paged engines, not
+    yet with LoRA, speculation or quantization). Verified on CPU with gloo
+    (`tests/test_tensor_parallel.py`: two processes, the tiny model, both
+    decode paths, an admission mid-decode, token-exact against the
+    unsharded model, zero mismatches). The GPU numbers come from Kaggle's
+    two T4s (`bench/tp_check.py` for greedy agreement and
+    `bench.compare --servers nanoserve nanoserve_tp`).
+14. **Status page** (2026-12-03). The outside probe
+    (`.github/workflows/uptime.yml`, every 15 minutes from a GitHub
+    runner) now also renders `uptime/STATUS.md` and a 90-day bar SVG on
+    the `uptime` branch from the probe log (`bench/uptime.py render`):
+    current state, uptime over 24 hours, 7, 30 and 90 days, outages,
+    longest outage and the largest gap between probes, so a thin record is
+    visible as thin.
 
 Quarter targets, verbatim from the roadmap: on a 1B to 3B model, 90% of the
 reference's tokens/s at concurrency 8, 100% at concurrency 1, TTFT p50 within

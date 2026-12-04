@@ -20,9 +20,24 @@ single-sequence decoding before any speed number is taken.
 ## Benchmark: nanoserve vs llama.cpp on this Mac
 
 <!-- compare:start -->
+<!-- prettier-ignore-start -->
 
-_Pending: no uncontended `make compare` run is committed yet (`results/compare.json` is absent), so this README makes no throughput claim against llama.cpp on this Mac. `bench/fill_readme.py` writes this block from that file and CI fails if the two disagree._
+**Headline (2026-12-03 17:48, 1-minute load average at most 3.6 on 10 cores during the runs):** serving `Qwen/Qwen2.5-1.5B-Instruct` in fp16 with greedy 128-token completions on this Apple M4 (16 GB), `nanoserve/paged` on MPS delivers 76% at concurrency 1, 72% at concurrency 8 and 56% at concurrency 32 of `llama.cpp/metal` output tokens/s (llama.cpp 1.1.0 build 12774, same GGUF weights, same client, 5 runs per cell). TTFT p50 is 99 ms against 46 ms at concurrency 1 and 771 ms against 92 ms at concurrency 32.
 
+| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | vs reference |
+|---|---|---|---|---|---|---|
+| 1 | llama.cpp/metal | 31.4 (30.8–32.1) | 46 (46–46) | 57 (53–62) | 31.7 (31.1–32.4) | reference |
+| 1 | nanoserve/paged | 23.9 (23.7–24.0) | 99 (97–100) | 140 (105–260) | 41.3 (41.1–41.6) | 76% |
+| 8 | llama.cpp/metal | 203.0 (199.0–206.7) | 271 (249–293) | 368 (297–459) | 37.3 (36.9–38.0) | reference |
+| 8 | nanoserve/paged | 147.1 (140.7–149.5) | 282 (262–295) | 677 (341–1370) | 51.8 (51.1–53.1) | 72% |
+| 32 | llama.cpp/metal | 552.6 (522.1–562.4) | 92 (71–170) | 254 (77–947) | 57.1 (56.7–57.8) | reference |
+| 32 | nanoserve/paged | 311.8 (308.8–313.2) | 771 (717–836) | 1053 (881–1163) | 97.0 (95.8–99.0) | 56% |
+
+Noise floor: the reference against itself spreads up to 7.3% of its mean tokens/s across 5 runs (worst cell: concurrency 32). A ratio is marked "within noise" when the two servers' min–max ranges overlap.
+Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.6) and no other process above 50% CPU or holding 1 GB or more (swap used at most 4.3 GB).
+Token-count check passed: every run generated max_tokens=128 per request on every server.
+
+<!-- prettier-ignore-end -->
 <!-- compare:end -->
 
 `make compare` writes this block (`bench/compare.py`, then
@@ -35,6 +50,44 @@ load average and every other process above 20% CPU, and waits for the machine
 to go quiet. It refuses to write the block if any run was contended.
 [DESIGN.md](DESIGN.md) §3 has the full procedure. It needs
 `brew install llama.cpp` and `make gguf`, a 3.6 GB download.
+
+## Since the table: kernel, speculation, quantization, structured output
+
+Measured on the same Mac the same evening, `Qwen/Qwen2.5-1.5B-Instruct` in
+fp16 on MPS, on a quiet machine, each from a committed result.
+
+- **Paged decode attention as a Metal kernel.** The fused engine reads K and
+  V straight from the paged pool in a Metal kernel instead of gathering
+  every sequence's cache each step. Against the gather engine the table
+  above runs, it decodes 168.3 against 148.5 tok/s at batch 8 (1.13x) and
+  346.9 against 289.9 at batch 32 (1.20x), every output token-exact, with
+  no overlap between the five-run ranges
+  ([results/metal_study.json](results/metal_study.json)). The table is
+  re-measured with this engine in the next quiet window.
+- **Speculative decoding with a draft model.** Qwen2.5-0.5B-Instruct
+  drafting for the 1.5B at batch 1 gives 1.41x on code, 1.25x on structured
+  rewrites and 1.00x on open prose
+  ([results/spec_draft.json](results/spec_draft.json)). The roadmap target
+  is 1.8x; this machine does not reach it. In fp16 one prose output of
+  three leaves plain greedy at token 32, because verifying several tokens
+  in one forward rounds differently from one token at a time; the CPU fp32
+  oracle is exact.
+- **Weight-only int8 and int4.** int8 cuts the weights from 2944 to 1696
+  MiB, moves held-out perplexity from 13.365 to 13.358, and lifts batch-1
+  decode from 24.6 to 36.0 tok/s. At batch 8 it is slower, 148.5 against
+  158.9: the fused int8 matmul wins as a matrix-vector product and loses
+  as a matrix-matrix one, so it pays for single-stream latency only. int4
+  reaches 44.2 tok/s at batch 1 for 10.7% more perplexity
+  ([results/weight_quant.json](results/weight_quant.json)).
+- **JSON-schema constrained decoding.** 1,000 random nested schemas,
+  every output validated with jsonschema:
+  0 violations, constrained decoding at 24.8 tok/s
+  against 25.3 unconstrained
+  ([results/constrained_suite.json](results/constrained_suite.json)). The
+  first run had one violation, a document cut mid-number by
+  `max_tokens` ([before](results/constrained_suite_before_budget.json));
+  the constraint now knows the token budget and only allows tokens after
+  which the document can still be closed in the tokens left.
 
 ## Prior results on a T4 GPU
 
