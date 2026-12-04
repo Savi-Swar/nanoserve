@@ -657,8 +657,8 @@ For an ML-infra / systems screener:
   from B~4 to beyond the testable range; token-exactness held via a tie-aware
   oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
   by batch, static buffers, replay-safe as sequences grow): the step fell 34
-  to 9.4 ms and the serving ladder jumped from 10.7x to 23.7x naive; on a
-  matched workload (five runs each) that is 86% of vLLM's throughput on the
+  to 9.4 ms and the serving ladder jumped from 10.7x to 23.7x naive. In a
+  separate matched-workload run (five each) the graphed engine reached 86% of vLLM on the
   same T4, interval [71%, 106%].
 - Moved the scheduler's hot path to C++ (lock-free block allocator, one
   pybind crossing per decode step) after a written 15% overhead gate scoped
