@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import http.client
 import json
 import os
@@ -44,6 +45,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 
+from .grounded_edit import prompts as grounded_edit_prompts
 from .metrics import pct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -127,12 +129,27 @@ SHARED_PREFIX = (
     + "\n".join(f"{i + 1}. {r}" for i, r in enumerate(_RULES))
     + "\n\nThe student's question follows.\n\nQuestion: "
 )
+# grounded-edit: a passage (synthetic Python or synthetic meeting notes,
+# bench/grounded_edit.py) to hand back with one rename, so most output tokens
+# are already in the prompt. The workload prompt-lookup speculation is for;
+# run it with --max-tokens 256 (the passages are longer, so every output
+# token is copy).
 WORKLOADS = {
     "short": PROMPTS,
     "shared-prefix": [SHARED_PREFIX + q for q in PROMPTS],
+    "grounded-edit": grounded_edit_prompts(),
 }
 # rough prompt-token ceilings per workload, for sizing KV and context
-PROMPT_TOKENS = {"short": 128, "shared-prefix": 640}
+PROMPT_TOKENS = {"short": 128, "shared-prefix": 640, "grounded-edit": 512}
+
+# vLLM's prompt-lookup speculation (vllm serve --speculative-config), the
+# counterpart of nanoserve's spec_cont: draft from an n-gram match in the
+# request's own context, verify in one forward. K matches spec_cont's draft
+# length (8); vLLM matches the longest n-gram between min and max.
+DEFAULT_VLLM_SPEC = (
+    '{"method": "ngram", "num_speculative_tokens": 8, '
+    '"prompt_lookup_min": 2, "prompt_lookup_max": 4}'
+)
 
 
 # --------------------------------------------------------------------------
@@ -148,18 +165,23 @@ class ServerSpec:
 
 
 def nanoserve_spec(
-    args, concurrency: int, prefix_cache: bool = False, tp: int = 1
+    args,
+    concurrency: int,
+    prefix_cache: bool = False,
+    tp: int = 1,
+    speculative: bool = False,
 ) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
     # slack for the admission gate
     per_seq = (PROMPT_TOKENS[args.workload] + args.max_tokens + 15) // 16 + 1
     blocks = per_seq * concurrency + 32
+    engine = args.spec_engine if speculative else args.engine
     cmd = [
         sys.executable,
         "serve.py",
         "--engine",
-        args.engine,
+        engine,
         "--model",
         args.model,
         "--port",
@@ -175,7 +197,16 @@ def nanoserve_spec(
         cmd += ["--device", args.device]
     if args.dtype:
         cmd += ["--dtype", args.dtype]
-    name = f"nanoserve/{args.engine}"
+    name = f"nanoserve/{engine}"
+    if speculative:
+        # prompt lookup: --draft-lookup is the n-gram length, --draft-k the
+        # longest draft per step (serve.py defaults when unset)
+        if args.draft_lookup:
+            cmd += ["--draft-lookup", str(args.draft_lookup)]
+            name += f"+lookup{args.draft_lookup}"
+        if args.draft_k:
+            cmd += ["--draft-k", str(args.draft_k)]
+            name += f"+k{args.draft_k}"
     if prefix_cache:
         cmd += ["--prefix-cache"]
         name += "+prefix"
@@ -220,7 +251,7 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
-def vllm_spec(args, concurrency: int) -> ServerSpec:
+def vllm_spec(args, concurrency: int, speculative: bool = False) -> ServerSpec:
     """vLLM's OpenAI server in its own interpreter (it pins its own torch and
     transformers, so it lives in a separate venv from nanoserve). fp16: the
     T4 has no bf16. --max-num-seqs is the concurrency, like nanoserve's
@@ -246,7 +277,40 @@ def vllm_spec(args, concurrency: int) -> ServerSpec:
         "--seed",
         "0",
     ]
+    if speculative:
+        # n-gram prompt lookup (vLLM's --speculative-config JSON)
+        cmd += ["--speculative-config", args.vllm_spec_config]
+        return ServerSpec("vllm/cuda+ngram", cmd, args.vllm_port)
     return ServerSpec("vllm/cuda", cmd, args.vllm_port)
+
+
+SPEC_COUNTER_PREFIXES = ("nanoserve_spec_", "vllm:spec_decode_")
+
+
+def parse_spec_counters(text: str) -> dict[str, float]:
+    """Prometheus text -> {metric name: value} for the speculation counters,
+    summed over label sets (vLLM labels each series with the model name).
+    Histogram buckets and _created timestamps are dropped."""
+    out: dict[str, float] = {}
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        if not line.startswith(SPEC_COUNTER_PREFIXES):
+            continue
+        head, _, val = line.rpartition(" ")
+        name = head.split("{", 1)[0].strip()
+        if name.endswith(("_bucket", "_created")):
+            continue
+        try:
+            out[name] = out.get(name, 0.0) + float(val)
+        except ValueError:
+            continue
+    return out
+
+
+def counter_delta(before: dict, after: dict) -> dict[str, float]:
+    """after - before per counter (the timed runs only, not the warm-up)."""
+    return {k: after[k] - before.get(k, 0.0) for k in sorted(after)}
 
 
 # pids of the processes this harness owns (itself and the servers it starts),
@@ -290,6 +354,20 @@ class Server:
             return json.loads(body) if r.status == 200 else None
         except (OSError, ValueError):
             return None
+
+    def spec_counters(self) -> dict[str, float]:
+        """The speculation counters of GET /metrics (nanoserve_spec_*,
+        vllm:spec_decode_*), summed over label sets. Empty when the server has
+        none or the scrape fails."""
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", self.spec.port, timeout=10)
+            c.request("GET", "/metrics")
+            r = c.getresponse()
+            body = r.read().decode(errors="replace")
+            c.close()
+        except OSError:
+            return {}
+        return parse_spec_counters(body) if r.status == 200 else {}
 
     def wait_ready(self, timeout: float = 600.0):
         t0 = time.perf_counter()
@@ -340,6 +418,10 @@ class Sample:
     prompt_tokens: int | None
     finish_reason: str | None
     error: str | None = None
+    # sha1 of the streamed text, so two servers' outputs for the same prompt
+    # can be compared (speculation must not change a greedy answer) without
+    # storing the text
+    text_sha: str | None = None
 
     @property
     def ttft(self) -> float:
@@ -376,6 +458,7 @@ def one_request(
     t_send = time.perf_counter()
     t_first = None
     n_pieces = 0
+    pieces: list[str] = []
     usage = None
     finish = None
     err = None
@@ -406,6 +489,7 @@ def one_request(
                         text = ch["delta"].get("content")
                     if text:
                         n_pieces += 1
+                        pieces.append(text)
                         if t_first is None:
                             t_first = time.perf_counter()
                     if ch.get("finish_reason"):
@@ -421,7 +505,10 @@ def one_request(
         else n_pieces
     )
     ptoks = usage.get("prompt_tokens") if usage else None
-    return Sample(idx, prompt_id, t_send, t_first, t_end, ctoks, ptoks, finish, err)
+    sha = hashlib.sha1("".join(pieces).encode()).hexdigest() if err is None else None
+    return Sample(
+        idx, prompt_id, t_send, t_first, t_end, ctoks, ptoks, finish, err, sha
+    )
 
 
 def closed_loop(
@@ -693,6 +780,8 @@ class Cell:
     runs: list[RunResult]
     cmd: list[str]
     info: dict | None = None
+    # speculation counters over the timed runs (GET /metrics after minus before)
+    spec: dict | None = None
 
     def stat(self, key: str) -> tuple[float, float, float]:
         xs = [getattr(r, key) for r in self.runs]
@@ -794,6 +883,106 @@ def preflight(args) -> str | None:
     return None
 
 
+def best_vs_best(cells: list[Cell]) -> list[str]:
+    """Per concurrency, the fastest nanoserve row against the fastest vLLM
+    row (by mean tokens/s): the comparison that counts when vLLM is served
+    in more than one configuration. Empty without both."""
+    by_c: dict[int, list[Cell]] = {}
+    for c in cells:
+        by_c.setdefault(c.concurrency, []).append(c)
+    lines = []
+    for C in sorted(by_c):
+        ours = [c for c in by_c[C] if c.server.startswith("nanoserve")]
+        refs = [c for c in by_c[C] if c.server.startswith("vllm")]
+        if not ours or not refs:
+            continue
+        o = max(ours, key=lambda c: c.stat("tokens_per_s")[0])
+        r = max(refs, key=lambda c: c.stat("tokens_per_s")[0])
+        lines.append(
+            f"Best against best, concurrency {C}: {o.server} / {r.server} = {verdict(o, r)} "
+            "of mean tokens/s."
+        )
+    return lines
+
+
+# (draft tokens, accepted tokens) counter names per server family
+SPEC_KEYS = (
+    ("nanoserve_spec_draft_tokens_total", "nanoserve_spec_accepted_tokens_total"),
+    (
+        "vllm:spec_decode_num_draft_tokens_total",
+        "vllm:spec_decode_num_accepted_tokens_total",
+    ),
+)
+
+
+def spec_lines(cells: list[Cell]) -> list[str]:
+    """Draft acceptance per speculative cell, over the timed runs: accepted
+    over drafted, and the share of output tokens that came from an accepted
+    draft (comparable across servers, whose step counters differ)."""
+    lines = []
+    for c in cells:
+        if not c.spec:
+            continue
+        for dk, ak in SPEC_KEYS:
+            if dk in c.spec and ak in c.spec:
+                drafted, accepted = c.spec[dk], c.spec[ak]
+                out = sum(r.completion_tokens for r in c.runs)
+                rate = accepted / drafted * 100 if drafted else 0.0
+                share = accepted / out * 100 if out else 0.0
+                lines.append(
+                    f"Speculation, {c.server} concurrency {c.concurrency}: "
+                    f"{accepted:.0f} of {drafted:.0f} drafted tokens accepted ({rate:.1f}%); "
+                    f"{share:.1f}% of the {out} output tokens came from accepted drafts."
+                )
+    return lines
+
+
+def texts_by_prompt(cell: Cell) -> dict[int, set[str]]:
+    """prompt id -> the distinct output-text hashes over every run."""
+    out: dict[int, set[str]] = {}
+    for r in cell.runs:
+        for smp in r.samples:
+            sha = smp.get("text_sha")
+            if sha and not smp.get("error"):
+                out.setdefault(smp["prompt_id"], set()).add(sha)
+    return out
+
+
+def agreement(a: Cell, b: Cell) -> tuple[int, int]:
+    """(prompts whose output text was the same on both servers in every run,
+    prompts both servers answered)."""
+    ta, tb = texts_by_prompt(a), texts_by_prompt(b)
+    common = sorted(set(ta) & set(tb))
+    same = sum(1 for k in common if len(ta[k]) == 1 and ta[k] == tb[k])
+    return same, len(common)
+
+
+def agreement_lines(cells: list[Cell]) -> list[str]:
+    """Greedy output agreement between every pair of servers at the same
+    concurrency. Speculation is exact under greedy, so a speculative server
+    should match its own non-speculative engine on every prompt; across
+    implementations fp16 kernels may differ and a mismatch there is expected."""
+    by_c: dict[int, list[Cell]] = {}
+    for c in cells:
+        if texts_by_prompt(c):
+            by_c.setdefault(c.concurrency, []).append(c)
+    lines = []
+    for C in sorted(by_c):
+        row = by_c[C]
+        pairs = [
+            f"{row[i].server} vs {row[j].server} {'%d/%d' % agreement(row[i], row[j])}"
+            for i in range(len(row))
+            for j in range(i + 1, len(row))
+        ]
+        if pairs:
+            lines.append(
+                f"Output agreement, concurrency {C} (prompts with identical text in every run): "
+                + "; ".join(pairs)
+                + "."
+            )
+    return lines
+
+
 def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> str:
     lines = []
     ref_cells = [c for c in cells if c.server == reference]
@@ -852,6 +1041,9 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
             f"{args.max_foreign_mem_mb / 1024:.0f} GB or more (swap used at most "
             f"{max(r.swap_used_mb for c in cells for r in c.runs) / 1024:.1f} GB)."
         )
+    lines += best_vs_best(cells)
+    lines += spec_lines(cells)
+    lines += agreement_lines(cells)
     errs = sum(r.errors for c in cells for r in c.runs)
     if errs:
         lines.append(
@@ -949,7 +1141,7 @@ def environment(args) -> dict:
         env["transformers"] = transformers.__version__
     except ImportError:
         pass
-    if "vllm" in args.servers:
+    if any(s.startswith("vllm") for s in args.servers):
         env["vllm"] = _first_line(
             [args.vllm_python, "-c", "import vllm; print(vllm.__version__)"]
         )
@@ -981,7 +1173,17 @@ def parse_args(argv=None):
         "--servers",
         nargs="+",
         default=["llamacpp", "nanoserve"],
-        choices=["nanoserve", "nanoserve_prefix", "nanoserve_tp", "llamacpp", "vllm"],
+        choices=[
+            "nanoserve",
+            "nanoserve_prefix",
+            "nanoserve_tp",
+            "nanoserve_spec",
+            "llamacpp",
+            "vllm",
+            "vllm_ngram",
+        ],
+        help="nanoserve_spec: nanoserve on --spec-engine (prompt-lookup "
+        "speculation); vllm_ngram: vLLM with --vllm-spec-config",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -999,7 +1201,9 @@ def parse_args(argv=None):
         default="short",
         choices=sorted(WORKLOADS),
         help="short: 32 short prompts; shared-prefix: the same 32 behind one "
-        "~300-token preamble (nanoserve_prefix serves it with --prefix-cache)",
+        "~300-token preamble (nanoserve_prefix serves it with --prefix-cache); "
+        "grounded-edit: 32 passages to copy back with one rename (use "
+        "--max-tokens 256)",
     )
     p.add_argument("--warmup", type=int, default=4)
     p.add_argument("--model", default=DEFAULT_MODEL)
@@ -1012,6 +1216,28 @@ def parse_args(argv=None):
         default=None,
         choices=["int8", "int4"],
         help="nanoserve weight-only quantization (pair with a Q8_0/Q4_0 --gguf)",
+    )
+    p.add_argument(
+        "--spec-engine",
+        default="spec_cont",
+        help="nanoserve engine of the nanoserve_spec server",
+    )
+    p.add_argument(
+        "--draft-lookup",
+        type=int,
+        default=0,
+        help="nanoserve_spec: n-gram length of the prompt lookup (0 = serve.py default)",
+    )
+    p.add_argument(
+        "--draft-k",
+        type=int,
+        default=0,
+        help="nanoserve_spec: longest draft per step (0 = serve.py default)",
+    )
+    p.add_argument(
+        "--vllm-spec-config",
+        default=DEFAULT_VLLM_SPEC,
+        help="vllm_ngram: the --speculative-config JSON passed to vLLM",
     )
     p.add_argument("--llama-server", default="llama-server")
     p.add_argument("--nanoserve-port", type=int, default=8711)
@@ -1129,6 +1355,8 @@ def main(argv=None) -> int:
     reference = (
         "vllm/cuda"
         if "vllm" in args.servers
+        else "vllm/cuda+ngram"
+        if "vllm_ngram" in args.servers
         else "llama.cpp/metal"
         if "llamacpp" in args.servers
         else None
@@ -1146,6 +1374,8 @@ def main(argv=None) -> int:
                     a, c, prefix_cache=True
                 ),
                 "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
+                "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
+                "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
             }[which](args, C)
             if which == "nanoserve" and args.label:
                 spec.name = f"nanoserve/{args.label}"
@@ -1165,6 +1395,7 @@ def main(argv=None) -> int:
                         args.timeout,
                         WORKLOADS[args.workload],
                     )
+                spec_before = srv.spec_counters()
                 runs = []
                 for r in range(args.runs):
                     if args.wait_quiet > 0:
@@ -1229,7 +1460,8 @@ def main(argv=None) -> int:
                         bad = next(s for s in samples if s.error)
                         print(f"      first error: {bad.error}")
                 info = srv.info
-            cells.append(Cell(spec.name, C, n, runs, spec.cmd, info))
+                spec_ctr = counter_delta(spec_before, srv.spec_counters())
+            cells.append(Cell(spec.name, C, n, runs, spec.cmd, info, spec_ctr or None))
 
     table = render_table(cells, reference)
     footer = render_footer(cells, reference, args.runs, args)
@@ -1249,6 +1481,7 @@ def main(argv=None) -> int:
                         "n_requests": c.n_requests,
                         "cmd": c.cmd,
                         "server_info": c.info,
+                        "spec_counters": c.spec,
                         "runs": [asdict(r) for r in c.runs],
                     }
                     for c in cells

@@ -212,6 +212,26 @@ class BatchedSpecEngine(ContinuousBatchEngine):
             draft=draft,
         )
 
+    @property
+    def proposed(self) -> int:
+        return self.state.draft_proposed
+
+    def stats(self) -> dict:
+        """The service's speculation counters (GET /metrics), the same keys
+        spec_draft reports. forwards counts batched verify steps; there is no
+        fallback path."""
+        s = self.state
+        return {
+            "forwards": s.forwards,
+            "proposed": s.draft_proposed,
+            "accepted": s.draft_accepted,
+            "committed": s.committed_tokens,
+            "fallback_requests": 0,
+            "tokens_per_forward": s.committed_tokens / s.forwards
+            if s.forwards
+            else 0.0,
+        }
+
     def _stream(self, sent: dict):
         """Push every token committed since the last call (a speculative step
         commits a different number per row)."""

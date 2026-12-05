@@ -156,7 +156,7 @@ class InferenceService:
         log=False,
         prefix_cache=False,
         draft_model=None,
-        draft_k=6,
+        draft_k=None,
         draft_lookup=0,
         loras=None,
         max_loras=0,
@@ -215,8 +215,16 @@ class InferenceService:
             cfg["prefix_cache"] = prefix_cache
         if engine == "spec_draft":
             cfg["draft_model"] = draft_model
-            cfg["max_k"] = draft_k
+            cfg["max_k"] = draft_k if draft_k else 6
             cfg["lookup"] = draft_lookup
+        if engine == "spec_cont":
+            # prompt lookup is spec_cont's only drafter: draft_lookup is its
+            # n-gram length and draft_k its longest draft (engine defaults
+            # 3 and 8 when unset)
+            if draft_lookup:
+                cfg["ngram"] = draft_lookup
+            if draft_k:
+                cfg["draft"] = draft_k
         self.engine = ENGINES[engine](
             model,
             on_finish=self._on_finish,
@@ -564,6 +572,11 @@ class InferenceService:
             (
                 "nanoserve_spec_lookup_accepted_tokens_total",
                 s.get("lookup_accepted", 0),
+            ),
+            *(
+                [("nanoserve_spec_committed_tokens_total", s["committed"])]
+                if "committed" in s
+                else []
             ),
         ]
 
