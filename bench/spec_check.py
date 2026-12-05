@@ -12,6 +12,11 @@ plus wall time, verify steps, tokens per step and how many spec_graph steps
 replayed a captured graph (a step that fell back to the eager path still
 gives the right tokens, but is not the path being measured).
 
+For every row that leaves the reference it also records where, the two
+tokens, and their logit gap in fp16 (the serving dtype) and in fp32, from
+plain one-row forwards over the shared prefix: a near tie that batch-shape
+dependent rounding flips reads as a tiny gap, a bug does not.
+
     python -m bench.spec_check --device cuda --batch 4 --max-tokens 128
 """
 
@@ -49,6 +54,82 @@ def _run(state, reqs, sync) -> dict:
     if hasattr(state, "graph_steps"):
         out["graph_steps"] = state.graph_steps
     return out
+
+
+def first_diff(a: list[int], b: list[int]) -> int | None:
+    """Index of the first token where a and b differ (None if equal)."""
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x != y:
+            return i
+    return None if len(a) == len(b) else min(len(a), len(b))
+
+
+@torch.no_grad()
+def logit_margin(model, prefix: list[int], toks: list[int]) -> dict:
+    """Next-token logits after `prefix` from a plain full forward of `model`
+    (no cache, one row): the logit of each token in `toks`, the top-2 and
+    their gap. Used to tell a near tie flipped by rounding from a bug."""
+    dev = next(model.parameters()).device
+    logits = model(torch.tensor([prefix], device=dev)).logits[0, -1].float()
+    top = torch.topk(logits, 2)
+    return {
+        "dtype": str(next(model.parameters()).dtype),
+        "logits": {int(t): float(logits[t]) for t in toks},
+        "top2": [int(i) for i in top.indices],
+        "top2_gap": float(top.values[0] - top.values[1]),
+    }
+
+
+def diagnose(runner, ids, cells, model_name: str) -> list[dict]:
+    """For every row that left the reference: where, which two tokens, and
+    their logit gap in the serving dtype and in fp32 (a second copy of the
+    model, on a second GPU when there is one)."""
+    rows = []
+    for c in cells:
+        want = c["paged_fused_graph_compiled"]["tokens"]
+        for name in ("spec_cont", "spec_graph"):
+            for i, (got, ref) in enumerate(zip(c[name]["tokens"], want)):
+                k = first_diff(got, ref)
+                if k is None or k >= min(len(got), len(ref)):
+                    continue
+                rows.append(
+                    {
+                        "batch": c["batch"],
+                        "engine": name,
+                        "row": i,
+                        "at": k,
+                        "ref_token": ref[k],
+                        "got_token": got[k],
+                        "prefix": list(ids[i]) + ref[:k],
+                    }
+                )
+    if not rows:
+        return rows
+    from transformers import AutoModelForCausalLM
+
+    for r in rows:
+        r["serving"] = logit_margin(
+            runner.model, r["prefix"], [r["ref_token"], r["got_token"]]
+        )
+    dev = "cuda:1" if torch.cuda.device_count() > 1 else "cpu"
+    ref32 = AutoModelForCausalLM.from_pretrained(
+        model_name, torch_dtype=torch.float32
+    ).to(dev)
+    ref32.eval()
+    for r in rows:
+        r["fp32"] = logit_margin(ref32, r["prefix"], [r["ref_token"], r["got_token"]])
+        r["fp32"]["device"] = dev
+        r["prefix_len"] = len(r.pop("prefix"))
+        s, f = r["serving"], r["fp32"]
+        print(
+            f"B={r['batch']} {r['engine']} row {r['row']} leaves the reference at "
+            f"token {r['at']}: ref {r['ref_token']} got {r['got_token']}; "
+            f"{s['dtype']} logits {s['logits']} (top-2 gap {s['top2_gap']:.4f}), "
+            f"fp32 logits {f['logits']} (top-2 {f['top2']}, gap {f['top2_gap']:.4f})",
+            flush=True,
+        )
+    del ref32
+    return rows
 
 
 def main(argv=None) -> int:
@@ -139,6 +220,8 @@ def main(argv=None) -> int:
             )
         cells.append(cell)
 
+    divergences = diagnose(runner, ids, cells, args.model)
+
     out = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "results",
@@ -146,7 +229,16 @@ def main(argv=None) -> int:
     )
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as f:
-        json.dump({"environment": env, "args": vars(args), "cells": cells}, f, indent=1)
+        json.dump(
+            {
+                "environment": env,
+                "args": vars(args),
+                "cells": cells,
+                "divergences": divergences,
+            },
+            f,
+            indent=1,
+        )
     print(f"wrote {out}")
     ok = all(c[n]["exact"] for c in cells for n in ("spec_cont", "spec_graph"))
     return 0 if ok else 1
