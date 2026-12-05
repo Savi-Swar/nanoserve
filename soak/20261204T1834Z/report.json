@@ -1,0 +1,186 @@
+{
+ "rows": 1365,
+ "first": "2026-12-04T18:34:58Z",
+ "last": "2026-12-05T00:16:31Z",
+ "legs": 1,
+ "covered_h": 5.69,
+ "gaps": [],
+ "chat": {
+  "n": 945,
+  "ok": 723,
+  "availability_pct": 76.508,
+  "codes": {
+   "0": 222,
+   "200": 723
+  },
+  "total_p50_s": 1.007,
+  "total_p99_s": 7.855,
+  "ttft_p50_s": 0.303,
+  "ttft_p99_s": 5.745
+ },
+ "health": {
+  "n": 330,
+  "ok": 241,
+  "availability_pct": 73.03,
+  "codes": {
+   "0": 89,
+   "200": 241
+  },
+  "total_p50_s": 0.188,
+  "total_p99_s": 8.036
+ },
+ "burst": {
+  "bursts": 3,
+  "with_429": 2,
+  "with_5xx_or_error": 3,
+  "codes": {
+   "0": 30,
+   "200": 17,
+   "429": 20,
+   "503": 23
+  }
+ },
+ "failures": [
+  {
+   "utc_iso": "2026-12-05T00:12:06Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:12:16Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:12:17Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:12:21Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:12:41Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:12:52Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:13:01Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:13:01Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:13:02Z",
+   "leg": "1",
+   "kind": "health",
+   "code": 0,
+   "error": "URLError"
+  },
+  {
+   "utc_iso": "2026-12-05T00:13:23Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:13:45Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:14:02Z",
+   "leg": "1",
+   "kind": "health",
+   "code": 0,
+   "error": "URLError"
+  },
+  {
+   "utc_iso": "2026-12-05T00:14:20Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:14:28Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:14:49Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:15:02Z",
+   "leg": "1",
+   "kind": "health",
+   "code": 0,
+   "error": "URLError"
+  },
+  {
+   "utc_iso": "2026-12-05T00:15:13Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:16:02Z",
+   "leg": "1",
+   "kind": "health",
+   "code": 0,
+   "error": "URLError"
+  },
+  {
+   "utc_iso": "2026-12-05T00:16:14Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  },
+  {
+   "utc_iso": "2026-12-05T00:16:31Z",
+   "leg": "1",
+   "kind": "chat",
+   "code": 0,
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
+  }
+ ],
+ "failure_count": 311
+}
