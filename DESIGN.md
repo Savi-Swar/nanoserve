@@ -617,7 +617,7 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
       paged_fused_graph batch 8, 19.1/19.8 ms (18.7-23.3) to 18.1/18.2 ms
       (17.8-18.4), 418/404 to 442/439 tok/s, 1238 to 874 kernels per step;
       batch 32, 25.4/26.2 (24.9-27.0) to 24.6/25.1 (24.4-25.8), within
-      noise. paged_fused_graph_compiled batch 8, 18.4/18.3 (17.9-19.7) to
+      noise. paged_fused_graph_compiled batch 8, 18.4/18.3 (17.9-19.6) to
       16.6/17.2 (16.5-19.8), ranges overlap through one 19.8 ms step;
       batch 32, 24.3/25.0 (24.1-25.6) to 23.0/23.5 (22.7-23.6), 1315/1282
       to 1389/1364 tok/s, 839 to 419 kernels per step.
