@@ -2,15 +2,15 @@
 
 Endpoint: `https://nanoserve.tail0904da.ts.net`. Probed from a GitHub runner every 15 minutes (`.github/workflows/uptime.yml`); a probe is up when `/healthz` answers 200 within 20 s. Skipped schedules count as neither up nor down.
 
-**Current: DOWN at 2026-12-05 11:53 UTC**
+**Current: DOWN at 2026-12-05 12:09 UTC**
 
 ![90-day uptime](status.svg)
 
 | window | probes | uptime | outages | longest outage | largest probe gap |
 |---|---|---|---|---|---|
-| 24 hours | 73 | 30.137% | 6 | 409 min | 323 min |
-| 7 days | 74 | 31.081% | 6 | 409 min | 907 min |
-| 30 days | 74 | 31.081% | 6 | 409 min | 907 min |
-| 90 days | 74 | 31.081% | 6 | 409 min | 907 min |
+| 24 hours | 74 | 29.730% | 6 | 424 min | 323 min |
+| 7 days | 75 | 30.667% | 6 | 424 min | 907 min |
+| 30 days | 75 | 30.667% | 6 | 424 min | 907 min |
+| 90 days | 75 | 30.667% | 6 | 424 min | 907 min |
 
-Record: 74 probes over 1.5 days since 2026-12-03 22:46 UTC.
+Record: 75 probes over 1.6 days since 2026-12-03 22:46 UTC.
