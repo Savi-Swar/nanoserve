@@ -2,38 +2,38 @@
 
 Endpoint: https://nanoserve.tail0904da.ts.net. Scripted load from GitHub Actions runners (`.github/workflows/soak.yml`, `bench/soak.py`). Generated from the leg CSVs in this directory; regenerated at the end of every leg.
 
-- Window: 2026-12-04T18:34:58Z to 2026-12-05T11:41:55Z, 3 legs.
-- Covered: 17.12 h of the 72 h target (0 gaps longer than 5 min, unmeasured).
+- Window: 2026-12-04T18:34:58Z to 2026-12-05T17:24:08Z, 4 legs.
+- Covered: 22.82 h of the 72 h target (0 gaps longer than 5 min, unmeasured).
 
 | | requests | ok | availability | p50 | p99 |
 |---|---|---|---|---|---|
-| chat (time to first token) | 2701 | 1110 | 41.096% | 0.30 s | 19.21 s |
-| chat (total) | | | | 1.02 s | 26.84 s |
-| health | 964 | 363 | 37.656% | 0.18 s | 15.14 s |
+| chat (time to first token) | 3555 | 1624 | 45.682% | 0.27 s | 20.87 s |
+| chat (total) | | | | 0.99 s | 26.70 s |
+| health | 1286 | 545 | 42.379% | 0.15 s | 15.21 s |
 
-Rate-limit bursts: 9, 3 drew a 429, 9 saw a 5xx or a connection error. Codes: {'0': 180, '200': 25, '429': 31, '503': 34}.
+Rate-limit bursts: 12, 4 drew a 429, 12 saw a 5xx or a connection error. Codes: {'0': 240, '200': 33, '429': 41, '503': 46}.
 
-## Failures (2192, last 20 shown)
+## Failures (2672, last 20 shown)
 
 | utc | leg | kind | code | error |
 |---|---|---|---|---|
-| 2026-12-05T11:32:50Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:33:09Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:33:16Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:34:02Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:34:16Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:34:18Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:35:16Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:35:18Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:35:34Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:36:36Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:37:45Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:38:05Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:38:36Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:39:14Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:39:34Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:40:04Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:40:34Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:40:54Z | 3 | health | 0 | URLError |
-| 2026-12-05T11:41:25Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
-| 2026-12-05T11:41:55Z | 3 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:20:39Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:21:23Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:21:43Z | 4 | health | 0 | URLError |
+| 2026-12-05T16:22:13Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:22:43Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:23:03Z | 4 | health | 0 | URLError |
+| 2026-12-05T16:23:33Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:24:04Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:24:24Z | 4 | health | 0 | URLError |
+| 2026-12-05T16:24:54Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:25:24Z | 4 | health | 0 | URLError |
+| 2026-12-05T16:25:59Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:26:29Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T16:26:49Z | 4 | health | 0 | URLError |
+| 2026-12-05T17:05:51Z | 4 | health | 0 | URLError |
+| 2026-12-05T17:06:38Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T17:06:58Z | 4 | health | 0 | URLError |
+| 2026-12-05T17:07:28Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T17:07:58Z | 4 | chat | 0 | URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in vio |
+| 2026-12-05T17:08:18Z | 4 | health | 0 | URLError |
