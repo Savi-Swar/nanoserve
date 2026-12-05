@@ -1187,7 +1187,7 @@ def _lora_t4(ctx: Ctx) -> str:
     a = d["args"]
     return (
         "<h3>On a T4: before and after the gather cache</h3>"
-        + meta(ctx, files["6c406ad"][0])
+        + "".join(meta(ctx, f) for c, _ in commits for f in files[c])
         + f"<p>Kaggle T4, <code>{esc(a['model'])}</code>, {esc(a['adapters'])} rank-"
         f"{esc(a['rank'])} adapters, a batch of {esc(a['batch'])}, {esc(a['runs'])} runs "
         "per condition. Both commits ran in one session, twice, in alternating "
@@ -1217,7 +1217,7 @@ def sec_attn(ctx: Ctx) -> str:
         3: ("compiled", 32),
     }
     rows = []
-    for i in (3, 0, 2, 1):
+    for i in (0, 1, 2, 3):
         eng, b = names[i]
 
         def ms(f: str, k: str, i: int = i) -> str:
@@ -1286,7 +1286,7 @@ def sec_attn(ctx: Ctx) -> str:
                 "off tok/s (min–max)",
                 "on tok/s (min–max)",
                 "rows token-exact",
-                "",
+                "ranges (not claimed)",
             ],
             serve_rows,
         )
@@ -1300,7 +1300,7 @@ def sec_gemv(ctx: Ctx) -> str:
     big, small = "results/gemv_check_t4.json", "results/gemv_check_t4_gemv_small.json"
     sp = "results/stepprof_t4_gemv.json"
     gb = "results/gemv_bench_t4.json"
-    ctx.j("results/gemv_dispatch_t4.json")  # linked below, so copied with the page
+    dispatch = ctx.j("results/gemv_dispatch_t4.json")["entries"]
     rows = []
     for path in (small, big):
         R = f"j('{path}')['results']"
@@ -1322,12 +1322,20 @@ def sec_gemv(ctx: Ctx) -> str:
             notes.append(
                 "merge: ranges apart" if o["max"] < m["min"] else "merge: within noise"
             )
-            if v["merge_gemv"]["decode_gemm"]["gemv_modules"] and g["min"] > m["max"]:
-                notes.append("skinny GEMM: ranges apart over merge")
-            elif r["batch"] >= 8:
-                notes.append("table never selects the skinny GEMM")
+            ents = [e for e in dispatch if e["M"] == r["batch"]]
+            used = sum(e["use"] for e in ents)
+            if not ents:
+                notes.append("no dispatch-table entry at this batch")
+            elif not used:
+                notes.append("table selects the skinny GEMM for no shape")
+            elif g["min"] > m["max"]:
+                notes.append(
+                    f"skinny GEMM on {used} of {len(ents)} shapes: ranges apart over merge"
+                )
             else:
-                notes.append("skinny GEMM: no gain over merge")
+                notes.append(
+                    f"skinny GEMM on {used} of {len(ents)} shapes: no gain over merge"
+                )
             rows.append(
                 [str(r["batch"]), *cells, "yes" if exact else "no", "; ".join(notes)]
             )
@@ -1343,7 +1351,8 @@ def sec_gemv(ctx: Ctx) -> str:
         "routes a projection to a Triton skinny GEMM wherever a T4 dispatch table "
         f"({link('results/gemv_dispatch_t4.json', 'per-shape benchmark')}) says it "
         "beats cuBLAS. Generation of 128 tokens per row on the graphed engine, "
-        "variants interleaved, three runs each.</p>"
+        "variants interleaved, three runs each (n=3), so where two ranges are "
+        "apart by a hair (batch 1, off against merged) it is weak evidence.</p>"
         + meta(ctx, small)
         + meta(ctx, big)
         + table(
