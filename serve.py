@@ -99,7 +99,10 @@ def main():
         "Qwen/Qwen2.5-0.5B-Instruct drafting for Qwen/Qwen2.5-1.5B-Instruct",
     )
     p.add_argument(
-        "--draft-k", type=int, default=6, help="spec_draft: longest draft per step"
+        "--draft-k",
+        type=int,
+        default=None,
+        help="spec_draft / spec_cont: longest draft per step (default 6 / 8)",
     )
     p.add_argument(
         "--draft-lookup",
@@ -107,7 +110,8 @@ def main():
         default=0,
         metavar="N",
         help="spec_draft: try prompt lookup on the last N tokens before the draft "
-        "model (0 = off); a hit costs no draft forward",
+        "model (0 = off); a hit costs no draft forward. spec_cont: the n-gram "
+        "length of its prompt lookup (0 = the engine default, 3)",
     )
     p.add_argument(
         "--public",
@@ -241,7 +245,7 @@ def _serve(a, model, loras):
         if draft.tokenizer.get_vocab() != model.tokenizer.get_vocab():
             raise SystemExit("--draft-model must share the target's tokenizer")
         draft.warmup()
-        print(f"  draft={a.draft_model} (k<={a.draft_k})")
+        print(f"  draft={a.draft_model} (k<={a.draft_k or 6})")
     svc = InferenceService(
         model,
         engine=a.engine,

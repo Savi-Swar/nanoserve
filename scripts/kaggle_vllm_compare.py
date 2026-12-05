@@ -9,6 +9,10 @@ checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
 Phase "prefix" serves the shared-prefix workload with the gather engine
 without and with --prefix-cache, vLLM as the reference, both orders.
+Phase "beat" is the screen for a copy-heavy workload (grounded-edit:
+hand a passage back with one rename) at concurrency 1 and 4: vLLM default,
+vLLM with n-gram speculation, nanoserve's ENGINE and nanoserve spec_cont
+(prompt lookup), in both server orders.
 Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
 kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
 "vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
@@ -201,6 +205,32 @@ def prefix_phase() -> int:
     return rc
 
 
+def beat_phase() -> int:
+    """grounded-edit (bench/grounded_edit.py): every prompt asks for its
+    passage back with one rename, so most output tokens are in the prompt.
+    Four servers, speculation on and off on each side, so a nanoserve win
+    has to beat vLLM's own prompt lookup too. 32 requests per run (each
+    prompt once), 256 tokens each (all copy)."""
+    install_vllm()
+    rc = 0
+    servers = ["vllm", "vllm_ngram", "nanoserve", "nanoserve_spec"]
+    for tag, order in (
+        ("vllm_first", servers),
+        ("nanoserve_first", servers[::-1]),
+    ):
+        rc |= sh(
+            f".venv/bin/python -m bench.compare --workload grounded-edit "
+            f"--servers {' '.join(order)} --vllm-python {VLLM_VENV}/bin/python "
+            f"--engine {ENGINE} --spec-engine spec_cont --device cuda "
+            f"--model {MODEL} --concurrency 1 4 --runs {RUNS} --requests 32 "
+            "--max-tokens 256 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+            f"--out {OUT}/beat_screen_t4_{tag}.json --md {OUT}/beat_screen_t4_{tag}.md",
+            cwd=REPO,
+            check=False,
+        )
+    return rc
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
@@ -261,6 +291,8 @@ def main() -> int:
         rc |= vllm_phase()
     if "prefix" in PHASES:
         rc |= prefix_phase()
+    if "beat" in PHASES:
+        rc |= beat_phase()
     for name in (
         "tp_check.json",
         "compare_t4_tp.json",
