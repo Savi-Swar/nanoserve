@@ -49,6 +49,10 @@ PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
 LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
 LORA_SHAS = [s for s in os.environ.get("NANOSERVE_LORA_SHAS", "").split(",") if s]
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
+# beat phase: the nanoserve speculation engine and the results' file stem
+# (spec_cont -> beat_screen_t4_*, the first screen; spec_graph -> its rerun)
+SPEC_ENGINE = os.environ.get("NANOSERVE_SPEC_ENGINE", "spec_cont")
+BEAT_STEM = os.environ.get("NANOSERVE_BEAT_STEM", "beat_screen_t4")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -221,10 +225,10 @@ def beat_phase() -> int:
         rc |= sh(
             f".venv/bin/python -m bench.compare --workload grounded-edit "
             f"--servers {' '.join(order)} --vllm-python {VLLM_VENV}/bin/python "
-            f"--engine {ENGINE} --spec-engine spec_cont --device cuda "
+            f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
             f"--model {MODEL} --concurrency 1 4 --runs {RUNS} --requests 32 "
             "--max-tokens 256 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
-            f"--out {OUT}/beat_screen_t4_{tag}.json --md {OUT}/beat_screen_t4_{tag}.md",
+            f"--out {OUT}/{BEAT_STEM}_{tag}.json --md {OUT}/{BEAT_STEM}_{tag}.md",
             cwd=REPO,
             check=False,
         )

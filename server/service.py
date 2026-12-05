@@ -209,6 +209,7 @@ class InferenceService:
             "paged_fused_graph",
             "paged_fused_graph_compiled",
             "spec_cont",
+            "spec_graph",
         ):
             cfg["num_blocks"] = num_blocks
         if engine == "paged":
@@ -217,8 +218,8 @@ class InferenceService:
             cfg["draft_model"] = draft_model
             cfg["max_k"] = draft_k if draft_k else 6
             cfg["lookup"] = draft_lookup
-        if engine == "spec_cont":
-            # prompt lookup is spec_cont's only drafter: draft_lookup is its
+        if engine in ("spec_cont", "spec_graph"):
+            # prompt lookup is spec_cont's (and spec_graph's) only drafter: draft_lookup is its
             # n-gram length and draft_k its longest draft (engine defaults
             # 3 and 8 when unset)
             if draft_lookup:
