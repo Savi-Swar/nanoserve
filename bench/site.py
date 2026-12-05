@@ -1153,6 +1153,221 @@ def sec_lora(ctx: Ctx) -> str:
             ],
             rows,
         )
+    ) + guarded(_lora_t4, ctx)
+
+
+def _lora_t4(ctx: Ctx) -> str:
+    label = {
+        "base": "plain model, no adapters",
+        "idle": "adapters installed, every row on the base model",
+        "mixed": "every row on a different adapter",
+        "hotswap": "mixed, plus an adapter swapped every 8 steps",
+    }
+    commits = (("b541bef", "before the gather cache"), ("6c406ad", "with the cache"))
+    files = {
+        c: [f"results/lora_study_t4_{c}_r{r}.json" for r in (0, 1)] for c, _ in commits
+    }
+    for fs in files.values():
+        for f in fs:
+            ctx.j(f)
+    rows = []
+    for k in ("base", "mixed", "hotswap"):
+        cells = []
+        for c, _ in commits:
+            a, b = (f"j('{f}')['conditions']['{k}']" for f in files[c])
+            tok = ctx.n(f"({a}['mean']+{b}['mean'])/2")
+            cost = (
+                "baseline"
+                if k == "base"
+                else ctx.n(f"100*({a}['cost_vs_base']+{b}['cost_vs_base'])/2") + "%"
+            )
+            cells += [tok, cost]
+        rows.append([esc(label[k]), *cells])
+    d = ctx.j(files["6c406ad"][0])
+    a = d["args"]
+    return (
+        "<h3>On a T4: before and after the gather cache</h3>"
+        + meta(ctx, files["6c406ad"][0])
+        + f"<p>Kaggle T4, <code>{esc(a['model'])}</code>, {esc(a['adapters'])} rank-"
+        f"{esc(a['rank'])} adapters, a batch of {esc(a['batch'])}, {esc(a['runs'])} runs "
+        "per condition. Both commits ran in one session, twice, in alternating "
+        "order; each cell is the mean of the two rounds. The cache rebuilds a "
+        "layer's gathered adapter weights only when the batch's rows or the "
+        "adapter bank change. Still a miss against the 5% target.</p>"
+        + table(
+            [
+                "Condition",
+                "tok/s, before",
+                "cost vs plain, before",
+                "tok/s, with cache",
+                "cost vs plain, with cache",
+            ],
+            rows,
+        )
+    )
+
+
+def sec_attn(ctx: Ctx) -> str:
+    S = "results/stepprof_t4_attn_{}.json"
+    off, on = ("f0_r1", "f0_r2"), ("f1_r1", "f1_r2")
+    names = {
+        0: ("graphed", 8),
+        1: ("graphed", 32),
+        2: ("compiled", 8),
+        3: ("compiled", 32),
+    }
+    rows = []
+    for i in (3, 0, 2, 1):
+        eng, b = names[i]
+
+        def ms(f: str, k: str, i: int = i) -> str:
+            return ctx.n(f"j('{S.format(f)}')['results'][{i}]['{k}']")
+
+        def rng(fs: tuple[str, str], i: int = i) -> tuple[float, float]:
+            rs = [ctx.j(S.format(f))["results"][i] for f in fs]
+            return min(r["step_ms_min"] for r in rs), max(r["step_ms_max"] for r in rs)
+
+        (a0, a1), (b0, b1) = rng(off), rng(on)
+        verdict = "faster, ranges apart" if b1 < a0 else "ranges overlap"
+        rows.append(
+            [
+                eng,
+                str(b),
+                f"{ms(off[0], 'step_ms_mean')} and {ms(off[1], 'step_ms_mean')} "
+                f"({a0:.1f}–{a1:.1f})",
+                f"{ms(on[0], 'step_ms_mean')} and {ms(on[1], 'step_ms_mean')} "
+                f"({b0:.1f}–{b1:.1f})",
+                verdict,
+            ]
+        )
+    sv = "results/fused_attn_serve_t4.json"
+    sv1 = "results/fused_attn_serve_t4_v1.json"
+    E = f"j('{sv}')['engines']"
+    serve_rows = []
+    for eng, label in (
+        ("paged_fused_graph", "graphed"),
+        ("paged_fused_graph_compiled", "compiled"),
+    ):
+        e = ctx.j(sv)["engines"][eng]
+        o, n = e["tok_s_off"], e["tok_s_on"]
+        off_mean = ctx.n(f"{E}['{eng}']['tok_s_off']['mean']", "{:,.1f}")
+        on_mean = ctx.n(f"{E}['{eng}']['tok_s_on']['mean']", "{:,.1f}")
+        serve_rows.append(
+            [
+                label,
+                f"{off_mean} ({o['min']:,.1f}–{o['max']:,.1f})",
+                f"{on_mean} ({n['min']:,.1f}–{n['max']:,.1f})",
+                f"{e['rows_token_exact']} of {e['rows']}",
+                "ranges apart" if o["max"] < n["min"] else "ranges overlap",
+            ]
+        )
+    v1 = ctx.j(sv1)["engines"]["paged_fused_graph"]
+    ctx.j("results/fused_attn_correct.json")  # linked below, so copied with the page
+    return (
+        "<p>Behind <code>NANOSERVE_FUSED_ATTN=1</code>, off by default: one Triton "
+        "launch per layer applies rotary to q and k, writes k and v into the paged "
+        "pool and runs paged decode attention, in place of about thirteen small "
+        "kernels per layer on the graphed engine and fifteen on the compiled one. "
+        "Output and both KV pools are bit-identical to the unfused path "
+        f"({link('results/fused_attn_correct.json', 'kernel checks')}).</p>"
+        + meta(ctx, S.format("f0_r1"))
+        + "<h3>Decode step, ms per step</h3>"
+        "<p>Two profiles each with the flag off and on, interleaved "
+        "(off, on, off, on); the range is over every step of both profiles.</p>"
+        + table(["Engine", "Batch", "off", "on", "verdict"], rows)
+        + "<h3>Generation through the engine loop</h3>"
+        + meta(ctx, sv)
+        + "<p>32 rows of 128 tokens, prefill included, three runs per setting, every "
+        "flag-off run before the flag-on ones. The runs were neither interleaved "
+        "nor order-swapped, so this gain is not claimed, and the flag stays off.</p>"
+        + table(
+            [
+                "Engine",
+                "off tok/s (min–max)",
+                "on tok/s (min–max)",
+                "rows token-exact",
+                "",
+            ],
+            serve_rows,
+        )
+        + f"<p>The first version lost exactness: Triton fused the rotary into an fp16 "
+        f"multiply-add one ulp off, and on the graphed engine {v1['rows_token_exact']} "
+        f"of {v1['rows']} rows matched ({link(sv1, 'v1 serving check')}).</p>"
+    )
+
+
+def sec_gemv(ctx: Ctx) -> str:
+    big, small = "results/gemv_check_t4.json", "results/gemv_check_t4_gemv_small.json"
+    sp = "results/stepprof_t4_gemv.json"
+    gb = "results/gemv_bench_t4.json"
+    ctx.j("results/gemv_dispatch_t4.json")  # linked below, so copied with the page
+    rows = []
+    for path in (small, big):
+        R = f"j('{path}')['results']"
+        for i, r in enumerate(ctx.j(path)["results"]):
+            if r["engine"] != "paged_fused_graph":
+                continue
+            v = r["variants"]
+            cells = []
+            for k in ("off", "merge", "merge_gemv"):
+                t = v[k]["tok_s"]
+                mean = ctx.n(f"{R}[{i}]['variants']['{k}']['tok_s']['mean']", "{:,.1f}")
+                cells.append(f"{mean} ({t['min']:,.1f}–{t['max']:,.1f})")
+            exact = all(
+                x["vs_off"]["rows_token_exact"] == x["vs_off"]["rows"]
+                for x in v.values()
+            )
+            m, g, o = v["merge"]["tok_s"], v["merge_gemv"]["tok_s"], v["off"]["tok_s"]
+            notes = []
+            notes.append(
+                "merge: ranges apart" if o["max"] < m["min"] else "merge: within noise"
+            )
+            if v["merge_gemv"]["decode_gemm"]["gemv_modules"] and g["min"] > m["max"]:
+                notes.append("skinny GEMM: ranges apart over merge")
+            elif r["batch"] >= 8:
+                notes.append("table never selects the skinny GEMM")
+            else:
+                notes.append("skinny GEMM: no gain over merge")
+            rows.append(
+                [str(r["batch"]), *cells, "yes" if exact else "no", "; ".join(notes)]
+            )
+    rows.sort(key=lambda x: int(x[0]))
+    S = f"j('{sp}')['results']"
+    calls_off = ctx.n(f"{S}[0]['gemm_calls_per_step']", "{:.0f}")
+    calls_merged = ctx.n(f"{S}[1]['gemm_calls_per_step']", "{:.0f}")
+    return (
+        "<p>Two flags, both off by default. The first merges each layer's q, k and v "
+        "projections into one GEMM and its gate and up projections into another, "
+        f"cutting GEMM launches per decode step from {calls_off} to {calls_merged}. "
+        "The second "
+        "routes a projection to a Triton skinny GEMM wherever a T4 dispatch table "
+        f"({link('results/gemv_dispatch_t4.json', 'per-shape benchmark')}) says it "
+        "beats cuBLAS. Generation of 128 tokens per row on the graphed engine, "
+        "variants interleaved, three runs each.</p>"
+        + meta(ctx, small)
+        + meta(ctx, big)
+        + table(
+            [
+                "Batch",
+                "off tok/s (min–max)",
+                "merged",
+                "merged + skinny GEMM",
+                "every row token-exact",
+                "",
+            ],
+            rows,
+        )
+        + "<p>At batch 8 the merged GEMMs take "
+        + ctx.n(
+            f"sum(r['gemm_ms_per_step'] for r in {S} if r['B']==8 and r['variant']=='merge')/3",
+            "{:.2f}",
+        )
+        + " ms per step, against "
+        + ctx.n(f"j('{gb}')['floor_ms_at_copy_bandwidth']", "{:.2f}")
+        + " ms to read the "
+        + ctx.n(f"j('{gb}')['weight_bytes_per_step']/1e9", "{:.3f}")
+        + " GB of fp16 weights once at the best copy bandwidth of 10 runs in the "
+        "same session, so little is left there for a GEMM kernel to win.</p>"
     )
 
 
@@ -1534,6 +1749,8 @@ SECTIONS = [
     ),
     ("loop", "Serving loop", sec_loop),
     ("compiled", "Compiled graph step", sec_compiled),
+    ("attn", "Fused rotary, KV write and attention", sec_attn),
+    ("gemv", "Merged decode projections and a skinny GEMM", sec_gemv),
     ("prefix", "Shared-prefix serving", sec_prefix),
     ("spec", "Speculative decoding with a draft model", sec_spec),
     ("quant", "Weight-only int8 and int4", sec_quant),
