@@ -388,6 +388,33 @@ The first version lost exactness: Triton fused the rotary into an fp16
 multiply-add one ulp off, and on the graphed engine 26 of 32 rows matched
 ([v1 serving check](results/fused_attn_serve_t4_v1.json)).
 
+**A workload picked to beat vLLM, and the miss.** The roadmap asks for one
+workload where nanoserve serves at least 1.15 times vLLM's tokens per second
+on the same model and GPU. The candidate was copy-heavy generation:
+`bench/grounded_edit.py` builds 32 seeded passages of code and prose, 282 to
+319 tokens each, and asks for each one back with a rename applied, so most
+output tokens already sit in the prompt, which is where prompt-lookup
+speculation pays. A Kaggle T4 session at commit `c695264`, clean tree, ran
+four servers on Qwen2.5-1.5B fp16, 32 requests of 256 tokens, 5 runs per
+cell, in both orders ([vLLM first](results/beat_screen_t4_vllm_first.md),
+[nanoserve first](results/beat_screen_t4_nanoserve_first.md)): vLLM as it
+ships, vLLM with its own n-gram speculation (8 draft tokens), the compiled
+nanoserve engine, and nanoserve's batched speculation engine `spec_cont`. At
+concurrency 1, `spec_cont` serves 76.8 and 77.2 tok/s against plain vLLM's
+44.8 in both orders, 172% of it. vLLM with n-gram speculation serves 214.9
+and 215.1, so `spec_cont` reaches 36% of it. At concurrency 4 it is 232.0
+and 233.8 against 510.9 and 512.0, 45% and 46%. Drafting is not the gap:
+74.4% of `spec_cont`'s output tokens came from accepted drafts against 78.9%
+for vLLM's, and all four servers returned the same text for all 32 prompts
+in every run. The gap is the verify step. `spec_cont` commits 3.78 tokens per
+step and spends about 49 ms of wall time per step at concurrency 1, because
+each step copies the paged KV cache into a dense one and runs the plain
+Hugging Face forward, with none of the graphed engine's kernels or CUDA
+graphs. Clearing 1.15 times vLLM with n-gram speculation at concurrency 1
+takes 247 tok/s, 3.2 times what `spec_cont` serves; at the same 3.78 tokens
+per step that is a step of about 15 ms, which means speculation inside the
+graphed engine. That is not built, and the miss stands.
+
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,
 commit `b541bef`, clean tree, both orders, every run started at a 1-minute
