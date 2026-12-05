@@ -406,11 +406,12 @@ and 215.1, so `spec_cont` reaches 36% of it. At concurrency 4 it is 232.0
 and 233.8 against 510.9 and 512.0, 45% and 46%. Drafting is not the gap:
 74.4% of `spec_cont`'s output tokens came from accepted drafts against 78.9%
 for vLLM's, and all four servers returned the same text for all 32 prompts
-in every run. The gap is the verify step. `spec_cont` commits 3.78 tokens per
-step and spends about 49 ms of wall time per step at concurrency 1, because
-each step copies the paged KV cache into a dense one and runs the plain
-Hugging Face forward, with none of the graphed engine's kernels or CUDA
-graphs. Clearing 1.15 times vLLM with n-gram speculation at concurrency 1
+in every run. The gap is the cost per step. `spec_cont` commits 3.78 tokens
+per step and spends about 49 ms of wall time per step at concurrency 1
+(lookup, scheduling and HTTP included). That is consistent with how its
+verify step is built, though no profile of it is committed: each step copies
+the paged KV cache into a dense one and runs the plain Hugging Face forward,
+with none of the graphed engine's kernels or CUDA graphs. Clearing 1.15 times vLLM with n-gram speculation at concurrency 1
 takes 247 tok/s, 3.2 times what `spec_cont` serves; at the same 3.78 tokens
 per step that is a step of about 15 ms, which means speculation inside the
 graphed engine. That is not built, and the miss stands.
