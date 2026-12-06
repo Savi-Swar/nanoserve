@@ -272,6 +272,11 @@ class BatchedSpecEngine(ContinuousBatchEngine):
     def _run(self):
         import time
 
+        from .loopprof import LoopProf
+
+        # NANOSERVE_LOOP_PROF: the same per-pass split as the paged engine
+        # (admit, evict, step, deliver), by batch size
+        prof = LoopProf.from_env()
         stop = False
         pending: list[Request] = []
         sent: dict[int, int] = {}  # request id -> tokens already streamed
@@ -279,6 +284,8 @@ class BatchedSpecEngine(ContinuousBatchEngine):
             if self.state.size == 0 and not pending and self._q.empty():
                 item = self._q.get()
                 if item is _SENTINEL:
+                    if prof is not None:
+                        prof.dump()
                     return
                 pending.append(item)
             while not self._q.empty() and len(pending) < self.max_batch:
@@ -289,6 +296,7 @@ class BatchedSpecEngine(ContinuousBatchEngine):
                 pending.append(item)
 
             now = time.perf_counter()
+            t_admit = now
             pending = [r for r in pending if not self._skip_before_admit(r, now)]
             still = []
             for req in pending:
@@ -306,7 +314,8 @@ class BatchedSpecEngine(ContinuousBatchEngine):
             pending = still
             self._stream(sent)
 
-            dead = self._collect_dead(self.state, time.perf_counter())
+            t_evict = time.perf_counter()
+            dead = self._collect_dead(self.state, t_evict)
             if dead:
                 dead_reqs = [self.state.reqs[i] for i in dead]
                 self.state.evict(dead)
@@ -316,7 +325,10 @@ class BatchedSpecEngine(ContinuousBatchEngine):
                     self.on_finish(r)
 
             if self.state.size > 0:
+                B = self.state.size
+                t_step = time.perf_counter()
                 finished = sorted(self.state.step())
+                t_deliver = time.perf_counter()
                 self._stream(sent)
                 done_reqs = [self.state.reqs[i] for i in finished]
                 if finished:
@@ -326,8 +338,19 @@ class BatchedSpecEngine(ContinuousBatchEngine):
                     r.status = "done"
                     self._emit("finish", r)
                     self.on_finish(r)
+                if prof is not None:
+                    t_end = time.perf_counter()
+                    prof.record(
+                        B,
+                        admit=t_evict - t_admit,
+                        evict=t_step - t_evict,
+                        step=t_deliver - t_step,
+                        deliver=t_end - t_deliver,
+                    )
 
             if stop and self.state.size == 0 and not pending and self._q.empty():
+                if prof is not None:
+                    prof.dump()
                 return
 
 

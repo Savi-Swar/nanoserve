@@ -1,0 +1,298 @@
+{
+ "sources": {
+  "served": [
+   "results/beat_policy_t4_vllm_first.json",
+   "results/beat_policy_t4_nanoserve_first.json",
+   "results/beat_graph_t4_vllm_first.json",
+   "results/beat_graph_t4_nanoserve_first.json"
+  ],
+  "offline": "results/stepprof_t4_spec.json"
+ },
+ "method": "each request's decode time (last token minus first token,\nclient side) over the verify steps it took. The steps per request are the\nsame at every concurrency (drafts depend only on the row's own context), so\nnanoserve's come from its forward counter at concurrency 1 (one row per\nforward), and vLLM's from its draft counter. vLLM counts a draft round only\nwhen it proposes, so its step count is a lower bound and its step time an\nupper bound. For the plain engines a step is one token.\n\nThe split of a served nanoserve step:\n- verify: the graph replay, which includes the upload of the virtual rows,\n  the forward, the final norm, the LM head and the argmax with its one sync\n  (stepprof's 'verify' phase; sampling cannot be separated from the forward\n  without a profiler, and is a single argmax);\n- lookup, build and accept: stepprof's host phases;\n- serving: everything the server adds, i.e. served step minus offline step.\n  It holds the HTTP and streaming path, detokenization, the scheduler loop,\n  and at concurrency 4 the prefills of newly admitted requests that stall the\n  batch. A profiler pass is needed to split it further.\n\nThe offline profile ran recent3 (3.4 tokens per step at batch 1), so the\nserved recent3 control is the like-for-like row; earliest2-6 adds a larger\nverify (more virtual rows) on top.",
+ "served": {
+  "vllm_ngram": {
+   "1": {
+    "beat_policy_t4_vllm_first": {
+     "mean": 19.683467036975347,
+     "min": 19.273672376039904,
+     "max": 19.89655052579042,
+     "steps_per_request": 56.34375,
+     "ttft_mean_ms": 54.653129447913194,
+     "tok_s_mean": 219.96184983116075
+    },
+    "beat_policy_t4_nanoserve_first": {
+     "mean": 19.964414212978383,
+     "min": 19.836577065445805,
+     "max": 20.089848916804904,
+     "steps_per_request": 56.34375,
+     "ttft_mean_ms": 56.15114976040066,
+     "tok_s_mean": 216.81362969197372
+    }
+   },
+   "4": {
+    "beat_policy_t4_vllm_first": {
+     "mean": 32.215794204104306,
+     "min": 31.40739511536317,
+     "max": 33.369672952856355,
+     "steps_per_request": 56.34375,
+     "ttft_mean_ms": 106.41633416666234,
+     "tok_s_mean": 514.4316172250983
+    },
+    "beat_policy_t4_nanoserve_first": {
+     "mean": 32.19216824995416,
+     "min": 31.50125669051586,
+     "max": 33.237515385469266,
+     "steps_per_request": 56.34375,
+     "ttft_mean_ms": 106.22182073959152,
+     "tok_s_mean": 514.6672828850719
+    }
+   }
+  },
+  "spec_graph+earliest2-6": {
+   "1": {
+    "beat_policy_t4_vllm_first": {
+     "mean": 24.610809557729066,
+     "min": 24.542843637514448,
+     "max": 24.73319281703085,
+     "steps_per_request": 54.3125,
+     "ttft_mean_ms": 60.86834791666126,
+     "tok_s_mean": 183.15672545530617
+    },
+    "beat_policy_t4_nanoserve_first": {
+     "mean": 24.593756901994407,
+     "min": 24.524501839470467,
+     "max": 24.71120469505162,
+     "steps_per_request": 54.3125,
+     "ttft_mean_ms": 60.63497130210275,
+     "tok_s_mean": 183.31015111785428
+    }
+   },
+   "4": {
+    "beat_policy_t4_vllm_first": {
+     "mean": 37.46068433352522,
+     "min": 37.2008284177222,
+     "max": 37.644424823360005,
+     "steps_per_request": 54.3125,
+     "ttft_mean_ms": 113.49502829165914,
+     "tok_s_mean": 461.26082460204657
+    },
+    "beat_policy_t4_nanoserve_first": {
+     "mean": 37.44684594265423,
+     "min": 37.26106909321019,
+     "max": 37.554323786536116,
+     "steps_per_request": 54.3125,
+     "ttft_mean_ms": 115.25377287501708,
+     "tok_s_mean": 460.8318719891774
+    }
+   }
+  },
+  "spec_graph+recent3 (control)": {
+   "1": {
+    "beat_policy_t4_vllm_first": {
+     "mean": 23.1799401555452,
+     "min": 23.164223701111837,
+     "max": 23.20354466126048,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 61.59759686456804,
+     "tok_s_mean": 157.53934564726146
+    },
+    "beat_policy_t4_nanoserve_first": {
+     "mean": 23.120320004324967,
+     "min": 23.028681582947485,
+     "max": 23.205310916589198,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 60.46607792708395,
+     "tok_s_mean": 158.04342436710976
+    }
+   },
+   "4": {
+    "beat_policy_t4_vllm_first": {
+     "mean": 33.70622028544963,
+     "min": 33.47429919091788,
+     "max": 34.016643094068364,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 118.06113745833831,
+     "tok_s_mean": 414.0605044911977
+    },
+    "beat_policy_t4_nanoserve_first": {
+     "mean": 33.50202290083421,
+     "min": 33.30903651297525,
+     "max": 33.74238609638562,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 113.15108136457752,
+     "tok_s_mean": 417.1254184957086
+    }
+   }
+  },
+  "spec_graph recent3 (beat-graph3)": {
+   "1": {
+    "beat_graph_t4_vllm_first": {
+     "mean": 23.802222707599505,
+     "min": 23.581819707599845,
+     "max": 24.016369183966727,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 62.49802983131474,
+     "tok_s_mean": 153.50167201860774
+    },
+    "beat_graph_t4_nanoserve_first": {
+     "mean": 23.797739318628537,
+     "min": 23.529371139018174,
+     "max": 24.047986243744646,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 62.111283756274815,
+     "tok_s_mean": 153.5670646231494
+    }
+   },
+   "4": {
+    "beat_graph_t4_vllm_first": {
+     "mean": 34.51011542048231,
+     "min": 34.06681416496791,
+     "max": 35.20587125949937,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 124.25539513745889,
+     "tok_s_mean": 403.53478395018647
+    },
+    "beat_graph_t4_nanoserve_first": {
+     "mean": 34.73083483503252,
+     "min": 34.15401330954642,
+     "max": 35.47758221779341,
+     "steps_per_request": 67.4375,
+     "ttft_mean_ms": 121.77798201248038,
+     "tok_s_mean": 401.70753685700066
+    }
+   }
+  },
+  "vllm (no speculation, beat-graph3)": {
+   "1": {
+    "beat_graph_t4_vllm_first": {
+     "mean": 22.97475394009807,
+     "min": 22.58646923897058,
+     "max": 23.099520845220624,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 48.25840586249157,
+     "tok_s_mean": 43.339876510177916
+    },
+    "beat_graph_t4_nanoserve_first": {
+     "mean": 23.115555823333416,
+     "min": 23.056971048039237,
+     "max": 23.21648421936268,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 48.29195723120279,
+     "tok_s_mean": 43.07686547195433
+    }
+   },
+   "4": {
+    "beat_graph_t4_vllm_first": {
+     "mean": 17.758536752990217,
+     "min": 17.72061271715697,
+     "max": 17.799679258210745,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 98.31589163124903,
+     "tok_s_mean": 221.3153095948448
+    },
+    "beat_graph_t4_nanoserve_first": {
+     "mean": 17.743151181960357,
+     "min": 17.717186545098237,
+     "max": 17.77588776323513,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 98.69994189999716,
+     "tok_s_mean": 221.4836217170805
+    }
+   }
+  },
+  "nanoserve compiled (no speculation, beat-graph3)": {
+   "1": {
+    "beat_graph_t4_vllm_first": {
+     "mean": 21.88583532443627,
+     "min": 21.622681545588197,
+     "max": 22.033101202941072,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 64.13801399377803,
+     "tok_s_mean": 45.35017003355891
+    },
+    "beat_graph_t4_nanoserve_first": {
+     "mean": 21.88054460992647,
+     "min": 21.602313075000072,
+     "max": 22.02651761911814,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 64.5796267437504,
+     "tok_s_mean": 45.357656566689585
+    }
+   },
+   "4": {
+    "beat_graph_t4_vllm_first": {
+     "mean": 19.655261036470527,
+     "min": 19.5823887617645,
+     "max": 19.740680801960625,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 271.6285670874953,
+     "tok_s_mean": 193.78963631392963
+    },
+    "beat_graph_t4_nanoserve_first": {
+     "mean": 19.65812185882357,
+     "min": 19.587911837132033,
+     "max": 19.788682155024606,
+     "steps_per_request": 255.0,
+     "ttft_mean_ms": 270.3211857312226,
+     "tok_s_mean": 193.8090120800645
+    }
+   }
+  }
+ },
+ "breakdown": {
+  "c1": {
+   "vllm_ngram_step_ms_upper_bound": 19.823940624976863,
+   "spec_graph_earliest2_6_step_ms": 24.602283229861737,
+   "gap_ms": 4.778342604884873,
+   "split_of_the_recent3_control_ms": {
+    "verify (graph replay: upload, forward, LM head, argmax, sync)": 17.717030083334368,
+    "lookup": 0.08410168333815211,
+    "build": 0.015609383334928376,
+    "accept": 0.025238766667712298,
+    "offline step not in a phase": 0.3029650833279156,
+    "serving (served minus offline step)": 5.005185079932005,
+    "total (served control step)": 23.15013007993508
+   },
+   "earliest2_6_minus_control_ms": 1.4521531499266551,
+   "offline_spec_graph_step_ms": 18.144945000003077,
+   "offline_gpu_busy_ms": 17.978036200000002,
+   "offline_gemm_ms": 13.892099533333338,
+   "plain_compiled": {
+    "offline_step_ms": 17.668736449993123,
+    "served_step_ms": 21.883189967181373,
+    "serving_ms": 4.21445351718825
+   }
+  },
+  "c4": {
+   "vllm_ngram_step_ms_upper_bound": 32.20398122702923,
+   "spec_graph_earliest2_6_step_ms": 37.45376513808972,
+   "gap_ms": 5.24978391106049,
+   "split_of_the_recent3_control_ms": {
+    "verify (graph replay: upload, forward, LM head, argmax, sync)": 25.913020883329335,
+    "lookup": 0.2876110999949333,
+    "build": 0.020873883332228615,
+    "accept": 0.03389891666643052,
+    "offline step not in a phase": 0.13849363333614662,
+    "serving (served minus offline step)": 7.210223176482852,
+    "total (served control step)": 33.604121593141926
+   },
+   "earliest2_6_minus_control_ms": 3.8496435449477957,
+   "offline_spec_graph_step_ms": 26.393898416659074,
+   "offline_gpu_busy_ms": 25.350902533333286,
+   "offline_gemm_ms": 17.097847866666648,
+   "plain_compiled": {
+    "offline_step_ms": 17.779957216667224,
+    "served_step_ms": 19.65669144764705,
+    "serving_ms": 1.8767342309798245
+   }
+  }
+ },
+ "serving_share_found_on_cpu": "bench.hostprof (the real server and spec engine loop around a fixed-latency stub forward, Apple M4) reproduced the served overhead: 5.00 ms per step at c1 (results/hostprof_mac.json), of which the engine loop's own host work is 0.17 ms. The rest was the stream reader polling its queue every 250 ms: each streamed response closed up to 250 ms after its last token. With the end marker (server/service.py) the same bench gives 0.37 ms at c1 and 1.07 ms at c4 (results/hostprof_mac_streamfix.json). The T4 effect is unmeasured.",
+ "not_separable_without_a_profiler": [
+  "sampling (one argmax) from the verify forward: both are inside the graph replay",
+  "the serving share among HTTP/streaming, detokenization and the scheduler loop",
+  "at c4, prefills of newly admitted requests from the decode steps they stall",
+  "vLLM's own step split: only its totals and draft counters are recorded",
+  "whether spec_graph's verify buckets run compiled layers: the server logs show torch._dynamo hitting its recompile limit (64) during capture"
+ ]
+}

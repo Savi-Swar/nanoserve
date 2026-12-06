@@ -61,17 +61,36 @@ class _Metrics:
         self.start = time.perf_counter()
 
 
+_END = object()  # queued after a stream's last piece: the reader stops at once
+
+
 class _Stream:
     """A live SSE connection's buffer: bounded token queue + a done signal."""
 
     __slots__ = ("done", "q", "req", "sent_role", "status")
+    # how often the reader re-checks `done` when the queue is empty; with the
+    # end marker it only matters when the marker could not be queued
+    POLL = 0.25
 
     def __init__(self, maxbuf: int):
-        self.q: queue.Queue[str] = queue.Queue(maxsize=maxbuf)
+        self.q: queue.Queue = queue.Queue(maxsize=maxbuf)
         self.done = threading.Event()
         self.status = "running"
         self.req: Request | None = None
         self.sent_role = False  # chat stream: first delta carries the role
+
+    def finish(self, status: str) -> None:
+        """Mark the stream done and wake its reader. Setting `done` alone left
+        the reader blocked in q.get until its poll timeout, so every streamed
+        response closed up to POLL (250 ms) after its last token: 4.6 of the
+        5.0 ms per step the server added to spec_graph at concurrency 1
+        (bench/hostprof.py, results/hostprof_mac.json)."""
+        self.status = status
+        self.done.set()
+        try:
+            self.q.put_nowait(_END)
+        except queue.Full:
+            pass  # a full buffer: the reader drains it, then sees `done`
 
 
 class _Track:
@@ -393,8 +412,7 @@ class InferenceService:
         self.telemetry.counter("queue_depth", self._inflight)
         st = self._streams.get(req.id)
         if st is not None:
-            st.status = req.status
-            st.done.set()
+            st.finish(req.status)
         with self._lock:
             ev = self._events.get(req.id)
         if ev:
@@ -525,10 +543,14 @@ class InferenceService:
         try:
             while True:
                 try:
-                    yield st.q.get(timeout=0.25)
+                    piece = st.q.get(timeout=st.POLL)
                 except queue.Empty:
                     if st.done.is_set() and st.q.empty():
                         break
+                    continue
+                if piece is _END:
+                    break
+                yield piece
         finally:
             with self._lock:
                 self._streams.pop(rid, None)

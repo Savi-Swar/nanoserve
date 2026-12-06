@@ -28,6 +28,9 @@ Phase "loop" splits the serving loop outside the decode step
 (server.loopprof): nanoserve alone at concurrency 8 and 32 with
 NANOSERVE_LOOP_PROF set, at each commit in NANOSERVE_LOOP_SHAS (default:
 the pinned one), so a loop change is compared within one session.
+Phase "stepsplit" profiles a served speculative step on both servers
+(vLLM n-gram and spec_graph earliest2-6) and serves nanoserve at
+NANOSERVE_BASE_SHA in the same session as the control for a host fix.
 Phase "lora" runs bench.lora_study on CUDA at each commit in
 NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
 commit order, so a LoRA change gets a before/after within one session.
@@ -51,6 +54,7 @@ RUNS = os.environ.get("NANOSERVE_RUNS", "5")
 PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
 LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
 LORA_SHAS = [s for s in os.environ.get("NANOSERVE_LORA_SHAS", "").split(",") if s]
+BASE_SHA = os.environ.get("NANOSERVE_BASE_SHA", "")
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # beat phase: the nanoserve speculation engine and the results' file stem
 # (spec_cont -> beat_screen_t4_*, the first screen; spec_graph -> its rerun)
@@ -252,6 +256,80 @@ def beat_phase() -> int:
     return rc
 
 
+VLLM_NGRAM = (
+    '{"method": "ngram", "num_speculative_tokens": 8, '
+    '"prompt_lookup_min": 2, "prompt_lookup_max": 4}'
+)
+
+
+def stepsplit_phase() -> int:
+    """Where a served speculative step goes, on both servers, in one session.
+    1. vLLM's verify round in-process with torch.profiler
+       (scripts/vllm_stepprof.py --spec-config): wall and GPU kernel time per
+       round at batch 1 and 4 on the grounded-edit prompts, 255 tokens.
+    2. nanoserve's offline spec_graph step (bench.stepprof): phases and
+       kernels at batch 1 and 4.
+    3. Both servers served as in the beat phase (earliest2-6, c1 and c4, both
+       orders, 2 runs) with NANOSERVE_LOOP_PROF on, so nanoserve's loop is
+       split into admit / evict / step / deliver.
+    4. The same session's control for the stream-end fix: nanoserve at
+       NANOSERVE_BASE_SHA (default: SHA's first parent), served alone from
+       a second worktree between the two rounds above."""
+    install_vllm()
+    rc = sh(
+        f"{VLLM_VENV}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
+        f"--batches 1 4 --steps 255 --reps 3 --prompt grounded-edit "
+        f"--spec-config '{VLLM_NGRAM}' --out {OUT}/stepprof_t4_vllm_spec.json",
+        cwd=REPO,
+        check=False,
+    )
+    rc |= sh(
+        f".venv/bin/python -m bench.stepprof --device cuda --model {MODEL} "
+        "--engines spec_graph paged_fused_graph_compiled --batches 1 4 "
+        "--steps 20 --repeats 3 --prompt grounded-edit --label t4_stepsplit",
+        cwd=REPO,
+        check=False,
+    )
+    if os.path.exists(f"{REPO}/results/stepprof_t4_stepsplit.json"):
+        shutil.copy(f"{REPO}/results/stepprof_t4_stepsplit.json", OUT)
+    # the stream-end fix's same-session control: nanoserve at BASE (the
+    # commit before the fix) in a second worktree, served in the order
+    # V F B | B F V so drift hits both commits alike
+    base = (
+        BASE_SHA
+        or subprocess.run(
+            ["git", "rev-parse", f"{SHA}^1"], cwd=REPO, capture_output=True, text=True
+        ).stdout.strip()
+    )
+    base_dir = "/tmp/nanoserve-base"
+    rc |= sh(
+        f"git worktree add -f {base_dir} {base} && git -C {base_dir} log --oneline -1",
+        cwd=REPO,
+        check=False,
+    )
+    os.makedirs(f"{OUT}/loopprof", exist_ok=True)
+
+    def served(servers: list[str], cwd: str, name: str, prof: bool) -> int:
+        env = f"NANOSERVE_LOOP_PROF={OUT}/loopprof/{name}.json " if prof else ""
+        return sh(
+            f"{env}{REPO}/.venv/bin/python -m bench.compare --workload grounded-edit "
+            f"--servers {' '.join(servers)} --vllm-python {VLLM_VENV}/bin/python "
+            f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
+            f"--spec-lookup earliest2-6 --model {MODEL} --concurrency 1 4 "
+            f"--runs 2 --requests 32 --max-tokens 256 --warmup 8 --wait-quiet 60 "
+            f"--max-swap-gb 0 --out {OUT}/stepsplit_t4_{name}.json "
+            f"--md {OUT}/stepsplit_t4_{name}.md",
+            cwd=cwd,
+            check=False,
+        )
+
+    rc |= served(["vllm_ngram", "nanoserve_spec"], REPO, "vllm_first", True)
+    rc |= served(["nanoserve_spec"], base_dir, "base_1", False)
+    rc |= served(["nanoserve_spec"], base_dir, "base_2", False)
+    rc |= served(["nanoserve_spec", "vllm_ngram"], REPO, "nanoserve_first", True)
+    return rc
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
@@ -319,6 +397,8 @@ def main() -> int:
         rc |= vllm_phase()
     if "prefix" in PHASES:
         rc |= prefix_phase()
+    if "stepsplit" in PHASES:
+        rc |= stepsplit_phase()
     if "beat" in PHASES:
         rc |= beat_phase()
     for name in (
