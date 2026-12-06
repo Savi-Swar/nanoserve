@@ -59,12 +59,26 @@ def main(argv=None) -> int:
     p.add_argument("--rows", type=int, default=12)
     p.add_argument("--gpu-mem", type=float, default=0.85)
     p.add_argument("--out", default="results/stepprof_t4_vllm.json")
+    p.add_argument(
+        "--spec-config",
+        default=None,
+        help="JSON --speculative-config, e.g. bench.compare's n-gram one; with "
+        "it a step is a verify round, counted from vLLM's draft counter",
+    )
+    p.add_argument(
+        "--prompt",
+        choices=["fox", "grounded-edit"],
+        default="fox",
+        help="grounded-edit: bench/grounded_edit.py's copy-heavy prompts "
+        "(row i gets prompt i), whole, instead of --ctx tokens of TEXT",
+    )
     args = p.parse_args(argv)
 
     import torch
     import vllm
     from vllm import LLM, SamplingParams
 
+    spec = json.loads(args.spec_config) if args.spec_config else None
     llm = LLM(
         model=args.model,
         dtype="float16",
@@ -72,9 +86,29 @@ def main(argv=None) -> int:
         max_model_len=2048,
         gpu_memory_utilization=args.gpu_mem,
         seed=0,
+        # the draft counter is read through llm.get_metrics(), which needs stats on
+        **({"speculative_config": spec, "disable_log_stats": False} if spec else {}),
     )
     tok = llm.get_tokenizer()
     ids = tok.encode(TEXT)[: args.ctx]
+    if args.prompt == "grounded-edit":
+        import sys
+
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from bench.grounded_edit import prompts as ge_prompts
+
+        rows = [tok.encode(x) for x in ge_prompts()]
+    else:
+        rows = [ids]
+
+    def drafts() -> float:
+        """vLLM's draft-round counter (one per verify round per request)."""
+        total = 0.0
+        for m in llm.get_metrics():
+            if m.name.endswith("spec_decode_num_drafts"):
+                total += float(getattr(m, "value", 0.0))
+        return total
+
     env = {
         "model": args.model,
         "vllm": vllm.__version__,
@@ -85,11 +119,13 @@ def main(argv=None) -> int:
         "reps": args.reps,
         "max_num_seqs": max(args.batches),
         "method": "difference of generate(max_tokens=1+steps) and generate(max_tokens=1)",
+        "speculative_config": spec,
+        "prompt": args.prompt,
     }
     print(json.dumps(env), flush=True)
 
     def gen(B: int, n: int) -> float:
-        prompts = [{"prompt_token_ids": list(ids)} for _ in range(B)]
+        prompts = [{"prompt_token_ids": list(rows[i % len(rows)])} for i in range(B)]
         sp = SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
         torch.cuda.synchronize()
         t = time.perf_counter()
@@ -104,12 +140,21 @@ def main(argv=None) -> int:
         for _ in range(3):  # warm: graphs, allocator, compile caches
             gen(B, 1)
             gen(B, 1 + S)
-        short, long_ = [], []
+        short, long_, rounds = [], [], []
         for _ in range(args.reps):  # interleaved so drift hits both
             short.append(gen(B, 1))
+            d0 = drafts() if spec else 0.0
             long_.append(gen(B, 1 + S))
-        per_step = [(lo - sh) / S * 1e3 for sh, lo in zip(short, long_)]
-        step_ms = (statistics.median(long_) - statistics.median(short)) / S * 1e3
+            # verify rounds the S extra tokens took (per request; all B rows
+            # verify together, so a batch step is one round of each row)
+            rounds.append((drafts() - d0) / B if spec else float(S))
+        R = statistics.median(rounds)
+        if R <= 0:
+            raise SystemExit(
+                "no verify rounds counted: llm.get_metrics() has no draft counter"
+            )
+        per_step = [(lo - sh) / r * 1e3 for sh, lo, r in zip(short, long_, rounds)]
+        step_ms = (statistics.median(long_) - statistics.median(short)) / R * 1e3
 
         acts = [
             torch.profiler.ProfilerActivity.CPU,
@@ -125,7 +170,7 @@ def main(argv=None) -> int:
             us0, n0 = ks.get(name, (0.0, 0))
             d_us, d_n = us - us0, n - n0
             if d_us > 0:
-                diff[name] = (d_us / S / 1e3, d_n / S)
+                diff[name] = (d_us / R / 1e3, d_n / R)
         busy = sum(v[0] for v in diff.values())
         top = sorted(diff.items(), key=lambda kv: -kv[1][0])[: args.rows]
         row = {
@@ -133,10 +178,12 @@ def main(argv=None) -> int:
             "B": B,
             "ctx_tokens": len(ids),
             "steps": S,
+            "verify_rounds": R,
+            "tokens_per_round": S / R,
             "step_ms": step_ms,
             "step_ms_min": min(per_step),
             "step_ms_max": max(per_step),
-            "tok_s": B / (step_ms / 1e3),
+            "tok_s": B * (S / R) / (step_ms / 1e3),
             "gpu_busy_ms_per_step": busy,
             "top_kernels": [
                 {
