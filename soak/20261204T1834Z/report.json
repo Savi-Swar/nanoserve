@@ -1,55 +1,48 @@
 {
- "rows": 9559,
+ "rows": 11074,
  "first": "2026-12-04T18:34:58Z",
- "last": "2026-12-06T10:31:04Z",
- "legs": 7,
- "covered_h": 39.94,
+ "last": "2026-12-06T16:13:41Z",
+ "legs": 8,
+ "covered_h": 45.65,
  "gaps": [],
  "chat": {
-  "n": 6624,
-  "ok": 4595,
-  "availability_pct": 69.369,
+  "n": 7707,
+  "ok": 5677,
+  "availability_pct": 73.66,
   "codes": {
    "0": 2024,
-   "200": 4598,
-   "429": 2
+   "200": 5680,
+   "429": 3
   },
-  "total_p50_s": 0.968,
-  "total_p99_s": 12.343,
-  "ttft_p50_s": 0.231,
-  "ttft_p99_s": 7.261
+  "total_p50_s": 0.998,
+  "total_p99_s": 8.337,
+  "ttft_p50_s": 0.258,
+  "ttft_p99_s": 5.4
  },
  "health": {
-  "n": 2305,
-  "ok": 1526,
-  "availability_pct": 66.204,
+  "n": 2647,
+  "ok": 1868,
+  "availability_pct": 70.57,
   "codes": {
    "0": 779,
-   "200": 1526
+   "200": 1868
   },
-  "total_p50_s": 0.119,
-  "total_p99_s": 8.036
+  "total_p50_s": 0.141,
+  "total_p99_s": 5.403
  },
  "burst": {
-  "bursts": 21,
-  "with_429": 13,
-  "with_5xx_or_error": 21,
+  "bursts": 24,
+  "with_429": 16,
+  "with_5xx_or_error": 24,
   "codes": {
    "0": 240,
-   "200": 106,
-   "429": 131,
-   "502": 1,
-   "503": 152
+   "200": 133,
+   "429": 161,
+   "502": 2,
+   "503": 184
   }
  },
  "failures": [
-  {
-   "utc_iso": "2026-12-05T19:15:35Z",
-   "leg": "5",
-   "kind": "health",
-   "code": 0,
-   "error": "URLError"
-  },
   {
    "utc_iso": "2026-12-05T19:16:05Z",
    "leg": "5",
@@ -182,7 +175,14 @@
    "kind": "chat",
    "code": 429,
    "error": "retry-after=1"
+  },
+  {
+   "utc_iso": "2026-12-06T12:41:50Z",
+   "leg": "8",
+   "kind": "chat",
+   "code": 429,
+   "error": "retry-after=1"
   }
  ],
- "failure_count": 2808
+ "failure_count": 2809
 }
