@@ -422,7 +422,10 @@
   },
   {
    "text": "4.0",
-   "expr": "rx(S, r'Qwen2.5-0.5B\\s+generic [\\d.]+\\s+grounded ([\\d.]+)')",
+   "expr": [
+    "rx(S, r'Qwen2.5-0.5B\\s+generic [\\d.]+\\s+grounded ([\\d.]+)')",
+    "max(m['verify_over_per_row'] for m in j('results/attnv2_t4_summary.json')['microbench'])"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1521,7 +1524,10 @@
   },
   {
    "text": "99",
-   "expr": "(sum([r['ttft_p50_ms'] for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==1 for r in x['runs']])/5)",
+   "expr": [
+    "(sum([r['ttft_p50_ms'] for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==1 for r in x['runs']])/5)",
+    "max(m['sdpa_us'] for m in j('results/attnv2_t4_summary.json')['microbench'])"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -1591,7 +1597,10 @@
   },
   {
    "text": "17.8",
-   "expr": "100*j('results/overhead_gate.json')['max_overhead_share']",
+   "expr": [
+    "100*j('results/overhead_gate.json')['max_overhead_share']",
+    "j('results/attnv2_t4_summary.json')['offline_step_ms']['off']['B1']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2357,7 +2366,10 @@
   },
   {
    "text": "0.83",
-   "expr": "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs']]))",
+   "expr": [
+    "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs']]))",
+    "j('results/attnv2_t4_summary.json')['served']['c1']['on_over_off']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -2566,7 +2578,8 @@
   {
    "text": "0.84",
    "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['base_over_vllm_mean']"
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['base_over_vllm_mean']",
+    "j('results/attnv2_t4_summary.json')['served']['c4']['on_over_off']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2897,6 +2910,59 @@
     "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_max']"
    ],
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "2.0",
+   "expr": [
+    "min(m['verify_over_per_row'] for m in j('results/attnv2_t4_summary.json')['microbench'])"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "78",
+   "expr": [
+    "min(m['sdpa_us'] for m in j('results/attnv2_t4_summary.json')['microbench'])"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "21.6",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['offline_step_ms']['on']['B1']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "25.9",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['offline_step_ms']['off']['B4']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "32.3",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['offline_step_ms']['on']['B4']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "224.9",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['served']['c1']['off']['tok_s_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "219.8",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "40",
+   "literal": "the number of streaming multiprocessors on an NVIDIA T4 (a hardware spec, not a measurement)"
   }
  ]
 }
