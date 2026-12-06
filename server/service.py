@@ -44,6 +44,9 @@ from .request import Request, SamplingParams
 from .stops import StopWatch
 from .telemetry import Telemetry, new_span_id, new_trace_id, parse_traceparent
 
+# prompt-lookup policy spec_cont and spec_graph serve unless told otherwise
+DEFAULT_SPEC_LOOKUP = "earliest2-6"
+
 
 class _Metrics:
     def __init__(self):
@@ -227,8 +230,12 @@ class InferenceService:
                 cfg["ngram"] = draft_lookup
             if draft_k:
                 cfg["draft"] = draft_k
-            if spec_lookup:
-                cfg["lookup"] = spec_lookup
+            # the served default policy (server/spec_draft.py): the policy
+            # replay on grounded-edit (results/draft_sim_cpu.json) and the T4
+            # run (results/beat_policy_t4_*.json) put earliest2-6 first; an
+            # explicit --draft-lookup N keeps the old recent-N lookup
+            if spec_lookup or not draft_lookup:
+                cfg["lookup"] = spec_lookup or DEFAULT_SPEC_LOOKUP
         self.engine = ENGINES[engine](
             model,
             on_finish=self._on_finish,

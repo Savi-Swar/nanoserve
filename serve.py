@@ -112,7 +112,7 @@ def main():
         metavar="POLICY",
         help="spec_cont / spec_graph: prompt-lookup policy, recent|earliest|"
         "longest + N or N-M (n-gram lengths tried, longest first), e.g. "
-        "longest2-4 (default: recent + --draft-lookup, i.e. recent3)",
+        "longest2-4 (default: earliest2-6, or recent + --draft-lookup when that is set)",
     )
     p.add_argument(
         "--draft-lookup",
