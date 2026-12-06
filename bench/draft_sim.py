@@ -113,29 +113,38 @@ def generate(args) -> dict:
     reqs = [Request(i, "", sp, prompt_ids=list(p)) for i, p in enumerate(ids)]
     n = len(reqs)
     blocks = n * ((max(map(len, ids)) + args.max_tokens) // 16 + 3) + 64
-    prev = use_triton_attention(runner.model)
+    cuda = str(runner.device).startswith("cuda")
+    # On CUDA this is the served engine (compiled graphed decode, Triton
+    # attention), so recent3's replay can be checked against the served step
+    # count. Off CUDA it is the same paged engine without graphs or Triton, in
+    # the runner's CPU dtype (fp32): the same prompts and the same greedy rule,
+    # but not token-identical to a T4 run, so there is no step count to match.
+    prev = use_triton_attention(runner.model) if cuda else None
     try:
-        warm_decode_kernels(runner.model, block_size=16)
+        if cuda:
+            warm_decode_kernels(runner.model, block_size=16)
         st = PagedBatchState(
             runner,
             num_blocks=blocks,
             block_size=16,
-            fused=True,
-            graphs=True,
+            fused=cuda,
+            graphs=cuda,
             graph_buckets=graph_buckets_for(n),
-            graph_compile=True,
+            graph_compile=cuda,
         )
         st.add(reqs)
         while st.any_active:
             st.step()
-        if torch.cuda.is_available():
+        if cuda:
             torch.cuda.synchronize()
     finally:
-        restore_attention(runner.model, prev)
+        if cuda:
+            restore_attention(runner.model, prev)
     env = environment(argparse.Namespace(model=args.model), runner)
     return {
         "environment": env,
-        "engine": "paged_fused_graph_compiled",
+        "engine": "paged_fused_graph_compiled" if cuda else "paged",
+        "dtype": str(runner.dtype).removeprefix("torch."),
         "batch": n,
         "max_tokens": args.max_tokens,
         "prompt_ids": ids,

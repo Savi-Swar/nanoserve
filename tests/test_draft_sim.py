@@ -160,3 +160,20 @@ def test_score_has_the_serving_policy_and_totals():
     assert res["recent3"]["committed"] == 5
     assert res["recent3"]["steps"] >= 1
     assert all(r["accepted"] <= r["drafted"] for r in res.values())
+
+
+def test_generate_off_cuda_is_plain_greedy(m, monkeypatch):
+    """The CPU reference path (no graphs, no Triton) returns every prompt's
+    greedy output at full length, the same tokens the plain engine gives."""
+    import argparse
+
+    import bench.grounded_edit
+    import server.model
+    from bench.draft_sim import generate
+
+    monkeypatch.setattr(server.model, "ModelRunner", lambda *a, **k: m)
+    monkeypatch.setattr(bench.grounded_edit, "prompts", lambda: PROMPTS)
+    out = generate(argparse.Namespace(model="tiny", device="cpu", max_tokens=N))
+    assert out["engine"] == "paged"
+    assert out["prompt_ids"] == [m.encode(p) for p in PROMPTS]
+    assert out["output_ids"] == [_greedy(m, p) for p in PROMPTS]
