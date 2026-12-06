@@ -25,10 +25,12 @@ class _Graph:
         self.replays += 1
 
 
-def _graphed(buckets=(1, 4, 8), cap=6):
+def _graphed(buckets=(1, 4, 8), cap=6, verify_attn=False):
     g = object.__new__(GraphedDecode)  # buffers only, no capture
     g.bs, g.cap, g.buckets, g.scratch_block = 16, cap, list(buckets), SCRATCH
     Bm = max(buckets)
+    g.verify_attn = verify_attn
+    g.seg = torch.ones(Bm, dtype=torch.long)
     g.tok = torch.zeros(Bm, 1, dtype=torch.long)
     g.pos = torch.zeros(Bm, 1, dtype=torch.long)
     g.tables = torch.full((Bm, cap), SCRATCH, dtype=torch.long)
@@ -65,6 +67,26 @@ def test_a_full_bucket_touches_no_pad_row():
     g.tables[5].fill_(3)  # beyond the bucket: not this step's business
     _step(g, 4, torch.tensor([[0], [1], [2], [3]]), torch.tensor([1, 2, 3, 4]))
     assert g.tables[5].tolist() == [3] * g.cap
+
+
+def test_pad_rows_become_one_row_segments_again_under_verify_attention():
+    """A row that started a segment (count 4) and is a pad row next step
+    must go back to count 1, or its program would read four rows' queries
+    and write four rows' outputs, past the live batch."""
+    g = _graphed(verify_attn=True)
+    live = torch.tensor([[0, 1]] * 4 + [[2, 3]] * 4)
+    lens = torch.tensor([20, 21, 22, 23, 30, 31, 32, 33])
+    seg = torch.tensor([4, 0, 0, 0, 4, 0, 0, 0])
+    tok = torch.arange(8).view(8, 1)
+    g.step(8, tok, lens.view(8, 1), live, lens, seg=seg)
+    assert g.seg.tolist() == seg.tolist()
+    # five rows in the bucket of 8: rows 5..7 pad; row 4 keeps the new count
+    seg5 = torch.tensor([4, 0, 0, 0, 1])
+    g.step(5, tok[:5], lens[:5].view(5, 1), live[:5], lens[:5], seg=seg5)
+    assert g.seg.tolist() == [4, 0, 0, 0, 1, 1, 1, 1]
+    # a plain step without counts: every row its own segment
+    g.step(3, tok[:3], lens[:3].view(3, 1), live[:3], lens[:3])
+    assert g.seg[:4].tolist() == [1, 1, 1, 1]
 
 
 class _Rotary:

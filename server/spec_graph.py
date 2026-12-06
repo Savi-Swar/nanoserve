@@ -30,12 +30,18 @@ before the row before it has written it; this engine refuses that flag.
 
 from __future__ import annotations
 
+import os
 import time
 
 import torch
 
 from .engine import graph_buckets_for
+from .kernels.verify_attention_triton import segments
 from .spec_batched import BatchedSpecEngine, SpecPagedState
+
+
+def verify_attn_enabled() -> bool:
+    return os.environ.get("NANOSERVE_VERIFY_ATTN", "0") == "1"
 
 
 class SpecGraphState(SpecPagedState):
@@ -61,6 +67,25 @@ class SpecGraphState(SpecPagedState):
                 "reads KV slots that other rows of the same step write"
             )
         self.max_rows = max_batch * (1 + draft)
+        # NANOSERVE_VERIFY_ATTN=1: attention reads each draft segment's KV
+        # once for all its virtual rows (kernels/verify_attention_triton.py)
+        # (single-device graphs only: the pipeline graphs take no counts)
+        self.verify_attn = verify_attn_enabled() and not getattr(
+            model, "pipeline", False
+        )
+        if self.verify_attn and str(model.device).startswith("cuda"):
+            from .kernels.verify_attention_triton import pick_config
+
+            cfg = model.model.config
+            pick_config(
+                cfg.num_attention_heads,
+                cfg.num_key_value_heads,
+                getattr(cfg, "head_dim", None)
+                or cfg.hidden_size // cfg.num_attention_heads,
+                block_size,
+                model.device,
+                model.dtype,
+            )
         super().__init__(
             model,
             num_blocks=num_blocks,
@@ -72,6 +97,7 @@ class SpecGraphState(SpecPagedState):
             graphs=True,
             graph_buckets=graph_buckets_for(self.max_rows),
             graph_compile=graph_compile,
+            verify_attn=self.verify_attn,
         )
         self.graph_steps = 0  # verify steps that replayed a captured graph
 
@@ -106,20 +132,21 @@ class SpecGraphState(SpecPagedState):
         return tok, pos, src
 
     def _upload(self, tok, pos, src):
-        """One host-to-device copy for the three index vectors, through a
-        pinned buffer on CUDA (see PagedBatchState._last_to_dev)."""
+        """One host-to-device copy for the index vectors (token, position,
+        source row, draft-segment count), through a pinned buffer on CUDA
+        (see PagedBatchState._last_to_dev)."""
         dev = self.m.device
         n = len(tok)
-        host = torch.tensor([tok, pos, src], dtype=torch.long)
+        host = torch.tensor([tok, pos, src, segments(src)], dtype=torch.long)
         if str(dev).startswith("cuda"):
-            # contiguous [3, n] view of a flat pinned buffer; safe to reuse
+            # contiguous [4, n] view of a flat pinned buffer; safe to reuse
             # because every step syncs on its argmax before the next upload
             pin = getattr(self, "_vr_pin", None)
-            if pin is None or pin.numel() < 3 * n:
-                pin = torch.empty(3 * max(n, self.max_rows), dtype=torch.long)
+            if pin is None or pin.numel() < 4 * n:
+                pin = torch.empty(4 * max(n, self.max_rows), dtype=torch.long)
                 pin = pin.pin_memory()
                 self._vr_pin = pin
-            view = pin[: 3 * n].view(3, n)
+            view = pin[: 4 * n].view(4, n)
             view.copy_(host)
             return view.to(dev, non_blocking=True)
         return host.to(dev)
@@ -133,6 +160,7 @@ class SpecGraphState(SpecPagedState):
         n = len(tok)
         dev_rows = self._upload(tok, pos, src)
         tok_t, pos_t, src_t = dev_rows[0], dev_rows[1], dev_rows[2]
+        seg_t = dev_rows[3] if self.verify_attn else None
         tables = self._tables_t.index_select(0, src_t)
         g = self._graphed
         if (
@@ -141,14 +169,17 @@ class SpecGraphState(SpecPagedState):
             and tables.shape[1] <= g.cap
             and max(pos) + 1 < g.cap * self.block_size
         ):
-            logits = g.step(n, tok_t.view(n, 1), pos_t.view(n, 1), tables, pos_t)
+            kw = {"seg": seg_t} if seg_t is not None else {}
+            logits = g.step(n, tok_t.view(n, 1), pos_t.view(n, 1), tables, pos_t, **kw)
             self.graph_steps += 1
         else:
             bs = self.block_size
             blk = tables.gather(1, (pos_t // bs).unsqueeze(1)).squeeze(1)
             slots = blk * bs + pos_t % bs
             T_max = max(pos)
-            cache = NanoPagedCache(self.store, tables, pos_t, slots, bs, max_len=T_max)
+            cache = NanoPagedCache(
+                self.store, tables, pos_t, slots, bs, max_len=T_max, seg_cnt=seg_t
+            )
             logits = self.m.model(
                 input_ids=tok_t.view(n, 1),
                 position_ids=pos_t.view(n, 1),

@@ -59,8 +59,13 @@ class GraphedDecode:
         table_cap: int,
         scratch_block: int,
         compile_layers: bool = False,
+        verify_attn: bool = False,
     ):
         self.m = model
+        # speculative verify (kernels/verify_attention_triton.py): the graphs
+        # also take each row's draft-segment count, so attention reads a
+        # segment's KV once for all its virtual rows
+        self.verify_attn = verify_attn
         self.compiled = compile_layers
         self.store = store
         self.bs = block_size
@@ -78,6 +83,7 @@ class GraphedDecode:
         )
         self.lens = torch.ones(Bm, dtype=torch.long, device=dev)
         self.slots = torch.zeros(Bm, dtype=torch.long, device=dev)
+        self.seg = torch.ones(Bm, dtype=torch.long, device=dev)
         self.cpos = torch.zeros(1, dtype=torch.long, device=dev)
         self.graphs: dict[int, torch.cuda.CUDAGraph] = {}
         self.out: dict[int, torch.Tensor] = {}
@@ -137,6 +143,7 @@ class GraphedDecode:
             self.slots[:Bp],
             self.bs,
             max_len=self.cap * self.bs - 1,
+            seg_cnt=self.seg[:Bp] if self.verify_attn else None,
         )
         out = self.m(
             input_ids=self.tok[:Bp],
@@ -170,7 +177,7 @@ class GraphedDecode:
         return None
 
     @torch.no_grad()
-    def step(self, B: int, tok, pos, tables, lens) -> torch.Tensor:
+    def step(self, B: int, tok, pos, tables, lens, seg=None) -> torch.Tensor:
         """Copy the live batch into the static buffers, replay, return
         logits[:B]. tables is [B, w] with w <= table_cap. Pad rows B..Bp-1
         are reset to the scratch sequence on every step: a pad row writes its
@@ -183,9 +190,18 @@ class GraphedDecode:
         self.pos[:B].copy_(pos)
         self.tables[:B, : tables.shape[1]].copy_(tables)
         self.lens[:B].copy_(lens)
+        if self.verify_attn:
+            # pad rows stay their own one-row segments (filled with 1 at init
+            # and below); a plain step without counts is one row per segment
+            if seg is not None:
+                self.seg[:B].copy_(seg)
+            else:
+                self.seg[:B].fill_(1)
         if Bp > B:
             self.lens[B:Bp].fill_(1)
             self.tables[B:Bp].fill_(self.scratch_block)
+            if self.verify_attn:
+                self.seg[B:Bp].fill_(1)
         self.graphs[Bp].replay()
         return self.out[Bp][:B]
 

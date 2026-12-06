@@ -591,6 +591,11 @@ class InferenceService:
             "weights_dtype": weights,
             "quant": getattr(m, "quant", None),
             "tp": getattr(tp, "world", 1) if tp is not None else 1,
+            # spec_graph's verify attention kernel (NANOSERVE_VERIFY_ATTN);
+            # None for engines without it
+            "verify_attn": getattr(
+                getattr(self.engine, "state", None), "verify_attn", None
+            ),
         }
 
     def _spec_rows(self) -> list:
