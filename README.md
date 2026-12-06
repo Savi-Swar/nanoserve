@@ -449,6 +449,38 @@ four servers again returned the same text for all 32 prompts. The 1.15
 target is still not met. Matrix multiplies are now 13.9 of the 18.1 ms step,
 so the next gap is the GEMV kernels.
 
+**Drafting policy: 0.83 to 0.85 of vLLM, still a miss.** With greedy
+decoding and exact verification, what a request commits does not depend on
+what was drafted, only on how many verify steps it takes. So a drafting
+policy can be scored without a GPU: `bench/draft_sim.py` replays a policy
+over saved greedy outputs and counts the steps. The outputs here come from
+fp32 on a Kaggle CPU at commit `18f5057`
+([outputs](results/grounded_edit_ref_cpu.json),
+[scores](results/draft_sim_cpu.json)). On them the policy served so far
+(`recent3`: match the last three tokens, copy from the most recent match)
+takes 2,158 steps per run, the same count `spec_graph` took serving on the
+T4. Of 21 policies, `earliest2-6` does best: try suffixes of six down to two
+tokens, longest first, and copy from the earliest match. It takes 1,738 steps,
+0.805 of `recent3`, at 4.70 tokens per step. Most of the gain is allowing
+two-token matches (`recent2` takes 1,901); requiring four is worse (2,536).
+Served on a T4 at commit `42848d8` with `recent3` as a same-session control,
+in both orders ([vLLM first](results/beat_policy_t4_vllm_first.md),
+[nanoserve first](results/beat_policy_t4_nanoserve_first.md)), the server
+took 1,738 verify steps per run at concurrency 1, as the replay said. `spec_graph` with
+`earliest2-6` serves 183.2 and 183.3 tok/s at concurrency 1, against 157.5
+and 158.0 for the control and 220.0 and 216.8 for vLLM with n-gram
+speculation: 0.83 and 0.85 of vLLM, where the control gets 0.72 and 0.73.
+At concurrency 4 it serves 461.3 and 460.8, against 414.1 and 417.1 for the
+control and 514.4 and 514.7 for vLLM: 0.90 in both orders, where the control
+gets 0.80 and 0.81. vLLM's own runs spread by up to 7.5% of its mean, and no
+`earliest2-6` cell's range overlaps its control's. All three servers
+returned the same text for all 32 prompts. Drafting is no longer the gap:
+at concurrency 1 nanoserve verified 1,738 times per run and vLLM 1,803, and accepted drafts
+supplied 78.4% and 78.9% of the output tokens. What is left is time per
+step. `earliest2-6` is now the served default for `spec_cont` and
+`spec_graph`, measured served on `spec_graph` only (the run above passed it
+explicitly); `--draft-lookup N` keeps the old policy.
+
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,
 commit `b541bef`, clean tree, both orders, every run started at a 1-minute

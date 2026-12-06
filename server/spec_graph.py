@@ -51,6 +51,7 @@ class SpecGraphState(SpecPagedState):
         draft=8,
         max_batch=16,
         graph_compile=True,
+        lookup=None,
     ):
         from .kernels import fused_rope_attention as fra
 
@@ -66,6 +67,7 @@ class SpecGraphState(SpecPagedState):
             block_size=block_size,
             ngram=ngram,
             draft=draft,
+            lookup=lookup,
             fused=True,
             graphs=True,
             graph_buckets=graph_buckets_for(self.max_rows),
@@ -228,6 +230,7 @@ class SpecGraphEngine(BatchedSpecEngine):
         ngram=3,
         draft=8,
         graph_compile=True,
+        lookup=None,
     ):
         from .engine import Engine
         from .kernels.paged_attention_triton import (
@@ -249,6 +252,7 @@ class SpecGraphEngine(BatchedSpecEngine):
                 draft=draft,
                 max_batch=max_batch,
                 graph_compile=graph_compile,
+                lookup=lookup,
             )
         except Exception:
             from .kernels.paged_attention_triton import restore_attention

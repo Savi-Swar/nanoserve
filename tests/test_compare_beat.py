@@ -274,3 +274,97 @@ def test_parse_args_accepts_the_screen_command():
     assert a.servers == ["vllm", "vllm_ngram", "nanoserve", "nanoserve_spec"]
     assert a.spec_engine == "spec_cont"
     assert json.loads(a.vllm_spec_config)["method"] == "ngram"
+
+
+# --------------------------------------------------------------------------
+# two lookup policies in one session, and results that survive a cutoff
+# --------------------------------------------------------------------------
+def test_nanoserve_spec_at_policy_overrides_the_lookup_for_that_server_only():
+    import pytest
+
+    args = _args(
+        "--servers",
+        "vllm_ngram",
+        "nanoserve_spec@longest2-4",
+        "nanoserve_spec@recent3",
+        "--spec-engine",
+        "spec_graph",
+    )
+    a = compare.server_spec("nanoserve_spec@longest2-4", args, 1)
+    b = compare.server_spec("nanoserve_spec@recent3", args, 1)
+    plain = compare.server_spec("nanoserve_spec", args, 1)
+    assert a.cmd[a.cmd.index("--spec-lookup") + 1] == "longest2-4"
+    assert b.cmd[b.cmd.index("--spec-lookup") + 1] == "recent3"
+    assert "--spec-lookup" not in plain.cmd
+    # distinct names, so the two cells stay apart in the table
+    assert a.name == "nanoserve/spec_graph+longest2-4"
+    assert b.name == "nanoserve/spec_graph+recent3"
+    assert args.spec_lookup is None  # the override does not leak
+    for bad in ("nanoserve@recent3", "nanoserve_spec@sideways3", "vlm"):
+        with pytest.raises(SystemExit):
+            _args("--servers", bad)
+
+
+def test_result_is_written_after_every_run(tmp_path, monkeypatch):
+    """A run cut off partway (a Kaggle quota stop) keeps every finished run:
+    main writes the JSON after each timed run, marked incomplete."""
+    import pytest
+
+    out = tmp_path / "r.json"
+    seen = []
+
+    class FakeServer:
+        def __init__(self, spec, log):
+            self.info, self.spec = {}, spec
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def spec_counters(self):
+            return {}
+
+    calls = {"n": 0}
+
+    def fake_loop(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 4:  # the 2nd server's 2nd run never finishes
+            raise KeyboardInterrupt
+        return [], 1.0
+
+    def fake_summarize(r, *a):
+        return compare.RunResult(
+            **{f: 0 for f in compare.RunResult.__dataclass_fields__} | {"run": r}
+        )
+
+    monkeypatch.setattr(compare, "Server", FakeServer)
+    monkeypatch.setattr(compare, "closed_loop", fake_loop)
+    monkeypatch.setattr(compare, "summarize", fake_summarize)
+    monkeypatch.setattr(compare, "preflight", lambda a: None)
+    monkeypatch.setattr(compare, "gpu_state", lambda: None)
+    monkeypatch.setattr(compare, "wait_quiet", lambda *a: seen.append(a))
+    argv = [
+        "--servers",
+        "nanoserve_spec@recent3",
+        "nanoserve_spec@longest2-4",
+        "--concurrency",
+        "1",
+        "--runs",
+        "2",
+        "--warmup",
+        "0",
+        "--out",
+        str(out),
+        "--md",
+        str(tmp_path / "r.md"),
+    ]
+    with pytest.raises(KeyboardInterrupt):
+        compare.main(argv)
+    got = json.loads(out.read_text())
+    assert got["complete"] is False
+    assert [(c["server"], len(c["runs"])) for c in got["cells"]] == [
+        ("nanoserve/spec_cont+recent3", 2),
+        ("nanoserve/spec_cont+longest2-4", 1),
+    ]

@@ -144,7 +144,8 @@ def test_refuses_the_fused_rope_attention_flag(m, monkeypatch, attn):
         _state(m)
 
 
-def test_engine_serves_reference_tokens_and_restores_attention(m, ref):
+@pytest.mark.parametrize("lookup", [None, "longest2-4"])
+def test_engine_serves_reference_tokens_and_restores_attention(m, ref, lookup):
     import time
 
     from server.engine import ENGINES
@@ -152,7 +153,13 @@ def test_engine_serves_reference_tokens_and_restores_attention(m, ref):
     before = m.model.config._attn_implementation
     done = []
     eng = ENGINES["spec_graph"](
-        m, on_finish=done.append, max_batch=4, num_blocks=128, block_size=8, ngram=2
+        m,
+        on_finish=done.append,
+        max_batch=4,
+        num_blocks=128,
+        block_size=8,
+        ngram=2,
+        lookup=lookup,
     )
     eng.start()
     reqs = _reqs()

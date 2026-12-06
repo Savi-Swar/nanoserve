@@ -207,6 +207,9 @@ def nanoserve_spec(
         if args.draft_k:
             cmd += ["--draft-k", str(args.draft_k)]
             name += f"+k{args.draft_k}"
+        if args.spec_lookup:
+            cmd += ["--spec-lookup", args.spec_lookup]
+            name += f"+{args.spec_lookup}"
     if prefix_cache:
         cmd += ["--prefix-cache"]
         name += "+prefix"
@@ -1173,17 +1176,11 @@ def parse_args(argv=None):
         "--servers",
         nargs="+",
         default=["llamacpp", "nanoserve"],
-        choices=[
-            "nanoserve",
-            "nanoserve_prefix",
-            "nanoserve_tp",
-            "nanoserve_spec",
-            "llamacpp",
-            "vllm",
-            "vllm_ngram",
-        ],
-        help="nanoserve_spec: nanoserve on --spec-engine (prompt-lookup "
-        "speculation); vllm_ngram: vLLM with --vllm-spec-config",
+        type=server_choice,
+        help="one of " + ", ".join(SERVERS) + ". nanoserve_spec: nanoserve on "
+        "--spec-engine (prompt-lookup speculation); nanoserve_spec@POLICY: the "
+        "same at lookup POLICY (e.g. nanoserve_spec@longest2-4), so two policies "
+        "run in one session; vllm_ngram: vLLM with --vllm-spec-config",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1233,6 +1230,12 @@ def parse_args(argv=None):
         type=int,
         default=0,
         help="nanoserve_spec: longest draft per step (0 = serve.py default)",
+    )
+    p.add_argument(
+        "--spec-lookup",
+        default=None,
+        help="nanoserve_spec: prompt-lookup policy passed to serve.py "
+        "--spec-lookup (e.g. longest2-4; default: serve.py's)",
     )
     p.add_argument(
         "--vllm-spec-config",
@@ -1318,6 +1321,85 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
+SERVERS = (
+    "nanoserve",
+    "nanoserve_prefix",
+    "nanoserve_tp",
+    "nanoserve_spec",
+    "llamacpp",
+    "vllm",
+    "vllm_ngram",
+)
+
+
+def server_choice(s: str) -> str:
+    """--servers entry: a name from SERVERS, or nanoserve_spec@POLICY with a
+    prompt-lookup policy server.spec_draft.parse_lookup accepts."""
+    base, at, policy = s.partition("@")
+    if base not in SERVERS:
+        raise argparse.ArgumentTypeError(f"unknown server {s!r}")
+    if at:
+        if base != "nanoserve_spec":
+            raise argparse.ArgumentTypeError(
+                f"only nanoserve_spec takes @POLICY: {s!r}"
+            )
+        from server.spec_draft import parse_lookup
+
+        try:
+            parse_lookup(policy)
+        except ValueError as e:
+            raise argparse.ArgumentTypeError(str(e)) from None
+    return s
+
+
+def server_spec(which: str, args, C: int):
+    """ServerSpec for one --servers entry at concurrency C;
+    nanoserve_spec@POLICY overrides --spec-lookup for that server only."""
+    base, _, policy = which.partition("@")
+    a = argparse.Namespace(**{**vars(args), "spec_lookup": policy}) if policy else args
+    return {
+        "llamacpp": llamacpp_spec,
+        "vllm": vllm_spec,
+        "nanoserve": nanoserve_spec,
+        "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
+        "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
+        "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
+        "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
+    }[base](a, C)
+
+
+def write_result(path, env, args, reference, cells, complete) -> None:
+    """The result JSON. Written after every timed run (complete=False, the
+    cell in progress included), so a run cut off partway keeps every finished
+    run, then once more at the end."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(
+            {
+                "environment": env,
+                "args": vars(args),
+                "reference": reference,
+                "complete": complete,
+                "cells": [
+                    {
+                        "server": c.server,
+                        "concurrency": c.concurrency,
+                        "n_requests": c.n_requests,
+                        "cmd": c.cmd,
+                        "server_info": c.info,
+                        "spec_counters": c.spec,
+                        "runs": [asdict(r) for r in c.runs],
+                    }
+                    for c in cells
+                ],
+            },
+            f,
+            indent=1,
+        )
+    os.replace(tmp, path)
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
     if "llamacpp" in args.servers:
@@ -1366,17 +1448,7 @@ def main(argv=None) -> int:
 
     for which in args.servers:
         for C in args.concurrency:
-            spec = {
-                "llamacpp": llamacpp_spec,
-                "vllm": vllm_spec,
-                "nanoserve": nanoserve_spec,
-                "nanoserve_prefix": lambda a, c: nanoserve_spec(
-                    a, c, prefix_cache=True
-                ),
-                "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
-                "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
-                "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
-            }[which](args, C)
+            spec = server_spec(which, args, C)
             if which == "nanoserve" and args.label:
                 spec.name = f"nanoserve/{args.label}"
             n = args.requests or default_requests(C)
@@ -1384,7 +1456,8 @@ def main(argv=None) -> int:
                 f"\n=== {spec.name}  concurrency={C}  requests/run={n}  runs={args.runs}"
             )
             print("   ", " ".join(spec.cmd))
-            with Server(spec, os.path.join(logdir, f"{which}_c{C}.log")) as srv:
+            log = os.path.join(logdir, f"{which.replace('@', '_')}_c{C}.log")
+            with Server(spec, log) as srv:
                 if args.warmup:
                     closed_loop(
                         spec.port,
@@ -1432,6 +1505,10 @@ def main(argv=None) -> int:
                     )
                     res.gpu = gpu
                     runs.append(res)
+                    partial = Cell(spec.name, C, n, runs, spec.cmd)
+                    write_result(
+                        args.out, env, args, reference, [*cells, partial], False
+                    )
                     grown = memory_state()[0] - env["swap_used_mb_at_start"]
                     env["swap_growth_mb_max"] = max(
                         env.get("swap_growth_mb_max", 0.0), grown
@@ -1467,29 +1544,7 @@ def main(argv=None) -> int:
     footer = render_footer(cells, reference, args.runs, args)
     print("\n" + table + "\n\n" + footer)
 
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, "w") as f:
-        json.dump(
-            {
-                "environment": env,
-                "args": vars(args),
-                "reference": reference,
-                "cells": [
-                    {
-                        "server": c.server,
-                        "concurrency": c.concurrency,
-                        "n_requests": c.n_requests,
-                        "cmd": c.cmd,
-                        "server_info": c.info,
-                        "spec_counters": c.spec,
-                        "runs": [asdict(r) for r in c.runs],
-                    }
-                    for c in cells
-                ],
-            },
-            f,
-            indent=1,
-        )
+    write_result(args.out, env, args, reference, cells, True)
     with open(args.md, "w") as f:
         f.write(table + "\n\n" + footer + "\n")
     print(f"\nwrote {args.out}\nwrote {args.md}")

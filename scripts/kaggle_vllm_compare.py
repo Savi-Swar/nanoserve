@@ -56,6 +56,13 @@ TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 # (spec_cont -> beat_screen_t4_*, the first screen; spec_graph -> its rerun)
 SPEC_ENGINE = os.environ.get("NANOSERVE_SPEC_ENGINE", "spec_cont")
 BEAT_STEM = os.environ.get("NANOSERVE_BEAT_STEM", "beat_screen_t4")
+BEAT_SERVERS = os.environ.get(
+    "NANOSERVE_BEAT_SERVERS", "vllm,vllm_ngram,nanoserve,nanoserve_spec"
+).split(",")
+# prompt-lookup policy for nanoserve_spec (server/spec_draft.py); empty = default
+SPEC_LOOKUP = os.environ.get("NANOSERVE_SPEC_LOOKUP", "")
+# a second policy served as nanoserve_spec@POLICY in the same compare run: the control
+CONTROL_LOOKUP = os.environ.get("NANOSERVE_CONTROL_LOOKUP", "")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -217,19 +224,26 @@ def beat_phase() -> int:
     passage back with one rename, so most output tokens are in the prompt.
     Four servers, speculation on and off on each side, so a nanoserve win
     has to beat vLLM's own prompt lookup too. 32 requests per run (each
-    prompt once), 256 tokens each (all copy)."""
+    prompt once), 256 tokens each (all copy). NANOSERVE_BEAT_SERVERS picks a
+    subset, NANOSERVE_SPEC_LOOKUP the drafting policy, and
+    NANOSERVE_CONTROL_LOOKUP adds nanoserve_spec at a second policy to the same
+    runs. bench.compare writes its JSON after every timed run, so a session
+    stopped partway (GPU quota) keeps every finished run."""
     install_vllm()
     rc = 0
-    servers = ["vllm", "vllm_ngram", "nanoserve", "nanoserve_spec"]
-    for tag, order in (
-        ("vllm_first", servers),
-        ("nanoserve_first", servers[::-1]),
-    ):
+    # the control is one more server in the same compare run, so it shares
+    # the session, the card and the interleaving with the policy cells
+    servers = BEAT_SERVERS + (
+        [f"nanoserve_spec@{CONTROL_LOOKUP}"] if CONTROL_LOOKUP else []
+    )
+    runs = [("vllm_first", servers), ("nanoserve_first", servers[::-1])]
+    for tag, order in runs:
         rc |= sh(
             f".venv/bin/python -m bench.compare --workload grounded-edit "
             f"--servers {' '.join(order)} --vllm-python {VLLM_VENV}/bin/python "
             f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
-            f"--model {MODEL} --concurrency 1 4 --runs {RUNS} --requests 32 "
+            + (f"--spec-lookup {SPEC_LOOKUP} " if SPEC_LOOKUP else "")
+            + f"--model {MODEL} --concurrency 1 4 --runs {RUNS} --requests 32 "
             "--max-tokens 256 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
             f"--out {OUT}/{BEAT_STEM}_{tag}.json --md {OUT}/{BEAT_STEM}_{tag}.md",
             cwd=REPO,

@@ -39,6 +39,24 @@ def test_lookup_knobs_reach_the_engine(m):
     try:
         assert s.engine.state.ngram == 2
         assert s.engine.state.draft_len == 4
+        # an explicit n-gram length keeps the old recent-N lookup
+        assert s.engine.state.lookup == "recent2"
+    finally:
+        s.stop()
+
+
+@pytest.mark.parametrize(
+    ("kw", "want"),
+    [({}, "earliest2-6"), ({"spec_lookup": "longest2-4"}, "longest2-4")],
+)
+def test_served_lookup_default_is_earliest2_6(m, kw, want):
+    """The service serves the replay's best policy unless told otherwise."""
+    from server.service import DEFAULT_SPEC_LOOKUP, InferenceService
+
+    assert DEFAULT_SPEC_LOOKUP == "earliest2-6"
+    s = InferenceService(m, engine="spec_cont", max_batch=2, num_blocks=64, **kw)
+    try:
+        assert s.engine.state.lookup == want
     finally:
         s.stop()
 

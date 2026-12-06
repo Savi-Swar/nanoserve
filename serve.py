@@ -107,6 +107,14 @@ def main():
         "(default 6 / 8 / 8)",
     )
     p.add_argument(
+        "--spec-lookup",
+        default=None,
+        metavar="POLICY",
+        help="spec_cont / spec_graph: prompt-lookup policy, recent|earliest|"
+        "longest + N or N-M (n-gram lengths tried, longest first), e.g. "
+        "longest2-4 (default: earliest2-6, or recent + --draft-lookup when that is set)",
+    )
+    p.add_argument(
         "--draft-lookup",
         type=int,
         default=0,
@@ -261,6 +269,7 @@ def _serve(a, model, loras):
         draft_model=draft,
         draft_k=a.draft_k,
         draft_lookup=a.draft_lookup,
+        spec_lookup=a.spec_lookup,
         loras=loras,
         max_loras=a.max_loras,
         max_lora_rank=a.max_lora_rank,
