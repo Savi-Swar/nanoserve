@@ -167,3 +167,28 @@ def test_engine_serves_reference_tokens_and_restores_attention(m, ref):
     s = eng.stats()
     assert s["committed"] == sum(len(t) - 1 for t in ref) and s["graph_steps"] == 0
     assert m.model.config._attn_implementation == before
+
+
+def test_eos_inside_an_accepted_draft_ends_the_row_there(m, ref, attn, monkeypatch):
+    # pick an EOS that the reference emits mid-row (never as the prefill
+    # token): oracle drafts carry it and the tokens after it, and acceptance
+    # must stop right after it
+    eos = next(
+        t[k]
+        for t in ref
+        for k in range(2, N - 2)
+        if t[k] not in t[:k] and all(r[0] != t[k] for r in ref)
+    )
+    monkeypatch.setattr(m, "eos_id", eos)
+    sp = SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=False)
+    reqs = [Request(i, p, sp) for i, p in enumerate(PROMPTS)]
+    st = _state(m, draft=8)
+    st.add(reqs)
+    want = {r.id: ref[r.id] for r in reqs}
+    st._lookup = lambda ctx: _oracle(st, ctx, want)
+    _drain(st)
+    for r in reqs:
+        t = ref[r.id]
+        cut = t.index(eos) + 1 if eos in t else len(t)
+        assert r.output_tokens == t[:cut], r.id
+    assert any(eos in t for t in ref)

@@ -65,3 +65,55 @@ def test_a_full_bucket_touches_no_pad_row():
     g.tables[5].fill_(3)  # beyond the bucket: not this step's business
     _step(g, 4, torch.tensor([[0], [1], [2], [3]]), torch.tensor([1, 2, 3, 4]))
     assert g.tables[5].tolist() == [3] * g.cap
+
+
+class _Rotary:
+    def __call__(self, x, pos):
+        B = x.shape[0]
+        cos = pos.to(torch.float32).view(B, 1, 1).expand(B, 1, 2)
+        return cos, -cos
+
+
+def _pipeline(buckets=(1, 4, 8), cap=6):
+    from server.kernels.pp_graphs import StagePipelineGraphs
+
+    g = object.__new__(StagePipelineGraphs)  # buffers only, no capture
+    g.buckets, g.cap, g.scratch_block = list(buckets), cap, SCRATCH
+    g.d0 = g.d1 = "cpu"
+    g.dt = torch.float32
+    Bm = max(buckets)
+
+    def statics():
+        return {
+            "tok": torch.zeros(Bm, 1, dtype=torch.long),
+            "pos": torch.zeros(Bm, 1, dtype=torch.long),
+            "tables": torch.full((Bm, cap), SCRATCH, dtype=torch.long),
+            "lens": torch.ones(Bm, dtype=torch.long),
+        }
+
+    g.s0, g.s1 = statics(), statics()
+    g.rotary = _Rotary()
+    g._rope_x = torch.zeros(1, 1)
+    for name in ("cos0", "sin0", "cos1", "sin1"):
+        setattr(g, name, torch.zeros(Bm, 1, 2))
+    g.hid1 = torch.zeros(Bm, 1, 3)
+    g.g0 = {b: _Graph() for b in buckets}
+    g.g1 = {b: _Graph() for b in buckets}
+    g.out0 = {b: torch.zeros(b, 1, 3) for b in buckets}
+    g.out1 = {b: torch.zeros(b, 1, 5) for b in buckets}
+    return g
+
+
+def test_pipeline_pad_rows_go_back_to_the_scratch_block_in_step_and_fill():
+    live = torch.tensor([[0, 1], [2, 3], [4, 5], [6, 7]])
+    for call in ("step", "fill"):
+        g = _pipeline()
+        for B in (4, 3):
+            lens = torch.arange(20, 20 + B)
+            getattr(g, call)(
+                B, torch.arange(B).view(B, 1), lens.view(B, 1), live[:B], lens
+            )
+        for s in (g.s0, g.s1):
+            assert s["tables"][3].tolist() == [SCRATCH] * g.cap, call
+            assert int(s["lens"][3]) == 1, call
+            assert s["tables"][:3, :2].tolist() == live[:3].tolist(), call
