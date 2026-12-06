@@ -1,0 +1,15 @@
+{
+ "pid": 2173,
+ "steps": 3892,
+ "wall_s": 102.6,
+ "by_batch": {
+  "1": {
+   "steps": 3892,
+   "admit_ms": 1.285,
+   "evict_ms": 0.002,
+   "step_ms": 19.549,
+   "deliver_ms": 0.131,
+   "loop_ms": 20.967
+  }
+ }
+}

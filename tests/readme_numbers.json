@@ -184,7 +184,8 @@
     "j('results/fused_attn_serve_t4.json')['engines']['paged_fused_graph_compiled']['rows_token_exact']",
     "j('results/beat_screen_t4_vllm_first.json')['args']['requests']",
     "j('results/beat_graph_t4_vllm_first.json')['args']['requests']",
-    "j('results/beat_policy_t4_vllm_first.json')['args']['requests']"
+    "j('results/beat_policy_t4_vllm_first.json')['args']['requests']",
+    "j('results/stepsplit_t4_summary.json')['outputs']['prompts']"
    ],
    "fmt": "{:.0f}"
   },
@@ -449,7 +450,10 @@
   },
   {
    "text": "18",
-   "expr": "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged')",
+   "expr": [
+    "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged')",
+    "100*rx('server/service.py', r'POLL = ([\\d.]+)')/((j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['mean']*j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['steps_per_request']+j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['ttft_mean_ms'])/1e3)"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -964,7 +968,11 @@
   },
   {
    "text": "1.03",
-   "expr": "j('results/spec_draft_hybrid.json')['results']['prose']['speedup']['mean']",
+   "expr": [
+    "j('results/spec_draft_hybrid.json')['results']['prose']['speedup']['mean']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm']['vllm_first']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm']['nanoserve_first']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -1207,7 +1215,10 @@
   },
   {
    "text": "1.09",
-   "expr": "j('results/stepprof_t4_v7.json')['results'][2]['top_kernels'][1]['gpu_ms_per_step']",
+   "expr": [
+    "j('results/stepprof_t4_v7.json')['results'][2]['top_kernels'][1]['gpu_ms_per_step']",
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_base']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -2038,7 +2049,10 @@
   },
   {
    "text": "214.2",
-   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][2]['variants']['merge']['tok_s']['mean']",
+   "expr": [
+    "j('results/gemv_check_t4_gemv_small.json')['results'][2]['variants']['merge']['tok_s']['mean']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_min']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2171,7 +2185,11 @@
   },
   {
    "text": "19.7",
-   "expr": "[s for s in j('results/stepprof_t4_spec.json')['summary'] if s['engine']=='spec_cont' and s['B']==1][0]['gpu_busy_ms_per_step']['mean']",
+   "expr": [
+    "[s for s in j('results/stepprof_t4_spec.json')['summary'] if s['engine']=='spec_cont' and s['B']==1][0]['gpu_busy_ms_per_step']['mean']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['served_step_ms']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['served_step_ms']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2441,6 +2459,189 @@
   {
    "text": "78.4",
    "expr": "100*[c for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1][0]['spec_counters']['nanoserve_spec_accepted_tokens_total']/sum(r['completion_tokens'] for r in [c for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1][0]['runs'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "4.8",
+   "expr": [
+    "j('results/step_breakdown_t4.json')['breakdown']['c1']['gap_ms']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.0",
+   "expr": [
+    "j('results/step_breakdown_t4.json')['breakdown']['c1']['split_of_the_recent3_control_ms']['serving (served minus offline step)']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "250",
+   "expr": [
+    "1000*rx('server/service.py', r'POLL = ([\\d.]+)')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "224.5",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s']['vllm_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "224.3",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s']['nanoserve_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "184.8",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['base']['tok_s']['base_1']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['base']['tok_s']['base_2']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "218.6",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s']['vllm_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "218.8",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s']['nanoserve_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.21",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_base']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.84",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['base_over_vllm_mean']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "223.1",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_max']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "223.0",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s_min']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "507.6",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['tok_s']['vllm_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "507.1",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['tok_s']['nanoserve_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "465.6",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['base']['tok_s']['base_1']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "463.0",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['base']['tok_s']['base_2']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "515.3",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['tok_s']['vllm_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "514.5",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['tok_s']['nanoserve_first']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.99",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_mean']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "6.9",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['spread_pct']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "54.3",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['steps_per_request']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "56.3",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['steps_per_request']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "62.1",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['base']['ttft_ms']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "69.9",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.1",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "35.8",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['loop_ms']"
+   ],
    "fmt": "{:.1f}"
   }
  ]
