@@ -468,7 +468,8 @@
    "text": "0",
    "expr": [
     "100*min(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
-    "j('results/constrained_suite.json')['summary']['violations']"
+    "j('results/constrained_suite.json')['summary']['violations']",
+    "rx('tests/test_cancel.py', r'leaked_cycles\"\\] == (\\d+)')"
    ],
    "fmt": "{:.0f}"
   },
@@ -1428,7 +1429,8 @@
    "expr": [
     "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_vllm_first.json')['cells'] if c['server']=='nanoserve/paged+prefix' and c['concurrency']==1 for r in c['runs'])/5)",
     "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][3]['calls_per_step']",
-    "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][5]['calls_per_step']"
+    "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][5]['calls_per_step']",
+    "100*(sum(r['tokens_per_s'] for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==32 for r in x['runs'])/len([r for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==32 for r in x['runs']]))/(sum(r['tokens_per_s'] for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==32 for r in x['runs'])/len([r for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==32 for r in x['runs']]))"
    ],
    "fmt": "{:.0f}"
   },
@@ -2755,6 +2757,24 @@
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_warmup_prompts_run0']"
    ],
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "76",
+   "expr": [
+    "100*(sum(r['tokens_per_s'] for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==1 for r in x['runs'])/len([r for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==1 for r in x['runs']]))/(sum(r['tokens_per_s'] for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==1 for r in x['runs'])/len([r for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==1 for r in x['runs']]))"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "1,500",
+   "expr": [
+    "rx('tests/test_cancel.py', r'cycles=(\\d+), seed')"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "49684",
+   "literal": "the number of a pull request opened on vllm-project/vllm: an identifier, not a measurement"
   }
  ]
 }
