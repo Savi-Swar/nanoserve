@@ -254,7 +254,9 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
-def vllm_spec(args, concurrency: int, speculative: bool = False) -> ServerSpec:
+def vllm_spec(
+    args, concurrency: int, speculative: bool = False, prefix_cache: bool = True
+) -> ServerSpec:
     """vLLM's OpenAI server in its own interpreter (it pins its own torch and
     transformers, so it lives in a separate venv from nanoserve). fp16: the
     T4 has no bf16. --max-num-seqs is the concurrency, like nanoserve's
@@ -280,10 +282,16 @@ def vllm_spec(args, concurrency: int, speculative: bool = False) -> ServerSpec:
         "--seed",
         "0",
     ]
+    if not prefix_cache:
+        # vLLM caches prefixes by default, so a prompt it has served before
+        # skips most of its prefill; off, every request prefills in full, as
+        # nanoserve's spec_graph does
+        cmd += ["--no-enable-prefix-caching"]
     if speculative:
         # n-gram prompt lookup (vLLM's --speculative-config JSON)
         cmd += ["--speculative-config", args.vllm_spec_config]
-        return ServerSpec("vllm/cuda+ngram", cmd, args.vllm_port)
+        name = "vllm/cuda+ngram" + ("" if prefix_cache else "-nopc")
+        return ServerSpec(name, cmd, args.vllm_port)
     return ServerSpec("vllm/cuda", cmd, args.vllm_port)
 
 
@@ -1329,6 +1337,7 @@ SERVERS = (
     "llamacpp",
     "vllm",
     "vllm_ngram",
+    "vllm_ngram_nopc",
 )
 
 
@@ -1365,6 +1374,9 @@ def server_spec(which: str, args, C: int):
         "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
         "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
+        "vllm_ngram_nopc": lambda a, c: vllm_spec(
+            a, c, speculative=True, prefix_cache=False
+        ),
     }[base](a, C)
 
 
