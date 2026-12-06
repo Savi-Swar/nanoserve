@@ -256,11 +256,26 @@ def oracle_engine(refs, forward_s, prefill_s, hold_gil):
 # --------------------------------------------------------------------------
 # server subprocess
 # --------------------------------------------------------------------------
+def legacy_stream_close(service) -> None:
+    """The stream close before the end marker: finish() only sets status and
+    `done`, so the reader notices at its next poll timeout (up to
+    _Stream.POLL after the last token). Lets one committed tree measure the
+    fix's before and after."""
+
+    def finish(self, status: str) -> None:
+        self.status = status
+        self.done.set()
+
+    service._Stream.finish = finish
+
+
 def serve(a) -> int:
     from http.server import ThreadingHTTPServer
 
     import server.service as service
 
+    if a.legacy_stream_close:
+        legacy_stream_close(service)
     refs = load_refs(a.refs)
     eng = oracle_engine(refs, a.forward_ms / 1e3, a.prefill_ms / 1e3, a.gil == "hold")
     service.ENGINES = {**service.ENGINES, "spec_graph": eng}
@@ -379,7 +394,7 @@ def measure(a) -> dict:
                 "--forward-ms", str(fwd), "--prefill-ms", str(a.prefill_ms),
                 "--gil", gil, "--lookup", a.lookup, "--refs", a.refs,
                 "--model", a.model,
-            ]  # fmt: skip
+            ] + (["--legacy-stream-close"] if a.legacy_stream_close else [])  # fmt: skip
             spec = ServerSpec(f"stub/{gil}", cmd, a.port)
             log = os.path.join(a.logdir, f"hostprof_{gil}_c{C}.log")
             runs = []
@@ -569,6 +584,11 @@ def parse_args(argv=None):
     p.add_argument("--warmup", type=int, default=4)
     p.add_argument("--max-tokens", type=int, default=256)
     p.add_argument("--label", default=None)
+    p.add_argument(
+        "--legacy-stream-close",
+        action="store_true",
+        help="serve with the pre-fix stream close (reader waits out its poll)",
+    )
     p.add_argument("--ignore-memory", action="store_true", help="skip the memory gate")
     p.add_argument("--logdir", default=os.path.join(ROOT, "results", "compare_logs"))
     return p.parse_args(argv)

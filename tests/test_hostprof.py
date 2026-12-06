@@ -142,3 +142,22 @@ def test_a_busy_port_is_refused():
 def test_memory_gate_reports_a_reading():
     ok, line = hp.memory_gate()
     assert isinstance(ok, bool) and line
+
+
+def test_legacy_stream_close_restores_the_poll_wait(monkeypatch):
+    """--legacy-stream-close reproduces the pre-fix close: no end marker, so
+    the reader leaves only at a poll timeout."""
+    import server.service as service
+
+    monkeypatch.setattr(service._Stream, "finish", service._Stream.finish)
+    monkeypatch.setattr(service._Stream, "POLL", 0.2)
+    hp.legacy_stream_close(service)
+    st = service._Stream(8)
+    st.finish("done")
+    assert st.done.is_set() and st.status == "done" and st.q.empty()
+    svc = service.InferenceService.__new__(service.InferenceService)
+    svc._lock = __import__("threading").Lock()
+    svc._streams = {}
+    t0 = time.perf_counter()
+    assert list(svc.stream_tokens(1, st)) == []
+    assert time.perf_counter() - t0 >= 0.15

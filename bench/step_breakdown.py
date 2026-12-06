@@ -11,8 +11,12 @@ Inputs (no new GPU run):
   server, split by phase (lookup, build, verify, accept), and the plain
   compiled engine's step, at batch 1 and 4.
 
-Served step time: each request's decode time (last token minus first token,
-client side) over the verify steps it took. The steps per request are the
+Served step time: each request's decode time over the verify steps it took.
+Decode time is client side: from the first token to the end of the stream
+(bench/compare.py stops the clock at `data: [DONE]`, for every server). In
+these runs nanoserve sent [DONE] up to 250 ms after its last token (the stream
+reader's poll, fixed by the end marker in server/service.py), so its decode
+time holds that tail; vLLM's does not. The steps per request are the
 same at every concurrency (drafts depend only on the row's own context), so
 nanoserve's come from its forward counter at concurrency 1 (one row per
 forward), and vLLM's from its draft counter. vLLM counts a draft round only
@@ -26,7 +30,9 @@ The split of a served nanoserve step:
   without a profiler, and is a single argmax);
 - lookup, build and accept: stepprof's host phases;
 - serving: everything the server adds, i.e. served step minus offline step.
-  It holds the HTTP and streaming path, detokenization, the scheduler loop,
+  It holds the stream-close tail (250 ms over 67.4 steps per request is
+  3.7 ms per step for the recent3 control at c1), the HTTP and streaming
+  path, detokenization, the scheduler loop,
   and at concurrency 4 the prefills of newly admitted requests that stall the
   batch. A profiler pass is needed to split it further.
 
@@ -192,14 +198,18 @@ def build() -> dict:
         "served": served,
         "breakdown": rows,
         "serving_share_found_on_cpu": (
-            "bench.hostprof (the real server and spec engine loop around a "
-            "fixed-latency stub forward, Apple M4) reproduced the served overhead: "
-            "5.00 ms per step at c1 (results/hostprof_mac.json), of which the engine "
-            "loop's own host work is 0.17 ms. The rest was the stream reader "
-            "polling its queue every 250 ms: each streamed response closed up to "
-            "250 ms after its last token. With the end marker (server/service.py) "
-            "the same bench gives 0.37 ms at c1 and 1.07 ms at c4 "
-            "(results/hostprof_mac_streamfix.json). The T4 effect is unmeasured."
+            "Most of the serving share is the stream-close tail: nanoserve sent "
+            "[DONE] up to 250 ms after a stream's last token, because the stream "
+            "reader polled its queue every 250 ms. bench.hostprof (the real "
+            "server and spec engine loop around a fixed-latency stub forward, "
+            "Apple M4, earliest2-6 at 54.3 steps per request) measured 5.00 ms "
+            "of host time per step at c1 with the old close "
+            "(results/hostprof_mac_before.json), against 4.6 ms for the tail "
+            "alone (250/54.3), and 0.37 ms with the end marker "
+            "(results/hostprof_mac_after.json). On the T4 the like-for-like "
+            "figure is the recent3 control's 5.0 ms at 67.4 steps per request, "
+            "of which the tail is 3.7 ms; the T4 effect of the fix is "
+            "unmeasured until the stepsplit run."
         ),
         "not_separable_without_a_profiler": [
             "sampling (one argmax) from the verify forward: both are inside the graph replay",

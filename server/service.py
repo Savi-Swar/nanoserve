@@ -82,9 +82,11 @@ class _Stream:
     def finish(self, status: str) -> None:
         """Mark the stream done and wake its reader. Setting `done` alone left
         the reader blocked in q.get until its poll timeout, so every streamed
-        response closed up to POLL (250 ms) after its last token: 4.6 of the
-        5.0 ms per step the server added to spec_graph at concurrency 1
-        (bench/hostprof.py, results/hostprof_mac.json)."""
+        response closed up to POLL (250 ms) after its last token: about 4.6 ms
+        per spec_graph step at concurrency 1 (earliest2-6, 54 steps per
+        request; bench/hostprof.py, results/hostprof_mac_before.json). The
+        status and `done` are set before the marker is queued: the reader may
+        stop at the marker and read the status at once."""
         self.status = status
         self.done.set()
         try:

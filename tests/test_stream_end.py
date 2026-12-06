@@ -1,7 +1,8 @@
 """A finished stream wakes its reader at once. With only the done flag the
 reader sat in q.get until its poll timeout, so every streamed response closed
-up to 250 ms after its last token (bench/hostprof.py found it as 4.6 ms of
-host time per spec_graph step at concurrency 1)."""
+up to 250 ms after its last token (bench/hostprof.py: about 4.6 ms of host
+time per spec_graph step at concurrency 1 with earliest2-6, 54 steps per
+request)."""
 
 from __future__ import annotations
 
@@ -32,6 +33,23 @@ def test_reader_stops_at_the_end_marker_not_the_poll(monkeypatch):
     assert not t.is_alive()
     assert got == ["a", "b"]
     assert st.status == "done"
+
+
+def test_marker_is_queued_after_status_and_done():
+    """The reader can stop the moment it sees the marker and then reads
+    st.status for the closing event, so finish() must record the status and
+    set `done` before it queues the marker."""
+    seen: list[tuple[str, bool]] = []
+    st = _Stream(8)
+
+    class Spy(type(st.q)):
+        def put_nowait(self, item):
+            seen.append((st.status, st.done.is_set()))
+            super().put_nowait(item)
+
+    st.q = Spy(maxsize=8)
+    st.finish("cancelled")
+    assert seen == [("cancelled", True)]
 
 
 def test_full_buffer_falls_back_to_the_done_flag(monkeypatch):
