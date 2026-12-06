@@ -207,6 +207,9 @@ def nanoserve_spec(
         if args.draft_k:
             cmd += ["--draft-k", str(args.draft_k)]
             name += f"+k{args.draft_k}"
+        if args.spec_lookup:
+            cmd += ["--spec-lookup", args.spec_lookup]
+            name += f"+{args.spec_lookup}"
     if prefix_cache:
         cmd += ["--prefix-cache"]
         name += "+prefix"
@@ -1233,6 +1236,12 @@ def parse_args(argv=None):
         type=int,
         default=0,
         help="nanoserve_spec: longest draft per step (0 = serve.py default)",
+    )
+    p.add_argument(
+        "--spec-lookup",
+        default=None,
+        help="nanoserve_spec: prompt-lookup policy passed to serve.py "
+        "--spec-lookup (e.g. longest2-4; default: serve.py's)",
     )
     p.add_argument(
         "--vllm-spec-config",

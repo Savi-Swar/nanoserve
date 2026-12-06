@@ -158,6 +158,7 @@ class InferenceService:
         draft_model=None,
         draft_k=None,
         draft_lookup=0,
+        spec_lookup=None,
         loras=None,
         max_loras=0,
         max_lora_rank=16,
@@ -226,6 +227,8 @@ class InferenceService:
                 cfg["ngram"] = draft_lookup
             if draft_k:
                 cfg["draft"] = draft_k
+            if spec_lookup:
+                cfg["lookup"] = spec_lookup
         self.engine = ENGINES[engine](
             model,
             on_finish=self._on_finish,

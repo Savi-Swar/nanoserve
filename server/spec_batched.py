@@ -29,15 +29,29 @@ from transformers import DynamicCache
 from .engine import _SENTINEL, ContinuousBatchEngine
 from .paged_exec import PagedBatchState
 from .request import Request
+from .spec_draft import match_lookup, parse_lookup
 
 
 class SpecPagedState(PagedBatchState):
     """Paged batch state whose decode step speculates per row."""
 
-    def __init__(self, model, num_blocks=4096, block_size=16, ngram=3, draft=8, **kw):
+    def __init__(
+        self,
+        model,
+        num_blocks=4096,
+        block_size=16,
+        ngram=3,
+        draft=8,
+        lookup=None,
+        **kw,
+    ):
         super().__init__(model, num_blocks=num_blocks, block_size=block_size, **kw)
         self.ngram = ngram
         self.draft_len = draft
+        # lookup policy (server/spec_draft.parse_lookup); None = the most
+        # recent occurrence of the last `ngram` tokens, "recent<ngram>"
+        self.lookup = lookup or f"recent{ngram}"
+        self._pick, self._n_max, self._n_min = parse_lookup(self.lookup)
         self.context: list[list[int]] = []  # full token sequence per row
         # instrumentation
         self.forwards = 0
@@ -59,14 +73,9 @@ class SpecPagedState(PagedBatchState):
         super().evict(rows)
 
     def _lookup(self, context: list[int]) -> list[int]:
-        ng = self.ngram
-        if len(context) < ng:
-            return []
-        pat = context[-ng:]
-        for i in range(len(context) - ng - 1, -1, -1):
-            if context[i : i + ng] == pat:
-                return context[i + ng : i + ng + self.draft_len]
-        return []
+        return match_lookup(
+            context, self._n_max, self._n_min, self.draft_len, self._pick
+        )
 
     @torch.no_grad()
     def step(self) -> list[int]:
@@ -213,6 +222,7 @@ class BatchedSpecEngine(ContinuousBatchEngine):
         block_size=16,
         ngram=3,
         draft=8,
+        lookup=None,
     ):
         # skip ContinuousBatchEngine.__init__ (it builds a contiguous BatchState)
         from .engine import Engine
@@ -225,6 +235,7 @@ class BatchedSpecEngine(ContinuousBatchEngine):
             block_size=block_size,
             ngram=ngram,
             draft=draft,
+            lookup=lookup,
         )
 
     @property

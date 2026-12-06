@@ -31,57 +31,28 @@ import argparse
 import json
 import os
 
+from server.spec_draft import match_lookup, parse_lookup
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-
-def match_lookup(
-    context: list[int],
-    n_max: int,
-    n_min: int,
-    k: int,
-    pick: str = "recent",
-) -> list[int]:
-    """The k tokens after an earlier occurrence of the longest suffix of
-    `context` of length n_max down to n_min that occurs earlier. `pick`
-    chooses among that suffix's occurrences: "recent" (the last one),
-    "earliest" (the first one) or "longest" (the one with the most tokens
-    after it, up to k; ties go to the most recent)."""
-    L = len(context)
-    for n in range(n_max, n_min - 1, -1):
-        if L <= n:
-            continue
-        pat = context[-n:]
-        first = pat[0]
-        hits = [
-            i
-            for i in range(L - n - 1, -1, -1)
-            if context[i] == first and context[i : i + n] == pat
-        ]
-        if not hits:
-            continue
-        if pick == "recent":
-            i = hits[0]
-        elif pick == "earliest":
-            i = hits[-1]
-        elif pick == "longest":
-            i = max(hits, key=lambda h: (min(k, L - (h + n)), h))
-        else:
-            raise ValueError(pick)
-        return context[i + n : i + n + k]
-    return []
+# n-gram ranges tried longest first; "recent3" is what spec_cont and
+# spec_graph serve with by default
+RANGES = ("2", "3", "4", "2-4", "2-5", "3-5", "2-6")
+PICKS = ("recent", "earliest", "longest")
 
 
 def policies(k: int = 8) -> dict:
+    """name -> propose(context): every pick over every range, named as
+    serve.py --spec-lookup takes them."""
     out = {}
-    for n in (2, 3, 4):
-        out[f"recent{n}"] = (n, n, "recent")
-    for lo, hi in ((2, 4), (2, 5), (3, 5), (2, 6)):
-        for pick in ("recent", "earliest", "longest"):
-            out[f"{pick}{lo}-{hi}"] = (hi, lo, pick)
-    return {
-        name: (lambda ctx, a=a: match_lookup(ctx, a[0], a[1], k, a[2]))
-        for name, a in out.items()
-    }
+    for r in RANGES:
+        for pick in PICKS:
+            name = f"{pick}{r}"
+            pk, hi, lo = parse_lookup(name)
+            out[name] = lambda ctx, pk=pk, hi=hi, lo=lo: match_lookup(
+                ctx, hi, lo, k, pk
+            )
+    return out
 
 
 def replay(prompt: list[int], out: list[int], propose) -> dict:

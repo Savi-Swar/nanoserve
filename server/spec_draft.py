@@ -52,6 +52,64 @@ def prompt_lookup(context: list[int], ngram: int, max_len: int) -> list[int]:
     return []
 
 
+def match_lookup(
+    context: list[int],
+    n_max: int,
+    n_min: int,
+    k: int,
+    pick: str = "recent",
+) -> list[int]:
+    """The k tokens after an earlier occurrence of the longest suffix of
+    `context`, n_max tokens long down to n_min, that occurs earlier. `pick`
+    chooses among that suffix's occurrences: "recent" (the last one),
+    "earliest" (the first one) or "longest" (the one with the most tokens
+    after it, up to k; ties go to the most recent). match_lookup(c, n, n,
+    k) is prompt_lookup(c, n, k)."""
+    L = len(context)
+    for n in range(n_max, n_min - 1, -1):
+        if L <= n:
+            continue
+        pat = context[-n:]
+        first = pat[0]
+        hits = [
+            i
+            for i in range(L - n - 1, -1, -1)
+            if context[i] == first and context[i : i + n] == pat
+        ]
+        if not hits:
+            continue
+        if pick == "recent":
+            i = hits[0]
+        elif pick == "earliest":
+            i = hits[-1]
+        elif pick == "longest":
+            i = max(hits, key=lambda h: (min(k, L - (h + n)), h))
+        else:
+            raise ValueError(pick)
+        return context[i + n : i + n + k]
+    return []
+
+
+LOOKUP_RE = r"(recent|earliest|longest)(\d+)(?:-(\d+))?"
+
+
+def parse_lookup(spec: str) -> tuple[str, int, int]:
+    """'recent3' -> ('recent', 3, 3); 'longest2-4' -> ('longest', 4, 2):
+    pick, longest n-gram tried, shortest n-gram tried."""
+    import re
+
+    m = re.fullmatch(LOOKUP_RE, spec)
+    if not m:
+        raise ValueError(
+            f"lookup policy {spec!r}: want recent|earliest|longest + N or N-M"
+        )
+    lo = int(m.group(2))
+    hi = int(m.group(3)) if m.group(3) else lo
+    if not 1 <= lo <= hi:
+        raise ValueError(f"lookup policy {spec!r}: want 1 <= N <= M")
+    return m.group(1), hi, lo
+
+
 class GreedyDrafter:
     """Draft model side: its own KV cache over the committed context.
 

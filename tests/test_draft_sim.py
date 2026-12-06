@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from bench.draft_sim import match_lookup, replay, score
+from bench.draft_sim import policies, replay, score
 from server.request import Request, SamplingParams
+from server.spec_draft import match_lookup, parse_lookup, prompt_lookup
 from tests.tiny import tiny_runner
 
 # repetitive prompts so prompt lookup finds matches on the tiny model
@@ -17,6 +18,25 @@ PROMPTS = [
     "x y x y x y x",
 ]
 N = 40
+
+
+def test_parse_lookup_and_names():
+    assert parse_lookup("recent3") == ("recent", 3, 3)
+    assert parse_lookup("longest2-4") == ("longest", 4, 2)
+    for bad in ("recent", "newest3", "recent4-2", "recent0"):
+        with pytest.raises(ValueError):
+            parse_lookup(bad)
+    assert {"recent3", "longest2-4", "earliest2-6"} <= set(policies())
+
+
+def test_match_lookup_recent_is_the_old_prompt_lookup():
+    import random
+
+    rng = random.Random(0)
+    for _ in range(300):
+        ctx = [rng.randrange(4) for _ in range(rng.randrange(1, 30))]
+        for n in (1, 2, 3):
+            assert match_lookup(ctx, n, n, 8, "recent") == prompt_lookup(ctx, n, 8)
 
 
 def test_match_lookup_policies():
@@ -39,8 +59,11 @@ def m():
     return tiny_runner()
 
 
-@pytest.mark.parametrize("ngram", [2, 3])
-def test_replay_counts_the_engines_own_steps(m, ngram):
+@pytest.mark.parametrize("policy", ["recent2", "recent3", "longest2-4", "earliest2-4"])
+def test_replay_counts_the_engines_own_steps(m, policy):
+    """The engine serving a lookup policy and the replay of that policy over
+    the engine's own output take the same steps; the output is the plain
+    greedy one whatever the policy."""
     from server.kernels.paged_attention_triton import (
         restore_attention,
         use_triton_attention,
@@ -54,7 +77,7 @@ def test_replay_counts_the_engines_own_steps(m, ngram):
         steps = []
         for r in reqs:  # one row at a time: steps are per request
             st = SpecGraphState(
-                m, num_blocks=256, block_size=8, ngram=ngram, draft=8, max_batch=1
+                m, num_blocks=256, block_size=8, draft=8, max_batch=1, lookup=policy
             )
             st.add([r])
             s = 0
@@ -64,13 +87,23 @@ def test_replay_counts_the_engines_own_steps(m, ngram):
             steps.append(s)
     finally:
         restore_attention(m.model, prev)
+    propose = policies(8)[policy]
     for r, s in zip(reqs, steps):
-        got = replay(
-            m.encode(r.prompt),
-            r.output_tokens,
-            lambda c: match_lookup(c, ngram, ngram, 8, "recent"),
-        )
+        got = replay(m.encode(r.prompt), r.output_tokens, propose)
         assert got["steps"] == s, (r.id, got, s)
+        assert r.output_tokens == _greedy(m, r.prompt)
+
+
+def _greedy(m, prompt):
+    from server.model import sample
+
+    sp = SamplingParams(max_tokens=N, temperature=0.0, ignore_eos=True)
+    logits, kv, cur = m.prefill(m.encode(prompt))
+    toks = [sample(logits, sp)]
+    while len(toks) < N:
+        logits, kv, cur = m.decode(toks[-1], kv, cur)
+        toks.append(sample(logits, sp))
+    return toks
 
 
 def test_replay_counts_steps_with_partly_accepted_drafts(m):
