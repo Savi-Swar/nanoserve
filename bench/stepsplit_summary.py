@@ -47,8 +47,12 @@ def _runs(d: dict, server: str, c: int) -> list[float]:
     return [r["tokens_per_s"] for r in cell["runs"]] if cell else []
 
 
+def _ttft_ms_of(sample: dict) -> float:
+    return 1e3 * (sample["t_first"] - sample["t_send"])
+
+
 def _ttft_ms(run: dict) -> float:
-    return statistics.fmean(1e3 * (s["t_first"] - s["t_send"]) for s in run["samples"])
+    return statistics.fmean(_ttft_ms_of(s) for s in run["samples"])
 
 
 def _side(data: dict, names, server: str, c: int) -> dict:
@@ -57,8 +61,8 @@ def _side(data: dict, names, server: str, c: int) -> dict:
     steps = [served_step_ms(data[n], server, c) for n in names]
     cells = {n: _cell(data[n], server, c) for n in names}
     # a server's first run in a file against its later ones: vLLM's first
-    # is its slowest in every T4 file (a cold start the warmup does not
-    # remove), so ratios are also given on second runs alone
+    # is its slowest (its later runs re-serve cached prompts), so ratios are
+    # given on first and on second runs too
     first = {n: cells[n]["runs"][0]["tokens_per_s"] for n in names}
     second = {n: cells[n]["runs"][1]["tokens_per_s"] for n in names}
     tokens = [
@@ -75,6 +79,21 @@ def _side(data: dict, names, server: str, c: int) -> dict:
             for i in range(len(cells[names[0]]["runs"]))
         ],
         "tokens_per_request": statistics.fmean(tokens),
+        # every run sends the same prompts and the warmup the first
+        # `warmup` of them, so a run-0 request past those is a prompt's first
+        # sight by this server; vLLM's prefix cache (on by default) serves
+        # repeats, and its TTFT halves on them
+        "ttft_ms_first_sight": statistics.fmean(
+            _ttft_ms_of(s)
+            for n in names
+            for s in cells[n]["runs"][0]["samples"]
+            if s["prompt_id"] >= data[n]["args"]["warmup"]
+        ),
+        "first_sight_requests": sum(
+            s["prompt_id"] >= data[n]["args"]["warmup"]
+            for n in names
+            for s in cells[n]["runs"][0]["samples"]
+        ),
         "tok_s": per_file,
         "tok_s_mean": statistics.fmean(runs),
         "tok_s_min": min(runs),
@@ -138,6 +157,9 @@ def build() -> dict:
             "vllm_ngram": vllm,
             "fix_over_vllm": {n: fix["tok_s"][n] / vllm["tok_s"][n] for n in FIX},
             "fix_over_vllm_mean": fix["tok_s_mean"] / vllm["tok_s_mean"],
+            "fix_over_vllm_first_runs": {
+                n: fix["first_run_tok_s"][n] / vllm["first_run_tok_s"][n] for n in FIX
+            },
             "fix_over_vllm_second_runs": {
                 n: fix["second_run_tok_s"][n] / vllm["second_run_tok_s"][n] for n in FIX
             },

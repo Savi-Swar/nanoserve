@@ -46,15 +46,28 @@ def test_the_run_is_a_same_session_before_and_after():
 def test_parity_holds_at_c1_only_and_on_warm_runs_too():
     s = _committed()["served"]
     for c in ("c1", "c4"):
-        # vLLM's first run is its slowest in both orders (cold start), so
-        # the README also gives second-run ratios
+        # vLLM's first run is its slowest in both orders: its later runs
+        # re-serve prompts from its prefix cache, so ratios are given on
+        # first and on second runs
         assert s[c]["vllm_ngram"]["first_run_is_slowest"]
+        assert s[c]["fix_over_vllm_first_runs"]["vllm_first"] > 1.0
+        # the cache shows in vLLM's TTFT: a prompt's first sight is far
+        # slower than a repeat; nanoserve (no prefix cache) is flat
+        v, f = s[c]["vllm_ngram"], s[c]["fix"]
+        assert v["first_sight_requests"] == f["first_sight_requests"] == 48
+        assert v["ttft_ms_first_sight"] > 1.5 * v["ttft_ms_by_run"][1]
+        assert (
+            abs(f["ttft_ms_first_sight"] - f["ttft_ms_by_run"][1])
+            < 0.2 * (f["ttft_ms_by_run"][1])
+        )
+        # on first sight nanoserve's TTFT is the lower one
+        assert f["ttft_ms_first_sight"] < v["ttft_ms_first_sight"]
     # c1: the ranges touch, and warm vLLM does not pull ahead
     assert s["c1"]["fix"]["tok_s_min"] <= s["c1"]["vllm_ngram"]["tok_s_max"]
     assert all(1.0 <= r < 1.05 for r in s["c1"]["fix_over_vllm_second_runs"].values())
     # c4: behind a warm vLLM in both orders, not a tie
     assert all(r < 0.97 for r in s["c4"]["fix_over_vllm_second_runs"].values())
-    # parity is in throughput only: nanoserve's TTFT is higher on warm runs
+    # on repeated prompts vLLM's cache gives it the lower TTFT
     assert (
         s["c1"]["fix"]["ttft_ms_by_run"][1] > s["c1"]["vllm_ngram"]["ttft_ms_by_run"][1]
     )

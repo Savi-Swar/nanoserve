@@ -505,18 +505,26 @@ vLLM, fix, control, control, fix, vLLM
 `earliest2-6` serves 224.5 and 224.3 tok/s at concurrency 1, against 184.8 in
 both control runs and 218.6 and 218.8 for vLLM with n-gram speculation: 1.21
 times the control, which matches the run above (0.84 of vLLM here). Against
-vLLM the means give 1.03 in both orders, but vLLM's first run in each order
-is its slowest, as in all but one of the committed T4 n-gram cells (a cold
-start the warmup does not remove; nanoserve's first runs are also its lowest,
-by about 1%), and second runs alone give 1.01 in both orders. vLLM's runs
-span 214.2 to 223.1 and the fix's lowest is 223.0: parity within noise on
-tokens per second, not a win, and the 1.15 target is not met. The parity is
-in throughput only: time to first token on second runs is 69.0 ms for
-nanoserve against 44.7 for vLLM. At concurrency 4 it serves 507.6 and 507.1
-against 465.6 and 463.0 for the control and 515.3 and 514.5 for vLLM: 1.09
-times the control and 0.99 of vLLM on means, but 0.96 on second runs in both
-orders, so at concurrency 4 nanoserve is about 4% behind a warm vLLM, not
-level with it. Both commits and vLLM returned the same text for all 32
+vLLM the means give 1.03 in both orders. Every run sends the same 32 prompts
+and the warmup sends the first 8, and vLLM caches prefixes by default while
+`spec_graph` has no prefix cache, so vLLM's later runs re-serve prompts it
+has already seen. Its time to first token shows this: 90.9 ms on a prompt's
+first sight at concurrency 1 and 44.7 ms on second runs, against 70.2 and
+69.0 for nanoserve (vLLM exported no cache counters, so this is inferred
+from that pattern). That is why vLLM's first run in each order is its
+slowest, as in all but one of the committed T4 n-gram cells; nanoserve's
+first runs are also its lowest, by about 1%. First runs alone give 1.04 in
+both orders, and second runs, with every prompt cached by vLLM, give 1.01.
+vLLM's runs span 214.2 to 223.1 and the fix's lowest is 223.0: parity within
+noise on tokens per second, not a win, and the 1.15 target is not met. At
+concurrency 4 it serves 507.6 and 507.1 against 465.6 and 463.0 for the
+control and 515.3 and 514.5 for vLLM: 1.09 times the control and 0.99 of
+vLLM on means, 1.02 on first runs and 0.96 on second runs in both orders. So
+at concurrency 4 nanoserve is level with vLLM on mostly new prompts and
+about 4% behind it when every prompt repeats and vLLM serves it from cache.
+On a prompt's first sight, nanoserve's time to first token is the lower one:
+70.2 ms against 90.9 at concurrency 1, and 104.6 against 142.8 at
+concurrency 4. Both commits and vLLM returned the same text for all 32
 prompts. A served verify step now takes 19.7 ms at concurrency 1, as vLLM's
 does (an upper bound for vLLM), and nanoserve takes fewer of them: 54.3 per
 request against at least 56.3. Time to first token rose from 62.1 to 69.9 ms

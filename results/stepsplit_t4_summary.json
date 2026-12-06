@@ -25,6 +25,8 @@
      69.01862939061587
     ],
     "tokens_per_request": 256.0,
+    "ttft_ms_first_sight": 70.21407058333295,
+    "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 224.5040295233232,
      "nanoserve_first": 224.337970978125
@@ -52,6 +54,8 @@
      61.85082289061228
     ],
     "tokens_per_request": 256.0,
+    "ttft_ms_first_sight": 61.615998104178026,
+    "first_sight_requests": 48,
     "tok_s": {
      "base_1": 184.8176219227434,
      "base_2": 184.7975775544756
@@ -79,6 +83,8 @@
      44.65232495312321
     ],
     "tokens_per_request": 256.0,
+    "ttft_ms_first_sight": 90.86783514581025,
+    "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 218.62221010232054,
      "nanoserve_first": 218.84125941845807
@@ -96,6 +102,10 @@
     "nanoserve_first": 1.025117345669979
    },
    "fix_over_vllm_mean": 1.0260102426223938,
+   "fix_over_vllm_first_runs": {
+    "vllm_first": 1.0410128316441658,
+    "nanoserve_first": 1.0407729810213042
+   },
    "fix_over_vllm_second_runs": {
     "vllm_first": 1.01335126709338,
     "nanoserve_first": 1.0100531773297974
@@ -121,6 +131,8 @@
      125.71357378127601
     ],
     "tokens_per_request": 256.0,
+    "ttft_ms_first_sight": 104.63458516666908,
+    "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 507.59647224946053,
      "nanoserve_first": 507.09712121904
@@ -148,6 +160,8 @@
      111.13233854686655
     ],
     "tokens_per_request": 256.0,
+    "ttft_ms_first_sight": 88.49730324999427,
+    "first_sight_requests": 48,
     "tok_s": {
      "base_1": 465.6401297630781,
      "base_2": 463.00698734023575
@@ -175,6 +189,8 @@
      92.16358843751138
     ],
     "tokens_per_request": 256.0,
+    "ttft_ms_first_sight": 142.81736800001946,
+    "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 515.2556290588524,
      "nanoserve_first": 514.5292693693798
@@ -192,6 +208,10 @@
     "nanoserve_first": 0.9855554414631283
    },
    "fix_over_vllm_mean": 0.9853451871524181,
+   "fix_over_vllm_first_runs": {
+    "vllm_first": 1.0151594661218346,
+    "nanoserve_first": 1.0176084697151433
+   },
    "fix_over_vllm_second_runs": {
     "vllm_first": 0.957102358298559,
     "nanoserve_first": 0.955461834308165
