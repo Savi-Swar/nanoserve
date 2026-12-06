@@ -201,13 +201,17 @@
     "j('results/vllm_m0.json')['max_tokens']",
     "j('results/vllm.json')['n']",
     "j('results/sweep_0.5B.json')['runs'][0]['max_tokens']",
-    "rx(S, r'\"grounded\": \\{[^}]*\"committed\": (\\d+)')/2"
+    "rx(S, r'\"grounded\": \\{[^}]*\"committed\": (\\d+)')/2",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['first_sight_requests']"
    ],
    "fmt": "{:.0f}"
   },
   {
    "text": "24",
-   "expr": "j('results/sweep_7B_cont.json')['runs'][0]['n']",
+   "expr": [
+    "j('results/sweep_7B_cont.json')['runs'][0]['n']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['first_sight_requests']/2"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -2352,7 +2356,10 @@
   },
   {
    "text": "21",
-   "expr": "len(j('results/draft_sim_cpu.json')['policies'])",
+   "expr": [
+    "len(j('results/draft_sim_cpu.json')['policies'])",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_first_sight']-j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_first_sight']"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -2734,6 +2741,20 @@
     "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_first_runs']['nanoserve_first']"
    ],
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "46.3",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_warmup_prompts_run0']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "72.3",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_warmup_prompts_run0']"
+   ],
+   "fmt": "{:.1f}"
   }
  ]
 }

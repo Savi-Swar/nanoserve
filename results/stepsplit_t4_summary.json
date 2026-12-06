@@ -26,6 +26,7 @@
     ],
     "tokens_per_request": 256.0,
     "ttft_ms_first_sight": 70.21407058333295,
+    "ttft_ms_warmup_prompts_run0": 72.28263800004697,
     "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 224.5040295233232,
@@ -55,6 +56,7 @@
     ],
     "tokens_per_request": 256.0,
     "ttft_ms_first_sight": 61.615998104178026,
+    "ttft_ms_warmup_prompts_run0": 64.78651550000336,
     "first_sight_requests": 48,
     "tok_s": {
      "base_1": 184.8176219227434,
@@ -84,6 +86,7 @@
     ],
     "tokens_per_request": 256.0,
     "ttft_ms_first_sight": 90.86783514581025,
+    "ttft_ms_warmup_prompts_run0": 46.3289121874908,
     "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 218.62221010232054,
@@ -132,6 +135,7 @@
     ],
     "tokens_per_request": 256.0,
     "ttft_ms_first_sight": 104.63458516666908,
+    "ttft_ms_warmup_prompts_run0": 194.08409000001825,
     "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 507.59647224946053,
@@ -161,6 +165,7 @@
     ],
     "tokens_per_request": 256.0,
     "ttft_ms_first_sight": 88.49730324999427,
+    "ttft_ms_warmup_prompts_run0": 192.2040751875187,
     "first_sight_requests": 48,
     "tok_s": {
      "base_1": 465.6401297630781,
@@ -190,6 +195,7 @@
     ],
     "tokens_per_request": 256.0,
     "ttft_ms_first_sight": 142.81736800001946,
+    "ttft_ms_warmup_prompts_run0": 95.47282374998645,
     "first_sight_requests": 48,
     "tok_s": {
      "vllm_first": 515.2556290588524,

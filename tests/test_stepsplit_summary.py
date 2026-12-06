@@ -56,6 +56,13 @@ def test_parity_holds_at_c1_only_and_on_warm_runs_too():
         v, f = s[c]["vllm_ngram"], s[c]["fix"]
         assert v["first_sight_requests"] == f["first_sight_requests"] == 48
         assert v["ttft_ms_first_sight"] > 1.5 * v["ttft_ms_by_run"][1]
+        # the split is by prompt: in vLLM's first run the warmup's prompts
+        # are already as fast as a repeat, and only unseen prompts are slow
+        assert (
+            abs(v["ttft_ms_warmup_prompts_run0"] - v["ttft_ms_by_run"][1])
+            < 0.1 * v["ttft_ms_by_run"][1]
+        )
+        assert v["ttft_ms_first_sight"] > 1.4 * v["ttft_ms_warmup_prompts_run0"]
         assert (
             abs(f["ttft_ms_first_sight"] - f["ttft_ms_by_run"][1])
             < 0.2 * (f["ttft_ms_by_run"][1])

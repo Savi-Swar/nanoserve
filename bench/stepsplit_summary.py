@@ -89,6 +89,13 @@ def _side(data: dict, names, server: str, c: int) -> dict:
             for s in cells[n]["runs"][0]["samples"]
             if s["prompt_id"] >= data[n]["args"]["warmup"]
         ),
+        # run 0's warmup prompts: already served once, by the warmup
+        "ttft_ms_warmup_prompts_run0": statistics.fmean(
+            _ttft_ms_of(s)
+            for n in names
+            for s in cells[n]["runs"][0]["samples"]
+            if s["prompt_id"] < data[n]["args"]["warmup"]
+        ),
         "first_sight_requests": sum(
             s["prompt_id"] >= data[n]["args"]["warmup"]
             for n in names
