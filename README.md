@@ -506,8 +506,9 @@ vLLM, fix, control, control, fix, vLLM
 both control runs and 218.6 and 218.8 for vLLM with n-gram speculation: 1.21
 times the control, which matches the run above (0.84 of vLLM here). Against
 vLLM the means give 1.03 in both orders, but vLLM's first run in each order
-is its slowest, as in every T4 comparison here (a cold start the warmup does
-not remove), and second runs alone give 1.01 in both orders. vLLM's runs
+is its slowest, as in all but one of the committed T4 n-gram cells (a cold
+start the warmup does not remove; nanoserve's first runs are also its lowest,
+by about 1%), and second runs alone give 1.01 in both orders. vLLM's runs
 span 214.2 to 223.1 and the fix's lowest is 223.0: parity within noise on
 tokens per second, not a win, and the 1.15 target is not met. The parity is
 in throughput only: time to first token on second runs is 69.0 ms for
