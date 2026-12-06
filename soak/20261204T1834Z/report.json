@@ -1,43 +1,44 @@
 {
- "rows": 6625,
+ "rows": 8091,
  "first": "2026-12-04T18:34:58Z",
- "last": "2026-12-05T23:06:33Z",
- "legs": 5,
- "covered_h": 28.53,
+ "last": "2026-12-06T04:48:20Z",
+ "legs": 6,
+ "covered_h": 34.22,
  "gaps": [],
  "chat": {
-  "n": 4554,
-  "ok": 2527,
-  "availability_pct": 55.49,
+  "n": 5588,
+  "ok": 3561,
+  "availability_pct": 63.726,
   "codes": {
    "0": 2024,
-   "200": 2530
+   "200": 3564
   },
-  "total_p50_s": 0.986,
-  "total_p99_s": 21.957,
-  "ttft_p50_s": 0.258,
-  "ttft_p99_s": 15.294
+  "total_p50_s": 0.973,
+  "total_p99_s": 16.255,
+  "ttft_p50_s": 0.242,
+  "ttft_p99_s": 11.208
  },
  "health": {
-  "n": 1621,
-  "ok": 842,
-  "availability_pct": 51.943,
+  "n": 1963,
+  "ok": 1184,
+  "availability_pct": 60.316,
   "codes": {
    "0": 779,
-   "200": 842
+   "200": 1184
   },
-  "total_p50_s": 0.143,
-  "total_p99_s": 15.138
+  "total_p50_s": 0.133,
+  "total_p99_s": 14.358
  },
  "burst": {
-  "bursts": 15,
-  "with_429": 7,
-  "with_5xx_or_error": 15,
+  "bursts": 18,
+  "with_429": 10,
+  "with_5xx_or_error": 18,
   "codes": {
    "0": 240,
-   "200": 58,
-   "429": 72,
-   "503": 80
+   "200": 82,
+   "429": 101,
+   "502": 1,
+   "503": 116
   }
  },
  "failures": [
