@@ -1,0 +1,39 @@
+{
+ "pid": 1266,
+ "steps": 1338,
+ "wall_s": 62.4,
+ "by_batch": {
+  "1": {
+   "steps": 440,
+   "admit_ms": 1.844,
+   "evict_ms": 0.002,
+   "step_ms": 20.908,
+   "deliver_ms": 0.12,
+   "loop_ms": 22.874
+  },
+  "2": {
+   "steps": 34,
+   "admit_ms": 0.003,
+   "evict_ms": 0.002,
+   "step_ms": 26.328,
+   "deliver_ms": 0.242,
+   "loop_ms": 26.575
+  },
+  "3": {
+   "steps": 72,
+   "admit_ms": 1.887,
+   "evict_ms": 0.002,
+   "step_ms": 28.221,
+   "deliver_ms": 0.365,
+   "loop_ms": 30.476
+  },
+  "4": {
+   "steps": 792,
+   "admit_ms": 5.222,
+   "evict_ms": 0.002,
+   "step_ms": 30.183,
+   "deliver_ms": 0.481,
+   "loop_ms": 35.889
+  }
+ }
+}

@@ -269,6 +269,20 @@ def legacy_stream_close(service) -> None:
     service._Stream.finish = finish
 
 
+def server_cmd(a, gil: str, C: int, forward_ms: float) -> list[str]:
+    """The stub server's command line for one (GIL mode, concurrency) cell."""
+    cmd = [
+        sys.executable, "-m", "bench.hostprof", "--serve",
+        "--port", str(a.port), "--max-batch", str(C),
+        "--forward-ms", str(forward_ms), "--prefill-ms", str(a.prefill_ms),
+        "--gil", gil, "--lookup", a.lookup, "--refs", a.refs,
+        "--model", a.model,
+    ]  # fmt: skip
+    if a.legacy_stream_close:
+        cmd.append("--legacy-stream-close")
+    return cmd
+
+
 def serve(a) -> int:
     from http.server import ThreadingHTTPServer
 
@@ -388,13 +402,7 @@ def measure(a) -> dict:
     for gil in a.gil_modes:
         for C in a.concurrency:
             fwd = FORWARD_MS[C] if C in FORWARD_MS else FORWARD_MS[4]
-            cmd = [
-                sys.executable, "-m", "bench.hostprof", "--serve",
-                "--port", str(a.port), "--max-batch", str(C),
-                "--forward-ms", str(fwd), "--prefill-ms", str(a.prefill_ms),
-                "--gil", gil, "--lookup", a.lookup, "--refs", a.refs,
-                "--model", a.model,
-            ] + (["--legacy-stream-close"] if a.legacy_stream_close else [])  # fmt: skip
+            cmd = server_cmd(a, gil, C, fwd)
             spec = ServerSpec(f"stub/{gil}", cmd, a.port)
             log = os.path.join(a.logdir, f"hostprof_{gil}_c{C}.log")
             runs = []

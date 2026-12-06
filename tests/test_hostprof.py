@@ -161,3 +161,53 @@ def test_legacy_stream_close_restores_the_poll_wait(monkeypatch):
     t0 = time.perf_counter()
     assert list(svc.stream_tokens(1, st)) == []
     assert time.perf_counter() - t0 >= 0.15
+
+
+def _args(*extra):
+    return hp.parse_args(["--port", "1234", *extra])
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_server_command_carries_the_legacy_flag(legacy):
+    a = _args(*(["--legacy-stream-close"] if legacy else []))
+    cmd = hp.server_cmd(a, "release", 4, 25.9)
+    assert ("--legacy-stream-close" in cmd) is legacy
+    sub = hp.parse_args(cmd[cmd.index("--serve") :])
+    assert sub.serve and sub.legacy_stream_close is legacy
+    assert (sub.max_batch, sub.forward_ms, sub.gil) == (4, 25.9, "release")
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_serve_applies_the_legacy_flag(legacy, monkeypatch):
+    """serve() installs the pre-fix close only when asked; the server parts
+    are stubbed so it returns at once."""
+    import http.server
+
+    import server.service as service
+
+    calls = []
+    monkeypatch.setattr(hp, "legacy_stream_close", lambda m: calls.append(m))
+    monkeypatch.setattr(hp, "load_refs", lambda path: {})
+    monkeypatch.setattr(hp, "oracle_engine", lambda *a, **k: object)
+    monkeypatch.setattr(hp, "StubRunner", lambda model: None)
+
+    class Svc:
+        def __init__(self, *a, **k):
+            pass
+
+        def stop(self):
+            pass
+
+    class Httpd:
+        def __init__(self, *a, **k):
+            pass
+
+        def serve_forever(self):
+            pass
+
+    monkeypatch.setattr(service, "InferenceService", Svc)
+    monkeypatch.setattr(service, "make_handler", lambda svc: object)
+    monkeypatch.setattr(http.server, "ThreadingHTTPServer", Httpd)
+    a = _args("--serve", *(["--legacy-stream-close"] if legacy else []))
+    assert hp.serve(a) == 0
+    assert calls == ([service] if legacy else [])

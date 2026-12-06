@@ -479,7 +479,69 @@ at concurrency 1 nanoserve verified 1,738 times per run and vLLM 1,803, and acce
 supplied 78.4% and 78.9% of the output tokens. What is left is time per
 step. `earliest2-6` is now the served default for `spec_cont` and
 `spec_graph`, measured served on `spec_graph` only (the run above passed it
-explicitly); `--draft-lookup N` keeps the old policy.
+explicitly); `--draft-lookup N` keeps the old policy. These served numbers,
+like every streamed nanoserve number before the next paragraph, include a
+stream-close delay of up to 250 ms per request, since fixed.
+
+**Stream close: parity with vLLM at concurrency 1.** Split per step
+([breakdown](results/step_breakdown_t4.json)), the run above left nanoserve
+4.8 ms a step behind vLLM at concurrency 1, and the server's own share of a
+step was 5.0 ms. A CPU bench of the real server and engine loop around a stub
+forward (`bench/hostprof.py`, [before](results/hostprof_mac_before.json),
+[after](results/hostprof_mac_after.json)) found most of it: the stream
+reader polled its queue every 250 ms, so each streamed response sent its
+final chunk and `[DONE]` up to 250 ms after its last token. The benchmark
+client stops the clock at `[DONE]` for every server, so this was a real delay
+that any streaming client sees, and every streamed nanoserve number above
+carries it: at concurrency 1 the fix below saves 0.24 s of a 256-token
+request, nearly the whole poll, about 18% of a `spec_graph` request's time.
+The stream now ends at an end marker. Served on a T4 at the merge of
+the fix, with the commit before it as a same-session control, in the order
+vLLM, fix, control, control, fix, vLLM
+([vLLM first](results/stepsplit_t4_vllm_first.md),
+[nanoserve first](results/stepsplit_t4_nanoserve_first.md), control
+[runs](results/stepsplit_t4_base_1.md) [again](results/stepsplit_t4_base_2.md),
+[summary](results/stepsplit_t4_summary.json)), `spec_graph` with
+`earliest2-6` serves 224.5 and 224.3 tok/s at concurrency 1, against 184.8 in
+both control runs and 218.6 and 218.8 for vLLM with n-gram speculation: 1.21
+times the control, which matches the run above (0.84 of vLLM here). Against
+vLLM the means give 1.03 in both orders. Every run sends the same 32 prompts
+and the warmup sends the first 8, and vLLM caches prefixes by default while
+`spec_graph` has no prefix cache, so vLLM's later runs likely re-serve
+prompts from its cache. Its time to first token fits that: at concurrency 1
+it is 90.9 ms on a prompt's first sight (the first run's 24 prompts that
+the warmup did not send), 46.3 ms on the first run's other 8, and
+44.7 ms on second runs (all 32 prompts), against 70.2, 72.3 and 69.0 for
+nanoserve. vLLM exported no cache counters, so the cache
+is an inference from that pattern, not a measurement. It is the likely
+reason vLLM's first run in each order is its slowest, as in all but one of
+the committed T4 n-gram cells; nanoserve's
+first runs are also its lowest, by about 1%. Of the
+throughput ratios, the first runs' (1.04 in both orders, where 24 of the 32
+prompts are new to vLLM) come closest to unseen prompts, the second runs'
+(1.01, every prompt a repeat) favour vLLM's cache, and the means (1.03) mix
+the two.
+vLLM's runs span 214.2 to 223.1 and the fix's lowest is 223.0: parity within
+noise on tokens per second, not a win, and the 1.15 target is not met. At
+concurrency 4 it serves 507.6 and 507.1 against 465.6 and 463.0 for the
+control and 515.3 and 514.5 for vLLM: 1.09 times the control and 0.99 of
+vLLM on means, 1.02 on first runs and 0.96 on second runs in both orders. So
+at concurrency 4 nanoserve is level with vLLM on mostly new prompts and
+about 4% behind it when every prompt repeats, likely served from vLLM's
+cache.
+On a prompt's first sight (the same 24 prompts on both servers, 48
+requests over the two orders), nanoserve's time to first token is the lower
+one: 70.2 ms against 90.9 at concurrency 1, about 21 ms lower, and 104.6
+against 142.8 at concurrency 4. Both commits and vLLM returned the same text for all 32
+prompts. A served verify step now takes 19.7 ms at concurrency 1, as vLLM's
+does (an upper bound for vLLM), and nanoserve takes fewer of them: 54.3 per
+request against at least 56.3. Time to first token rose from 62.1 to 69.9 ms
+at concurrency 1 against the control, not yet explained; the fix's servers
+also ran with the loop profiler on (`NANOSERVE_LOOP_PROF`, a few timer calls
+per pass) and the control's without it. At concurrency 4, averaged over
+1,582 passes at batch 4, the loop profile puts 5.1 ms of a 35.8 ms pass
+(14%) into the admit phase, which includes the prefills, and 30.2 ms into
+the step: those are the next levers.
 
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,
