@@ -34,6 +34,8 @@ import torch
 from server.request import Request, SamplingParams
 
 PHASES = ("gather", "forward", "scatter")
+# spec_cont defaults, as served (server/spec_batched.py BatchedSpecEngine)
+SPEC_NGRAM, SPEC_DRAFT = 3, 8
 
 
 class Timed:
@@ -72,23 +74,85 @@ def instrument(state, runner, bucket: dict):
     if store is not None:
         store.gather_batch = Timed(store.gather_batch, runner.sync, bucket, "gather")
         store.write_tokens = Timed(store.write_tokens, runner.sync, bucket, "scatter")
+        if hasattr(store, "write_range"):
+            store.write_range = Timed(store.write_range, runner.sync, bucket, "scatter")
+    # the speculative state's own phases (server/spec_batched.py); commit
+    # contains the scatter, which is reported inside it, not added twice
+    for attr, key in SPEC_PHASES:
+        fn = getattr(state, attr, None)
+        if fn is not None:
+            setattr(state, attr, Timed(fn, runner.sync, bucket, key))
 
 
-def make_state(runner, kind: str, B: int, prompt_ids: list[int], max_tokens: int):
+SPEC_PHASES = (
+    ("_lookup", "lookup"),
+    # spec_cont (server/spec_batched.py)
+    ("_build_inputs", "build"),
+    ("_commit", "commit"),
+    # spec_graph (server/spec_graph.py): verify = upload + graph replay +
+    # argmax sync; accept = host bookkeeping (its KV is already written)
+    ("_virtual_rows", "build"),
+    ("_verify", "verify"),
+    ("_accept", "accept"),
+)
+SPEC_KINDS = ("spec_cont", "spec_graph")
+
+
+def top_level_ms(bucket: dict) -> float:
+    """Sum of the timed phases, counting a nested phase once: the
+    speculative commit already contains its scatter."""
+    total = sum(bucket.values())
+    if "commit" in bucket:
+        total -= bucket.get("scatter", 0.0)
+    if "verify" in bucket:  # spec_graph's eager fallback calls the model inside it
+        total -= bucket.get("forward", 0.0)
+    return total
+
+
+def make_state(runner, kind: str, B: int, prompt_ids, max_tokens: int):
+    """prompt_ids is one prompt for every row, or a list of prompts that
+    rows take in turn (the grounded-edit passages)."""
     from server.batched import BatchState
     from server.paged_exec import PagedBatchState
 
+    per_row = prompt_ids if prompt_ids and isinstance(prompt_ids[0], list) else None
+    rows = [
+        list(per_row[i % len(per_row)]) if per_row else list(prompt_ids)
+        for i in range(B)
+    ]
     reqs = [
         Request(
             i,
             "",
             SamplingParams(max_tokens=max_tokens, temperature=0.0, ignore_eos=True),
-            prompt_ids=list(prompt_ids),
+            prompt_ids=rows[i],
         )
         for i in range(B)
     ]
-    per_seq = (len(prompt_ids) + max_tokens + 15) // 16 + 1
-    if kind == "paged":
+    per_seq = (max(len(r) for r in rows) + max_tokens + 15) // 16 + 1
+    if kind == "spec_graph":
+        # the caller switched the model to the kernel (fused_attention)
+        from server.spec_graph import SpecGraphState
+
+        state = SpecGraphState(
+            runner,
+            num_blocks=per_seq * B + 32,
+            block_size=16,
+            ngram=SPEC_NGRAM,
+            draft=SPEC_DRAFT,
+            max_batch=B,
+        )
+    elif kind == "spec_cont":
+        from server.spec_batched import SpecPagedState
+
+        state = SpecPagedState(
+            runner,
+            num_blocks=per_seq * B + 32,
+            block_size=16,
+            ngram=SPEC_NGRAM,
+            draft=SPEC_DRAFT,
+        )
+    elif kind == "paged":
         state = PagedBatchState(runner, num_blocks=per_seq * B + 32, block_size=16)
     elif kind in ("paged_fused", "paged_fused_graph", "paged_fused_graph_compiled"):
         # the caller switched the model to the kernel (fused_attention)
@@ -117,7 +181,8 @@ class fused_attention:
     and restore it afterwards, so engines can be profiled in any order."""
 
     def __init__(self, runner, kind: str):
-        self.runner, self.on = runner, kind.startswith("paged_fused")
+        self.runner = runner
+        self.on = kind.startswith("paged_fused") or kind == "spec_graph"
         self.prev = None
 
     def __enter__(self):
@@ -143,19 +208,24 @@ def profile_batch(
     runner, kind: str, B: int, prompt_ids: list[int], steps: int, warm: int, rows: int
 ) -> dict:
     prof_steps = min(steps, 5)
-    max_tokens = warm + 2 * steps + prof_steps + 8  # rows must stay active throughout
+    # rows must stay active throughout; a speculative step commits up to
+    # 1 + draft tokens
+    per_step = 1 + SPEC_DRAFT if kind in SPEC_KINDS else 1
+    max_tokens = (warm + 2 * steps + prof_steps + 8) * per_step
     state = make_state(runner, kind, B, prompt_ids, max_tokens)
     for _ in range(warm):
         state.step()
     runner.sync()
 
-    walls = []
-    for _ in range(steps):
+    walls, committed = [], []
+    for k in range(steps):
+        before = _committed(state, B, k)
         runner.sync()
         t = time.perf_counter()
         state.step()
         runner.sync()
         walls.append(time.perf_counter() - t)
+        committed.append(_committed(state, B, k + 1) - before)
 
     bucket: dict[str, float] = {}
     instrument(state, runner, bucket)
@@ -166,7 +236,10 @@ def profile_batch(
     runner.sync()
     instrumented = time.perf_counter() - t0
     phases = {k: bucket.get(k, 0.0) / steps * 1e3 for k in PHASES}
-    other = (instrumented - sum(bucket.values())) / steps * 1e3
+    for _, key in SPEC_PHASES:
+        if key in bucket:
+            phases[key] = bucket[key] / steps * 1e3
+    other = (instrumented - top_level_ms(bucket)) / steps * 1e3
 
     cuda = str(runner.device).startswith("cuda")
     acts = [torch.profiler.ProfilerActivity.CPU]
@@ -211,15 +284,24 @@ def profile_batch(
             ],
         }
     mean = statistics.fmean(walls)
+    per_row = prompt_ids and isinstance(prompt_ids[0], list)
+    tokens_per_step = statistics.fmean(committed)
     return {
         "engine": kind,
         "B": B,
-        "ctx_tokens": len(prompt_ids),
+        "ctx_tokens": (
+            [len(prompt_ids[i % len(prompt_ids)]) for i in range(B)]
+            if per_row
+            else len(prompt_ids)
+        ),
         "steps": steps,
         "step_ms_mean": mean * 1e3,
         "step_ms_min": min(walls) * 1e3,
         "step_ms_max": max(walls) * 1e3,
-        "tok_s": B / mean,
+        # tokens committed per step over the batch: B for a plain step,
+        # B..B*(1+draft) for a speculative one
+        "tokens_per_step": tokens_per_step,
+        "tok_s": sum(committed) / sum(walls),
         "instrumented_step_ms": instrumented / steps * 1e3,
         "phases_ms": phases,
         "other_ms": other,
@@ -228,6 +310,13 @@ def profile_batch(
         "top_ops": top_ops,
         **gpu,
     }
+
+
+def _committed(state, B: int, steps_done: int) -> int:
+    """Output tokens committed so far: speculative states count their own;
+    every other state commits exactly one per row per step."""
+    n = getattr(state, "committed_tokens", None)
+    return n if n is not None else B * steps_done
 
 
 GEMM_MARKERS = ("gemm", "cutlass", "_skinny_kernel", "_splitk_reduce", "gemv")
@@ -283,6 +372,22 @@ def render_table(results: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def render_spec(r: dict) -> str:
+    """One line per speculative cell: every phase that ran. spec_cont's
+    scatter sits inside its commit; spec_graph's verify holds the replay."""
+    p = r["phases_ms"]
+    keys = ("lookup", "gather", "build", "forward", "commit", "verify", "accept")
+    parts = [f"{k} {p[k]:.2f}" for k in keys if p.get(k)]
+    if "commit" in p:
+        parts.append(f"(scatter {p['scatter']:.2f} of commit)")
+    return (
+        f"{r['engine']} B={r['B']}: {r['step_ms_mean']:.1f} ms/step, "
+        f"{r['tokens_per_step']:.2f} tok/step -> {r['tok_s']:.1f} tok/s; "
+        + ", ".join(parts)
+        + f", other {r['other_ms']:.2f} ms"
+    )
+
+
 def render_top(r: dict, n: int = 8) -> str:
     lines = [f"top ops, {r['engine']} B={r['B']} (per step):"]
     for o in r["top_ops"][:n]:
@@ -327,6 +432,13 @@ def parse_args(argv=None):
     p.add_argument("--steps", type=int, default=20)
     p.add_argument("--warm", type=int, default=3)
     p.add_argument("--ctx", type=int, default=64, help="prompt tokens per row")
+    p.add_argument(
+        "--prompt",
+        default="fox",
+        choices=["fox", "grounded-edit"],
+        help="fox: one repeated sentence cut to --ctx tokens; grounded-edit: "
+        "the bench/grounded_edit.py passages, one per row (--ctx ignored)",
+    )
     p.add_argument("--rows", type=int, default=12, help="top ops kept per cell")
     p.add_argument("--label", default=None)
     p.add_argument(
@@ -395,6 +507,10 @@ def main(argv=None) -> int:
         "the field. " * 20
     )
     prompt_ids = base[: args.ctx]
+    if args.prompt == "grounded-edit":
+        from bench.grounded_edit import prompts
+
+        prompt_ids = [runner.encode(p) for p in prompts()]
     env = environment(args, runner)
     print("environment:", json.dumps(env, indent=2), flush=True)
 
@@ -462,6 +578,9 @@ def main(argv=None) -> int:
             f"CPU {r['cpu_ms_per_step']:.1f} ms, {r['aten_calls_per_step']:.0f} aten calls",
             flush=True,
         )
+    for r in results:
+        if r["engine"] in SPEC_KINDS:
+            print(render_spec(r), flush=True)
     print("\n" + render_table(results))
     print("\n" + render_top(max(results, key=lambda r: r["B"])))
     summary = summarize(results)

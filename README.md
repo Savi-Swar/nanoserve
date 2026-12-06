@@ -408,13 +408,46 @@ and 233.8 against 510.9 and 512.0, 45% and 46%. Drafting is not the gap:
 for vLLM's, and all four servers returned the same text for all 32 prompts
 in every run. The gap is the cost per step. `spec_cont` commits 3.78 tokens
 per step and spends about 49 ms of wall time per step at concurrency 1
-(lookup, scheduling and HTTP included). That is consistent with how its
-verify step is built, though no profile of it is committed: each step copies
-the paged KV cache into a dense one and runs the plain Hugging Face forward,
-with none of the graphed engine's kernels or CUDA graphs. Clearing 1.15 times vLLM with n-gram speculation at concurrency 1
+(lookup, scheduling and HTTP included). The profile in the next
+paragraph puts that cost in the verify step: each step copies the paged KV
+cache into a dense one and runs the plain Hugging Face forward, with none of
+the graphed engine's kernels or CUDA graphs. Clearing 1.15 times vLLM with n-gram speculation at concurrency 1
 takes 247 tok/s, 3.2 times what `spec_cont` serves; at the same 3.78 tokens
 per step that is a step of about 15 ms, which means speculation inside the
-graphed engine. That is not built, and the miss stands.
+graphed engine.
+
+**Speculation inside the graphed engine: closer, still a miss.** A Kaggle
+T4 profile of the verify step (`bench/stepprof.py` on the grounded-edit
+passages, 20 steps, 3 repeats, commit `64b70df`, clean tree,
+[profile](results/stepprof_t4_spec.json)) puts `spec_cont`'s loss on the CPU,
+not in the GPU's math. At batch 1 a step takes 51.0 ms. The GPU is busy for
+19.7 ms of it, 15.0 ms of that in matrix multiplies, and the other 31 ms is
+the CPU issuing 7,516 PyTorch operations per step to an idle GPU.
+`spec_graph` (`server/spec_graph.py`) verifies the same drafts as extra rows
+of the compiled, CUDA-graphed decode step: a row's last token and each of its
+draft tokens become one decode row apiece, over that row's own block table
+and at their own positions, so verifying is one graph replay. A step then
+takes 18.1 ms at batch 1 (the plain compiled step takes 17.7 ms) and commits
+the same 3.40 tokens per step: 187 tok/s against `spec_cont`'s 68 in the same
+profile, and 663 against 255 at batch 4 (26.4 ms a step). It returns the
+same tokens as the compiled engine on every row at batch 1 and 4
+([check](results/spec_check_t4_spec.json)). The first version did not. A
+CUDA graph pads its batch up to a fixed size, and the pad rows kept the block
+table of whichever live row had last used their slot and wrote KV into it.
+At batch 4 one row left the reference at output token 33, where the model's
+own logits rank the reference token 13.9 above the one taken in fp16 and 13.8
+in fp32 ([before the fix](results/spec_check_t4_spec_before_fix.json)). The
+plain graphed engines had the same bug whenever a batch shrank inside a
+bucket; the fix resets pad rows to the scratch block on every step. Served in
+the same harness as above, at the same commit and in both orders
+([vLLM first](results/beat_graph_t4_vllm_first.md),
+[nanoserve first](results/beat_graph_t4_nanoserve_first.md)), `spec_graph`
+serves 153.5 and 153.6 tok/s at concurrency 1 against vLLM with n-gram
+speculation's 213.7 and 213.5: 0.72 of it, up from 0.36. At concurrency 4 it
+is 403.5 and 401.7 against 505.3 and 506.6, 0.80 and 0.79 of it, up from 0.45. All
+four servers again returned the same text for all 32 prompts. The 1.15
+target is still not met. Matrix multiplies are now 13.9 of the 18.1 ms step,
+so the next gap is the GEMV kernels.
 
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,

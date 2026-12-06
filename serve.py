@@ -41,6 +41,7 @@ def main():
             "paged_fused_graph",
             "paged_fused_graph_compiled",
             "spec_cont",
+            "spec_graph",
             "spec_draft",
         ],
     )
@@ -102,7 +103,8 @@ def main():
         "--draft-k",
         type=int,
         default=None,
-        help="spec_draft / spec_cont: longest draft per step (default 6 / 8)",
+        help="spec_draft / spec_cont / spec_graph: longest draft per step "
+        "(default 6 / 8 / 8)",
     )
     p.add_argument(
         "--draft-lookup",
@@ -110,7 +112,8 @@ def main():
         default=0,
         metavar="N",
         help="spec_draft: try prompt lookup on the last N tokens before the draft "
-        "model (0 = off); a hit costs no draft forward. spec_cont: the n-gram "
+        "model (0 = off); a hit costs no draft forward. spec_cont / spec_graph: "
+        "the n-gram "
         "length of its prompt lookup (0 = the engine default, 3)",
     )
     p.add_argument(

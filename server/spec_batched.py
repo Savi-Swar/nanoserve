@@ -34,8 +34,8 @@ from .request import Request
 class SpecPagedState(PagedBatchState):
     """Paged batch state whose decode step speculates per row."""
 
-    def __init__(self, model, num_blocks=4096, block_size=16, ngram=3, draft=8):
-        super().__init__(model, num_blocks=num_blocks, block_size=block_size)
+    def __init__(self, model, num_blocks=4096, block_size=16, ngram=3, draft=8, **kw):
+        super().__init__(model, num_blocks=num_blocks, block_size=block_size, **kw)
         self.ngram = ngram
         self.draft_len = draft
         self.context: list[list[int]] = []  # full token sequence per row
@@ -70,8 +70,6 @@ class SpecPagedState(PagedBatchState):
 
     @torch.no_grad()
     def step(self) -> list[int]:
-        import time
-
         dev = self.m.device
         B = self.size
         nL = self.store.n_layers
@@ -89,18 +87,7 @@ class SpecPagedState(PagedBatchState):
         for li in range(nL):
             cache.update(keys[li], vals[li], li)
 
-        input_ids = torch.full((B, Q), pad_id, device=dev, dtype=torch.long)
-        posids = torch.zeros((B, Q), device=dev, dtype=torch.long)
-        newmask = torch.zeros((B, Q), device=dev, dtype=torch.long)
-        for i in range(B):
-            seq = [self.last_tok[i]] + drafts[i]
-            for q in range(Q):
-                posids[i, q] = (
-                    self.true_len[i] + q
-                )  # valid RoPE positions (pads masked)
-            for q, tok in enumerate(seq):
-                input_ids[i, q] = tok
-                newmask[i, q] = 1
+        input_ids, posids, newmask = self._build_inputs(drafts, Q, pad_id)
 
         full_mask = torch.cat([ctx_mask, newmask], dim=1)
         out = self.m.model(
@@ -115,6 +102,34 @@ class SpecPagedState(PagedBatchState):
         preds = out.logits.argmax(-1)  # [B, Q]
         new_cache = out.past_key_values
         self.m.sync()
+        return self._commit(drafts, preds, new_cache, tables, T_max)
+
+    def _build_inputs(self, drafts: list[list[int]], Q: int, pad_id: int):
+        """The verify inputs: each row's last token then its draft, padded
+        to Q; RoPE positions continue each row's own length (pads masked)."""
+        dev = self.m.device
+        B = self.size
+        input_ids = torch.full((B, Q), pad_id, device=dev, dtype=torch.long)
+        posids = torch.zeros((B, Q), device=dev, dtype=torch.long)
+        newmask = torch.zeros((B, Q), device=dev, dtype=torch.long)
+        for i in range(B):
+            seq = [self.last_tok[i]] + drafts[i]
+            for q in range(Q):
+                posids[i, q] = (
+                    self.true_len[i] + q
+                )  # valid RoPE positions (pads masked)
+            for q, tok in enumerate(seq):
+                input_ids[i, q] = tok
+                newmask[i, q] = 1
+        return input_ids, posids, newmask
+
+    def _commit(self, drafts, preds, new_cache, tables, T_max) -> list[int]:
+        """Accept each row's longest matching draft prefix, write the
+        committed tokens' KV back to its blocks, finish rows that are done."""
+        import time
+
+        B = self.size
+        nL = self.store.n_layers
         t = time.perf_counter()
 
         finished = []

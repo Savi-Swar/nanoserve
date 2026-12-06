@@ -13,6 +13,9 @@ Phase "beat" is the screen for a copy-heavy workload (grounded-edit:
 hand a passage back with one rename) at concurrency 1 and 4: vLLM default,
 vLLM with n-gram speculation, nanoserve's ENGINE and nanoserve spec_cont
 (prompt lookup), in both server orders.
+Phase "speccheck" runs bench.spec_check (grounded-edit, batch 1 and 4):
+spec_cont and spec_graph against the compiled graphed engine, token by
+token, with the logit gap at any row that leaves the reference.
 Phase "prof" runs bench.stepprof on CUDA (GPU-busy time and the top
 kernels per decode step, fused eager vs graphed, batch 8 and 32). Phase
 "vprof" runs scripts/vllm_stepprof.py in the vLLM venv: vLLM's decode step
@@ -49,6 +52,10 @@ PHASES = os.environ.get("NANOSERVE_PHASES", "vllm,tp").split(",")
 LOOP_SHAS = [s for s in os.environ.get("NANOSERVE_LOOP_SHAS", "").split(",") if s]
 LORA_SHAS = [s for s in os.environ.get("NANOSERVE_LORA_SHAS", "").split(",") if s]
 TP_MODEL = os.environ.get("NANOSERVE_TP_MODEL", "Qwen/Qwen2.5-3B-Instruct")
+# beat phase: the nanoserve speculation engine and the results' file stem
+# (spec_cont -> beat_screen_t4_*, the first screen; spec_graph -> its rerun)
+SPEC_ENGINE = os.environ.get("NANOSERVE_SPEC_ENGINE", "spec_cont")
+BEAT_STEM = os.environ.get("NANOSERVE_BEAT_STEM", "beat_screen_t4")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -221,10 +228,10 @@ def beat_phase() -> int:
         rc |= sh(
             f".venv/bin/python -m bench.compare --workload grounded-edit "
             f"--servers {' '.join(order)} --vllm-python {VLLM_VENV}/bin/python "
-            f"--engine {ENGINE} --spec-engine spec_cont --device cuda "
+            f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
             f"--model {MODEL} --concurrency 1 4 --runs {RUNS} --requests 32 "
             "--max-tokens 256 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
-            f"--out {OUT}/beat_screen_t4_{tag}.json --md {OUT}/beat_screen_t4_{tag}.md",
+            f"--out {OUT}/{BEAT_STEM}_{tag}.json --md {OUT}/{BEAT_STEM}_{tag}.md",
             cwd=REPO,
             check=False,
         )
@@ -252,6 +259,13 @@ def main() -> int:
         cwd=REPO,
     )
     rc = 0
+    if "speccheck" in PHASES:
+        rc |= sh(
+            f".venv/bin/python -m bench.spec_check --device cuda --model {MODEL} "
+            "--batch 1 4 --max-tokens 128 --label t4_spec",
+            cwd=REPO,
+            check=False,
+        )
     if "prof" in PHASES:
         # where a decode step goes on the T4: GPU-busy time and top kernels
         # per step, fused eager vs graphed, at the batches where the gap is
@@ -294,6 +308,7 @@ def main() -> int:
     if "beat" in PHASES:
         rc |= beat_phase()
     for name in (
+        "spec_check_t4_spec.json",
         "tp_check.json",
         "compare_t4_tp.json",
         "compare_t4_tp.md",

@@ -79,6 +79,7 @@ class StagePipelineGraphs:
         self.bs = block_size
         self.buckets = sorted(buckets)
         self.cap = table_cap
+        self.scratch_block = scratch_block
 
         core = model.model
         self.embed = core.embed_tokens
@@ -322,8 +323,9 @@ class StagePipelineGraphs:
             s["pos"][:B].copy_(pos)
             s["tables"][:B, :w].copy_(tables)
             s["lens"][:B].copy_(lens)
-            if Bp > B:
+            if Bp > B:  # pad rows back to the scratch sequence (graph_step.py)
                 s["lens"][B:Bp].fill_(1)
+                s["tables"][B:Bp].fill_(self.scratch_block)
         cos, sin = self.rotary(self._rope_x.expand(B, 1), pos.to(self.d0))
         self.cos0[:B].copy_(cos.to(self.dt))
         self.sin0[:B].copy_(sin.to(self.dt))
@@ -350,8 +352,9 @@ class StagePipelineGraphs:
             s["pos"][:B].copy_(pos)
             s["tables"][:B, :w].copy_(tables)
             s["lens"][:B].copy_(lens)
-            if Bp > B:
+            if Bp > B:  # pad rows back to the scratch sequence (graph_step.py)
                 s["lens"][B:Bp].fill_(1)
+                s["tables"][B:Bp].fill_(self.scratch_block)
         # rotary eagerly from the LIVE positions (tiny, and immune to the
         # compiled-wrapper bake the captures suffered)
         cos, sin = self.rotary(self._rope_x.expand(B, 1), pos.to(self.d0))

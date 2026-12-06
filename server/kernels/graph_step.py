@@ -66,6 +66,7 @@ class GraphedDecode:
         self.bs = block_size
         self.buckets = sorted(buckets)
         self.cap = table_cap
+        self.scratch_block = scratch_block
         dev = next(model.parameters()).device
         Bm = self.buckets[-1]
 
@@ -171,15 +172,20 @@ class GraphedDecode:
     @torch.no_grad()
     def step(self, B: int, tok, pos, tables, lens) -> torch.Tensor:
         """Copy the live batch into the static buffers, replay, return
-        logits[:B]. tables is [B, w] with w <= table_cap; pad rows were preset
-        to the scratch sequence at init and self-heal after every step."""
+        logits[:B]. tables is [B, w] with w <= table_cap. Pad rows B..Bp-1
+        are reset to the scratch sequence on every step: a pad row writes its
+        KV at slot tables[row][lens // bs], and a row that held a live
+        sequence in an earlier step would otherwise still point into that
+        sequence's blocks (or into blocks since freed and handed to another
+        one) and overwrite its KV at position 1."""
         Bp = self.bucket_for(B)
         self.tok[:B].copy_(tok)
         self.pos[:B].copy_(pos)
         self.tables[:B, : tables.shape[1]].copy_(tables)
         self.lens[:B].copy_(lens)
-        if Bp > B:  # reset pad rows (previous step may have grown them)
+        if Bp > B:
             self.lens[B:Bp].fill_(1)
+            self.tables[B:Bp].fill_(self.scratch_block)
         self.graphs[Bp].replay()
         return self.out[Bp][:B]
 
