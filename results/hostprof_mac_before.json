@@ -1,0 +1,238 @@
+{
+ "args": {
+  "serve": false,
+  "port": 65179,
+  "max_batch": 1,
+  "forward_ms": 17.7,
+  "prefill_ms": 0.0,
+  "gil": "release",
+  "gil_modes": [
+   "release",
+   "hold"
+  ],
+  "lookup": "earliest2-6",
+  "refs": "/private/tmp/claude-501/s/494295464672/scratchpad/wt-step/results/grounded_edit_ref_cpu.json",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "concurrency": [
+   1,
+   4
+  ],
+  "runs": 2,
+  "warmup": 4,
+  "max_tokens": 256,
+  "label": "mac_before",
+  "legacy_stream_close": true,
+  "ignore_memory": false,
+  "logdir": "/private/tmp/claude-501/s/494295464672/scratchpad/hp-before"
+ },
+ "replay_row_steps": 1738,
+ "environment": {
+  "date": "2026-12-06T11:13-0500",
+  "cpu_model": "Apple M4",
+  "python_implementation": "CPython",
+  "machine": "arm64",
+  "processor": "arm",
+  "cpu_count": 10,
+  "python": "3.13.18",
+  "load_avg": [
+   3.78564453125,
+   3.89306640625,
+   3.7431640625
+  ],
+  "git": "4f2b1a4",
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "memory_at_start": "free 72%, PhysMem: 15G used (2224M wired, 2094M compressor), 351M unused."
+ },
+ "cells": [
+  {
+   "gil": "release",
+   "concurrency": 1,
+   "forward_ms": 17.7,
+   "prefill_ms": 0.0,
+   "runs": [
+    {
+     "run": 0,
+     "wall_s": 45.48749654198764,
+     "forwards": 1738,
+     "served_step_ms": 26.114438218074653,
+     "measured_wait_ms": 21.044771725846932,
+     "host_ms_per_step": 5.0696664922277215,
+     "ttft_p50_ms": 3.1759170087752864,
+     "tokens": 8192
+    },
+    {
+     "run": 1,
+     "wall_s": 45.40432550001424,
+     "forwards": 1738,
+     "served_step_ms": 26.07024136824671,
+     "measured_wait_ms": 21.00759691977619,
+     "host_ms_per_step": 5.062644448470518,
+     "ttft_p50_ms": 2.7916460094274953,
+     "tokens": 8192
+    }
+   ],
+   "host_ms_per_step": {
+    "mean": 5.06615547034912,
+    "min": 5.062644448470518,
+    "max": 5.0696664922277215
+   },
+   "engine_only": {
+    "steps": 1738,
+    "wall_s": 36.885210333013674,
+    "host_ms_per_step": 0.18723305011081312
+   },
+   "spec_counters": {
+    "nanoserve_spec_forwards_total": 3476.0,
+    "nanoserve_spec_draft_tokens_total": 20208.0,
+    "nanoserve_spec_accepted_tokens_total": 12844.0,
+    "nanoserve_spec_fallback_requests_total": 0.0,
+    "nanoserve_spec_lookup_rounds_total": 0.0,
+    "nanoserve_spec_lookup_accepted_tokens_total": 0.0,
+    "nanoserve_spec_committed_tokens_total": 16320.0
+   }
+  },
+  {
+   "gil": "release",
+   "concurrency": 4,
+   "forward_ms": 25.9,
+   "prefill_ms": 0.0,
+   "runs": [
+    {
+     "run": 0,
+     "wall_s": 16.103514916001586,
+     "forwards": 517,
+     "served_step_ms": 35.345107211775044,
+     "measured_wait_ms": 29.62396301545754,
+     "host_ms_per_step": 5.721144196317503,
+     "ttft_p50_ms": 21.085062486235984,
+     "tokens": 8192
+    },
+    {
+     "run": 1,
+     "wall_s": 16.21912483300548,
+     "forwards": 518,
+     "served_step_ms": 35.51575637631018,
+     "measured_wait_ms": 29.763206873160094,
+     "host_ms_per_step": 5.752549503150085,
+     "ttft_p50_ms": 22.10516699415166,
+     "tokens": 8192
+    }
+   ],
+   "host_ms_per_step": {
+    "mean": 5.736846849733794,
+    "min": 5.721144196317503,
+    "max": 5.752549503150085
+   },
+   "engine_only": {
+    "steps": 454,
+    "wall_s": 13.681980916007888,
+    "host_ms_per_step": 0.4628084534968943
+   },
+   "spec_counters": {
+    "nanoserve_spec_forwards_total": 1035.0,
+    "nanoserve_spec_draft_tokens_total": 20208.0,
+    "nanoserve_spec_accepted_tokens_total": 12844.0,
+    "nanoserve_spec_fallback_requests_total": 0.0,
+    "nanoserve_spec_lookup_rounds_total": 0.0,
+    "nanoserve_spec_lookup_accepted_tokens_total": 0.0,
+    "nanoserve_spec_committed_tokens_total": 16320.0
+   }
+  },
+  {
+   "gil": "hold",
+   "concurrency": 1,
+   "forward_ms": 17.7,
+   "prefill_ms": 0.0,
+   "runs": [
+    {
+     "run": 0,
+     "wall_s": 45.18043279199628,
+     "forwards": 1738,
+     "served_step_ms": 25.55510474232487,
+     "measured_wait_ms": 20.86850428771642,
+     "host_ms_per_step": 4.686600454608449,
+     "ttft_p50_ms": 24.24941648496315,
+     "tokens": 8192
+    },
+    {
+     "run": 1,
+     "wall_s": 45.223236082994845,
+     "forwards": 1738,
+     "served_step_ms": 25.5827250914313,
+     "measured_wait_ms": 20.901651825409267,
+     "host_ms_per_step": 4.681073266022032,
+     "ttft_p50_ms": 23.60164599667769,
+     "tokens": 8192
+    }
+   ],
+   "host_ms_per_step": {
+    "mean": 4.683836860315241,
+    "min": 4.681073266022032,
+    "max": 4.686600454608449
+   },
+   "engine_only": {
+    "steps": 1738,
+    "wall_s": 36.98213066600147,
+    "host_ms_per_step": 0.17690963675608265
+   },
+   "spec_counters": {
+    "nanoserve_spec_forwards_total": 3476.0,
+    "nanoserve_spec_draft_tokens_total": 20208.0,
+    "nanoserve_spec_accepted_tokens_total": 12844.0,
+    "nanoserve_spec_fallback_requests_total": 0.0,
+    "nanoserve_spec_lookup_rounds_total": 0.0,
+    "nanoserve_spec_lookup_accepted_tokens_total": 0.0,
+    "nanoserve_spec_committed_tokens_total": 16320.0
+   }
+  },
+  {
+   "gil": "hold",
+   "concurrency": 4,
+   "forward_ms": 25.9,
+   "prefill_ms": 0.0,
+   "runs": [
+    {
+     "run": 0,
+     "wall_s": 21.67619445800665,
+     "forwards": 665,
+     "served_step_ms": 47.175649475821096,
+     "measured_wait_ms": 30.06301596830774,
+     "host_ms_per_step": 17.112633507513355,
+     "ttft_p50_ms": 160.1262920157751,
+     "tokens": 8192
+    },
+    {
+     "run": 1,
+     "wall_s": 19.57685345900245,
+     "forwards": 576,
+     "served_step_ms": 43.797827651965356,
+     "measured_wait_ms": 30.069610450734924,
+     "host_ms_per_step": 13.728217201230432,
+     "ttft_p50_ms": 65.81097898015287,
+     "tokens": 8192
+    }
+   ],
+   "host_ms_per_step": {
+    "mean": 15.420425354371893,
+    "min": 13.728217201230432,
+    "max": 17.112633507513355
+   },
+   "engine_only": {
+    "steps": 454,
+    "wall_s": 13.669966042012675,
+    "host_ms_per_step": 0.5259785173837268
+   },
+   "spec_counters": {
+    "nanoserve_spec_forwards_total": 1241.0,
+    "nanoserve_spec_draft_tokens_total": 20208.0,
+    "nanoserve_spec_accepted_tokens_total": 12844.0,
+    "nanoserve_spec_fallback_requests_total": 0.0,
+    "nanoserve_spec_lookup_rounds_total": 0.0,
+    "nanoserve_spec_lookup_accepted_tokens_total": 0.0,
+    "nanoserve_spec_committed_tokens_total": 16320.0
+   }
+  }
+ ]
+}
