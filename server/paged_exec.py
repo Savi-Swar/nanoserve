@@ -398,6 +398,7 @@ class PagedBatchState:
             past_key_values=cache,
             use_cache=True,
             cache_position=pos,
+            logits_to_keep=1,
         )
         first = _sample_batch(out.logits[:, -1, :], [r])
         self.m.sync()
@@ -465,6 +466,10 @@ class PagedBatchState:
                 position_ids=torch.tensor(gpos, device=dev),
                 past_key_values=DynamicCache(),
                 use_cache=True,
+                # the first token needs the last position's logits only; the
+                # LM head over every prompt position is 151,936 x hidden per
+                # token on Qwen2.5 (results/ttft_prediction_t4.md)
+                logits_to_keep=1,
             )
             gcache = out.past_key_values
             first = _sample_batch(out.logits[:, -1, :], reqs)

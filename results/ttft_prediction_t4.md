@@ -70,3 +70,23 @@ A same-session served A/B against vLLM then measures served TTFT on warm
 runs only (the first run is discarded and the text says so). It reports
 TTFT both on first sight and on repeats, because vLLM's prefix cache makes
 those two different numbers.
+
+## Addendum before the T4 run (2026-12-06, still unmeasured)
+
+- Dropped: the no-mask lever. Under `use_triton_attention` the prefill
+  gets transformers' eager-style float mask and falls back to SDPA with it,
+  and a T4 has no FlashAttention kernel, so removing the mask buys little
+  and risks the token-exact outputs.
+- Kept: tokenize once (`Request.input_ids` caches per tokenizer) and
+  last-position logits (`logits_to_keep=1`). A CPU run of the bench on the
+  Mac (not a T4 number) put one encode of a 350-token workload prompt at
+  4 to 6 ms, so three encodes may be nearer the top of the 3 to 8 ms range
+  above, or past it on Kaggle's CPU.
+- The served run adds vLLM n-gram with prefix caching off. Prediction for
+  it: TTFT at concurrency 1 near its first-sight 90.9 ms on every run,
+  since nothing is cached. nanoserve after the fix: 55 to 62 ms on every
+  run. If both hold, nanoserve's TTFT is about 30 ms lower than vLLM
+  without its prefix cache, and vLLM with its cache keeps the lower TTFT on
+  repeated prompts (about 45 ms).
+- Throughput should not move: the fix touches only admit, which is about
+  1.3 ms per pass at concurrency 1.
