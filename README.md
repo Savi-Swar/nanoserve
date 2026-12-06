@@ -483,7 +483,7 @@ explicitly); `--draft-lookup N` keeps the old policy. These served numbers,
 like every streamed nanoserve number before the next paragraph, include a
 stream-close delay of up to 250 ms per request, since fixed.
 
-**Stream close: parity with vLLM.** Split per step
+**Stream close: parity with vLLM at concurrency 1.** Split per step
 ([breakdown](results/step_breakdown_t4.json)), the run above left nanoserve
 4.8 ms a step behind vLLM at concurrency 1, and the server's own share of a
 step was 5.0 ms. A CPU bench of the real server and engine loop around a stub
@@ -493,8 +493,9 @@ reader polled its queue every 250 ms, so each streamed response sent its
 final chunk and `[DONE]` up to 250 ms after its last token. The benchmark
 client stops the clock at `[DONE]` for every server, so this was a real delay
 that any streaming client sees, and every streamed nanoserve number above
-carries it: for `spec_graph` at concurrency 1 it was about 18% of a request's
-time. The stream now ends at an end marker. Served on a T4 at the merge of
+carries it: at concurrency 1 the fix below saves 0.24 s of a 256-token
+request, nearly the whole poll, about 18% of a `spec_graph` request's time.
+The stream now ends at an end marker. Served on a T4 at the merge of
 the fix, with the commit before it as a same-session control, in the order
 vLLM, fix, control, control, fix, vLLM
 ([vLLM first](results/stepsplit_t4_vllm_first.md),
@@ -502,20 +503,28 @@ vLLM, fix, control, control, fix, vLLM
 [runs](results/stepsplit_t4_base_1.md) [again](results/stepsplit_t4_base_2.md),
 [summary](results/stepsplit_t4_summary.json)), `spec_graph` with
 `earliest2-6` serves 224.5 and 224.3 tok/s at concurrency 1, against 184.8 in
-both control runs and 218.6 and 218.8 for vLLM with n-gram speculation: 1.03
-of vLLM in both orders and 1.21 times the control, which matches the run
-above (0.84 of vLLM here). vLLM's runs span 214.2 to 223.1 and the fix's
-lowest is 223.0, so the ranges touch: parity within noise, not a win, and
-the 1.15 target is not met. At concurrency 4 it serves 507.6 and 507.1
-against 465.6 and 463.0 for the control and 515.3 and 514.5 for vLLM: 0.99
-of vLLM, inside vLLM's own 6.9% spread, and 1.09 times the control. Both
-commits and vLLM returned the same text for all 32 prompts. A served verify
-step now takes 19.7 ms at concurrency 1, as vLLM's does (an upper bound for
-vLLM), and nanoserve takes fewer of them: 54.3 per request against at least
-56.3. Time to first token rose from 62.1 to 69.9 ms at concurrency 1, not yet
-explained. At concurrency 4 the loop profile puts 5.1 ms of each 35.8 ms
-pass at batch 4 into admitting new requests, whose prefills stall the batch:
-that is the next lever.
+both control runs and 218.6 and 218.8 for vLLM with n-gram speculation: 1.21
+times the control, which matches the run above (0.84 of vLLM here). Against
+vLLM the means give 1.03 in both orders, but vLLM's first run in each order
+is its slowest, as in every T4 comparison here (a cold start the warmup does
+not remove), and second runs alone give 1.01 in both orders. vLLM's runs
+span 214.2 to 223.1 and the fix's lowest is 223.0: parity within noise on
+tokens per second, not a win, and the 1.15 target is not met. The parity is
+in throughput only: time to first token on second runs is 69.0 ms for
+nanoserve against 44.7 for vLLM. At concurrency 4 it serves 507.6 and 507.1
+against 465.6 and 463.0 for the control and 515.3 and 514.5 for vLLM: 1.09
+times the control and 0.99 of vLLM on means, but 0.96 on second runs in both
+orders, so at concurrency 4 nanoserve is about 4% behind a warm vLLM, not
+level with it. Both commits and vLLM returned the same text for all 32
+prompts. A served verify step now takes 19.7 ms at concurrency 1, as vLLM's
+does (an upper bound for vLLM), and nanoserve takes fewer of them: 54.3 per
+request against at least 56.3. Time to first token rose from 62.1 to 69.9 ms
+at concurrency 1 against the control, not yet explained; the fix's servers
+also ran with the loop profiler on (`NANOSERVE_LOOP_PROF`, a few timer calls
+per pass) and the control's without it. At concurrency 4, averaged over
+1,582 passes at batch 4, the loop profile puts 5.1 ms of a 35.8 ms pass
+(14%) into the admit phase, which includes the prefills, and 30.2 ms into
+the step: those are the next levers.
 
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,

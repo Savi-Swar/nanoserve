@@ -132,7 +132,9 @@
     "100*((sum([r['ttft_p50_ms'] for x in j('results/compare.json')['cells'] if x['server']=='nanoserve/paged' and x['concurrency']==8 for r in x['runs']])/5)/(sum([r['ttft_p50_ms'] for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==8 for r in x['runs']])/5)-1)",
     "j('results/beat_screen_t4_vllm_first.json')['args']['concurrency'][1]",
     "j('results/spec_check_t4_spec_before_fix.json')['divergences'][0]['batch']",
-    "[c for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4][0]['concurrency']"
+    "[c for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4][0]['concurrency']",
+    "100*(1-j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_second_runs']['vllm_first'])",
+    "100*(1-j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_second_runs']['nanoserve_first'])"
    ],
    "fmt": "{:.0f}"
   },
@@ -369,7 +371,8 @@
    "text": "256",
    "expr": [
     "rx(S, r'seqs in (\\d+) MiB')",
-    "j('results/beat_screen_t4_vllm_first.json')['args']['max_tokens']"
+    "j('results/beat_screen_t4_vllm_first.json')['args']['max_tokens']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tokens_per_request']"
    ],
    "fmt": "{:.0f}"
   },
@@ -687,7 +690,10 @@
   },
   {
    "text": "14",
-   "expr": "rx('tests/test_engines_tiny.py', r'metrics\\.shed == (\\d+)')",
+   "expr": [
+    "rx('tests/test_engines_tiny.py', r'metrics\\.shed == (\\d+)')",
+    "100*j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_share']"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -2596,13 +2602,6 @@
    "fmt": "{:.2f}"
   },
   {
-   "text": "6.9",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['spread_pct']"
-   ],
-   "fmt": "{:.1f}"
-  },
-  {
    "text": "54.3",
    "expr": [
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['steps_per_request']"
@@ -2641,6 +2640,57 @@
    "text": "35.8",
    "expr": [
     "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['loop_ms']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.24",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['request_s_saved']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.01",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm_second_runs']['vllm_first']",
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm_second_runs']['nanoserve_first']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.96",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_second_runs']['vllm_first']",
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_second_runs']['nanoserve_first']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "69.0",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_by_run'][1]"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "44.7",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_by_run'][1]"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1,582",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['passes']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "30.2",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['step_ms']"
    ],
    "fmt": "{:.1f}"
   }

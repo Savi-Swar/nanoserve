@@ -47,11 +47,34 @@ def _runs(d: dict, server: str, c: int) -> list[float]:
     return [r["tokens_per_s"] for r in cell["runs"]] if cell else []
 
 
+def _ttft_ms(run: dict) -> float:
+    return statistics.fmean(1e3 * (s["t_first"] - s["t_send"]) for s in run["samples"])
+
+
 def _side(data: dict, names, server: str, c: int) -> dict:
     per_file = {n: statistics.fmean(_runs(data[n], server, c)) for n in names}
     runs = [x for n in names for x in _runs(data[n], server, c)]
     steps = [served_step_ms(data[n], server, c) for n in names]
+    cells = {n: _cell(data[n], server, c) for n in names}
+    # a server's first run in a file against its later ones: vLLM's first
+    # is its slowest in every T4 file (a cold start the warmup does not
+    # remove), so ratios are also given on second runs alone
+    first = {n: cells[n]["runs"][0]["tokens_per_s"] for n in names}
+    second = {n: cells[n]["runs"][1]["tokens_per_s"] for n in names}
+    tokens = [
+        r["completion_tokens"] / r["requests"] for n in names for r in cells[n]["runs"]
+    ]
     return {
+        "first_run_tok_s": first,
+        "second_run_tok_s": second,
+        "first_run_is_slowest": all(
+            first[n] < min(_runs(data[n], server, c)[1:]) for n in names
+        ),
+        "ttft_ms_by_run": [
+            statistics.fmean(_ttft_ms(cells[n]["runs"][i]) for n in names)
+            for i in range(len(cells[names[0]]["runs"]))
+        ],
+        "tokens_per_request": statistics.fmean(tokens),
         "tok_s": per_file,
         "tok_s_mean": statistics.fmean(runs),
         "tok_s_min": min(runs),
@@ -90,7 +113,9 @@ def _loop(pattern: str, batch: str) -> dict:
             rows.append(b)
     n = sum(r["steps"] for r in rows)
     keys = ("admit_ms", "step_ms", "deliver_ms", "loop_ms")
-    return {"passes": n} | {k: sum(r[k] * r["steps"] for r in rows) / n for k in keys}
+    out = {"passes": n} | {k: sum(r[k] * r["steps"] for r in rows) / n for k in keys}
+    out["admit_share"] = out["admit_ms"] / out["loop_ms"]
+    return out
 
 
 def build() -> dict:
@@ -113,6 +138,12 @@ def build() -> dict:
             "vllm_ngram": vllm,
             "fix_over_vllm": {n: fix["tok_s"][n] / vllm["tok_s"][n] for n in FIX},
             "fix_over_vllm_mean": fix["tok_s_mean"] / vllm["tok_s_mean"],
+            "fix_over_vllm_second_runs": {
+                n: fix["second_run_tok_s"][n] / vllm["second_run_tok_s"][n] for n in FIX
+            },
+            # request time the fix saves: tokens per request at each rate
+            "request_s_saved": base["tokens_per_request"] / base["tok_s_mean"]
+            - fix["tokens_per_request"] / fix["tok_s_mean"],
             "fix_over_base": fix["tok_s_mean"] / base["tok_s_mean"],
             "base_over_vllm_mean": base["tok_s_mean"] / vllm["tok_s_mean"],
             "fix_range_inside_vllm_range": vllm["tok_s_min"] <= fix["tok_s_min"]
