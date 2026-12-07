@@ -138,6 +138,31 @@ def _texts(data: dict) -> dict:
     }
 
 
+def _split_digest(d: dict | None) -> dict | None:
+    """One admit of a workload prompt (the text cells) and the prefill
+    forward at every length: admit, encode, and forward with all-position
+    against last-position logits, plus the forward's CPU issue time."""
+    if not d:
+        return None
+    text = [c for c in d["cells"] if c["as_text"]]
+    fwd = [c["forward"][k] for c in d["cells"] for k in ("keep_all", "keep_last")]
+    return {
+        "admit_ms_workload": _mean([c["admit_ms"] for c in text]),
+        "encode_ms_workload": _mean([c["split"]["encode_ms"] for c in text]),
+        "encode_calls": sorted({c["split"]["encode_calls"] for c in text}),
+        "forward_keep_all_minus_keep_last_ms_workload": _mean(
+            [
+                c["forward"]["keep_all"]["total_ms"]
+                - c["forward"]["keep_last"]["total_ms"]
+                for c in text
+            ]
+        ),
+        "forward_issue_ms_mean": _mean([f["issue_ms"] for f in fwd]),
+        "forward_issue_ms_min": min(f["issue_ms"] for f in fwd),
+        "forward_issue_ms_max": max(f["issue_ms"] for f in fwd),
+    }
+
+
 def _files(names, root: str) -> dict:
     return {n: d for n in names if (d := _load(f"results/{n}.json", root)) is not None}
 
@@ -192,8 +217,9 @@ def build(platform: str, root: str = ROOT) -> dict:
         "outputs": _texts(every),
         "prediction": PREDICTION,
         "scored": scored,
-        "ttft_split": {
-            k: _load(f"results/{v}.json", root) for k, v in cfg["split"].items()
+        "split_digest": {
+            k: _split_digest(_load(f"results/{v}.json", root))
+            for k, v in cfg["split"].items()
         },
     }
 

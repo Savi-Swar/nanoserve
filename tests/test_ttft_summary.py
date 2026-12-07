@@ -83,7 +83,7 @@ def test_warm_and_first_sight_ttft_and_the_gap(tmp_path):
     assert c1["nanoserve"]["ttft_ms_warm_same_prompts"] == pytest.approx(61.0)
     assert s["scored"]["within_predicted_range"] is True
     assert s["outputs"]["prompts_with_more_than_one_text"] == 0
-    assert s["ttft_split"] == {"fix": None} and os.path.basename(str(tmp_path))
+    assert s["split_digest"] == {"fix": None} and os.path.basename(str(tmp_path))
 
 
 def test_kaggle_layout_separates_both_vllm_arms_and_the_base(tmp_path):
@@ -117,3 +117,46 @@ def test_kaggle_layout_separates_both_vllm_arms_and_the_base(tmp_path):
     assert c1["vllm_pc"]["files"] == ["ttft_t4_nanoserve_first", "ttft_t4_vllm_first"]
     assert c1["nanoserve_base"]["files"] == ["ttft_t4_base_1", "ttft_t4_base_2"]
     assert s["platform"] == "kaggle" and s["gpu"] is None
+
+
+def _committed_kaggle() -> dict:
+    with open(os.path.join(tcs.ROOT, "results", "ttft_t4_kaggle_summary.json")) as f:
+        return json.load(f)
+
+
+def test_committed_kaggle_summary_matches_a_rebuild():
+    assert json.loads(json.dumps(tcs.build("kaggle"))) == _committed_kaggle()
+
+
+def test_the_readme_ttft_claims_hold_in_the_kaggle_run():
+    s = _committed_kaggle()
+    assert s["commit"] == {
+        "ttft_t4_vllm_first": "fad1652",
+        "ttft_t4_nanoserve_first": "fad1652",
+        "ttft_t4_base_1": "09cb0bb",
+        "ttft_t4_base_2": "09cb0bb",
+    }
+    assert s["outputs"] == {"prompts": 32, "prompts_with_more_than_one_text": 0}
+    for c in ("c1", "c4"):
+        row = s["served"][c]
+        for k in ("nanoserve", "vllm_nopc", "vllm_pc", "nanoserve_base"):
+            assert row[k]["errors"] == 0 and row[k]["warm_runs"] == 4
+        # the fix answers first against vLLM without its cache and the base
+        assert row["ttft_warm_gap_ms_vllm_nopc_minus_fix"] > 20
+        assert row["ttft_warm_gap_ms_nanoserve_base_minus_fix"] > 5
+        # vLLM with its cache answers repeated prompts first
+        assert row["ttft_warm_gap_ms_vllm_pc_minus_fix"] < -20
+        # vLLM without its cache: repeats no faster than first sight
+        v = row["vllm_nopc"]
+        assert v["ttft_ms_warm_same_prompts"] > 0.95 * v["ttft_ms_first_sight_run0"]
+        # nanoserve has no cache: flat on the same prompt set (PR 17's check)
+        ns = row["nanoserve"]
+        assert (
+            abs(ns["ttft_ms_warm_same_prompts"] / ns["ttft_ms_first_sight_run0"] - 1)
+            < 0.05
+        )
+    # the prediction missed, and the README says so
+    assert s["scored"]["within_predicted_range"] is False
+    d = s["split_digest"]
+    assert d["base"]["encode_calls"] == [3] and d["fix"]["encode_calls"] == [1]
+    assert d["fix"]["forward_keep_all_minus_keep_last_ms_workload"] < 5
