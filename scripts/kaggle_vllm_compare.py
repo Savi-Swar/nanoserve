@@ -36,6 +36,9 @@ in one session: bench.ttft_split in-process at the pinned commit and at
 NANOSERVE_BASE_SHA, then the grounded-edit served (c1 and c4, 3 runs, the
 first a warm-up to discard) with vLLM n-gram both with its prefix cache and
 without it, nanoserve at the pinned commit and at the base.
+Phase "ttftmin" is that cut to fit a Colab session: the pinned commit
+against vLLM n-gram without its prefix cache only, in both orders, then
+bench.ttft_split at the pinned commit.
 Phase "lora" runs bench.lora_study on CUDA at each commit in
 NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
 commit order, so a LoRA change gets a before/after within one session.
@@ -387,6 +390,39 @@ def ttft_phase() -> int:
     return rc
 
 
+def ttftmin_phase() -> int:
+    """The ttft phase cut to fit a Colab session (scripts/colab_ttft.py):
+    nanoserve at SHA against vLLM n-gram with its prefix cache off, so
+    neither side serves a prompt from a cache, in the order V F | F V
+    (grounded-edit, earliest2-6, c1 and c4, 3 runs, 8 warmup prompts); then
+    bench.ttft_split at SHA if the watchdog leaves time. No base and no
+    vLLM with its cache: those are in the full ttft phase."""
+    install_vllm()
+    rc = 0
+    for name, servers in (
+        ("nopc_vllm_first", ["vllm_ngram_nopc", "nanoserve_spec"]),
+        ("nopc_nanoserve_first", ["nanoserve_spec", "vllm_ngram_nopc"]),
+    ):
+        rc |= sh(
+            f"{REPO}/.venv/bin/python -m bench.compare --workload grounded-edit "
+            f"--servers {' '.join(servers)} --vllm-python {VLLM_VENV}/bin/python "
+            f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
+            f"--spec-lookup earliest2-6 --model {MODEL} --concurrency 1 4 "
+            f"--runs 3 --requests 32 --max-tokens 256 --warmup 8 --wait-quiet 60 "
+            f"--max-swap-gb 0 --out {OUT}/ttft_t4_{name}.json "
+            f"--md {OUT}/ttft_t4_{name}.md",
+            cwd=REPO,
+            check=False,
+        )
+    rc |= sh(
+        f"{REPO}/.venv/bin/python -m bench.ttft_split --model {MODEL} "
+        f"--out {OUT}/ttft_split_t4_fix.json",
+        cwd=REPO,
+        check=False,
+    )
+    return rc
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
@@ -456,6 +492,8 @@ def main() -> int:
         rc |= prefix_phase()
     if "ttft" in PHASES:
         rc |= ttft_phase()
+    if "ttftmin" in PHASES:
+        rc |= ttftmin_phase()
     if "stepsplit" in PHASES:
         rc |= stepsplit_phase()
     if "beat" in PHASES:
