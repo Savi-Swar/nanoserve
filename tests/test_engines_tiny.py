@@ -415,3 +415,7 @@ def test_overlapped_steps_stay_exact_through_churn(m, overlap):
         assert r.output_tokens == w, r.id
         assert seen[r.id] == w, r.id
     assert eng.state.alloc.num_free == 64
+
+
+def test_info_has_no_verify_attention_for_plain_engines(svc):
+    assert svc.info()["verify_attn"] is None

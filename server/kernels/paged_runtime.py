@@ -31,6 +31,9 @@ class PagedKV:
     lens: torch.Tensor  # [B] int, INCLUDING the token written this step
     block_size: int
     max_len: int  # int(lens.max()), precomputed to avoid syncs
+    # speculative verify: rows of a draft segment, at each segment's first row
+    # (kernels/verify_attention_triton.py); None for a plain decode step
+    seg_cnt: torch.Tensor | None = None
 
     @property
     def shape(self):
@@ -95,6 +98,7 @@ class NanoPagedCache(DynamicCache):
         slots: torch.Tensor,
         block_size: int,
         max_len: int | None = None,
+        seg_cnt: torch.Tensor | None = None,
     ):
         super().__init__()
         self._store = store
@@ -102,6 +106,7 @@ class NanoPagedCache(DynamicCache):
         self._lens = lens  # true lengths BEFORE this step's token
         self._slots = slots  # where each row's new token lands
         self._bs = block_size
+        self._seg = seg_cnt
         # pipeline sharding: index tensors mirrored onto each pool device on
         # first touch (no-op copies when everything is one GPU)
         self._mirrors: dict = {}
@@ -129,7 +134,8 @@ class NanoPagedCache(DynamicCache):
         tables, lens, slots = self._on(kf.device)
         kf.index_copy_(0, slots, key_states[:, :, 0, :])
         vf.index_copy_(0, slots, value_states[:, :, 0, :])
-        handle = PagedKV(kf, vf, tables, lens + 1, self._bs, self._max_len + 1)
+        seg = self._seg.to(kf.device) if self._seg is not None else None
+        handle = PagedKV(kf, vf, tables, lens + 1, self._bs, self._max_len + 1, seg)
         return handle, handle
 
     def fused_args(self, layer_idx: int):

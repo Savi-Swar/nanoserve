@@ -205,6 +205,9 @@ def test_serve_applies_the_legacy_flag(legacy, monkeypatch):
         def serve_forever(self):
             pass
 
+    # serve() swaps its oracle engine into service.ENGINES; restore the
+    # registry afterwards, or later tests get `object` as spec_graph
+    monkeypatch.setattr(service, "ENGINES", dict(service.ENGINES))
     monkeypatch.setattr(service, "InferenceService", Svc)
     monkeypatch.setattr(service, "make_handler", lambda svc: object)
     monkeypatch.setattr(http.server, "ThreadingHTTPServer", Httpd)

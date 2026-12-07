@@ -39,6 +39,9 @@ without it, nanoserve at the pinned commit and at the base.
 Phase "ttftmin" is that cut to fit a Colab session: the pinned commit
 against vLLM n-gram without its prefix cache only, in both orders, then
 bench.ttft_split at the pinned commit.
+Phase "attnv2" measures the verify attention kernel (NANOSERVE_VERIFY_ATTN)
+against the per-row kernel: CUDA tests, a microbench with SDPA, token
+exactness, step profiles and a same-session served A/B with vLLM.
 Phase "lora" runs bench.lora_study on CUDA at each commit in
 NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
 commit order, so a LoRA change gets a before/after within one session.
@@ -423,6 +426,77 @@ def ttftmin_phase() -> int:
     return rc
 
 
+def attnv2_phase() -> int:
+    """Verify attention (server/kernels/verify_attention_triton.py,
+    NANOSERVE_VERIFY_ATTN=1) against the per-row paged kernel, one session:
+    1. the CUDA tests of the kernel and of spec_graph;
+    2. bench.verify_attn_bench: per-row kernel, verify kernel and SDPA on the
+       verify shapes;
+    3. bench.spec_check with the flag on: token-exact against the compiled
+       engine at batch 1 and 4;
+    4. bench.stepprof of spec_graph, flag off and on, batch 1 and 4;
+    5. served grounded-edit, earliest2-6, c1 and c4, 2 runs, in the order
+       vLLM, on, off | off, on, vLLM (the flag reaches the server through
+       the environment), each cell written as it completes."""
+    install_vllm()
+    rc = sh(
+        ".venv/bin/python -m pytest -q -rs -p no:warnings "
+        "tests/test_verify_attention.py tests/test_spec_graph.py "
+        f"> {OUT}/attnv2_pytest.txt 2>&1; rc=$?; cat {OUT}/attnv2_pytest.txt; exit $rc",
+        cwd=REPO,
+        check=False,
+    )
+    if rc:
+        print("verify attention: CUDA tests failed, skipping the timed cells")
+        return rc
+    rc |= sh(
+        ".venv/bin/python -m bench.verify_attn_bench "
+        f"--out {OUT}/verify_attn_bench_t4.json",
+        cwd=REPO,
+        check=False,
+    )
+    rc |= sh(
+        "NANOSERVE_VERIFY_ATTN=1 .venv/bin/python -m bench.spec_check --device cuda "
+        f"--model {MODEL} --batch 1 4 --max-tokens 128 --label t4_verify_attn",
+        cwd=REPO,
+        check=False,
+    )
+    for flag, tag in (("0", "off"), ("1", "on")):
+        rc |= sh(
+            f"NANOSERVE_VERIFY_ATTN={flag} .venv/bin/python -m bench.stepprof "
+            f"--device cuda --model {MODEL} --engines spec_graph --batches 1 4 "
+            f"--steps 20 --repeats 2 --prompt grounded-edit --label t4_attnv2_{tag}",
+            cwd=REPO,
+            check=False,
+        )
+    for name in (
+        "spec_check_t4_verify_attn.json",
+        "stepprof_t4_attnv2_off.json",
+        "stepprof_t4_attnv2_on.json",
+    ):
+        if os.path.exists(f"{REPO}/results/{name}"):
+            shutil.copy(f"{REPO}/results/{name}", OUT)
+
+    def served(servers: list[str], flag: str, name: str) -> int:
+        return sh(
+            f"NANOSERVE_VERIFY_ATTN={flag} .venv/bin/python -m bench.compare "
+            f"--workload grounded-edit --servers {' '.join(servers)} "
+            f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} "
+            f"--spec-engine {SPEC_ENGINE} --device cuda --spec-lookup earliest2-6 "
+            f"--model {MODEL} --concurrency 1 4 --runs 2 --requests 32 "
+            "--max-tokens 256 --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+            f"--out {OUT}/attnv2_t4_{name}.json --md {OUT}/attnv2_t4_{name}.md",
+            cwd=REPO,
+            check=False,
+        )
+
+    rc |= served(["vllm_ngram", "nanoserve_spec"], "1", "vllm_first")
+    rc |= served(["nanoserve_spec"], "0", "off_1")
+    rc |= served(["nanoserve_spec"], "0", "off_2")
+    rc |= served(["nanoserve_spec", "vllm_ngram"], "1", "nanoserve_first")
+    return rc
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
@@ -496,6 +570,8 @@ def main() -> int:
         rc |= ttftmin_phase()
     if "stepsplit" in PHASES:
         rc |= stepsplit_phase()
+    if "attnv2" in PHASES:
+        rc |= attnv2_phase()
     if "beat" in PHASES:
         rc |= beat_phase()
     for name in (

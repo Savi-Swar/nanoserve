@@ -891,6 +891,40 @@ generated or mapped to a committed result.
   1, falling to 56% at concurrency 32 (the table below).
 - **Single runs.** The T4 engine ladder is one run per engine, from a session
   whose raw JSON was not kept; `results/summary.txt` is the artifact.
+- **A verify-attention kernel made speculation slower.** It is correct on
+  the T4 but serves 0.83 to 0.84 of the flag-off throughput;
+  [Verify attention: a negative result](#verify-attention-a-negative-result)
+  has the runs.
+
+### Verify attention: a negative result
+
+A `spec_graph` verify step runs each sequence's last token and draft as
+separate rows of one decode step, and every row re-reads the same K/V; at
+batch 4 attention is about half of the verify step's extra time over a plain
+step ([offline profile](results/stepprof_t4_stepsplit.json)). A Triton
+kernel that gives each draft segment and head one program, reading the K/V
+once for all of the segment's rows
+(`server/kernels/verify_attention_triton.py`, off unless
+`NANOSERVE_VERIFY_ATTN=1`), is correct on a T4: its CUDA tests pass,
+`bench.spec_check` finds no divergence from the plain graphed engine, and
+served outputs match vLLM's on all 32 prompts. It is also slower at every
+measured shape: 2.0 to 3.7 times the per-row kernel's time for one layer's
+attention ([microbench](results/verify_attn_bench_t4.json)), apart from one
+cell at 4.0 whose five verify-kernel repetitions ranged from 120 to 296 µs,
+while SDPA over K/V gathered beforehand takes 78 to 99 µs. The offline step grows from 17.8
+to 21.6 ms at batch 1 and from 25.9 to 32.3 at batch 4, and served
+throughput falls to 0.83 of the flag-off runs at concurrency 1 and 0.84 at
+concurrency 4, with every flag-on run below every flag-off run
+([summary](results/attnv2_t4_summary.json), same session, order on, off,
+off, on). The likely causes, not yet tested: one program per segment and
+head leaves a dozen busy programs per segment for the T4's 40
+multiprocessors, and the probabilities-times-values product runs as an fp32
+dot without tensor cores. Splitting the context across programs and an fp16
+product are the next things to try. The flag-off runs reproduce the "Stream
+close" paragraph under [Results on a T4 GPU](#results-on-a-t4-gpu): at
+concurrency 1 they serve 224.9 tok/s against 219.8 for vLLM, each the mean
+of every file's first and second runs, and 226.2 against 221.9 over the
+second runs alone.
 
 ### Benchmark: nanoserve vs llama.cpp on this Mac
 

@@ -199,3 +199,51 @@ def test_eos_inside_an_accepted_draft_ends_the_row_there(m, ref, attn, monkeypat
         cut = t.index(eos) + 1 if eos in t else len(t)
         assert r.output_tokens == t[:cut], r.id
     assert any(eos in t for t in ref)
+
+
+def test_verify_attn_flag_passes_segments_and_keeps_tokens(m, ref, attn, monkeypatch):
+    """NANOSERVE_VERIFY_ATTN=1 hands every verify step's draft-segment counts
+    to the attention handle; tokens stay the reference's. On CPU attention
+    takes the gather fallback, so this checks the plumbing, not the kernel
+    (tests/test_verify_attention.py covers that on CUDA)."""
+    from server.kernels import paged_runtime
+
+    monkeypatch.setenv("NANOSERVE_VERIFY_ATTN", "1")
+    seen = []
+    real = paged_runtime.gather_sdpa_fallback
+
+    def spy(query, handle, scale=None):
+        seen.append(None if handle.seg_cnt is None else handle.seg_cnt.tolist())
+        return real(query, handle, scale=scale)
+
+    monkeypatch.setattr(paged_runtime, "gather_sdpa_fallback", spy)
+    st = _state(m, ngram=2, draft=4)
+    assert st.verify_attn
+    reqs = _reqs()
+    st.add(reqs)
+    _drain(st)
+    assert [r.output_tokens for r in reqs] == ref
+    assert seen and all(s is not None for s in seen)
+    # every count list covers its rows exactly once, and some step verified
+    # a multi-row draft segment
+    assert all(sum(s) == len(s) for s in seen)
+    assert any(max(s) > 1 for s in seen)
+
+
+def test_verify_attn_is_off_by_default(m, attn, monkeypatch):
+    monkeypatch.delenv("NANOSERVE_VERIFY_ATTN", raising=False)
+    assert not _state(m).verify_attn
+
+
+@pytest.mark.parametrize("flag", ["0", "1"])
+def test_service_info_reports_the_verify_attention_flag(m, monkeypatch, flag):
+    """Benchmarks record /info per cell, so a run that meant to serve with
+    the verify kernel shows whether the server actually built it."""
+    from server.service import InferenceService
+
+    monkeypatch.setenv("NANOSERVE_VERIFY_ATTN", flag)
+    svc = InferenceService(m, engine="spec_graph", max_batch=2, num_blocks=64)
+    try:
+        assert svc.info()["verify_attn"] is (flag == "1")
+    finally:
+        svc.stop()

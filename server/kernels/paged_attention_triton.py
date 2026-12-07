@@ -929,6 +929,21 @@ def _attention_forward(
 
     if isinstance(key, PagedKV):
         h = key
+        if HAS_TRITON and query.is_cuda and h.seg_cnt is not None:
+            from .verify_attention_triton import paged_verify_attention
+
+            out = paged_verify_attention(
+                query[:, :, 0, :],
+                h.k_flat,
+                h.v_flat,
+                h.tables,
+                h.lens,
+                h.seg_cnt,
+                h.block_size,
+                scale=scaling,
+            )
+            KERNEL_CALLS += 1
+            return out[:, None, :, :], None
         if HAS_TRITON and query.is_cuda:
             out = paged_decode_attention(
                 query[:, :, 0, :],

@@ -1144,6 +1144,10 @@ def environment(args) -> dict:
     from bench.provenance import git_state
 
     env.update(git_state(ROOT))
+    # engine switches read from the environment by the servers this run starts
+    env["nanoserve_env"] = {
+        k: v for k, v in sorted(os.environ.items()) if k.startswith("NANOSERVE_")
+    }
     try:
         import torch
         import transformers
