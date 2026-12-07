@@ -1,4 +1,4 @@
-"""bench/ttft_colab_summary.py on synthetic compare files: warm TTFT drops
+"""bench/ttft_summary.py on synthetic compare files: warm TTFT drops
 each file's run 0, first sight is run 0 past the warmup prompts, and the gap
 and the throughput ratio come out of the same runs."""
 
@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from bench import ttft_colab_summary as tcs
+from bench import ttft_summary as tcs
 
 
 def _run(ttft_ms: list[float], tok_s: float, warmup: int = 2) -> dict:
@@ -64,7 +64,7 @@ def test_warm_and_first_sight_ttft_and_the_gap(tmp_path):
     (res / "ttft_t4_colab_env.json").write_text(
         json.dumps({"platform": "colab", "gpu": {"gpus": ["Tesla T4"]}, "run": {}})
     )
-    s = tcs.build(str(tmp_path))
+    s = tcs.build("colab", str(tmp_path))
     assert s["platform"] == "colab" and s["gpu"] == ["Tesla T4"]
     c1 = s["served"]["c1"]
     assert c1["nanoserve"]["ttft_ms_warm_mean"] == pytest.approx(
@@ -75,9 +75,45 @@ def test_warm_and_first_sight_ttft_and_the_gap(tmp_path):
         70.0
     )  # prompts 2, 3 of run 0
     assert c1["nanoserve"]["first_sight_requests"] == 4  # 2 per file
-    assert c1["ttft_warm_gap_ms"] == pytest.approx(30.0)
-    assert abs(c1["tok_s_nanoserve_over_vllm"] - 202.0 / 208.0) < 1e-12
+    assert c1["ttft_warm_gap_ms_vllm_nopc_minus_fix"] == pytest.approx(30.0)
+    assert abs(c1["tok_s_fix_over_vllm_nopc"] - 202.0 / 208.0) < 1e-12
     assert c1["nanoserve"]["warm_runs"] == 4
+    assert c1["vllm_pc"] is None and c1["nanoserve_base"] is None
+    # warm runs over the first-sight prompts (ids 2, 3): one prompt set
+    assert c1["nanoserve"]["ttft_ms_warm_same_prompts"] == pytest.approx(61.0)
     assert s["scored"]["within_predicted_range"] is True
     assert s["outputs"]["prompts_with_more_than_one_text"] == 0
-    assert s["ttft_split"] is None and os.path.basename(str(tmp_path))
+    assert s["ttft_split"] == {"fix": None} and os.path.basename(str(tmp_path))
+
+
+def test_kaggle_layout_separates_both_vllm_arms_and_the_base(tmp_path):
+    res = tmp_path / "results"
+    res.mkdir()
+    ns, nopc, pc = (
+        "nanoserve/spec_graph+earliest2-6",
+        "vllm/cuda+ngram-nopc",
+        "vllm/cuda+ngram",
+    )
+    first = _file([pc, nopc, ns])
+    for cell in first["cells"]:  # the cached arm answers faster
+        if cell["server"] == pc:
+            for r in cell["runs"]:
+                for s in r["samples"]:
+                    s["t_first"] = s["t_send"] + 0.045
+    (res / "ttft_t4_vllm_first.json").write_text(json.dumps(first))
+    (res / "ttft_t4_nanoserve_first.json").write_text(json.dumps(_file([ns, nopc, pc])))
+    base = _file([ns])
+    for cell in base["cells"]:
+        for r in cell["runs"]:
+            for s in r["samples"]:
+                s["t_first"] += 0.010  # the base is 10 ms slower
+    for n in ("base_1", "base_2"):
+        (res / f"ttft_t4_{n}.json").write_text(json.dumps(base))
+    s = tcs.build("kaggle", str(tmp_path))
+    c1 = s["served"]["c1"]
+    assert c1["vllm_nopc"]["server"] == nopc and c1["vllm_pc"]["server"] == pc
+    assert c1["ttft_warm_gap_ms_vllm_nopc_minus_fix"] == pytest.approx(30.0)
+    assert c1["ttft_warm_gap_ms_nanoserve_base_minus_fix"] == pytest.approx(10.0)
+    assert c1["vllm_pc"]["files"] == ["ttft_t4_nanoserve_first", "ttft_t4_vllm_first"]
+    assert c1["nanoserve_base"]["files"] == ["ttft_t4_base_1", "ttft_t4_base_2"]
+    assert s["platform"] == "kaggle" and s["gpu"] is None
