@@ -1,0 +1,1319 @@
+utc_iso,leg,kind,code,ttft_s,total_s,tokens,error
+2026-12-06T21:57:06Z,10,health,0,,20.239,0,URLError
+2026-12-06T21:57:36Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T21:57:56Z,10,chat,200,19.103,19.992,32,
+2026-12-06T21:57:56Z,10,health,200,,0.246,0,
+2026-12-06T21:57:57Z,10,chat,200,0.409,0.933,7,
+2026-12-06T21:58:39Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T21:59:14Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T21:59:34Z,10,health,0,,20.08,0,URLError
+2026-12-06T22:00:04Z,10,chat,0,,30.268,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:00:34Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:00:54Z,10,health,0,,20.085,0,URLError
+2026-12-06T22:00:56Z,10,chat,200,1.432,2.34,23,
+2026-12-06T22:01:54Z,10,health,0,,20.081,0,URLError
+2026-12-06T22:02:54Z,10,health,0,,20.24,0,URLError
+2026-12-06T22:03:25Z,10,chat,0,,30.465,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:03:55Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:04:12Z,10,health,200,,17.415,0,
+2026-12-06T22:04:14Z,10,chat,200,0.404,1.31,32,
+2026-12-06T22:04:53Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:05:23Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:05:44Z,10,health,0,,20.078,0,URLError
+2026-12-06T22:06:14Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:06:44Z,10,chat,0,,30.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:04Z,10,health,0,,20.085,0,URLError
+2026-12-06T22:07:34Z,10,burst,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.18,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.179,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.178,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.176,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.177,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.175,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.174,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.173,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.173,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.172,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.17,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:34Z,10,burst,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,31.176,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,30.167,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,31.175,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,31.174,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,31.184,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,31.172,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:07:35Z,10,burst,0,,31.171,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:08:05Z,10,chat,0,,30.331,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:08:26Z,10,health,0,,20.083,0,URLError
+2026-12-06T22:09:15Z,10,chat,0,,30.135,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:09:23Z,10,health,200,,7.942,0,
+2026-12-06T22:09:24Z,10,chat,200,0.46,1.065,12,
+2026-12-06T22:09:25Z,10,chat,200,0.357,0.906,7,
+2026-12-06T22:09:30Z,10,chat,200,0.446,1.393,32,
+2026-12-06T22:09:48Z,10,chat,200,3.406,3.922,7,
+2026-12-06T22:10:21Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:10:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:10:22Z,10,chat,0,,0.152,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:10:23Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:10:31Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:10:34Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:11:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:11:44Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:11:45Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:11:52Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:12:14Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:12:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:13:05Z,10,chat,0,,0.275,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:13:08Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:13:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:14:07Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:14:10Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:14:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:14:22Z,10,chat,0,,0.156,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:15:21Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:15:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:16:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:16:31Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:16:37Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:16:40Z,10,chat,0,,0.173,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:16:44Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:16:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:16:54Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:17:21Z,10,health,0,,0.127,0,URLError
+2026-12-06T22:17:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:18:21Z,10,chat,0,,0.311,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:18:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:18:51Z,10,chat,0,,0.171,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:19:02Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:19:18Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:19:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:19:26Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:19:31Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:19:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:19:47Z,10,chat,0,,0.161,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:20:09Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:20:21Z,10,health,0,,0.129,0,URLError
+2026-12-06T22:20:36Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:20:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:21:04Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:21:18Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:21:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:22:03Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:22:14Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:22:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:22:23Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:22:36Z,10,chat,0,,0.138,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:22:53Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:23:22Z,10,health,0,,0.282,0,URLError
+2026-12-06T22:24:02Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:24:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:24:37Z,10,chat,0,,0.157,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:24:49Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:24:50Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:24:53Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:25:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:25:08Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:25:21Z,10,health,0,,0.127,0,URLError
+2026-12-06T22:25:38Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:25:46Z,10,chat,0,,0.141,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:26:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:26:32Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:26:44Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:27:05Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:27:09Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:27:16Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:27:22Z,10,health,0,,0.142,0,URLError
+2026-12-06T22:27:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:28:22Z,10,health,0,,0.337,0,URLError
+2026-12-06T22:28:27Z,10,chat,0,,0.287,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:29:02Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:29:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:29:21Z,10,health,0,,0.127,0,URLError
+2026-12-06T22:30:08Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:30:22Z,10,health,0,,0.156,0,URLError
+2026-12-06T22:30:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:31:12Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:31:13Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:31:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:31:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:32:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:33:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:33:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:33:08Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:33:18Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:33:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:34:22Z,10,health,0,,0.308,0,URLError
+2026-12-06T22:34:43Z,10,chat,0,,0.175,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:34:45Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:34:56Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:35:19Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:35:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:36:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:36:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:36:43Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:37:18Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:37:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:37:29Z,10,chat,0,,0.454,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:37:56Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:38:02Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:38:05Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:38:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:38:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:38:24Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:39:05Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:39:09Z,10,chat,0,,0.146,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:39:21Z,10,health,0,,0.129,0,URLError
+2026-12-06T22:39:41Z,10,chat,0,,0.286,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:39:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:40:02Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:40:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:40:22Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:40:34Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:40:48Z,10,chat,0,,0.198,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:41:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:41:36Z,10,chat,0,,0.17,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:41:48Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:41:56Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:42:09Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:42:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:42:48Z,10,chat,0,,0.157,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:43:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:43:16Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:43:21Z,10,health,0,,0.128,0,URLError
+2026-12-06T22:43:49Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:44:23Z,10,health,200,,1.96,0,
+2026-12-06T22:45:07Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:45:29Z,10,health,200,,7.382,0,
+2026-12-06T22:46:14Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:46:44Z,10,chat,0,,30.162,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:47:04Z,10,health,0,,20.085,0,URLError
+2026-12-06T22:47:34Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:48:11Z,10,chat,0,,30.176,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:48:31Z,10,health,0,,20.085,0,URLError
+2026-12-06T22:49:01Z,10,chat,0,,30.137,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:49:31Z,10,chat,0,,30.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:49:51Z,10,health,0,,20.084,0,URLError
+2026-12-06T22:50:21Z,10,chat,0,,30.193,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:50:52Z,10,chat,0,,30.289,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:51:12Z,10,health,0,,20.223,0,URLError
+2026-12-06T22:51:42Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:52:12Z,10,chat,0,,30.194,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:52:28Z,10,health,200,,15.983,0,
+2026-12-06T22:52:29Z,10,chat,200,0.495,1.263,23,
+2026-12-06T22:52:31Z,10,chat,200,0.345,1.281,32,
+2026-12-06T22:52:35Z,10,chat,200,0.39,0.99,12,
+2026-12-06T22:53:13Z,10,health,200,,0.767,0,
+2026-12-06T22:54:01Z,10,chat,200,3.832,4.542,12,
+2026-12-06T22:54:02Z,10,chat,200,0.906,1.408,7,
+2026-12-06T22:54:10Z,10,chat,200,0.448,1.058,12,
+2026-12-06T22:54:12Z,10,health,200,,0.242,0,
+2026-12-06T22:54:15Z,10,chat,200,0.468,1.276,12,
+2026-12-06T22:55:12Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:55:33Z,10,health,0,,20.084,0,URLError
+2026-12-06T22:56:03Z,10,chat,0,,30.277,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:56:33Z,10,chat,0,,30.406,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:56:34Z,10,health,200,,0.248,0,
+2026-12-06T22:56:42Z,10,chat,200,0.428,8.305,32,
+2026-12-06T22:57:14Z,10,chat,200,0.726,1.589,32,
+2026-12-06T22:57:51Z,10,chat,0,,30.175,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:58:11Z,10,health,0,,20.084,0,URLError
+2026-12-06T22:58:41Z,10,chat,0,,30.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T22:58:42Z,10,chat,200,0.359,1.327,32,
+2026-12-06T22:59:11Z,10,health,0,,20.083,0,URLError
+2026-12-06T23:00:11Z,10,health,0,,20.079,0,URLError
+2026-12-06T23:01:11Z,10,health,0,,20.225,0,URLError
+2026-12-06T23:02:06Z,10,chat,0,,30.27,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:02:26Z,10,health,0,,20.081,0,URLError
+2026-12-06T23:02:56Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:03:26Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:03:46Z,10,health,0,,20.074,0,URLError
+2026-12-06T23:04:16Z,10,chat,0,,30.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:04:47Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:05:07Z,10,health,0,,20.085,0,URLError
+2026-12-06T23:05:37Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:06:07Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:06:27Z,10,health,0,,20.234,0,URLError
+2026-12-06T23:06:57Z,10,chat,0,,30.151,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:07:07Z,10,health,0,,0.282,0,URLError
+2026-12-06T23:07:53Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:08:01Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:08:07Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:08:36Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:09:07Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:09:38Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:09:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:09:53Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:09:56Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:10:07Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:10:16Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:10:33Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:10:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:07Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:11:08Z,10,chat,0,,0.307,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:16Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:17Z,10,chat,0,,0.167,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:19Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:28Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:35Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:45Z,10,chat,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:11:47Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:12:00Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:12:07Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:12:11Z,10,chat,0,,0.326,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:13:07Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:13:07Z,10,chat,0,,0.165,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:13:49Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:14:27Z,10,health,0,,20.072,0,URLError
+2026-12-06T23:14:57Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:15:27Z,10,chat,0,,30.169,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:15:47Z,10,health,0,,20.084,0,URLError
+2026-12-06T23:16:17Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:16:47Z,10,health,0,,20.221,0,URLError
+2026-12-06T23:17:18Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:17:47Z,10,health,0,,20.22,0,URLError
+2026-12-06T23:18:27Z,10,chat,0,,30.193,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:18:47Z,10,health,0,,20.084,0,URLError
+2026-12-06T23:19:31Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:19:52Z,10,health,0,,20.066,0,URLError
+2026-12-06T23:20:22Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:20:22Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:20:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:20:47Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:21:08Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:21:17Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:21:32Z,10,health,0,,0.27,0,URLError
+2026-12-06T23:21:36Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:21:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:21:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:22:32Z,10,health,0,,0.27,0,URLError
+2026-12-06T23:22:49Z,10,chat,0,,0.141,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:23:12Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:23:26Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:23:29Z,10,chat,0,,0.132,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:23:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:23:46Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:23:55Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:24:14Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:24:29Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:24:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:24:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:24:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:24:48Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:25:14Z,10,chat,0,,0.164,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:25:22Z,10,chat,0,,0.154,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:25:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:26:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:26:49Z,10,chat,0,,0.275,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:26:49Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:26:56Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:27:02Z,10,chat,0,,0.198,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:27:11Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:27:29Z,10,chat,0,,0.162,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:27:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:28:10Z,10,chat,0,,0.276,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:13Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:13Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:28:37Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:39Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:41Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:52Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:28:56Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:29:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:29:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:29:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:29:56Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:30:08Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:30:08Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:30:21Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:30:32Z,10,health,0,,0.13,0,URLError
+2026-12-06T23:30:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:30:47Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:30:53Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:31:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:31:12Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:31:19Z,10,chat,0,,0.156,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:31:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:31:35Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:31:59Z,10,chat,0,,0.278,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:32:32Z,10,health,0,,0.165,0,URLError
+2026-12-06T23:32:32Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:32:38Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:32:49Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:32:53Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:33:13Z,10,chat,0,,0.273,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:33:14Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:33:29Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:33:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:33:32Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:34:09Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:34:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:34:48Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:35:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:35:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:35:18Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:35:22Z,10,chat,0,,0.17,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:35:25Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:35:32Z,10,health,0,,0.179,0,URLError
+2026-12-06T23:35:44Z,10,chat,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:36:05Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:36:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:36:40Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:36:48Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:37:01Z,10,chat,0,,0.275,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:37:14Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:37:18Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:37:24Z,10,chat,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:37:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:37:38Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:37:59Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:38:29Z,10,chat,0,,0.281,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:38:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:38:38Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:39:32Z,10,health,0,,0.136,0,URLError
+2026-12-06T23:39:39Z,10,chat,0,,0.133,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:40:33Z,10,health,0,,1.196,0,URLError
+2026-12-06T23:40:35Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:40:36Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:40:58Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:41:13Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:41:32Z,10,health,0,,0.143,0,URLError
+2026-12-06T23:41:32Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:42:21Z,10,chat,0,,0.269,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:42:22Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:42:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:43:32Z,10,health,0,,0.275,0,URLError
+2026-12-06T23:43:57Z,10,chat,0,,0.138,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:44:08Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:44:21Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:44:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:45:11Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:45:32Z,10,health,0,,0.129,0,URLError
+2026-12-06T23:46:06Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:46:08Z,10,chat,0,,0.133,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:46:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:46:41Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:46:48Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:46:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:47:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:47:17Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:47:32Z,10,health,0,,0.287,0,URLError
+2026-12-06T23:48:17Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:48:32Z,10,health,0,,0.283,0,URLError
+2026-12-06T23:48:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:48:47Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:49:06Z,10,chat,0,,0.138,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:49:32Z,10,health,0,,0.137,0,URLError
+2026-12-06T23:49:41Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:49:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:50:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:51:18Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:51:32Z,10,health,0,,0.127,0,URLError
+2026-12-06T23:51:44Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:52:23Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:52:32Z,10,health,0,,0.133,0,URLError
+2026-12-06T23:52:38Z,10,chat,0,,0.298,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:53:00Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:53:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:53:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:53:57Z,10,chat,0,,0.275,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:10Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:15Z,10,chat,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:22Z,10,chat,0,,0.184,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:25Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:54:36Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:36Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:54:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:55:25Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:55:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:55:35Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:55:48Z,10,chat,0,,0.165,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:56:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:56:32Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:56:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:56:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:57:28Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:57:32Z,10,health,0,,0.128,0,URLError
+2026-12-06T23:58:02Z,10,chat,0,,0.28,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:58:04Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:58:18Z,10,chat,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:58:32Z,10,health,0,,0.132,0,URLError
+2026-12-06T23:58:34Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:58:48Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:58:59Z,10,chat,0,,0.281,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:59:26Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-06T23:59:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:00:00Z,10,chat,0,,0.146,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:00:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:00:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:01:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:02:32Z,10,health,0,,0.135,0,URLError
+2026-12-07T00:02:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:03:03Z,10,chat,0,,0.277,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:03:26Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:03:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:03:43Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:03:55Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:04:08Z,10,chat,0,,0.287,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:04:20Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:04:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:05:32Z,10,health,0,,0.13,0,URLError
+2026-12-07T00:05:32Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:06:20Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:06:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:06:49Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:29Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:32Z,10,health,0,,0.134,0,URLError
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:35Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,1.142,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,1.142,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,1.141,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,1.141,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,1.14,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,burst,0,,1.14,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:36Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:41Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:07:45Z,10,chat,0,,0.156,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:08:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:08:02Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:08:32Z,10,health,0,,0.27,0,URLError
+2026-12-07T00:09:32Z,10,health,0,,0.348,0,URLError
+2026-12-07T00:09:38Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:09:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:09:42Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:09:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:09:56Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:09:59Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:10:11Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:10:11Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:10:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:10:34Z,10,chat,0,,0.166,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:10:34Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:10:35Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:10:58Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:11:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:11:32Z,10,health,0,,0.129,0,URLError
+2026-12-07T00:12:10Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:12:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:12:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:12:49Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:13:00Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:13:08Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:13:19Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:13:32Z,10,health,0,,0.135,0,URLError
+2026-12-07T00:13:33Z,10,chat,0,,0.28,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:13:58Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:14:24Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:14:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:14:33Z,10,chat,0,,0.283,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:14:50Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:15:18Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:15:23Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:15:32Z,10,health,0,,0.187,0,URLError
+2026-12-07T00:15:40Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:16:09Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:16:13Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:16:22Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:16:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:16:32Z,10,chat,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:17:19Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:17:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:17:57Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:18:31Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:18:32Z,10,health,0,,0.152,0,URLError
+2026-12-07T00:18:47Z,10,chat,0,,0.306,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:19:00Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:19:32Z,10,health,0,,0.141,0,URLError
+2026-12-07T00:19:48Z,10,chat,0,,0.27,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:20:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:21:31Z,10,chat,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:21:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:21:33Z,10,chat,0,,0.143,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:21:37Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:21:47Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:22:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:22:14Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:22:26Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:22:31Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:22:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:23:09Z,10,chat,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:23:22Z,10,chat,0,,0.148,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:23:25Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:23:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:23:58Z,10,chat,0,,0.313,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:24:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:24:36Z,10,chat,0,,0.15,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:25:02Z,10,chat,0,,0.274,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:25:26Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:25:30Z,10,chat,0,,0.132,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:25:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T00:25:40Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:25:56Z,10,chat,0,,0.152,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:26:10Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T00:26:32Z,10,health,200,,0.474,0,
+2026-12-07T00:26:42Z,10,chat,200,0.546,1.249,23,
+2026-12-07T00:27:07Z,10,chat,200,0.452,0.956,12,
+2026-12-07T00:27:32Z,10,health,200,,0.236,0,
+2026-12-07T00:27:48Z,10,chat,200,0.627,1.526,32,
+2026-12-07T00:27:56Z,10,chat,200,0.702,1.606,32,
+2026-12-07T00:28:32Z,10,health,200,,0.244,0,
+2026-12-07T00:28:39Z,10,chat,200,0.364,0.884,12,
+2026-12-07T00:29:32Z,10,health,200,,0.385,0,
+2026-12-07T00:29:35Z,10,chat,200,0.462,1.182,23,
+2026-12-07T00:29:39Z,10,chat,200,0.373,1.257,32,
+2026-12-07T00:29:45Z,10,chat,200,0.357,1.241,32,
+2026-12-07T00:29:57Z,10,chat,200,0.332,0.877,14,
+2026-12-07T00:30:08Z,10,chat,200,0.629,1.278,12,
+2026-12-07T00:30:32Z,10,health,200,,0.324,0,
+2026-12-07T00:30:34Z,10,chat,200,0.354,0.791,7,
+2026-12-07T00:30:35Z,10,chat,200,0.312,1.076,23,
+2026-12-07T00:30:36Z,10,chat,200,0.339,0.798,7,
+2026-12-07T00:30:43Z,10,chat,200,0.335,1.08,23,
+2026-12-07T00:30:52Z,10,chat,200,0.397,1.284,32,
+2026-12-07T00:31:07Z,10,chat,200,0.346,0.8,7,
+2026-12-07T00:31:15Z,10,chat,200,0.35,0.836,12,
+2026-12-07T00:31:32Z,10,health,200,,0.243,0,
+2026-12-07T00:31:35Z,10,chat,200,0.349,0.772,7,
+2026-12-07T00:32:00Z,10,chat,200,0.5,1.061,14,
+2026-12-07T00:32:28Z,10,chat,200,0.398,1.271,32,
+2026-12-07T00:32:32Z,10,health,200,,0.282,0,
+2026-12-07T00:32:49Z,10,chat,200,0.331,1.151,32,
+2026-12-07T00:33:32Z,10,health,200,,0.231,0,
+2026-12-07T00:33:52Z,10,chat,200,0.353,0.893,12,
+2026-12-07T00:33:53Z,10,chat,200,0.31,0.82,12,
+2026-12-07T00:33:56Z,10,chat,200,0.35,0.829,7,
+2026-12-07T00:34:09Z,10,chat,200,0.356,0.944,14,
+2026-12-07T00:34:13Z,10,chat,200,0.354,1.248,32,
+2026-12-07T00:34:32Z,10,health,200,,0.249,0,
+2026-12-07T00:34:34Z,10,chat,200,0.518,1.355,32,
+2026-12-07T00:35:03Z,10,chat,200,0.473,1.269,23,
+2026-12-07T00:35:32Z,10,health,200,,0.392,0,
+2026-12-07T00:35:43Z,10,chat,200,0.439,1.0,14,
+2026-12-07T00:35:55Z,10,chat,200,0.346,1.07,23,
+2026-12-07T00:36:29Z,10,chat,200,0.393,0.971,14,
+2026-12-07T00:36:32Z,10,health,200,,0.239,0,
+2026-12-07T00:36:51Z,10,chat,200,0.339,0.926,14,
+2026-12-07T00:36:52Z,10,chat,200,0.305,0.862,12,
+2026-12-07T00:37:02Z,10,chat,200,0.35,0.876,12,
+2026-12-07T00:37:10Z,10,chat,200,0.339,1.001,12,
+2026-12-07T00:37:27Z,10,chat,200,0.322,1.231,32,
+2026-12-07T00:37:32Z,10,health,200,,0.278,0,
+2026-12-07T00:37:34Z,10,chat,200,0.347,0.751,7,
+2026-12-07T00:37:47Z,10,chat,200,0.349,1.257,32,
+2026-12-07T00:37:55Z,10,chat,200,0.348,1.248,32,
+2026-12-07T00:38:20Z,10,chat,200,0.422,1.275,32,
+2026-12-07T00:38:32Z,10,health,200,,0.241,0,
+2026-12-07T00:38:41Z,10,chat,200,0.344,1.1,23,
+2026-12-07T00:39:32Z,10,health,200,,0.243,0,
+2026-12-07T00:40:00Z,10,chat,200,0.498,1.079,14,
+2026-12-07T00:40:32Z,10,health,200,,0.415,0,
+2026-12-07T00:40:57Z,10,chat,200,0.462,1.231,23,
+2026-12-07T00:41:07Z,10,chat,200,0.482,1.445,32,
+2026-12-07T00:41:17Z,10,chat,200,0.338,0.794,7,
+2026-12-07T00:41:24Z,10,chat,200,0.427,0.956,7,
+2026-12-07T00:41:32Z,10,health,200,,0.386,0,
+2026-12-07T00:42:17Z,10,chat,200,0.335,0.956,12,
+2026-12-07T00:42:21Z,10,chat,200,0.376,1.006,14,
+2026-12-07T00:42:33Z,10,chat,200,0.322,1.319,32,
+2026-12-07T00:42:33Z,10,health,200,,0.232,0,
+2026-12-07T00:42:44Z,10,chat,200,0.317,1.357,32,
+2026-12-07T00:42:47Z,10,chat,200,0.347,0.826,7,
+2026-12-07T00:43:10Z,10,chat,200,0.469,1.26,23,
+2026-12-07T00:43:13Z,10,chat,200,0.339,0.911,14,
+2026-12-07T00:43:33Z,10,health,200,,0.235,0,
+2026-12-07T00:43:41Z,10,chat,200,0.343,0.845,7,
+2026-12-07T00:43:58Z,10,chat,200,0.345,0.961,12,
+2026-12-07T00:44:01Z,10,chat,200,0.341,0.948,12,
+2026-12-07T00:44:09Z,10,chat,200,0.401,1.364,32,
+2026-12-07T00:44:33Z,10,health,200,,0.245,0,
+2026-12-07T00:44:37Z,10,chat,200,0.349,1.298,32,
+2026-12-07T00:45:17Z,10,chat,200,0.495,1.449,32,
+2026-12-07T00:45:18Z,10,chat,200,0.286,1.122,23,
+2026-12-07T00:45:33Z,10,health,200,,0.376,0,
+2026-12-07T00:46:28Z,10,chat,200,0.54,1.578,32,
+2026-12-07T00:46:33Z,10,health,200,,0.239,0,
+2026-12-07T00:47:05Z,10,chat,200,0.453,1.126,23,
+2026-12-07T00:47:07Z,10,chat,200,0.32,0.842,12,
+2026-12-07T00:47:12Z,10,chat,200,0.353,0.886,12,
+2026-12-07T00:47:33Z,10,health,200,,0.245,0,
+2026-12-07T00:47:35Z,10,chat,200,0.39,0.878,12,
+2026-12-07T00:47:55Z,10,chat,200,0.36,0.83,12,
+2026-12-07T00:48:17Z,10,chat,200,0.487,1.038,14,
+2026-12-07T00:48:33Z,10,health,200,,0.334,0,
+2026-12-07T00:48:55Z,10,chat,200,0.407,1.282,32,
+2026-12-07T00:49:16Z,10,chat,200,0.576,1.421,32,
+2026-12-07T00:49:29Z,10,chat,200,0.368,1.11,23,
+2026-12-07T00:49:30Z,10,chat,200,0.298,1.351,32,
+2026-12-07T00:49:33Z,10,health,200,,0.234,0,
+2026-12-07T00:49:43Z,10,chat,200,0.375,1.247,32,
+2026-12-07T00:50:18Z,10,chat,200,0.493,1.026,12,
+2026-12-07T00:50:31Z,10,chat,200,0.338,0.952,14,
+2026-12-07T00:50:33Z,10,health,200,,0.373,0,
+2026-12-07T00:50:40Z,10,chat,200,0.335,0.833,12,
+2026-12-07T00:50:58Z,10,chat,200,0.36,1.245,32,
+2026-12-07T00:51:33Z,10,health,200,,0.288,0,
+2026-12-07T00:51:52Z,10,chat,200,0.365,0.814,7,
+2026-12-07T00:52:03Z,10,chat,200,0.397,1.528,32,
+2026-12-07T00:52:25Z,10,chat,200,0.362,0.928,14,
+2026-12-07T00:52:33Z,10,chat,200,0.419,0.924,14,
+2026-12-07T00:52:34Z,10,health,200,,0.242,0,
+2026-12-07T00:52:36Z,10,chat,200,0.372,1.248,32,
+2026-12-07T00:52:47Z,10,chat,200,0.336,0.74,7,
+2026-12-07T00:53:03Z,10,chat,200,0.361,0.795,7,
+2026-12-07T00:53:32Z,10,chat,200,0.567,1.118,14,
+2026-12-07T00:53:33Z,10,health,200,,0.24,0,
+2026-12-07T00:53:47Z,10,chat,200,0.512,1.425,32,
+2026-12-07T00:54:07Z,10,chat,200,0.445,1.393,32,
+2026-12-07T00:54:24Z,10,chat,200,0.424,0.905,12,
+2026-12-07T00:54:33Z,10,health,200,,0.237,0,
+2026-12-07T00:54:49Z,10,chat,200,0.327,0.898,14,
+2026-12-07T00:54:53Z,10,chat,200,0.34,0.909,14,
+2026-12-07T00:55:01Z,10,chat,200,0.411,1.309,32,
+2026-12-07T00:55:05Z,10,chat,200,0.319,0.884,14,
+2026-12-07T00:55:24Z,10,chat,200,0.617,1.546,32,
+2026-12-07T00:55:34Z,10,health,200,,0.38,0,
+2026-12-07T00:55:40Z,10,chat,200,0.332,0.838,14,
+2026-12-07T00:56:20Z,10,chat,200,0.473,1.351,32,
+2026-12-07T00:56:33Z,10,chat,200,0.387,0.899,12,
+2026-12-07T00:56:34Z,10,health,200,,0.238,0,
+2026-12-07T00:56:51Z,10,chat,200,0.326,0.731,7,
+2026-12-07T00:57:05Z,10,chat,200,0.359,1.104,23,
+2026-12-07T00:57:34Z,10,health,200,,0.237,0,
+2026-12-07T00:58:14Z,10,chat,200,0.494,1.378,32,
+2026-12-07T00:58:34Z,10,health,200,,0.239,0,
+2026-12-07T00:59:13Z,10,chat,200,0.428,1.318,32,
+2026-12-07T00:59:14Z,10,chat,200,0.33,0.777,7,
+2026-12-07T00:59:18Z,10,chat,200,0.339,1.007,23,
+2026-12-07T00:59:34Z,10,health,200,,0.272,0,
+2026-12-07T00:59:39Z,10,chat,200,0.405,0.976,14,
+2026-12-07T00:59:52Z,10,chat,200,0.364,1.247,32,
+2026-12-07T01:00:10Z,10,chat,200,0.372,1.098,23,
+2026-12-07T01:00:34Z,10,health,200,,0.442,0,
+2026-12-07T01:00:49Z,10,chat,200,0.58,1.112,14,
+2026-12-07T01:00:50Z,10,chat,200,0.311,0.891,12,
+2026-12-07T01:00:54Z,10,chat,200,0.648,1.392,23,
+2026-12-07T01:01:23Z,10,chat,200,0.524,1.337,32,
+2026-12-07T01:01:27Z,10,chat,200,0.346,0.835,12,
+2026-12-07T01:01:34Z,10,health,200,,0.246,0,
+2026-12-07T01:01:46Z,10,chat,200,0.364,1.181,32,
+2026-12-07T01:01:55Z,10,chat,200,0.347,1.233,32,
+2026-12-07T01:02:11Z,10,chat,200,0.424,1.296,32,
+2026-12-07T01:02:28Z,10,chat,200,0.476,1.005,12,
+2026-12-07T01:02:29Z,10,chat,200,0.309,0.879,12,
+2026-12-07T01:02:34Z,10,health,200,,0.27,0,
+2026-12-07T01:03:05Z,10,chat,200,0.517,1.024,14,
+2026-12-07T01:03:34Z,10,health,200,,0.241,0,
+2026-12-07T01:03:37Z,10,chat,200,0.559,1.106,14,
+2026-12-07T01:03:40Z,10,chat,200,0.345,1.228,32,
+2026-12-07T01:03:45Z,10,chat,200,0.409,0.977,14,
+2026-12-07T01:03:59Z,10,chat,200,0.403,1.112,23,
+2026-12-07T01:04:00Z,10,chat,200,0.524,1.373,32,
+2026-12-07T01:04:09Z,10,chat,200,0.353,0.914,14,
+2026-12-07T01:04:29Z,10,chat,200,0.4,0.836,7,
+2026-12-07T01:04:34Z,10,health,200,,0.297,0,
+2026-12-07T01:04:48Z,10,chat,200,0.463,0.991,12,
+2026-12-07T01:05:22Z,10,chat,200,0.445,1.086,23,
+2026-12-07T01:05:34Z,10,health,200,,0.239,0,
+2026-12-07T01:06:19Z,10,chat,0,,30.278,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:06:49Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:07:09Z,10,health,0,,20.082,0,URLError
+2026-12-07T01:07:40Z,10,chat,0,,30.158,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:08:10Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:08:30Z,10,health,0,,20.085,0,URLError
+2026-12-07T01:09:00Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:09:30Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:09:50Z,10,health,0,,20.073,0,URLError
+2026-12-07T01:10:20Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:10:51Z,10,chat,0,,30.23,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:11:11Z,10,health,0,,20.23,0,URLError
+2026-12-07T01:11:41Z,10,chat,0,,30.219,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:12:11Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:12:31Z,10,health,0,,20.082,0,URLError
+2026-12-07T01:13:01Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:13:31Z,10,chat,0,,30.15,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:13:52Z,10,health,0,,20.08,0,URLError
+2026-12-07T01:13:52Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:14:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:14:48Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:14:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:15:13Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:15:15Z,10,chat,0,,0.147,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:15:32Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:16:26Z,10,chat,0,,30.329,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:16:27Z,10,chat,200,0.478,1.293,32,
+2026-12-07T01:16:52Z,10,health,0,,20.071,0,URLError
+2026-12-07T01:17:00Z,10,chat,200,7.358,7.985,12,
+2026-12-07T01:17:40Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:18:00Z,10,health,0,,20.085,0,URLError
+2026-12-07T01:18:50Z,10,chat,0,,30.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:18:51Z,10,health,200,,1.245,0,
+2026-12-07T01:18:53Z,10,chat,200,0.463,1.468,32,
+2026-12-07T01:19:23Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:19:25Z,10,chat,200,1.403,1.795,7,
+2026-12-07T01:20:09Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:20:29Z,10,health,0,,20.082,0,URLError
+2026-12-07T01:20:59Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:21:30Z,10,chat,0,,30.275,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:21:50Z,10,health,0,,20.084,0,URLError
+2026-12-07T01:22:20Z,10,chat,0,,30.172,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:22:50Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:23:10Z,10,health,0,,20.085,0,URLError
+2026-12-07T01:23:40Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:24:10Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:24:31Z,10,health,0,,20.07,0,URLError
+2026-12-07T01:25:01Z,10,chat,0,,30.156,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:25:31Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:25:51Z,10,health,0,,20.084,0,URLError
+2026-12-07T01:25:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:26:11Z,10,chat,0,,0.277,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:26:12Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:26:18Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:26:31Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:26:46Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:26:47Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:27:31Z,10,health,0,,0.13,0,URLError
+2026-12-07T01:28:06Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:28:13Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:28:28Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:28:31Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:28:35Z,10,chat,0,,0.189,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:28:45Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:29:10Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:29:31Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:29:44Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:30:04Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:30:31Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:30:41Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:30:42Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:30:44Z,10,chat,0,,0.162,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:30:53Z,10,chat,0,,0.166,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:31:31Z,10,health,0,,0.276,0,URLError
+2026-12-07T01:31:56Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:32:31Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:32:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:32:51Z,10,chat,0,,0.138,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:33:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:33:12Z,10,chat,0,,0.138,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:33:31Z,10,health,0,,0.144,0,URLError
+2026-12-07T01:33:35Z,10,chat,0,,0.138,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:33:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:33:52Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:34:25Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:34:31Z,10,health,0,,0.129,0,URLError
+2026-12-07T01:34:35Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:34:40Z,10,chat,0,,0.161,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:35:31Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:36:15Z,10,chat,0,,30.169,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:36:42Z,10,chat,200,0.668,26.733,23,
+2026-12-07T01:36:43Z,10,health,200,,0.573,0,
+2026-12-07T01:36:44Z,10,chat,200,0.545,1.457,23,
+2026-12-07T01:37:50Z,10,chat,200,3.485,29.656,23,
+2026-12-07T01:37:51Z,10,health,200,,1.347,0,
+2026-12-07T01:38:42Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:38:59Z,10,chat,200,15.674,16.674,32,
+2026-12-07T01:38:59Z,10,health,200,,0.262,0,
+2026-12-07T01:39:00Z,10,chat,200,0.329,0.914,14,
+2026-12-07T01:39:46Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:40:20Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:40:40Z,10,health,0,,20.084,0,URLError
+2026-12-07T01:41:10Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:41:40Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:42:00Z,10,health,0,,20.084,0,URLError
+2026-12-07T01:42:31Z,10,chat,0,,30.273,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:43:01Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:43:21Z,10,health,0,,20.082,0,URLError
+2026-12-07T01:43:51Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:44:21Z,10,chat,0,,30.136,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:44:41Z,10,health,0,,20.075,0,URLError
+2026-12-07T01:45:11Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:45:41Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:45:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:45:42Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:45:55Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:46:23Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:46:34Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:46:37Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:46:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:46:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:47:26Z,10,chat,0,,0.275,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:47:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:48:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:49:01Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:49:23Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:49:42Z,10,health,0,,0.143,0,URLError
+2026-12-07T01:49:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:00Z,10,chat,0,,0.159,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:13Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:15Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:19Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:41Z,10,chat,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:50:45Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:50:52Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:51:16Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:51:37Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:51:38Z,10,chat,0,,0.152,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:51:40Z,10,chat,0,,0.183,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:51:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:51:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:52:28Z,10,chat,0,,0.307,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:52:35Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:52:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:52:54Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:53:29Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:53:34Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:53:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:53:56Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:54:01Z,10,chat,0,,0.181,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:54:19Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:54:26Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:54:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:55:21Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:55:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:55:42Z,10,health,0,,0.152,0,URLError
+2026-12-07T01:56:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:56:24Z,10,chat,0,,0.169,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:56:27Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:56:31Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:56:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:56:45Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:56:55Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:57:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:57:11Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:57:42Z,10,health,0,,0.326,0,URLError
+2026-12-07T01:57:47Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:58:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:58:03Z,10,chat,0,,0.143,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:58:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:59:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:59:09Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:59:21Z,10,chat,0,,0.191,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:59:22Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:59:25Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T01:59:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T01:59:50Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:00:11Z,10,chat,0,,0.2,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:00:27Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:00:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:00:56Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:01:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:01:20Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:01:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:01:45Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:01:59Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:02:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:02:27Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:02:29Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:02:34Z,10,chat,0,,0.151,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:02:35Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:02:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:03:05Z,10,chat,0,,0.276,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:08Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:10Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:12Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:14Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:42Z,10,health,0,,0.129,0,URLError
+2026-12-07T02:03:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:45Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:03:47Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:04:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:04:52Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:04:56Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:05:01Z,10,chat,0,,0.137,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:05:18Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:05:39Z,10,chat,0,,0.132,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:05:42Z,10,health,0,,0.179,0,URLError
+2026-12-07T02:05:43Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:05:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:06:06Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:06:11Z,10,chat,0,,0.133,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:06:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:06:45Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:01Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:22Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:31Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.13,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:36Z,10,burst,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:37Z,10,burst,0,,1.137,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:37Z,10,burst,0,,1.137,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:37Z,10,burst,0,,1.135,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:37Z,10,burst,0,,1.136,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:37Z,10,burst,0,,1.135,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:37Z,10,burst,0,,1.135,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:07:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:07:46Z,10,chat,0,,0.173,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:08:42Z,10,health,0,,0.421,0,URLError
+2026-12-07T02:08:51Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:09:02Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:09:03Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:09:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:09:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:09:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:09:47Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:09:54Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:10:42Z,10,health,0,,0.129,0,URLError
+2026-12-07T02:10:46Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:10:54Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:11:23Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:11:38Z,10,chat,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:11:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:12:02Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:12:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:13:03Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:13:26Z,10,chat,0,,0.132,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:13:36Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:13:36Z,10,chat,0,,0.131,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:13:42Z,10,health,0,,0.135,0,URLError
+2026-12-07T02:13:43Z,10,chat,0,,0.281,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:14:21Z,10,chat,0,,0.127,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:14:21Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:14:25Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:14:32Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:14:34Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:14:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:15:31Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:15:42Z,10,health,0,,0.129,0,URLError
+2026-12-07T02:15:48Z,10,chat,0,,0.18,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:16:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:16:55Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:17:27Z,10,chat,0,,0.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:17:34Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:17:42Z,10,health,0,,0.174,0,URLError
+2026-12-07T02:17:45Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:18:03Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:18:40Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:18:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:19:06Z,10,chat,0,,0.292,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:19:06Z,10,chat,0,,0.136,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:19:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:19:43Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:19:58Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:19:59Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:20:02Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:20:05Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:20:37Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:20:42Z,10,health,0,,0.166,0,URLError
+2026-12-07T02:21:42Z,10,health,0,,0.128,0,URLError
+2026-12-07T02:21:46Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:22:10Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:22:17Z,10,chat,0,,0.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:22:42Z,10,health,200,,0.393,0,
+2026-12-07T02:22:57Z,10,chat,200,0.582,1.141,12,
+2026-12-07T02:23:30Z,10,chat,200,0.507,2.003,23,
+2026-12-07T02:23:31Z,10,chat,200,0.311,1.172,32,
+2026-12-07T02:23:42Z,10,health,200,,0.237,0,
+2026-12-07T02:24:14Z,10,chat,200,0.646,1.077,7,
+2026-12-07T02:24:24Z,10,chat,200,0.595,1.104,14,
+2026-12-07T02:24:42Z,10,health,200,,0.24,0,
+2026-12-07T02:24:43Z,10,chat,200,0.535,1.094,14,
+2026-12-07T02:24:46Z,10,chat,200,0.354,1.171,32,
+2026-12-07T02:24:53Z,10,chat,200,0.389,0.775,7,
+2026-12-07T02:25:10Z,10,chat,200,0.433,1.02,14,
+2026-12-07T02:25:42Z,10,health,200,,0.297,0,
+2026-12-07T02:26:34Z,10,chat,200,0.581,1.321,23,
+2026-12-07T02:26:42Z,10,health,200,,0.235,0,
+2026-12-07T02:26:47Z,10,chat,200,0.465,1.347,32,
+2026-12-07T02:28:04Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:28:24Z,10,health,0,,20.085,0,URLError
+2026-12-07T02:28:54Z,10,chat,0,,30.133,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:29:25Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:29:45Z,10,health,0,,20.226,0,URLError
+2026-12-07T02:30:15Z,10,chat,0,,30.14,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:30:49Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:31:09Z,10,health,0,,20.083,0,URLError
+2026-12-07T02:31:39Z,10,chat,0,,30.163,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:32:09Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:32:30Z,10,health,0,,20.085,0,URLError
+2026-12-07T02:33:00Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:33:30Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:33:50Z,10,health,0,,20.085,0,URLError
+2026-12-07T02:34:20Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:34:50Z,10,health,0,,20.233,0,URLError
+2026-12-07T02:35:37Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:35:57Z,10,health,0,,20.085,0,URLError
+2026-12-07T02:36:28Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:36:58Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:36:58Z,10,health,200,,0.248,0,
+2026-12-07T02:36:59Z,10,chat,200,0.528,1.506,32,
+2026-12-07T02:37:56Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:38:26Z,10,chat,0,,30.166,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:38:47Z,10,health,0,,20.077,0,URLError
+2026-12-07T02:39:17Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:39:47Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:40:07Z,10,health,0,,20.227,0,URLError
+2026-12-07T02:40:37Z,10,chat,0,,30.128,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:41:07Z,10,chat,0,,30.129,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:41:27Z,10,health,0,,20.085,0,URLError
+2026-12-07T02:41:58Z,10,chat,0,,30.163,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:42:28Z,10,chat,0,,30.149,0,URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>
+2026-12-07T02:42:28Z,10,health,200,,0.241,0,
+2026-12-07T02:42:29Z,10,chat,200,0.49,1.023,12,
+2026-12-07T02:42:39Z,10,chat,200,0.757,1.576,32,
+2026-12-07T02:42:40Z,10,chat,200,0.323,1.095,23,
+2026-12-07T02:43:11Z,10,chat,200,0.473,1.205,23,
+2026-12-07T02:43:17Z,10,chat,200,0.33,1.212,32,
+2026-12-07T02:43:28Z,10,health,200,,0.243,0,
+2026-12-07T02:43:52Z,10,chat,200,0.584,1.135,14,
+2026-12-07T02:44:28Z,10,health,200,,0.287,0,
+2026-12-07T02:45:02Z,10,chat,200,0.752,1.24,12,
+2026-12-07T02:45:11Z,10,chat,200,0.387,1.249,32,
+2026-12-07T02:45:20Z,10,chat,200,0.432,1.182,23,
+2026-12-07T02:45:23Z,10,chat,200,0.422,0.953,12,
+2026-12-07T02:45:29Z,10,chat,200,0.437,1.168,23,
+2026-12-07T02:45:29Z,10,health,200,,0.285,0,
+2026-12-07T02:46:29Z,10,health,200,,0.243,0,
+2026-12-07T02:47:19Z,10,chat,200,0.495,0.937,7,
+2026-12-07T02:47:29Z,10,health,200,,0.24,0,
+2026-12-07T02:48:29Z,10,health,200,,0.243,0,
+2026-12-07T02:48:37Z,10,chat,200,0.478,0.988,14,
+2026-12-07T02:48:54Z,10,chat,200,0.346,0.991,14,
+2026-12-07T02:49:19Z,10,chat,200,0.532,1.141,12,
+2026-12-07T02:49:27Z,10,chat,200,0.387,1.245,32,
+2026-12-07T02:49:29Z,10,health,200,,0.239,0,
+2026-12-07T02:50:04Z,10,chat,200,0.64,1.222,14,
+2026-12-07T02:50:17Z,10,chat,200,0.542,1.172,14,
+2026-12-07T02:50:18Z,10,chat,200,0.32,1.25,32,
+2026-12-07T02:50:29Z,10,health,200,,0.239,0,
+2026-12-07T02:51:11Z,10,chat,200,0.491,1.124,14,
+2026-12-07T02:51:29Z,10,health,200,,0.261,0,
+2026-12-07T02:51:37Z,10,chat,200,0.485,0.98,7,
+2026-12-07T02:52:01Z,10,chat,200,0.388,1.271,32,
+2026-12-07T02:52:05Z,10,chat,200,0.352,0.827,12,
+2026-12-07T02:52:29Z,10,health,200,,0.296,0,
+2026-12-07T02:52:33Z,10,chat,200,0.516,1.226,23,
+2026-12-07T02:52:47Z,10,chat,200,0.543,1.534,32,
+2026-12-07T02:53:21Z,10,chat,200,0.506,1.229,23,
+2026-12-07T02:53:29Z,10,health,200,,0.301,0,
+2026-12-07T02:53:31Z,10,chat,200,0.394,0.921,12,
+2026-12-07T02:53:43Z,10,chat,200,0.371,0.836,12,
+2026-12-07T02:53:45Z,10,chat,200,0.392,0.939,14,
+2026-12-07T02:53:47Z,10,chat,200,0.397,0.896,7,
+2026-12-07T02:54:24Z,10,chat,200,0.502,1.185,23,
+2026-12-07T02:54:29Z,10,health,200,,0.25,0,
+2026-12-07T02:54:41Z,10,chat,200,0.557,1.088,14,
+2026-12-07T02:55:20Z,10,chat,200,0.623,1.169,14,
+2026-12-07T02:55:29Z,10,health,200,,0.277,0,
+2026-12-07T02:55:48Z,10,chat,200,0.374,1.205,32,
+2026-12-07T02:56:05Z,10,chat,200,0.375,1.252,32,
+2026-12-07T02:56:28Z,10,chat,200,0.491,1.244,23,
+2026-12-07T02:56:29Z,10,health,200,,0.24,0,
+2026-12-07T02:56:40Z,10,chat,200,0.412,1.026,12,
+2026-12-07T02:57:02Z,10,chat,200,0.379,0.982,12,
+2026-12-07T02:57:10Z,10,chat,200,0.421,1.0,14,
+2026-12-07T02:57:29Z,10,health,200,,0.245,0,
+2026-12-07T02:57:38Z,10,chat,200,0.36,0.972,12,
+2026-12-07T02:57:42Z,10,chat,200,0.365,1.318,32,
+2026-12-07T02:58:29Z,10,health,200,,0.243,0,
+2026-12-07T02:59:18Z,10,chat,200,0.581,1.499,32,
+2026-12-07T02:59:30Z,10,chat,200,0.365,1.318,32,
+2026-12-07T02:59:30Z,10,health,200,,0.247,0,
+2026-12-07T02:59:48Z,10,chat,200,0.376,0.867,7,
+2026-12-07T03:00:22Z,10,chat,200,0.599,1.388,23,
+2026-12-07T03:00:28Z,10,chat,200,0.414,0.899,12,
+2026-12-07T03:00:30Z,10,health,200,,0.301,0,
+2026-12-07T03:00:31Z,10,chat,200,0.356,0.874,7,
+2026-12-07T03:00:32Z,10,chat,200,0.308,1.022,23,
+2026-12-07T03:00:41Z,10,chat,200,0.373,0.92,14,
+2026-12-07T03:00:42Z,10,chat,200,0.31,0.86,7,
+2026-12-07T03:01:13Z,10,chat,200,0.53,1.036,12,
+2026-12-07T03:01:30Z,10,health,200,,0.24,0,
+2026-12-07T03:02:05Z,10,chat,200,0.485,1.144,23,
+2026-12-07T03:02:15Z,10,chat,200,0.381,1.342,32,
+2026-12-07T03:02:19Z,10,chat,200,0.397,1.041,14,
+2026-12-07T03:02:30Z,10,health,200,,0.239,0,
+2026-12-07T03:03:12Z,10,chat,200,0.631,1.331,23,
+2026-12-07T03:03:25Z,10,chat,200,0.404,0.943,14,
+2026-12-07T03:03:27Z,10,chat,200,0.429,0.877,12,
+2026-12-07T03:03:30Z,10,health,200,,0.237,0,
+2026-12-07T03:03:58Z,10,chat,200,0.5,0.939,7,
+2026-12-07T03:04:04Z,10,chat,200,0.368,1.26,32,
+2026-12-07T03:04:12Z,10,chat,200,0.447,1.147,23,
+2026-12-07T03:04:30Z,10,health,200,,0.268,0,
+2026-12-07T03:04:40Z,10,chat,200,0.35,0.89,12,
+2026-12-07T03:04:51Z,10,chat,200,0.504,0.939,7,
+2026-12-07T03:05:19Z,10,chat,200,0.659,1.418,23,
+2026-12-07T03:05:30Z,10,health,200,,0.443,0,
+2026-12-07T03:05:32Z,10,chat,200,0.516,1.045,12,
+2026-12-07T03:05:51Z,10,chat,200,0.472,1.43,32,
+2026-12-07T03:06:30Z,10,health,200,,0.243,0,
+2026-12-07T03:07:30Z,10,chat,200,0.612,1.084,12,
+2026-12-07T03:07:30Z,10,health,200,,0.242,0,
+2026-12-07T03:08:11Z,10,chat,200,0.495,1.365,32,
+2026-12-07T03:08:29Z,10,chat,200,0.468,1.342,32,
+2026-12-07T03:08:30Z,10,health,200,,0.26,0,
+2026-12-07T03:08:42Z,10,chat,200,0.36,0.893,12,
+2026-12-07T03:09:18Z,10,chat,200,0.379,1.253,32,
+2026-12-07T03:09:30Z,10,health,200,,0.244,0,
+2026-12-07T03:09:33Z,10,chat,200,0.375,0.889,12,
+2026-12-07T03:09:53Z,10,chat,200,0.478,0.923,7,
+2026-12-07T03:09:57Z,10,chat,200,0.429,1.335,32,
+2026-12-07T03:10:30Z,10,health,200,,0.245,0,
+2026-12-07T03:10:49Z,10,chat,200,0.767,1.175,7,
+2026-12-07T03:11:30Z,10,health,200,,0.246,0,
+2026-12-07T03:11:37Z,10,chat,200,0.498,1.073,14,
+2026-12-07T03:11:45Z,10,chat,200,0.36,0.859,14,
+2026-12-07T03:11:57Z,10,chat,200,0.485,1.381,32,
+2026-12-07T03:12:30Z,10,health,200,,0.255,0,
+2026-12-07T03:12:52Z,10,chat,200,0.668,1.173,12,
+2026-12-07T03:13:07Z,10,chat,200,0.587,1.137,14,
+2026-12-07T03:13:17Z,10,chat,200,0.571,1.023,7,
+2026-12-07T03:13:30Z,10,health,200,,0.241,0,
+2026-12-07T03:13:46Z,10,chat,200,0.73,1.281,12,
+2026-12-07T03:13:46Z,10,chat,200,0.319,0.782,7,
+2026-12-07T03:13:52Z,10,chat,200,0.38,1.089,23,
+2026-12-07T03:14:17Z,10,chat,200,0.596,1.319,23,
+2026-12-07T03:14:27Z,10,chat,200,0.464,1.35,32,
+2026-12-07T03:14:30Z,10,chat,200,0.364,1.245,32,
+2026-12-07T03:14:30Z,10,health,200,,0.276,0,
+2026-12-07T03:14:41Z,10,chat,200,0.413,0.968,12,
+2026-12-07T03:15:30Z,10,health,200,,0.316,0,
+2026-12-07T03:15:32Z,10,chat,200,0.551,1.477,32,
+2026-12-07T03:15:54Z,10,chat,200,0.796,1.713,32,
+2026-12-07T03:15:55Z,10,chat,200,0.318,1.042,23,
+2026-12-07T03:16:30Z,10,health,200,,0.263,0,
+2026-12-07T03:17:03Z,10,chat,200,0.73,1.301,14,
+2026-12-07T03:17:04Z,10,chat,200,0.355,1.428,32,
+2026-12-07T03:17:20Z,10,chat,200,0.644,1.068,7,
+2026-12-07T03:17:30Z,10,chat,200,0.35,1.187,23,
+2026-12-07T03:17:30Z,10,health,200,,0.338,0,
+2026-12-07T03:17:39Z,10,chat,200,0.52,0.993,7,
+2026-12-07T03:18:10Z,10,chat,200,0.542,1.438,32,
+2026-12-07T03:18:13Z,10,chat,200,0.357,1.063,23,
+2026-12-07T03:18:21Z,10,chat,200,0.352,0.89,12,
+2026-12-07T03:18:30Z,10,health,200,,0.241,0,
+2026-12-07T03:19:13Z,10,chat,200,0.528,1.435,32,
+2026-12-07T03:19:14Z,10,chat,200,0.308,1.106,23,
+2026-12-07T03:19:30Z,10,health,200,,0.242,0,
+2026-12-07T03:20:30Z,10,health,200,,0.239,0,
+2026-12-07T03:20:45Z,10,chat,200,0.6,1.52,32,
+2026-12-07T03:20:58Z,10,chat,200,0.484,1.375,32,
+2026-12-07T03:21:10Z,10,chat,200,0.352,0.89,14,
+2026-12-07T03:21:15Z,10,chat,200,0.349,0.922,14,
+2026-12-07T03:21:27Z,10,chat,200,0.38,0.819,7,
+2026-12-07T03:21:30Z,10,health,200,,0.232,0,
+2026-12-07T03:21:46Z,10,chat,200,0.327,1.222,32,
+2026-12-07T03:22:28Z,10,chat,200,0.573,1.008,7,
+2026-12-07T03:22:30Z,10,health,200,,0.246,0,
+2026-12-07T03:23:07Z,10,chat,200,0.471,1.373,32,
+2026-12-07T03:23:21Z,10,chat,200,0.515,1.241,23,
+2026-12-07T03:23:30Z,10,health,200,,0.238,0,
+2026-12-07T03:23:58Z,10,chat,200,0.559,1.453,32,
+2026-12-07T03:24:01Z,10,chat,200,0.362,1.195,32,
+2026-12-07T03:24:03Z,10,chat,200,0.302,1.249,32,
+2026-12-07T03:24:04Z,10,chat,200,0.317,1.35,32,
+2026-12-07T03:24:30Z,10,health,200,,0.312,0,
+2026-12-07T03:24:42Z,10,chat,200,0.596,1.528,32,
+2026-12-07T03:24:44Z,10,chat,200,0.39,1.138,23,
+2026-12-07T03:24:49Z,10,chat,200,0.565,1.162,7,
+2026-12-07T03:25:04Z,10,chat,200,0.371,0.899,12,
+2026-12-07T03:25:20Z,10,chat,200,0.367,0.931,14,
+2026-12-07T03:25:30Z,10,health,200,,0.264,0,
+2026-12-07T03:25:43Z,10,chat,200,0.384,0.868,7,
+2026-12-07T03:25:58Z,10,chat,200,0.445,1.247,32,
+2026-12-07T03:26:00Z,10,chat,200,0.524,1.391,32,
+2026-12-07T03:26:28Z,10,chat,200,0.534,1.161,14,
+2026-12-07T03:26:30Z,10,health,200,,0.293,0,
+2026-12-07T03:26:33Z,10,chat,200,0.376,1.051,23,
+2026-12-07T03:27:17Z,10,chat,200,0.621,1.484,32,
+2026-12-07T03:27:30Z,10,health,200,,0.243,0,
+2026-12-07T03:28:19Z,10,chat,200,0.548,1.34,32,
+2026-12-07T03:28:30Z,10,health,200,,0.241,0,
+2026-12-07T03:28:33Z,10,chat,200,0.362,0.806,7,
+2026-12-07T03:28:41Z,10,chat,200,0.451,1.341,32,
+2026-12-07T03:28:57Z,10,chat,200,0.358,0.823,12,
+2026-12-07T03:29:18Z,10,chat,200,0.35,0.835,12,
+2026-12-07T03:29:23Z,10,chat,200,0.37,1.249,32,
+2026-12-07T03:29:30Z,10,health,200,,0.24,0,
+2026-12-07T03:29:48Z,10,chat,200,0.343,1.027,23,
+2026-12-07T03:30:28Z,10,chat,200,0.526,1.09,14,
+2026-12-07T03:30:30Z,10,health,200,,0.374,0,
+2026-12-07T03:30:47Z,10,chat,200,0.488,0.991,14,
+2026-12-07T03:30:51Z,10,chat,200,0.41,1.24,32,
+2026-12-07T03:30:57Z,10,chat,200,0.362,0.907,12,
+2026-12-07T03:31:30Z,10,health,200,,0.389,0,
+2026-12-07T03:31:42Z,10,chat,200,0.445,0.932,14,
+2026-12-07T03:31:44Z,10,chat,200,0.476,1.047,14,
+2026-12-07T03:31:54Z,10,chat,200,0.432,0.964,14,
+2026-12-07T03:31:55Z,10,chat,200,0.318,0.865,14,
+2026-12-07T03:31:57Z,10,chat,200,0.383,1.265,32,
+2026-12-07T03:32:13Z,10,chat,200,0.511,1.347,32,
+2026-12-07T03:32:28Z,10,chat,200,0.451,0.977,12,
+2026-12-07T03:32:30Z,10,chat,200,0.327,1.242,32,
+2026-12-07T03:32:30Z,10,health,200,,0.242,0,
+2026-12-07T03:32:39Z,10,chat,200,0.408,0.949,12,
+2026-12-07T03:32:55Z,10,chat,200,0.404,0.808,7,
+2026-12-07T03:32:58Z,10,chat,200,0.411,1.141,23,
+2026-12-07T03:33:16Z,10,chat,200,0.518,1.189,23,
+2026-12-07T03:33:19Z,10,chat,200,0.359,0.804,7,
+2026-12-07T03:33:30Z,10,health,200,,0.238,0,
+2026-12-07T03:34:30Z,10,health,200,,0.243,0,
+2026-12-07T03:34:34Z,10,chat,200,0.496,1.371,32,
+2026-12-07T03:35:00Z,10,chat,200,0.373,0.938,14,
+2026-12-07T03:35:14Z,10,chat,200,0.381,1.242,32,
+2026-12-07T03:35:21Z,10,chat,200,0.352,0.896,12,
+2026-12-07T03:35:30Z,10,health,200,,0.237,0,
+2026-12-07T03:35:39Z,10,chat,200,0.365,1.086,23,
+2026-12-07T03:36:30Z,10,health,200,,0.396,0,
+2026-12-07T03:37:05Z,10,chat,200,0.602,1.553,32,
+2026-12-07T03:37:30Z,10,health,200,,0.289,0,
+2026-12-07T03:37:59Z,10,chat,200,0.475,1.134,23,
+2026-12-07T03:38:30Z,10,health,200,,0.231,0,
