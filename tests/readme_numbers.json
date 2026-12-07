@@ -2914,7 +2914,7 @@
   {
    "text": "2.0",
    "expr": [
-    "min(m['verify_over_per_row'] for m in j('results/attnv2_t4_summary.json')['microbench'])"
+    "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_min']"
    ],
    "fmt": "{:.1f}"
   },
@@ -2963,6 +2963,41 @@
   {
    "text": "40",
    "literal": "the number of streaming multiprocessors on an NVIDIA T4 (a hardware spec, not a measurement)"
+  },
+  {
+   "text": "3.7",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "120",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['microbench_noisy_cells'][0]['verify_min_us']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "296",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['microbench_noisy_cells'][0]['verify_max_us']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "226.2",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['served']['c1']['off']['tok_s_second_runs_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "221.9",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_second_runs_mean']"
+   ],
+   "fmt": "{:.1f}"
   }
  ]
 }

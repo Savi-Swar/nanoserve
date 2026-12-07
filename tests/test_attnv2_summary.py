@@ -7,6 +7,8 @@ import json
 import math
 import os
 
+import pytest
+
 from bench import attnv2_summary as s2
 
 
@@ -52,3 +54,31 @@ def test_the_kernel_is_correct_but_slower_everywhere():
         assert s["offline_step_ms"]["on"][B] > s["offline_step_ms"]["off"][B]
     for c in ("c1", "c4"):
         assert s["served"][c]["every_on_run_below_every_off_run"]
+
+
+def test_one_microbench_cell_is_noisy_and_the_rest_are_quiet():
+    """The README's "2.0 to 3.7, apart from one cell" range: only one cell's
+    verify repetitions spread by more than a tenth of their median."""
+    s = _committed()
+    (noisy,) = s["microbench_noisy_cells"]
+    assert (noisy["B"], noisy["rows"], noisy["ctx"]) == (1, 5, 384)
+    quiet = [
+        m["verify_over_per_row"]
+        for m in s["microbench"]
+        if m["verify_rep_spread"] <= s["microbench_noisy_spread"]
+    ]
+    assert len(quiet) == len(s["microbench"]) - 1
+    assert s["verify_over_per_row_quiet_max"] == max(quiet)
+    assert s["verify_over_per_row_quiet_min"] == min(quiet)
+
+
+def test_first_and_second_runs_are_reported_apart():
+    s = _committed()
+    for c in ("c1", "c4"):
+        for side in ("on", "off", "vllm_ngram"):
+            r = s["served"][c][side]
+            # two files, two runs each: the overall mean is the mean of the two
+            assert len(r["tok_s_runs"]) == 4
+            assert r["tok_s_mean"] == pytest.approx(
+                (r["tok_s_first_runs_mean"] + r["tok_s_second_runs_mean"]) / 2
+            )
