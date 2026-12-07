@@ -239,7 +239,8 @@ class PagedBatchState:
         self.store = PagedKVStore(model, num_blocks, block_size)
         # prefix_cache: leading full blocks shared across sequences with the
         # same token prefix (server/prefix_blocks.py); hits prefill only the
-        # suffix. Gather path and python allocator only for now.
+        # suffix. Python allocator only; the fused and graphed paths share it,
+        # since a hit's suffix prefill is the eager forward on every path.
         self.prefix_cache = prefix_cache
         # multi-LoRA (server/lora.py): one adapter slot per row, 0 = base
         self.lora = getattr(model, "lora", None)
@@ -249,10 +250,8 @@ class PagedBatchState:
             # captured graph would freeze the per-row slot tensor
             raise ValueError("LoRA adapters need prefix_cache=False and graphs=False")
         if prefix_cache:
-            if fused or graphs or alloc_backend != "py":
-                raise ValueError(
-                    "prefix_cache needs the python allocator and the gather path"
-                )
+            if alloc_backend != "py":
+                raise ValueError("prefix_cache needs the python allocator")
             self.alloc = SharedBlockAllocator(num_blocks, block_size)
         elif alloc_backend == "cpp":
             self.alloc = CppAllocator(num_blocks, block_size)
@@ -618,13 +617,14 @@ class PagedBatchState:
     def can_overlap(self) -> bool:
         """Whether step N+1 may be issued before step N's tokens reach the
         host: the fused single-device path, greedy unconstrained rows (the
-        sample stays on the device), and no LoRA rows, tensor-parallel
-        workers or prefix index, which all read host state per step."""
+        sample stays on the device), and no LoRA rows or tensor-parallel
+        workers, which read host state per step. The prefix index is read
+        only at admit and evict, which the engine runs with no step in
+        flight."""
         return (
             self.fused
             and self._tp is None
             and self.lora is None
-            and not self.prefix_cache
             and all(
                 r.sampling.greedy and getattr(r, "constraint", None) is None
                 for r in self.reqs
@@ -766,8 +766,13 @@ class PagedBatchState:
         for i in rows:
             if self.prefix_cache:
                 # index the full blocks holding prompt plus generated tokens
-                # whose KV is written (the last sampled token's is not yet)
-                stored = self.true_len[i]
+                # whose KV is written: true_len positions, of which the last
+                # sampled token's is not yet written (one decode behind)
+                # unless an overlapped step already wrote it; never more
+                # positions than there are known tokens
+                stored = min(
+                    self.true_len[i], len(self.ids[i]) + len(self.reqs[i].output_tokens)
+                )
                 toks = (
                     self.ids[i]
                     + self.reqs[i].output_tokens[: stored - len(self.ids[i])]

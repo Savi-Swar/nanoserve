@@ -9,6 +9,8 @@ checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
 Phase "prefix" serves the shared-prefix workload with the gather engine
 without and with --prefix-cache, vLLM as the reference, both orders.
+Phase "fusedpc" does the same with ENGINE (the fused graphed engine), on the
+short workload and on shared-prefix.
 Phase "beat" is the screen for a copy-heavy workload (grounded-edit:
 hand a passage back with one rename) at concurrency 1 and 4: vLLM default,
 vLLM with n-gram speculation, nanoserve's ENGINE and nanoserve spec_cont
@@ -231,6 +233,32 @@ def prefix_phase() -> int:
             cwd=REPO,
             check=False,
         )
+    return rc
+
+
+def fusedpc_phase() -> int:
+    """The prefix cache on the fused graphed engine (ENGINE): vLLM (prefix
+    caching on by default), nanoserve without and with --prefix-cache, on
+    the short workload (the 0.80/0.85-of-vLLM rows; bench.compare repeats
+    the same 32 prompts every run, so a prefix cache serves repeats) and on
+    shared-prefix. Both server orders, c 1/8/32."""
+    install_vllm()
+    rc = 0
+    for wl in ("short", "shared-prefix"):
+        stem = "fusedpc_t4_" + wl.replace("-", "")
+        for tag, order in (
+            ("vllm_first", "vllm nanoserve nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix nanoserve vllm"),
+        ):
+            rc |= sh(
+                f".venv/bin/python -m bench.compare --workload {wl} --servers {order} "
+                f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} --device cuda "
+                f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+                "--wait-quiet 60 --max-swap-gb 0 "
+                f"--out results/{stem}_{tag}.json --md results/{stem}_{tag}.md",
+                cwd=REPO,
+                check=False,
+            )
     return rc
 
 
@@ -564,6 +592,8 @@ def main() -> int:
         rc |= vllm_phase()
     if "prefix" in PHASES:
         rc |= prefix_phase()
+    if "fusedpc" in PHASES:
+        rc |= fusedpc_phase()
     if "ttft" in PHASES:
         rc |= ttft_phase()
     if "ttftmin" in PHASES:

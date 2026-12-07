@@ -359,18 +359,23 @@ def test_stream_never_emits_a_split_character_placeholder(m):
     assert all("\ufffd" not in p for p in pieces)
 
 
+@pytest.mark.parametrize("prefix_cache", [False, True])
 @pytest.mark.parametrize("overlap", [False, True])
-def test_overlapped_steps_stay_exact_through_churn(m, overlap):
+def test_overlapped_steps_stay_exact_through_churn(m, overlap, prefix_cache):
     """Overlap issues step N+1 before step N's tokens are read. Under churn
     (more requests than batch slots, staggered max_tokens so rows finish
     while a step is in flight, arrivals mid-decode) every request must get
     exactly its solo greedy output, every token must reach on_token once and
-    in order, and every block must come back."""
+    in order, and every block must come back. With the prefix cache the
+    prompts share a preamble, so later requests prefill only their suffix
+    from blocks earlier ones (and their replies) left in the pool."""
     from server.engine import FusedPagedEngine
 
     lens = [5, 17, 9, 24, 3, 12, 20, 7]
+    pre = "A shared preamble for every request. " if prefix_cache else ""
     prompts = [
-        PROMPTS[i % len(PROMPTS)] + "!" * (i // len(PROMPTS)) for i in range(len(lens))
+        pre + PROMPTS[i % len(PROMPTS)] + "!" * (i // len(PROMPTS))
+        for i in range(len(lens))
     ]
 
     def solo(p, n):
@@ -399,6 +404,7 @@ def test_overlapped_steps_stay_exact_through_churn(m, overlap):
         num_blocks=64,
         block_size=4,
         overlap=overlap,
+        prefix_cache=prefix_cache,
     )
     eng.start()
     try:
@@ -415,6 +421,69 @@ def test_overlapped_steps_stay_exact_through_churn(m, overlap):
         assert r.output_tokens == w, r.id
         assert seen[r.id] == w, r.id
     assert eng.state.alloc.num_free == 64
+    if prefix_cache:
+        assert eng.state.alloc.hits > 0
+        assert sum(r.cached_tokens > 0 for r in reqs) > 0
+
+
+def test_overlapped_evict_indexes_only_known_tokens(m):
+    """With overlap, a finished row can be evicted after one more step wrote
+    its last token's KV, so true_len is one past the non-overlapped count.
+    The prefix index must cover exactly the positions with a known token
+    and written KV, and a later request that shares them must hit and stay
+    exact."""
+    from server.paged_exec import PagedBatchState
+
+    st = PagedBatchState(m, num_blocks=64, block_size=4, prefix_cache=True)
+    r = Request(0, "hello world, a longer prompt", _sp(9))
+    st.add([r])
+    _drain(st)
+    ids = list(st.ids[0])
+    assert st.true_len[0] == len(ids) + 9 - 1
+    st.true_len[0] += 1  # as if an overlapped step wrote the last token's KV
+    toks = ids + r.output_tokens
+    st.evict([0])
+    bs = 4
+    assert len(st.alloc.match(toks + [0])) == len(toks) // bs
+    # never more than the known tokens, even if true_len ran further
+    st2 = PagedBatchState(m, num_blocks=64, block_size=4, prefix_cache=True)
+    r2 = Request(1, "hello world, a longer prompt", _sp(9))
+    st2.add([r2])
+    _drain(st2)
+    st2.true_len[0] += 5
+    st2.evict([0])
+    assert len(st2.alloc.match(toks + [0] * 8)) == len(toks) // bs
+
+
+@pytest.mark.parametrize("engine", ["paged_fused", "paged_fused_graph"])
+def test_service_runs_the_prefix_cache_on_the_fused_engines(m, engine):
+    """--prefix-cache reaches the fused and graphed engines; a repeated
+    preamble hits and the text equals the uncached service's."""
+    from server.service import InferenceService
+
+    pre = "You are a terse assistant. " * 3
+    prompts = [pre + "hi", pre + "bye", pre + "hi"]
+    outs = {}
+    for pc in (False, True):
+        s = InferenceService(
+            m, engine=engine, max_batch=4, num_blocks=64, prefix_cache=pc
+        )
+        try:
+            outs[pc] = [
+                s.generate(p, max_tokens=12, ignore_eos=True)["text"] for p in prompts
+            ]
+            if pc:
+                assert s.engine.state.alloc.hits >= 2
+        finally:
+            s.stop()
+    assert outs[True] == outs[False]
+
+
+def test_prefix_cache_is_refused_where_it_would_be_ignored(m):
+    from server.service import InferenceService
+
+    with pytest.raises(ValueError, match="prefix_cache is not supported"):
+        InferenceService(m, engine="spec_cont", max_batch=2, prefix_cache=True)
 
 
 def test_info_has_no_verify_attention_for_plain_engines(svc):

@@ -587,6 +587,7 @@ class FusedPagedEngine(PagedContinuousEngine):
         graph_compile: bool = False,
         merge_proj: bool | None = None,
         gemv: str | dict | None = None,
+        prefix_cache: bool = False,
     ):
         super().__init__(
             model,
@@ -599,6 +600,7 @@ class FusedPagedEngine(PagedContinuousEngine):
             fused=True,
             alloc_backend=alloc_backend,
             graphs=graphs,
+            prefix_cache=prefix_cache,
             overlap=overlap,
             graph_compile=graph_compile,
             merge_proj=merge_proj,
@@ -633,6 +635,7 @@ class GraphPagedEngine(FusedPagedEngine):
         graph_compile: bool = False,
         merge_proj: bool | None = None,
         gemv: str | dict | None = None,
+        prefix_cache: bool = False,
     ):
         super().__init__(
             model,
@@ -643,6 +646,7 @@ class GraphPagedEngine(FusedPagedEngine):
             num_blocks=num_blocks,
             block_size=block_size,
             graphs=True,
+            prefix_cache=prefix_cache,
             overlap=overlap,
             graph_compile=graph_compile,
             merge_proj=merge_proj,

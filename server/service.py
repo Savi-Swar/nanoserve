@@ -46,6 +46,14 @@ from .telemetry import Telemetry, new_span_id, new_trace_id, parse_traceparent
 
 # prompt-lookup policy spec_cont and spec_graph serve unless told otherwise
 DEFAULT_SPEC_LOOKUP = "earliest2-6"
+# engines that take prefix_cache: the paged state with the python allocator,
+# gather or fused, graphed or not
+PREFIX_ENGINES = (
+    "paged",
+    "paged_fused",
+    "paged_fused_graph",
+    "paged_fused_graph_compiled",
+)
 
 
 class _Metrics:
@@ -237,8 +245,14 @@ class InferenceService:
             "spec_graph",
         ):
             cfg["num_blocks"] = num_blocks
-        if engine == "paged":
+        if engine in PREFIX_ENGINES:
             cfg["prefix_cache"] = prefix_cache
+        elif prefix_cache:
+            # it used to be dropped silently for every engine but paged
+            raise ValueError(
+                f"prefix_cache is not supported by engine {engine!r}; "
+                f"use one of {', '.join(PREFIX_ENGINES)}"
+            )
         if engine == "spec_draft":
             cfg["draft_model"] = draft_model
             cfg["max_k"] = draft_k if draft_k else 6
