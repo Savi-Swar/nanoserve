@@ -11,12 +11,12 @@ HTTP API.
 
 | what | result | baseline | source |
 |---|---|---|---|
-| Throughput, engine ladder (T4, Qwen2.5-0.5B) | **578.3 tok/s, 23.7x** | 24.4 tok/s, one request at a time | [summary.txt](results/summary.txt), one run per engine |
-| Paged decode-attention kernel (Triton, T4) | **4.5x to 7.8x faster** | PyTorch SDPA, batch 1 to 32, 2048-token context | [kernel_bench.json](results/kernel_bench.json) |
+| Throughput, engine ladder (T4, Qwen2.5-0.5B) | **578.3 tok/s, 23.7x** | 24.4 tok/s, one request at a time; vLLM in the same session: 1715.1 tok/s, so nanoserve's best is 34% of it | [summary.txt](results/summary.txt), one run per engine |
+| Paged decode-attention kernel (Triton, T4) | **4.5x to 7.8x faster** at op level (the split-K variant) | PyTorch SDPA, batch 1 to 32, 2048-token context | [kernel_bench.json](results/kernel_bench.json) |
 | Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **1.01x to 1.04x vLLM's tok/s**, parity within noise, identical text on all 32 prompts | vLLM with its own n-gram speculation, same session, both orders | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
-| KV blocks leaked under cancellation | **0** in 1,500 abort cycles and the real engine cancelling mid-stream, every CI run | | [tests/test_cancel.py](tests/test_cancel.py) |
-| Upstream | a fix for a vLLM scheduler leak on abort, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
+| KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
+| Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
 Every number in this README maps to a committed result file through
 [tests/readme_numbers.json](tests/readme_numbers.json), and CI fails on a
@@ -849,6 +849,9 @@ generated or mapped to a committed result.
   repeated prompts vLLM's time to first token is the lower one (44.7 ms
   against 69.0). The "Stream close" paragraph under
   [Results on a T4 GPU](#results-on-a-t4-gpu) has the runs.
+- **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
+  session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
+  (`results/summary.txt`).
 - **On a Mac, llama.cpp is faster.** On an Apple M4, nanoserve's gather
   engine on MPS serves 76% of llama.cpp's tokens per second at concurrency
   1, falling to 56% at concurrency 32 (the table below).

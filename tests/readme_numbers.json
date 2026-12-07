@@ -447,7 +447,8 @@
    "text": "6",
    "expr": [
     "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
-    "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')"
+    "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
+    "rx('tests/test_cancel.py', r'engine_chaos\\(\\s*cycles=(\\d+),')"
    ],
    "fmt": "{:.0f}"
   },
@@ -2775,6 +2776,11 @@
   {
    "text": "49684",
    "literal": "the number of a pull request opened on vllm-project/vllm: an identifier, not a measurement"
+  },
+  {
+   "text": "1715.1",
+   "expr": "rx(S, r'vLLM reference: ([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
   }
  ]
 }
