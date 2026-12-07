@@ -3,6 +3,44 @@
 [![CI](https://github.com/Savi-Swar/nanoserve/actions/workflows/ci.yml/badge.svg)](https://github.com/Savi-Swar/nanoserve/actions/workflows/ci.yml)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Savi-Swar/nanoserve/blob/main/notebooks/nanoserve_gpu.ipynb)
 
+An LLM inference server built from scratch: continuous batching, a paged KV
+cache, a Triton decode kernel and CUDA graphs, behind an OpenAI-compatible
+HTTP API.
+
+## Results
+
+| what | result | baseline | source |
+|---|---|---|---|
+| Throughput, engine ladder (T4, Qwen2.5-0.5B) | **578.3 tok/s, 23.7x** | 24.4 tok/s, one request at a time; vLLM in the same session: 1715.1 tok/s, so nanoserve's best is 34% of it | [summary.txt](results/summary.txt), one run per engine |
+| Paged decode-attention kernel (Triton, T4) | **4.5x to 7.8x faster** at op level (the split-K variant) | PyTorch SDPA, batch 1 to 32, 2048-token context | [kernel_bench.json](results/kernel_bench.json) |
+| Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **1.01x to 1.04x vLLM's tok/s**, parity within noise, identical text on all 32 prompts | vLLM with its own n-gram speculation, same session, both orders | [stepsplit summary](results/stepsplit_t4_summary.json) |
+| Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
+| KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
+| Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
+
+Every number in this README maps to a committed result file through
+[tests/readme_numbers.json](tests/readme_numbers.json), and CI fails on a
+number with no source. What did not work, and where nanoserve trails, is in
+[Limits and negative results](#limits-and-negative-results).
+
+## Quickstart
+
+```bash
+git clone https://github.com/Savi-Swar/nanoserve.git && cd nanoserve
+uv sync                                   # .venv with torch, transformers, pytest
+uv run python -m pytest -q                # the test suite on a tiny random model, no download
+uv run python serve.py --engine paged --port 8000 --model Qwen/Qwen2.5-0.5B-Instruct
+curl -s -XPOST localhost:8000/v1/completions -H 'content-type: application/json' \
+  -d '{"prompt":"The capital of France is","max_tokens":16}'
+```
+
+`serve.py` picks CUDA, else MPS (Apple Silicon), else CPU. On a CUDA GPU,
+`--engine paged_fused_graph_compiled` runs the Triton kernel inside a
+captured CUDA graph. [Running it](#running-it) and [Serving](#serving) have
+the rest.
+
+## What it is
+
 **The question:** which published LLM-serving optimizations actually pay off
 on realistic workloads, and by how much, when each is measured on its own
 against a reference server on the same hardware?
@@ -21,139 +59,7 @@ precision-sensitive ones (weight and KV quantization, fp16 draft-model
 speculation, tensor parallelism) are measured against the base model
 instead, and the sections below say how far each departs from it.
 
-## Benchmark: nanoserve vs llama.cpp on this Mac
-
-<!-- compare:start -->
-<!-- prettier-ignore-start -->
-
-**Headline (2026-12-03 17:48, 1-minute load average at most 3.6 on 10 cores during the runs):** serving `Qwen/Qwen2.5-1.5B-Instruct` in fp16 with greedy 128-token completions on this Apple M4 (16 GB), `nanoserve/paged` on MPS delivers 76% at concurrency 1, 72% at concurrency 8 and 56% at concurrency 32 of `llama.cpp/metal` output tokens/s (llama.cpp 1.1.0 build 12774, same GGUF weights, same client, 5 runs per cell). TTFT p50 is 99 ms against 46 ms at concurrency 1 and 771 ms against 92 ms at concurrency 32.
-
-| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | vs reference |
-|---|---|---|---|---|---|---|
-| 1 | llama.cpp/metal | 31.4 (30.8–32.1) | 46 (46–46) | 57 (53–62) | 31.7 (31.1–32.4) | reference |
-| 1 | nanoserve/paged | 23.9 (23.7–24.0) | 99 (97–100) | 140 (105–260) | 41.3 (41.1–41.6) | 76% |
-| 8 | llama.cpp/metal | 203.0 (199.0–206.7) | 271 (249–293) | 368 (297–459) | 37.3 (36.9–38.0) | reference |
-| 8 | nanoserve/paged | 147.1 (140.7–149.5) | 282 (262–295) | 677 (341–1370) | 51.8 (51.1–53.1) | 72% |
-| 32 | llama.cpp/metal | 552.6 (522.1–562.4) | 92 (71–170) | 254 (77–947) | 57.1 (56.7–57.8) | reference |
-| 32 | nanoserve/paged | 311.8 (308.8–313.2) | 771 (717–836) | 1053 (881–1163) | 97.0 (95.8–99.0) | 56% |
-
-Noise floor: the reference against itself spreads up to 7.3% of its mean tokens/s across 5 runs (worst cell: concurrency 32). A ratio is marked "within noise" when the two servers' min–max ranges overlap.
-Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.6) and no other process above 50% CPU or holding 1 GB or more (swap used at most 4.3 GB).
-Token-count check passed: every run generated max_tokens=128 per request on every server.
-
-<!-- prettier-ignore-end -->
-<!-- compare:end -->
-
-`make compare` writes this block (`bench/compare.py`, then
-`bench/fill_readme.py`). No number in it is typed by hand. Both servers get
-the same 32 prompts through the same streaming OpenAI-style client at a fixed
-concurrency. EOS is ignored on both, so every request emits exactly
-`max_tokens` tokens, and the harness checks this. The reference server's own
-run-to-run spread is the noise floor. Before each run the harness records the
-load average and every other process above 20% CPU, and waits for the machine
-to go quiet. It refuses to write the block if any run was contended.
-[DESIGN.md](DESIGN.md) §3 has the full procedure. It needs
-`brew install llama.cpp` and `make gguf`, a 3.6 GB download.
-
-Two things the block does not show. Swap in use was uneven between the
-servers: llama.cpp's runs started with 2.5 to 2.7 GiB and nanoserve's with
-3.9 to 4.3 GiB. Each latency cell is the mean of the five runs' own
-percentiles; at concurrency 32 one llama.cpp run had a TTFT p50 of 170 ms
-and the other four 71 to 74 ms, so that cell's median is 74 ms against its
-mean of 92. Against the roadmap's TTFT p50 target, within 10% of the
-reference, concurrency 8 is inside it (282 against 271 ms, 4% above) and
-concurrency 1 and 32 are not (99 against 46 ms, 771 against 92).
-
-## Since the table: kernel, speculation, quantization, structured output
-
-Measured on the same Mac the same evening, `Qwen/Qwen2.5-1.5B-Instruct` in
-fp16 on MPS, each from a committed result. These runs measured the working
-tree that became commits `85bb4e8` to `51ae345`; the result files' `git`
-field names its parent, `14406ab` (studies now also record a dirty flag and
-a hash of the uncommitted code). The 3B quantization run and the LoRA
-study ran later, under the bench lock at commit `154bd97` (clean tree). No
-other process held 1 GB or more when any of them started, but the machine
-was less quiet than for the table: swap in use at the start was 4.1 to 7.2
-GiB for the first group and 8.2 GiB for the 3B quantization run. The
-speculative-decoding study was
-rerun on 4 December under the bench lock at commit `154bd97` (clean tree):
-it started at load 1.6 with 5.8 GiB of swap in use and no other busy
-process, and each of its 30 timed passes started only once the 1-minute load
-was under 2.5 (the gate checks the start of a pass; during the prose passes
-the load rose to 2.9).
-
-- **Paged decode attention as a Metal kernel.** The fused engine reads K and
-  V straight from the paged pool in a Metal kernel instead of gathering
-  every sequence's cache each step. Against the gather engine the table
-  above runs, timed here on the engine directly rather than over HTTP (so
-  its batch-32 figure is not the table's concurrency-32 row), it decodes
-  168.3 against 148.5 tok/s at batch 8 (1.13x) and
-  346.9 against 289.9 at batch 32 (1.20x), every output token-exact, with
-  no overlap between the five-run ranges
-  ([results/metal_study.json](results/metal_study.json)). The table is
-  re-measured with this engine in the next quiet window.
-- **Speculative decoding with a draft model.** Qwen2.5-0.5B-Instruct
-  drafting for the 1.5B at batch 1 gives 1.40x on code, 1.27x on structured
-  rewrites and 1.00x on open prose, the means of five runs
-  ([results/spec_draft.json](results/spec_draft.json)). Trying prompt
-  lookup first (`--lookup 3`: propose what followed the last 3 tokens
-  where they already occur in the context, and call the draft model only
-  on a miss) lifts structured rewrites to 1.34x (1.30 to 1.38, clear of
-  plain drafting's 1.24 to 1.29); code (1.40x) and prose (1.03x) are
-  within noise of plain drafting
-  ([results/spec_draft_hybrid.json](results/spec_draft_hybrid.json),
-  same lock and gate, started with a Chrome renderer at 33.4% CPU,
-  WindowServer at 25.5% and 6.4 GiB of swap in use). The
-  roadmap target is 1.8x; this machine does not reach it. In fp16 one
-  prose output of three leaves plain greedy at token 32, because verifying several tokens
-  in one forward rounds differently from one token at a time; the CPU fp32
-  oracle is exact.
-- **Weight-only int8 and int4.** int8 cuts the weights from 2944 to 1696
-  MiB, moves held-out perplexity from 13.365 to 13.358, and lifts batch-1
-  decode from 24.6 to 36.0 tok/s. At batch 8 it is slower, 148.5 against
-  158.9: the fused int8 matmul wins as a matrix-vector product and loses
-  as a matrix-matrix one, so it pays for single-stream latency only. int4
-  reaches 44.2 tok/s at batch 1 for 10.7% more perplexity (speeds are the
-  mean of two repetitions of 20 decode steps per batch size;
-  [results/weight_quant.json](results/weight_quant.json)). At 3B
-  (`Qwen/Qwen2.5-3B-Instruct`) int8 cuts the weights from 5886 to 3242 MiB
-  with perplexity 11.340 against 11.329, and int4 to 2000 MiB for 13.127,
-  15.8% more ([results/weight_quant_3b.json](results/weight_quant_3b.json)).
-  The 3B speeds are not reported: the machine swapped during that run.
-- **JSON-schema constrained decoding.** 1,000 random nested schemas,
-  every output validated with jsonschema:
-  0 violations, constrained decoding at 24.8 tok/s
-  against 25.3 unconstrained
-  ([results/constrained_suite.json](results/constrained_suite.json)). The
-  first run had one violation, a document cut mid-number by
-  `max_tokens` ([before](results/constrained_suite_before_budget.json));
-  the constraint now knows the token budget and only allows tokens after
-  which the document can still be closed in the tokens left.
-- **Many LoRA adapters in one batch.** 50 rank-16 adapters on q/k/v/o, a
-  batch of 32 with every row on a different adapter: throughput falls from
-  284.0 tok/s (280.1 to 287.8) for the plain model to 241.1 (236.7 to
-  246.8), a 15.1% cost, and to 232.5 (230.0 to 235.2), 18.1%, while one
-  adapter is unloaded and a fresh one loaded every 8 decode steps. With the
-  adapters installed and every row on the base model it runs 286.9, within
-  noise of plain. The roadmap target is under 5%, so this is a miss
-  ([results/lora_study.json](results/lora_study.json); five runs per
-  condition at commit `154bd97` under the bench lock, each started at a
-  1-minute load under 2.5; the study began with a Chrome renderer at 80.7%
-  CPU, WindowServer at 40.9% and 7.1 GiB of swap in use, and neither process
-  was over the harness's limit by its end).
-  The gather cache (`6c406ad`: each adapted projection keeps its gathered
-  adapter weights until the batch's rows or the adapter bank change) was
-  measured against its parent `b541bef` on a Kaggle T4 in one session,
-  same study on CUDA, three runs per condition, in two rounds with the
-  commit order reversed: the cost with every row on a different adapter
-  fell from 37.2% to 20.0% and while hot-swapping from 38.5% to 25.0% (means of
-  the two rounds; mixed throughput 357.8 to 452.9 tok/s, the plain model
-  569.4 and 566.3). Still a miss against 5%
-  ([before](results/lora_study_t4_b541bef_r0.json),
-  [after](results/lora_study_t4_6c406ad_r0.json); the `_r1` files hold the
-  reversed round). The Mac figures above predate the cache.
-
-## Prior results on a T4 GPU
+## Results on a T4 GPU
 
 Everything in this section was measured on a Kaggle T4 with fp16 weights in 2026. The Mac benchmark does not reproduce any of it: vLLM does not run on
 macOS, and the Triton kernel and CUDA graphs need CUDA.
@@ -933,6 +839,156 @@ page land on the `soak` branch; time between legs counts as unmeasured, not
 up.
 `tests/test_readme_numbers.py` fails if a number in this README is not
 generated or mapped to a committed result.
+
+## Limits and negative results
+
+- **Against vLLM, the target is not met.** The roadmap target is 1.15 times
+  vLLM's throughput on one workload. At concurrency 1 nanoserve is level
+  (parity within noise); at concurrency 4 it is 0.96 of vLLM when every
+  prompt repeats and vLLM likely serves it from its prefix cache, and on
+  repeated prompts vLLM's time to first token is the lower one (44.7 ms
+  against 69.0). The "Stream close" paragraph under
+  [Results on a T4 GPU](#results-on-a-t4-gpu) has the runs.
+- **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
+  session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
+  (`results/summary.txt`).
+- **On a Mac, llama.cpp is faster.** On an Apple M4, nanoserve's gather
+  engine on MPS serves 76% of llama.cpp's tokens per second at concurrency
+  1, falling to 56% at concurrency 32 (the table below).
+- **Single runs.** The T4 engine ladder is one run per engine, from a session
+  whose raw JSON was not kept; `results/summary.txt` is the artifact.
+
+### Benchmark: nanoserve vs llama.cpp on this Mac
+
+<!-- compare:start -->
+<!-- prettier-ignore-start -->
+
+**Headline (2026-12-03 17:48, 1-minute load average at most 3.6 on 10 cores during the runs):** serving `Qwen/Qwen2.5-1.5B-Instruct` in fp16 with greedy 128-token completions on this Apple M4 (16 GB), `nanoserve/paged` on MPS delivers 76% at concurrency 1, 72% at concurrency 8 and 56% at concurrency 32 of `llama.cpp/metal` output tokens/s (llama.cpp 1.1.0 build 12774, same GGUF weights, same client, 5 runs per cell). TTFT p50 is 99 ms against 46 ms at concurrency 1 and 771 ms against 92 ms at concurrency 32.
+
+| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | vs reference |
+|---|---|---|---|---|---|---|
+| 1 | llama.cpp/metal | 31.4 (30.8–32.1) | 46 (46–46) | 57 (53–62) | 31.7 (31.1–32.4) | reference |
+| 1 | nanoserve/paged | 23.9 (23.7–24.0) | 99 (97–100) | 140 (105–260) | 41.3 (41.1–41.6) | 76% |
+| 8 | llama.cpp/metal | 203.0 (199.0–206.7) | 271 (249–293) | 368 (297–459) | 37.3 (36.9–38.0) | reference |
+| 8 | nanoserve/paged | 147.1 (140.7–149.5) | 282 (262–295) | 677 (341–1370) | 51.8 (51.1–53.1) | 72% |
+| 32 | llama.cpp/metal | 552.6 (522.1–562.4) | 92 (71–170) | 254 (77–947) | 57.1 (56.7–57.8) | reference |
+| 32 | nanoserve/paged | 311.8 (308.8–313.2) | 771 (717–836) | 1053 (881–1163) | 97.0 (95.8–99.0) | 56% |
+
+Noise floor: the reference against itself spreads up to 7.3% of its mean tokens/s across 5 runs (worst cell: concurrency 32). A ratio is marked "within noise" when the two servers' min–max ranges overlap.
+Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.6) and no other process above 50% CPU or holding 1 GB or more (swap used at most 4.3 GB).
+Token-count check passed: every run generated max_tokens=128 per request on every server.
+
+<!-- prettier-ignore-end -->
+<!-- compare:end -->
+
+`make compare` writes this block (`bench/compare.py`, then
+`bench/fill_readme.py`). No number in it is typed by hand. Both servers get
+the same 32 prompts through the same streaming OpenAI-style client at a fixed
+concurrency. EOS is ignored on both, so every request emits exactly
+`max_tokens` tokens, and the harness checks this. The reference server's own
+run-to-run spread is the noise floor. Before each run the harness records the
+load average and every other process above 20% CPU, and waits for the machine
+to go quiet. It refuses to write the block if any run was contended.
+[DESIGN.md](DESIGN.md) §3 has the full procedure. It needs
+`brew install llama.cpp` and `make gguf`, a 3.6 GB download.
+
+Two things the block does not show. Swap in use was uneven between the
+servers: llama.cpp's runs started with 2.5 to 2.7 GiB and nanoserve's with
+3.9 to 4.3 GiB. Each latency cell is the mean of the five runs' own
+percentiles; at concurrency 32 one llama.cpp run had a TTFT p50 of 170 ms
+and the other four 71 to 74 ms, so that cell's median is 74 ms against its
+mean of 92. Against the roadmap's TTFT p50 target, within 10% of the
+reference, concurrency 8 is inside it (282 against 271 ms, 4% above) and
+concurrency 1 and 32 are not (99 against 46 ms, 771 against 92).
+
+### Since the Mac table: kernel, speculation, quantization, structured output
+
+Measured on the same Mac the same evening, `Qwen/Qwen2.5-1.5B-Instruct` in
+fp16 on MPS, each from a committed result. These runs measured the working
+tree that became commits `85bb4e8` to `51ae345`; the result files' `git`
+field names its parent, `14406ab` (studies now also record a dirty flag and
+a hash of the uncommitted code). The 3B quantization run and the LoRA
+study ran later, under the bench lock at commit `154bd97` (clean tree). No
+other process held 1 GB or more when any of them started, but the machine
+was less quiet than for the table: swap in use at the start was 4.1 to 7.2
+GiB for the first group and 8.2 GiB for the 3B quantization run. The
+speculative-decoding study was
+rerun on 4 December under the bench lock at commit `154bd97` (clean tree):
+it started at load 1.6 with 5.8 GiB of swap in use and no other busy
+process, and each of its 30 timed passes started only once the 1-minute load
+was under 2.5 (the gate checks the start of a pass; during the prose passes
+the load rose to 2.9).
+
+- **Paged decode attention as a Metal kernel.** The fused engine reads K and
+  V straight from the paged pool in a Metal kernel instead of gathering
+  every sequence's cache each step. Against the gather engine the table
+  above runs, timed here on the engine directly rather than over HTTP (so
+  its batch-32 figure is not the table's concurrency-32 row), it decodes
+  168.3 against 148.5 tok/s at batch 8 (1.13x) and
+  346.9 against 289.9 at batch 32 (1.20x), every output token-exact, with
+  no overlap between the five-run ranges
+  ([results/metal_study.json](results/metal_study.json)). The table is
+  re-measured with this engine in the next quiet window.
+- **Speculative decoding with a draft model.** Qwen2.5-0.5B-Instruct
+  drafting for the 1.5B at batch 1 gives 1.40x on code, 1.27x on structured
+  rewrites and 1.00x on open prose, the means of five runs
+  ([results/spec_draft.json](results/spec_draft.json)). Trying prompt
+  lookup first (`--lookup 3`: propose what followed the last 3 tokens
+  where they already occur in the context, and call the draft model only
+  on a miss) lifts structured rewrites to 1.34x (1.30 to 1.38, clear of
+  plain drafting's 1.24 to 1.29); code (1.40x) and prose (1.03x) are
+  within noise of plain drafting
+  ([results/spec_draft_hybrid.json](results/spec_draft_hybrid.json),
+  same lock and gate, started with a Chrome renderer at 33.4% CPU,
+  WindowServer at 25.5% and 6.4 GiB of swap in use). The
+  roadmap target is 1.8x; this machine does not reach it. In fp16 one
+  prose output of three leaves plain greedy at token 32, because verifying several tokens
+  in one forward rounds differently from one token at a time; the CPU fp32
+  oracle is exact.
+- **Weight-only int8 and int4.** int8 cuts the weights from 2944 to 1696
+  MiB, moves held-out perplexity from 13.365 to 13.358, and lifts batch-1
+  decode from 24.6 to 36.0 tok/s. At batch 8 it is slower, 148.5 against
+  158.9: the fused int8 matmul wins as a matrix-vector product and loses
+  as a matrix-matrix one, so it pays for single-stream latency only. int4
+  reaches 44.2 tok/s at batch 1 for 10.7% more perplexity (speeds are the
+  mean of two repetitions of 20 decode steps per batch size;
+  [results/weight_quant.json](results/weight_quant.json)). At 3B
+  (`Qwen/Qwen2.5-3B-Instruct`) int8 cuts the weights from 5886 to 3242 MiB
+  with perplexity 11.340 against 11.329, and int4 to 2000 MiB for 13.127,
+  15.8% more ([results/weight_quant_3b.json](results/weight_quant_3b.json)).
+  The 3B speeds are not reported: the machine swapped during that run.
+- **JSON-schema constrained decoding.** 1,000 random nested schemas,
+  every output validated with jsonschema:
+  0 violations, constrained decoding at 24.8 tok/s
+  against 25.3 unconstrained
+  ([results/constrained_suite.json](results/constrained_suite.json)). The
+  first run had one violation, a document cut mid-number by
+  `max_tokens` ([before](results/constrained_suite_before_budget.json));
+  the constraint now knows the token budget and only allows tokens after
+  which the document can still be closed in the tokens left.
+- **Many LoRA adapters in one batch.** 50 rank-16 adapters on q/k/v/o, a
+  batch of 32 with every row on a different adapter: throughput falls from
+  284.0 tok/s (280.1 to 287.8) for the plain model to 241.1 (236.7 to
+  246.8), a 15.1% cost, and to 232.5 (230.0 to 235.2), 18.1%, while one
+  adapter is unloaded and a fresh one loaded every 8 decode steps. With the
+  adapters installed and every row on the base model it runs 286.9, within
+  noise of plain. The roadmap target is under 5%, so this is a miss
+  ([results/lora_study.json](results/lora_study.json); five runs per
+  condition at commit `154bd97` under the bench lock, each started at a
+  1-minute load under 2.5; the study began with a Chrome renderer at 80.7%
+  CPU, WindowServer at 40.9% and 7.1 GiB of swap in use, and neither process
+  was over the harness's limit by its end).
+  The gather cache (`6c406ad`: each adapted projection keeps its gathered
+  adapter weights until the batch's rows or the adapter bank change) was
+  measured against its parent `b541bef` on a Kaggle T4 in one session,
+  same study on CUDA, three runs per condition, in two rounds with the
+  commit order reversed: the cost with every row on a different adapter
+  fell from 37.2% to 20.0% and while hot-swapping from 38.5% to 25.0% (means of
+  the two rounds; mixed throughput 357.8 to 452.9 tok/s, the plain model
+  569.4 and 566.3). Still a miss against 5%
+  ([before](results/lora_study_t4_b541bef_r0.json),
+  [after](results/lora_study_t4_6c406ad_r0.json); the `_r1` files hold the
+  reversed round). The Mac figures above predate the cache.
 
 ## License
 
