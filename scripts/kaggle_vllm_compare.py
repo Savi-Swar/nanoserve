@@ -31,6 +31,14 @@ the pinned one), so a loop change is compared within one session.
 Phase "stepsplit" profiles a served speculative step on both servers
 (vLLM n-gram and spec_graph earliest2-6) and serves nanoserve at
 NANOSERVE_BASE_SHA in the same session as the control for a host fix.
+Phase "ttft" measures time to first token before and after an admit fix
+in one session: bench.ttft_split in-process at the pinned commit and at
+NANOSERVE_BASE_SHA, then the grounded-edit served (c1 and c4, 3 runs, the
+first a warm-up to discard) with vLLM n-gram both with its prefix cache and
+without it, nanoserve at the pinned commit and at the base.
+Phase "ttftmin" is that cut to fit a Colab session: the pinned commit
+against vLLM n-gram without its prefix cache only, in both orders, then
+bench.ttft_split at the pinned commit.
 Phase "lora" runs bench.lora_study on CUDA at each commit in
 NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
 commit order, so a LoRA change gets a before/after within one session.
@@ -330,6 +338,91 @@ def stepsplit_phase() -> int:
     return rc
 
 
+def ttft_phase() -> int:
+    """Time to first token before and after the admit fixes, one session.
+    1. bench.ttft_split at SHA and at BASE (the fix's copy of the bench,
+       run against the base's server code): every part of one admit, and
+       the prefill forward with all-position against last-position logits.
+    2. Served grounded-edit (earliest2-6, c1 and c4, 3 runs; the analysis
+       discards each server's first run): vLLM n-gram with its prefix cache
+       (the default) and without it, nanoserve at SHA, and at BASE from a
+       second worktree, in the order V F B | B F V."""
+    install_vllm()
+    base = (
+        BASE_SHA
+        or subprocess.run(
+            ["git", "rev-parse", f"{SHA}^1"], cwd=REPO, capture_output=True, text=True
+        ).stdout.strip()
+    )
+    base_dir = "/tmp/nanoserve-base"
+    rc = sh(
+        f"git worktree add -f {base_dir} {base} && git -C {base_dir} log --oneline -1 "
+        f"&& cp {REPO}/bench/ttft_split.py {base_dir}/bench/",
+        cwd=REPO,
+        check=False,
+    )
+    for name, cwd in (("fix", REPO), ("base", base_dir)):
+        rc |= sh(
+            f"{REPO}/.venv/bin/python -m bench.ttft_split --model {MODEL} "
+            f"--out {OUT}/ttft_split_t4_{name}.json",
+            cwd=cwd,
+            check=False,
+        )
+
+    def served(servers: list[str], cwd: str, name: str) -> int:
+        return sh(
+            f"{REPO}/.venv/bin/python -m bench.compare --workload grounded-edit "
+            f"--servers {' '.join(servers)} --vllm-python {VLLM_VENV}/bin/python "
+            f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
+            f"--spec-lookup earliest2-6 --model {MODEL} --concurrency 1 4 "
+            f"--runs 3 --requests 32 --max-tokens 256 --warmup 8 --wait-quiet 60 "
+            f"--max-swap-gb 0 --out {OUT}/ttft_t4_{name}.json "
+            f"--md {OUT}/ttft_t4_{name}.md",
+            cwd=cwd,
+            check=False,
+        )
+
+    vl = ["vllm_ngram", "vllm_ngram_nopc"]
+    rc |= served([*vl, "nanoserve_spec"], REPO, "vllm_first")
+    rc |= served(["nanoserve_spec"], base_dir, "base_1")
+    rc |= served(["nanoserve_spec"], base_dir, "base_2")
+    rc |= served(["nanoserve_spec", *reversed(vl)], REPO, "nanoserve_first")
+    return rc
+
+
+def ttftmin_phase() -> int:
+    """The ttft phase cut to fit a Colab session (scripts/colab_ttft.py):
+    nanoserve at SHA against vLLM n-gram with its prefix cache off, so
+    neither side serves a prompt from a cache, in the order V F | F V
+    (grounded-edit, earliest2-6, c1 and c4, 3 runs, 8 warmup prompts); then
+    bench.ttft_split at SHA if the watchdog leaves time. No base and no
+    vLLM with its cache: those are in the full ttft phase."""
+    install_vllm()
+    rc = 0
+    for name, servers in (
+        ("nopc_vllm_first", ["vllm_ngram_nopc", "nanoserve_spec"]),
+        ("nopc_nanoserve_first", ["nanoserve_spec", "vllm_ngram_nopc"]),
+    ):
+        rc |= sh(
+            f"{REPO}/.venv/bin/python -m bench.compare --workload grounded-edit "
+            f"--servers {' '.join(servers)} --vllm-python {VLLM_VENV}/bin/python "
+            f"--engine {ENGINE} --spec-engine {SPEC_ENGINE} --device cuda "
+            f"--spec-lookup earliest2-6 --model {MODEL} --concurrency 1 4 "
+            f"--runs 3 --requests 32 --max-tokens 256 --warmup 8 --wait-quiet 60 "
+            f"--max-swap-gb 0 --out {OUT}/ttft_t4_{name}.json "
+            f"--md {OUT}/ttft_t4_{name}.md",
+            cwd=REPO,
+            check=False,
+        )
+    rc |= sh(
+        f"{REPO}/.venv/bin/python -m bench.ttft_split --model {MODEL} "
+        f"--out {OUT}/ttft_split_t4_fix.json",
+        cwd=REPO,
+        check=False,
+    )
+    return rc
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
@@ -397,6 +490,10 @@ def main() -> int:
         rc |= vllm_phase()
     if "prefix" in PHASES:
         rc |= prefix_phase()
+    if "ttft" in PHASES:
+        rc |= ttft_phase()
+    if "ttftmin" in PHASES:
+        rc |= ttftmin_phase()
     if "stepsplit" in PHASES:
         rc |= stepsplit_phase()
     if "beat" in PHASES:

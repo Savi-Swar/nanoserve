@@ -30,12 +30,17 @@ class Request:
 
     def input_ids(self, model) -> list[int]:
         """Token ids for this request: pre-tokenized if supplied (trace
-        replay), else encode the prompt text."""
-        return (
-            self.prompt_ids
-            if self.prompt_ids is not None
-            else model.encode(self.prompt)
-        )
+        replay), else the prompt text encoded once per tokenizer. The engine
+        thread asks several times per admit (can_admit, add, the spec
+        state's context), and each encode of a few hundred tokens costs
+        milliseconds of time to first token on a slow host. Callers must not
+        mutate the returned list."""
+        if self.prompt_ids is not None:
+            return self.prompt_ids
+        key = id(getattr(model, "tokenizer", model))
+        if self._encoded is None or self._encoded[0] != key:
+            self._encoded = (key, model.encode(self.prompt))
+        return self._encoded[1]
 
     # --- filled in as the request flows through the system ---
     arrival_time: float | None = None  # when the load generator released it
@@ -45,6 +50,8 @@ class Request:
     prompt_len: int = 0
     cached_tokens: int = 0  # prompt tokens whose KV came from the prefix cache
     output_tokens: list[int] = field(default_factory=list)
+    # (tokenizer id, ids): input_ids()'s cache of the encoded prompt
+    _encoded: tuple | None = field(default=None, repr=False, compare=False)
 
     # --- request lifecycle (server) ------------------------------------
     # status walks: queued -> running -> done | cancelled | timeout

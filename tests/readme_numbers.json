@@ -38,7 +38,10 @@
   },
   {
    "text": "62.9",
-   "expr": "rx(S, r'(?m)^\\s+naive\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+   "expr": [
+    "rx(S, r'(?m)^\\s+naive\\s+[\\d.]+ tok/s\\s+TTFT p99\\s+(\\d+) ms')/1000",
+    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['admit_ms_workload']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -188,7 +191,8 @@
     "j('results/beat_screen_t4_vllm_first.json')['args']['requests']",
     "j('results/beat_graph_t4_vllm_first.json')['args']['requests']",
     "j('results/beat_policy_t4_vllm_first.json')['args']['requests']",
-    "j('results/stepsplit_t4_summary.json')['outputs']['prompts']"
+    "j('results/stepsplit_t4_summary.json')['outputs']['prompts']",
+    "j('results/ttft_t4_kaggle_summary.json')['outputs']['prompts']"
    ],
    "fmt": "{:.0f}"
   },
@@ -385,13 +389,17 @@
    "text": "1.0",
    "expr": [
     "rx(S, r'generic: peak ([\\d.]+)x')",
-    "rx(S, r'Qwen2.5-1.5B\\s+generic ([\\d.]+)')"
+    "rx(S, r'Qwen2.5-1.5B\\s+generic ([\\d.]+)')",
+    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_keep_all_minus_keep_last_ms_workload']"
    ],
    "fmt": "{:.1f}"
   },
   {
    "text": "2",
-   "expr": "rx(S, r'net LOSS at batch>=(\\d+)')",
+   "expr": [
+    "rx(S, r'net LOSS at batch>=(\\d+)')",
+    "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus (\\d+) to')"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -448,7 +456,8 @@
    "expr": [
     "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
     "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
-    "rx('tests/test_cancel.py', r'engine_chaos\\(\\s*cycles=(\\d+),')"
+    "rx('tests/test_cancel.py', r'engine_chaos\\(\\s*cycles=(\\d+),')",
+    "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus \\d+ to (\\d+)')"
    ],
    "fmt": "{:.0f}"
   },
@@ -933,7 +942,10 @@
   },
   {
    "text": "1.6",
-   "expr": "j('results/spec_draft.json')['environment']['load_avg'][0]",
+   "expr": [
+    "j('results/spec_draft.json')['environment']['load_avg'][0]",
+    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['base']['encode_ms_workload']-j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['encode_ms_workload']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1005,7 +1017,8 @@
    "text": "5",
    "expr": [
     "len(j('results/spec_draft.json')['results']['code']['runs'])",
-    "j('results/beat_screen_t4_vllm_first.json')['args']['runs']"
+    "j('results/beat_screen_t4_vllm_first.json')['args']['runs']",
+    "rx('results/ttft_prediction_t4.md', r'logits_to_keep=1`\\): minus (\\d+) to')"
    ],
    "fmt": "{:.0f}"
   },
@@ -1175,7 +1188,10 @@
   },
   {
    "text": "66.5",
-   "expr": "max(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])",
+   "expr": [
+    "max(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v6.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==1 for r in c['runs'])",
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve']['ttft_ms_warm_mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1545,7 +1561,8 @@
    "text": "1.06",
    "expr": [
     "j('results/match.json')['ratio_interval'][1]",
-    "j('results/graph_compile_check_t4.json')['results'][0]['speedup']"
+    "j('results/graph_compile_check_t4.json')['results'][0]['speedup']",
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['tok_s_fix_over_vllm_nopc']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2741,7 +2758,8 @@
    "text": "1.02",
    "expr": [
     "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_first_runs']['vllm_first']",
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_first_runs']['nanoserve_first']"
+    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_first_runs']['nanoserve_first']",
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['tok_s_fix_over_vllm_pc']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2780,6 +2798,104 @@
   {
    "text": "1715.1",
    "expr": "rx(S, r'vLLM reference: ([\\d.]+) tok/s')",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "72.5",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve_base']['ttft_ms_warm_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "93.5",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "27.0",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['ttft_warm_gap_ms_vllm_nopc_minus_fix']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "44.6",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_pc']['ttft_ms_warm_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "90.5",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_pc']['ttft_ms_first_sight_run0']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "123.5",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['nanoserve']['ttft_ms_warm_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "169.7",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['vllm_nopc']['ttft_ms_warm_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "94.0",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['vllm_pc']['ttft_ms_warm_mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "55",
+   "expr": [
+    "rx('results/ttft_prediction_t4.md', r'from 69 to about (\\d+) to')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "62",
+   "expr": [
+    "rx('results/ttft_prediction_t4.md', r'from 69 to about \\d+ to (\\d+)')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "69.8",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['base']['admit_ms_workload']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "7",
+   "expr": [
+    "rx('results/ttft_prediction_t4.md', r'logits_to_keep=1`\\): minus \\d+ to (\\d+)')"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "36.6",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_min']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "38.9",
+   "expr": [
+    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_max']"
+   ],
    "fmt": "{:.1f}"
   }
  ]

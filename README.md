@@ -15,6 +15,7 @@ HTTP API.
 | Paged decode-attention kernel (Triton, T4) | **4.5x to 7.8x faster** at op level (the split-K variant) | PyTorch SDPA, batch 1 to 32, 2048-token context | [kernel_bench.json](results/kernel_bench.json) |
 | Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **1.01x to 1.04x vLLM's tok/s**, parity within noise, identical text on all 32 prompts | vLLM with its own n-gram speculation, same session, both orders | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
+| Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
@@ -449,6 +450,28 @@ per pass) and the control's without it. At concurrency 4, averaged over
 (14%) into the admit phase, which includes the prefills, and 30.2 ms into
 the step: those are the next levers.
 
+**Time to first token after the admit fix.** The admit path tokenized each
+prompt three times and ran the LM head over every prompt position; the fix
+(`fad1652`) tokenizes once and keeps the last position's logits only. One
+Kaggle T4 session served the workload above in the order vLLM with its
+prefix cache, vLLM without it, the fix; the commit before the fix twice;
+then the reverse ([vLLM first](results/ttft_t4_vllm_first.md),
+[nanoserve first](results/ttft_t4_nanoserve_first.md), base
+[runs](results/ttft_t4_base_1.md) [again](results/ttft_t4_base_2.md),
+[summary](results/ttft_t4_kaggle_summary.json)), discarding each server's
+first run in each file. At concurrency 1 the fix's time to first token is
+66.5 ms, against 72.5 for the commit before it and 93.5 for vLLM without
+its prefix cache, where neither server answers from a cache: 27.0 ms lower.
+With the cache on, its default, vLLM answers these repeated prompts in
+44.6 ms, and a prompt's first sight takes it 90.5; with the cache off its
+repeats stay at 93.5, which turns the paragraph above's inference about the
+cache into a measurement. At concurrency 4 the fix takes 123.5 ms against
+169.7 for vLLM without its cache and 94.0 with it. On tokens per second the
+fix is 1.06 of vLLM without its cache at concurrency 1 and 1.02 of vLLM
+with it, and every server returned the same text for all 32 prompts. The
+prediction for this run missed; see
+[Limits and negative results](#limits-and-negative-results).
+
 **Shared-prefix serving.** Another session ran the same harness on the
 shared-prefix workload: the 32 prompts behind one long system preamble,
 commit `b541bef`, clean tree, both orders, every run started at a 1-minute
@@ -849,6 +872,17 @@ generated or mapped to a committed result.
   repeated prompts vLLM's time to first token is the lower one (44.7 ms
   against 69.0). The "Stream close" paragraph under
   [Results on a T4 GPU](#results-on-a-t4-gpu) has the runs.
+- **The time-to-first-token prediction missed.** The
+  [prediction](results/ttft_prediction_t4.md), committed before the run, put
+  the admit fix at 55 to 62 ms; it measured 66.5. In-process
+  ([fix](results/ttft_split_t4_fix.json),
+  [base](results/ttft_split_t4_base.json)), one admit of a workload prompt
+  fell from 69.8 to 62.9 ms. Tokenizing once saved 1.6 ms and last-position
+  logits 1.0, against predicted savings of 2 to 6 and 5 to 7; the rest of
+  the drop is not yet explained. The prefill's forward spends 36.6 to 38.9 ms
+  issuing kernels from the CPU at every prompt length measured, so launch
+  overhead, not the LM head, is most of what is left, and a graphed or
+  compiled prefill is the next lever.
 - **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
   session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
   (`results/summary.txt`).

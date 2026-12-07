@@ -1,0 +1,414 @@
+{
+ "platform": "kaggle",
+ "gpu": null,
+ "driver": null,
+ "driver_cuda": null,
+ "versions": null,
+ "protocol": null,
+ "run": {
+  "returncode": null,
+  "timed_out": null,
+  "elapsed_s": null,
+  "error": null
+ },
+ "files_present": [
+  "ttft_t4_base_1",
+  "ttft_t4_base_2",
+  "ttft_t4_nanoserve_first",
+  "ttft_t4_vllm_first"
+ ],
+ "commit": {
+  "ttft_t4_vllm_first": "fad1652",
+  "ttft_t4_nanoserve_first": "fad1652",
+  "ttft_t4_base_1": "09cb0bb",
+  "ttft_t4_base_2": "09cb0bb"
+ },
+ "served": {
+  "c1": {
+   "nanoserve": {
+    "server": "nanoserve/spec_graph+earliest2-6",
+    "files": [
+     "ttft_t4_nanoserve_first",
+     "ttft_t4_vllm_first"
+    ],
+    "runs_per_file": {
+     "ttft_t4_vllm_first": 3,
+     "ttft_t4_nanoserve_first": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 66.48921623437865,
+    "ttft_ms_warm_median": 65.86695550004151,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_vllm_first": 66.55859382813034,
+     "ttft_t4_nanoserve_first": 66.41983864062695
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_vllm_first": [
+      68.26804153124755,
+      65.79478659374871,
+      67.32240106251197
+     ],
+     "ttft_t4_nanoserve_first": [
+      68.29402896876502,
+      65.90102206251913,
+      66.93865521873477
+     ]
+    },
+    "ttft_ms_first_sight_run0": 68.50081447916523,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 66.16063566666715,
+    "tok_s_warm_runs": [
+     222.0856267236667,
+     220.49427391918573,
+     222.21604732991082,
+     220.4822580374537
+    ],
+    "tok_s_warm_mean": 221.31955150255425,
+    "errors": 0
+   },
+   "vllm_nopc": {
+    "server": "vllm/cuda+ngram-nopc",
+    "files": [
+     "ttft_t4_nanoserve_first",
+     "ttft_t4_vllm_first"
+    ],
+    "runs_per_file": {
+     "ttft_t4_vllm_first": 3,
+     "ttft_t4_nanoserve_first": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 93.53822628125386,
+    "ttft_ms_warm_median": 95.61431449992597,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_vllm_first": 93.6655370937558,
+     "ttft_t4_nanoserve_first": 93.41091546875191
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_vllm_first": [
+      94.56206715622528,
+      93.63535675001344,
+      93.69571743749816
+     ],
+     "ttft_t4_nanoserve_first": [
+      95.33360631253629,
+      92.6909986249882,
+      94.13083231251562
+     ]
+    },
+    "ttft_ms_first_sight_run0": 93.54871095835904,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 92.07504871874288,
+    "tok_s_warm_runs": [
+     208.66620359244737,
+     208.3770512802296,
+     209.41185250668542,
+     207.7290879620476
+    ],
+    "tok_s_warm_mean": 208.5460488353525,
+    "errors": 0
+   },
+   "vllm_pc": {
+    "server": "vllm/cuda+ngram",
+    "files": [
+     "ttft_t4_nanoserve_first",
+     "ttft_t4_vllm_first"
+    ],
+    "runs_per_file": {
+     "ttft_t4_vllm_first": 3,
+     "ttft_t4_nanoserve_first": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 44.59803975781362,
+    "ttft_ms_warm_median": 49.236759999985225,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_vllm_first": 44.74739945312578,
+     "ttft_t4_nanoserve_first": 44.44868006250147
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_vllm_first": [
+      77.53893212500174,
+      44.73621268749639,
+      44.75858621875517
+     ],
+     "ttft_t4_nanoserve_first": [
+      81.23119890618113,
+      44.35279312497187,
+      44.544567000031066
+     ]
+    },
+    "ttft_ms_first_sight_run0": 90.50991102080037,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 43.75737899999521,
+    "tok_s_warm_runs": [
+     215.7874542277649,
+     218.7803745917663,
+     217.7085676095862,
+     217.38550252264028
+    ],
+    "tok_s_warm_mean": 217.4154747379394,
+    "errors": 0
+   },
+   "nanoserve_base": {
+    "server": "nanoserve/spec_graph+earliest2-6",
+    "files": [
+     "ttft_t4_base_1",
+     "ttft_t4_base_2"
+    ],
+    "runs_per_file": {
+     "ttft_t4_base_1": 3,
+     "ttft_t4_base_2": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 72.54746569531534,
+    "ttft_ms_warm_median": 72.012281500065,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_base_1": 72.6510291250122,
+     "ttft_t4_base_2": 72.44390226561848
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_base_1": [
+      74.74602834373911,
+      71.9021663125261,
+      73.3998919374983
+     ],
+     "ttft_t4_base_2": [
+      75.0404406250027,
+      72.19882068747552,
+      72.68898384376143
+     ]
+    },
+    "ttft_ms_first_sight_run0": 75.05119550000454,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 72.1542967708307,
+    "tok_s_warm_runs": [
+     220.81825163183987,
+     219.09260763309499,
+     221.24289587903468,
+     219.1438502114899
+    ],
+    "tok_s_warm_mean": 220.07440133886485,
+    "errors": 0
+   },
+   "ttft_warm_gap_ms_vllm_nopc_minus_fix": 27.04901004687521,
+   "tok_s_fix_over_vllm_nopc": 1.0612502741650427,
+   "ttft_warm_gap_ms_vllm_pc_minus_fix": -21.891176476565022,
+   "tok_s_fix_over_vllm_pc": 1.0179567566168903,
+   "ttft_warm_gap_ms_nanoserve_base_minus_fix": 6.058249460936693,
+   "tok_s_fix_over_nanoserve_base": 1.0056578600514838
+  },
+  "c4": {
+   "nanoserve": {
+    "server": "nanoserve/spec_graph+earliest2-6",
+    "files": [
+     "ttft_t4_nanoserve_first",
+     "ttft_t4_vllm_first"
+    ],
+    "runs_per_file": {
+     "ttft_t4_vllm_first": 3,
+     "ttft_t4_nanoserve_first": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 123.49524116407196,
+    "ttft_ms_warm_median": 94.96620499999153,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_vllm_first": 124.32096735938103,
+     "ttft_t4_nanoserve_first": 122.66951496876288
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_vllm_first": [
+      122.07610884374986,
+      124.9971523437523,
+      123.64478237500975
+     ],
+     "ttft_t4_nanoserve_first": [
+      126.90736393746249,
+      125.90711593747983,
+      119.43191400004594
+     ]
+    },
+    "ttft_ms_first_sight_run0": 103.39332306248632,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 101.64124100001715,
+    "tok_s_warm_runs": [
+     493.7278411300883,
+     506.6882930763605,
+     502.4973019762348,
+     506.7100441424593
+    ],
+    "tok_s_warm_mean": 502.4058700812857,
+    "errors": 0
+   },
+   "vllm_nopc": {
+    "server": "vllm/cuda+ngram-nopc",
+    "files": [
+     "ttft_t4_nanoserve_first",
+     "ttft_t4_vllm_first"
+    ],
+    "runs_per_file": {
+     "ttft_t4_vllm_first": 3,
+     "ttft_t4_nanoserve_first": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 169.7246346406249,
+    "ttft_ms_warm_median": 142.82072349988084,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_vllm_first": 170.3300774219052,
+     "ttft_t4_nanoserve_first": 169.11919185934465
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_vllm_first": [
+      166.11079299999432,
+      172.39469159377308,
+      168.26546325003733
+     ],
+     "ttft_t4_nanoserve_first": [
+      164.1265705000734,
+      170.7797447499928,
+      167.4586389686965
+     ]
+    },
+    "ttft_ms_first_sight_run0": 144.46966256252836,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 148.00514101041765,
+    "tok_s_warm_runs": [
+     464.8691253054932,
+     474.29494021756307,
+     466.8160475321438,
+     473.45312156428395
+    ],
+    "tok_s_warm_mean": 469.858308654871,
+    "errors": 0
+   },
+   "vllm_pc": {
+    "server": "vllm/cuda+ngram",
+    "files": [
+     "ttft_t4_nanoserve_first",
+     "ttft_t4_vllm_first"
+    ],
+    "runs_per_file": {
+     "ttft_t4_vllm_first": 3,
+     "ttft_t4_nanoserve_first": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 93.96830078905971,
+    "ttft_ms_warm_median": 93.11192049995043,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_vllm_first": 93.97046029686962,
+     "ttft_t4_nanoserve_first": 93.9661412812498
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_vllm_first": [
+      132.48452378124753,
+      94.74208449998756,
+      93.19883609375168
+     ],
+     "ttft_t4_nanoserve_first": [
+      133.74590406250775,
+      95.05910199997913,
+      92.87318056252047
+     ]
+    },
+    "ttft_ms_first_sight_run0": 145.40039124999757,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 92.62904011458654,
+    "tok_s_warm_runs": [
+     514.1897418679262,
+     526.0470038157746,
+     513.8911665782863,
+     526.4804152668654
+    ],
+    "tok_s_warm_mean": 520.1520818822131,
+    "errors": 0
+   },
+   "nanoserve_base": {
+    "server": "nanoserve/spec_graph+earliest2-6",
+    "files": [
+     "ttft_t4_base_1",
+     "ttft_t4_base_2"
+    ],
+    "runs_per_file": {
+     "ttft_t4_base_1": 3,
+     "ttft_t4_base_2": 3
+    },
+    "warm_runs": 4,
+    "ttft_ms_warm_mean": 132.1318806875027,
+    "ttft_ms_warm_median": 100.87805500006652,
+    "ttft_ms_warm_by_file": {
+     "ttft_t4_base_1": 131.56520228126567,
+     "ttft_t4_base_2": 132.69855909373973
+    },
+    "ttft_ms_by_run": {
+     "ttft_t4_base_1": [
+      131.80224487497583,
+      133.12197309376472,
+      130.00843146876662
+     ],
+     "ttft_t4_base_2": [
+      135.12314943751846,
+      136.643304624954,
+      128.75381356252547
+     ]
+    },
+    "ttft_ms_first_sight_run0": 110.18155712498867,
+    "first_sight_requests": 48,
+    "ttft_ms_warm_same_prompts": 107.80290271875022,
+    "tok_s_warm_runs": [
+     485.86984370611617,
+     502.7676298726459,
+     491.00282182756644,
+     496.915148965793
+    ],
+    "tok_s_warm_mean": 494.13886109303036,
+    "errors": 0
+   },
+   "ttft_warm_gap_ms_vllm_nopc_minus_fix": 46.22939347655296,
+   "tok_s_fix_over_vllm_nopc": 1.0692710138926629,
+   "ttft_warm_gap_ms_vllm_pc_minus_fix": -29.526940375012245,
+   "tok_s_fix_over_vllm_pc": 0.9658826477504208,
+   "ttft_warm_gap_ms_nanoserve_base_minus_fix": 8.636639523430745,
+   "tok_s_fix_over_nanoserve_base": 1.016730133246288
+  }
+ },
+ "outputs": {
+  "prompts": 32,
+  "prompts_with_more_than_one_text": 0
+ },
+ "prediction": {
+  "nanoserve_c1_ms": [
+   55.0,
+   62.0
+  ],
+  "vllm_nopc_c1_ms": 90.9,
+  "gap_ms": 30.0
+ },
+ "scored": {
+  "nanoserve_c1_warm_ms": 66.48921623437865,
+  "within_predicted_range": false,
+  "vllm_nopc_c1_warm_ms": 93.53822628125386,
+  "gap_ms": 27.04901004687521
+ },
+ "split_digest": {
+  "fix": {
+   "admit_ms_workload": 62.90255900000119,
+   "encode_ms_workload": 0.8745838750101598,
+   "encode_calls": [
+    1
+   ],
+   "forward_keep_all_minus_keep_last_ms_workload": 0.9551660000113316,
+   "forward_issue_ms_mean": 37.81110158332505,
+   "forward_issue_ms_min": 36.552726999957486,
+   "forward_issue_ms_max": 38.912766000009924
+  },
+  "base": {
+   "admit_ms_workload": 69.8360037500052,
+   "encode_ms_workload": 2.5199917500060565,
+   "encode_calls": [
+    3
+   ],
+   "forward_keep_all_minus_keep_last_ms_workload": 1.0720929999976647,
+   "forward_issue_ms_mean": 37.817365250001934,
+   "forward_issue_ms_min": 36.359455000024354,
+   "forward_issue_ms_max": 40.364570999997795
+  }
+ }
+}
