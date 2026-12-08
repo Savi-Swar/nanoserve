@@ -118,6 +118,11 @@ def gate(cells: list[dict]) -> bool:
     return bool(cells) and all(c["passes"] and c["kernel_ran"] for c in cells)
 
 
+def verdict(cells: list[dict]) -> dict:
+    """The result file's cells and its overall pass (the gate)."""
+    return {"cells": cells, "passes": gate(cells)}
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
@@ -167,8 +172,7 @@ def main(argv=None) -> int:
         "args": vars(a),
         "dtype": str(runner.dtype),
         "lora_kernel_cfg": bank.cfg,
-        "cells": cells,
-        "passes": gate(cells),
+        **verdict(cells),
         "wall_s": time.time() - t0,
     }
     out = os.path.join(

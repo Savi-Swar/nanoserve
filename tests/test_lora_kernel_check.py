@@ -66,3 +66,38 @@ def test_the_gate_needs_the_tie_rule_and_the_kernel_on_every_delta():
     assert not kc.gate([ok, {**ok, "passes": False}])
     assert not kc.gate([ok, {**ok, "kernel_ran": False}])
     assert not kc.gate([])
+
+
+def test_kernel_ran_needs_a_kernel_launch_and_no_reference_launch(monkeypatch):
+    """kernel_ran is computed from the launch counters across the kernel
+    decode: both halves of it are pinned here by faking the counters."""
+    from server.kernels import lora_delta
+
+    m = tiny_runner()
+    bank = LoRABank(m.model, max_adapters=4, max_rank=4, kernel=False)
+    bank.load("a0", random_adapter(m.model, r=4, alpha=8.0, seed=0, std=0.3))
+    bank.apply_pending()
+    m.lora = bank
+    ids = [m.encode("hello there")]
+
+    def counted(kernel_calls, reference_calls):
+        def fake(runner, bank, ids, names, n, kernel):
+            if kernel:
+                lora_delta.KERNEL_CALLS += kernel_calls
+                lora_delta.REFERENCE_CALLS += reference_calls
+            return [[1, 2, 3] for _ in ids]
+
+        return fake
+
+    for (k, r), ran in {(5, 0): True, (5, 1): False, (0, 0): False}.items():
+        monkeypatch.setattr(kc, "decode", counted(k, r))
+        c = kc.cell(m, bank, ids, ["a0"], 3)
+        assert (c["kernel_launches"], c["reference_launches"]) == (k, r)
+        assert c["kernel_ran"] is ran and c["passes"]
+
+
+def test_the_result_file_passes_only_by_the_gate():
+    ok = {"passes": True, "kernel_ran": True}
+    refused = {"passes": True, "kernel_ran": False}
+    assert kc.verdict([ok]) == {"cells": [ok], "passes": True}
+    assert kc.verdict([ok, refused])["passes"] is False
