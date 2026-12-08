@@ -24,6 +24,13 @@ PROMPTS = ["hello world", "abc", "The quick brown fox jumps", "x"]
 N = 24
 
 
+@pytest.fixture(autouse=True)
+def _every_prefix_hit_counts(monkeypatch):
+    # these prompts are short, so their hits reuse fewer tokens than the
+    # served threshold (server/paged_exec.PREFIX_MIN_TOKENS); take every hit
+    monkeypatch.setattr("server.paged_exec.PREFIX_MIN_TOKENS", 0)
+
+
 def _sp(n=N, **kw):
     return SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True, **kw)
 
@@ -477,6 +484,27 @@ def test_service_runs_the_prefix_cache_on_the_fused_engines(m, engine):
         finally:
             s.stop()
     assert outs[True] == outs[False]
+
+
+def test_short_hits_are_prefilled_with_the_batch(m):
+    """A hit that reuses fewer than prefix_min_tokens is not worth a serial
+    batch-1 forward: it is prefilled with the batch, uncached, and stays
+    exact; admission does not count it as shared either."""
+    from server.paged_exec import PagedBatchState
+
+    pre = "You are a terse assistant. " * 3
+    st = PagedBatchState(
+        m, num_blocks=128, block_size=4, prefix_cache=True, prefix_min_tokens=10_000
+    )
+    for i, p in enumerate([pre + "hi", pre + "bye"]):
+        r = Request(i, p, _sp(8))
+        assert st.alloc.match(r.input_ids(m)) if i else True  # a match exists
+        assert st._hit(r.input_ids(m)) == []
+        st.add([r])
+        _drain(st)
+        assert r.cached_tokens == 0
+        st.evict([0])
+    assert st.alloc.hits == 0
 
 
 def test_prefix_cache_is_refused_where_it_would_be_ignored(m):

@@ -194,6 +194,17 @@ class CppAllocator:
         self._core.free_seq(sid)
 
 
+# A prefix hit is admitted alone: its suffix runs as a batch-1 eager
+# forward, which on a T4 costs about as much as a whole batched prefill
+# (launch-bound, results/ttft_split_t4_fix.json). A hit that reuses only a
+# block or two saves less than that, and serializing many of them cost
+# throughput at concurrency 32 (results/fusedpc_t4_short_*.json: 16-token
+# prompts, at most one block to reuse). So a hit takes the prefix path only
+# when it reuses at least this many tokens; shorter matches are prefilled
+# with the batch.
+PREFIX_MIN_TOKENS = 128
+
+
 class PagedBatchState:
     """Same public interface as BatchState (add / step / evict / size /
     any_active / reqs), but KV lives in the paged store."""
@@ -209,6 +220,7 @@ class PagedBatchState:
         graph_buckets=(1, 2, 4, 8, 16),
         graph_max_ctx: int = 4096,
         prefix_cache: bool = False,
+        prefix_min_tokens: int | None = None,
         graph_compile: bool = False,
         verify_attn: bool = False,
     ):
@@ -242,6 +254,8 @@ class PagedBatchState:
         # suffix. Python allocator only; the fused and graphed paths share it,
         # since a hit's suffix prefill is the eager forward on every path.
         self.prefix_cache = prefix_cache
+        # None: the module's PREFIX_MIN_TOKENS, read at admit time
+        self.prefix_min_tokens = prefix_min_tokens
         # multi-LoRA (server/lora.py): one adapter slot per row, 0 = base
         self.lora = getattr(model, "lora", None)
         self.row_slots: list[int] = []
@@ -338,11 +352,20 @@ class PagedBatchState:
     def any_active(self) -> bool:
         return any(self.active)
 
+    def _hit(self, ids: list[int]) -> list[int]:
+        """The cached leading blocks a prompt will reuse: its match, if the
+        match covers at least prefix_min_tokens, else none."""
+        hit = self.alloc.match(ids)
+        least = self.prefix_min_tokens
+        if least is None:
+            least = PREFIX_MIN_TOKENS
+        return hit if hit and len(hit) * self.block_size >= least else []
+
     def can_admit(self, req: Request) -> bool:
         ids = req.input_ids(self.m)
         need = len(ids) + req.sampling.max_tokens
         if self.prefix_cache:
-            return self.alloc.can_admit(need, shared=len(self.alloc.match(ids)))
+            return self.alloc.can_admit(need, shared=len(self._hit(ids)))
         return self.alloc.can_admit(need)
 
     # --- admission -----------------------------------------------------
@@ -367,7 +390,7 @@ class PagedBatchState:
             # suffix, one at a time; the rest take the batched path
             misses = []
             for r, ids in zip(reqs, enc):
-                hit = self.alloc.match(ids)
+                hit = self._hit(ids)
                 if hit:
                     self._add_prefix(r, ids, hit)
                 else:

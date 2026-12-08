@@ -21,6 +21,14 @@ SYSTEM = (
     "You are a careful assistant. Answer in one short sentence, with no "
     "preamble and no follow-up question. "
 )
+
+
+@pytest.fixture(autouse=True)
+def _every_prefix_hit_counts(monkeypatch):
+    # short system prompt: take every hit, below the served threshold too
+    monkeypatch.setattr("server.paged_exec.PREFIX_MIN_TOKENS", 0)
+
+
 QUESTIONS = [
     "What is two plus two?",
     "Name one primary color.",
