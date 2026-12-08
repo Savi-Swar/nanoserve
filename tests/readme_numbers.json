@@ -154,7 +154,8 @@
     "j('results/stepprof_t4_v7.json')['results'][2]['B']",
     "j('results/stepprof_t4_attn_f0_r1.json')['results'][0]['B']",
     "rx('results/beat_screen_t4_vllm_first.json', r'num_speculative_tokens\\W+(\\d+)')",
-    "j('results/stepsplit_t4_vllm_first.json')['args']['warmup']"
+    "j('results/stepsplit_t4_vllm_first.json')['args']['warmup']",
+    "rx('deploy/com.nanoserve.serve.plist', r'--max-queue</string><string>(\\d+)<')"
    ],
    "fmt": "{:.0f}"
   },
@@ -2998,6 +2999,111 @@
     "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_second_runs_mean']"
    ],
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "74.17",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['span_h']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "75.7",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['availability_pct']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "72.7",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['health']['availability_pct']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "28",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['excluded_windows'][0]['failures']"
+   ],
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "30.18",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "3,056",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['n']-j('results/soak_causes_20261204T1834Z.json')['chat']['ok']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "3,055",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['failures_asleep_by_pad']['90']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "1,175",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['health']['failures_asleep_by_pad']['90']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "7,568",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_ok']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "7,569",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_n']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "2,496",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['health']['awake_ok']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "8.73",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['AC']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "21.45",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['battery']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "7,928",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['ok']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "8,036",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['n']"
+   ],
+   "fmt": "{:,.0f}"
   }
  ]
 }
