@@ -1,0 +1,22 @@
+{
+ "platform": "Modal T4 container, default CPU share (nproc 1)",
+ "nproc": 1,
+ "gpu": "Tesla T4",
+ "torch_transformers_triton": [
+  "2.15.0+cu132",
+  "5.25.1",
+  "3.9.0"
+ ],
+ "sha": "410c4cd185d9cbaebddc1658283f2d3264c40cd1",
+ "base_sha": "4569e8f0fa3ba9d061cc607ace176d32b2d0979f",
+ "parts": [
+  "tests",
+  "bench",
+  "check",
+  "study",
+  "swap_ab"
+ ],
+ "minutes": 12.8,
+ "script": "nanoserve-lora-kernel-gpu.py (outside the repo): CUDA tests, bench.lora_delta_bench, bench.lora_kernel_check, bench.lora_study --kernel-ab (5 runs), then bench.lora_study at base_sha and sha in two rounds with the order reversed (3 runs each)",
+ "cuda_tests": "tests/test_lora_delta.py tests/test_lora.py on the T4: 44 passed, 12 warnings in 19.64s"
+}

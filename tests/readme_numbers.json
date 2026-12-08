@@ -161,7 +161,8 @@
     "j('results/prefix_fp32_check_b8.json')['batch']",
     "j('results/prefix_fp32_check_b8.json')['rows_equal']",
     "j('results/served_text_probe.json')['cases'][0]['summary']['prompts']",
-    "j('results/divergence_probe_cpu_head.json')['summary']['alone_equal']"
+    "j('results/divergence_probe_cpu_head.json')['summary']['alone_equal']",
+    "j('results/lora_kernel_check_t4.json')['cells'][0]['batch']"
    ],
    "fmt": "{:.0f}"
   },
@@ -200,7 +201,8 @@
     "j('results/beat_policy_t4_vllm_first.json')['args']['requests']",
     "j('results/stepsplit_t4_summary.json')['outputs']['prompts']",
     "j('results/ttft_t4_kaggle_summary.json')['outputs']['prompts']",
-    "rx('results/pr22_colab_t4.md', r'\\|\\s*(32)\\s*\\|\\s*32/32\\s*\\|')"
+    "rx('results/pr22_colab_t4.md', r'\\|\\s*(32)\\s*\\|\\s*32/32\\s*\\|')",
+    "j('results/lora_kernel_check_t4.json')['cells'][1]['batch']"
    ],
    "fmt": "{:.0f}"
   },
@@ -480,7 +482,8 @@
     "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged_fused')",
     "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
     "rx('tests/test_cancel.py', r'engine_chaos\\(\\s*cycles=(\\d+),')",
-    "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus \\d+ to (\\d+)')"
+    "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus \\d+ to (\\d+)')",
+    "j('results/lora_kernel_check_t4.json')['cells'][0]['rows_equal']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1693,7 +1696,8 @@
    "expr": [
     "j('results/graph_compile_check_t4.json')['results'][0]['build_s']['compiled']",
     "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_vllm_first_compiled.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/5)",
-    "j('results/prefix_fp32_check_b8.json')['args']['max_tokens']"
+    "j('results/prefix_fp32_check_b8.json')['args']['max_tokens']",
+    "j('results/lora_kernel_check_t4.json')['args']['max_tokens']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1771,7 +1775,10 @@
   },
   {
    "text": "112",
-   "expr": "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][2]['calls_per_step']",
+   "expr": [
+    "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][2]['calls_per_step']",
+    "sum(r['calls'] for r in j('results/lora_delta_bench_t4.json')['rows'] if r['M']==32)"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -1832,7 +1839,10 @@
   },
   {
    "text": "31.2",
-   "expr": "(sum(r['tpot_p50_ms'] for c in j('results/loopprof_t4/d4a78aa/compare_c32.json')['cells'] for r in c['runs'])/2)",
+   "expr": [
+    "(sum(r['tpot_p50_ms'] for c in j('results/loopprof_t4/d4a78aa/compare_c32.json')['cells'] for r in c['runs'])/2)",
+    "1e3*[r for r in j('results/lora_delta_bench_t4.json')['rows'] if r['N']==1536 and r['M']==32][0]['graph']['torch']['mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -1928,7 +1938,10 @@
   },
   {
    "text": "20.0",
-   "expr": "100*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['mixed']['cost_vs_base']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['mixed']['cost_vs_base'])/2",
+   "expr": [
+    "100*(j('results/lora_study_t4_6c406ad_r0.json')['conditions']['mixed']['cost_vs_base']+j('results/lora_study_t4_6c406ad_r1.json')['conditions']['mixed']['cost_vs_base'])/2",
+    "100*j('results/lora_study_t4_kernel_ab.json')['conditions']['mixed_k']['cost_vs_base']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2046,7 +2059,10 @@
   },
   {
    "text": "24.3",
-   "expr": "j('results/stepprof_t4_attn_f0_r1.json')['results'][3]['step_ms_mean']",
+   "expr": [
+    "j('results/stepprof_t4_attn_f0_r1.json')['results'][3]['step_ms_mean']",
+    "100*j('results/lora_study_t4_kernel_ab.json')['conditions']['hotswap']['cost_vs_base']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2713,7 +2729,8 @@
   {
    "text": "56.3",
    "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['steps_per_request']"
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['steps_per_request']",
+    "1e3*[r for r in j('results/lora_delta_bench_t4.json')['rows'] if r['N']==1536 and r['M']==32][0]['eager']['torch']['mean']"
    ],
    "fmt": "{:.1f}"
   },
@@ -3610,6 +3627,51 @@
    "text": "101",
    "expr": "rx('results/pr22_colab_t4.md', r'\\|\\s*1\\s*\\|\\s*none\\s*\\|\\s*(\\d+)\\s*\\|')",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "20.6",
+   "expr": "1e3*[r for r in j('results/lora_delta_bench_t4.json')['rows'] if r['N']==1536 and r['M']==32][0]['graph']['kernel']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "52.0",
+   "expr": "1e3*[r for r in j('results/lora_delta_bench_t4.json')['rows'] if r['N']==1536 and r['M']==32][0]['eager']['kernel']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "29",
+   "expr": "j('results/lora_kernel_check_t4.json')['cells'][1]['rows_equal']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "19.4",
+   "expr": "100*j('results/lora_study_t4_kernel_ab.json')['conditions']['mixed']['cost_vs_base']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "21.4",
+   "expr": "100*j('results/lora_study_t4_kernel_ab.json')['conditions']['hotswap_k']['cost_vs_base']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "656.9",
+   "expr": "j('results/lora_study_t4_swap_base_r0.json')['conditions']['base']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "678.3",
+   "expr": "j('results/lora_study_t4_swap_base_r1.json')['conditions']['base']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.80",
+   "expr": "j('results/lora_delta_bench_t4.json')['step_ms']['32']['graph']['kernel']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "3.03",
+   "expr": "j('results/lora_delta_bench_t4.json')['step_ms']['32']['graph']['torch']",
+   "fmt": "{:.2f}"
   }
  ]
 }

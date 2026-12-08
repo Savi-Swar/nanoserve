@@ -1,0 +1,154 @@
+{
+ "env": {
+  "date": "2026-12-08T20:48+00:00",
+  "load_avg": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "git": "4569e8f",
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "lora_params_per_adapter": 4358144,
+  "row_gates": [
+   {
+    "run": 0,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   }
+  ],
+  "load_avg_end": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "foreign_cpu_end": [],
+  "foreign_mem_end": []
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "batch": 32,
+  "adapters": 50,
+  "rank": 16,
+  "swap_every": 8,
+  "runs": 3,
+  "max_tokens": 128,
+  "label": "t4_swap_base_r0"
+ },
+ "swaps_per_run": 15,
+ "conditions": {
+  "base": {
+   "tok_s": [
+    657.2767133336016,
+    654.441111486501,
+    658.931486145248
+   ],
+   "mean": 656.8831036551169,
+   "min": 654.441111486501,
+   "max": 658.931486145248,
+   "cost_vs_base": 0.0,
+   "within_noise": false
+  },
+  "idle": {
+   "tok_s": [
+    652.1407313826489,
+    652.0904195752611,
+    654.030189715801
+   ],
+   "mean": 652.7537802245704,
+   "min": 652.0904195752611,
+   "max": 654.030189715801,
+   "cost_vs_base": 0.006286237852015875,
+   "within_noise": false
+  },
+  "mixed": {
+   "tok_s": [
+    520.9724158479878,
+    533.1801508842564,
+    531.4667496546823
+   ],
+   "mean": 528.5397721289755,
+   "min": 520.9724158479878,
+   "max": 533.1801508842564,
+   "cost_vs_base": 0.1953822998521293,
+   "within_noise": false
+  },
+  "hotswap": {
+   "tok_s": [
+    496.10295516493716,
+    495.4900223564921,
+    499.43633975615865
+   ],
+   "mean": 497.00977242586265,
+   "min": 495.4900223564921,
+   "max": 499.43633975615865,
+   "cost_vs_base": 0.24338170724694497,
+   "within_noise": false
+  }
+ }
+}

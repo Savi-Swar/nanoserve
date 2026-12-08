@@ -1,0 +1,325 @@
+{
+ "env": {
+  "date": "2026-12-08T20:44+00:00",
+  "load_avg": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "git": "410c4cd",
+  "git_result_paths": [
+   "results/lora_delta_bench_t4.json",
+   "results/lora_kernel_check_t4.json"
+  ],
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "lora_params_per_adapter": 4358144,
+  "row_gates": [
+   {
+    "run": 0,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "mixed_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "hotswap_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "mixed_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "hotswap_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "mixed_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "hotswap_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 3,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 3,
+    "cond": "mixed_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 3,
+    "cond": "hotswap_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 3,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 3,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 3,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 4,
+    "cond": "mixed_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 4,
+    "cond": "hotswap_k",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 4,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 4,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 4,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 4,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   }
+  ],
+  "load_avg_end": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "foreign_cpu_end": [],
+  "foreign_mem_end": [],
+  "lora_kernel_cfg": {
+   "block_k": 256,
+   "block_n": 256,
+   "n_split": 0,
+   "num_warps": 4
+  }
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "batch": 32,
+  "adapters": 50,
+  "rank": 16,
+  "swap_every": 8,
+  "runs": 5,
+  "max_tokens": 128,
+  "kernel_ab": true,
+  "label": "t4_kernel_ab"
+ },
+ "swaps_per_run": 15,
+ "conditions": {
+  "base": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    663.2648813786611,
+    658.1736288681288,
+    664.547685201768,
+    670.6238928438108,
+    669.7609716214582
+   ],
+   "mean": 665.2742119827655,
+   "min": 658.1736288681288,
+   "max": 670.6238928438108,
+   "cost_vs_base": 0.0,
+   "within_noise": false
+  },
+  "idle": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    661.7444433681385,
+    664.2278557143097,
+    663.9973498763444,
+    666.0471085405619,
+    669.894924763332
+   ],
+   "mean": 665.1823364525374,
+   "min": 661.7444433681385,
+   "max": 669.894924763332,
+   "cost_vs_base": 0.00013810174597672642,
+   "within_noise": true
+  },
+  "mixed": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    540.651459208608,
+    536.5744288682198,
+    530.5151568972339,
+    541.572967541133,
+    532.0744758839477
+   ],
+   "mean": 536.2776976798285,
+   "min": 530.5151568972339,
+   "max": 541.572967541133,
+   "cost_vs_base": 0.19389976641132556,
+   "within_noise": false
+  },
+  "hotswap": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    508.8393338557329,
+    501.6366997722099,
+    498.9838271716751,
+    502.96636014980595,
+    505.07700426757805
+   ],
+   "mean": 503.50064504340037,
+   "min": 498.9838271716751,
+   "max": 508.8393338557329,
+   "cost_vs_base": 0.24316825156534994,
+   "within_noise": false
+  },
+  "mixed_k": {
+   "delta_launches": {
+    "kernel": 71120,
+    "reference": 0
+   },
+   "tok_s": [
+    530.0934211176043,
+    536.6715950099712,
+    528.3823790211427,
+    536.3085963322173,
+    529.8831892354095
+   ],
+   "mean": 532.267836143269,
+   "min": 528.3823790211427,
+   "max": 536.6715950099712,
+   "cost_vs_base": 0.19992714799975153,
+   "within_noise": false,
+   "vs_matmul": {
+    "vs": "mixed",
+    "change": -0.0074772110678998915,
+    "within_noise": true
+   }
+  },
+  "hotswap_k": {
+   "delta_launches": {
+    "kernel": 71120,
+    "reference": 0
+   },
+   "tok_s": [
+    521.0470865878706,
+    522.6961252540328,
+    519.5605754836499,
+    526.9468665770696,
+    525.718233394693
+   ],
+   "mean": 523.1937774594631,
+   "min": 519.5605754836499,
+   "max": 526.9468665770696,
+   "cost_vs_base": 0.21356672476428862,
+   "within_noise": false,
+   "vs_matmul": {
+    "vs": "hotswap",
+    "change": 0.03911242738202514,
+    "within_noise": false
+   }
+  }
+ }
+}

@@ -1,0 +1,177 @@
+{
+ "env": {
+  "date": "2026-12-08T20:49+00:00",
+  "load_avg": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "git": "410c4cd",
+  "git_result_paths": [
+   "results/lora_delta_bench_t4.json",
+   "results/lora_kernel_check_t4.json",
+   "results/lora_study_t4_kernel_ab.json"
+  ],
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "lora_params_per_adapter": 4358144,
+  "row_gates": [
+   {
+    "run": 0,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 0,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 1,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "mixed",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "hotswap",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "base",
+    "load_1m_at_start": 0.0
+   },
+   {
+    "run": 2,
+    "cond": "idle",
+    "load_1m_at_start": 0.0
+   }
+  ],
+  "load_avg_end": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "foreign_cpu_end": [],
+  "foreign_mem_end": [],
+  "lora_kernel_cfg": null
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "batch": 32,
+  "adapters": 50,
+  "rank": 16,
+  "swap_every": 8,
+  "runs": 3,
+  "max_tokens": 128,
+  "kernel_ab": false,
+  "label": "t4_swap_packed_r0"
+ },
+ "swaps_per_run": 15,
+ "conditions": {
+  "base": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    678.3657983354876,
+    672.8406400045051,
+    679.5641175938722
+   ],
+   "mean": 676.9235186446216,
+   "min": 672.8406400045051,
+   "max": 679.5641175938722,
+   "cost_vs_base": 0.0,
+   "within_noise": false
+  },
+  "idle": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    668.3346555952146,
+    668.1272159232878,
+    666.0144089674337
+   ],
+   "mean": 667.492093495312,
+   "min": 666.0144089674337,
+   "max": 668.3346555952146,
+   "cost_vs_base": 0.013932778060649742,
+   "within_noise": false
+  },
+  "mixed": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    535.7134265446338,
+    537.8689598404388,
+    534.3877978428762
+   ],
+   "mean": 535.9900614093162,
+   "min": 534.3877978428762,
+   "max": 537.8689598404388,
+   "cost_vs_base": 0.2081970168764281,
+   "within_noise": false
+  },
+  "hotswap": {
+   "delta_launches": {
+    "kernel": 0,
+    "reference": 0
+   },
+   "tok_s": [
+    509.08751339042175,
+    503.74053177533676,
+    505.80592492208814
+   ],
+   "mean": 506.21132336261553,
+   "min": 503.74053177533676,
+   "max": 509.08751339042175,
+   "cost_vs_base": 0.2521883057392017,
+   "within_noise": false
+  }
+ }
+}
