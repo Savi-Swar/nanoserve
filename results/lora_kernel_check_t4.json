@@ -1,0 +1,171 @@
+{
+ "env": {
+  "date": "2026-12-08T20:43+00:00",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "git": "410c4cd",
+  "git_result_paths": [
+   "results/lora_delta_bench_t4.json"
+  ],
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "fused_attn": "0",
+  "load_avg": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "batch": [
+   8,
+   32
+  ],
+  "adapters": 50,
+  "rank": 16,
+  "max_tokens": 64,
+  "label": "t4"
+ },
+ "dtype": "torch.float16",
+ "lora_kernel_cfg": {
+  "block_k": 256,
+  "block_n": 256,
+  "n_split": 0,
+  "num_warps": 4
+ },
+ "cells": [
+  {
+   "batch": 8,
+   "tokens": 64,
+   "rows_equal": 6,
+   "diffs": [
+    {
+     "row": 4,
+     "adapter": "a4",
+     "at": 47,
+     "kernel": 11652,
+     "matmul": 2805,
+     "margin": {
+      "dtype": "torch.float16",
+      "logits": {
+       "11652": 21.359375,
+       "2805": 21.359375
+      },
+      "top2": [
+       11652,
+       2805
+      ],
+      "top2_gap": 0.0
+     },
+     "tie": true
+    },
+    {
+     "row": 6,
+     "adapter": "a6",
+     "at": 25,
+     "kernel": 11,
+     "matmul": 13,
+     "margin": {
+      "dtype": "torch.float16",
+      "logits": {
+       "11": 29.203125,
+       "13": 29.21875
+      },
+      "top2": [
+       13,
+       11
+      ],
+      "top2_gap": 0.015625
+     },
+     "tie": true
+    }
+   ],
+   "passes": true,
+   "kernel_launches": 7056,
+   "reference_launches": 0,
+   "kernel_ran": true
+  },
+  {
+   "batch": 32,
+   "tokens": 64,
+   "rows_equal": 29,
+   "diffs": [
+    {
+     "row": 1,
+     "adapter": "a1",
+     "at": 60,
+     "kernel": 4484,
+     "matmul": 374,
+     "margin": {
+      "dtype": "torch.float16",
+      "logits": {
+       "4484": 31.59375,
+       "374": 31.59375
+      },
+      "top2": [
+       4484,
+       374
+      ],
+      "top2_gap": 0.0
+     },
+     "tie": true
+    },
+    {
+     "row": 8,
+     "adapter": "a8",
+     "at": 25,
+     "kernel": 1376,
+     "matmul": 1887,
+     "margin": {
+      "dtype": "torch.float16",
+      "logits": {
+       "1376": 27.625,
+       "1887": 27.640625
+      },
+      "top2": [
+       1887,
+       1376
+      ],
+      "top2_gap": 0.015625
+     },
+     "tie": true
+    },
+    {
+     "row": 22,
+     "adapter": "a22",
+     "at": 52,
+     "kernel": 2326,
+     "matmul": 6896,
+     "margin": {
+      "dtype": "torch.float16",
+      "logits": {
+       "2326": 16.5625,
+       "6896": 16.5625
+      },
+      "top2": [
+       6896,
+       2326
+      ],
+      "top2_gap": 0.0
+     },
+     "tie": true
+    }
+   ],
+   "passes": true,
+   "kernel_launches": 7056,
+   "reference_launches": 0,
+   "kernel_ran": true
+  }
+ ],
+ "passes": true,
+ "wall_s": 52.5746431350708
+}

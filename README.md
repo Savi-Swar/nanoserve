@@ -1223,6 +1223,31 @@ the load rose to 2.9).
   ([before](results/lora_study_t4_b541bef_r0.json),
   [after](results/lora_study_t4_6c406ad_r0.json); the `_r1` files hold the
   reversed round). The Mac figures above predate the cache.
+  The delta kernel (`server/kernels/lora_delta.py`, off by default, on with
+  `NANOSERVE_LORA_KERNEL=1`) replaces the two batched matmuls per adapted
+  projection with one launch that reads the bank by slot. It was measured on
+  a Modal T4 with one vCPU at `410c4cd`. Per call it is faster at every
+  projection shape: 20.6 against 31.2 µs as a replayed CUDA graph at the
+  widest shape and a batch of 32, and 52.0 against 56.3 µs eager, where the
+  launch from Python is most of both
+  ([microbench](results/lora_delta_bench_t4.json); within one fp16 step of
+  its fp32 reference, and deterministic). Its greedy tokens match the
+  two-matmul path on 6 of 8 rows at a batch of 8 and 29 of 32 at a batch of
+  32 over 64 tokens, and every row that differs first differs at a tie
+  ([check](results/lora_kernel_check_t4.json)). End to end it does not close
+  the gap. With every row on a different adapter the cost is 20.0% against
+  19.4% for the two matmuls, within noise; while hot-swapping it is 21.4%
+  against 24.3%, the one change outside noise (five runs per condition,
+  [study](results/lora_study_t4_kernel_ab.json)). The packed bank alone,
+  against the bank before it at `4569e8f` in two rounds with the order
+  reversed, changes neither cost by more than the drift within the session,
+  where the plain model moved from 656.9 to 678.3 tok/s
+  ([rounds](results/lora_study_t4_swap_packed_r0.json), with the `base` and
+  `_r1` files beside it; [session](results/lora_kernel_t4_session.json)).
+  The eager engine pays 112 adapter launches from Python each step, so the
+  kernel's per-call gain mostly disappears there. As a replayed graph the
+  kernel's share of a step is 1.80 ms against 3.03 ms for the matmuls, so
+  the next step is LoRA under CUDA graphs, which the engine refuses today.
 
 ## License
 
