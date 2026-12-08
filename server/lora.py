@@ -264,8 +264,10 @@ class LoRABank:
             return
         # The lock is held until every slot is recorded: load() picks a free
         # slot from slots and pending, and a load taken out of pending but not
-        # yet in slots would be in neither (two names on one slot). The
-        # copies only enqueue device work; staging happened in load().
+        # yet in slots would be in neither (two names on one slot). Staging
+        # happened in load(), but the copies here read pageable host memory,
+        # so on CUDA each waits for its transfer, and load(), unload() and
+        # names() wait for one adapter's weights to cross (not measured).
         with self._lock:
             work, self._pending = self._pending, []
             for item in work:
