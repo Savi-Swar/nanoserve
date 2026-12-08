@@ -204,14 +204,15 @@ def _near_reference(got, want):
 def _kernel_order(y, x, A, B, scale, slots, block_k=256, t16_slot=None):
     """The kernel's summation order on CPU in fp32: t over K in chunks of
     block_k, then each column's sum over R, then y plus it, rounded once.
-    t16_slot: a bug for the tests, t rounded to fp16 on that slot's rows."""
+    t16_slot: a bug for the tests, t rounded to fp16 on that slot's rows
+    (-1: on every row)."""
     a, b = A.index_select(0, slots).float(), B.index_select(0, slots).float()
     t = torch.zeros(a.shape[0], a.shape[1])
     for k in range(0, a.shape[2], block_k):
         t += (a[:, :, k : k + block_k] * x.float()[:, None, k : k + block_k]).sum(-1)
     t = t * scale.index_select(0, slots)[:, None]
-    if t16_slot is not None:
-        rows = slots == t16_slot
+    if t16_slot is not None:  # -1: every row
+        rows = slots == t16_slot if t16_slot >= 0 else slots >= 0
         t[rows] = t[rows].half().float()
     return (y.float() + (b * t[:, None, :]).sum(-1)).to(y.dtype)
 
@@ -247,11 +248,30 @@ def test_the_cuda_oracle_allows_another_order_and_catches_a_lost_term():
     bug = _kernel_order(y, x, A, B, scale, slots, t16_slot=3)
     assert _within_fp32_bound(bug, y, x, A, B, scale, slots)
     assert _near_reference(bug, ref)[0] >= 1e-3
+    # the same bug on every row: the bitwise share falls well below 0.99
+    everywhere = _kernel_order(y, x, A, B, scale, slots, t16_slot=-1)
+    assert _near_reference(everywhere, ref)[1] < 0.99
     lost = x.clone()
     lost[:, -256:] = 0  # the last K chunk never summed
     assert not _within_fp32_bound(
         _kernel_order(y, lost, A, B, scale, slots), y, x, A, B, scale, slots
     )
+
+
+def test_near_reference_counts_two_steps_off_and_not_one():
+    """_near_reference's own rule: an element exactly one fp16 step from the
+    reference is not counted, one exactly two steps off is."""
+    g = torch.Generator().manual_seed(7)
+    want = torch.randn(4, 250, generator=g).half()
+    inf = torch.tensor(float("inf")).half()
+    one = torch.nextafter(want, inf)
+    two = torch.nextafter(one, inf)
+    assert _near_reference(want, want) == (0.0, 1.0)
+    assert _near_reference(one, want) == (0.0, 0.0)
+    got = want.clone()
+    got[0, :10] = two[0, :10]  # 10 of 1000 elements two steps up
+    off, equal = _near_reference(got, want)
+    assert (off, equal) == pytest.approx((10 / 1000, 990 / 1000))
 
 
 @pytest.mark.skipif(
