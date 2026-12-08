@@ -51,6 +51,29 @@ def conditions(kernel_ab: bool) -> tuple[str, ...]:
     return CONDITIONS + (KERNEL_CONDITIONS if kernel_ab else ())
 
 
+# each kernel condition against the condition it replaces
+KERNEL_VS = {"mixed_k": "mixed", "hotswap_k": "hotswap"}
+
+
+def ranges_overlap(a: list[float], b: list[float]) -> bool:
+    return not (min(a) > max(b) or max(a) < min(b))
+
+
+def kernel_vs_matmul(tps: dict[str, list[float]]) -> dict[str, dict]:
+    """For each kernel condition run: its throughput change against the
+    two-matmul condition it replaces, and whether the run ranges overlap
+    (then the change is within noise)."""
+    out = {}
+    for k, m in KERNEL_VS.items():
+        if k in tps and m in tps:
+            out[k] = {
+                "vs": m,
+                "change": statistics.mean(tps[k]) / statistics.mean(tps[m]) - 1.0,
+                "within_noise": ranges_overlap(tps[k], tps[m]),
+            }
+    return out
+
+
 def rotation(conds: tuple[str, ...], run: int) -> tuple[str, ...]:
     """Run `run`'s order: the list rotated by one more each run, so every
     condition takes every position."""
@@ -202,7 +225,7 @@ def main(argv=None) -> int:
     rows = {}
     for c in conds:
         v = tps[c]
-        overlap = not (min(v) > max(base) or max(v) < min(base))
+        overlap = ranges_overlap(v, base)
         rows[c] = {
             "delta_launches": launches[c],
             "tok_s": v,
@@ -212,6 +235,9 @@ def main(argv=None) -> int:
             "cost_vs_base": 1.0 - statistics.mean(v) / statistics.mean(base),
             "within_noise": c != "base" and overlap,
         }
+    ab = kernel_vs_matmul(tps)
+    for c, r in ab.items():
+        rows[c]["vs_matmul"] = r
     env["lora_kernel_cfg"] = bank.cfg
     out = {"env": env, "args": vars(a), "swaps_per_run": swaps, "conditions": rows}
     name = "lora_study" + (f"_{a.label}" if a.label else "")
@@ -229,6 +255,9 @@ def main(argv=None) -> int:
         if r["within_noise"]:
             cost += " (within noise)"
         print(f"| {c} | {r['mean']:.1f} ({r['min']:.1f}–{r['max']:.1f}) | {cost} |")
+    for c, r in ab.items():
+        note = " (within noise)" if r["within_noise"] else ""
+        print(f"{c} vs {r['vs']}: {100 * r['change']:+.1f}% tok/s{note}")
     print(f"\nwrote {os.path.normpath(path)}")
     return 0
 

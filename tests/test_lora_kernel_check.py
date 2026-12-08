@@ -32,6 +32,7 @@ def test_cell_on_the_tiny_model_is_token_equal_and_ran_the_delta_path():
     c = kc.cell(m, bank, ids, ["a0", "a1", "a2"], 8)
     assert c["rows_equal"] == 3 and c["diffs"] == [] and c["passes"]
     assert c["reference_launches"] > 0 and c["kernel_launches"] == 0  # CPU
+    assert not c["kernel_ran"] and not kc.gate([c])  # no kernel: no pass
     assert bank.kernel is False  # left as it was found
 
 
@@ -57,3 +58,11 @@ def test_a_row_that_differs_gets_a_margin(monkeypatch):
     assert (d["row"], d["adapter"], d["at"]) == (0, "a0", 2)
     assert d["margin"]["top2"][0] == d["matmul"]  # the forward agrees with its own path
     assert set(d["margin"]["logits"]) == {d["kernel"], d["matmul"]}
+
+
+def test_the_gate_needs_the_tie_rule_and_the_kernel_on_every_delta():
+    ok = {"passes": True, "kernel_ran": True}
+    assert kc.gate([ok, ok])
+    assert not kc.gate([ok, {**ok, "passes": False}])
+    assert not kc.gate([ok, {**ok, "kernel_ran": False}])
+    assert not kc.gate([])
