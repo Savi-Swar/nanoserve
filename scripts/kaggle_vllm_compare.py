@@ -80,6 +80,8 @@ BEAT_SERVERS = os.environ.get(
 SPEC_LOOKUP = os.environ.get("NANOSERVE_SPEC_LOOKUP", "")
 # a second policy served as nanoserve_spec@POLICY in the same compare run: the control
 CONTROL_LOOKUP = os.environ.get("NANOSERVE_CONTROL_LOOKUP", "")
+# fusedpc phase: workloads to serve (short first; shared-prefix is optional)
+FUSEDPC_WORKLOADS = os.environ.get("NANOSERVE_FUSEDPC_WORKLOADS", "short").split(",")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -87,9 +89,45 @@ OUT = "/kaggle/working/out"
 VLLM_VENV = "/tmp/venv-vllm"
 
 
+_CAPPED = False
+
+
 def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
+    if _CAPPED:
+        print(f"\n(GPU cap reached, skipped) $ {cmd}", flush=True)
+        return 1
     print(f"\n$ {cmd}", flush=True)
     return subprocess.run(cmd, shell=True, cwd=cwd, check=check).returncode
+
+
+def gpu_cap(minutes: float) -> None:
+    """Stop the GPU work after `minutes`: kill every other process in this
+    process group (bench.compare, its servers) and skip later commands, so
+    main() still copies what finished to OUT. bench.compare writes each
+    cell as it completes, so the cap loses only the cell in progress."""
+    import signal
+    import threading
+
+    def stop() -> None:
+        global _CAPPED
+        _CAPPED = True
+        print(f"GPU cap: {minutes} min reached, stopping", flush=True)
+        me, grp = os.getpid(), os.getpgid(0)
+        for pid in os.listdir("/proc"):
+            if pid.isdigit() and int(pid) != me:
+                try:
+                    if os.getpgid(int(pid)) == grp:
+                        os.kill(int(pid), signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+
+    try:
+        os.setpgid(0, 0)  # own group: the stop reaches the subprocesses
+    except OSError:
+        pass  # already a group/session leader
+    t = threading.Timer(60.0 * minutes, stop)
+    t.daemon = True
+    t.start()
 
 
 def install_vllm() -> None:
@@ -240,11 +278,12 @@ def fusedpc_phase() -> int:
     """The prefix cache on the fused graphed engine (ENGINE): vLLM (prefix
     caching on by default), nanoserve without and with --prefix-cache, on
     the short workload (the 0.80/0.85-of-vLLM rows; bench.compare repeats
-    the same 32 prompts every run, so a prefix cache serves repeats) and on
-    shared-prefix. Both server orders, c 1/8/32."""
+    the same 32 prompts every run, so a prefix cache serves repeats) and,
+    if NANOSERVE_FUSEDPC_WORKLOADS names it, shared-prefix. Both server
+    orders, c 1/8/32."""
     install_vllm()
     rc = 0
-    for wl in ("short", "shared-prefix"):
+    for wl in FUSEDPC_WORKLOADS:
         stem = "fusedpc_t4_" + wl.replace("-", "")
         for tag, order in (
             ("vllm_first", "vllm nanoserve nanoserve_prefix"),
@@ -259,6 +298,10 @@ def fusedpc_phase() -> int:
                 cwd=REPO,
                 check=False,
             )
+            for ext in ("json", "md"):  # copied as each finishes
+                f = f"{REPO}/results/{stem}_{tag}.{ext}"
+                if os.path.exists(f):
+                    shutil.copy(f, OUT)
     return rc
 
 
@@ -526,6 +569,9 @@ def attnv2_phase() -> int:
 
 
 def main() -> int:
+    cap = os.environ.get("NANOSERVE_GPU_CAP_MIN", "")
+    if cap:
+        gpu_cap(float(cap))
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
     # them and clear them so each venv gets its own packages
