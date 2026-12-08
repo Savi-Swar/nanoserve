@@ -109,16 +109,37 @@ def analyze(
         return {"rows": 0}
     t0, t1 = rows[0]["t"], rows[-1]["t"]
     inside = [s for s in sl if s["b"] >= t0 and s["a"] <= t1]
-    asleep_s = sum((min(s["b"], t1) - max(s["a"], t0)).total_seconds() for s in inside)
     by_reason: dict = {}
     for s in inside:
         k = f"{s['reason']} ({s['power']})"
         by_reason[k] = by_reason.get(k, 0) + 1
+    # a Sleep line can follow another before the wake, so intervals can
+    # overlap: hours asleep are their union, and each interval is credited
+    # only with time no earlier one covered, so the split by power and
+    # reason adds up to the union
+    asleep_s, upto = 0.0, t0
+    by_power_s: dict = {}
+    by_reason_s: dict = {}
+    for s in sorted(inside, key=lambda s: s["a"]):
+        a, b = max(s["a"], upto, t0), min(s["b"], t1)
+        if b > a:
+            d = (b - a).total_seconds()
+            asleep_s += d
+            by_power_s[s["power"]] = by_power_s.get(s["power"], 0.0) + d
+            k = f"{s['reason']} ({s['power']})"
+            by_reason_s[k] = by_reason_s.get(k, 0.0) + d
+        upto = max(upto, s["b"])
     out: dict = {
         "first": rows[0]["utc_iso"],
         "last": rows[-1]["utc_iso"],
         "span_h": round((t1 - t0).total_seconds() / 3600, 2),
         "mac_asleep_h": round(asleep_s / 3600, 2),
+        "mac_asleep_h_by_power": {
+            k: round(v / 3600, 2) for k, v in sorted(by_power_s.items())
+        },
+        "mac_asleep_h_by_reason": {
+            k: round(v / 3600, 2) for k, v in sorted(by_reason_s.items())
+        },
         "sleep_entries": len(inside),
         "sleep_entries_by_reason": dict(sorted(by_reason.items())),
         "pad_s": pad_s,
@@ -161,6 +182,15 @@ def analyze(
                 str(p): sum(1 for r in fails if _asleep(r["t"], inside, p))
                 for p in PADS_S
             },
+            # "awake" = more than the pad from any sleep interval; the
+            # padded zone is in neither count
+            "awake_by_pad": {
+                str(p): {
+                    "n": len(aw := [r for r in rs if not _asleep(r["t"], inside, p)]),
+                    "ok": sum(1 for r in aw if soak._ok(r)),
+                }
+                for p in PADS_S
+            },
         }
         k["awake_availability_pct"] = (
             round(100.0 * k["awake_ok"] / k["awake_n"], 3) if awake else None
@@ -182,6 +212,15 @@ def analyze(
                 ).items()
             )
         ),
+        "rows_502": [
+            {
+                "utc_iso": r["utc_iso"],
+                "leg": r["leg"],
+                "asleep": _asleep(r["t"], inside, pad_s),
+            }
+            for r in burst
+            if r["code"] == 502
+        ],
         "errors_5xx": dict(
             sorted(soak._count(r["error"] for r in burst if r["code"] >= 500).items())
         ),

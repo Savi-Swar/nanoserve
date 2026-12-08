@@ -3029,7 +3029,7 @@
    "fmt": "{:.0f}"
   },
   {
-   "text": "30.55",
+   "text": "30.18",
    "expr": [
     "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h']"
    ],
@@ -3074,6 +3074,34 @@
    "text": "2,496",
    "expr": [
     "j('results/soak_causes_20261204T1834Z.json')['health']['awake_ok']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "8.73",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['AC']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "21.45",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['battery']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "7,928",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['ok']"
+   ],
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "8,036",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['n']"
    ],
    "fmt": "{:,.0f}"
   }

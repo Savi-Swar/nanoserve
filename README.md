@@ -888,16 +888,19 @@ generated or mapped to a committed result.
   The 72-hour soak covered 74.17 h. Chat requests succeeded 75.7% of the
   time and health checks 72.7%
   ([cause split](results/soak_causes_20261204T1834Z.json), a manual stop's
-  28 rows left out). The Mac hosting it was asleep for 30.55 of those hours,
-  on battery with the lid closed, where `caffeinate` does not hold
-  ([sleep intervals](results/soak_mac_sleep_20261204T1834Z.csv), from
-  `pmset -g log`; `bench/soak_causes.py`). Of 3,056 chat failures, 3,055
-  came within 90 s of a sleep interval, as did all 1,175 health failures.
-  While the Mac was awake, chat succeeded on 7,568 of 7,569 requests (the
-  miss was a 429 right after a burst) and health on 2,496 of 2,496. The
-  bursts also drew 503s, not only 429s: the public queue holds 8, so the
-  server sheds what the rate limiter lets through. No availability target
-  is claimed; a 24/7 endpoint needs always-on hardware.
+  28 rows left out). The Mac hosting it was asleep for 30.18 of those hours
+  (the union of its sleep intervals from `pmset -g log`,
+  [here](results/soak_mac_sleep_20261204T1834Z.csv); 8.73 h began on AC
+  power and 21.45 h on battery; `bench/soak_causes.py`). Of 3,056 chat
+  failures, 3,055 came within 90 s of a sleep interval, as did all 1,175
+  health failures. More than 90 s from any sleep interval, chat succeeded on
+  7,568 of 7,569 requests (the miss was a `429` right after a burst) and
+  health on 2,496 of 2,496; with no margin at all, chat succeeded on 7,928
+  of 8,036. The bursts also drew 503s, not only 429s: the public queue holds
+  8, so the server sheds what the rate limiter lets through. Two burst
+  requests got a `502` from the tunnel: one at `2026-12-06T03:17:16Z` while
+  the Mac was awake (cause unknown), one at `12:41:49Z` while it slept. No availability target is claimed; a 24/7 endpoint needs
+  always-on hardware.
 - **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
   session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
   (`results/summary.txt`).

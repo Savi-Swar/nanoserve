@@ -132,3 +132,31 @@ def test_cli_writes_the_json(tmp_path, monkeypatch, capsys):
     assert res["chat"]["n"] == 4 and res["health"]["n"] == 3
     assert os.path.exists(sp)
     assert "Mac asleep" in capsys.readouterr().out
+
+
+def test_overlapping_sleep_intervals_count_once(tmp_path):
+    """Two Sleep lines before a wake give overlapping intervals: hours
+    asleep are their union, and the split by power adds up to it."""
+    rows = soak.load(_leg(tmp_path, ROWS))
+    sl = [
+        {"a": soak._ts(a), "b": soak._ts(b), "reason": r, "power": p}
+        for a, b, r, p in (
+            ("2026-12-05T05:00:00Z", "2026-12-05T05:30:00Z", "Clamshell Sleep", "AC"),
+            (
+                "2026-12-05T05:10:00Z",
+                "2026-12-05T05:40:00Z",
+                "Maintenance Sleep",
+                "battery",
+            ),
+        )
+    ]
+    r = sc.analyze(rows, sl, pad_s=0)
+    assert r["mac_asleep_h"] == pytest.approx(40 / 60, abs=0.01)
+    assert r["mac_asleep_h_by_power"] == {
+        "AC": 0.5,
+        "battery": pytest.approx(1 / 6, abs=0.01),
+    }
+    assert sum(r["mac_asleep_h_by_reason"].values()) == pytest.approx(
+        r["mac_asleep_h"], abs=0.02
+    )
+    assert r["chat"]["awake_by_pad"]["0"]["n"] == r["chat"]["awake_n"]

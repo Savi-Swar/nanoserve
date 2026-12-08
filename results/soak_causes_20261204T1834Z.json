@@ -2,7 +2,18 @@
  "first": "2026-12-04T18:34:58Z",
  "last": "2026-12-07T20:45:15Z",
  "span_h": 74.17,
- "mac_asleep_h": 30.55,
+ "mac_asleep_h": 30.18,
+ "mac_asleep_h_by_power": {
+  "AC": 8.73,
+  "battery": 21.45
+ },
+ "mac_asleep_h_by_reason": {
+  "Clamshell Sleep (AC)": 8.25,
+  "Clamshell Sleep (battery)": 1.09,
+  "Maintenance Sleep (battery)": 20.12,
+  "Notification Wake Back to Sleep (AC)": 0.49,
+  "Sleep Service Back to Sleep (battery)": 0.24
+ },
  "sleep_entries": 529,
  "sleep_entries_by_reason": {
   "Clamshell Sleep (AC)": 5,
@@ -41,6 +52,24 @@
    "90": 3055,
    "180": 3055
   },
+  "awake_by_pad": {
+   "0": {
+    "n": 8036,
+    "ok": 7928
+   },
+   "30": {
+    "n": 7745,
+    "ok": 7739
+   },
+   "90": {
+    "n": 7569,
+    "ok": 7568
+   },
+   "180": {
+    "n": 7329,
+    "ok": 7328
+   }
+  },
   "awake_availability_pct": 99.987,
   "failures_awake": [
    {
@@ -67,6 +96,24 @@
    "90": 1175,
    "180": 1175
   },
+  "awake_by_pad": {
+   "0": {
+    "n": 2665,
+    "ok": 2626
+   },
+   "30": {
+    "n": 2552,
+    "ok": 2549
+   },
+   "90": {
+    "n": 2496,
+    "ok": 2496
+   },
+   "180": {
+    "n": 2418,
+    "ok": 2418
+   }
+  },
   "awake_availability_pct": 100.0,
   "failures_awake": []
  },
@@ -85,6 +132,18 @@
    "502": 1,
    "503": 236
   },
+  "rows_502": [
+   {
+    "utc_iso": "2026-12-06T03:17:16Z",
+    "leg": "6",
+    "asleep": false
+   },
+   {
+    "utc_iso": "2026-12-06T12:41:49Z",
+    "leg": "8",
+    "asleep": true
+   }
+  ],
   "errors_5xx": {
    "Bad Gateway": 2,
    "Service Unavailable": 280
