@@ -23,7 +23,7 @@ before graphs/graph_step.py. This captures the prefill forward once per
 - Only buckets with Bp * Lb <= max_tokens are captured: past that the
   prefill is compute-bound, launch overhead is amortized, and the eager path
   is used. So is any batch with no bucket. On the T4
-  (results/gprefill_check_t4.json, Qwen2.5-1.5B) the eager admission has a
+  (results/gprefill_check_t4_s1.json, Qwen2.5-1.5B, buckets 32 to 512) the eager admission has a
   floor of about 45 ms at 23 to 184 tokens, the captured one took 25 ms for
   one 23-token prompt padded to 32, 43 ms for 8 prompts padded to 8 x 32,
   and lost from 1,024 padded tokens up (32 x 32: 148 against 118 ms; one

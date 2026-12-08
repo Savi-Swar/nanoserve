@@ -1,17 +1,17 @@
 | concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | vs reference |
 |---|---|---|---|---|---|---|
-| 1 | vllm/cuda | 55.7 (51.9–57.6) | 35 (35–35) | 38 (37–39) | 17.8 (17.0–19.3) | reference |
-| 1 | nanoserve/paged_fused_graph_compiled | 58.7 (56.6–60.2) | 31 (30–32) | 35 (34–35) | 16.9 (16.4–17.5) | 105% (within noise) |
-| 8 | vllm/cuda | 473.3 (472.6–474.5) | 64 (63–65) | 80 (79–82) | 16.5 (16.5–16.6) | reference |
-| 8 | nanoserve/paged_fused_graph_compiled | 427.9 (427.6–428.1) | 93 (92–93) | 124 (120–126) | 18.1 (18.0–18.1) | 90% |
-| 32 | vllm/cuda | 1302.9 (1295.6–1312.3) | 133 (125–139) | 188 (182–191) | 23.5 (23.3–23.6) | reference |
-| 32 | nanoserve/paged_fused_graph_compiled | 1205.5 (1196.9–1213.7) | 221 (219–226) | 248 (242–256) | 24.9 (24.7–25.1) | 93% |
+| 1 | vllm/cuda | 51.1 (50.1–52.8) | 34 (33–34) | 37 (37–38) | 19.4 (18.7–19.9) | reference |
+| 1 | nanoserve/paged_fused_graph_compiled | 55.3 (52.9–56.7) | 30 (30–31) | 34 (34–34) | 17.9 (17.4–18.6) | 108% |
+| 8 | vllm/cuda | 474.0 (472.0–475.5) | 63 (59–67) | 82 (79–84) | 16.5 (16.4–16.5) | reference |
+| 8 | nanoserve/paged_fused_graph_compiled | 429.5 (428.7–430.2) | 86 (85–86) | 117 (115–119) | 18.0 (18.0–18.1) | 91% |
+| 32 | vllm/cuda | 1299.9 (1296.0–1304.8) | 140 (133–143) | 185 (174–193) | 23.5 (23.5–23.6) | reference |
+| 32 | nanoserve/paged_fused_graph_compiled | 1218.8 (1211.0–1225.0) | 188 (184–192) | 223 (212–236) | 24.9 (24.8–25.1) | 94% |
 
-Noise floor: the reference against itself spreads up to 10.1% of its mean tokens/s across 3 runs (worst cell: concurrency 1). A ratio is marked "within noise" when the two servers' min–max ranges overlap.
+Noise floor: the reference against itself spreads up to 5.3% of its mean tokens/s across 3 runs (worst cell: concurrency 1). A ratio is marked "within noise" when the two servers' min–max ranges overlap.
 Machine was quiet: every run started with a 1-minute load average at or below 4 (max 1.0) and no other process above 50% CPU or holding 1 GB or more (swap used at most 0.0 GB).
-Best against best, concurrency 1: nanoserve/paged_fused_graph_compiled / vllm/cuda = 105% (within noise) of mean tokens/s.
-Best against best, concurrency 8: nanoserve/paged_fused_graph_compiled / vllm/cuda = 90% of mean tokens/s.
-Best against best, concurrency 32: nanoserve/paged_fused_graph_compiled / vllm/cuda = 93% of mean tokens/s.
+Best against best, concurrency 1: nanoserve/paged_fused_graph_compiled / vllm/cuda = 108% of mean tokens/s.
+Best against best, concurrency 8: nanoserve/paged_fused_graph_compiled / vllm/cuda = 91% of mean tokens/s.
+Best against best, concurrency 32: nanoserve/paged_fused_graph_compiled / vllm/cuda = 94% of mean tokens/s.
 Output agreement, concurrency 1 (prompts with identical text in every run): nanoserve/paged_fused_graph_compiled vs vllm/cuda 0/8.
 Output agreement, concurrency 8 (prompts with identical text in every run): nanoserve/paged_fused_graph_compiled vs vllm/cuda 0/32.
 Output agreement, concurrency 32 (prompts with identical text in every run): nanoserve/paged_fused_graph_compiled vs vllm/cuda 0/32.
