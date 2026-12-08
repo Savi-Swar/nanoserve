@@ -63,8 +63,9 @@ def _fake_vllm(monkeypatch, file_defaults):
 
         def to_sampling_params(self, max_tokens, defaults):
             base = {"repetition_penalty": 1.0, "top_p": 1.0, "top_k": 0}
+            own = {k: v for k, v in self.kw.items() if k in base}
             return types.SimpleNamespace(
-                **{**base, **defaults, "temperature": self.kw["temperature"]}
+                **{**base, **defaults, **own, "temperature": self.kw["temperature"]}
             )
 
     mods = {
@@ -101,3 +102,6 @@ def test_resolve_reports_both_modes_for_a_temperature_0_request(monkeypatch, tmp
         "top_k": 0,
     }
     assert plain["request"]["repetition_penalty"] == 1.0
+    # a request that names the penalty keeps its own value under both modes
+    assert auto["request_pinned"]["repetition_penalty"] == 1.0
+    assert plain["request_pinned"]["repetition_penalty"] == 1.0

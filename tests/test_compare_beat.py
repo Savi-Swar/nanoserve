@@ -122,6 +122,50 @@ def test_vllm_genconfig_is_the_old_launch_under_its_own_name():
     assert compare.server_choice("vllm_genconfig") == "vllm_genconfig"
 
 
+def test_vllm_requests_pin_the_penalty_except_on_the_genconfig_row():
+    args = _args("--servers", "vllm", "vllm_genconfig", "vllm_ngram", "nanoserve")
+    pinned = {"repetition_penalty": 1.0}
+    for which in ("vllm", "vllm_ngram", "vllm_ngram_nopc"):
+        assert compare.server_spec(which, args, 1).request_extra == pinned, which
+    # the row that measures the model's defaults must not override them
+    assert compare.server_spec("vllm_genconfig", args, 1).request_extra == {}
+    assert compare.server_spec("nanoserve", args, 1).request_extra == {}
+
+
+def test_one_request_adds_the_servers_extra_fields_to_the_body(monkeypatch):
+    sent = []
+
+    class Conn:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def request(self, method, path, body, headers):
+            sent.append(json.loads(body))
+
+        def getresponse(self):
+            class Resp:
+                status = 200
+
+                def __iter__(self):
+                    yield b'data: {"choices": [{"text": "hi", "finish_reason": "length"}]}\n'
+                    yield b"data: [DONE]\n"
+
+            return Resp()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(compare.http.client, "HTTPConnection", Conn)
+    s = compare.one_request(1, "m", "p", 4, 0, 0, 1.0, {"repetition_penalty": 1.0})
+    assert s.error is None and s.completion_tokens == 1
+    compare.one_request(1, "m", "p", 4, 0, 0, 1.0)
+    samples, _ = compare.closed_loop(1, "m", 1, 2, 4, 1.0, ["p"], {"top_k": 0})
+    assert len(samples) == 2
+    assert sent[0]["repetition_penalty"] == 1.0 and sent[0]["temperature"] == 0.0
+    assert "repetition_penalty" not in sent[1]
+    assert [b.get("top_k") for b in sent[2:]] == [0, 0]
+
+
 def test_best_vs_best_never_picks_the_genconfig_row():
     cells = [
         _cell("vllm/cuda", [60, 62]),

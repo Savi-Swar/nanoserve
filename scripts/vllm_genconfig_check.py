@@ -8,8 +8,10 @@ is started with --generation-config vllm. Two checks, neither needs a GPU:
 resolve (run it in the vLLM venv): asks vLLM's own code. For each of
 --generation-config auto (vLLM's default) and vllm it builds the ModelConfig,
 reads the default sampling parameters vLLM takes from it
-(get_diff_sampling_param), and resolves a /v1/completions request like
-bench.compare's to its SamplingParams.
+(get_diff_sampling_param), and resolves two /v1/completions requests to
+their SamplingParams: one that sets only temperature 0 (what bench.compare
+sent before), and one that also sets repetition_penalty 1.0 (what it sends
+to vLLM now).
 
     /path/to/venv-vllm/bin/python scripts/vllm_genconfig_check.py resolve \\
         --out results/vllm_genconfig_check.json
@@ -50,9 +52,19 @@ def resolve(model: str) -> dict:
             model=model, prompt="hi", temperature=0, max_tokens=8, ignore_eos=True
         )
         sp = req.to_sampling_params(8, defaults)
+        # the same request with the penalty named, as bench.compare sends it
+        pin = CompletionRequest(
+            model=model,
+            prompt="hi",
+            temperature=0,
+            max_tokens=8,
+            ignore_eos=True,
+            repetition_penalty=1.0,
+        ).to_sampling_params(8, defaults)
         out[mode] = {
             "server_defaults": dict(defaults),
             "request": {k: getattr(sp, k) for k in FIELDS},
+            "request_pinned": {k: getattr(pin, k) for k in FIELDS},
         }
     return out
 

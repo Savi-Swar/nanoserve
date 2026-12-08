@@ -162,6 +162,8 @@ class ServerSpec:
     port: int
     cwd: str = ROOT
     env: dict = field(default_factory=dict)
+    # fields added to every request body sent to this server
+    request_extra: dict = field(default_factory=dict)
 
 
 def nanoserve_spec(
@@ -309,13 +311,17 @@ def vllm_spec(
         # skips most of its prefill; off, every request prefills in full, as
         # nanoserve's spec_graph does
         cmd += ["--no-enable-prefix-caching"]
+    # The same thing said in every request: a request's own field overrides a
+    # server default, so plain greedy does not rest on the launch flag alone.
+    # The genconfig row sends nothing extra: its defaults are what it measures.
+    extra = {"repetition_penalty": 1.0} if generation_config == "vllm" else {}
     if speculative:
         # n-gram prompt lookup (vLLM's --speculative-config JSON)
         cmd += ["--speculative-config", args.vllm_spec_config]
         name = "vllm/cuda+ngram" + ("" if prefix_cache else "-nopc")
-        return ServerSpec(name, cmd, args.vllm_port)
+        return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
     name = "vllm/cuda" + ("" if generation_config == "vllm" else GENCONFIG)
-    return ServerSpec(name, cmd, args.vllm_port)
+    return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
 
 
 SPEC_COUNTER_PREFIXES = ("nanoserve_spec_", "vllm:spec_decode_")
@@ -476,6 +482,7 @@ def one_request(
     idx: int,
     prompt_id: int,
     timeout: float,
+    extra: dict | None = None,
 ) -> Sample:
     body = json.dumps(
         {
@@ -486,6 +493,7 @@ def one_request(
             "stream": True,
             "stream_options": {"include_usage": True},
             "ignore_eos": True,
+            **(extra or {}),
         }
     )
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
@@ -553,8 +561,10 @@ def closed_loop(
     max_tokens: int,
     timeout: float,
     prompts: list[str] = PROMPTS,
+    extra: dict | None = None,
 ) -> tuple[list[Sample], float]:
-    """C workers, each one request at a time, until n_requests are done."""
+    """C workers, each one request at a time, until n_requests are done.
+    `extra` is added to every request body (ServerSpec.request_extra)."""
     samples: list[Sample] = []
     lock = threading.Lock()
     counter = {"next": 0}
@@ -567,7 +577,9 @@ def closed_loop(
                     return
                 counter["next"] = i + 1
             pid = i % len(prompts)
-            s = one_request(port, model, prompts[pid], max_tokens, i, pid, timeout)
+            s = one_request(
+                port, model, prompts[pid], max_tokens, i, pid, timeout, extra
+            )
             with lock:
                 samples.append(s)
 
@@ -816,6 +828,8 @@ class Cell:
     info: dict | None = None
     # speculation counters over the timed runs (GET /metrics after minus before)
     spec: dict | None = None
+    # fields added to every request body (ServerSpec.request_extra)
+    request_extra: dict | None = None
 
     def stat(self, key: str) -> tuple[float, float, float]:
         xs = [getattr(r, key) for r in self.runs]
@@ -1435,6 +1449,7 @@ def write_result(path, env, args, reference, cells, complete) -> None:
                         "concurrency": c.concurrency,
                         "n_requests": c.n_requests,
                         "cmd": c.cmd,
+                        "request_extra": c.request_extra or {},
                         "server_info": c.info,
                         "spec_counters": c.spec,
                         "runs": [asdict(r) for r in c.runs],
@@ -1515,6 +1530,7 @@ def main(argv=None) -> int:
                         args.max_tokens,
                         args.timeout,
                         WORKLOADS[args.workload],
+                        spec.request_extra,
                     )
                 spec_before = srv.spec_counters()
                 runs = []
@@ -1539,6 +1555,7 @@ def main(argv=None) -> int:
                         args.max_tokens,
                         args.timeout,
                         WORKLOADS[args.workload],
+                        spec.request_extra,
                     )
                     res = summarize(
                         r,
@@ -1553,7 +1570,14 @@ def main(argv=None) -> int:
                     )
                     res.gpu = gpu
                     runs.append(res)
-                    partial = Cell(spec.name, C, n, runs, spec.cmd)
+                    partial = Cell(
+                        spec.name,
+                        C,
+                        n,
+                        runs,
+                        spec.cmd,
+                        request_extra=spec.request_extra,
+                    )
                     write_result(
                         args.out, env, args, reference, [*cells, partial], False
                     )
@@ -1586,7 +1610,18 @@ def main(argv=None) -> int:
                         print(f"      first error: {bad.error}")
                 info = srv.info
                 spec_ctr = counter_delta(spec_before, srv.spec_counters())
-            cells.append(Cell(spec.name, C, n, runs, spec.cmd, info, spec_ctr or None))
+            cells.append(
+                Cell(
+                    spec.name,
+                    C,
+                    n,
+                    runs,
+                    spec.cmd,
+                    info,
+                    spec_ctr or None,
+                    spec.request_extra,
+                )
+            )
 
     table = render_table(cells, reference)
     footer = render_footer(cells, reference, args.runs, args)
