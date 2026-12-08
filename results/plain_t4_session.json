@@ -1,0 +1,32 @@
+{
+ "platform": "Modal T4 container with 4 CPUs (T4C4), gVisor kernel",
+ "gpu": "Tesla T4, 15360 MiB, 620.70.06",
+ "sha": "6ce671738fd5297a247f2dac50e14238ed0ee4cf",
+ "nanoserve_torch_transformers_gpu": "2.15.0+cu132 5.25.1 Tesla T4",
+ "vllm_and_its_torch": "0.34.0 2.14.0+cu130",
+ "checked_out": "6ce671738fd5297a247f2dac50e14238ed0ee4cf",
+ "dirty_paths": 0,
+ "nproc": 4,
+ "parts": [
+  "smoke",
+  "short",
+  "shared",
+  "parity",
+  "short2",
+  "shared2",
+  "parity2"
+ ],
+ "rc": {
+  "short_vllm_first": 124,
+  "shared_vllm_first": 0,
+  "parity_vllm_first": 0,
+  "short_nanoserve_first": 0,
+  "shared_nanoserve_first": 0,
+  "parity_nanoserve_first": 0
+ },
+ "rc_note": "124 is the part's time cap (26 min for short): short_vllm_first stopped before nanoserve's concurrency-32 cell",
+ "minutes": 134.4,
+ "setup_minutes": 1.9,
+ "load_fields": "the sandbox reports load average, swap and available memory as 0, so the files' quiet-machine fields carry no evidence",
+ "script": "scripts/t4_vllm_plain.py, as run: clone at sha, uv sync, vLLM 0.34.0 in its own venv, then bench.compare per part; shared parts ran with NANOSERVE_GRAPH_PREFILL=1, short and parity without"
+}
