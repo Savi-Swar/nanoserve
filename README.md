@@ -591,32 +591,37 @@ not as token-exact. The CPU tests (fp32) also cover a drained free list.
 started vLLM without `--generation-config vllm`. vLLM then takes its
 sampling defaults from the model's `generation_config.json`, which for
 Qwen2.5-1.5B-Instruct sets a repetition penalty of 1.1, and the penalty
-stays on at temperature 0. nanoserve decodes plain greedy. The sign was in
-the text hashes `bench.compare` stores: on the short and shared-prefix
-workloads vLLM's text matched nanoserve's on no prompt in any session, while
-on grounded-edit it matched on all 32. `bench.served_text_probe` decodes the
-prompts both ways with a transformers loop on a CPU in fp32 and looks each
-text's hash up among the ones the two servers returned on the T4
-([result](results/served_text_probe.json)). On the 8 short prompts the
-penalised text is vLLM's on 7 and the plain text on none; the plain text is
-nanoserve's on 7 and the penalised on none. On 4 grounded-edit prompts the
-penalty changes no token in 256, so one text serves both, which is why those
-sessions agreed. Each of the two misses is on a prompt whose first token is
-a near tie in fp32 (the best two are 0.0001 apart on one and 0.0333 on the
-other), where an fp16 server can start differently; where each text actually
-left was not recorded.
+stays on at temperature 0. vLLM says so when it starts: its warning that the
+model's file has overridden its sampling defaults is in all 46 vLLM server
+logs kept from 15 earlier T4 sessions
+([the lines](results/vllm_genconfig_warnings.json)). nanoserve decodes plain
+greedy. The sign was in the text hashes `bench.compare` stores: on the short
+and shared-prefix workloads vLLM's text matched nanoserve's on no prompt in
+any session, while on grounded-edit it matched on all 32.
+`bench.served_text_probe` decodes the prompts both ways with a transformers
+loop on a CPU in fp32 and looks each text's hash up among the ones the two
+servers returned on the T4 ([result](results/served_text_probe.json)). On
+the 8 short prompts the penalised text is vLLM's on 7 and the plain text on
+none; the plain text is nanoserve's on 7 and the penalised on none. On 4
+grounded-edit prompts the penalty changes no token in 256, so one text
+serves both, which is why those sessions agreed. Each of the two misses is
+on a prompt whose first token is a near tie in fp32 (the best two are 0.0001
+apart on one and 0.0333 on the other), where an fp16 server can start
+differently; where each text actually left was not recorded.
 
 So every vLLM row measured on this model ran a penalty that nanoserve did
 not: on prose it produced different text, and its cost per step has not been
-measured. `bench.compare` now passes the flag. The rows have not been rerun
-with it, and that vLLM `0.34.0` accepts the flag has been read from its
-source, not yet seen on a running server. With the penalty out of the way,
-the Colab session compared tokens directly on the 8 short prompts
-([tables](results/pr22_colab_t4.md)): nanoserve's served engine equals a
-plain transformers loop on all 8, and vLLM run offline without the penalty
-leaves the loop on three, at tokens 11, 101 and 0; the last is the prompt
-with the 0.0001 tie. On a CPU in fp32 the engine equals the loop on all 8
-prompts, alone and batched, at three commits
+measured. `bench.compare` now passes the flag. vLLM `0.34.0`'s own code, run
+without a GPU, resolves a request like `bench.compare`'s to a repetition
+penalty of 1.1 under its default and of 1.0 with the flag
+([check](results/vllm_genconfig_check.json)). A server started with the flag
+has not yet been run on a GPU, and the rows have not been rerun. With the
+penalty out of the way, the Colab session compared tokens directly on the 8
+short prompts ([tables](results/pr22_colab_t4.md)): nanoserve's served
+engine equals a plain transformers loop on all 8, and vLLM run offline
+without the penalty leaves the loop on three, at tokens 11, 101 and 0; the
+last is the prompt with the 0.0001 tie. On a CPU in fp32 the engine equals
+the loop on all 8 prompts, alone and batched, at three commits
 ([`76373f3`](results/divergence_probe_cpu_head.json),
 [`69eb383`](results/divergence_probe_cpu_p69eb383.json),
 [`d2c3e28`](results/divergence_probe_cpu_pd2c3e28.json)).
