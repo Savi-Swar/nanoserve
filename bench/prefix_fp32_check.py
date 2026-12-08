@@ -69,6 +69,7 @@ def cell(runner, ids: list[list[int]], seed: list[int], n: int) -> dict:
         "rows_equal": sum(a == b for a, b in zip(got, want)),
         "first_diffs": [first_diff(a, b) for a, b in zip(got, want)],
         "ref_tokens": want,
+        "served_tokens": got,
     }
 
 
