@@ -23,6 +23,7 @@ Verified token-for-token against naive decoding by the equivalence oracle.
 
 from __future__ import annotations
 
+import os
 import time
 
 import torch
@@ -111,6 +112,42 @@ class PagedKVStore:
             self._flat(self.key[li]).index_copy_(0, s, k)
             self._flat(self.val[li]).index_copy_(0, s, v)
 
+    def write_batch(self, tables, lengths, k_layers, v_layers, starts=None):
+        """Write a left-padded prompt batch in one index_copy_ per layer.
+        k_layers[li]/v_layers[li] are [B', n_kv, W, head_dim] with prompt j's
+        `lengths[j]` tokens at positions W - lengths[j] .. W; rows past
+        len(tables) are ignored. Row j lands at sequence positions
+        starts[j] .. starts[j] + lengths[j] (default 0: a whole prompt; a
+        prefix hit's suffix starts after its cached blocks). Same values as
+        one write_range per row, without the per-row launches."""
+        W = k_layers[0].shape[2]
+        rows, cols, slots = [], [], []
+        bs = self.block_size
+        if starts is None:
+            starts = [0] * len(tables)
+        for j, (table, n, a) in enumerate(zip(tables, lengths, starts)):
+            for p in range(n):
+                rows.append(j)
+                cols.append(W - n + p)
+                q = a + p
+                slots.append(table[q // bs] * bs + q % bs)
+        dev0 = self.layer_dev[0]
+        rows_t = torch.tensor(rows, dtype=torch.long).to(dev0, non_blocking=True)
+        cols_t = torch.tensor(cols, dtype=torch.long).to(dev0, non_blocking=True)
+        slots_t = torch.tensor(slots, dtype=torch.long).to(dev0, non_blocking=True)
+        by_r, by_c, by_s = (
+            self._per_dev(rows_t),
+            self._per_dev(cols_t),
+            self._per_dev(slots_t),
+        )
+        for li in range(self.n_layers):
+            d = str(self.layer_dev[li])
+            r, c, s = by_r[d], by_c[d], by_s[d]
+            k = k_layers[li].to(s.device)[r, :, c, :]  # [N, n_kv, head_dim]
+            v = v_layers[li].to(s.device)[r, :, c, :]
+            self._flat(self.key[li]).index_copy_(0, s, k)
+            self._flat(self.val[li]).index_copy_(0, s, v)
+
     def write_tokens(self, slots: torch.Tensor, k_last, v_last):
         """Scatter one new token per row. k_last[li]/v_last[li] are
         [B, n_kv, head_dim]; slots is [B] (one linear slot per row)."""
@@ -194,6 +231,23 @@ class CppAllocator:
         self._core.free_seq(sid)
 
 
+# A prefix hit is admitted alone: its suffix runs as a batch-1 eager
+# forward, which on a T4 costs about as much as a whole batched prefill
+# (launch-bound, results/ttft_split_t4_fix.json). A hit that reuses only a
+# block or two saves less than that, and serializing many of them cost
+# throughput at concurrency 32 (results/fusedpc_t4_short_*.json: 16-token
+# prompts, at most one block to reuse). So a hit takes the prefix path only
+# when it reuses at least this many tokens; shorter matches are prefilled
+# with the batch.
+PREFIX_MIN_TOKENS = 128
+
+
+def graph_prefill_enabled() -> bool:
+    """NANOSERVE_GRAPH_PREFILL=1: capture the batched prefill in CUDA graphs
+    on the single-device graphed engines (kernels/graph_prefill.py)."""
+    return os.environ.get("NANOSERVE_GRAPH_PREFILL", "0") == "1"
+
+
 class PagedBatchState:
     """Same public interface as BatchState (add / step / evict / size /
     any_active / reqs), but KV lives in the paged store."""
@@ -209,6 +263,7 @@ class PagedBatchState:
         graph_buckets=(1, 2, 4, 8, 16),
         graph_max_ctx: int = 4096,
         prefix_cache: bool = False,
+        prefix_min_tokens: int | None = None,
         graph_compile: bool = False,
         verify_attn: bool = False,
     ):
@@ -239,8 +294,11 @@ class PagedBatchState:
         self.store = PagedKVStore(model, num_blocks, block_size)
         # prefix_cache: leading full blocks shared across sequences with the
         # same token prefix (server/prefix_blocks.py); hits prefill only the
-        # suffix. Gather path and python allocator only for now.
+        # suffix. Python allocator only; the fused and graphed paths share it,
+        # since a hit's suffix prefill is the eager forward on every path.
         self.prefix_cache = prefix_cache
+        # None: the module's PREFIX_MIN_TOKENS, read at admit time
+        self.prefix_min_tokens = prefix_min_tokens
         # multi-LoRA (server/lora.py): one adapter slot per row, 0 = base
         self.lora = getattr(model, "lora", None)
         self.row_slots: list[int] = []
@@ -249,10 +307,8 @@ class PagedBatchState:
             # captured graph would freeze the per-row slot tensor
             raise ValueError("LoRA adapters need prefix_cache=False and graphs=False")
         if prefix_cache:
-            if fused or graphs or alloc_backend != "py":
-                raise ValueError(
-                    "prefix_cache needs the python allocator and the gather path"
-                )
+            if alloc_backend != "py":
+                raise ValueError("prefix_cache needs the python allocator")
             self.alloc = SharedBlockAllocator(num_blocks, block_size)
         elif alloc_backend == "cpp":
             self.alloc = CppAllocator(num_blocks, block_size)
@@ -262,6 +318,7 @@ class PagedBatchState:
         # each step is a buffer copy plus one replay. Requires the fused path
         # and a CUDA device; silently stays un-graphed otherwise.
         self._graphed = None
+        self._graph_prefill = None
         # blocks the state holds for itself (graph mode's scratch block);
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
@@ -298,6 +355,14 @@ class PagedBatchState:
                     compile_layers=graph_compile,
                     verify_attn=verify_attn,
                 )
+                if graph_prefill_enabled() and self.lora is None:
+                    from .kernels.graph_prefill import GraphedPrefill
+
+                    self._graph_prefill = GraphedPrefill(
+                        model.model,
+                        list(graph_buckets),
+                        pad_id=model.tokenizer.pad_token_id or model.eos_id or 0,
+                    )
         self.block_size = block_size
         # fused: decode attention reads the pool directly (Triton kernel on
         # CUDA, gather fallback elsewhere) instead of materializing a
@@ -339,11 +404,20 @@ class PagedBatchState:
     def any_active(self) -> bool:
         return any(self.active)
 
+    def _hit(self, ids: list[int]) -> list[int]:
+        """The cached leading blocks a prompt will reuse: its match, if the
+        match covers at least prefix_min_tokens, else none."""
+        hit = self.alloc.match(ids)
+        least = self.prefix_min_tokens
+        if least is None:
+            least = PREFIX_MIN_TOKENS
+        return hit if hit and len(hit) * self.block_size >= least else []
+
     def can_admit(self, req: Request) -> bool:
         ids = req.input_ids(self.m)
         need = len(ids) + req.sampling.max_tokens
         if self.prefix_cache:
-            return self.alloc.can_admit(need, shared=len(self.alloc.match(ids)))
+            return self.alloc.can_admit(need, shared=len(self._hit(ids)))
         return self.alloc.can_admit(need)
 
     # --- admission -----------------------------------------------------
@@ -365,14 +439,37 @@ class PagedBatchState:
             raise ValueError("request names a LoRA adapter but none are loaded")
         if self.prefix_cache:
             # requests whose leading blocks are in the pool prefill only their
-            # suffix, one at a time; the rest take the batched path
-            misses = []
-            for r, ids in zip(reqs, enc):
-                hit = self.alloc.match(ids)
-                if hit:
-                    self._add_prefix(r, ids, hit)
-                else:
-                    misses.append((r, ids))
+            # suffix, all hits in one forward; the rest take the batched path.
+            # Each hit is matched and then allocated (add_seq pins its shared
+            # blocks) before the next request is matched: match() does not
+            # pin, and a fresh block drawn for one hit can evict an
+            # unreferenced cached block, so a block matched earlier for
+            # another hit could be reused under it. In this order a later
+            # request only ever matches blocks that are still cached.
+            hits, misses = [], []
+            try:
+                for r, ids in zip(reqs, enc):
+                    hit = self._hit(ids)
+                    if hit:
+                        sid = self._next_sid
+                        self._next_sid += 1
+                        self.alloc.add_seq(
+                            sid, len(ids) + r.sampling.max_tokens, shared=hit
+                        )
+                        hits.append((r, ids, hit, sid))
+                    else:
+                        misses.append((r, ids))
+            except Exception:
+                for _, _, _, sid in hits:
+                    self.alloc.free_seq(sid)
+                raise
+            if hits:
+                try:
+                    self._add_prefix(hits)
+                except Exception:
+                    for _, _, _, sid in hits:
+                        self.alloc.free_seq(sid)
+                    raise
             if misses:
                 self._add_batched([r for r, _ in misses], [i for _, i in misses])
         else:
@@ -381,46 +478,64 @@ class PagedBatchState:
             self._rebuild_fused()
 
     @torch.no_grad()
-    def _add_prefix(self, r: Request, ids: list[int], blocks: list[int]):
-        """Admit one request whose first len(blocks) blocks are cached:
-        gather their KV as the past, run the suffix at positions
-        [Lh, L), write the suffix KV into fresh blocks."""
+    def _add_prefix(self, hits: list[tuple[Request, list[int], list[int], int]]):
+        """Admit requests whose leading blocks are cached, in one forward.
+        Row i's cached blocks give Lh_i tokens of past; its suffix
+        ids[Lh_i:] runs at positions [Lh_i, L_i). The pasts are gathered
+        left-padded to the longest (gather_batch) and the suffixes
+        left-padded to the longest, so the keys are [past pad | past |
+        suffix pad | suffix] with the pads masked; each row's suffix KV is
+        then written into its fresh blocks after the shared ones. One
+        request at a time used to run one batch-1 forward each, which at
+        concurrency 32 on shared-prefix serialized the whole admission.
+        Every hit is already allocated (add() pins as it matches), so the
+        gathered blocks cannot be evicted while this runs."""
         dev = self.m.device
-        L = len(ids)
-        Lh = len(blocks) * self.block_size
-        keys, vals, _ = self.store.gather_batch([blocks], [Lh], Lh)
+        bs = self.block_size
+        Lh = [len(b) * bs for _, _, b, _ in hits]
+        suf = [ids[a:] for (_, ids, _, _), a in zip(hits, Lh)]
+        P, S = max(Lh), max(len(x) for x in suf)
+        keys, vals, pmask = self.store.gather_batch([b for _, _, b, _ in hits], Lh, P)
         cache = DynamicCache()
         for li in range(self.store.n_layers):
             cache.update(keys[li], vals[li], li)
-        pos = torch.arange(Lh, L, device=dev)
+        pad_id = self.m.tokenizer.pad_token_id or self.m.eos_id or 0
+        input_ids, smask, pos = [], [], []
+        for x, a in zip(suf, Lh):
+            padn = S - len(x)
+            input_ids.append([pad_id] * padn + x)
+            smask.append([0] * padn + [1] * len(x))
+            pos.append([0] * padn + list(range(a, a + len(x))))
+        mask = torch.cat([pmask, torch.tensor(smask, device=dev)], dim=1)
         out = self.m.model(
-            input_ids=torch.tensor([ids[Lh:]], device=dev),
-            attention_mask=torch.ones(1, L, dtype=torch.long, device=dev),
-            position_ids=pos.unsqueeze(0),
+            input_ids=torch.tensor(input_ids, device=dev),
+            attention_mask=mask,
+            position_ids=torch.tensor(pos, device=dev),
             past_key_values=cache,
             use_cache=True,
-            cache_position=pos,
+            cache_position=torch.arange(P, P + S, device=dev),
             logits_to_keep=1,
         )
-        first = _sample_batch(out.logits[:, -1, :], [r])
+        rs = [r for r, _, _, _ in hits]
+        first = _sample_batch(out.logits[:, -1, :], rs)
         self.m.sync()
         t = time.perf_counter()
-        sid = self._next_sid
-        self._next_sid += 1
-        self.alloc.add_seq(sid, L + r.sampling.max_tokens, shared=blocks)
-        table = self.alloc.tables[sid]
         full = out.past_key_values
-        k_layers = [
-            full.layers[li].keys[0, :, Lh:, :] for li in range(self.store.n_layers)
-        ]
-        v_layers = [
-            full.layers[li].values[0, :, Lh:, :] for li in range(self.store.n_layers)
-        ]
-        self.store.write_range(table, Lh, k_layers, v_layers, L - Lh)
-        self.alloc.register(sid, ids, L)
-        self.alloc.note(L, Lh)
-        r.cached_tokens = Lh
-        self._admit_row(r, ids, sid, int(first[0]), t)
+        n_l = self.store.n_layers
+        sids = [sid for _, _, _, sid in hits]
+        tables = [self.alloc.tables[sid] for sid in sids]
+        self.store.write_batch(
+            tables,
+            [len(x) for x in suf],
+            [full.layers[li].keys[:, :, P:, :] for li in range(n_l)],
+            [full.layers[li].values[:, :, P:, :] for li in range(n_l)],
+            starts=Lh,
+        )
+        for i, ((r, ids, _, sid), a) in enumerate(zip(hits, Lh)):
+            self.alloc.register(sid, ids, len(ids))
+            self.alloc.note(len(ids), a)
+            r.cached_tokens = a
+            self._admit_row(r, ids, sid, int(first[i]), t)
 
     def _admit_row(self, r: Request, ids: list[int], sid: int, tok: int, t: float):
         r.output_tokens.append(tok)
@@ -446,7 +561,12 @@ class PagedBatchState:
             input_ids.append([pad_id] * padn + ids)
             gmask.append([0] * padn + [1] * len(ids))
             gpos.append([0] * padn + list(range(len(ids))))
-        if self._graphed is not None and hasattr(self._graphed, "prefill"):
+        gp = self._graph_prefill.run(enc) if self._graph_prefill is not None else None
+        if gp is not None:
+            # captured prefill: the batch left-padded to a length bucket
+            _, last_logits, gk, gv = gp
+            first = _sample_batch(last_logits, reqs)
+        elif self._graphed is not None and hasattr(self._graphed, "prefill"):
             # direct-stage prefill: hook-free layer calls, last-position
             # lm_head only. Same padded batch, same additive semantics the
             # stock path would build (causal, pad keys masked for everyone).
@@ -475,25 +595,24 @@ class PagedBatchState:
             )
             gcache = out.past_key_values
             first = _sample_batch(out.logits[:, -1, :], reqs)
+        if gp is None:
+            gk = [gcache.layers[li].keys for li in range(self.store.n_layers)]
+            gv = [gcache.layers[li].values for li in range(self.store.n_layers)]
 
         self.m.sync()
         t = time.perf_counter()
-        for j, (r, ids) in enumerate(zip(reqs, enc)):
-            L = len(ids)
-            padn = Lp - L
+        sids = []
+        for r in reqs:
             sid = self._next_sid
             self._next_sid += 1
             self.alloc.add_seq(sid, r.prompt_len + r.sampling.max_tokens)
-            table = self.alloc.tables[sid]
-            k_layers = [
-                gcache.layers[li].keys[j, :, padn:, :]
-                for li in range(self.store.n_layers)
-            ]
-            v_layers = [
-                gcache.layers[li].values[j, :, padn:, :]
-                for li in range(self.store.n_layers)
-            ]
-            self.store.write_range(table, 0, k_layers, v_layers, L)
+            sids.append(sid)
+        # every row's prompt KV in one scatter per layer
+        self.store.write_batch(
+            [self.alloc.tables[sid] for sid in sids], [len(x) for x in enc], gk, gv
+        )
+        for j, (r, ids, sid) in enumerate(zip(reqs, enc, sids)):
+            L = len(ids)
             if self.prefix_cache:
                 self.alloc.register(sid, ids, L)
                 self.alloc.note(L, 0)
@@ -618,13 +737,14 @@ class PagedBatchState:
     def can_overlap(self) -> bool:
         """Whether step N+1 may be issued before step N's tokens reach the
         host: the fused single-device path, greedy unconstrained rows (the
-        sample stays on the device), and no LoRA rows, tensor-parallel
-        workers or prefix index, which all read host state per step."""
+        sample stays on the device), and no LoRA rows or tensor-parallel
+        workers, which read host state per step. The prefix index is read
+        only at admit and evict, which the engine runs with no step in
+        flight."""
         return (
             self.fused
             and self._tp is None
             and self.lora is None
-            and not self.prefix_cache
             and all(
                 r.sampling.greedy and getattr(r, "constraint", None) is None
                 for r in self.reqs
@@ -766,8 +886,13 @@ class PagedBatchState:
         for i in rows:
             if self.prefix_cache:
                 # index the full blocks holding prompt plus generated tokens
-                # whose KV is written (the last sampled token's is not yet)
-                stored = self.true_len[i]
+                # whose KV is written: true_len positions, of which the last
+                # sampled token's is not yet written (one decode behind)
+                # unless an overlapped step already wrote it; never more
+                # positions than there are known tokens
+                stored = min(
+                    self.true_len[i], len(self.ids[i]) + len(self.reqs[i].output_tokens)
+                )
                 toks = (
                     self.ids[i]
                     + self.reqs[i].output_tokens[: stored - len(self.ids[i])]

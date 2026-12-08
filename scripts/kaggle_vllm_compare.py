@@ -9,6 +9,15 @@ checks tensor-parallel greedy agreement (bench.tp_check) and measures one
 GPU against two (bench.compare nanoserve vs nanoserve_tp, 3B model).
 Phase "prefix" serves the shared-prefix workload with the gather engine
 without and with --prefix-cache, vLLM as the reference, both orders.
+Phase "fusedpc" does the same with ENGINE (the fused graphed engine), on the
+short workload and on shared-prefix.
+Phase "gprefill" measures the captured prefill (NANOSERVE_GRAPH_PREFILL):
+bench.gprefill_check (token agreement with the eager prefill, admission
+time at batch 1/8/32), then served A/Bs against vLLM on the short workload
+and, with the prefix cache, on shared-prefix.
+Phase "pccheck" runs only bench.gprefill_check --prefix: the prefix
+cache's batched hits against a state with no cache, token by token, at
+batch 1/8/32 (no servers, no vLLM).
 Phase "beat" is the screen for a copy-heavy workload (grounded-edit:
 hand a passage back with one rename) at concurrency 1 and 4: vLLM default,
 vLLM with n-gram speculation, nanoserve's ENGINE and nanoserve spec_cont
@@ -78,6 +87,8 @@ BEAT_SERVERS = os.environ.get(
 SPEC_LOOKUP = os.environ.get("NANOSERVE_SPEC_LOOKUP", "")
 # a second policy served as nanoserve_spec@POLICY in the same compare run: the control
 CONTROL_LOOKUP = os.environ.get("NANOSERVE_CONTROL_LOOKUP", "")
+# fusedpc phase: workloads to serve (short first; shared-prefix is optional)
+FUSEDPC_WORKLOADS = os.environ.get("NANOSERVE_FUSEDPC_WORKLOADS", "short").split(",")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -85,9 +96,45 @@ OUT = "/kaggle/working/out"
 VLLM_VENV = "/tmp/venv-vllm"
 
 
+_CAPPED = False
+
+
 def sh(cmd: str, cwd: str | None = None, check: bool = True) -> int:
+    if _CAPPED:
+        print(f"\n(GPU cap reached, skipped) $ {cmd}", flush=True)
+        return 1
     print(f"\n$ {cmd}", flush=True)
     return subprocess.run(cmd, shell=True, cwd=cwd, check=check).returncode
+
+
+def gpu_cap(minutes: float) -> None:
+    """Stop the GPU work after `minutes`: kill every other process in this
+    process group (bench.compare, its servers) and skip later commands, so
+    main() still copies what finished to OUT. bench.compare writes each
+    cell as it completes, so the cap loses only the cell in progress."""
+    import signal
+    import threading
+
+    def stop() -> None:
+        global _CAPPED
+        _CAPPED = True
+        print(f"GPU cap: {minutes} min reached, stopping", flush=True)
+        me, grp = os.getpid(), os.getpgid(0)
+        for pid in os.listdir("/proc"):
+            if pid.isdigit() and int(pid) != me:
+                try:
+                    if os.getpgid(int(pid)) == grp:
+                        os.kill(int(pid), signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+
+    try:
+        os.setpgid(0, 0)  # own group: the stop reaches the subprocesses
+    except OSError:
+        pass  # already a group/session leader
+    t = threading.Timer(60.0 * minutes, stop)
+    t.daemon = True
+    t.start()
 
 
 def install_vllm() -> None:
@@ -231,6 +278,95 @@ def prefix_phase() -> int:
             cwd=REPO,
             check=False,
         )
+    return rc
+
+
+def fusedpc_phase() -> int:
+    """The prefix cache on the fused graphed engine (ENGINE): vLLM (prefix
+    caching on by default), nanoserve without and with --prefix-cache, on
+    the short workload (the 0.80/0.85-of-vLLM rows; bench.compare repeats
+    the same 32 prompts every run, so a prefix cache serves repeats) and,
+    if NANOSERVE_FUSEDPC_WORKLOADS names it, shared-prefix. Both server
+    orders, c 1/8/32."""
+    install_vllm()
+    rc = 0
+    for wl in FUSEDPC_WORKLOADS:
+        stem = "fusedpc_t4_" + wl.replace("-", "")
+        for tag, order in (
+            ("vllm_first", "vllm nanoserve nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix nanoserve vllm"),
+        ):
+            rc |= sh(
+                f".venv/bin/python -m bench.compare --workload {wl} --servers {order} "
+                f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} --device cuda "
+                f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+                "--wait-quiet 60 --max-swap-gb 0 "
+                f"--out results/{stem}_{tag}.json --md results/{stem}_{tag}.md",
+                cwd=REPO,
+                check=False,
+            )
+            for ext in ("json", "md"):  # copied as each finishes
+                f = f"{REPO}/results/{stem}_{tag}.{ext}"
+                if os.path.exists(f):
+                    shutil.copy(f, OUT)
+    return rc
+
+
+def gprefill_phase() -> int:
+    """The captured prefill, one session:
+    1. its CPU tests on this image, then bench.gprefill_check on CUDA: rows
+       equal to the eager prefill after 64 greedy tokens, and the batch's
+       admission time with and without it (short and shared-prefix prompts,
+       batch 1/8/32);
+    2. served short workload, c 1/8/32, in the order vLLM + on | off | off |
+       on + vLLM (the flag reaches the server through the environment), so
+       on/off and vLLM/nanoserve are both compared in both orders;
+    3. served shared-prefix with the flag on: vLLM, nanoserve and
+       nanoserve_prefix (the prefix cache, hits of 128+ tokens), both orders.
+    Each file is copied to OUT as it is written."""
+    install_vllm()
+    rc = sh(
+        ".venv/bin/python -m pytest -q -rs -p no:warnings tests/test_graph_prefill.py "
+        f"> {OUT}/gprefill_pytest.txt 2>&1; rc=$?; cat {OUT}/gprefill_pytest.txt; exit $rc",
+        cwd=REPO,
+        check=False,
+    )
+    rc |= sh(
+        f".venv/bin/python -m bench.gprefill_check --device cuda --model {MODEL} "
+        "--batch 1 8 32 --max-tokens 64 --repeats 10 --label t4",
+        cwd=REPO,
+        check=False,
+    )
+    f = f"{REPO}/results/gprefill_check_t4.json"
+    if os.path.exists(f):
+        shutil.copy(f, OUT)
+
+    def served(wl: str, servers: str, flag: str, name: str) -> int:
+        r = sh(
+            f"NANOSERVE_GRAPH_PREFILL={flag} .venv/bin/python -m bench.compare "
+            f"--workload {wl} --servers {servers} "
+            f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} --device cuda "
+            f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+            "--wait-quiet 60 --max-swap-gb 0 "
+            f"--out {OUT}/gprefill_t4_{name}.json --md {OUT}/gprefill_t4_{name}.md",
+            cwd=REPO,
+            check=False,
+        )
+        return r
+
+    rc |= served("short", "vllm nanoserve", "1", "short_vllm_on")
+    rc |= served("short", "nanoserve", "0", "short_off_1")
+    rc |= served("short", "nanoserve", "0", "short_off_2")
+    rc |= served("short", "nanoserve vllm", "1", "short_on_vllm")
+    rc |= served(
+        "shared-prefix", "vllm nanoserve nanoserve_prefix", "1", "shared_vllm_first"
+    )
+    rc |= served(
+        "shared-prefix",
+        "nanoserve_prefix nanoserve vllm",
+        "1",
+        "shared_nanoserve_first",
+    )
     return rc
 
 
@@ -498,6 +634,9 @@ def attnv2_phase() -> int:
 
 
 def main() -> int:
+    cap = os.environ.get("NANOSERVE_GPU_CAP_MIN", "")
+    if cap:
+        gpu_cap(float(cap))
     os.makedirs(OUT, exist_ok=True)
     # the image's uv settings send installs to the system interpreter; log
     # them and clear them so each venv gets its own packages
@@ -564,6 +703,21 @@ def main() -> int:
         rc |= vllm_phase()
     if "prefix" in PHASES:
         rc |= prefix_phase()
+    if "fusedpc" in PHASES:
+        rc |= fusedpc_phase()
+    if "gprefill" in PHASES:
+        rc |= gprefill_phase()
+    if "pccheck" in PHASES:
+        rc |= sh(
+            f".venv/bin/python -m bench.gprefill_check --device cuda --model {MODEL} "
+            "--batch 1 8 32 --max-tokens 64 --repeats 10 --prefix --skip-graph "
+            "--label t4_prefix",
+            cwd=REPO,
+            check=False,
+        )
+        f = f"{REPO}/results/gprefill_check_t4_prefix.json"
+        if os.path.exists(f):
+            shutil.copy(f, OUT)
     if "ttft" in PHASES:
         rc |= ttft_phase()
     if "ttftmin" in PHASES:

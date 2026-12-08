@@ -46,6 +46,14 @@ from .telemetry import Telemetry, new_span_id, new_trace_id, parse_traceparent
 
 # prompt-lookup policy spec_cont and spec_graph serve unless told otherwise
 DEFAULT_SPEC_LOOKUP = "earliest2-6"
+# engines that take prefix_cache: the paged state with the python allocator,
+# gather or fused, graphed or not
+PREFIX_ENGINES = (
+    "paged",
+    "paged_fused",
+    "paged_fused_graph",
+    "paged_fused_graph_compiled",
+)
 
 
 class _Metrics:
@@ -166,6 +174,11 @@ def finish_reason(req: Request) -> str | None:
     return "length" if req.num_output >= req.sampling.max_tokens else "stop"
 
 
+def _prefill_buckets(state):
+    gp = getattr(state, "_graph_prefill", None)
+    return [list(b) for b in gp.buckets] if gp is not None else None
+
+
 class InferenceService:
     def __init__(
         self,
@@ -237,8 +250,14 @@ class InferenceService:
             "spec_graph",
         ):
             cfg["num_blocks"] = num_blocks
-        if engine == "paged":
+        if engine in PREFIX_ENGINES:
             cfg["prefix_cache"] = prefix_cache
+        elif prefix_cache:
+            # it used to be dropped silently for every engine but paged
+            raise ValueError(
+                f"prefix_cache is not supported by engine {engine!r}; "
+                f"use one of {', '.join(PREFIX_ENGINES)}"
+            )
         if engine == "spec_draft":
             cfg["draft_model"] = draft_model
             cfg["max_k"] = draft_k if draft_k else 6
@@ -596,6 +615,9 @@ class InferenceService:
             "verify_attn": getattr(
                 getattr(self.engine, "state", None), "verify_attn", None
             ),
+            # captured prefill (NANOSERVE_GRAPH_PREFILL): the (batch, length)
+            # buckets it built, None when it is off or not supported
+            "graph_prefill": _prefill_buckets(getattr(self.engine, "state", None)),
         }
 
     def _spec_rows(self) -> list:

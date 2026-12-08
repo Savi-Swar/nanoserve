@@ -24,6 +24,13 @@ PROMPTS = ["hello world", "abc", "The quick brown fox jumps", "x"]
 N = 24
 
 
+@pytest.fixture(autouse=True)
+def _every_prefix_hit_counts(monkeypatch):
+    # these prompts are short, so their hits reuse fewer tokens than the
+    # served threshold (server/paged_exec.PREFIX_MIN_TOKENS); take every hit
+    monkeypatch.setattr("server.paged_exec.PREFIX_MIN_TOKENS", 0)
+
+
 def _sp(n=N, **kw):
     return SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True, **kw)
 
@@ -119,6 +126,96 @@ def test_prefix_cache_hits_stay_exact(m):
         if i:
             assert r.cached_tokens > 0
         st.evict([0])
+
+
+def test_prefix_hits_of_different_lengths_share_one_forward(m):
+    """Several hits admitted together run as one batch: pasts of different
+    cached lengths left-padded, suffixes of different lengths left-padded.
+    Each row decodes exactly its naive greedy output, each writes its
+    suffix after its own cached blocks, and every block comes back."""
+    from server.paged_exec import PagedBatchState
+
+    long_pre = "You are a terse assistant who answers in one line. " * 2
+    short_pre = "Be brief. " * 2
+    seeds = [long_pre + "seed", short_pre + "seed"]
+    prompts = [
+        long_pre + "hi",
+        short_pre + "what is a hash map, in one line?",
+        long_pre + "the quick brown fox jumps over",
+        "no shared prefix here",
+    ]
+
+    def naive(p, n=12):
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp(n))]
+        while len(toks) < n:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp(n)))
+        return toks
+
+    st = PagedBatchState(m, num_blocks=256, block_size=4, prefix_cache=True)
+    st.add([Request(i, p, _sp(1)) for i, p in enumerate(seeds)])
+    _drain(st)
+    st.evict(list(range(st.size)))
+    reqs = [Request(10 + i, p, _sp(12)) for i, p in enumerate(prompts)]
+    calls = []
+    orig = st._add_prefix
+    st._add_prefix = lambda hits: (calls.append(len(hits)), orig(hits))[1]
+    st.add(reqs)
+    _drain(st)
+    assert calls == [3]  # the three hits in one forward, the miss apart
+    cached = [r.cached_tokens for r in reqs]
+    assert cached[0] > 0 and cached[1] > 0 and cached[2] > 0
+    assert len({cached[0], cached[1]}) == 2  # different past lengths
+    for r, p in zip(reqs, prompts):
+        assert r.output_tokens == naive(p)
+    st.evict(list(range(st.size)))
+    assert st.alloc.num_free == 256
+
+
+@pytest.mark.parametrize("together", [False, True])
+def test_batched_hits_pin_their_blocks_in_a_full_pool(m, together):
+    """With the free list empty, a hit's fresh blocks come from evicting the
+    least recently used cached blocks. Two hits admitted together must not
+    let the first one's allocation evict a block the second one matched
+    (it would then share a block holding the first one's suffix KV).
+    Seeded so the second hit's preamble is the oldest in the LRU."""
+    from server.paged_exec import PagedBatchState
+
+    a = "You are a terse assistant who answers in one line. " * 2
+    b = "Be brief and polite when you reply to people. " * 2
+    c = "Answer with a single word only, nothing else please. " * 2
+
+    def naive(p, n=8):
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp(n))]
+        while len(toks) < n:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp(n)))
+        return toks
+
+    st = PagedBatchState(m, num_blocks=256, block_size=4, prefix_cache=True)
+    for i, pre in enumerate([b, a, c]):  # LRU order: b, a, c
+        st.add([Request(i, pre + "seed", _sp(1))])
+        _drain(st)
+        st.evict(list(range(st.size)))
+    al = st.alloc
+    al.add_seq(9999, len(al.free) * 4)  # drain the free list
+    assert not al.free
+    prompts = [a + "hi there my friend", b + "what is a hash map"]
+    reqs = [Request(10 + i, p, _sp(8)) for i, p in enumerate(prompts)]
+    if together:
+        st.add(reqs)
+    else:
+        for r in reqs:
+            st.add([r])
+    _drain(st)
+    assert al.evictions > 0  # the pool really was tight
+    for r, p in zip(reqs, prompts):
+        assert r.output_tokens == naive(p), p
+    st.evict(list(range(st.size)))
+    al.free_seq(9999)
+    assert al.num_free == 256
 
 
 def test_speculative_states_match_reference(m, ref):
@@ -359,18 +456,23 @@ def test_stream_never_emits_a_split_character_placeholder(m):
     assert all("\ufffd" not in p for p in pieces)
 
 
+@pytest.mark.parametrize("prefix_cache", [False, True])
 @pytest.mark.parametrize("overlap", [False, True])
-def test_overlapped_steps_stay_exact_through_churn(m, overlap):
+def test_overlapped_steps_stay_exact_through_churn(m, overlap, prefix_cache):
     """Overlap issues step N+1 before step N's tokens are read. Under churn
     (more requests than batch slots, staggered max_tokens so rows finish
     while a step is in flight, arrivals mid-decode) every request must get
     exactly its solo greedy output, every token must reach on_token once and
-    in order, and every block must come back."""
+    in order, and every block must come back. With the prefix cache the
+    prompts share a preamble, so later requests prefill only their suffix
+    from blocks earlier ones (and their replies) left in the pool."""
     from server.engine import FusedPagedEngine
 
     lens = [5, 17, 9, 24, 3, 12, 20, 7]
+    pre = "A shared preamble for every request. " if prefix_cache else ""
     prompts = [
-        PROMPTS[i % len(PROMPTS)] + "!" * (i // len(PROMPTS)) for i in range(len(lens))
+        pre + PROMPTS[i % len(PROMPTS)] + "!" * (i // len(PROMPTS))
+        for i in range(len(lens))
     ]
 
     def solo(p, n):
@@ -399,6 +501,7 @@ def test_overlapped_steps_stay_exact_through_churn(m, overlap):
         num_blocks=64,
         block_size=4,
         overlap=overlap,
+        prefix_cache=prefix_cache,
     )
     eng.start()
     try:
@@ -415,6 +518,90 @@ def test_overlapped_steps_stay_exact_through_churn(m, overlap):
         assert r.output_tokens == w, r.id
         assert seen[r.id] == w, r.id
     assert eng.state.alloc.num_free == 64
+    if prefix_cache:
+        assert eng.state.alloc.hits > 0
+        assert sum(r.cached_tokens > 0 for r in reqs) > 0
+
+
+def test_overlapped_evict_indexes_only_known_tokens(m):
+    """With overlap, a finished row can be evicted after one more step wrote
+    its last token's KV, so true_len is one past the non-overlapped count.
+    The prefix index must cover exactly the positions with a known token
+    and written KV, and a later request that shares them must hit and stay
+    exact."""
+    from server.paged_exec import PagedBatchState
+
+    st = PagedBatchState(m, num_blocks=64, block_size=4, prefix_cache=True)
+    r = Request(0, "hello world, a longer prompt", _sp(9))
+    st.add([r])
+    _drain(st)
+    ids = list(st.ids[0])
+    assert st.true_len[0] == len(ids) + 9 - 1
+    st.true_len[0] += 1  # as if an overlapped step wrote the last token's KV
+    toks = ids + r.output_tokens
+    st.evict([0])
+    bs = 4
+    assert len(st.alloc.match(toks + [0])) == len(toks) // bs
+    # never more than the known tokens, even if true_len ran further
+    st2 = PagedBatchState(m, num_blocks=64, block_size=4, prefix_cache=True)
+    r2 = Request(1, "hello world, a longer prompt", _sp(9))
+    st2.add([r2])
+    _drain(st2)
+    st2.true_len[0] += 5
+    st2.evict([0])
+    assert len(st2.alloc.match(toks + [0] * 8)) == len(toks) // bs
+
+
+@pytest.mark.parametrize("engine", ["paged_fused", "paged_fused_graph"])
+def test_service_runs_the_prefix_cache_on_the_fused_engines(m, engine):
+    """--prefix-cache reaches the fused and graphed engines; a repeated
+    preamble hits and the text equals the uncached service's."""
+    from server.service import InferenceService
+
+    pre = "You are a terse assistant. " * 3
+    prompts = [pre + "hi", pre + "bye", pre + "hi"]
+    outs = {}
+    for pc in (False, True):
+        s = InferenceService(
+            m, engine=engine, max_batch=4, num_blocks=64, prefix_cache=pc
+        )
+        try:
+            outs[pc] = [
+                s.generate(p, max_tokens=12, ignore_eos=True)["text"] for p in prompts
+            ]
+            if pc:
+                assert s.engine.state.alloc.hits >= 2
+        finally:
+            s.stop()
+    assert outs[True] == outs[False]
+
+
+def test_short_hits_are_prefilled_with_the_batch(m):
+    """A hit that reuses fewer than prefix_min_tokens is not worth a serial
+    batch-1 forward: it is prefilled with the batch, uncached, and stays
+    exact; admission does not count it as shared either."""
+    from server.paged_exec import PagedBatchState
+
+    pre = "You are a terse assistant. " * 3
+    st = PagedBatchState(
+        m, num_blocks=128, block_size=4, prefix_cache=True, prefix_min_tokens=10_000
+    )
+    for i, p in enumerate([pre + "hi", pre + "bye"]):
+        r = Request(i, p, _sp(8))
+        assert st.alloc.match(r.input_ids(m)) if i else True  # a match exists
+        assert st._hit(r.input_ids(m)) == []
+        st.add([r])
+        _drain(st)
+        assert r.cached_tokens == 0
+        st.evict([0])
+    assert st.alloc.hits == 0
+
+
+def test_prefix_cache_is_refused_where_it_would_be_ignored(m):
+    from server.service import InferenceService
+
+    with pytest.raises(ValueError, match="prefix_cache is not supported"):
+        InferenceService(m, engine="spec_cont", max_batch=2, prefix_cache=True)
 
 
 def test_info_has_no_verify_attention_for_plain_engines(svc):
