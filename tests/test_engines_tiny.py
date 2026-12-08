@@ -173,6 +173,51 @@ def test_prefix_hits_of_different_lengths_share_one_forward(m):
     assert st.alloc.num_free == 256
 
 
+@pytest.mark.parametrize("together", [False, True])
+def test_batched_hits_pin_their_blocks_in_a_full_pool(m, together):
+    """With the free list empty, a hit's fresh blocks come from evicting the
+    least recently used cached blocks. Two hits admitted together must not
+    let the first one's allocation evict a block the second one matched
+    (it would then share a block holding the first one's suffix KV).
+    Seeded so the second hit's preamble is the oldest in the LRU."""
+    from server.paged_exec import PagedBatchState
+
+    a = "You are a terse assistant who answers in one line. " * 2
+    b = "Be brief and polite when you reply to people. " * 2
+    c = "Answer with a single word only, nothing else please. " * 2
+
+    def naive(p, n=8):
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp(n))]
+        while len(toks) < n:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp(n)))
+        return toks
+
+    st = PagedBatchState(m, num_blocks=256, block_size=4, prefix_cache=True)
+    for i, pre in enumerate([b, a, c]):  # LRU order: b, a, c
+        st.add([Request(i, pre + "seed", _sp(1))])
+        _drain(st)
+        st.evict(list(range(st.size)))
+    al = st.alloc
+    al.add_seq(9999, len(al.free) * 4)  # drain the free list
+    assert not al.free
+    prompts = [a + "hi there my friend", b + "what is a hash map"]
+    reqs = [Request(10 + i, p, _sp(8)) for i, p in enumerate(prompts)]
+    if together:
+        st.add(reqs)
+    else:
+        for r in reqs:
+            st.add([r])
+    _drain(st)
+    assert al.evictions > 0  # the pool really was tight
+    for r, p in zip(reqs, prompts):
+        assert r.output_tokens == naive(p), p
+    st.evict(list(range(st.size)))
+    al.free_seq(9999)
+    assert al.num_free == 256
+
+
 def test_speculative_states_match_reference(m, ref):
     from server.spec_batched import SpecPagedState
     from server.spec_draft import DraftSpecEngine

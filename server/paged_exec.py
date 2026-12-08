@@ -439,16 +439,37 @@ class PagedBatchState:
             raise ValueError("request names a LoRA adapter but none are loaded")
         if self.prefix_cache:
             # requests whose leading blocks are in the pool prefill only their
-            # suffix, all hits in one forward; the rest take the batched path
+            # suffix, all hits in one forward; the rest take the batched path.
+            # Each hit is matched and then allocated (add_seq pins its shared
+            # blocks) before the next request is matched: match() does not
+            # pin, and a fresh block drawn for one hit can evict an
+            # unreferenced cached block, so a block matched earlier for
+            # another hit could be reused under it. In this order a later
+            # request only ever matches blocks that are still cached.
             hits, misses = [], []
-            for r, ids in zip(reqs, enc):
-                hit = self._hit(ids)
-                if hit:
-                    hits.append((r, ids, hit))
-                else:
-                    misses.append((r, ids))
+            try:
+                for r, ids in zip(reqs, enc):
+                    hit = self._hit(ids)
+                    if hit:
+                        sid = self._next_sid
+                        self._next_sid += 1
+                        self.alloc.add_seq(
+                            sid, len(ids) + r.sampling.max_tokens, shared=hit
+                        )
+                        hits.append((r, ids, hit, sid))
+                    else:
+                        misses.append((r, ids))
+            except Exception:
+                for _, _, _, sid in hits:
+                    self.alloc.free_seq(sid)
+                raise
             if hits:
-                self._add_prefix(hits)
+                try:
+                    self._add_prefix(hits)
+                except Exception:
+                    for _, _, _, sid in hits:
+                        self.alloc.free_seq(sid)
+                    raise
             if misses:
                 self._add_batched([r for r, _ in misses], [i for _, i in misses])
         else:
@@ -457,7 +478,7 @@ class PagedBatchState:
             self._rebuild_fused()
 
     @torch.no_grad()
-    def _add_prefix(self, hits: list[tuple[Request, list[int], list[int]]]):
+    def _add_prefix(self, hits: list[tuple[Request, list[int], list[int], int]]):
         """Admit requests whose leading blocks are cached, in one forward.
         Row i's cached blocks give Lh_i tokens of past; its suffix
         ids[Lh_i:] runs at positions [Lh_i, L_i). The pasts are gathered
@@ -466,13 +487,15 @@ class PagedBatchState:
         suffix pad | suffix] with the pads masked; each row's suffix KV is
         then written into its fresh blocks after the shared ones. One
         request at a time used to run one batch-1 forward each, which at
-        concurrency 32 on shared-prefix serialized the whole admission."""
+        concurrency 32 on shared-prefix serialized the whole admission.
+        Every hit is already allocated (add() pins as it matches), so the
+        gathered blocks cannot be evicted while this runs."""
         dev = self.m.device
         bs = self.block_size
-        Lh = [len(b) * bs for _, _, b in hits]
-        suf = [ids[a:] for (_, ids, _), a in zip(hits, Lh)]
+        Lh = [len(b) * bs for _, _, b, _ in hits]
+        suf = [ids[a:] for (_, ids, _, _), a in zip(hits, Lh)]
         P, S = max(Lh), max(len(x) for x in suf)
-        keys, vals, pmask = self.store.gather_batch([b for _, _, b in hits], Lh, P)
+        keys, vals, pmask = self.store.gather_batch([b for _, _, b, _ in hits], Lh, P)
         cache = DynamicCache()
         for li in range(self.store.n_layers):
             cache.update(keys[li], vals[li], li)
@@ -493,19 +516,14 @@ class PagedBatchState:
             cache_position=torch.arange(P, P + S, device=dev),
             logits_to_keep=1,
         )
-        rs = [r for r, _, _ in hits]
+        rs = [r for r, _, _, _ in hits]
         first = _sample_batch(out.logits[:, -1, :], rs)
         self.m.sync()
         t = time.perf_counter()
         full = out.past_key_values
         n_l = self.store.n_layers
-        sids, tables = [], []
-        for r, ids, blocks in hits:
-            sid = self._next_sid
-            self._next_sid += 1
-            self.alloc.add_seq(sid, len(ids) + r.sampling.max_tokens, shared=blocks)
-            sids.append(sid)
-            tables.append(self.alloc.tables[sid])
+        sids = [sid for _, _, _, sid in hits]
+        tables = [self.alloc.tables[sid] for sid in sids]
         self.store.write_batch(
             tables,
             [len(x) for x in suf],
@@ -513,7 +531,7 @@ class PagedBatchState:
             [full.layers[li].values[:, :, P:, :] for li in range(n_l)],
             starts=Lh,
         )
-        for i, ((r, ids, _), sid, a) in enumerate(zip(hits, sids, Lh)):
+        for i, ((r, ids, _, sid), a) in enumerate(zip(hits, Lh)):
             self.alloc.register(sid, ids, len(ids))
             self.alloc.note(len(ids), a)
             r.cached_tokens = a

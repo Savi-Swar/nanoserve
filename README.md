@@ -538,18 +538,24 @@ each row's suffix KV is written after its own cached blocks. The second
 session (commit `f527d6b`, three runs per cell, both orders, captured prefill
 on for both nanoserve rows) measured 1,053.0 and 1,052.5 tok/s with the
 cache against vLLM's 976.6 and 973.2 at concurrency 32, 1.08x in both
-orders with the ranges apart (short of the roadmap's 1.15x), and 394.8 and 395.9 against 413.6 and 413.8
-at 8 (95% and 96%). Without the cache the same engine serves 716.6 and
-716.1 at 32. TTFT p50 at 32 is 252 and 251 ms against vLLM's 178 and 172,
-and 53 against 34 at concurrency 1
+orders with the ranges apart (short of the roadmap's 1.15x), and 394.8 and
+395.9 against 413.6 and 413.8 at 8 (95% and 96%). Without the cache the
+same engine serves 716.6 and 716.1 at 32. TTFT p50 at 32 is 252 and 251 ms
+against vLLM's 178 and 172, and 53 against 34 at concurrency 1
 ([vLLM first](results/gprefill_t4_shared_vllm_first.md),
 [nanoserve first](results/gprefill_t4_shared_nanoserve_first.md)). Both
 servers cache: vLLM enables prefix caching by default, and `bench.compare`
 sends the same 32 prompts every run, so after the first run whole prompts
-repeat on both sides. The batched hits match greedy decoding token for
-token in the CPU tests (fp32); on the GPU their tokens have not yet been
-checked against the uncached path (`bench.gprefill_check --prefix` does
-that).
+repeat on both sides. These cells were measured before a fix to the
+admission order: `f527d6b` matched every hit before allocating any, so
+with the free list empty one hit's new blocks could evict a cached block
+another hit had matched, and that row then decoded from the wrong KV. The
+fix allocates each hit as it is matched, which pins its blocks; whether
+the served runs ever reached that case is not recorded, and the cells are
+to be rerun at the fixed commit. The batched hits match greedy decoding
+token for token in the CPU tests (fp32), including with the free list
+drained; on the GPU their tokens have not yet been checked against the
+uncached path (`bench.gprefill_check --prefix` does that).
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
