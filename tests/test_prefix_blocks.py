@@ -134,3 +134,22 @@ def test_hash_candidate_is_verified_against_content():
     # forge an index entry pointing at a block whose content differs
     a.index[key] = a.tables[0][1]
     assert a.match(toks(8)) == []
+
+
+def test_a_cached_block_shared_again_leaves_the_evictable_set():
+    """A sequence that shares a cached block holds it: it is no longer free
+    space, and a fresh allocation must not evict it from under the holder."""
+    a = SharedBlockAllocator(num_blocks=4, block_size=BS)
+    ids = toks(8)
+    a.add_seq(0, 8)
+    a.register(0, ids, 8)
+    a.free_seq(0)
+    hit = a.match(ids + [7])  # both blocks; the ninth token is computed
+    assert len(hit) == 2 and set(hit) <= set(a.evictable)
+    a.add_seq(1, 9, shared=hit)  # 3 blocks: 2 shared, 1 fresh
+    assert not set(hit) & set(a.evictable)
+    assert a.refcount[hit[0]] == 1 and a.num_used == 3 and a.num_free == 1
+    with pytest.raises(OutOfBlocks):  # two blocks wanted, one free
+        a.add_seq(2, 8)
+    assert a.evictions == 0 and a.tables[1][:2] == hit
+    assert a.match(ids + [7]) == hit  # still indexed while held
