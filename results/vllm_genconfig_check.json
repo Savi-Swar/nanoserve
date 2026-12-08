@@ -14,11 +14,23 @@
     "temperature": 0.0,
     "top_p": 1.0,
     "top_k": 0
+   },
+   "request_pinned": {
+    "repetition_penalty": 1.0,
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0
    }
   },
   "vllm": {
    "server_defaults": {},
    "request": {
+    "repetition_penalty": 1.0,
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0
+   },
+   "request_pinned": {
     "repetition_penalty": 1.0,
     "temperature": 0.0,
     "top_p": 1.0,

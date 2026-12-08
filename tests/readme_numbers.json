@@ -409,7 +409,8 @@
     "rx(S, r'generic: peak ([\\d.]+)x')",
     "rx(S, r'Qwen2.5-1.5B\\s+generic ([\\d.]+)')",
     "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_keep_all_minus_keep_last_ms_workload']",
-    "j('results/vllm_genconfig_check.json')['modes']['vllm']['request']['repetition_penalty']"
+    "j('results/vllm_genconfig_check.json')['modes']['vllm']['request']['repetition_penalty']",
+    "j('results/vllm_genconfig_check.json')['modes']['auto']['request_pinned']['repetition_penalty']"
    ],
    "fmt": "{:.1f}"
   },
@@ -2951,7 +2952,8 @@
    "expr": [
     "rx('results/ttft_prediction_t4.md', r'logits_to_keep=1`\\): minus \\d+ to (\\d+)')",
     "j('results/served_text_probe.json')['cases'][0]['summary']['vllm_is_penalty']",
-    "j('results/served_text_probe.json')['cases'][0]['summary']['nanoserve_is_plain']"
+    "j('results/served_text_probe.json')['cases'][0]['summary']['nanoserve_is_plain']",
+    "rx('results/pr22_colab_t4.md', r'alone and on (\\d+) of 8')"
    ],
    "fmt": "{:.0f}"
   },
