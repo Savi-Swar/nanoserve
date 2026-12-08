@@ -92,14 +92,61 @@ def test_adapter_changes_output(adapters):
     assert _run(m, [_req(0, PROMPTS[1], "x")]) != plain
 
 
+@pytest.mark.parametrize("kernel", [False, True])
 @pytest.mark.parametrize("fused", [False, True])
-def test_mixed_batch_matches_merged_weights(adapters, fused):
+def test_mixed_batch_matches_merged_weights(adapters, fused, kernel):
+    from server.kernels import lora_delta
+
     mix = [None, "x", "y", "x"]
-    m, _ = _with_bank(adapters)
+    m, _ = _with_bank(adapters, kernel=kernel)
+    calls = lora_delta.KERNEL_CALLS + lora_delta.REFERENCE_CALLS
     got = _run(m, [_req(i, p, a) for i, (p, a) in enumerate(zip(PROMPTS, mix))], fused)
+    # the delta path ran in decode exactly when asked to
+    ran = lora_delta.KERNEL_CALLS + lora_delta.REFERENCE_CALLS - calls
+    assert (ran > 0) == kernel
     for i, (p, a) in enumerate(zip(PROMPTS, mix)):
         ref_runner = _merged_runner(adapters[a]) if a else tiny_runner()
         assert got[i] == _run(ref_runner, [_req(0, p)])[0], (i, a)
+
+
+def test_kernel_path_follows_a_hot_swap_without_a_gather(adapters):
+    """With the delta kernel a decode forward reads the bank by slot: after
+    an adapter is swapped into a slot mid-batch, the next step uses the new
+    weights with no gathered copy to rebuild."""
+    m, bank = _with_bank(adapters, kernel=True)
+    lin = bank.layers[(0, "q_proj")]
+    torch.manual_seed(0)
+    x = torch.randn(2, 1, lin.base.in_features)  # decode shape
+    sx, sy = bank.slots["x"], bank.slots["y"]
+
+    def ref(slots):
+        idx = torch.tensor(slots)
+        s = bank.scale_t[idx][:, None, None]
+        return lin.base(x) + torch.bmm(
+            torch.bmm(x, lin.A[idx].transpose(1, 2)) * s, lin.B[idx].transpose(1, 2)
+        )
+
+    bank.set_rows([sx, sy])
+    torch.testing.assert_close(lin(x), ref([sx, sy]))
+    assert lin._aT is None  # nothing was gathered
+    bank.unload("y")  # no refs: its slot is freed at the next apply_pending
+    bank.apply_pending()
+    bank.load("z", random_adapter(m.model, r=4, alpha=4.0, seed=9, std=0.3))
+    bank.set_rows([sx, sy])  # same slot list, new contents in slot sy
+    assert bank.slots["z"] == sy
+    got = lin(x)
+    torch.testing.assert_close(got, ref([sx, sy]))
+    assert not torch.allclose(got[1], lin.base(x)[1])  # row 2 is on z now
+    assert lin._aT is None
+    # prefill (more than one position) still takes the two-matmul path
+    xp = torch.randn(2, 3, lin.base.in_features)
+    idx = torch.tensor([sx, sy])
+    want = lin.base(xp) + torch.bmm(
+        torch.bmm(xp, lin.A[idx].transpose(1, 2)) * bank.scale_t[idx][:, None, None],
+        lin.B[idx].transpose(1, 2),
+    )
+    torch.testing.assert_close(lin(xp), want)
+    assert lin._aT is not None
 
 
 def test_gather_cache_follows_rows_and_bank_changes(adapters):
@@ -135,6 +182,70 @@ def test_gather_cache_follows_rows_and_bank_changes(adapters):
     got = lin(x)
     torch.testing.assert_close(got, ref([sx, sy]))
     torch.testing.assert_close(got[1], lin.base(x)[1])  # row 2 is base again
+
+
+def test_banks_are_slices_of_one_packed_tensor_per_width(adapters):
+    m, bank = _with_bank(adapters)
+    kinds = sorted((g[0], g[1]) for g in bank._packs)
+    widths_in = {lin.base.in_features for lin in bank.layers.values()}
+    widths_out = {lin.base.out_features for lin in bank.layers.values()}
+    assert kinds == sorted(
+        [("A", w) for w in widths_in] + [("B", w) for w in widths_out]
+    )
+    for g, (t, keys) in bank._packs.items():
+        assert t.shape[0] == len(keys) and t.shape[1] == bank.max_adapters + 1
+        for i, key in enumerate(keys):
+            lin = bank.layers[key]
+            mine = lin.A if g[0] == "A" else lin.B
+            assert mine.data_ptr() == t[i].data_ptr() and mine.shape == t[i].shape
+            assert mine.is_contiguous()
+    # every projection is in exactly one A pack and one B pack
+    for kind in "AB":
+        packed = [
+            k for g, (_, keys) in bank._packs.items() if g[0] == kind for k in keys
+        ]
+        assert sorted(packed) == sorted(bank.layers)
+
+
+def test_a_reused_slot_keeps_nothing_of_the_adapter_before_it(adapters):
+    """A load writes the whole slot (staged on the host, zero-padded to the
+    bank's rank): a rank-2 adapter loaded into the slot a rank-4 one left
+    must not see the old adapter's higher ranks."""
+    m, bank = _with_bank({"x": adapters["x"]})  # rank 4
+    sx = bank.slots["x"]
+    lin = bank.layers[(0, "q_proj")]
+    assert lin.A[sx, 2:4].abs().sum() > 0
+    bank.unload("x")
+    bank.apply_pending()
+    assert lin.A[sx].abs().sum() == 0 and lin.B[sx].abs().sum() == 0
+    assert bank.scale_t[sx] == 0
+    scale_t = bank.scale_t
+    bank.load("y", adapters["y"])  # rank 2, into the freed slot
+    bank.apply_pending()
+    assert bank.slots["y"] == sx
+    assert bank.scale_t is scale_t  # written in place
+    assert float(bank.scale_t[sx]) == adapters["y"]["alpha"] / adapters["y"]["r"]
+    A, B = adapters["y"]["weights"][(0, "q_proj")]
+    assert torch.equal(lin.A[sx, :2], A) and lin.A[sx, 2:].abs().sum() == 0
+    assert torch.equal(lin.B[sx, :, :2], B) and lin.B[sx, :, 2:].abs().sum() == 0
+    got = _run(m, [_req(0, PROMPTS[1], "y")])
+    assert got[0] == _run(_merged_runner(adapters["y"]), [_req(0, PROMPTS[1])])[0]
+
+
+def test_an_adapter_that_skips_a_projection_leaves_it_on_the_base(adapters):
+    partial = {
+        "r": 4,
+        "alpha": 8.0,
+        "weights": {
+            k: v for k, v in adapters["x"]["weights"].items() if k[1] == "v_proj"
+        },
+    }
+    m, bank = _with_bank({"p": partial})
+    sp = bank.slots["p"]
+    assert bank.layers[(0, "q_proj")].A[sp].abs().sum() == 0
+    assert bank.layers[(0, "v_proj")].A[sp].abs().sum() > 0
+    got = _run(m, [_req(0, PROMPTS[1], "p")])
+    assert got[0] == _run(_merged_runner(partial), [_req(0, PROMPTS[1])])[0]
 
 
 def test_peft_round_trip(tmp_path, adapters):

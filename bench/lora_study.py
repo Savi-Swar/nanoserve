@@ -15,6 +15,14 @@ row decoding --max-tokens. Conditions per run (order rotates between runs):
               --swap-every decode steps while the batch decodes (rows on a
               draining adapter keep it until they finish)
 
+With --kernel-ab two more conditions run in the same rotation, so the delta
+kernel (server/kernels/lora_delta.py) is compared with the two-matmul path
+inside one process:
+
+    mixed_k, hotswap_k   the same, with the bank's decode deltas through the
+                         kernel; the file records how many forwards took the
+                         Triton kernel and how many its torch reference
+
 Reported: output tokens/s mean and min-max per condition, and each
 condition's cost vs base, marked "within noise" when the ranges overlap.
 
@@ -36,12 +44,26 @@ import torch
 from bench.spec_draft_study import PROMPTS, environment, render
 
 CONDITIONS = ("base", "idle", "mixed", "hotswap")
+KERNEL_CONDITIONS = ("mixed_k", "hotswap_k")
+
+
+def conditions(kernel_ab: bool) -> tuple[str, ...]:
+    return CONDITIONS + (KERNEL_CONDITIONS if kernel_ab else ())
+
+
+def rotation(conds: tuple[str, ...], run: int) -> tuple[str, ...]:
+    """Run `run`'s order: the list rotated by one more each run, so every
+    condition takes every position."""
+    k = run % len(conds)
+    return conds[k:] + conds[:k]
 
 
 def run_once(runner, bank, cond, prompts, a, pool) -> float:
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
+    bank.kernel = cond.endswith("_k")
+    cond = cond.removesuffix("_k")
     if cond == "base":
         bank.detach()
         runner.lora = None
@@ -106,6 +128,11 @@ def parse_args(argv=None):
     p.add_argument("--swap-every", type=int, default=8)
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--max-tokens", type=int, default=128)
+    p.add_argument(
+        "--kernel-ab",
+        action="store_true",
+        help="also run mixed and hotswap with the delta kernel",
+    )
     p.add_argument("--label", default=None)
     return p.parse_args(argv)
 
@@ -119,7 +146,10 @@ def main(argv=None) -> int:
     # a hot-swapped-out adapter keeps its slot until its rows finish, so the
     # bank needs one spare slot per swap in a run
     spare = a.max_tokens // a.swap_every + 2
-    bank = LoRABank(runner.model, max_adapters=a.adapters + spare, max_rank=a.rank)
+    bank = LoRABank(
+        runner.model, max_adapters=a.adapters + spare, max_rank=a.rank, kernel=False
+    )
+    conds = conditions(a.kernel_ab)
     pool = [
         random_adapter(runner.model, r=a.rank, alpha=2.0 * a.rank, seed=k, std=0.02)
         for k in range(a.adapters)
@@ -142,22 +172,26 @@ def main(argv=None) -> int:
     )
 
     small = argparse.Namespace(**{**vars(a), "max_tokens": 4})
-    for cond in CONDITIONS:  # warm every condition (MPS graph caches)
+    for cond in conds:  # warm every condition (MPS graph caches, Triton JIT)
         run_once(runner, bank, cond, prompts[:2], small, pool)
 
     from bench.quiet import gate
+    from server.kernels import lora_delta
 
-    tps = {c: [] for c in CONDITIONS}
+    tps = {c: [] for c in conds}
+    launches = {c: {"kernel": 0, "reference": 0} for c in conds}
     gates = []
     swaps = 0
     for run in range(a.runs):
-        order = CONDITIONS[run % 4 :] + CONDITIONS[: run % 4]
-        for cond in order:
+        for cond in rotation(conds, run):
             gates.append({"run": run, "cond": cond, **gate(f"run {run} {cond}")})
+            before = (lora_delta.KERNEL_CALLS, lora_delta.REFERENCE_CALLS)
             t, s = run_once(runner, bank, cond, prompts, a, pool)
+            launches[cond]["kernel"] += lora_delta.KERNEL_CALLS - before[0]
+            launches[cond]["reference"] += lora_delta.REFERENCE_CALLS - before[1]
             tps[cond].append(t)
             swaps = max(swaps, s)
-        print(f"run {run}: " + "  ".join(f"{c} {tps[c][-1]:.1f}" for c in CONDITIONS))
+        print(f"run {run}: " + "  ".join(f"{c} {tps[c][-1]:.1f}" for c in conds))
 
     from bench.compare import foreign_processes
 
@@ -166,10 +200,11 @@ def main(argv=None) -> int:
     env["foreign_cpu_end"], env["foreign_mem_end"] = foreign_processes()
     base = tps["base"]
     rows = {}
-    for c in CONDITIONS:
+    for c in conds:
         v = tps[c]
         overlap = not (min(v) > max(base) or max(v) < min(base))
         rows[c] = {
+            "delta_launches": launches[c],
             "tok_s": v,
             "mean": statistics.mean(v),
             "min": min(v),
@@ -177,6 +212,7 @@ def main(argv=None) -> int:
             "cost_vs_base": 1.0 - statistics.mean(v) / statistics.mean(base),
             "within_noise": c != "base" and overlap,
         }
+    env["lora_kernel_cfg"] = bank.cfg
     out = {"env": env, "args": vars(a), "swaps_per_run": swaps, "conditions": rows}
     name = "lora_study" + (f"_{a.label}" if a.label else "")
     path = os.path.join(os.path.dirname(__file__), "..", "results", f"{name}.json")
