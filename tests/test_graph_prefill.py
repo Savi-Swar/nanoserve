@@ -139,3 +139,21 @@ def test_info_reports_no_graph_prefill_off_cuda(m):
         assert s.info()["graph_prefill"] is None
     finally:
         s.stop()
+
+
+def test_gprefill_check_helpers_admit_and_decode(m, ref):
+    """bench/gprefill_check.py's admission timer leaves the state empty and
+    its decode returns each row's greedy tokens (the GPU check itself needs
+    CUDA)."""
+    from bench.gprefill_check import _admit_ms, _decode, first_diff
+    from server.paged_exec import PagedBatchState
+
+    st = PagedBatchState(m, num_blocks=256, block_size=4)
+    ids = [m.encode(p) for p in PROMPTS[:3]]
+    ms = _admit_ms(st, ids, m.sync, repeats=2)
+    assert len(ms) == 2 and st.size == 0 and st.alloc.num_free == 256
+    assert _decode(st, ids, N) == ref[:3]
+    assert st.alloc.num_free == 256
+    assert first_diff([1, 2, 3], [1, 2, 3]) is None
+    assert first_diff([1, 2, 3], [1, 5, 3]) == 1
+    assert first_diff([1, 2], [1, 2, 3]) == 2

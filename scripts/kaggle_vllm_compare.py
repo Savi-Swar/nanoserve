@@ -11,6 +11,10 @@ Phase "prefix" serves the shared-prefix workload with the gather engine
 without and with --prefix-cache, vLLM as the reference, both orders.
 Phase "fusedpc" does the same with ENGINE (the fused graphed engine), on the
 short workload and on shared-prefix.
+Phase "gprefill" measures the captured prefill (NANOSERVE_GRAPH_PREFILL):
+bench.gprefill_check (token agreement with the eager prefill, admission
+time at batch 1/8/32), then served A/Bs against vLLM on the short workload
+and, with the prefix cache, on shared-prefix.
 Phase "beat" is the screen for a copy-heavy workload (grounded-edit:
 hand a passage back with one rename) at concurrency 1 and 4: vLLM default,
 vLLM with n-gram speculation, nanoserve's ENGINE and nanoserve spec_cont
@@ -302,6 +306,64 @@ def fusedpc_phase() -> int:
                 f = f"{REPO}/results/{stem}_{tag}.{ext}"
                 if os.path.exists(f):
                     shutil.copy(f, OUT)
+    return rc
+
+
+def gprefill_phase() -> int:
+    """The captured prefill, one session:
+    1. its CPU tests on this image, then bench.gprefill_check on CUDA: rows
+       equal to the eager prefill after 64 greedy tokens, and the batch's
+       admission time with and without it (short and shared-prefix prompts,
+       batch 1/8/32);
+    2. served short workload, c 1/8/32, in the order vLLM + on | off | off |
+       on + vLLM (the flag reaches the server through the environment), so
+       on/off and vLLM/nanoserve are both compared in both orders;
+    3. served shared-prefix with the flag on: vLLM, nanoserve and
+       nanoserve_prefix (the prefix cache, hits of 128+ tokens), both orders.
+    Each file is copied to OUT as it is written."""
+    install_vllm()
+    rc = sh(
+        ".venv/bin/python -m pytest -q -rs -p no:warnings tests/test_graph_prefill.py "
+        f"> {OUT}/gprefill_pytest.txt 2>&1; rc=$?; cat {OUT}/gprefill_pytest.txt; exit $rc",
+        cwd=REPO,
+        check=False,
+    )
+    rc |= sh(
+        f".venv/bin/python -m bench.gprefill_check --device cuda --model {MODEL} "
+        "--batch 1 8 32 --max-tokens 64 --repeats 10 --label t4",
+        cwd=REPO,
+        check=False,
+    )
+    f = f"{REPO}/results/gprefill_check_t4.json"
+    if os.path.exists(f):
+        shutil.copy(f, OUT)
+
+    def served(wl: str, servers: str, flag: str, name: str) -> int:
+        r = sh(
+            f"NANOSERVE_GRAPH_PREFILL={flag} .venv/bin/python -m bench.compare "
+            f"--workload {wl} --servers {servers} "
+            f"--vllm-python {VLLM_VENV}/bin/python --engine {ENGINE} --device cuda "
+            f"--model {MODEL} --concurrency 1 8 32 --runs {RUNS} --warmup 8 "
+            "--wait-quiet 60 --max-swap-gb 0 "
+            f"--out {OUT}/gprefill_t4_{name}.json --md {OUT}/gprefill_t4_{name}.md",
+            cwd=REPO,
+            check=False,
+        )
+        return r
+
+    rc |= served("short", "vllm nanoserve", "1", "short_vllm_on")
+    rc |= served("short", "nanoserve", "0", "short_off_1")
+    rc |= served("short", "nanoserve", "0", "short_off_2")
+    rc |= served("short", "nanoserve vllm", "1", "short_on_vllm")
+    rc |= served(
+        "shared-prefix", "vllm nanoserve nanoserve_prefix", "1", "shared_vllm_first"
+    )
+    rc |= served(
+        "shared-prefix",
+        "nanoserve_prefix nanoserve vllm",
+        "1",
+        "shared_nanoserve_first",
+    )
     return rc
 
 
@@ -640,6 +702,8 @@ def main() -> int:
         rc |= prefix_phase()
     if "fusedpc" in PHASES:
         rc |= fusedpc_phase()
+    if "gprefill" in PHASES:
+        rc |= gprefill_phase()
     if "ttft" in PHASES:
         rc |= ttft_phase()
     if "ttftmin" in PHASES:
