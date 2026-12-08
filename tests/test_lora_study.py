@@ -42,3 +42,19 @@ def test_each_condition_runs_and_only_the_kernel_ones_take_the_delta_path():
         assert sorted(bank.names()) == ["a0", "a1", "a2"]
         kernel_on[cond] = bank.kernel
     assert kernel_on["mixed_k"] and not kernel_on["mixed"]
+
+
+def test_each_kernel_condition_is_set_against_the_one_it_replaces():
+    tps = {
+        "base": [100.0, 101.0],
+        "mixed": [80.0, 82.0],
+        "mixed_k": [90.0, 92.0],  # apart from mixed
+        "hotswap": [75.0, 79.0],
+        "hotswap_k": [78.0, 80.0],  # overlaps hotswap
+    }
+    ab = ls.kernel_vs_matmul(tps)
+    assert set(ab) == {"mixed_k", "hotswap_k"}
+    assert ab["mixed_k"]["vs"] == "mixed" and not ab["mixed_k"]["within_noise"]
+    assert abs(ab["mixed_k"]["change"] - (91.0 / 81.0 - 1.0)) < 1e-12
+    assert ab["hotswap_k"]["vs"] == "hotswap" and ab["hotswap_k"]["within_noise"]
+    assert ls.kernel_vs_matmul({"base": [1.0], "mixed": [1.0]}) == {}

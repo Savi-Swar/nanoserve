@@ -375,3 +375,51 @@ def test_admin_hot_load_and_unload(tmp_path, adapters):
     finally:
         httpd.shutdown()
         svc.stop()
+
+
+def test_a_load_during_an_apply_gets_its_own_slot(adapters, monkeypatch):
+    """apply_pending takes the queued loads out of pending and records their
+    slots; a load() from another thread in between saw the slot in neither
+    and took it again (two names, one adapter's weights). The load must wait
+    for the apply, then pick another slot."""
+    m = tiny_runner()
+    bank = LoRABank(m.model, max_adapters=4, max_rank=8)
+    bank.load("x", adapters["x"])
+    real = bank._set_scale
+    side = []
+
+    def mid_apply(slot, value):
+        if not side:  # once, from inside the first apply
+            t = threading.Thread(target=bank.load, args=("z", adapters["y"]))
+            side.append(t)
+            t.start()
+            t.join(timeout=0.5)  # blocked on the bank's lock, or done
+        real(slot, value)
+
+    monkeypatch.setattr(bank, "_set_scale", mid_apply)
+    bank.apply_pending()
+    side[0].join(timeout=10)
+    assert not side[0].is_alive()
+    bank.apply_pending()
+    assert set(bank.slots) == {"x", "z"}
+    assert bank.slots["x"] != bank.slots["z"]
+    A, _ = adapters["x"]["weights"][(0, "q_proj")]
+    assert torch.equal(bank.layers[(0, "q_proj")].A[bank.slots["x"], :4], A)
+
+
+def test_rows_outside_the_bank_are_refused(adapters):
+    _, bank = _with_bank(adapters)
+    bank.set_rows([0, 4])  # max_adapters 4: slots 0..4
+    with pytest.raises(ValueError, match="outside"):
+        bank.set_rows([0, 5])
+    with pytest.raises(ValueError, match="outside"):
+        bank.set_rows([-1])
+
+
+def test_the_bank_reads_the_kernel_flag_from_the_environment(monkeypatch):
+    monkeypatch.setenv("NANOSERVE_LORA_KERNEL", "1")
+    assert LoRABank(tiny_runner().model, max_adapters=2, max_rank=4).kernel is True
+    on = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4, kernel=False)
+    assert on.kernel is False  # an explicit argument wins
+    monkeypatch.setenv("NANOSERVE_LORA_KERNEL", "0")
+    assert LoRABank(tiny_runner().model, max_adapters=2, max_rank=4).kernel is False

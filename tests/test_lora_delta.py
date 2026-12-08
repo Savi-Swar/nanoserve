@@ -70,11 +70,46 @@ def test_launcher_adds_in_place_through_a_view_without_triton_on_cpu():
     assert torch.equal(y3[:, 0], want) and torch.equal(out, want)  # y3 itself changed
 
 
-def test_kernel_is_refused_off_cuda_and_for_ranks_it_cannot_tile():
-    A, B, scale = _bank()
+class _OnCuda:
+    """A tensor that says it is on CUDA (kernel_ok reads only metadata)."""
+
+    def __init__(self, t):
+        self.t = t
+        self.is_cuda = True
+        self.shape, self.dtype = t.shape, t.dtype
+
+    def stride(self, *a):
+        return self.t.stride(*a)
+
+
+def test_kernel_is_refused_off_cuda_and_for_ranks_it_cannot_tile(monkeypatch):
+    A, B, scale = _bank()  # rank 4
     x, y = torch.zeros(2, 24), torch.zeros(2, 40)
     slots = torch.tensor([1, 2])
     assert not ld.kernel_ok(y, x, A, B, slots)  # CPU tensors
+    monkeypatch.setattr(ld, "HAS_TRITON", True)
+    assert ld.kernel_ok(_OnCuda(y), x, A, B, slots)
+    for R in (3, 6, 12):  # tl.arange cannot tile a rank that is not 2^k
+        A3, B3 = torch.zeros(5, R, 24), torch.zeros(5, 40, R)
+        assert not ld.kernel_ok(_OnCuda(y), x, A3, B3, slots)
+    assert not ld.kernel_ok(_OnCuda(y), x, A, B, slots.int())
+    assert not ld.kernel_ok(_OnCuda(y), x.t().contiguous().t(), A, B, slots)
+
+
+def test_shapes_that_do_not_fit_are_refused_before_any_launch():
+    A, B, scale = _bank()  # S 5, R 4, K 24, N 40
+    x, y = torch.zeros(2, 24), torch.zeros(2, 40)
+    slots = torch.tensor([1, 2])
+    ld.check_shapes(y, x, A, B, scale, slots)
+    bad = {
+        "x": (y, torch.zeros(2, 23), A, B, scale, slots),
+        "slots": (y, x, A, B, scale, torch.tensor([1, 2, 3])),
+        "B": (torch.zeros(2, 41), x, A, B, scale, slots),
+        "scale": (y, x, A, B, scale[:4], slots),
+    }
+    for name, args in bad.items():
+        with pytest.raises(ValueError, match=name):
+            ld.lora_delta_(*args)
 
 
 def test_split_len_covers_n_in_whole_blocks():
@@ -106,7 +141,15 @@ def test_cfg_from_env(monkeypatch):
         "block_k": 128,
         "n_split": 512,
     }
-    for bad in ('{"block": 128}', '{"block_k": "big"}'):
+    for bad in (
+        '{"block": 128}',
+        '{"block_k": "big"}',
+        '{"block_k": true}',
+        '{"block_k": 96}',
+        '{"block_n": 0}',
+        '{"num_warps": 3}',
+        '{"n_split": -1}',
+    ):
         monkeypatch.setenv("NANOSERVE_LORA_KERNEL_CFG", bad)
         with pytest.raises(ValueError):
             ld.cfg_from_env()

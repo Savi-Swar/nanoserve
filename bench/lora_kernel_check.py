@@ -96,15 +96,26 @@ def cell(runner, bank, ids, names, n: int) -> dict:
                 "tie": is_tie(m, g[k], w[k]),
             }
         )
+    kl = lora_delta.KERNEL_CALLS - before[0]
+    rl = lora_delta.REFERENCE_CALLS - before[1]
     return {
         "batch": len(ids),
         "tokens": n,
         "rows_equal": len(ids) - len(diffs),
         "diffs": diffs,
         "passes": all(d["tie"] for d in diffs),
-        "kernel_launches": lora_delta.KERNEL_CALLS - before[0],
-        "reference_launches": lora_delta.REFERENCE_CALLS - before[1],
+        "kernel_launches": kl,
+        "reference_launches": rl,
+        # token equality is only about the kernel if every delta went through it
+        "kernel_ran": kl > 0 and rl == 0,
     }
+
+
+def gate(cells: list[dict]) -> bool:
+    """The check for turning the flag on: every batch passes the tie rule
+    and took the Triton kernel for every delta (a refused shape falls back
+    to the torch reference, which would pass without testing the kernel)."""
+    return bool(cells) and all(c["passes"] and c["kernel_ran"] for c in cells)
 
 
 def main(argv=None) -> int:
@@ -147,7 +158,8 @@ def main(argv=None) -> int:
         print(
             f"batch {B}: {c['rows_equal']}/{B} rows equal, passes {c['passes']}, "
             f"{c['kernel_launches']} kernel launches, "
-            f"{c['reference_launches']} reference",
+            f"{c['reference_launches']} reference"
+            + ("" if c["kernel_ran"] else " (the kernel did not take every delta)"),
             flush=True,
         )
     res = {
@@ -156,7 +168,7 @@ def main(argv=None) -> int:
         "dtype": str(runner.dtype),
         "lora_kernel_cfg": bank.cfg,
         "cells": cells,
-        "passes": all(c["passes"] for c in cells),
+        "passes": gate(cells),
         "wall_s": time.time() - t0,
     }
     out = os.path.join(

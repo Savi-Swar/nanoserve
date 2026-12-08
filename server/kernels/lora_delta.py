@@ -66,9 +66,19 @@ def cfg_from_env() -> dict | None:
         return None
     cfg = json.loads(raw)
     unknown = set(cfg) - set(DEFAULT_CFG)
-    if unknown or not all(isinstance(v, int) for v in cfg.values()):
+    if unknown or not all(type(v) is int for v in cfg.values()):
         raise ValueError(f"NANOSERVE_LORA_KERNEL_CFG: bad config {raw!r}")
+    # tl.arange needs power-of-two blocks; split_len divides by block_n
+    for k in ("block_k", "block_n", "num_warps"):
+        if k in cfg and not _pow2(cfg[k]):
+            raise ValueError(f"NANOSERVE_LORA_KERNEL_CFG: {k} must be a power of two")
+    if cfg.get("n_split", 0) < 0:
+        raise ValueError("NANOSERVE_LORA_KERNEL_CFG: n_split must be 0 or more")
     return cfg
+
+
+def _pow2(v: int) -> bool:
+    return v > 0 and v & (v - 1) == 0
 
 
 def _cdiv(a: int, b: int) -> int:
@@ -168,7 +178,7 @@ def kernel_ok(y, x, A, B, slots) -> bool:
     return (
         HAS_TRITON
         and y.is_cuda
-        and R & (R - 1) == 0
+        and _pow2(R)
         and y.stride(-1) == 1
         and x.stride(-1) == 1
         and A.stride(-1) == 1
@@ -176,6 +186,25 @@ def kernel_ok(y, x, A, B, slots) -> bool:
         and slots.dtype == torch.int64
         and A.dtype == B.dtype
     )
+
+
+def check_shapes(y, x, A, B, scale, slots) -> None:
+    """Raise on shapes that do not fit together. The kernel itself checks
+    nothing and would read out of bounds; this looks at sizes only (no device
+    sync). The slots' values are bounded where they are set
+    (LoRABank.set_rows)."""
+    M, N = y.shape
+    S, R, K = A.shape
+    want = {
+        "x": ((M, K), tuple(x.shape)),
+        "B": ((S, N, R), tuple(B.shape)),
+        "scale": ((S,), tuple(scale.shape)),
+        "slots": ((M,), tuple(slots.shape)),
+    }
+    bad = {k: v for k, v in want.items() if v[0] != v[1]}
+    if bad:
+        detail = ", ".join(f"{k} {got} (want {w})" for k, (w, got) in bad.items())
+        raise ValueError(f"lora_delta_: y {(M, N)}, A {(S, R, K)}; {detail}")
 
 
 def lora_delta_(
@@ -190,6 +219,7 @@ def lora_delta_(
     """In place: y [M, N] += scale[s] * B[s] (A[s] x) for each row's slot s.
     x [M, K], A [S, R, K], B [S, N, R], scale [S] fp32, slots [M] int64."""
     global KERNEL_CALLS, REFERENCE_CALLS
+    check_shapes(y, x, A, B, scale, slots)
     if not kernel_ok(y, x, A, B, slots):
         REFERENCE_CALLS += 1
         y.copy_(reference_delta(y, x, A, B, scale, slots))

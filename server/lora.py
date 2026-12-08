@@ -262,32 +262,37 @@ class LoRABank:
     def apply_pending(self) -> None:
         if not self._pending:
             return
+        # The lock is held until every slot is recorded: load() picks a free
+        # slot from slots and pending, and a load taken out of pending but not
+        # yet in slots would be in neither (two names on one slot). The
+        # copies only enqueue device work; staging happened in load().
         with self._lock:
             work, self._pending = self._pending, []
-        for item in work:
-            if item[0] == "load":
-                _, name, slot, staged, scale = item
-                for g, (t, _) in self._packs.items():
-                    t[:, slot].copy_(staged[g])
-                self._set_scale(slot, scale)
-                self.draining.discard(name)
-                self.slots[name] = slot
-                self.loads += 1
-            else:
-                name = item[1]
-                slot = self.slots.get(name)
-                if slot is None:
-                    continue
-                self.draining.add(name)
-                if self.refs[slot] == 0:
-                    self._free(name)
-        self.epoch += 1
+            for item in work:
+                if item[0] == "load":
+                    _, name, slot, staged, scale = item
+                    for g, (t, _) in self._packs.items():
+                        t[:, slot].copy_(staged[g])
+                    self._set_scale(slot, scale)
+                    self.draining.discard(name)
+                    self.slots[name] = slot
+                    self.loads += 1
+                else:
+                    name = item[1]
+                    slot = self.slots.get(name)
+                    if slot is None:
+                        continue
+                    self.draining.add(name)
+                    if self.refs[slot] == 0:
+                        self._free(name)
+            self.epoch += 1
 
     def _set_scale(self, slot: int, value: float) -> None:
         self.scale[slot] = value
         self.scale_t[slot] = value
 
     def _free(self, name: str) -> None:
+        """Caller holds the lock (load() reads slots and refs under it)."""
         slot = self.slots.pop(name)
         self.draining.discard(name)
         for t, _ in self._packs.values():
@@ -306,24 +311,30 @@ class LoRABank:
         self.apply_pending()
         if name not in self.slots or name in self.draining:
             raise KeyError(f"adapter {name!r} not loaded")
-        slot = self.slots[name]
-        self.refs[slot] += 1
+        with self._lock:
+            slot = self.slots[name]
+            self.refs[slot] += 1
         return slot
 
     def release(self, slot: int) -> None:
         if slot == 0:
             return
-        self.refs[slot] -= 1
-        if self.refs[slot] == 0:
-            for name, s in list(self.slots.items()):
-                if s == slot and name in self.draining:
-                    self._free(name)
-                    self.epoch += 1
+        with self._lock:
+            self.refs[slot] -= 1
+            if self.refs[slot] == 0:
+                for name, s in list(self.slots.items()):
+                    if s == slot and name in self.draining:
+                        self._free(name)
+                        self.epoch += 1
 
     def set_rows(self, slots: list[int]) -> None:
         """Slots of the rows in the next forward, in batch order."""
         self.apply_pending()
         slots = list(slots)
+        bad = [s for s in slots if not 0 <= s <= self.max_adapters]
+        if bad:
+            # the delta kernel indexes the bank by these without a bound check
+            raise ValueError(f"slots outside 0..{self.max_adapters}: {bad[:3]}")
         if slots == self._row_slots:
             return  # same rows as the last forward: keep the cached gathers
         self._row_slots = slots
