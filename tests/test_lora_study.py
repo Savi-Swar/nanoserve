@@ -58,3 +58,22 @@ def test_each_kernel_condition_is_set_against_the_one_it_replaces():
     assert abs(ab["mixed_k"]["change"] - (91.0 / 81.0 - 1.0)) < 1e-12
     assert ab["hotswap_k"]["vs"] == "hotswap" and ab["hotswap_k"]["within_noise"]
     assert ls.kernel_vs_matmul({"base": [1.0], "mixed": [1.0]}) == {}
+
+
+def test_the_result_rows_carry_cost_and_the_kernel_comparison():
+    tps = {
+        "base": [100.0, 101.0],
+        "idle": [99.0, 102.0],
+        "mixed": [80.0, 82.0],
+        "mixed_k": [90.0, 92.0],
+    }
+    launches = {c: {"kernel": 0, "reference": 0} for c in tps}
+    launches["mixed_k"]["kernel"] = 7
+    rows = ls.condition_rows(tps, launches)
+    assert list(rows) == list(tps)
+    assert rows["mixed_k"]["vs_matmul"] == ls.kernel_vs_matmul(tps)["mixed_k"]
+    assert rows["mixed_k"]["delta_launches"] == {"kernel": 7, "reference": 0}
+    assert "vs_matmul" not in rows["mixed"]
+    assert rows["idle"]["within_noise"] and not rows["mixed"]["within_noise"]
+    assert not rows["base"]["within_noise"] and rows["base"]["cost_vs_base"] == 0.0
+    assert abs(rows["mixed"]["cost_vs_base"] - (1 - 81.0 / 100.5)) < 1e-12

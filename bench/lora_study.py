@@ -74,6 +74,27 @@ def kernel_vs_matmul(tps: dict[str, list[float]]) -> dict[str, dict]:
     return out
 
 
+def condition_rows(tps: dict[str, list[float]], launches: dict) -> dict[str, dict]:
+    """The result file's row per condition: runs, spread, cost against base
+    (and whether it is within the base runs' range), delta launches, and for
+    a kernel condition its change against the two-matmul one (vs_matmul)."""
+    base = tps["base"]
+    rows = {}
+    for c, v in tps.items():
+        rows[c] = {
+            "delta_launches": launches[c],
+            "tok_s": v,
+            "mean": statistics.mean(v),
+            "min": min(v),
+            "max": max(v),
+            "cost_vs_base": 1.0 - statistics.mean(v) / statistics.mean(base),
+            "within_noise": c != "base" and ranges_overlap(v, base),
+        }
+    for c, r in kernel_vs_matmul(tps).items():
+        rows[c]["vs_matmul"] = r
+    return rows
+
+
 def rotation(conds: tuple[str, ...], run: int) -> tuple[str, ...]:
     """Run `run`'s order: the list rotated by one more each run, so every
     condition takes every position."""
@@ -221,23 +242,8 @@ def main(argv=None) -> int:
     env["row_gates"] = gates
     env["load_avg_end"] = os.getloadavg()
     env["foreign_cpu_end"], env["foreign_mem_end"] = foreign_processes()
-    base = tps["base"]
-    rows = {}
-    for c in conds:
-        v = tps[c]
-        overlap = ranges_overlap(v, base)
-        rows[c] = {
-            "delta_launches": launches[c],
-            "tok_s": v,
-            "mean": statistics.mean(v),
-            "min": min(v),
-            "max": max(v),
-            "cost_vs_base": 1.0 - statistics.mean(v) / statistics.mean(base),
-            "within_noise": c != "base" and overlap,
-        }
-    ab = kernel_vs_matmul(tps)
-    for c, r in ab.items():
-        rows[c]["vs_matmul"] = r
+    rows = condition_rows(tps, launches)
+    ab = {c: r["vs_matmul"] for c, r in rows.items() if "vs_matmul" in r}
     env["lora_kernel_cfg"] = bank.cfg
     out = {"env": env, "args": vars(a), "swaps_per_run": swaps, "conditions": rows}
     name = "lora_study" + (f"_{a.label}" if a.label else "")
