@@ -128,6 +128,51 @@ def test_prefix_cache_hits_stay_exact(m):
         st.evict([0])
 
 
+def test_prefix_hits_of_different_lengths_share_one_forward(m):
+    """Several hits admitted together run as one batch: pasts of different
+    cached lengths left-padded, suffixes of different lengths left-padded.
+    Each row decodes exactly its naive greedy output, each writes its
+    suffix after its own cached blocks, and every block comes back."""
+    from server.paged_exec import PagedBatchState
+
+    long_pre = "You are a terse assistant who answers in one line. " * 2
+    short_pre = "Be brief. " * 2
+    seeds = [long_pre + "seed", short_pre + "seed"]
+    prompts = [
+        long_pre + "hi",
+        short_pre + "what is a hash map, in one line?",
+        long_pre + "the quick brown fox jumps over",
+        "no shared prefix here",
+    ]
+
+    def naive(p, n=12):
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, _sp(n))]
+        while len(toks) < n:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, _sp(n)))
+        return toks
+
+    st = PagedBatchState(m, num_blocks=256, block_size=4, prefix_cache=True)
+    st.add([Request(i, p, _sp(1)) for i, p in enumerate(seeds)])
+    _drain(st)
+    st.evict(list(range(st.size)))
+    reqs = [Request(10 + i, p, _sp(12)) for i, p in enumerate(prompts)]
+    calls = []
+    orig = st._add_prefix
+    st._add_prefix = lambda hits: (calls.append(len(hits)), orig(hits))[1]
+    st.add(reqs)
+    _drain(st)
+    assert calls == [3]  # the three hits in one forward, the miss apart
+    cached = [r.cached_tokens for r in reqs]
+    assert cached[0] > 0 and cached[1] > 0 and cached[2] > 0
+    assert len({cached[0], cached[1]}) == 2  # different past lengths
+    for r, p in zip(reqs, prompts):
+        assert r.output_tokens == naive(p)
+    st.evict(list(range(st.size)))
+    assert st.alloc.num_free == 256
+
+
 def test_speculative_states_match_reference(m, ref):
     from server.spec_batched import SpecPagedState
     from server.spec_draft import DraftSpecEngine

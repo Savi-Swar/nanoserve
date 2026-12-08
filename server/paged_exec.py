@@ -112,20 +112,25 @@ class PagedKVStore:
             self._flat(self.key[li]).index_copy_(0, s, k)
             self._flat(self.val[li]).index_copy_(0, s, v)
 
-    def write_batch(self, tables, lengths, k_layers, v_layers):
+    def write_batch(self, tables, lengths, k_layers, v_layers, starts=None):
         """Write a left-padded prompt batch in one index_copy_ per layer.
         k_layers[li]/v_layers[li] are [B', n_kv, W, head_dim] with prompt j's
         `lengths[j]` tokens at positions W - lengths[j] .. W; rows past
-        len(tables) are ignored. Same values as one write_range per row,
-        without the per-row launches."""
+        len(tables) are ignored. Row j lands at sequence positions
+        starts[j] .. starts[j] + lengths[j] (default 0: a whole prompt; a
+        prefix hit's suffix starts after its cached blocks). Same values as
+        one write_range per row, without the per-row launches."""
         W = k_layers[0].shape[2]
         rows, cols, slots = [], [], []
         bs = self.block_size
-        for j, (table, n) in enumerate(zip(tables, lengths)):
+        if starts is None:
+            starts = [0] * len(tables)
+        for j, (table, n, a) in enumerate(zip(tables, lengths, starts)):
             for p in range(n):
                 rows.append(j)
                 cols.append(W - n + p)
-                slots.append(table[p // bs] * bs + p % bs)
+                q = a + p
+                slots.append(table[q // bs] * bs + q % bs)
         dev0 = self.layer_dev[0]
         rows_t = torch.tensor(rows, dtype=torch.long).to(dev0, non_blocking=True)
         cols_t = torch.tensor(cols, dtype=torch.long).to(dev0, non_blocking=True)
@@ -434,14 +439,16 @@ class PagedBatchState:
             raise ValueError("request names a LoRA adapter but none are loaded")
         if self.prefix_cache:
             # requests whose leading blocks are in the pool prefill only their
-            # suffix, one at a time; the rest take the batched path
-            misses = []
+            # suffix, all hits in one forward; the rest take the batched path
+            hits, misses = [], []
             for r, ids in zip(reqs, enc):
                 hit = self._hit(ids)
                 if hit:
-                    self._add_prefix(r, ids, hit)
+                    hits.append((r, ids, hit))
                 else:
                     misses.append((r, ids))
+            if hits:
+                self._add_prefix(hits)
             if misses:
                 self._add_batched([r for r, _ in misses], [i for _, i in misses])
         else:
@@ -450,46 +457,67 @@ class PagedBatchState:
             self._rebuild_fused()
 
     @torch.no_grad()
-    def _add_prefix(self, r: Request, ids: list[int], blocks: list[int]):
-        """Admit one request whose first len(blocks) blocks are cached:
-        gather their KV as the past, run the suffix at positions
-        [Lh, L), write the suffix KV into fresh blocks."""
+    def _add_prefix(self, hits: list[tuple[Request, list[int], list[int]]]):
+        """Admit requests whose leading blocks are cached, in one forward.
+        Row i's cached blocks give Lh_i tokens of past; its suffix
+        ids[Lh_i:] runs at positions [Lh_i, L_i). The pasts are gathered
+        left-padded to the longest (gather_batch) and the suffixes
+        left-padded to the longest, so the keys are [past pad | past |
+        suffix pad | suffix] with the pads masked; each row's suffix KV is
+        then written into its fresh blocks after the shared ones. One
+        request at a time used to run one batch-1 forward each, which at
+        concurrency 32 on shared-prefix serialized the whole admission."""
         dev = self.m.device
-        L = len(ids)
-        Lh = len(blocks) * self.block_size
-        keys, vals, _ = self.store.gather_batch([blocks], [Lh], Lh)
+        bs = self.block_size
+        Lh = [len(b) * bs for _, _, b in hits]
+        suf = [ids[a:] for (_, ids, _), a in zip(hits, Lh)]
+        P, S = max(Lh), max(len(x) for x in suf)
+        keys, vals, pmask = self.store.gather_batch([b for _, _, b in hits], Lh, P)
         cache = DynamicCache()
         for li in range(self.store.n_layers):
             cache.update(keys[li], vals[li], li)
-        pos = torch.arange(Lh, L, device=dev)
+        pad_id = self.m.tokenizer.pad_token_id or self.m.eos_id or 0
+        input_ids, smask, pos = [], [], []
+        for x, a in zip(suf, Lh):
+            padn = S - len(x)
+            input_ids.append([pad_id] * padn + x)
+            smask.append([0] * padn + [1] * len(x))
+            pos.append([0] * padn + list(range(a, a + len(x))))
+        mask = torch.cat([pmask, torch.tensor(smask, device=dev)], dim=1)
         out = self.m.model(
-            input_ids=torch.tensor([ids[Lh:]], device=dev),
-            attention_mask=torch.ones(1, L, dtype=torch.long, device=dev),
-            position_ids=pos.unsqueeze(0),
+            input_ids=torch.tensor(input_ids, device=dev),
+            attention_mask=mask,
+            position_ids=torch.tensor(pos, device=dev),
             past_key_values=cache,
             use_cache=True,
-            cache_position=pos,
+            cache_position=torch.arange(P, P + S, device=dev),
             logits_to_keep=1,
         )
-        first = _sample_batch(out.logits[:, -1, :], [r])
+        rs = [r for r, _, _ in hits]
+        first = _sample_batch(out.logits[:, -1, :], rs)
         self.m.sync()
         t = time.perf_counter()
-        sid = self._next_sid
-        self._next_sid += 1
-        self.alloc.add_seq(sid, L + r.sampling.max_tokens, shared=blocks)
-        table = self.alloc.tables[sid]
         full = out.past_key_values
-        k_layers = [
-            full.layers[li].keys[0, :, Lh:, :] for li in range(self.store.n_layers)
-        ]
-        v_layers = [
-            full.layers[li].values[0, :, Lh:, :] for li in range(self.store.n_layers)
-        ]
-        self.store.write_range(table, Lh, k_layers, v_layers, L - Lh)
-        self.alloc.register(sid, ids, L)
-        self.alloc.note(L, Lh)
-        r.cached_tokens = Lh
-        self._admit_row(r, ids, sid, int(first[0]), t)
+        n_l = self.store.n_layers
+        sids, tables = [], []
+        for r, ids, blocks in hits:
+            sid = self._next_sid
+            self._next_sid += 1
+            self.alloc.add_seq(sid, len(ids) + r.sampling.max_tokens, shared=blocks)
+            sids.append(sid)
+            tables.append(self.alloc.tables[sid])
+        self.store.write_batch(
+            tables,
+            [len(x) for x in suf],
+            [full.layers[li].keys[:, :, P:, :] for li in range(n_l)],
+            [full.layers[li].values[:, :, P:, :] for li in range(n_l)],
+            starts=Lh,
+        )
+        for i, ((r, ids, _), sid, a) in enumerate(zip(hits, sids, Lh)):
+            self.alloc.register(sid, ids, len(ids))
+            self.alloc.note(len(ids), a)
+            r.cached_tokens = a
+            self._admit_row(r, ids, sid, int(first[i]), t)
 
     def _admit_row(self, r: Request, ids: list[int], sid: int, tok: int, t: float):
         r.output_tokens.append(tok)
