@@ -166,6 +166,94 @@ def test_kernel_compiles_for_the_t4_without_a_gpu(rank, cfg):
     assert k.asm["cubin"]
 
 
+def _within_fp32_bound(got, y, x, A, B, scale, slots):
+    """got is y + scale B (A x) computed in fp32 in some order and rounded
+    once to fp16. Against the float64 result it may be off by one fp16 step
+    plus fp32's summation error, at most (K + R + 2) units of 2^-24 times
+    the sum of the terms' magnitudes. A "one fp16 step" rule alone fails
+    where y and the delta nearly cancel: the result is small, its fp16 step
+    finer than fp32's error on the large terms (T4, 2026-12-08: 3 elements
+    of 49152 at M 32, N 1536, K 1536)."""
+    d = torch.float64
+    exact = ld.reference_delta(y.to(d), x.to(d), A, B, scale, slots)
+    a, b = A.index_select(0, slots).to(d), B.index_select(0, slots).to(d)
+    s = scale.index_select(0, slots).to(d)
+    terms = torch.bmm(a.abs(), x.to(d).abs().unsqueeze(2)) * s.abs()[:, None, None]
+    mag = y.to(d).abs() + torch.bmm(b.abs(), terms).squeeze(2)
+    K, R = A.shape[2], A.shape[1]
+    e16 = exact.to(torch.float16).abs()
+    inf = torch.tensor(float("inf"), dtype=torch.float16, device=e16.device)
+    step = (torch.nextafter(e16, inf) - e16).to(d)
+    tol = step + (K + R + 2) * 2.0**-24 * mag
+    return bool(((got.to(d) - exact).abs() <= tol).all())
+
+
+def _near_reference(got, want):
+    """(share of elements more than one fp16 step from the reference, share
+    bitwise equal to it). The fp32 bound is wide (about 11 fp16 steps at
+    K 1536): a precision bug confined to one slot or one column block stays
+    inside it. Against the reference, a correct order is bitwise equal
+    almost everywhere and more than a step off only where the result nearly
+    cancels (3 of 49152 at the T4's failing shape, on CPU)."""
+    inf = torch.tensor(float("inf"), dtype=want.dtype, device=want.device)
+    step = torch.nextafter(want.abs(), inf) - want.abs()
+    off = ((got - want).abs() > step).float().mean().item()
+    return off, (got == want).float().mean().item()
+
+
+def _kernel_order(y, x, A, B, scale, slots, block_k=256, t16_slot=None):
+    """The kernel's summation order on CPU in fp32: t over K in chunks of
+    block_k, then each column's sum over R, then y plus it, rounded once.
+    t16_slot: a bug for the tests, t rounded to fp16 on that slot's rows."""
+    a, b = A.index_select(0, slots).float(), B.index_select(0, slots).float()
+    t = torch.zeros(a.shape[0], a.shape[1])
+    for k in range(0, a.shape[2], block_k):
+        t += (a[:, :, k : k + block_k] * x.float()[:, None, k : k + block_k]).sum(-1)
+    t = t * scale.index_select(0, slots)[:, None]
+    if t16_slot is not None:
+        rows = slots == t16_slot
+        t[rows] = t[rows].half().float()
+    return (y.float() + (b * t[:, None, :]).sum(-1)).to(y.dtype)
+
+
+def test_the_cuda_oracle_allows_another_order_and_catches_a_lost_term():
+    """The inputs of the CUDA run that failed (Modal T4, slots arange(M) % S;
+    the test has since moved row 0 off slot 0), on CPU: the kernel's
+    order differs from the reference by more than one fp16 step on a few
+    cancelling elements, and is within the bound; a kernel that loses one
+    K chunk is not."""
+    M, N, K = 32, 1536, 1536
+    g = torch.Generator().manual_seed(M + N)
+    S, R = 9, 16
+    A = (torch.randn(S, R, K, generator=g) * 0.05).half()
+    B = (torch.randn(S, N, R, generator=g) * 0.05).half()
+    A[0].zero_()
+    B[0].zero_()
+    scale = torch.tensor([0.0] + [2.0] * (S - 1))
+    x = torch.randn(M, K, generator=g).half()
+    y = torch.randn(M, N, generator=g).half()
+    slots = torch.arange(M) % S
+    ref = ld.reference_delta(y, x, A, B, scale, slots)
+    got = _kernel_order(y, x, A, B, scale, slots)
+    inf = torch.tensor(float("inf")).half()
+    step = torch.nextafter(ref.abs(), inf) - ref.abs()
+    assert bool(((got - ref).abs() > step).any())  # the old rule fails here
+    assert _within_fp32_bound(ref, y, x, A, B, scale, slots)
+    assert _within_fp32_bound(got, y, x, A, B, scale, slots)
+    off, equal = _near_reference(got, ref)
+    assert 0 < off < 1e-3 and equal > 0.99
+    # t rounded to fp16 on one slot's rows: inside the bound, caught by the
+    # share of elements more than a step from the reference
+    bug = _kernel_order(y, x, A, B, scale, slots, t16_slot=3)
+    assert _within_fp32_bound(bug, y, x, A, B, scale, slots)
+    assert _near_reference(bug, ref)[0] >= 1e-3
+    lost = x.clone()
+    lost[:, -256:] = 0  # the last K chunk never summed
+    assert not _within_fp32_bound(
+        _kernel_order(y, lost, A, B, scale, slots), y, x, A, B, scale, slots
+    )
+
+
 @pytest.mark.skipif(
     not (ld.HAS_TRITON and torch.cuda.is_available()), reason="needs CUDA and Triton"
 )
@@ -185,16 +273,16 @@ def test_kernel_equals_the_reference_on_cuda(M, N, K, cfg):
     scale = torch.tensor([0.0] + [2.0] * (S - 1)).cuda()
     x = torch.randn(M, K, generator=g).half().cuda()
     y = torch.randn(M, N, generator=g).half().cuda()
-    slots = (torch.arange(M) % S).cuda()
+    slots = ((torch.arange(M) + 1) % S).cuda()  # row 0 on an adapter, not slot 0
     want = ld.reference_delta(y, x, A, B, scale, slots)
     y0 = y.clone()
     calls = ld.KERNEL_CALLS
     ld.lora_delta_(y, x, A, B, scale, slots, cfg)
     assert ld.KERNEL_CALLS == calls + 1
-    # fp32 sums in a different order: at most one fp16 step apart
-    step = (
-        torch.nextafter(want.abs(), torch.tensor(float("inf"), device="cuda").half())
-        - want.abs()
-    )
-    assert bool(((y - want).abs() <= step).all())
+    assert _within_fp32_bound(want, y0, x, A, B, scale, slots)  # the oracle itself
+    assert _within_fp32_bound(y, y0, x, A, B, scale, slots)
+    # the same math in another order: bitwise equal almost everywhere, more
+    # than a step off only on the rare cancelling element
+    off, equal = _near_reference(y, want)
+    assert off < 1e-3 and equal > 0.99
     assert torch.equal(y[slots == 0], y0[slots == 0])
