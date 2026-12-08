@@ -857,9 +857,10 @@ under scripted load from outside (`.github/workflows/soak.yml`,
 `bench/soak.py`): legs of just under six hours on GitHub runners, each
 dispatching the next, send a steady stream of streamed chat requests under
 the public rate limit, a health check every minute, and a burst every two
-hours that must draw `429` responses and no `5xx`. Each leg's log and the rendered status
-page land on the `soak` branch; time between legs counts as unmeasured, not
-up.
+hours meant to draw `429` responses and no `5xx`. Each leg's log and the
+rendered status page land on the `soak` branch; time between legs counts as
+unmeasured, not up. The soak ran to completion; its result is under
+[Limits and negative results](#limits-and-negative-results).
 `tests/test_readme_numbers.py` fails if a number in this README is not
 generated or mapped to a committed result.
 
@@ -883,6 +884,20 @@ generated or mapped to a committed result.
   issuing kernels from the CPU at every prompt length measured, so launch
   overhead, not the LM head, is most of what is left, and a graphed or
   compiled prefill is the next lever.
+- **The public endpoint's availability is the laptop's, not the server's.**
+  The 72-hour soak covered 74.17 h. Chat requests succeeded 75.7% of the
+  time and health checks 72.7%
+  ([cause split](results/soak_causes_20261204T1834Z.json), a manual stop's
+  28 rows left out). The Mac hosting it was asleep for 30.55 of those hours,
+  on battery with the lid closed, where `caffeinate` does not hold
+  ([sleep intervals](results/soak_mac_sleep_20261204T1834Z.csv), from
+  `pmset -g log`; `bench/soak_causes.py`). Of 3,056 chat failures, 3,055
+  came within 90 s of a sleep interval, as did all 1,175 health failures.
+  While the Mac was awake, chat succeeded on 7,568 of 7,569 requests (the
+  miss was a 429 right after a burst) and health on 2,496 of 2,496. The
+  bursts also drew 503s, not only 429s: the public queue holds 8, so the
+  server sheds what the rate limiter lets through. No availability target
+  is claimed; a 24/7 endpoint needs always-on hardware.
 - **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
   session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
   (`results/summary.txt`).
