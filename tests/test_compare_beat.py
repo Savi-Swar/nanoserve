@@ -100,6 +100,14 @@ def test_vllm_ngram_passes_the_speculative_config():
     assert spec.cmd[: len(plain.cmd)] == plain.cmd
 
 
+def test_vllm_is_launched_with_its_own_sampling_defaults():
+    # not the model's generation_config.json: Qwen2.5-*-Instruct ships a
+    # repetition penalty there, which would stay on under temperature 0
+    for kw in ({}, {"speculative": True}, {"prefix_cache": False}):
+        cmd = compare.vllm_spec(_args("--servers", "vllm"), 1, **kw).cmd
+        assert cmd[cmd.index("--generation-config") + 1] == "vllm"
+
+
 # --------------------------------------------------------------------------
 # speculation counters
 # --------------------------------------------------------------------------

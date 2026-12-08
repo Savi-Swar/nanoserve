@@ -281,6 +281,14 @@ def vllm_spec(
         str(args.vllm_gpu_mem),
         "--seed",
         "0",
+        # Without this the server takes its sampling defaults from the
+        # model's generation_config.json (vLLM 0.8.0 and later). For
+        # Qwen2.5-*-Instruct that file sets repetition_penalty 1.1, which
+        # stays on at temperature 0: vLLM then decodes something other than
+        # the plain greedy nanoserve runs, and pays for the penalty on every
+        # step (bench.served_text_probe is the check that found it).
+        "--generation-config",
+        "vllm",
     ]
     if not prefix_cache:
         # vLLM caches prefixes by default, so a prompt it has served before
