@@ -23,6 +23,7 @@ Verified token-for-token against naive decoding by the equivalence oracle.
 
 from __future__ import annotations
 
+import os
 import time
 
 import torch
@@ -108,6 +109,37 @@ class PagedKVStore:
             s = slots[str(self.layer_dev[li])]
             k = k_layers[li].permute(1, 0, 2).to(s.device).contiguous()
             v = v_layers[li].permute(1, 0, 2).to(s.device).contiguous()
+            self._flat(self.key[li]).index_copy_(0, s, k)
+            self._flat(self.val[li]).index_copy_(0, s, v)
+
+    def write_batch(self, tables, lengths, k_layers, v_layers):
+        """Write a left-padded prompt batch in one index_copy_ per layer.
+        k_layers[li]/v_layers[li] are [B', n_kv, W, head_dim] with prompt j's
+        `lengths[j]` tokens at positions W - lengths[j] .. W; rows past
+        len(tables) are ignored. Same values as one write_range per row,
+        without the per-row launches."""
+        W = k_layers[0].shape[2]
+        rows, cols, slots = [], [], []
+        bs = self.block_size
+        for j, (table, n) in enumerate(zip(tables, lengths)):
+            for p in range(n):
+                rows.append(j)
+                cols.append(W - n + p)
+                slots.append(table[p // bs] * bs + p % bs)
+        dev0 = self.layer_dev[0]
+        rows_t = torch.tensor(rows, dtype=torch.long).to(dev0, non_blocking=True)
+        cols_t = torch.tensor(cols, dtype=torch.long).to(dev0, non_blocking=True)
+        slots_t = torch.tensor(slots, dtype=torch.long).to(dev0, non_blocking=True)
+        by_r, by_c, by_s = (
+            self._per_dev(rows_t),
+            self._per_dev(cols_t),
+            self._per_dev(slots_t),
+        )
+        for li in range(self.n_layers):
+            d = str(self.layer_dev[li])
+            r, c, s = by_r[d], by_c[d], by_s[d]
+            k = k_layers[li].to(s.device)[r, :, c, :]  # [N, n_kv, head_dim]
+            v = v_layers[li].to(s.device)[r, :, c, :]
             self._flat(self.key[li]).index_copy_(0, s, k)
             self._flat(self.val[li]).index_copy_(0, s, v)
 
@@ -205,6 +237,12 @@ class CppAllocator:
 PREFIX_MIN_TOKENS = 128
 
 
+def graph_prefill_enabled() -> bool:
+    """NANOSERVE_GRAPH_PREFILL=1: capture the batched prefill in CUDA graphs
+    on the single-device graphed engines (kernels/graph_prefill.py)."""
+    return os.environ.get("NANOSERVE_GRAPH_PREFILL", "0") == "1"
+
+
 class PagedBatchState:
     """Same public interface as BatchState (add / step / evict / size /
     any_active / reqs), but KV lives in the paged store."""
@@ -275,6 +313,7 @@ class PagedBatchState:
         # each step is a buffer copy plus one replay. Requires the fused path
         # and a CUDA device; silently stays un-graphed otherwise.
         self._graphed = None
+        self._graph_prefill = None
         # blocks the state holds for itself (graph mode's scratch block);
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
@@ -311,6 +350,14 @@ class PagedBatchState:
                     compile_layers=graph_compile,
                     verify_attn=verify_attn,
                 )
+                if graph_prefill_enabled() and self.lora is None:
+                    from .kernels.graph_prefill import GraphedPrefill
+
+                    self._graph_prefill = GraphedPrefill(
+                        model.model,
+                        list(graph_buckets),
+                        pad_id=model.tokenizer.pad_token_id or model.eos_id or 0,
+                    )
         self.block_size = block_size
         # fused: decode attention reads the pool directly (Triton kernel on
         # CUDA, gather fallback elsewhere) instead of materializing a
@@ -468,7 +515,12 @@ class PagedBatchState:
             input_ids.append([pad_id] * padn + ids)
             gmask.append([0] * padn + [1] * len(ids))
             gpos.append([0] * padn + list(range(len(ids))))
-        if self._graphed is not None and hasattr(self._graphed, "prefill"):
+        gp = self._graph_prefill.run(enc) if self._graph_prefill is not None else None
+        if gp is not None:
+            # captured prefill: the batch left-padded to a length bucket
+            _, last_logits, gk, gv = gp
+            first = _sample_batch(last_logits, reqs)
+        elif self._graphed is not None and hasattr(self._graphed, "prefill"):
             # direct-stage prefill: hook-free layer calls, last-position
             # lm_head only. Same padded batch, same additive semantics the
             # stock path would build (causal, pad keys masked for everyone).
@@ -497,25 +549,24 @@ class PagedBatchState:
             )
             gcache = out.past_key_values
             first = _sample_batch(out.logits[:, -1, :], reqs)
+        if gp is None:
+            gk = [gcache.layers[li].keys for li in range(self.store.n_layers)]
+            gv = [gcache.layers[li].values for li in range(self.store.n_layers)]
 
         self.m.sync()
         t = time.perf_counter()
-        for j, (r, ids) in enumerate(zip(reqs, enc)):
-            L = len(ids)
-            padn = Lp - L
+        sids = []
+        for r in reqs:
             sid = self._next_sid
             self._next_sid += 1
             self.alloc.add_seq(sid, r.prompt_len + r.sampling.max_tokens)
-            table = self.alloc.tables[sid]
-            k_layers = [
-                gcache.layers[li].keys[j, :, padn:, :]
-                for li in range(self.store.n_layers)
-            ]
-            v_layers = [
-                gcache.layers[li].values[j, :, padn:, :]
-                for li in range(self.store.n_layers)
-            ]
-            self.store.write_range(table, 0, k_layers, v_layers, L)
+            sids.append(sid)
+        # every row's prompt KV in one scatter per layer
+        self.store.write_batch(
+            [self.alloc.tables[sid] for sid in sids], [len(x) for x in enc], gk, gv
+        )
+        for j, (r, ids, sid) in enumerate(zip(reqs, enc, sids)):
+            L = len(ids)
             if self.prefix_cache:
                 self.alloc.register(sid, ids, L)
                 self.alloc.note(L, 0)

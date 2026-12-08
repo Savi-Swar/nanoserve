@@ -174,6 +174,11 @@ def finish_reason(req: Request) -> str | None:
     return "length" if req.num_output >= req.sampling.max_tokens else "stop"
 
 
+def _prefill_buckets(state):
+    gp = getattr(state, "_graph_prefill", None)
+    return [list(b) for b in gp.buckets] if gp is not None else None
+
+
 class InferenceService:
     def __init__(
         self,
@@ -610,6 +615,9 @@ class InferenceService:
             "verify_attn": getattr(
                 getattr(self.engine, "state", None), "verify_attn", None
             ),
+            # captured prefill (NANOSERVE_GRAPH_PREFILL): the (batch, length)
+            # buckets it built, None when it is off or not supported
+            "graph_prefill": _prefill_buckets(getattr(self.engine, "state", None)),
         }
 
     def _spec_rows(self) -> list:
