@@ -16,6 +16,7 @@ HTTP API.
 | Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **1.01x to 1.04x vLLM's tok/s**, parity within noise, identical text on all 32 prompts | vLLM with its own n-gram speculation, same session, both orders | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
+| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes) | **1.08x vLLM's tok/s** in both orders, ranges apart | vLLM `0.34.0`, same session; nanoserve without its cache: 716.6 tok/s | [vLLM first](results/gprefill_t4_shared_vllm_first.md), [nanoserve first](results/gprefill_t4_shared_nanoserve_first.md) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
@@ -266,6 +267,34 @@ with drift between Kaggle sessions
 ([vLLM first](results/compare_t4_vllm_first_compiled.md),
 [nanoserve first](results/compare_t4_nanoserve_first_compiled.md)).
 
+**Capturing the prefill.** On the T4 the eager prefill of a short batch is
+launch-bound: admitting one 23-token prompt takes 48.8 ms and eight short
+prompts 51.5 ms (`bench.gprefill_check`,
+[results](results/gprefill_check_t4.json)). Behind
+`NANOSERVE_GRAPH_PREFILL=1` (off by default),
+`server/kernels/graph_prefill.py` captures the batched prefill in CUDA
+graphs, one per batch and length bucket, and left-pads each batch to its
+length bucket. The one prompt is admitted in 25.1 ms and the eight in 41.0.
+A first session with coarse buckets (32 to 512 tokens) lost wherever padding
+dominated and 5 of its 82 rows left the eager path's tokens, one at the
+first token ([first session](results/gprefill_check_t4_s1.json)), so the
+buckets now step finely and stop at 192 tokens; larger batches run eagerly.
+In the second session only the short batches of 1 and 8 fit a bucket, and
+all 9 of their rows match the eager path's first 64 greedy tokens. Served
+on the short workload (commit `f527d6b`, three runs per cell, flag on with
+vLLM in both orders and off twice, one session), TTFT p50 falls from 47 and
+48 ms to 30 at concurrency 1, from 115 and 113 to 85 and 86 at 8, and from
+215 and 212 to 182 and 188 at 32, against vLLM's 68 and 63 at 8 and 137 and
+140 at 32 ([on, vLLM first](results/gprefill_t4_short_vllm_on.md),
+[on, nanoserve first](results/gprefill_t4_short_on_vllm.md),
+[off](results/gprefill_t4_short_off_1.md),
+[off again](results/gprefill_t4_short_off_2.md)). Throughput barely moves:
+429.6 and 429.5 tok/s against 425.1 and 425.2 off at concurrency 8, which is
+91% of vLLM's 474.0 in both orders, and 94% at 32 (1,221.8 and 1,218.8
+against 1,304.8 and 1,299.9). What is left is the decode step: TPOT p50 is
+18.0 against 16.4 and 16.5 ms at concurrency 8 and 24.9 against 23.4 and
+23.5 at 32.
+
 **Fusing rotary, the KV write and attention.** Behind
 `NANOSERVE_FUSED_ATTN=1` (off by default), one Triton launch per layer
 applies rotary to q and k, writes k and v into the paged pool and runs paged
@@ -489,9 +518,35 @@ to 404.8 (385.4 to 398.8), with the five-run ranges apart in both orders.
 The ratios are consistent with the engine underneath being the limit: the
 gather path runs at 34% to 41% of vLLM, whose TTFT p50 is 91 and 179 ms at
 those concurrencies with vLLM first (92 and 166 with nanoserve first; its
-concurrency-8 runs alone span 67 to 177 ms). Running
-the prefix cache on the fused graphed engine is the open step for this
-workload.
+concurrency-8 runs alone span 67 to 177 ms). The next paragraph runs the
+cache on the compiled engine.
+
+**The prefix cache on the compiled engine.** `--prefix-cache` now runs on
+the fused and graphed engines. A hit reuses its cached blocks only when they
+cover at least 128 tokens: a hit prefills apart from the batch, and on the
+short workload, where a hit reuses at most one block, that cost throughput
+at concurrency 32 ([vLLM first](results/fusedpc_t4_short_vllm_first.md),
+[nanoserve first](results/fusedpc_t4_short_nanoserve_first.md)). The first
+version admitted hits one at a time, a batch-1 forward each, and on
+shared-prefix at concurrency 32 its TTFT p50 was 1,659 and 1,651 ms against
+vLLM's 190 and 191, at 80% of vLLM's tokens/s in both orders
+([vLLM first](results/gprefill_t4_s1_shared_vllm_first.md),
+[nanoserve first](results/gprefill_t4_s1_shared_nanoserve_first.md)). Now
+every hit in an admission shares one forward: the cached pasts are gathered
+left-padded to the longest, the suffixes left-padded to the longest, and
+each row's suffix KV is written after its own cached blocks. The second
+session (commit `f527d6b`, three runs per cell, both orders, captured prefill
+on for both nanoserve rows) measured 1,053.0 and 1,052.5 tok/s with the
+cache against vLLM's 976.6 and 973.2 at concurrency 32, 1.08x in both
+orders with the ranges apart (short of the roadmap's 1.15x), and 394.8 and 395.9 against 413.6 and 413.8
+at 8 (95% and 96%). Without the cache the same engine serves 716.6 and
+716.1 at 32. TTFT p50 at 32 is 252 and 251 ms against vLLM's 178 and 172,
+and 53 against 34 at concurrency 1
+([vLLM first](results/gprefill_t4_shared_vllm_first.md),
+[nanoserve first](results/gprefill_t4_shared_nanoserve_first.md)). Both
+servers cache: vLLM enables prefix caching by default, and `bench.compare`
+sends the same 32 prompts every run, so after the first run whole prompts
+repeat on both sides.
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
@@ -899,8 +954,8 @@ generated or mapped to a committed result.
   of 8,036. The bursts also drew 503s, not only 429s: the public queue holds
   8, so the server sheds what the rate limiter lets through. Two burst
   requests got a `502` from the tunnel: one at `2026-12-06T03:17:16Z` while
-  the Mac was awake (cause unknown), one at `12:41:49Z` while it slept. No availability target is claimed; a 24/7 endpoint needs
-  always-on hardware.
+  the Mac was awake (cause unknown), one at `12:41:49Z` while it slept. No
+  availability target is claimed; a 24/7 endpoint needs always-on hardware.
 - **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
   session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
   (`results/summary.txt`).
