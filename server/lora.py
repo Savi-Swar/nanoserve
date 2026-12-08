@@ -22,11 +22,23 @@ ops per projection per step (bmm, then baddbmm into the base output)
 instead of seven. The cache costs batch x (in + out) x R values per
 projection.
 
+With kernel=True (NANOSERVE_LORA_KERNEL=1) a decode forward skips the
+gathered copies: one launch per projection reads the bank by slot and adds
+the delta in place (server/kernels/lora_delta.py), so neither a row
+changing adapter nor a hot swap rebuilds anything. Prefill (more than one
+position per row) keeps the two-matmul path.
+
 Hot swap: load() and unload() only queue work; the engine thread applies it
 at the start of its next forward (apply_pending), so the slot tensors never
-change under a running forward. A slot is reused only after every request
-that was admitted with the old adapter has finished (refcount), so an
-in-flight request never sees its weights replaced.
+change under a running forward. The slot banks of every projection with the
+same width are slices of one packed tensor ([projections, S + 1, R, in] for
+A, [projections, S + 1, out, R] for B), and load() stages an adapter's
+weights on the host in that layout, on the caller's thread. Applying a load
+is then one copy per packed tensor (three for q/k/v/o on Qwen2.5: one A
+width, two B widths) and a free is one zeroing each, not four small writes
+per projection. A slot is reused only after every request that was admitted
+with the old adapter has finished (refcount), so an in-flight request never
+sees its weights replaced.
 
 Adapters are read in PEFT's format: adapter_config.json (r, lora_alpha,
 target_modules) and adapter_model.safetensors with keys like
@@ -43,6 +55,8 @@ import threading
 import torch
 from torch import nn
 
+from .kernels.lora_delta import cfg_from_env, env_enabled, lora_delta_
+
 DEFAULT_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj")
 _KEY = re.compile(r"layers\.(\d+)\.(?:self_attn|mlp)\.(\w+)\.lora_([AB])\.weight$")
 
@@ -53,10 +67,10 @@ class LoRALinear(nn.Module):
         self.base = base
         self.bank = bank
         self.key = key
-        S, R = bank.max_adapters + 1, bank.max_rank
-        dev, dt = base.weight.device, base.weight.dtype
-        self.A = torch.zeros(S, R, base.in_features, device=dev, dtype=dt)
-        self.B = torch.zeros(S, base.out_features, R, device=dev, dtype=dt)
+        # [S + 1, R, in] and [S + 1, out, R]: slices of the bank's packed
+        # tensors, set by LoRABank._pack once every projection is wrapped
+        self.A: torch.Tensor | None = None
+        self.B: torch.Tensor | None = None
         self._epoch = -1
         self._aT: torch.Tensor | None = None  # [B, in, R]
         self._bT: torch.Tensor | None = None  # [B, R, out], scale folded in
@@ -69,6 +83,12 @@ class LoRALinear(nn.Module):
         y = self.base(x)
         idx = self.bank.rows
         if idx is None:
+            return y
+        if self.bank.kernel and x.dim() == 3 and x.shape[1] == 1:
+            # decode: one launch, the bank read by slot, added in place
+            lora_delta_(
+                y[:, 0], x[:, 0], self.A, self.B, self.bank.scale_t, idx, self.bank.cfg
+            )
             return y
         if self._epoch != self.bank.epoch:
             # per-row adapter weights gathered by slot, once per epoch
@@ -87,10 +107,16 @@ class LoRABank:
         max_adapters: int = 64,
         max_rank: int = 16,
         targets: tuple[str, ...] = DEFAULT_TARGETS,
+        kernel: bool | None = None,
     ):
         self.max_adapters = max_adapters
         self.max_rank = max_rank
         self.targets = tuple(targets)
+        # decode deltas through server/kernels/lora_delta.py; None reads
+        # NANOSERVE_LORA_KERNEL. cfg (NANOSERVE_LORA_KERNEL_CFG) overrides
+        # the kernel's block sizes.
+        self.kernel = env_enabled() if kernel is None else bool(kernel)
+        self.cfg: dict | None = cfg_from_env()
         self.layers: dict[tuple[int, str], LoRALinear] = {}
         self._parents: dict[tuple[int, str], nn.Module] = {}
         # merged q/k/v or gate/up (server/decode_gemm.py) would run one GEMM
@@ -113,9 +139,11 @@ class LoRABank:
                         self._parents[(li, name)] = parent
         if not self.layers:
             raise ValueError(f"no target projections {self.targets} found")
+        self._pack()
         first = next(iter(self.layers.values()))
         self.device = first.A.device
         self.scale = [0.0] * (max_adapters + 1)
+        # written in place, so its address stays the one a kernel was given
         self.scale_t = torch.zeros(max_adapters + 1, device=self.device)
         self.slots: dict[str, int] = {}  # adapter name -> slot
         self.refs = [0] * (max_adapters + 1)
@@ -128,6 +156,53 @@ class LoRABank:
         self._lock = threading.Lock()
         self._pending: list[tuple] = []
         self.loads = 0
+
+    def _pack(self) -> None:
+        """Allocate the slot banks: one tensor per (A or B, width, device,
+        dtype), each projection's bank a slice of it."""
+        S, R = self.max_adapters + 1, self.max_rank
+        groups: dict[tuple, list[tuple[int, str]]] = {}
+        for key, lin in self.layers.items():
+            w = lin.base.weight
+            groups.setdefault(
+                ("A", lin.base.in_features, w.device, w.dtype), []
+            ).append(key)
+            groups.setdefault(
+                ("B", lin.base.out_features, w.device, w.dtype), []
+            ).append(key)
+        # (kind, width, device, dtype) -> (packed tensor, its projections in order)
+        self._packs: dict[tuple, tuple[torch.Tensor, list[tuple[int, str]]]] = {}
+        for g, keys in groups.items():
+            kind, width, dev, dt = g
+            shape = (
+                (len(keys), S, R, width) if kind == "A" else (len(keys), S, width, R)
+            )
+            t = torch.zeros(shape, device=dev, dtype=dt)
+            self._packs[g] = (t, keys)
+            for i, key in enumerate(keys):
+                setattr(self.layers[key], kind, t[i])
+
+    def _stage(self, parsed: dict) -> dict:
+        """An adapter's weights on the host in the packed layout, zero-padded
+        to the bank's rank: one tensor per packed tensor, ready for one copy
+        each (any thread; touches no device)."""
+        r, weights = parsed["r"], parsed["weights"]
+        staged = {}
+        for g, (t, keys) in self._packs.items():
+            j = 0 if g[0] == "A" else 1
+            buf = torch.zeros((t.shape[0], *t.shape[2:]), dtype=t.dtype)
+            rows = [i for i, key in enumerate(keys) if key in weights]
+            if rows:
+                # one stack and one cast for the whole group
+                w = torch.stack([weights[keys[i]][j] for i in rows]).to(t.dtype)
+                if len(rows) == len(keys):
+                    rows = slice(None)
+                if j == 0:
+                    buf[rows, :r] = w
+                else:
+                    buf[rows, :, :r] = w
+            staged[g] = buf
+        return staged
 
     def detach(self) -> None:
         """Put the plain projections back (the no-LoRA baseline); the slot
@@ -154,6 +229,7 @@ class LoRABank:
             raise ValueError(
                 f"adapter targets modules the bank does not wrap: {unknown[:3]}"
             )
+        staged = self._stage(parsed)  # host work, outside the lock
         with self._lock:
             if name in self.slots and name not in self.draining:
                 raise ValueError(f"adapter {name!r} already loaded")
@@ -167,7 +243,8 @@ class LoRABank:
             ]
             if not free:
                 raise RuntimeError(f"all {self.max_adapters} adapter slots in use")
-            self._pending.append(("load", name, free[0], parsed))
+            scale = parsed["alpha"] / parsed["r"]
+            self._pending.append(("load", name, free[0], staged, scale))
 
     def unload(self, name: str) -> None:
         with self._lock:
@@ -189,9 +266,10 @@ class LoRABank:
             work, self._pending = self._pending, []
         for item in work:
             if item[0] == "load":
-                _, name, slot, parsed = item
-                self._write(slot, parsed)
-                self.scale[slot] = parsed["alpha"] / parsed["r"]
+                _, name, slot, staged, scale = item
+                for g, (t, _) in self._packs.items():
+                    t[:, slot].copy_(staged[g])
+                self._set_scale(slot, scale)
                 self.draining.discard(name)
                 self.slots[name] = slot
                 self.loads += 1
@@ -203,27 +281,18 @@ class LoRABank:
                 self.draining.add(name)
                 if self.refs[slot] == 0:
                     self._free(name)
-        self.scale_t = torch.tensor(self.scale, device=self.device)
         self.epoch += 1
 
-    def _write(self, slot: int, parsed: dict) -> None:
-        r = parsed["r"]
-        for key, lin in self.layers.items():
-            lin.A[slot].zero_()
-            lin.B[slot].zero_()
-            ab = parsed["weights"].get(key)
-            if ab is not None:
-                A, B = ab
-                lin.A[slot, :r].copy_(A.to(lin.A.dtype))
-                lin.B[slot, :, :r].copy_(B.to(lin.B.dtype))
+    def _set_scale(self, slot: int, value: float) -> None:
+        self.scale[slot] = value
+        self.scale_t[slot] = value
 
     def _free(self, name: str) -> None:
         slot = self.slots.pop(name)
         self.draining.discard(name)
-        for lin in self.layers.values():
-            lin.A[slot].zero_()
-            lin.B[slot].zero_()
-        self.scale[slot] = 0.0
+        for t, _ in self._packs.values():
+            t[:, slot].zero_()
+        self._set_scale(slot, 0.0)
 
     def has(self, name: str) -> bool:
         """Engine thread: is `name` loaded and accepting new requests?"""
@@ -249,7 +318,6 @@ class LoRABank:
             for name, s in list(self.slots.items()):
                 if s == slot and name in self.draining:
                     self._free(name)
-                    self.scale_t = torch.tensor(self.scale, device=self.device)
                     self.epoch += 1
 
     def set_rows(self, slots: list[int]) -> None:

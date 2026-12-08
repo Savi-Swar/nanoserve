@@ -1,0 +1,261 @@
+"""Per-row LoRA delta for decode in one launch, read straight from the bank.
+
+server/lora.py adds  scale * (x A[slot]^T) B[slot]^T  to a projection's
+output with two batched matmuls over per-row gathered copies of the adapter
+weights (bmm, then baddbmm). At decode the math is tiny: per row, R x K
+multiply-adds for the down projection and N x R for the up one (R = 16
+against N, K = 1536). The cost measured on a T4 is the two cuBLAS batched
+calls per projection, 112 projections a step, and the gathered copies that
+have to be rebuilt whenever the batch's rows or the bank change
+(results/lora_study_t4_6c406ad_r0.json: 20% of throughput with every row on
+a different adapter, 25% while hot-swapping).
+
+Here one Triton program per (row, slab of output columns) does both
+products for its row:
+
+- loads the row's slot and the slot's scale;
+- t = A[slot] x, accumulated in fp32 over K in BLOCK_K chunks;
+- for each BLOCK_N columns of its slab: y += scale * B[slot][cols] t, read,
+  added in fp32 and stored back in y's dtype.
+
+It indexes the bank by slot, so there is no gathered copy: a hot swap is
+only the write into the bank, and a row changing adapter is one int. Slot 0
+is the all-zero adapter with scale 0; its rows get y + 0, which rounds back
+to the same y.
+
+The arithmetic is not the bmm path's: that one rounds t to fp16 and adds in
+fp16; this one keeps t and the sum in fp32 and rounds once. reference_delta
+is this kernel's arithmetic in plain torch, used on devices without Triton
+(so the wiring is tested on CPU) and as the oracle for the kernel on CUDA.
+
+Behind NANOSERVE_LORA_KERNEL=1 (default off) until it is measured on a GPU.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+
+import torch
+
+try:
+    import triton
+    import triton.language as tl
+
+    HAS_TRITON = True
+except ImportError:  # macOS dev box: no triton wheels
+    HAS_TRITON = False
+
+# bumped on every launch of the Triton path, so tests can assert it ran
+KERNEL_CALLS = 0
+# calls that took the torch reference (no Triton, CPU, or an unsupported shape)
+REFERENCE_CALLS = 0
+
+DEFAULT_CFG = {"block_k": 256, "block_n": 256, "n_split": 0, "num_warps": 4}
+
+
+def env_enabled() -> bool:
+    return os.environ.get("NANOSERVE_LORA_KERNEL", "0") not in ("", "0")
+
+
+def cfg_from_env() -> dict | None:
+    """NANOSERVE_LORA_KERNEL_CFG: JSON overriding DEFAULT_CFG's keys (the
+    microbench's best config for the card), or None."""
+    raw = os.environ.get("NANOSERVE_LORA_KERNEL_CFG", "")
+    if not raw:
+        return None
+    cfg = json.loads(raw)
+    unknown = set(cfg) - set(DEFAULT_CFG)
+    if unknown or not all(isinstance(v, int) for v in cfg.values()):
+        raise ValueError(f"NANOSERVE_LORA_KERNEL_CFG: bad config {raw!r}")
+    return cfg
+
+
+def _cdiv(a: int, b: int) -> int:
+    return -(-a // b)
+
+
+def split_len(N: int, n_split: int, block_n: int) -> int:
+    """Output columns each program covers: all of N when n_split is 0, else
+    n_split rounded up to whole BLOCK_N blocks."""
+    if n_split <= 0:
+        return _cdiv(N, block_n) * block_n
+    return _cdiv(n_split, block_n) * block_n
+
+
+def reference_delta(
+    y: torch.Tensor,
+    x: torch.Tensor,
+    A: torch.Tensor,
+    B: torch.Tensor,
+    scale: torch.Tensor,
+    slots: torch.Tensor,
+) -> torch.Tensor:
+    """y [M, N] + scale[s] * B[s] (A[s] x) for each row's slot s, with the
+    kernel's arithmetic: both products and the sum in fp32 (or wider), one
+    rounding to y's dtype. x [M, K], A [S, R, K], B [S, N, R], scale [S],
+    slots [M]."""
+    acc = torch.promote_types(y.dtype, torch.float32)
+    a = A.index_select(0, slots).to(acc)  # [M, R, K]
+    b = B.index_select(0, slots).to(acc)  # [M, N, R]
+    s = scale.index_select(0, slots).to(acc)
+    t = torch.bmm(a, x.to(acc).unsqueeze(2)) * s[:, None, None]  # [M, R, 1]
+    return (y.to(acc) + torch.bmm(b, t).squeeze(2)).to(y.dtype)
+
+
+if HAS_TRITON:
+
+    @triton.jit
+    def _lora_delta_kernel(
+        y_ptr,
+        x_ptr,
+        a_ptr,
+        b_ptr,
+        scale_ptr,
+        slot_ptr,
+        N,
+        K,
+        stride_ym,
+        stride_xm,
+        stride_as,
+        stride_ar,
+        stride_bs,
+        stride_bn,
+        N_SPLIT,
+        R: tl.constexpr,
+        BLOCK_K: tl.constexpr,
+        BLOCK_N: tl.constexpr,
+    ):
+        m = tl.program_id(0)
+        pid_n = tl.program_id(1)
+        slot = tl.load(slot_ptr + m)
+        s = tl.load(scale_ptr + slot).to(tl.float32)
+        rr = tl.arange(0, R)
+        rk = tl.arange(0, BLOCK_K)
+        rn = tl.arange(0, BLOCK_N)
+        # t = A[slot] x: A[slot] is [R, K] with K contiguous
+        a_rows = a_ptr + slot * stride_as + rr[:, None] * stride_ar
+        x_row = x_ptr + m * stride_xm
+        t = tl.zeros((R,), dtype=tl.float32)
+        for k in range(0, K, BLOCK_K):
+            kk = k + rk
+            k_ok = kk < K
+            xv = tl.load(x_row + kk, mask=k_ok, other=0.0).to(tl.float32)
+            av = tl.load(a_rows + kk[None, :], mask=k_ok[None, :], other=0.0)
+            t += tl.sum(av.to(tl.float32) * xv[None, :], axis=1)
+        t = t * s
+        # y[cols] += B[slot][cols] t: B[slot] is [N, R] with R contiguous
+        b_slot = b_ptr + slot * stride_bs
+        y_row = y_ptr + m * stride_ym
+        n_lo = pid_n * N_SPLIT
+        for n in range(0, N_SPLIT, BLOCK_N):
+            nn = n_lo + n + rn
+            n_ok = nn < N
+            bv = tl.load(
+                b_slot + nn[:, None] * stride_bn + rr[None, :],
+                mask=n_ok[:, None],
+                other=0.0,
+            )
+            d = tl.sum(bv.to(tl.float32) * t[None, :], axis=1)
+            yv = tl.load(y_row + nn, mask=n_ok, other=0.0).to(tl.float32)
+            tl.store(y_row + nn, (yv + d).to(y_ptr.dtype.element_ty), mask=n_ok)
+
+
+def kernel_ok(y, x, A, B, slots) -> bool:
+    """Can the Triton kernel take these tensors? CUDA, a power-of-two rank,
+    and the dimensions it walks with stride 1."""
+    R = A.shape[1]
+    return (
+        HAS_TRITON
+        and y.is_cuda
+        and R & (R - 1) == 0
+        and y.stride(-1) == 1
+        and x.stride(-1) == 1
+        and A.stride(-1) == 1
+        and B.stride(-1) == 1
+        and slots.dtype == torch.int64
+        and A.dtype == B.dtype
+    )
+
+
+def lora_delta_(
+    y: torch.Tensor,
+    x: torch.Tensor,
+    A: torch.Tensor,
+    B: torch.Tensor,
+    scale: torch.Tensor,
+    slots: torch.Tensor,
+    cfg: dict | None = None,
+) -> torch.Tensor:
+    """In place: y [M, N] += scale[s] * B[s] (A[s] x) for each row's slot s.
+    x [M, K], A [S, R, K], B [S, N, R], scale [S] fp32, slots [M] int64."""
+    global KERNEL_CALLS, REFERENCE_CALLS
+    if not kernel_ok(y, x, A, B, slots):
+        REFERENCE_CALLS += 1
+        y.copy_(reference_delta(y, x, A, B, scale, slots))
+        return y
+    c = {**DEFAULT_CFG, **(cfg or {})}
+    M, N = y.shape
+    K = x.shape[1]
+    ns = split_len(N, c["n_split"], c["block_n"])
+    _lora_delta_kernel[(M, _cdiv(N, ns))](
+        y,
+        x,
+        A,
+        B,
+        scale,
+        slots,
+        N,
+        K,
+        y.stride(0),
+        x.stride(0),
+        A.stride(0),
+        A.stride(1),
+        B.stride(0),
+        B.stride(1),
+        ns,
+        R=A.shape[1],
+        BLOCK_K=c["block_k"],
+        BLOCK_N=c["block_n"],
+        num_warps=c["num_warps"],
+    )
+    KERNEL_CALLS += 1
+    return y
+
+
+SIGNATURE = {
+    "y_ptr": "*fp16",
+    "x_ptr": "*fp16",
+    "a_ptr": "*fp16",
+    "b_ptr": "*fp16",
+    "scale_ptr": "*fp32",
+    "slot_ptr": "*i64",
+    "N": "i32",
+    "K": "i32",
+    "stride_ym": "i32",
+    "stride_xm": "i32",
+    "stride_as": "i32",
+    "stride_ar": "i32",
+    "stride_bs": "i32",
+    "stride_bn": "i32",
+    "N_SPLIT": "i32",
+}
+
+
+def compile_only(capability: int = 75, R: int = 16, cfg: dict | None = None):
+    """Compile the kernel for a CUDA target without a GPU (the T4 is sm_75):
+    Triton lowers to PTX and assembles it with its bundled ptxas on the
+    host. Returns the compiled kernel (asm["ptx"], asm["cubin"])."""
+    from triton.backends.compiler import GPUTarget
+
+    c = {**DEFAULT_CFG, **(cfg or {})}
+    src = triton.compiler.ASTSource(
+        fn=_lora_delta_kernel,
+        signature=SIGNATURE,
+        constexprs={"R": R, "BLOCK_K": c["block_k"], "BLOCK_N": c["block_n"]},
+    )
+    return triton.compile(
+        src,
+        target=GPUTarget("cuda", capability, 32),
+        options={"num_warps": c["num_warps"]},
+    )
