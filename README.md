@@ -33,8 +33,9 @@ while nanoserve decoded plain greedy. vLLM's text therefore differed from
 nanoserve's on every short and shared-prefix prompt. The flag is now passed,
 and one session has rerun the short, shared-prefix and grounded-edit
 comparisons with it; the shared-prefix row above comes from that session.
-There the penalty cost vLLM at most 6.5% of its tokens per second. The other
-rows stand as they were measured, with the penalty. The "vLLM's decoding in
+There, on short prompts, the penalty cost vLLM at most 6.5% of its tokens
+per second; on the other workloads its cost was not measured. The other rows
+stand as they were measured, with the penalty. The "vLLM's decoding in
 these comparisons" paragraph under
 [Results on a T4 GPU](#results-on-a-t4-gpu) has the check, and the
 paragraph after it the rerun.
@@ -661,9 +662,11 @@ nanoserve first, ranges apart in both; that order's penalised runs started
 at 70 to 74 °C, warmer than any other short cell's (at most 64.5), so
 part of the 6.5% may be the card. At concurrency 8 it cost 0.8% and 1.6%, and at 1
 nothing consistent (67.1 tok/s in both orders against 67.3 and 65.9).
-Because the penalty slowed vLLM, it flattered nanoserve in the earlier rows,
-by a few percent at most; it is not what kept nanoserve behind. Against
-plain vLLM on short prompts, nanoserve serves 95% and 96% of its tokens per
+Because the penalty slowed vLLM, it flattered nanoserve in the earlier
+short-prompt rows, by a few percent at most; it is not what kept nanoserve
+behind there. Shared-prefix and grounded-edit ran no penalised launch, so
+its cost on them is not measured. Against plain vLLM on short prompts,
+nanoserve serves 95% and 96% of its tokens per
 second at concurrency 1 (63.7 and 63.6 against 67.3 and 65.9), 88% and 89%
 at 8 (441.2 and 440.1 against 499.7 and 497.2), and at 32, with nanoserve
 first only, 1,275.5 against 1,413.5; ranges apart in every cell. TTFT p50
@@ -1082,8 +1085,9 @@ generated or mapped to a committed result.
   penalty of 1.1 (the model's `generation_config.json` default, which
   `bench.compare` did not switch off) against nanoserve's plain greedy. One
   session has since rerun the short, shared-prefix and grounded-edit
-  comparisons with plain greedy: the penalty cost vLLM at most 6.5% of its
-  tokens per second, nanoserve trails plain vLLM on short prompts (88% to
+  comparisons with plain greedy. On short prompts the penalty cost vLLM at
+  most 6.5% of its tokens per second; on the other workloads its cost was not
+  measured. Nanoserve trails plain vLLM on short prompts (88% to
   96% of its tokens per second) and leads only on shared-prefix serving at
   concurrency 32 (1.05x). The earlier rows stay as measured. The "vLLM's
   decoding in these comparisons" paragraph under
