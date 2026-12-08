@@ -254,13 +254,27 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
+# name suffix of the vLLM row served with the model's generation config
+GENCONFIG = "+genconfig"
+
+
 def vllm_spec(
-    args, concurrency: int, speculative: bool = False, prefix_cache: bool = True
+    args,
+    concurrency: int,
+    speculative: bool = False,
+    prefix_cache: bool = True,
+    generation_config: str = "vllm",
 ) -> ServerSpec:
     """vLLM's OpenAI server in its own interpreter (it pins its own torch and
     transformers, so it lives in a separate venv from nanoserve). fp16: the
     T4 has no bf16. --max-num-seqs is the concurrency, like nanoserve's
-    --max-batch and llama.cpp's --parallel."""
+    --max-batch and llama.cpp's --parallel.
+
+    generation_config "auto" is vLLM's own default and how this file launched
+    it before the flag below was added: the server then decodes with the
+    model's generation_config.json. That row (vllm/cuda+genconfig) exists to
+    measure what those defaults cost vLLM; it is not a row to compare
+    nanoserve against."""
     cmd = [
         args.vllm_python,
         "-m",
@@ -288,7 +302,7 @@ def vllm_spec(
         # the plain greedy nanoserve runs, and pays for the penalty on every
         # step (bench.served_text_probe is the check that found it).
         "--generation-config",
-        "vllm",
+        generation_config,
     ]
     if not prefix_cache:
         # vLLM caches prefixes by default, so a prompt it has served before
@@ -300,7 +314,8 @@ def vllm_spec(
         cmd += ["--speculative-config", args.vllm_spec_config]
         name = "vllm/cuda+ngram" + ("" if prefix_cache else "-nopc")
         return ServerSpec(name, cmd, args.vllm_port)
-    return ServerSpec("vllm/cuda", cmd, args.vllm_port)
+    name = "vllm/cuda" + ("" if generation_config == "vllm" else GENCONFIG)
+    return ServerSpec(name, cmd, args.vllm_port)
 
 
 SPEC_COUNTER_PREFIXES = ("nanoserve_spec_", "vllm:spec_decode_")
@@ -912,7 +927,12 @@ def best_vs_best(cells: list[Cell]) -> list[str]:
     lines = []
     for C in sorted(by_c):
         ours = [c for c in by_c[C] if c.server.startswith("nanoserve")]
-        refs = [c for c in by_c[C] if c.server.startswith("vllm")]
+        # vLLM under the model's generation config decodes something else
+        refs = [
+            c
+            for c in by_c[C]
+            if c.server.startswith("vllm") and not c.server.endswith(GENCONFIG)
+        ]
         if not ours or not refs:
             continue
         o = max(ours, key=lambda c: c.stat("tokens_per_s")[0])
@@ -1200,7 +1220,9 @@ def parse_args(argv=None):
         help="one of " + ", ".join(SERVERS) + ". nanoserve_spec: nanoserve on "
         "--spec-engine (prompt-lookup speculation); nanoserve_spec@POLICY: the "
         "same at lookup POLICY (e.g. nanoserve_spec@longest2-4), so two policies "
-        "run in one session; vllm_ngram: vLLM with --vllm-spec-config",
+        "run in one session; vllm_ngram: vLLM with --vllm-spec-config; "
+        "vllm_genconfig: vLLM decoding with the model's generation_config.json "
+        "(its default), to measure what those sampling defaults cost it",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1348,6 +1370,7 @@ SERVERS = (
     "nanoserve_spec",
     "llamacpp",
     "vllm",
+    "vllm_genconfig",
     "vllm_ngram",
     "vllm_ngram_nopc",
 )
@@ -1385,6 +1408,7 @@ def server_spec(which: str, args, C: int):
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
         "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
+        "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),
         "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
         "vllm_ngram_nopc": lambda a, c: vllm_spec(
             a, c, speculative=True, prefix_cache=False

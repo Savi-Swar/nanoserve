@@ -108,6 +108,36 @@ def test_vllm_is_launched_with_its_own_sampling_defaults():
         assert cmd[cmd.index("--generation-config") + 1] == "vllm"
 
 
+def test_vllm_genconfig_is_the_old_launch_under_its_own_name():
+    # the row that measures what the model's sampling defaults cost vLLM
+    args = _args("--servers", "vllm", "vllm_genconfig")
+    plain = compare.server_spec("vllm", args, 8)
+    old = compare.server_spec("vllm_genconfig", args, 8)
+    assert (plain.name, old.name) == ("vllm/cuda", "vllm/cuda+genconfig")
+    i = old.cmd.index("--generation-config")
+    assert old.cmd[i + 1] == "auto"  # vLLM's default: the model's file
+    assert old.cmd[: i + 1] == plain.cmd[: i + 1]
+    assert old.cmd[i + 2 :] == plain.cmd[i + 2 :]
+    # vLLM stays the reference of the table
+    assert compare.server_choice("vllm_genconfig") == "vllm_genconfig"
+
+
+def test_best_vs_best_never_picks_the_genconfig_row():
+    cells = [
+        _cell("vllm/cuda", [60, 62]),
+        _cell("vllm/cuda+genconfig", [90, 92]),
+        _cell("nanoserve/paged_fused_graph_compiled", [50, 51]),
+    ]
+    assert compare.best_vs_best(cells) == [
+        "Best against best, concurrency 1: nanoserve/paged_fused_graph_compiled "
+        "/ vllm/cuda = 83% of mean tokens/s."
+    ]
+    # alone, it is no reference at all
+    assert compare.best_vs_best(cells[1:]) == []
+    # its own row is read against the reference like any other
+    assert "149%" in compare.render_table(cells, "vllm/cuda")  # 91 over 61
+
+
 # --------------------------------------------------------------------------
 # speculation counters
 # --------------------------------------------------------------------------
