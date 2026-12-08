@@ -546,7 +546,10 @@ and 53 against 34 at concurrency 1
 [nanoserve first](results/gprefill_t4_shared_nanoserve_first.md)). Both
 servers cache: vLLM enables prefix caching by default, and `bench.compare`
 sends the same 32 prompts every run, so after the first run whole prompts
-repeat on both sides.
+repeat on both sides. The batched hits match greedy decoding token for
+token in the CPU tests (fp32); on the GPU their tokens have not yet been
+checked against the uncached path (`bench.gprefill_check --prefix` does
+that).
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
