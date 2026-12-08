@@ -16,7 +16,7 @@ HTTP API.
 | Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **1.01x to 1.04x vLLM's tok/s**, parity within noise, identical text on all 32 prompts | vLLM with its own n-gram speculation, same session, both orders | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
-| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes) | **1.08x vLLM's tok/s** in both orders, ranges apart | vLLM `0.34.0`, same session; nanoserve without its cache: 716.6 tok/s | [vLLM first](results/gprefill_t4_shared_vllm_first.md), [nanoserve first](results/gprefill_t4_shared_nanoserve_first.md) |
+| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.05x vLLM's tok/s** in both orders, ranges apart | vLLM `0.34.0`, same session; nanoserve without its cache: 794.8 and 790.7 tok/s; 1.08x in an earlier session where vLLM ran a repetition penalty | [vLLM first](results/plain_t4_shared_vllm_first.md), [nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
@@ -30,11 +30,14 @@ Qwen2.5-1.5B-Instruct.** Until 2026-12-08 `bench.compare` started vLLM
 without `--generation-config vllm`, so vLLM took a repetition penalty of 1.1
 from the model's `generation_config.json` and applied it on every step,
 while nanoserve decoded plain greedy. vLLM's text therefore differed from
-nanoserve's on every short and shared-prefix prompt, and what the penalty
-costs vLLM per step has not been measured. The flag is now passed, and those
-rows have not yet been rerun with it. The "vLLM's decoding in these
-comparisons" paragraph under [Results on a T4 GPU](#results-on-a-t4-gpu) has
-the check.
+nanoserve's on every short and shared-prefix prompt. The flag is now passed,
+and one session has rerun the short, shared-prefix and grounded-edit
+comparisons with it; the shared-prefix row above comes from that session.
+There the penalty cost vLLM at most 6.5% of its tokens per second. The other
+rows stand as they were measured, with the penalty. The "vLLM's decoding in
+these comparisons" paragraph under
+[Results on a T4 GPU](#results-on-a-t4-gpu) has the check, and the
+paragraph after it the rerun.
 
 ## Quickstart
 
@@ -614,15 +617,15 @@ apart on one and 0.0333 on the other), where an fp16 server can start
 differently; where each text actually left was not recorded.
 
 So every vLLM row measured on this model ran a penalty that nanoserve did
-not: on prose it produced different text, and its cost per step has not been
-measured. `bench.compare` now passes the flag, and also sends a repetition
-penalty of 1.0 in every request to vLLM, so plain greedy does not rest on
-the flag alone. vLLM `0.34.0`'s own code, run without a GPU, resolves a
+not: on prose it produced different text, and what it cost vLLM was
+measured only later (the next paragraph). `bench.compare` now passes the
+flag, and also sends a repetition penalty of 1.0 in every request to vLLM,
+so plain greedy does not rest on the flag alone. vLLM `0.34.0`'s own code, run without a GPU, resolves a
 request that sets only temperature 0 to a penalty of 1.1 under its default
 and 1.0 with the flag, and a request that names the penalty to 1.0 under
 both ([check](results/vllm_genconfig_check.json)). A server started this way
-has not yet been run on a GPU, and the rows have not been rerun. With the
-penalty out of the way, the Colab session compared tokens directly on the 8
+has since served on a GPU, in the rerun below. With the penalty out of the
+way, the Colab session compared tokens directly on the 8
 short prompts ([tables](results/pr22_colab_t4.md)): nanoserve's served
 engine equals a plain transformers loop on all 8 alone and on 7 of 8 with
 all 8 in one batch (which prompt left, and its logit gap, were not
@@ -633,6 +636,73 @@ batched, at three commits
 ([`76373f3`](results/divergence_probe_cpu_head.json),
 [`69eb383`](results/divergence_probe_cpu_p69eb383.json),
 [`d2c3e28`](results/divergence_probe_cpu_pd2c3e28.json)).
+
+**vLLM decoding plain greedy: the rerun.** One session on a Modal T4
+container with 4 CPUs (GPU `Tesla T4, 15360 MiB, 620.70.06`, commit
+`6ce6717`, vLLM `0.34.0`) ran the short, shared-prefix and grounded-edit
+comparisons again with the flag, in both server orders, three runs per cell
+and six on grounded-edit, with the old launch beside plain vLLM on the short
+workload ([session](results/plain_t4_session.json),
+[summary](results/plain_t4_summary.json), built by
+`bench/plain_t4_summary.py` from the per-request files beside it; the
+session script is `scripts/t4_vllm_plain.py`). The vLLM-first short part hit
+its 26-minute cap before nanoserve's concurrency-32 cell, so that cell has
+one order. The container reports its load, swap and free memory as zero, so
+these files carry no quiet-machine evidence; the noise basis is each cell's
+spread across its runs. On the 8 short prompts at concurrency 1, vLLM with
+the flag never returned the CPU loop's penalised text and the old launch
+returned it on 7; plain vLLM's text equals nanoserve's on 7 in both orders,
+the eighth being the prompt with the 0.0001 tie. In no run did the old
+launch return plain vLLM's text for a prompt, at any concurrency.
+
+The penalty cost vLLM little. At concurrency 32 the old launch served 1.6%
+fewer tokens per second than plain vLLM with vLLM first and 6.5% fewer with
+nanoserve first, ranges apart in both; that order's penalised runs started
+at 70 to 74 °C, warmer than any other short cell's (at most 64.5), so
+part of the 6.5% may be the card. At concurrency 8 it cost 0.8% and 1.6%, and at 1
+nothing consistent (67.1 tok/s in both orders against 67.3 and 65.9).
+Because the penalty slowed vLLM, it flattered nanoserve in the earlier rows,
+by a few percent at most; it is not what kept nanoserve behind. Against
+plain vLLM on short prompts, nanoserve serves 95% and 96% of its tokens per
+second at concurrency 1 (63.7 and 63.6 against 67.3 and 65.9), 88% and 89%
+at 8 (441.2 and 440.1 against 499.7 and 497.2), and at 32, with nanoserve
+first only, 1,275.5 against 1,413.5; ranges apart in every cell. TTFT p50
+at concurrency 1 is 58 and 56 ms against 43 and 42, and TPOT p50 at 32 is
+23.3 against 21.4 ms. The short and grounded-edit runs used nanoserve's
+defaults, captured prefill off; the shared-prefix runs turned it on, as the
+session behind the earlier 1.08x row did
+([vLLM first](results/plain_t4_short_vllm_first.json),
+[nanoserve first](results/plain_t4_short_nanoserve_first.md)).
+
+With its prefix cache nanoserve serves 1.05 times plain vLLM's tokens per
+second on shared-prefix at concurrency 32 in both orders (1,111.9 and
+1,115.1 against 1,061.9 and 1,063.2) and 93% at 8 (408.8 and 412.2 against
+441.0 and 442.1), ranges apart in all four; without the cache it serves 82%
+to 83% at 8 and 74% to 75% at 32. TTFT p50 at 32 is 266 and 254 ms against
+179 and 162. Neither server repeats its own text on every prompt at these
+batch sizes (vLLM's varies across runs on 13 of 32 prompts at concurrency 32
+in both orders); where both did, nanoserve with its cache and vLLM agree on
+16 of 16 prompts at 32, and on 20 of 21 and 20 of 22 at 8
+([vLLM first](results/plain_t4_shared_vllm_first.md),
+[nanoserve first](results/plain_t4_shared_nanoserve_first.md)).
+
+On grounded-edit at concurrency 1, `spec_graph` serves 1.04 times vLLM with
+n-gram speculation with nanoserve first (231.0 against 222.3 tok/s, ranges
+apart) and 0.99 with vLLM first (226.0 against 228.3, ranges overlapping),
+1.01 over both orders' runs. vLLM's own runs spread 1.5% and 2.0% of its
+mean. In each order the server that ran first is ahead. Each server's last
+run is 1.4% to 1.5% below its fastest while the card warmed (each server's
+runs started between 48 and 54 °C and reached 64 to 76); the harness reads
+the clock only at idle before each run (585 MHz every time), so whether the
+card slowed is not recorded. The order, not the server, picks the sign at
+concurrency 1: parity, not a win. At concurrency 4 it is 1.00 and 0.94,
+ranges overlapping in both orders. Both servers returned the same text for
+all 32 prompts in every run
+([vLLM first](results/plain_t4_parity_vllm_first.md),
+[nanoserve first](results/plain_t4_parity_nanoserve_first.md)). So against
+vLLM decoding what nanoserve decodes, the one comparison nanoserve leads in
+both orders with ranges apart is shared-prefix serving at concurrency 32,
+at 1.05 times; the roadmap's 1.15 is not met.
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
@@ -1010,17 +1080,25 @@ generated or mapped to a committed result.
 - **vLLM was not decoding what nanoserve was.** Every vLLM comparison on
   Qwen2.5-1.5B-Instruct before 2026-12-08 served vLLM with a repetition
   penalty of 1.1 (the model's `generation_config.json` default, which
-  `bench.compare` did not switch off) against nanoserve's plain greedy. None
-  of those rows has been rerun without it, so how much of any gap or lead is
-  the penalty's cost is unknown. The "vLLM's decoding in these comparisons"
-  paragraph under [Results on a T4 GPU](#results-on-a-t4-gpu) has the check.
+  `bench.compare` did not switch off) against nanoserve's plain greedy. One
+  session has since rerun the short, shared-prefix and grounded-edit
+  comparisons with plain greedy: the penalty cost vLLM at most 6.5% of its
+  tokens per second, nanoserve trails plain vLLM on short prompts (88% to
+  96% of its tokens per second) and leads only on shared-prefix serving at
+  concurrency 32 (1.05x). The earlier rows stay as measured. The "vLLM's
+  decoding in these comparisons" paragraph under
+  [Results on a T4 GPU](#results-on-a-t4-gpu) has the check, and the
+  paragraph after it the rerun.
 - **Against vLLM, the target is not met.** The roadmap target is 1.15 times
   vLLM's throughput on one workload. At concurrency 1 nanoserve is level
   (parity within noise); at concurrency 4 it is 0.96 of vLLM when every
   prompt repeats and vLLM likely serves it from its prefix cache, and on
   repeated prompts vLLM's time to first token is the lower one (44.7 ms
   against 69.0). The "Stream close" paragraph under
-  [Results on a T4 GPU](#results-on-a-t4-gpu) has the runs.
+  [Results on a T4 GPU](#results-on-a-t4-gpu) has the runs. Against vLLM
+  decoding plain greedy, the best cell is shared-prefix serving at
+  concurrency 32, at 1.05 times, and grounded-edit at concurrency 1 is
+  level, its sign set by the server order.
 - **The time-to-first-token prediction missed.** The
   [prediction](results/ttft_prediction_t4.md), committed before the run, put
   the admit fix at 55 to 62 ms; it measured 66.5. In-process
@@ -1245,8 +1323,9 @@ the load rose to 2.9).
   ([rounds](results/lora_study_t4_swap_packed_r0.json), with the `base` and
   `_r1` files beside it; [session](results/lora_kernel_t4_session.json)).
   The eager engine pays 112 adapter launches from Python each step, so the
-  kernel's per-call gain mostly disappears there. As a replayed graph the
-  kernel's share of a step is 1.80 ms against 3.03 ms for the matmuls, so
+  kernel's per-call gain mostly disappears there. Timed as replayed graphs,
+  the kernel's calls would come to 1.80 ms a step against 3.03 ms for the
+  matmuls, so
   the next step is LoRA under CUDA graphs, which the engine refuses today.
 
 ## License
