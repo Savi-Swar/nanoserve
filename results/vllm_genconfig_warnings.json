@@ -1,0 +1,240 @@
+{
+ "logs": [
+  {
+   "log": "attnv2-out/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=578) WARNING 12-06 20:59:26 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "attnv2-out/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=845) WARNING 12-06 21:02:56 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=233) WARNING 12-05 01:15:15 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout/out/compare_logs/vllm_c4.log",
+   "warning": "(APIServer pid=517) WARNING 12-05 01:33:17 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=766) WARNING 12-05 01:39:44 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=1054) WARNING 12-05 01:45:40 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout_v3/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=2283) WARNING 12-04 01:20:13 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout_v3/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=2828) WARNING 12-04 01:28:14 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout_v3/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=2558) WARNING 12-04 01:24:47 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout_v6/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=311) WARNING 12-04 04:14:11 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout_v6/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=833) WARNING 12-04 04:21:30 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kout_v6/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=563) WARNING 12-04 04:18:11 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kprefix_out/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=237) WARNING 12-04 15:00:31 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kprefix_out/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=783) WARNING 12-04 15:07:45 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kprefix_out/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=514) WARNING 12-04 15:04:23 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kttft-out/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=431) WARNING 12-07 01:49:34 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kttft-out/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=711) WARNING 12-07 01:53:51 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kttft-out/out/compare_logs/vllm_ngram_nopc_c1.log",
+   "warning": "(APIServer pid=980) WARNING 12-07 01:56:42 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "kttft-out/out/compare_logs/vllm_ngram_nopc_c4.log",
+   "warning": "(APIServer pid=1232) WARNING 12-07 02:00:10 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=399) WARNING 12-05 22:36:45 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3/out/compare_logs/vllm_c4.log",
+   "warning": "(APIServer pid=652) WARNING 12-05 22:50:55 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=901) WARNING 12-05 22:57:01 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=1188) WARNING 12-05 23:02:50 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3-fix/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=383) WARNING 12-06 03:05:44 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3-fix/out/compare_logs/vllm_c4.log",
+   "warning": "(APIServer pid=635) WARNING 12-06 03:24:13 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3-fix/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=884) WARNING 12-06 03:30:35 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-beat3-fix/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=1171) WARNING 12-06 03:36:30 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-cv/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=235) WARNING 12-04 19:46:10 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-cv/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=782) WARNING 12-04 19:53:32 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-cv/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=510) WARNING 12-04 19:50:10 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-fusedpc/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=237) WARNING 12-08 01:06:15 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-fusedpc/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=714) WARNING 12-08 01:11:42 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-fusedpc/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=487) WARNING 12-08 01:09:07 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-gprefill/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=386) WARNING 12-08 04:40:54 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-gprefill/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=838) WARNING 12-08 04:46:44 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-gprefill/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=611) WARNING 12-08 04:44:01 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-gprefill2/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=386) WARNING 12-08 09:50:51 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-gprefill2/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=839) WARNING 12-08 09:56:54 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-gprefill2/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=611) WARNING 12-08 09:54:06 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-policy/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=233) WARNING 12-06 11:36:55 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-policy/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=544) WARNING 12-06 11:41:12 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-stepsplit/out/compare_logs/vllm_ngram_c1.log",
+   "warning": "(APIServer pid=595) WARNING 12-06 17:18:55 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-stepsplit/out/compare_logs/vllm_ngram_c4.log",
+   "warning": "(APIServer pid=840) WARNING 12-06 17:22:30 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-v8/out/compare_logs/vllm_c1.log",
+   "warning": "(APIServer pid=1620) WARNING 12-04 17:12:09 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-v8/out/compare_logs/vllm_c32.log",
+   "warning": "(APIServer pid=2141) WARNING 12-04 17:19:23 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  },
+  {
+   "log": "out-v8/out/compare_logs/vllm_c8.log",
+   "warning": "(APIServer pid=1872) WARNING 12-04 17:16:06 [model.py:1931] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.",
+   "params": "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+  }
+ ],
+ "n_logs": 46,
+ "n_with_warning": 46,
+ "n_sessions": 15,
+ "params_seen": [
+  "{'repetition_penalty': 1.1, 'temperature': 0.7, 'top_k': 20, 'top_p': 0.8}"
+ ]
+}

@@ -25,6 +25,17 @@ Every number in this README maps to a committed result file through
 number with no source. What did not work, and where nanoserve trails, is in
 [Limits and negative results](#limits-and-negative-results).
 
+**A caveat on every vLLM row above that was measured on
+Qwen2.5-1.5B-Instruct.** Until 2026-12-08 `bench.compare` started vLLM
+without `--generation-config vllm`, so vLLM took a repetition penalty of 1.1
+from the model's `generation_config.json` and applied it on every step,
+while nanoserve decoded plain greedy. vLLM's text therefore differed from
+nanoserve's on every short and shared-prefix prompt, and what the penalty
+costs vLLM per step has not been measured. The flag is now passed, and those
+rows have not yet been rerun with it. The "vLLM's decoding in these
+comparisons" paragraph under [Results on a T4 GPU](#results-on-a-t4-gpu) has
+the check.
+
 ## Quickstart
 
 ```bash
@@ -63,7 +74,7 @@ instead, and the sections below say how far each departs from it.
 
 ## Results on a T4 GPU
 
-Everything in this section was measured on a Kaggle T4 with fp16 weights in 2026. The Mac benchmark does not reproduce any of it: vLLM does not run on
+Everything in this section was measured on a Kaggle T4 with fp16 weights in 2026, except the one session the text places on a Colab T4. The Mac benchmark does not reproduce any of it: vLLM does not run on
 macOS, and the Triton kernel and CUDA graphs need CUDA.
 [results/summary.txt](results/summary.txt) is the output of
 `scripts/gpu_run.py` from 2026-08-31. The raw per-study JSON behind it was not
@@ -535,27 +546,92 @@ vLLM's 190 and 191, at 80% of vLLM's tokens/s in both orders
 every hit in an admission shares one forward: the cached pasts are gathered
 left-padded to the longest, the suffixes left-padded to the longest, and
 each row's suffix KV is written after its own cached blocks. The second
-session (commit `f527d6b`, three runs per cell, both orders, captured prefill
-on for both nanoserve rows) measured 1,053.0 and 1,052.5 tok/s with the
-cache against vLLM's 976.6 and 973.2 at concurrency 32, 1.08x in both
+session (commit `f527d6b`, three runs per cell, both orders, captured
+prefill on for both nanoserve rows) measured 1,053.0 and 1,052.5 tok/s with
+the cache against vLLM's 976.6 and 973.2 at concurrency 32, 1.08x in both
 orders with the ranges apart (short of the roadmap's 1.15x), and 394.8 and
-395.9 against 413.6 and 413.8 at 8 (95% and 96%). Without the cache the
-same engine serves 716.6 and 716.1 at 32. TTFT p50 at 32 is 252 and 251 ms
+395.9 against 413.6 and 413.8 at 8 (95% and 96%). Without the cache the same
+engine serves 716.6 and 716.1 at 32. TTFT p50 at 32 is 252 and 251 ms
 against vLLM's 178 and 172, and 53 against 34 at concurrency 1
 ([vLLM first](results/gprefill_t4_shared_vllm_first.md),
 [nanoserve first](results/gprefill_t4_shared_nanoserve_first.md)). Both
 servers cache: vLLM enables prefix caching by default, and `bench.compare`
 sends the same 32 prompts every run, so after the first run whole prompts
 repeat on both sides. These cells were measured before a fix to the
-admission order: `f527d6b` matched every hit before allocating any, so
-with the free list empty one hit's new blocks could evict a cached block
-another hit had matched, and that row then decoded from the wrong KV. The
-fix allocates each hit as it is matched, which pins its blocks; whether
-the served runs ever reached that case is not recorded, and the cells are
-to be rerun at the fixed commit. The batched hits match greedy decoding
-token for token in the CPU tests (fp32), including with the free list
-drained; on the GPU their tokens have not yet been checked against the
-uncached path (`bench.gprefill_check --prefix` does that).
+admission order: `f527d6b` matched every hit before allocating any, so with
+the free list empty one hit's new blocks could evict a cached block another
+hit had matched, and that row then decoded from the wrong KV. The fix
+allocates each hit as it is matched, which pins its blocks; whether the
+served runs ever reached that case is not recorded. A rerun at the fixed
+commit (`76373f3`) on a Colab T4, three runs per cell in both orders,
+measured 1,039.0 and 1,033.6 tok/s with the cache against vLLM's 959.5 and
+941.9 at concurrency 32 (1.08x and 1.10x, ranges apart in both orders), and
+387.4 and 387.6 against 406.1 and 405.7 at 8 (95% and 96%, which the tables
+mark as within noise: vLLM's own runs spread 5.9% and 6.3%)
+([tables](results/pr22_colab_t4.md)). These rerun figures are provisional on
+two counts. They were typed from the notebook's tables, not generated from
+data: the session's per-request data was not retrieved. And, as in every
+session before it, vLLM ran with a repetition penalty that nanoserve did not
+(the next paragraph but one).
+
+**The batched hits' tokens on the GPU.** The same Colab session ran
+`bench.gprefill_check --prefix`, which seeds the preamble, admits a batch of
+hits and compares 64 greedy tokens with a state that has no cache, at batch
+1, 8 and 32. Of 41 rows, one differs: in the batch of 8 it leaves at token
+33, where the fp16 logits of the two tokens are equal (23.34375). In fp32 on
+a CPU the same batch of 8 matches the no-cache state on all 8 rows, with 304
+tokens cached per row, and those two tokens are the best two, 0.0076 apart,
+which is less than the 0.0156 between neighbouring fp16 values of that size
+([fp32 check](results/prefix_fp32_check_b8.json)). The rule applied: a row
+passes when it is token-equal, or when it first differs between the plain
+fp16 forward's best two tokens and their gap is at most two fp16 steps. By
+that rule the check passes, and it is reported as one row of 41 differing,
+not as token-exact. The rule was written after this result was seen, and a
+row that passes by it is not compared past the token where it left. The CPU
+tests (fp32) also cover a drained free list.
+
+**vLLM's decoding in these comparisons.** Until 2026-12-08 `bench.compare`
+started vLLM without `--generation-config vllm`. vLLM then takes its
+sampling defaults from the model's `generation_config.json`, which for
+Qwen2.5-1.5B-Instruct sets a repetition penalty of 1.1, and the penalty
+stays on at temperature 0. vLLM says so when it starts: its warning that the
+model's file has overridden its sampling defaults is in all 46 vLLM server
+logs kept from 15 earlier T4 sessions
+([the lines](results/vllm_genconfig_warnings.json)). nanoserve decodes plain
+greedy. The sign was in the text hashes `bench.compare` stores: on the short
+and shared-prefix workloads vLLM's text matched nanoserve's on no prompt in
+any session, while on grounded-edit it matched on all 32.
+`bench.served_text_probe` decodes the prompts both ways with a transformers
+loop on a CPU in fp32 and looks each text's hash up among the ones the two
+servers returned on the T4 ([result](results/served_text_probe.json)). On
+the 8 short prompts the penalised text is vLLM's on 7 and the plain text on
+none; the plain text is nanoserve's on 7 and the penalised on none. On 4
+grounded-edit prompts the penalty changes no token in 256, so one text
+serves both, which is why those sessions agreed. Each of the two misses is
+on a prompt whose first token is a near tie in fp32 (the best two are 0.0001
+apart on one and 0.0333 on the other), where an fp16 server can start
+differently; where each text actually left was not recorded.
+
+So every vLLM row measured on this model ran a penalty that nanoserve did
+not: on prose it produced different text, and its cost per step has not been
+measured. `bench.compare` now passes the flag, and also sends a repetition
+penalty of 1.0 in every request to vLLM, so plain greedy does not rest on
+the flag alone. vLLM `0.34.0`'s own code, run without a GPU, resolves a
+request that sets only temperature 0 to a penalty of 1.1 under its default
+and 1.0 with the flag, and a request that names the penalty to 1.0 under
+both ([check](results/vllm_genconfig_check.json)). A server started this way
+has not yet been run on a GPU, and the rows have not been rerun. With the
+penalty out of the way, the Colab session compared tokens directly on the 8
+short prompts ([tables](results/pr22_colab_t4.md)): nanoserve's served
+engine equals a plain transformers loop on all 8 alone and on 7 of 8 with
+all 8 in one batch (which prompt left, and its logit gap, were not
+retrieved), and vLLM run offline without the penalty leaves the loop on
+three, at tokens 11, 101 and 0; the last is the prompt with the 0.0001 tie.
+On a CPU in fp32 the engine equals the loop on all 8 prompts, alone and
+batched, at three commits
+([`76373f3`](results/divergence_probe_cpu_head.json),
+[`69eb383`](results/divergence_probe_cpu_p69eb383.json),
+[`d2c3e28`](results/divergence_probe_cpu_pd2c3e28.json)).
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
@@ -930,6 +1006,13 @@ generated or mapped to a committed result.
 
 ## Limits and negative results
 
+- **vLLM was not decoding what nanoserve was.** Every vLLM comparison on
+  Qwen2.5-1.5B-Instruct before 2026-12-08 served vLLM with a repetition
+  penalty of 1.1 (the model's `generation_config.json` default, which
+  `bench.compare` did not switch off) against nanoserve's plain greedy. None
+  of those rows has been rerun without it, so how much of any gap or lead is
+  the penalty's cost is unknown. The "vLLM's decoding in these comparisons"
+  paragraph under [Results on a T4 GPU](#results-on-a-t4-gpu) has the check.
 - **Against vLLM, the target is not met.** The roadmap target is 1.15 times
   vLLM's throughput on one workload. At concurrency 1 nanoserve is level
   (parity within noise); at concurrency 4 it is 0.96 of vLLM when every

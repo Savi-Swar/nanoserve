@@ -100,6 +100,88 @@ def test_vllm_ngram_passes_the_speculative_config():
     assert spec.cmd[: len(plain.cmd)] == plain.cmd
 
 
+def test_vllm_is_launched_with_its_own_sampling_defaults():
+    # not the model's generation_config.json: Qwen2.5-*-Instruct ships a
+    # repetition penalty there, which would stay on under temperature 0
+    for kw in ({}, {"speculative": True}, {"prefix_cache": False}):
+        cmd = compare.vllm_spec(_args("--servers", "vllm"), 1, **kw).cmd
+        assert cmd[cmd.index("--generation-config") + 1] == "vllm"
+
+
+def test_vllm_genconfig_is_the_old_launch_under_its_own_name():
+    # the row that measures what the model's sampling defaults cost vLLM
+    args = _args("--servers", "vllm", "vllm_genconfig")
+    plain = compare.server_spec("vllm", args, 8)
+    old = compare.server_spec("vllm_genconfig", args, 8)
+    assert (plain.name, old.name) == ("vllm/cuda", "vllm/cuda+genconfig")
+    i = old.cmd.index("--generation-config")
+    assert old.cmd[i + 1] == "auto"  # vLLM's default: the model's file
+    assert old.cmd[: i + 1] == plain.cmd[: i + 1]
+    assert old.cmd[i + 2 :] == plain.cmd[i + 2 :]
+    # vLLM stays the reference of the table
+    assert compare.server_choice("vllm_genconfig") == "vllm_genconfig"
+
+
+def test_vllm_requests_pin_the_penalty_except_on_the_genconfig_row():
+    args = _args("--servers", "vllm", "vllm_genconfig", "vllm_ngram", "nanoserve")
+    pinned = {"repetition_penalty": 1.0}
+    for which in ("vllm", "vllm_ngram", "vllm_ngram_nopc"):
+        assert compare.server_spec(which, args, 1).request_extra == pinned, which
+    # the row that measures the model's defaults must not override them
+    assert compare.server_spec("vllm_genconfig", args, 1).request_extra == {}
+    assert compare.server_spec("nanoserve", args, 1).request_extra == {}
+
+
+def test_one_request_adds_the_servers_extra_fields_to_the_body(monkeypatch):
+    sent = []
+
+    class Conn:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def request(self, method, path, body, headers):
+            sent.append(json.loads(body))
+
+        def getresponse(self):
+            class Resp:
+                status = 200
+
+                def __iter__(self):
+                    yield b'data: {"choices": [{"text": "hi", "finish_reason": "length"}]}\n'
+                    yield b"data: [DONE]\n"
+
+            return Resp()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(compare.http.client, "HTTPConnection", Conn)
+    s = compare.one_request(1, "m", "p", 4, 0, 0, 1.0, {"repetition_penalty": 1.0})
+    assert s.error is None and s.completion_tokens == 1
+    compare.one_request(1, "m", "p", 4, 0, 0, 1.0)
+    samples, _ = compare.closed_loop(1, "m", 1, 2, 4, 1.0, ["p"], {"top_k": 0})
+    assert len(samples) == 2
+    assert sent[0]["repetition_penalty"] == 1.0 and sent[0]["temperature"] == 0.0
+    assert "repetition_penalty" not in sent[1]
+    assert [b.get("top_k") for b in sent[2:]] == [0, 0]
+
+
+def test_best_vs_best_never_picks_the_genconfig_row():
+    cells = [
+        _cell("vllm/cuda", [60, 62]),
+        _cell("vllm/cuda+genconfig", [90, 92]),
+        _cell("nanoserve/paged_fused_graph_compiled", [50, 51]),
+    ]
+    assert compare.best_vs_best(cells) == [
+        "Best against best, concurrency 1: nanoserve/paged_fused_graph_compiled "
+        "/ vllm/cuda = 83% of mean tokens/s."
+    ]
+    # alone, it is no reference at all
+    assert compare.best_vs_best(cells[1:]) == []
+    # its own row is read against the reference like any other
+    assert "149%" in compare.render_table(cells, "vllm/cuda")  # 91 over 61
+
+
 # --------------------------------------------------------------------------
 # speculation counters
 # --------------------------------------------------------------------------

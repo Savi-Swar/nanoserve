@@ -162,6 +162,8 @@ class ServerSpec:
     port: int
     cwd: str = ROOT
     env: dict = field(default_factory=dict)
+    # fields added to every request body sent to this server
+    request_extra: dict = field(default_factory=dict)
 
 
 def nanoserve_spec(
@@ -254,13 +256,27 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
     return ServerSpec("llama.cpp/metal", cmd, args.llama_port)
 
 
+# name suffix of the vLLM row served with the model's generation config
+GENCONFIG = "+genconfig"
+
+
 def vllm_spec(
-    args, concurrency: int, speculative: bool = False, prefix_cache: bool = True
+    args,
+    concurrency: int,
+    speculative: bool = False,
+    prefix_cache: bool = True,
+    generation_config: str = "vllm",
 ) -> ServerSpec:
     """vLLM's OpenAI server in its own interpreter (it pins its own torch and
     transformers, so it lives in a separate venv from nanoserve). fp16: the
     T4 has no bf16. --max-num-seqs is the concurrency, like nanoserve's
-    --max-batch and llama.cpp's --parallel."""
+    --max-batch and llama.cpp's --parallel.
+
+    generation_config "auto" is vLLM's own default and how this file launched
+    it before the flag below was added: the server then decodes with the
+    model's generation_config.json. That row (vllm/cuda+genconfig) exists to
+    measure what those defaults cost vLLM; it is not a row to compare
+    nanoserve against."""
     cmd = [
         args.vllm_python,
         "-m",
@@ -281,18 +297,31 @@ def vllm_spec(
         str(args.vllm_gpu_mem),
         "--seed",
         "0",
+        # Without this the server takes its sampling defaults from the
+        # model's generation_config.json (vLLM 0.8.0 and later). For
+        # Qwen2.5-*-Instruct that file sets repetition_penalty 1.1, which
+        # stays on at temperature 0: vLLM then decodes something other than
+        # the plain greedy nanoserve runs, and pays for the penalty on every
+        # step (bench.served_text_probe is the check that found it).
+        "--generation-config",
+        generation_config,
     ]
     if not prefix_cache:
         # vLLM caches prefixes by default, so a prompt it has served before
         # skips most of its prefill; off, every request prefills in full, as
         # nanoserve's spec_graph does
         cmd += ["--no-enable-prefix-caching"]
+    # The same thing said in every request: a request's own field overrides a
+    # server default, so plain greedy does not rest on the launch flag alone.
+    # The genconfig row sends nothing extra: its defaults are what it measures.
+    extra = {"repetition_penalty": 1.0} if generation_config == "vllm" else {}
     if speculative:
         # n-gram prompt lookup (vLLM's --speculative-config JSON)
         cmd += ["--speculative-config", args.vllm_spec_config]
         name = "vllm/cuda+ngram" + ("" if prefix_cache else "-nopc")
-        return ServerSpec(name, cmd, args.vllm_port)
-    return ServerSpec("vllm/cuda", cmd, args.vllm_port)
+        return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
+    name = "vllm/cuda" + ("" if generation_config == "vllm" else GENCONFIG)
+    return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
 
 
 SPEC_COUNTER_PREFIXES = ("nanoserve_spec_", "vllm:spec_decode_")
@@ -453,6 +482,7 @@ def one_request(
     idx: int,
     prompt_id: int,
     timeout: float,
+    extra: dict | None = None,
 ) -> Sample:
     body = json.dumps(
         {
@@ -463,6 +493,7 @@ def one_request(
             "stream": True,
             "stream_options": {"include_usage": True},
             "ignore_eos": True,
+            **(extra or {}),
         }
     )
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
@@ -530,8 +561,10 @@ def closed_loop(
     max_tokens: int,
     timeout: float,
     prompts: list[str] = PROMPTS,
+    extra: dict | None = None,
 ) -> tuple[list[Sample], float]:
-    """C workers, each one request at a time, until n_requests are done."""
+    """C workers, each one request at a time, until n_requests are done.
+    `extra` is added to every request body (ServerSpec.request_extra)."""
     samples: list[Sample] = []
     lock = threading.Lock()
     counter = {"next": 0}
@@ -544,7 +577,9 @@ def closed_loop(
                     return
                 counter["next"] = i + 1
             pid = i % len(prompts)
-            s = one_request(port, model, prompts[pid], max_tokens, i, pid, timeout)
+            s = one_request(
+                port, model, prompts[pid], max_tokens, i, pid, timeout, extra
+            )
             with lock:
                 samples.append(s)
 
@@ -793,6 +828,8 @@ class Cell:
     info: dict | None = None
     # speculation counters over the timed runs (GET /metrics after minus before)
     spec: dict | None = None
+    # fields added to every request body (ServerSpec.request_extra)
+    request_extra: dict | None = None
 
     def stat(self, key: str) -> tuple[float, float, float]:
         xs = [getattr(r, key) for r in self.runs]
@@ -904,7 +941,12 @@ def best_vs_best(cells: list[Cell]) -> list[str]:
     lines = []
     for C in sorted(by_c):
         ours = [c for c in by_c[C] if c.server.startswith("nanoserve")]
-        refs = [c for c in by_c[C] if c.server.startswith("vllm")]
+        # vLLM under the model's generation config decodes something else
+        refs = [
+            c
+            for c in by_c[C]
+            if c.server.startswith("vllm") and not c.server.endswith(GENCONFIG)
+        ]
         if not ours or not refs:
             continue
         o = max(ours, key=lambda c: c.stat("tokens_per_s")[0])
@@ -1192,7 +1234,9 @@ def parse_args(argv=None):
         help="one of " + ", ".join(SERVERS) + ". nanoserve_spec: nanoserve on "
         "--spec-engine (prompt-lookup speculation); nanoserve_spec@POLICY: the "
         "same at lookup POLICY (e.g. nanoserve_spec@longest2-4), so two policies "
-        "run in one session; vllm_ngram: vLLM with --vllm-spec-config",
+        "run in one session; vllm_ngram: vLLM with --vllm-spec-config; "
+        "vllm_genconfig: vLLM decoding with the model's generation_config.json "
+        "(its default), to measure what those sampling defaults cost it",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1340,6 +1384,7 @@ SERVERS = (
     "nanoserve_spec",
     "llamacpp",
     "vllm",
+    "vllm_genconfig",
     "vllm_ngram",
     "vllm_ngram_nopc",
 )
@@ -1377,6 +1422,7 @@ def server_spec(which: str, args, C: int):
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
         "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
+        "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),
         "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
         "vllm_ngram_nopc": lambda a, c: vllm_spec(
             a, c, speculative=True, prefix_cache=False
@@ -1403,6 +1449,7 @@ def write_result(path, env, args, reference, cells, complete) -> None:
                         "concurrency": c.concurrency,
                         "n_requests": c.n_requests,
                         "cmd": c.cmd,
+                        "request_extra": c.request_extra or {},
                         "server_info": c.info,
                         "spec_counters": c.spec,
                         "runs": [asdict(r) for r in c.runs],
@@ -1483,6 +1530,7 @@ def main(argv=None) -> int:
                         args.max_tokens,
                         args.timeout,
                         WORKLOADS[args.workload],
+                        spec.request_extra,
                     )
                 spec_before = srv.spec_counters()
                 runs = []
@@ -1507,6 +1555,7 @@ def main(argv=None) -> int:
                         args.max_tokens,
                         args.timeout,
                         WORKLOADS[args.workload],
+                        spec.request_extra,
                     )
                     res = summarize(
                         r,
@@ -1521,7 +1570,14 @@ def main(argv=None) -> int:
                     )
                     res.gpu = gpu
                     runs.append(res)
-                    partial = Cell(spec.name, C, n, runs, spec.cmd)
+                    partial = Cell(
+                        spec.name,
+                        C,
+                        n,
+                        runs,
+                        spec.cmd,
+                        request_extra=spec.request_extra,
+                    )
                     write_result(
                         args.out, env, args, reference, [*cells, partial], False
                     )
@@ -1554,7 +1610,18 @@ def main(argv=None) -> int:
                         print(f"      first error: {bad.error}")
                 info = srv.info
                 spec_ctr = counter_delta(spec_before, srv.spec_counters())
-            cells.append(Cell(spec.name, C, n, runs, spec.cmd, info, spec_ctr or None))
+            cells.append(
+                Cell(
+                    spec.name,
+                    C,
+                    n,
+                    runs,
+                    spec.cmd,
+                    info,
+                    spec_ctr or None,
+                    spec.request_extra,
+                )
+            )
 
     table = render_table(cells, reference)
     footer = render_footer(cells, reference, args.runs, args)
