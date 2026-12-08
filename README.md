@@ -596,8 +596,9 @@ sampling defaults from the model's `generation_config.json`, which for
 Qwen2.5-1.5B-Instruct sets a repetition penalty of 1.1, and the penalty
 stays on at temperature 0. vLLM says so when it starts: its warning that the
 model's file has overridden its sampling defaults is in all 46 vLLM server
-logs kept from 15 earlier T4 sessions
-([the lines](results/vllm_genconfig_warnings.json)). nanoserve decodes plain
+logs kept from 15 earlier T4 sessions. The logs are not in the repository;
+[the warning lines from them](results/vllm_genconfig_warnings.json) are.
+nanoserve decodes plain
 greedy. The sign was in the text hashes `bench.compare` stores: on the short
 and shared-prefix workloads vLLM's text matched nanoserve's on no prompt in
 any session, while on grounded-edit it matched on all 32.

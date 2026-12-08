@@ -450,3 +450,86 @@ def test_result_is_written_after_every_run(tmp_path, monkeypatch):
         ("nanoserve/spec_cont+recent3", 2),
         ("nanoserve/spec_cont+longest2-4", 1),
     ]
+
+
+def test_main_sends_and_records_each_servers_extra_fields(tmp_path, monkeypatch):
+    """Through main(), warmup and timed requests alike: every request to the
+    plain vLLM row carries the penalty pin and the result file says so; the
+    +genconfig row sends none and records none. A file that says "pinned"
+    while no request carried the pin is the mislabel this guards."""
+    out = tmp_path / "r.json"
+    sent = []  # (server, body)
+    current = {}
+
+    class FakeServer:
+        def __init__(self, spec, log):
+            self.info, self.spec = {}, spec
+
+        def __enter__(self):
+            current["name"] = self.spec.name
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def spec_counters(self):
+            return {}
+
+    class Conn:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def request(self, method, path, body, headers):
+            sent.append((current["name"], json.loads(body)))
+
+        def getresponse(self):
+            class Resp:
+                status = 200
+
+                def __iter__(self):
+                    yield b'data: {"choices": [{"text": "hi", "finish_reason": "length"}]}\n'
+                    yield b"data: [DONE]\n"
+
+            return Resp()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(compare, "Server", FakeServer)
+    monkeypatch.setattr(compare.http.client, "HTTPConnection", Conn)
+    monkeypatch.setattr(compare, "preflight", lambda a: None)
+    monkeypatch.setattr(compare, "gpu_state", lambda: None)
+    monkeypatch.setattr(compare, "wait_quiet", lambda *a: None)
+    argv = [
+        "--servers",
+        "vllm",
+        "vllm_genconfig",
+        "--concurrency",
+        "1",
+        "--runs",
+        "1",
+        "--requests",
+        "2",
+        "--warmup",
+        "1",
+        "--out",
+        str(out),
+        "--md",
+        str(tmp_path / "r.md"),
+    ]
+    assert compare.main(argv) == 0
+    by = {}
+    for name, body in sent:
+        by.setdefault(name, []).append(body)
+    assert sorted(by) == ["vllm/cuda", "vllm/cuda+genconfig"]
+    assert len(by["vllm/cuda"]) == 3  # one warmup, two timed
+    assert all(b.get("repetition_penalty") == 1.0 for b in by["vllm/cuda"])
+    assert len(by["vllm/cuda+genconfig"]) == 3
+    assert not any("repetition_penalty" in b for b in by["vllm/cuda+genconfig"])
+    got = {
+        c["server"]: c["request_extra"] for c in json.loads(out.read_text())["cells"]
+    }
+    assert got == {
+        "vllm/cuda": {"repetition_penalty": 1.0},
+        "vllm/cuda+genconfig": {},
+    }
