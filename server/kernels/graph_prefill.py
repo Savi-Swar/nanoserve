@@ -22,7 +22,13 @@ before graphs/graph_step.py. This captures the prefill forward once per
   one index_copy_ per layer (PagedKVStore.write_batch).
 - Only buckets with Bp * Lb <= max_tokens are captured: past that the
   prefill is compute-bound, launch overhead is amortized, and the eager path
-  is used. So is any batch with no bucket.
+  is used. So is any batch with no bucket. On the T4
+  (results/gprefill_check_t4.json, Qwen2.5-1.5B) the eager admission has a
+  floor of about 45 ms at 23 to 184 tokens, the captured one took 25 ms for
+  one 23-token prompt padded to 32, 43 ms for 8 prompts padded to 8 x 32,
+  and lost from 1,024 padded tokens up (32 x 32: 148 against 118 ms; one
+  338-token prompt padded to 512: 78 against 59 ms). So the cap is 192
+  tokens and the length buckets are fine-grained: padding is the cost.
 
 Capture happens at engine construction, after the decode graphs, on its
 own memory pool.
@@ -34,8 +40,8 @@ import torch
 
 from .pp_graphs import _layer_call
 
-DEFAULT_LENGTHS = (32, 64, 128, 256, 512)
-DEFAULT_MAX_TOKENS = 4096
+DEFAULT_LENGTHS = (16, 24, 32, 48, 64, 96, 128, 192)
+DEFAULT_MAX_TOKENS = 192
 
 
 class _RecordCache:

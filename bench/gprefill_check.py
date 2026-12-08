@@ -11,8 +11,10 @@ workload (bench.compare's prompts, encoded as the server encodes them):
 - then decodes `--max-tokens` greedy tokens on both and reports how many
   rows equal the eager state's tokens and, for rows that differ, the first
   differing index. The bucket pads to a longer length than the eager path,
-  so fp16 rounding can differ; a late divergence on a near tie reads
-  differently from a wrong first token.
+  so fp16 rounding can differ. For each differing row it records the two
+  tokens and their fp16 logit gap from a plain one-row forward over the
+  prompt and the shared tokens (bench.spec_check.logit_margin): a flip
+  on a near tie reads as a gap of a few hundredths, a bug does not.
 
 Also records the capture time and how many admissions replayed a graph
 (an admission with no bucket runs the eager path and is not the path being
@@ -83,6 +85,7 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
 
     from bench.compare import WORKLOADS
+    from bench.spec_check import logit_margin
     from bench.stepprof import environment
     from server.engine import graph_buckets_for
     from server.kernels.paged_attention_triton import (
@@ -146,11 +149,20 @@ def main(argv=None) -> int:
                 want = _decode(states["eager"], ids, args.max_tokens)
                 got = _decode(states["graph"], ids, args.max_tokens)
                 cell["rows_equal"] = sum(a == b for a, b in zip(got, want))
-                cell["first_diffs"] = [
-                    d
-                    for d in (first_diff(a, b) for a, b in zip(got, want))
-                    if d is not None
-                ]
+                cell["first_diffs"] = []
+                cell["divergences"] = []
+                for row, (a, b) in enumerate(zip(got, want)):
+                    d = first_diff(a, b)
+                    if d is None:
+                        continue
+                    cell["first_diffs"].append(d)
+                    if d < min(len(a), len(b)):
+                        prefix = list(ids[row]) + list(b[:d])
+                        with torch.no_grad():
+                            mg = logit_margin(runner.model, prefix, [a[d], b[d]])
+                        cell["divergences"].append(
+                            {"row": row, "at": d, "graph": a[d], "eager": b[d], **mg}
+                        )
                 print(
                     f"B={B} {wl}: bucket {cell['bucket']}, admit eager "
                     f"{cell['eager_admit_ms_median']:.1f} ms, graph "
