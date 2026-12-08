@@ -15,6 +15,9 @@ Phase "gprefill" measures the captured prefill (NANOSERVE_GRAPH_PREFILL):
 bench.gprefill_check (token agreement with the eager prefill, admission
 time at batch 1/8/32), then served A/Bs against vLLM on the short workload
 and, with the prefix cache, on shared-prefix.
+Phase "pccheck" runs only bench.gprefill_check --prefix: the prefix
+cache's batched hits against a state with no cache, token by token, at
+batch 1/8/32 (no servers, no vLLM).
 Phase "beat" is the screen for a copy-heavy workload (grounded-edit:
 hand a passage back with one rename) at concurrency 1 and 4: vLLM default,
 vLLM with n-gram speculation, nanoserve's ENGINE and nanoserve spec_cont
@@ -704,6 +707,17 @@ def main() -> int:
         rc |= fusedpc_phase()
     if "gprefill" in PHASES:
         rc |= gprefill_phase()
+    if "pccheck" in PHASES:
+        rc |= sh(
+            f".venv/bin/python -m bench.gprefill_check --device cuda --model {MODEL} "
+            "--batch 1 8 32 --max-tokens 64 --repeats 10 --prefix --skip-graph "
+            "--label t4_prefix",
+            cwd=REPO,
+            check=False,
+        )
+        f = f"{REPO}/results/gprefill_check_t4_prefix.json"
+        if os.path.exists(f):
+            shutil.copy(f, OUT)
     if "ttft" in PHASES:
         rc |= ttft_phase()
     if "ttftmin" in PHASES:

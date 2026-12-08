@@ -20,6 +20,16 @@ Also records the capture time and how many admissions replayed a graph
 (an admission with no bucket runs the eager path and is not the path being
 measured).
 
+With --prefix, for each batch size it also checks the prefix cache's
+batched hits (server/paged_exec.PagedBatchState._add_prefix) on the
+shared-prefix prompts, as served (prefix cache and captured prefill on)
+against a state with neither: one request seeds the preamble, then the
+batch is admitted at once, every row a hit on the preamble, and decodes
+`--max-tokens` greedy tokens (rows equal, cached tokens per row, logit
+gaps for divergences); then the admission is timed with the whole prompts
+cached, as when bench.compare repeats its prompts. --skip-graph leaves out
+the captured-prefill cells.
+
     python -m bench.gprefill_check --device cuda --batch 1 8 32
 """
 
@@ -66,6 +76,83 @@ def _decode(state, ids, max_tokens: int) -> list[list[int]]:
     return toks
 
 
+def _prefix_cell(runner, B: int, args, logit_margin) -> dict:
+    from bench.compare import SHARED_PREFIX, WORKLOADS
+    from server.engine import graph_buckets_for
+    from server.paged_exec import PagedBatchState
+
+    prompts = WORKLOADS["shared-prefix"]
+    ids = [runner.encode(prompts[i % len(prompts)]) for i in range(B)]
+    seed = runner.encode(SHARED_PREFIX + "Hello.")
+    longest = max(len(x) for x in ids + [seed])
+    n_blocks = 2 * B * ((longest + args.max_tokens) // 16 + 3) + 64
+    st = {}
+    for tag, flag, pc in (("ref", "0", False), ("served", "1", True)):
+        os.environ["NANOSERVE_GRAPH_PREFILL"] = flag
+        st[tag] = PagedBatchState(
+            runner,
+            num_blocks=n_blocks,
+            block_size=16,
+            fused=True,
+            graphs=True,
+            graph_buckets=graph_buckets_for(B),
+            graph_compile=True,
+            prefix_cache=pc,
+        )
+    os.environ.pop("NANOSERVE_GRAPH_PREFILL", None)
+    s = st["served"]
+    s.add(_reqs([seed], 1))
+    while s.any_active:
+        s.step()
+    s.evict(list(range(s.size)))
+    reqs = _reqs(ids, args.max_tokens)
+    s.add(reqs)
+    while s.any_active:
+        s.step()
+    got = [r.output_tokens for r in reqs]
+    cached = [r.cached_tokens for r in reqs]
+    s.evict(list(range(s.size)))
+    want = _decode(st["ref"], ids, args.max_tokens)
+    cell = {
+        "batch": B,
+        "workload": "shared-prefix",
+        "check": "prefix",
+        "prompt_tokens": [len(x) for x in ids],
+        "cached_tokens": cached,
+        "rows_equal": sum(a == b for a, b in zip(got, want)),
+        "first_diffs": [],
+        "divergences": [],
+    }
+    for row, (a, b) in enumerate(zip(got, want)):
+        d = first_diff(a, b)
+        if d is None:
+            continue
+        cell["first_diffs"].append(d)
+        if d < min(len(a), len(b)):
+            with torch.no_grad():
+                mg = logit_margin(
+                    runner.model, list(ids[row]) + list(b[:d]), [a[d], b[d]]
+                )
+            cell["divergences"].append(
+                {"row": row, "at": d, "served": a[d], "ref": b[d], **mg}
+            )
+    for tag in ("ref", "served"):
+        ms = _admit_ms(st[tag], ids, runner.sync, args.repeats)
+        cell[f"{tag}_admit_ms"] = ms
+        cell[f"{tag}_admit_ms_median"] = statistics.median(ms)
+    print(
+        f"B={B} prefix: cached {min(cached)}-{max(cached)} tokens, rows equal "
+        f"{cell['rows_equal']}/{B}, admit ref {cell['ref_admit_ms_median']:.1f} ms, "
+        f"served {cell['served_admit_ms_median']:.1f} ms"
+        + (f", first diffs {cell['first_diffs']}" if cell["first_diffs"] else ""),
+        flush=True,
+    )
+    del st
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return cell
+
+
 def first_diff(a: list[int], b: list[int]) -> int | None:
     for i, (x, y) in enumerate(zip(a, b)):
         if x != y:
@@ -82,6 +169,8 @@ def main(argv=None) -> int:
     p.add_argument("--max-tokens", type=int, default=64)
     p.add_argument("--repeats", type=int, default=10)
     p.add_argument("--label", default=None)
+    p.add_argument("--prefix", action="store_true")
+    p.add_argument("--skip-graph", action="store_true")
     args = p.parse_args(argv)
 
     from bench.compare import WORKLOADS
@@ -103,7 +192,7 @@ def main(argv=None) -> int:
     cells = []
     try:
         warm_decode_kernels(runner.model, block_size=16)
-        for B in args.batch:
+        for B in [] if args.skip_graph else args.batch:
             enc = {
                 wl: [
                     runner.encode(WORKLOADS[wl][i % len(WORKLOADS[wl])])
@@ -183,6 +272,9 @@ def main(argv=None) -> int:
             del states
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
+        if args.prefix:
+            for B in args.batch:
+                cells.append(_prefix_cell(runner, B, args, logit_margin))
     finally:
         restore_attention(runner.model, prev)
 

@@ -157,3 +157,28 @@ def test_gprefill_check_helpers_admit_and_decode(m, ref):
     assert first_diff([1, 2, 3], [1, 2, 3]) is None
     assert first_diff([1, 2, 3], [1, 5, 3]) == 1
     assert first_diff([1, 2], [1, 2, 3]) == 2
+
+
+def test_gprefill_check_prefix_cell_runs_and_matches(m):
+    """bench/gprefill_check.py's prefix cell: after one seed request every
+    row of the batch hits the preamble, and the batch decodes the same
+    tokens as the state with no cache (on the CPU the graphs are off, so
+    this checks the cell and the batched hits, not the capture)."""
+    import argparse
+
+    from bench.gprefill_check import _prefix_cell
+    from bench.spec_check import logit_margin
+    from server.kernels.paged_attention_triton import (
+        restore_attention,
+        use_triton_attention,
+    )
+
+    args = argparse.Namespace(max_tokens=6, repeats=1)
+    prev = use_triton_attention(m.model)  # as gprefill_check.main does
+    try:
+        cell = _prefix_cell(m, 3, args, logit_margin)
+    finally:
+        restore_attention(m.model, prev)
+    assert cell["rows_equal"] == 3 and cell["first_diffs"] == []
+    assert min(cell["cached_tokens"]) >= 128
+    assert len(cell["served_admit_ms"]) == 1
