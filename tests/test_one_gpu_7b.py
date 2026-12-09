@@ -97,6 +97,8 @@ calls, shells = [], []
 m.shutil.which = lambda name: "/usr/bin/" + name
 m.sh = lambda cmd, *a, **k: shells.append(cmd) or 0
 m.compare = lambda *a: calls.append(a) or 0
+# with nvidia-smi faked, cleanup()'s pkill would match real servers here
+m.cleanup = lambda: None
 assert m.main() == 0
 print(json.dumps({{"calls": calls, "shells": shells}}))
 """

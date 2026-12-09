@@ -1,0 +1,17 @@
+{
+ "parts": [
+  "cuda",
+  "short_fused",
+  "headline_fused",
+  "summary"
+ ],
+ "rc": {
+  "cuda": 0,
+  "headline_fused_vllm_first": 0,
+  "headline_fused_nanoserve_first": 0,
+  "short_fused_vllm_first": 0,
+  "short_fused_nanoserve_first": 0,
+  "summary": 0
+ },
+ "minutes": 61.8
+}
