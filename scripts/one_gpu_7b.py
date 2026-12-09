@@ -34,7 +34,7 @@ import sys
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run measures; NANOSERVE_SHA overrides it
 # (the commit before this pin: the tree measured differs from it in this line only)
-REF = "19cd8c3da8e7"
+REF = "7499ead1d7b5"
 MODEL = "Qwen/Qwen2.5-7B-Instruct"
 BASE = "/content"
 REPO = os.path.join(BASE, "nanoserve-7b")
