@@ -412,5 +412,92 @@ def test_counted_claims_state_their_counts():
         f"all {servers} server logs",
         f"All {servers} server starts",
         f"ran {S()['cuda']['tests']} tests with none skipped",
+        # the T4 gap the prediction misstated, in its sentence
+        "nanoserve's {:.1f} ms was {:.1f} above vLLM's {:.1f}".format(
+            t4("gprefill_t4_short_on_vllm", "nanoserve", 32),
+            t4("gprefill_t4_short_on_vllm", "nanoserve", 32)
+            - t4("gprefill_t4_short_on_vllm", "vllm", 32),
+            t4("gprefill_t4_short_on_vllm", "vllm", 32),
+        ),
     ):
         assert phrase in text, phrase
+
+
+def score_table() -> dict[int, list[str]]:
+    """The "Scored against the prediction" table: item number -> cells."""
+    rows = {}
+    for line in prose().splitlines():
+        f = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(f) == 4 and f[0].isdigit():
+            rows[int(f[0])] = f
+    return rows
+
+
+def expected_verdicts() -> dict[int, str]:
+    """Each row's verdict, as the data gives it: how the cell must begin."""
+
+    def band(lo, hi, xs):
+        return all(lo <= x <= hi for x in xs)
+
+    def within(p, c, lo, hi):
+        rs_ = [X(p, c, o)["ratio"] for o in rs.ORDERS]
+        return "Within the interval" if band(lo, hi, rs_) else "**Missed**"
+
+    tp = lambda c: vllm_side(lambda v: v["tpot_p50_ms"]["mean"], c)  # noqa: E731
+    tk = lambda c: vllm_side(lambda v: v["mean"], c)  # noqa: E731
+    ok32 = band(60, 68, tp(32)) and band(442, 507, tk(32))
+    ok8 = band(58, 64, tp(8)) and band(120, 135, tk(8))
+    fit = all(v == 0 for v in j("results/one_gpu_7b/done.result.json")["rc"].values())
+    ttft = all(
+        1.2 <= ttft_x(p, o) <= 1.8 and X(p, 32, o)["latency_apart"]["ttft_p50_ms"]
+        for p in PARTS
+        for o in rs.ORDERS
+    )
+    text = all(
+        x["same_text"]["same"] <= min(x[s]["self_text"]["same"] for s in ("vllm", NS))
+        for *_, x in cells()
+    )
+    timed = all(m < 30 for m in session_minutes())
+    met = lambda ok: "Met" if ok else "**Missed**"  # noqa: E731
+    return {
+        1: "Fit met" if fit else "**Missed**",
+        2: ("Met at 32" if ok32 else "**Missed at 32**")
+        + ". "
+        + ("Met at 8" if ok8 else "**Missed at 8**"),
+        3: within("short_fused", 32, 0.88, 1.00),
+        4: within("short_fused", 8, 0.88, 1.00),
+        5: within("headline_fused", 32, 0.95, 1.10),
+        6: within("headline_fused", 8, 0.94, 1.06),
+        7: met(ttft),
+        8: met(text),
+        9: met(timed),
+    }
+
+
+def test_every_verdict_in_the_score_table_is_the_datas():
+    rows = score_table()
+    want = expected_verdicts()
+    assert sorted(rows) == sorted(want) == list(range(1, 10))
+    for n, verdict in want.items():
+        got = rows[n][3]
+        assert got.startswith(verdict), (
+            f"prediction {n}: {got!r}, data says {verdict!r}"
+        )
+        # a verdict says met or within only when it does not also say missed
+        if not verdict.startswith("**"):
+            assert "Missed" not in got or n == 2, (n, got)
+    # 6 is within its interval but behind, which the row must say
+    assert all(X("headline_fused", 8, o)["ratio"] < 1 for o in rs.ORDERS)
+    assert "a deficit" in rows[6][3]
+
+
+def test_the_cuda_part_ran_the_7b_shape_and_skipped_nothing():
+    xml = (RUN / "cuda_tests.xml").read_text()
+    (suite,) = re.findall(r"<testsuite [^>]*>", xml)
+    attrs = dict(re.findall(r'(\w+)="([^"]*)"', suite))
+    assert int(attrs["tests"]) == S()["cuda"]["tests"]
+    assert attrs["skipped"] == attrs["failures"] == attrs["errors"] == "0"
+    assert len(re.findall(r"<testcase ", xml)) == S()["cuda"]["tests"]
+    assert "<skipped" not in xml and "<failure" not in xml
+    # 28 query heads over 4 KV heads, head dim 128: the 7B's attention
+    assert "B3H28kv4D128" in xml
