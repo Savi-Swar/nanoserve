@@ -870,6 +870,12 @@ Every `make` target runs through `uv run`, and `make` with no target lists
 them all. The full GPU pipeline (ladder, trace, audit, batched spec, goodput,
 vLLM ceiling) is one command, `uv run python scripts/gpu_run.py`, or the
 Colab/Kaggle notebook linked at the top. See [docs/gpu_run.md](docs/gpu_run.md).
+The shared-prefix comparison against vLLM and its ablations (captured
+prefill, the prefix cache, torch.compile, the fused attention launch, one at
+a time) are one script on a CUDA box, `python3 scripts/repro_t4.py`: it
+clones the repository, installs vLLM in its own venv, and writes every
+bench.compare file plus a summary (`bench/repro_summary.py`) to one
+directory and one archive.
 There is also a Dockerfile:
 
 ```bash

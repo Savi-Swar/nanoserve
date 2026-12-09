@@ -616,6 +616,7 @@ class RunResult:
     tpot_p50_ms: float
     samples: list[dict]
     gpu: dict | None = None  # gpu_state() before the run
+    gpu_during: dict | None = None  # GpuWatch.summary() over the run
 
 
 def own_tree(roots: set[int], pid_ppid: list[tuple[int, int]]) -> set[int]:
@@ -657,6 +658,98 @@ def gpu_state() -> dict | None:
         }
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
         return None
+
+
+# The bits of nvidia-smi's clocks_throttle_reasons.active, NVML's clock event
+# reasons (nvml.h).
+THROTTLE_REASONS = {
+    0x1: "gpu_idle",
+    0x2: "applications_clocks",
+    0x4: "sw_power_cap",
+    0x8: "hw_slowdown",
+    0x10: "sync_boost",
+    0x20: "sw_thermal",
+    0x40: "hw_thermal",
+    0x80: "hw_power_brake",
+    0x100: "display_clocks",
+}
+
+
+def throttle_mask(text: str) -> int | None:
+    """The reasons bitmask from nvidia-smi's text ("0x0000000000000004");
+    None for anything else ("[N/A]", "Not Supported")."""
+    try:
+        return int(text, 16) if text.strip().lower().startswith("0x") else None
+    except ValueError:
+        return None
+
+
+def throttle_names(mask: int) -> list[str]:
+    """The reasons set in `mask`, by name; an unknown bit by its hex value."""
+    names = [n for bit, n in THROTTLE_REASONS.items() if mask & bit]
+    rest = mask & ~sum(THROTTLE_REASONS)
+    return names + ([f"0x{rest:x}"] if rest else [])
+
+
+class GpuWatch:
+    """gpu_state() every `interval` seconds while a run is in flight.
+
+    gpu_state() before a run reads an idle card: a T4 then shows its idle
+    clock (585 MHz) and no throttle reason, whatever it does under load.
+    Sampled during the run, the SM clock, temperature, power and throttle
+    reasons show whether the card slowed while it was measured. Without
+    nvidia-smi (and no `read` given) nothing runs and summary() is None."""
+
+    def __init__(self, interval: float = 0.5, read=None):
+        self.interval = interval
+        self._read = read
+        self.samples: list[dict] = []
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def _poll(self) -> None:
+        while True:
+            s = (self._read or gpu_state)()
+            if s:
+                self.samples.append(s)
+            if self._stop.wait(self.interval):
+                return
+
+    def __enter__(self):
+        if self._read is not None or shutil.which("nvidia-smi"):
+            self._thread = threading.Thread(target=self._poll, daemon=True)
+            self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        if self._thread:
+            self._thread.join()
+
+    def summary(self) -> dict | None:
+        s = self.samples
+        if not s:
+            return None
+        sm = [x["sm_mhz"] for x in s]
+        power = [x["power_w"] for x in s]
+        masks = [throttle_mask(x.get("throttle", "")) for x in s]
+        known = [m for m in masks if m is not None]
+        seen = 0
+        for m in known:
+            seen |= m
+        # idle is not a slowdown: count the samples with any other reason
+        slowed = [m for m in known if m & ~0x1]
+        return {
+            "n": len(s),
+            "sm_mhz_min": min(sm),
+            "sm_mhz_mean": statistics.fmean(sm),
+            "sm_mhz_max": max(sm),
+            "temp_c_max": max(x["temp_c"] for x in s),
+            "power_w_mean": statistics.fmean(power),
+            "power_w_max": max(power),
+            "throttle_seen": throttle_names(seen),
+            "throttle_share": len(slowed) / len(known) if known else None,
+        }
 
 
 def foreign_processes(
@@ -1036,6 +1129,27 @@ def agreement_lines(cells: list[Cell]) -> list[str]:
     return lines
 
 
+def gpu_lines(cells: list[Cell]) -> list[str]:
+    """The GPU as sampled during the runs: the SM clock's range and the
+    throttle reasons seen. Nothing when no run was sampled."""
+    during = [r.gpu_during for c in cells for r in c.runs if r.gpu_during]
+    if not during:
+        return []
+    seen = sorted({n for d in during for n in d["throttle_seen"]} - {"gpu_idle"})
+    slowed = sum(1 for d in during if d["throttle_share"])
+    return [
+        f"GPU during the runs ({len(during)} sampled): SM clock "
+        f"{min(d['sm_mhz_min'] for d in during):.0f} to "
+        f"{max(d['sm_mhz_max'] for d in during):.0f} MHz, at most "
+        f"{max(d['temp_c_max'] for d in during):.0f} C; "
+        + (
+            f"a throttle reason other than idle in {slowed} run(s): {', '.join(seen)}."
+            if seen
+            else "no throttle reason other than idle."
+        )
+    ]
+
+
 def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> str:
     lines = []
     ref_cells = [c for c in cells if c.server == reference]
@@ -1086,6 +1200,16 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
                     lines.append(
                         f"- {c.server} concurrency {c.concurrency} run {r.run}: {'; '.join(why)}"
                     )
+    elif all(
+        r.load_1m_before == 0 and r.mem_available_mb == 0 for c in cells for r in c.runs
+    ):
+        # a sandbox (gVisor on Modal) reports a load of 0 and no available
+        # memory: that is the readings hidden, not a quiet machine
+        lines.append(
+            "Machine state unknown: every run read a 1-minute load average of 0 and "
+            "0 MB available, which is what a sandbox that hides them reports, so "
+            "these files do not show the machine was quiet."
+        )
     else:
         lines.append(
             f"Machine was quiet: every run started with a 1-minute load average at or below "
@@ -1094,6 +1218,7 @@ def render_footer(cells: list[Cell], reference: str | None, runs: int, args) -> 
             f"{args.max_foreign_mem_mb / 1024:.0f} GB or more (swap used at most "
             f"{max(r.swap_used_mb for c in cells for r in c.runs) / 1024:.1f} GB)."
         )
+    lines += gpu_lines(cells)
     lines += best_vs_best(cells)
     lines += spec_lines(cells)
     lines += agreement_lines(cells)
@@ -1547,16 +1672,17 @@ def main(argv=None) -> int:
                     foreign, foreign_mem = foreign_processes()
                     swap_mb, avail_mb = memory_state()
                     gpu = gpu_state()
-                    samples, wall = closed_loop(
-                        spec.port,
-                        args.model,
-                        C,
-                        n,
-                        args.max_tokens,
-                        args.timeout,
-                        WORKLOADS[args.workload],
-                        spec.request_extra,
-                    )
+                    with GpuWatch() as watch:
+                        samples, wall = closed_loop(
+                            spec.port,
+                            args.model,
+                            C,
+                            n,
+                            args.max_tokens,
+                            args.timeout,
+                            WORKLOADS[args.workload],
+                            spec.request_extra,
+                        )
                     res = summarize(
                         r,
                         samples,
@@ -1569,6 +1695,7 @@ def main(argv=None) -> int:
                         avail_mb,
                     )
                     res.gpu = gpu
+                    res.gpu_during = watch.summary()
                     runs.append(res)
                     partial = Cell(
                         spec.name,

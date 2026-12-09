@@ -1,0 +1,146 @@
+"""bench.repro_summary reads a scripts/repro_t4.py output directory: the
+headline ratios against vLLM and each ablation against the full
+configuration, pooled over the two blocks."""
+
+from __future__ import annotations
+
+import json
+import os
+
+import pytest
+
+from bench import repro_summary as rs
+
+NS = rs.NANOSERVE_PREFIX
+
+
+def _run(tps, sm=(1500, 1590), seen=("gpu_idle",), share=0.0):
+    return {
+        "tokens_per_s": tps,
+        "gpu_during": {
+            "n": 5,
+            "sm_mhz_min": sm[0],
+            "sm_mhz_mean": sum(sm) / 2,
+            "sm_mhz_max": sm[1],
+            "temp_c_max": 70.0,
+            "power_w_mean": 60.0,
+            "power_w_max": 70.0,
+            "throttle_seen": list(seen),
+            "throttle_share": share,
+        },
+    }
+
+
+def _file(path, cells):
+    with open(path, "w") as f:
+        json.dump(
+            {
+                "cells": [
+                    {"server": s, "concurrency": c, "runs": [_run(t) for t in tps]}
+                    for s, c, tps in cells
+                ]
+            },
+            f,
+        )
+
+
+@pytest.fixture
+def out(tmp_path):
+    d = str(tmp_path)
+    for o, k in (("vllm_first", 0.0), ("nanoserve_first", 1.0)):
+        _file(
+            os.path.join(d, f"headline_{o}.json"),
+            [
+                ("vllm/cuda", 8, [440 + k, 445, 442]),
+                ("vllm/cuda", 32, [1040, 1075, 1070 + k]),
+                (NS, 8, [410, 411, 412 + k]),
+                (NS, 32, [1110, 1115 + k, 1118]),
+            ],
+        )
+    blocks = {
+        # config: (server, c8 runs a, c8 runs b, c32 runs a, c32 runs b)
+        "full": (NS, [410, 411], [409, 410], [1110, 1112], [1108, 1110]),
+        "no_prefix": (
+            "nanoserve/paged_fused_graph_compiled",
+            [364, 365],
+            [363, 364],
+            [790, 792],
+            [789, 791],
+        ),
+        # within noise of full, and it moves differently in the two blocks
+        "fused_attn": (NS, [411, 412], [407, 408], [1111, 1113], [1105, 1107]),
+    }
+    for n, (srv, a8, b8, a32, b32) in blocks.items():
+        _file(os.path.join(d, f"ablate_{n}_a.json"), [(srv, 8, a8), (srv, 32, a32)])
+        _file(os.path.join(d, f"ablate_{n}_b.json"), [(srv, 8, b8), (srv, 32, b32)])
+    with open(os.path.join(d, "cuda.result.json"), "w") as f:
+        json.dump({"rc": 0, "tail": "52 passed"}, f)
+    return d
+
+
+def test_headline_ratio_ranges_and_gpu(out):
+    h = rs.build(out)["headline"]
+    x = h["32"]["vllm_first"]
+    assert x["ratio"] == pytest.approx(
+        (1110 + 1115 + 1118) / 3 / ((1040 + 1075 + 1070) / 3)
+    )
+    assert x["apart"]
+    # c8 nanoserve is behind, ranges apart
+    assert h["8"]["nanoserve_first"]["ratio"] < 1 and h["8"]["nanoserve_first"]["apart"]
+    g = x["nanoserve_prefix"]["gpu"]
+    assert g == {
+        "runs_sampled": 3,
+        "sm_mhz_min": 1500,
+        "sm_mhz_max": 1590,
+        "temp_c_max": 70.0,
+        "throttle_seen": ["gpu_idle"],
+        "runs_slowed": 0,
+    }
+
+
+def test_ablations_pool_both_blocks_and_compare_with_full(out):
+    a = rs.build(out)["ablate"]
+    assert set(a) == {"full", "no_prefix", "fused_attn"}
+    full = a["full"]["32"]
+    assert full["runs"] == 4 and "vs_full" not in full
+    assert full["block_mean"] == {"a": 1111, "b": 1109}
+    np = a["no_prefix"]["32"]["vs_full"]
+    assert np["ratio"] == pytest.approx(790.5 / 1110)
+    assert np["apart"] and np["same_sign_in_every_block"]
+    fa = a["fused_attn"]["8"]["vs_full"]
+    # block a above full, block b below: no consistent sign, ranges overlap
+    assert not fa["apart"] and not fa["same_sign_in_every_block"]
+
+
+def test_missing_cells_and_files_are_listed(out):
+    os.remove(os.path.join(out, "headline_nanoserve_first.json"))
+    os.remove(os.path.join(out, "ablate_no_prefix_b.json"))
+    s = rs.build(out)
+    assert set(s["missing"]) == {
+        "headline_nanoserve_first c8",
+        "headline_nanoserve_first c32",
+        "ablate_no_prefix_b c8",
+        "ablate_no_prefix_b c32",
+    }
+    assert "nanoserve_first" not in s["headline"]["32"]
+    # one block left: pooled over it, and no claim about both blocks
+    np = s["ablate"]["no_prefix"]["32"]
+    assert np["runs"] == 2 and not np["vs_full"]["same_sign_in_every_block"]
+    assert s["cuda"] == {"rc": 0, "tail": "52 passed"} and s["setup"] is None
+
+
+def test_runs_without_gpu_samples_give_no_gpu_block():
+    assert rs.gpu_during([{"tokens_per_s": 1.0}]) is None
+    assert rs.gpu_during([{"tokens_per_s": 1.0, "gpu_during": None}]) is None
+
+
+def test_main_writes_the_summary_and_prints_it(out, capsys):
+    assert rs.main([out]) == 0
+    with open(os.path.join(out, "summary.json")) as f:
+        text = f.read()
+    assert text.endswith("}\n")
+    assert json.loads(text) == rs.build(out)
+    printed = capsys.readouterr().out
+    assert "headline c32 vllm_first: nanoserve+prefix / vLLM = " in printed
+    assert "ablate no_prefix c32: 790.5 tok/s = 0.712 of full" in printed
+    assert "(overlap)" in printed  # fused_attn at c8
