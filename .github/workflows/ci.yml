@@ -27,6 +27,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # full history: tests/test_one_gpu_7b.py checks the run's pinned
+          # commit is an ancestor of HEAD, and skips on a shallow clone
+          fetch-depth: 0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
