@@ -81,10 +81,6 @@ def texts_other(c: int) -> list[int]:
     ]
 
 
-def texts_vllm(c: int) -> list[int]:
-    return [H(c, o)["same_text"]["same"] for o in rs.ORDERS]
-
-
 def odd_run_min() -> float:
     mins = [
         r["gpu_during"]["sm_mhz_min"]
@@ -120,7 +116,22 @@ NUMBERS: dict[str, list[tuple[str, str]]] = {
     "1.071": [("V('fused_attn',8)['ratio']", F3)],
     "3.8": [("100*(V('fused_attn',32)['ratio']-1)", F1)],
     "7.1": [("100*(V('fused_attn',8)['ratio']-1)", F1)],
-    "5": [("100*(1-V('no_compile',32)['ratio'])", F0)],
+    # "the 5% lead"
+    "5": [
+        ("100*(H(32,'vllm_first')['ratio']-1)", F0),
+        ("100*(H(32,'nanoserve_first')['ratio']-1)", F0),
+    ],
+    "4.8": [("100*(1-V('no_compile',32)['ratio'])", F1)],
+    "6.2": [("100*(1-V('no_compile',8)['ratio'])", F1)],
+    "23": [("A('full',8)['self_text']['same']", F0)],
+    "1,365": [("H(32,'vllm_first')['vllm']['gpu']['sm_mhz_mean_loaded']", C0)],
+    "1,371": [("H(32,'nanoserve_first')['vllm']['gpu']['sm_mhz_mean_loaded']", C0)],
+    "1,331": [
+        ("H(32,'vllm_first')['nanoserve_prefix']['gpu']['sm_mhz_mean_loaded']", C0)
+    ],
+    "1,345": [
+        ("H(32,'nanoserve_first')['nanoserve_prefix']['gpu']['sm_mhz_mean_loaded']", C0)
+    ],
     "814.6": [("A('no_prefix',32)['mean']", F1)],
     "1,075.3": [("H(32,'vllm_first')['vllm']['mean']", C1)],
     "1,076.5": [("H(32,'nanoserve_first')['vllm']['mean']", C1)],
@@ -143,17 +154,15 @@ NUMBERS: dict[str, list[tuple[str, str]]] = {
     ],
     "19": [
         ("V('fused_attn',8)['same_text']['same']", F0),
-        ("min(texts_vllm(8))", F0),
-        ("max(texts_vllm(32))", F0),
     ],
     "17": [("V('fused_attn',32)['same_text']['same']", F0)],
+    # "17 is at that floor": full's agreement with itself at 32 is 18 (below)
     "22": [("min(texts_other(8))", F0), ("max(texts_other(8))", F0)],
     "18": [
         ("min(texts_other(32))", F0),
         ("max(texts_other(32))", F0),
-        ("min(texts_vllm(32))", F0),
+        ("A('full',32)['self_text']['same']", F0),
     ],
-    "21": [("max(texts_vllm(8))", F0)],
     "84": [("S()['gpu_census']['runs']", F0)],
     "83": [
         ("S()['gpu_census']['min_at_idle_clock']", F0),
@@ -265,3 +274,15 @@ def test_every_request_generated_max_tokens_without_errors():
     assert len(runs) == S()["gpu_census"]["runs"]
     assert all(r["errors"] == 0 for r in runs)
     assert all(r["completion_tokens"] == r["requests"] * max_tokens() for r in runs)
+
+
+def test_fused_attention_shares_a_text_with_full_on_every_prompt():
+    # "On every one of the 32 prompts ... at least one of its texts is also
+    # one of full's"
+    for c in (8, 32):
+        t = V("fused_attn", c)["same_text"]
+        assert t["overlap"] == t["prompts"] == 32
+    # and "17 is at that floor": full with itself at 32
+    assert (
+        V("fused_attn", 32)["same_text"]["same"] <= A("full", 32)["self_text"]["same"]
+    )

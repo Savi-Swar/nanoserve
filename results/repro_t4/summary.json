@@ -35,6 +35,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1530.0,
       "sm_mhz_mean": 1341.111111111111,
+      "sm_mhz_mean_loaded": 1385.5882352941178,
       "power_w_mean": 67.86722222222222,
       "temp_c_max": 46.03,
       "throttle_seen": [
@@ -54,6 +55,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1395.0,
       "sm_mhz_mean": 1302.9411764705883,
+      "sm_mhz_mean_loaded": 1347.8125,
       "power_w_mean": 67.13333333333333,
       "temp_c_max": 45.47,
       "throttle_seen": [
@@ -66,7 +68,8 @@
     "apart": true,
     "same_text": {
      "prompts": 32,
-     "same": 19
+     "same": 19,
+     "overlap": 30
     }
    },
    "nanoserve_first": {
@@ -81,6 +84,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1410.0,
       "sm_mhz_mean": 1342.173202614379,
+      "sm_mhz_mean_loaded": 1388.5661764705883,
       "power_w_mean": 67.34075163398693,
       "temp_c_max": 46.03,
       "throttle_seen": [
@@ -100,6 +104,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1380.0,
       "sm_mhz_mean": 1303.547794117647,
+      "sm_mhz_mean_loaded": 1347.125,
       "power_w_mean": 67.49816176470587,
       "temp_c_max": 45.75,
       "throttle_seen": [
@@ -112,7 +117,8 @@
     "apart": true,
     "same_text": {
      "prompts": 32,
-     "same": 21
+     "same": 21,
+     "overlap": 30
     }
    }
   },
@@ -129,6 +135,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1395.0,
       "sm_mhz_mean": 1273.4615384615383,
+      "sm_mhz_mean_loaded": 1330.8333333333333,
       "power_w_mean": 67.54641025641025,
       "temp_c_max": 45.09,
       "throttle_seen": [
@@ -148,6 +155,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1425.0,
       "sm_mhz_mean": 1310.7857142857144,
+      "sm_mhz_mean_loaded": 1365.2747252747251,
       "power_w_mean": 66.31506349206349,
       "temp_c_max": 45.06,
       "throttle_seen": [
@@ -160,7 +168,8 @@
     "apart": true,
     "same_text": {
      "prompts": 32,
-     "same": 18
+     "same": 18,
+     "overlap": 32
     }
    },
    "nanoserve_first": {
@@ -175,6 +184,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1590.0,
       "sm_mhz_mean": 1288.2417582417584,
+      "sm_mhz_mean_loaded": 1345.320512820513,
       "power_w_mean": 66.87282051282051,
       "temp_c_max": 45.47,
       "throttle_seen": [
@@ -194,6 +204,7 @@
       "sm_mhz_min": 585.0,
       "sm_mhz_max": 1410.0,
       "sm_mhz_mean": 1315.0,
+      "sm_mhz_mean_loaded": 1371.1538461538464,
       "power_w_mean": 67.48690476190477,
       "temp_c_max": 45.44,
       "throttle_seen": [
@@ -206,7 +217,8 @@
     "apart": true,
     "same_text": {
      "prompts": 32,
-     "same": 19
+     "same": 19,
+     "overlap": 30
     }
    }
   }
@@ -220,6 +232,11 @@
     "min": 417.57286724318107,
     "max": 421.23231444070046,
     "spread_pct": 0.8716266017745631,
+    "self_text": {
+     "prompts": 32,
+     "same": 23,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 419.3453718445071,
      "b": 420.3369393812063
@@ -229,6 +246,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1545.0,
      "sm_mhz_mean": 1343.0555555555554,
+     "sm_mhz_mean_loaded": 1387.6470588235295,
      "power_w_mean": 67.37416666666667,
      "temp_c_max": 46.38,
      "throttle_seen": [
@@ -243,6 +261,11 @@
     "min": 1119.7777649899097,
     "max": 1148.5860719397895,
     "spread_pct": 2.525520461617544,
+    "self_text": {
+     "prompts": 32,
+     "same": 18,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 1138.0182139615827,
      "b": 1143.357636102105
@@ -252,6 +275,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1395.0,
      "sm_mhz_mean": 1274.8076923076922,
+     "sm_mhz_mean_loaded": 1332.2916666666667,
      "power_w_mean": 65.81628205128204,
      "temp_c_max": 45.75,
      "throttle_seen": [
@@ -268,6 +292,11 @@
     "min": 445.1166543416609,
     "max": 450.75636994809247,
     "spread_pct": 1.254679079613139,
+    "self_text": {
+     "prompts": 32,
+     "same": 23,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 450.45095199210544,
      "b": 448.538390871651
@@ -277,6 +306,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1515.0,
      "sm_mhz_mean": 1292.3988970588236,
+     "sm_mhz_mean_loaded": 1337.1041666666667,
      "power_w_mean": 66.86364583333334,
      "temp_c_max": 46.59,
      "throttle_seen": [
@@ -287,7 +317,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 19
+      "same": 19,
+      "overlap": 32
      },
      "ratio": 1.0706303215456219,
      "apart": true,
@@ -300,6 +331,11 @@
     "min": 1158.512448209571,
     "max": 1197.917603385187,
     "spread_pct": 3.327935628990772,
+    "self_text": {
+     "prompts": 32,
+     "same": 19,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 1187.1137398358185,
      "b": 1181.0303331651405
@@ -309,6 +345,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1395.0,
      "sm_mhz_mean": 1232.5,
+     "sm_mhz_mean_loaded": 1286.4583333333333,
      "power_w_mean": 65.59551282051282,
      "temp_c_max": 46.19,
      "throttle_seen": [
@@ -319,7 +356,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 17
+      "same": 17,
+      "overlap": 32
      },
      "ratio": 1.0380332872090536,
      "apart": true,
@@ -334,6 +372,11 @@
     "min": 388.43389754792554,
     "max": 395.7750622895972,
     "spread_pct": 1.864617525940102,
+    "self_text": {
+     "prompts": 32,
+     "same": 24,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 393.03742105887494,
      "b": 394.3803350807277
@@ -343,6 +386,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1545.0,
      "sm_mhz_mean": 1374.6052631578948,
+     "sm_mhz_mean_loaded": 1418.4722222222224,
      "power_w_mean": 66.68438596491228,
      "temp_c_max": 47.47,
      "throttle_seen": [
@@ -353,7 +397,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 22
+      "same": 22,
+      "overlap": 32
      },
      "ratio": 0.9377567511100496,
      "apart": true,
@@ -366,6 +411,11 @@
     "min": 1067.8349030780707,
     "max": 1096.8529137704659,
     "spread_pct": 2.670834079716408,
+    "self_text": {
+     "prompts": 32,
+     "same": 22,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 1085.8776650515972,
      "b": 1087.077286569831
@@ -375,6 +425,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1530.0,
      "sm_mhz_mean": 1299.107142857143,
+     "sm_mhz_mean_loaded": 1354.0384615384617,
      "power_w_mean": 65.84642857142858,
      "temp_c_max": 47.44,
      "throttle_seen": [
@@ -385,7 +436,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 18
+      "same": 18,
+      "overlap": 32
      },
      "ratio": 0.9524756526026901,
      "apart": true,
@@ -400,6 +452,11 @@
     "min": 411.46814218662047,
     "max": 421.1210607643322,
     "spread_pct": 2.3095035785131977,
+    "self_text": {
+     "prompts": 32,
+     "same": 23,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 419.6098903073782,
      "b": 416.3202781945501
@@ -409,6 +466,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1575.0,
      "sm_mhz_mean": 1342.2222222222222,
+     "sm_mhz_mean_loaded": 1386.764705882353,
      "power_w_mean": 67.73407407407407,
      "temp_c_max": 46.72,
      "throttle_seen": [
@@ -419,7 +477,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 22
+      "same": 22,
+      "overlap": 32
      },
      "ratio": 0.9955314734231949,
      "apart": false,
@@ -432,6 +491,11 @@
     "min": 1128.4637578089507,
     "max": 1148.7032399549469,
     "spread_pct": 1.7766400757438543,
+    "self_text": {
+     "prompts": 32,
+     "same": 19,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 1137.9069606897149,
      "b": 1140.4928595464855
@@ -441,6 +505,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1395.0,
      "sm_mhz_mean": 1280.0,
+     "sm_mhz_mean_loaded": 1337.9166666666667,
      "power_w_mean": 66.12525641025641,
      "temp_c_max": 45.72,
      "throttle_seen": [
@@ -451,7 +516,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 18
+      "same": 18,
+      "overlap": 32
      },
      "ratio": 0.9986955109446766,
      "apart": false,
@@ -466,6 +532,11 @@
     "min": 368.55291017335753,
     "max": 370.01613358871236,
     "spread_pct": 0.3962800665817688,
+    "self_text": {
+     "prompts": 32,
+     "same": 29,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 369.6677451757723,
      "b": 368.8116984037647
@@ -475,6 +546,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1485.0,
      "sm_mhz_mean": 1288.796052631579,
+     "sm_mhz_mean_loaded": 1326.1769005847952,
      "power_w_mean": 67.55421929824563,
      "temp_c_max": 47.06,
      "throttle_seen": [
@@ -485,7 +557,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 22
+      "same": 22,
+      "overlap": 31
      },
      "ratio": 0.8794748129224647,
      "apart": true,
@@ -498,6 +571,11 @@
     "min": 812.8040723090581,
     "max": 816.5657614665329,
     "spread_pct": 0.4618014656920489,
+    "self_text": {
+     "prompts": 32,
+     "same": 27,
+     "overlap": 32
+    },
     "block_mean": {
      "a": 814.7389197275188,
      "b": 814.3980306446598
@@ -507,6 +585,7 @@
      "sm_mhz_min": 585.0,
      "sm_mhz_max": 1515.0,
      "sm_mhz_mean": 1177.361111111111,
+     "sm_mhz_mean_loaded": 1212.2058823529412,
      "power_w_mean": 66.77907407407407,
      "temp_c_max": 46.81,
      "throttle_seen": [
@@ -517,7 +596,8 @@
     "vs_full": {
      "same_text": {
       "prompts": 32,
-      "same": 18
+      "same": 18,
+      "overlap": 32
      },
      "ratio": 0.7141028298018931,
      "apart": true,

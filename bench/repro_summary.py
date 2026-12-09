@@ -94,6 +94,13 @@ def gpu_during(runs: list[dict]) -> dict | None:
         # the mean of the runs' means; each run's first sample is taken as
         # the run starts, before the load does
         "sm_mhz_mean": statistics.fmean(d["sm_mhz_mean"] for d in ds),
+        # the same with each run's lowest sample left out (in 83 of the
+        # first session's 84 runs that is the idle first sample)
+        "sm_mhz_mean_loaded": statistics.fmean(
+            (d["sm_mhz_mean"] * d["n"] - d["sm_mhz_min"]) / (d["n"] - 1)
+            for d in ds
+            if d["n"] > 1
+        ),
         "power_w_mean": statistics.fmean(d["power_w_mean"] for d in ds),
         "temp_c_max": max(d["temp_c_max"] for d in ds),
         "throttle_seen": seen,
@@ -118,6 +125,8 @@ def same_text(a: list[dict], b: list[dict]) -> dict:
     return {
         "prompts": len(both),
         "same": sum(1 for k in both if len(ta[k] | tb[k]) == 1),
+        # a weaker test: some text of a's is also one of b's
+        "overlap": sum(1 for k in both if ta[k] & tb[k]),
     }
 
 
@@ -166,6 +175,8 @@ def ablate(out_dir: str, missing: list) -> dict:
             pooled = [r for blk in per_block.values() for r in blk]
             res.setdefault(n, {})[str(c)] = stats(tps(pooled)) | {
                 "_runs": pooled,
+                # agreement with itself: the floor for any comparison
+                "self_text": same_text(pooled, pooled),
                 "block_mean": {
                     b: statistics.fmean(tps(r)) for b, r in per_block.items()
                 },
@@ -301,29 +312,37 @@ def render_md(s: dict) -> str:
         out.append("| " + " | ".join(row) + " |")
     out += [
         "",
-        "| Compared | c8: same text in every run | c32: same text in every run |",
-        "|---|---|---|",
+        "| Compared | c8: same text | c8: a text in common | c32: same text "
+        "| c32: a text in common |",
+        "|---|---|---|---|---|",
     ]
+
+    def cells(pairs) -> str:
+        return " | ".join(
+            f"{p['same']} of {p['prompts']} | "
+            + (f"{p['overlap']} of {p['prompts']}" if shared else "-")
+            for p, shared in pairs
+        )
+
     for o in ORDERS:
         cs = [s["headline"].get(c, {}).get(o) for c in ("8", "32")]
         if all(cs):
             out.append(
                 f"| vLLM and nanoserve, headline {o.replace('_', ' ')} | "
-                + " | ".join(
-                    f"{x['same_text']['same']} of {x['same_text']['prompts']}"
-                    for x in cs
-                )
+                + cells((x["same_text"], True) for x in cs)
                 + " |"
             )
     for n in CHANGES:
-        cs = [s["ablate"].get(n, {}).get(c, {}).get("vs_full") for c in ("8", "32")]
-        if all(cs):
+        xs = [s["ablate"].get(n, {}).get(c) for c in ("8", "32")]
+        if not all(xs):
+            continue
+        out.append(
+            f"| {n} with itself | " + cells((x["self_text"], False) for x in xs) + " |"
+        )
+        if all("vs_full" in x for x in xs):
             out.append(
                 f"| {n} and full | "
-                + " | ".join(
-                    f"{v['same_text']['same']} of {v['same_text']['prompts']}"
-                    for v in cs
-                )
+                + cells((x["vs_full"]["same_text"], True) for x in xs)
                 + " |"
             )
     out += [

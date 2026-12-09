@@ -3,8 +3,7 @@
 nanoserve's one lead over vLLM decoding the same text is shared-prefix serving
 at concurrency 32 (README, "vLLM decoding plain greedy: the rerun"). This
 report measures that comparison again in a new session from one script, then
-takes nanoserve's configuration apart one piece at a time to see which pieces
-the lead rests on. Every number below comes from the committed files in
+takes nanoserve's configuration apart one piece at a time to size each piece. Every number below comes from the committed files in
 [results/repro_t4/](../results/repro_t4/) through `bench/repro_summary.py`;
 `tests/test_repro_report.py` checks the tables and each number in the prose
 against them.
@@ -12,9 +11,11 @@ against them.
 **Result.** The lead reproduces: nanoserve with its prefix cache serves 1.053
 and 1.051 times vLLM's tokens per second at concurrency 32 (vLLM first,
 nanoserve first), ranges apart in both orders. At concurrency 8 it serves
-0.942 and 0.939, also apart. Of nanoserve's pieces, the prefix cache carries
-the most: without it nanoserve serves 0.714 of the full configuration's
-tokens per second at 32. torch.compile is worth about 5% (0.952 without it).
+0.942 and 0.939, also apart. Of nanoserve's pieces, the prefix cache is the
+largest: without it nanoserve serves 0.714 of the full configuration's tokens
+per second at 32. torch.compile is worth 4.8% at 32 (0.952 without it). Both
+are larger than the lead itself, so the ablations size nanoserve's pieces but
+cannot assign the lead to any one of them; vLLM's own pieces were not ablated.
 Captured prefill, which was on for the headline, changes nothing measurable
 (0.999, ranges overlapping). The fused attention launch, which was off for
 the headline, adds 3.8% at 32 and 7.1% at 8, apart in both blocks. That one
@@ -33,7 +34,9 @@ power cap in every measured run, for both servers.
 - **Model and workload:** `Qwen/Qwen2.5-1.5B-Instruct` in fp16. The
   shared-prefix workload is 32 prompts behind one system preamble of about
   300 tokens, greedy, 128 new tokens each, served closed-loop at concurrency 8
-  and 32. Each cell has 3 measured runs after 8 warm-up requests. vLLM caches
+  and 32. A run sends each prompt once at 8 and twice at 32, so at 32 a
+  prompt's second copy can find its whole prompt cached, not only the
+  preamble, on either server. Each cell has 3 measured runs after 8 warm-up requests. vLLM caches
   prefixes, its default, and decodes plain greedy with no repetition penalty.
   Every run generated exactly 128 tokens per request on every server, with no
   errors.
@@ -91,14 +94,19 @@ full (ablations).
 | no_compile | torch.compile off (paged_fused_graph) | 393.7 (388.4-395.8) | 0.938, apart in both blocks | 1,086.5 (1,067.8-1,096.9) | 0.952, apart in both blocks |
 | fused_attn | plus the fused rotary/KV-write/attention launch | 449.5 (445.1-450.8) | 1.071, apart in both blocks | 1,184.1 (1,158.5-1,197.9) | 1.038, apart in both blocks |
 
-| Compared | c8: same text in every run | c32: same text in every run |
-|---|---|---|
-| vLLM and nanoserve, headline vllm first | 19 of 32 | 18 of 32 |
-| vLLM and nanoserve, headline nanoserve first | 21 of 32 | 19 of 32 |
-| no_gprefill and full | 22 of 32 | 18 of 32 |
-| no_prefix and full | 22 of 32 | 18 of 32 |
-| no_compile and full | 22 of 32 | 18 of 32 |
-| fused_attn and full | 19 of 32 | 17 of 32 |
+| Compared | c8: same text | c8: a text in common | c32: same text | c32: a text in common |
+|---|---|---|---|---|
+| vLLM and nanoserve, headline vllm first | 19 of 32 | 30 of 32 | 18 of 32 | 32 of 32 |
+| vLLM and nanoserve, headline nanoserve first | 21 of 32 | 30 of 32 | 19 of 32 | 30 of 32 |
+| full with itself | 23 of 32 | - | 18 of 32 | - |
+| no_gprefill with itself | 23 of 32 | - | 19 of 32 | - |
+| no_gprefill and full | 22 of 32 | 32 of 32 | 18 of 32 | 32 of 32 |
+| no_prefix with itself | 29 of 32 | - | 27 of 32 | - |
+| no_prefix and full | 22 of 32 | 31 of 32 | 18 of 32 | 32 of 32 |
+| no_compile with itself | 24 of 32 | - | 22 of 32 | - |
+| no_compile and full | 22 of 32 | 32 of 32 | 18 of 32 | 32 of 32 |
+| fused_attn with itself | 23 of 32 | - | 19 of 32 | - |
+| fused_attn and full | 19 of 32 | 32 of 32 | 17 of 32 | 32 of 32 |
 
 | Runs | Concurrency | SM clock mean, MHz | SM clock max, MHz | Power mean, W | Max temp, C | Runs with sw_power_cap |
 |---|---|---|---|---|---|---|
@@ -124,34 +132,40 @@ full (ablations).
 
 ## What the ablations say
 
-- **The prefix cache is most of the lead.** Without it nanoserve serves 0.714
-  of full at 32 and 0.879 at 8. In this session that is 814.6 tokens per
-  second at 32, against vLLM's 1,075.3 and 1,076.5 in the headline files. vLLM
-  caches the shared preamble too, so this is the comparison where the two
-  caches meet, and nanoserve's cached path is faster at 32.
-- **torch.compile is worth about 5%.** Without it nanoserve serves 0.952 of
-  full at 32 and 0.938 at 8, apart in both blocks. Compiling fuses the small
-  ops between the GEMMs, which matters on a card this small.
+- **The prefix cache is the largest piece.** Without it nanoserve serves
+  0.714 of full at 32 and 0.879 at 8: 814.6 tokens per second at 32, against
+  vLLM's 1,075.3 and 1,076.5 in the headline files. vLLM caches the shared
+  preamble too, so the headline itself is where the two caches meet, and
+  there nanoserve's cached path is the faster at 32.
+- **torch.compile is worth 4.8% at 32 and 6.2% at 8.** Without it nanoserve
+  serves 0.952 of full at 32 and 0.938 at 8, apart in both blocks. Compiling
+  fuses the small ops between the GEMMs. Removing either it or the prefix
+  cache would cost more than the 5% lead, so the lead rests on both.
 - **Captured prefill does nothing measurable here.** 0.999 at 32 and 0.996 at
   8, ranges overlapping. The headline turned it on, and it can come off with
-  no measurable cost on this workload. With the preamble cached, each
-  request's prefill is a short suffix, so there is little prefill left to
-  capture.
+  no measurable cost on this workload. With the preamble cached, a request's
+  prefill is a short suffix, or nothing when its whole prompt is cached, so
+  there is little prefill left to capture.
 - **The fused attention launch is faster, and it was off.** One launch per
   layer for rotary, the KV write and attention (`NANOSERVE_FUSED_ATTN=1`)
   serves 1.038 of full at 32 and 1.071 at 8, apart in both blocks. Its text
-  matches full's on 19 of 32 prompts at 8 and 17 of 32 at 32. That is close to
-  the other configurations (22 and 18) and to vLLM against nanoserve (19 to 21
-  and 18 to 19), so it is no sign of a wrong result, but no proof of a right
-  one either. Its kernel's own correctness tests are what cover that. It was
-  not measured against vLLM. Applying its gain to the headline ratios would
+  is the same as full's in every run on 19 of 32 prompts at 8 and 17 of 32 at
+  32. Full agrees with itself on only 23 and 18, so 17 is at that floor, and
+  at 8 the 19 sits further below 23 than the other configurations' 22 does.
+  On every one of the 32 prompts, at both concurrencies, at least one of its
+  texts is also one of full's. That is no sign of a wrong result, but no proof of a
+  right one either; the kernel's own correctness tests cover that. It was not
+  measured against vLLM. Applying its gain to the headline ratios would
   put nanoserve ahead at 32 and about level at 8, but that is arithmetic
   across files, not a measurement.
 
 **Text.** Greedy fp16 decoding depends on batch composition, so no server or
 configuration returns the same text for every prompt in every run at these
-batch sizes. The third table counts the prompts whose output was one and the
-same text across every run of both sides.
+batch sizes. In the third table, "same text" counts the prompts whose output
+was one and the same text across every run of both sides, and "a text in
+common" the prompts where at least one text of one side is also one of the
+other's. A configuration's agreement with itself is the floor for any
+comparison with it.
 
 ## GPU during the runs
 
@@ -163,7 +177,8 @@ same text across every run of both sides.
 - **The servers run at different clocks under the same cap.** At 32, in the
   same headline files, vLLM averages 1,311 and 1,315 MHz and nanoserve 1,273
   and 1,288. Under the same power limit, nanoserve runs its SMs slightly slower
-  and still serves more tokens. Every ratio here is therefore a power-capped T4
+  and still serves more tokens. The gap holds with each run's lowest sample
+  left out: 1,365 and 1,371 MHz for vLLM, 1,331 and 1,345 for nanoserve. Every ratio here is therefore a power-capped T4
   ratio. A card with power headroom could order the servers differently.
 - **The 585 MHz minima look like idle samples (inferred).** In 83 of the 84
   runs the lowest SM clock sample is 585 MHz, the T4's idle clock. In 83 of 84
@@ -178,8 +193,9 @@ same text across every run of both sides.
 
 The README's rerun session measured 1,111.9 and 1,115.1 tokens per second for
 nanoserve against 1,061.9 and 1,063.2 for vLLM at 32. Here it is 1,132.7 and
-1,131.5 against 1,075.3 and 1,076.5. Both servers are 1% to 2% faster in this
-container, and the ratios agree to two decimals (1.05 there, 1.053 and 1.051
+1,131.5 against 1,075.3 and 1,076.5. These are absolute numbers from two
+containers, with the sampler running here and not there. Both servers are 1%
+to 2% faster in this one, and the ratios agree to two decimals (1.05 there, 1.053 and 1.051
 here).
 
 ## Limits

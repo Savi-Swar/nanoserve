@@ -93,6 +93,8 @@ def test_headline_ratio_ranges_and_gpu(out):
         "sm_mhz_min": 1500,
         "sm_mhz_max": 1590,
         "sm_mhz_mean": 1545.0,
+        # each run's lowest sample (1500) left out: (5 * 1545 - 1500) / 4
+        "sm_mhz_mean_loaded": 1556.25,
         "power_w_mean": 60.0,
         "temp_c_max": 70.0,
         "throttle_seen": ["gpu_idle"],
@@ -160,8 +162,11 @@ def test_same_text_needs_one_text_across_every_run_of_both():
     a = _texts(["x", "y", "z"], ["x", "y", "q"])
     b = _texts(["x", "w", "z"], ["x", "w", "z"])
     # prompt 0 agrees everywhere; 1 differs between sides; 2 varies within a
-    assert rs.same_text(a, b) == {"prompts": 3, "same": 1}
-    assert rs.same_text(a, []) == {"prompts": 0, "same": 0}
+    # prompts 0 and 2 still share a text across the sides
+    assert rs.same_text(a, b) == {"prompts": 3, "same": 1, "overlap": 2}
+    assert rs.same_text(a, []) == {"prompts": 0, "same": 0, "overlap": 0}
+    # with itself: prompt 2 varies across a's runs
+    assert rs.same_text(a, a) == {"prompts": 3, "same": 2, "overlap": 3}
 
 
 def test_gpu_census_counts_idle_minima_and_single_uncapped_samples(tmp_path):
