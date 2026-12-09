@@ -657,6 +657,13 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
       1100-1110 with flag 2; paged_fused_graph_compiled 1122-1132 off,
       1124-1142 flag 1, 1105-1133 flag 2. The flag-2 graph gain does not
       show in the per-step profile, so it is not claimed.
+    - Flag 3 (2026-12-09) serves the grouped kernel on tensor cores
+      (`tc=True`: fp16 operands, fp32 accumulation) with 32-token tiles and
+      4 warps for grouped-query models, through `served_kernel_args`; models
+      without grouping keep the per-head kernel. On an L4 at the 7B shape
+      it took 0.207 to 0.434 of the per-head kernel's time in the attention
+      bench (`docs/l4_attn_sweep.md`); served end to end it is measured in
+      `docs/l4_tc_serve.md`. Not bit-exact against the per-head kernel.
 18. **Decode GEMMs: merged projections and a skinny GEMM** (2026-12-04,
     `server/decode_gemm.py`, `server/kernels/skinny_gemm.py`; T4 runs in
     one Kaggle session, `scripts/kaggle_gemv.py`). At batch 8 a graphed

@@ -65,11 +65,16 @@ cap is recorded and the rest still run:
   stepprof  (not in the default parts) bench.stepprof on the compiled
             engine, batch 8 and 32, contexts 80 and 396, with the per-head
             fused kernel (NANOSERVE_FUSED_ATTN=1) and then the grouped one
-            (=2): step wall, GPU busy, GEMM time and the top kernels
+            (=2), or the flags in NANOSERVE_STEPPROF_FLAGS: step wall, GPU
+            busy, GEMM time and the top kernels
   vllm_stepprof
             (not in the default parts) scripts/vllm_stepprof.py, the same
             batches and contexts, vLLM's prefix cache on (the rows share
             the prompt's blocks) and off (each row its own, like stepprof)
+  headline_tc, short_tc
+            (not in the default parts) headline_fused and short_fused with
+            the tensor-core grouped kernel (NANOSERVE_FUSED_ATTN=3), both
+            orders
   headline_gqa
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
@@ -140,6 +145,9 @@ COMPILED = "paged_fused_graph_compiled"
 # name: (bench.compare servers, engine, environment)
 FUSED = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "1"}
 GQA = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "2"}
+TC = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "3"}
+# the fused-attention flags the stepprof part profiles, one run each
+STEPPROF_FLAGS = os.environ.get("NANOSERVE_STEPPROF_FLAGS", "1 2").split()
 ATTN_SHAPE = os.environ.get("NANOSERVE_ATTN_SHAPE", "1.5b")
 # mean context during decode: prompt + 64 of the 128 generated tokens
 # (short prompts 14 to 23 tokens, shared-prefix 330 to 338)
@@ -414,7 +422,7 @@ def main() -> int:
             f"--variants {ATTN_SWEEP} --out {OUT}/attn_sweep.json",
         )
     if "stepprof" in PARTS:
-        for flag in ("1", "2"):
+        for flag in STEPPROF_FLAGS:
             name = f"stepprof_f{flag}"
             rc[name] = profile(
                 name,
@@ -430,6 +438,20 @@ def main() -> int:
                 f"{VLLM}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
                 f"{PROFILE}{flag} --out {OUT}/{name}.json",
             )
+    if "headline_tc" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix vllm"),
+        ):
+            name = f"headline_tc_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHARED, TC)
+    if "short_tc" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix vllm"),
+        ):
+            name = f"short_tc_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHORT_8_32, TC)
     if "headline_gqa" in PARTS:
         name = "headline_gqa_vllm_first"
         rc[name] = compare(name, "vllm nanoserve_prefix", COMPILED, SHARED, GQA)

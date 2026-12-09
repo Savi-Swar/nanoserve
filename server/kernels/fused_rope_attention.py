@@ -31,12 +31,19 @@ per (sequence, kv head) runs the whole query group against each K/V tile
 (fp32 tl.dot), so a tile is read once instead of GROUP times. Not
 bit-exact against the per-head kernel; for long contexts.
 
+NANOSERVE_FUSED_ATTN=3 serves the grouped kernel on tensor cores (tc=True:
+the scaled query, K, V and the probabilities in fp16, fp32 accumulation)
+with 32-token tiles and 4 warps for grouped-query models, and the per-head
+kernel for models without grouping. On an L4 at the 7B shape it took 0.434
+of the per-head kernel's time or less in every measured cell
+(docs/l4_attn_sweep.md). Not bit-exact against the per-head kernel.
+
 Split-K (NUM_SPLITS > 1) writes partials and reuses the existing merge
 kernel: two launches. Chunk bounds come from the lens tensor on the device,
 so a fixed split count is CUDA-graph safe; the graph engine still pins it to
 1 (FORCE_NUM_SPLITS), matching the unfused path.
 
-Behind NANOSERVE_FUSED_ATTN=1 or 2 (default off) for A/B runs: use_triton_attention
+Behind NANOSERVE_FUSED_ATTN=1, 2 or 3 (default off) for A/B runs: use_triton_attention
 installs fused_attention_forward on each eligible attention module, and
 restore_attention removes it. Without Triton (CPU tests) the same forward
 runs a torch path with the unfused math, so the plumbing is tested in CI;
@@ -59,10 +66,15 @@ if HAS_TRITON:
     import triton.language as tl
 
 # read once at import; tests and benches flip the module attributes.
-# "1": the per-head kernel (bit-exact vs unfused); "2": the GQA-grouped one
+# "1": the per-head kernel (bit-exact vs unfused); "2": the GQA-grouped one;
+# "3": the grouped one on tensor cores for GQA models, per-head otherwise
 _FLAG = os.environ.get("NANOSERVE_FUSED_ATTN", "0")
-FUSED_ATTN = _FLAG in ("1", "2")
+FUSED_ATTN = _FLAG in ("1", "2", "3")
 FUSED_GROUPED = _FLAG == "2"
+FUSED_TC = _FLAG == "3"
+# the tensor-core configuration the L4 sweep chose (tc_L32_w4, split 1)
+TC_BLOCK_L = 32
+TC_WARPS = 4
 # K/V tile of the grouped kernel (its [GP, D] x [D, BLOCK_L] dots keep a
 # smaller tile than the per-head kernel's 256 in registers)
 GQA_BLOCK_L = 64
@@ -549,6 +561,7 @@ def fused_rope_kv_paged_attention(
     lens + 1 tokens, [B, H, D] in q's dtype. max_len (length after this
     token) only sizes the split policy, as in paged_decode_attention."""
     global FUSED_CALLS, LAST_KERNEL
+    LAST_KERNEL = None  # a path that returns without launching leaves none
     if not HAS_TRITON:
         raise RuntimeError("triton is not available on this machine")
     if (
@@ -663,16 +676,35 @@ def reference_fused_rope_kv_attention(
 # ---------------------------------------------------------------------------
 # model integration: replace eligible attention modules' forward
 # ---------------------------------------------------------------------------
+def served_kernel_args(H: int, Hkv: int) -> dict:
+    """The kernel options the flags select for a model with H query heads
+    and Hkv kv heads: the served decode step and warm_fused_kernels both
+    launch with these."""
+    if FUSED_TC and H > Hkv:
+        return {
+            "grouped": True,
+            "tc": True,
+            "block_l": TC_BLOCK_L,
+            "num_warps": TC_WARPS,
+        }
+    return {"grouped": FUSED_GROUPED}
+
+
+def _on_triton(q) -> bool:
+    return HAS_TRITON and q.is_cuda
+
+
 @torch.compiler.disable
 def _paged_block(mod, q, k, v, cos, sin, cache):
     """Everything between the projections and o_proj. Kept out of dynamo
     (the compiled graph engine): a cache object and a custom launch, the
     same break the unfused path takes at cache.update."""
     kf, vf, tables, lens, slots, bs, max_len = cache.fused_args(mod.layer_idx)
-    if HAS_TRITON and q.is_cuda:
+    if _on_triton(q):
         return fused_rope_kv_paged_attention(
             q, k, v, cos, sin, kf, vf, tables, lens, slots, bs,
-            scale=mod.scaling, max_len=max_len, grouped=FUSED_GROUPED,
+            scale=mod.scaling, max_len=max_len,
+            **served_kernel_args(q.shape[1], kf.shape[1]),
         )  # fmt: skip
     # CPU: the unfused math through the same plumbing, so CI pins the
     # module swap, the shapes and the cache arguments
@@ -775,6 +807,6 @@ def warm_fused_kernels(model, block_size: int = 16) -> None:
     for s in (1, 2, 4, 8):
         fused_rope_kv_paged_attention(
             q, k, k, cs, cs, pool, vpool, tables, lens, slots, block_size,
-            num_splits=s, max_len=T, grouped=FUSED_GROUPED,
+            num_splits=s, max_len=T, **served_kernel_args(H, KV),
         )  # fmt: skip
     torch.cuda.synchronize()
