@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 3.1,
+ "cmd": ".venv/bin/python -m bench.fused_attn_bench correct --variants ph_L256_w8 ph_L256_w16 ph_L128_w4 ph_L128_w8 ph_L64_w4 tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8 --out /content/l4_attn_sweep_out/attn_correct.json",
+ "env": {}
+}
