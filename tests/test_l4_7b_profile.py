@@ -247,7 +247,7 @@ s = importlib.util.spec_from_file_location('r', {str(ROOT / "scripts" / "repro_t
 m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 calls, shells = [], []
 m.shutil.which = lambda name: "/usr/bin/" + name
-m.sh = lambda cmd, *a, **k: shells.append([cmd, k.get("env") or {{}}]) or 0
+m.sh = lambda cmd, *a, **k: shells.append([cmd, k.get("env") or {{}}, a[0] if a else None]) or 0
 m.compare = lambda *a: calls.append(a) or 0
 m.cleanup = lambda: None
 assert m.main() == 0
@@ -273,7 +273,9 @@ print(json.dumps({{"calls": calls, "shells": shells}}))
             "paged_fused_graph_compiled", shared, gqa,
         )
     ]  # fmt: skip
-    cmds = [(c, e) for c, e in res["shells"] if "tee " in c]
+    cmds = [(c, e) for c, e, _ in res["shells"] if "tee " in c]
+    # every profiling command runs under its own cap
+    assert [cap for c, _, cap in res["shells"] if "tee " in c] == [1200] * 5
     assert len(cmds) == 5
     micro, f1, f2, von, voff = cmds
     assert "bench.fused_attn_bench micro --shape 7b --ctx 80 396" in micro[0]
@@ -349,3 +351,94 @@ def test_wrapper_ref_is_a_commit_in_this_history():
         pytest.skip("needs the full history")
     assert git("cat-file", "-e", f"{w.REF}^{{commit}}").returncode == 0
     assert git("merge-base", "--is-ancestor", w.REF, "HEAD").returncode == 0
+
+
+# --- the run paths that only execute on the GPU --------------------------------
+
+
+def test_the_warps_variant_runs_the_per_head_kernel_at_those_warps(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        fab,
+        "fused",
+        lambda c, S, grouped=False, num_warps=4: seen.append((S, grouped, num_warps)),
+    )
+    fab._variant("fused_w8", 1)([{}, {}])
+    fab._variant("fused", 1)([{}])
+    fab._variant("fused_gqa", 1)([{}])
+    assert seen == [(1, False, 8), (1, False, 8), (1, False, 4), (1, True, 4)]
+
+
+def test_micro_layers_share_the_prefix_blocks_when_asked():
+    shape = (4, 2, 16)  # small heads, the same table logic
+    shared = fab._layers(2, 396, 0, shape=shape, shared=320, device="cpu")
+    alone = fab._layers(2, 396, 0, shape=shape, device="cpu")
+    assert len(shared) == fab.LAYERS
+    for c in shared:
+        t = c["tables"]
+        assert torch.equal(t[0, :20], t[1, :20])  # 320 tokens = 20 blocks
+        assert not set(t[0, 20:25].tolist()) & set(t[1, 20:25].tolist())
+        assert torch.equal(c["lens1"], c["lens"] + 1)
+        assert c["q"].shape == (2, 4, 16) and c["k_pool"].shape[1:] == (2, 16)
+    for c in alone:
+        assert not torch.equal(c["tables"][0, :20], c["tables"][1, :20])
+
+
+def test_vllm_stepprof_sends_each_contexts_prompt_and_records_the_cache(
+    monkeypatch, tmp_path
+):
+    v = _load("vllm_stepprof")
+    sent = []
+
+    class Tok:
+        def encode(self, text):
+            return list(range(len(text.split())))
+
+    class LLM:
+        def __init__(self, **kw):
+            pass
+
+        def get_tokenizer(self):
+            return Tok()
+
+        def generate(self, prompts, sp, use_tqdm=False):
+            sent.append((len(prompts), {len(p["prompt_token_ids"]) for p in prompts}))
+            out = types.SimpleNamespace(token_ids=[0] * sp.max_tokens)
+            return [types.SimpleNamespace(outputs=[out]) for _ in prompts]
+
+    class SP:
+        def __init__(self, max_tokens, **k):
+            self.max_tokens = max_tokens
+
+    fake = types.ModuleType("vllm")
+    fake.LLM, fake.SamplingParams, fake.__version__ = LLM, SP, "0"
+    monkeypatch.setitem(sys.modules, "vllm", fake)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
+    monkeypatch.setattr(torch.cuda, "get_device_name", lambda i=0: "fake")
+
+    class Prof:
+        def __init__(self, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *e):
+            pass
+
+    monkeypatch.setattr(torch.profiler, "profile", Prof)
+    monkeypatch.setattr(v, "kernel_times", lambda p: {})
+    for flag, cache in (([], True), (["--no-prefix-caching"], False)):
+        sent.clear()
+        out = tmp_path / f"v{cache}.json"
+        argv = ["--batches", "8", "--ctx", "80", "396", "--steps", "2", "--reps", "1"]
+        assert v.main(argv + flag + ["--out", str(out)]) == 0
+        rec = json.loads(out.read_text())
+        assert rec["environment"]["prefix_caching"] is cache
+        assert rec["environment"]["ctx_tokens"] == [80, 396]
+        assert [r["ctx_tokens"] for r in rec["results"]] == [80, 396]
+        # every generate call at a context sends that context's prompt
+        lens = [next(iter(s)) for _, s in sent]
+        assert all(len(s) == 1 for _, s in sent)
+        half = len(lens) // 2
+        assert set(lens[:half]) == {80} and set(lens[half:]) == {396}

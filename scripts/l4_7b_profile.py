@@ -31,7 +31,7 @@ import sys
 
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run measures; NANOSERVE_SHA overrides it
-# (the measured tree differs from the PR head only in this line and in tests)
+# (the PR head adds this line, the prediction's amendment and tests to it)
 REF = "ba5dee3c8fda"
 MODEL = "Qwen/Qwen2.5-7B-Instruct"
 BASE = "/content"
