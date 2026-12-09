@@ -74,6 +74,16 @@ cap is recorded and the rest still run:
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
             a screen, not a headline
+  attn_correct
+            (not in the default parts) bench.fused_attn_bench correct with
+            every sweep variant (ATTN_SWEEP): each against the torch
+            reference and the unfused path, split 1 and 4, every case shape,
+            plus a CUDA graph replay check of each tensor-core variant
+  attn_sweep
+            (not in the default parts) bench.fused_attn_bench micro at the
+            model's attention shape with the sweep variants next to the
+            served kernels: contexts 80 and 396, rows unshared and sharing a
+            320-token prefix, batch 8 and 32, split 1, 2 and 4
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -135,6 +145,12 @@ ATTN_SHAPE = os.environ.get("NANOSERVE_ATTN_SHAPE", "1.5b")
 # (short prompts 14 to 23 tokens, shared-prefix 330 to 338)
 PROFILE_CTX = "80 396"
 PROFILE = f"--batches 8 32 --ctx {PROFILE_CTX}"
+# attention kernel candidates (docs/l4_attn_sweep.md): the per-head kernel
+# with other tiles and warps, the grouped kernel on tensor cores
+ATTN_SWEEP = (
+    "ph_L256_w8 ph_L256_w16 ph_L128_w4 ph_L128_w8 ph_L64_w4 "
+    "tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8"
+)
 ABLATIONS = {
     "full": ("nanoserve_prefix", COMPILED, GPREFILL),
     "no_gprefill": ("nanoserve_prefix", COMPILED, {"NANOSERVE_GRAPH_PREFILL": "0"}),
@@ -383,6 +399,19 @@ def main() -> int:
             f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
             f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --warps 4 8 "
             f"--out {OUT}/attn_micro.json",
+        )
+    if "attn_correct" in PARTS:
+        rc["attn_correct"] = profile(
+            "attn_correct",
+            f".venv/bin/python -m bench.fused_attn_bench correct "
+            f"--variants {ATTN_SWEEP} --out {OUT}/attn_correct.json",
+        )
+    if "attn_sweep" in PARTS:
+        rc["attn_sweep"] = profile(
+            "attn_sweep",
+            f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
+            f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --splits 1 2 4 "
+            f"--variants {ATTN_SWEEP} --out {OUT}/attn_sweep.json",
         )
     if "stepprof" in PARTS:
         for flag in ("1", "2"):
