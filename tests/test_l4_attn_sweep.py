@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import types
@@ -16,6 +17,22 @@ import pytest
 from bench import fused_attn_bench as fab
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+# two tt.dot lines as Triton prints them in ttgir: q@k^T and p@v, operands
+# in fp16 on the tensor-core path
+_DOT = (
+    "    %{n} = tt.dot %a{n}, %b{n}, %c{n}, inputPrecision = tf32 : "
+    "tensor<16x{k}x{a}, #ttg.dot_op<{{opIdx = 0, parent = #mma, kWidth = 2}}>> * "
+    "tensor<{k}x64x{b}, #ttg.dot_op<{{opIdx = 1, parent = #mma, kWidth = 2}}>> -> "
+    "tensor<16x64xf32, #mma> loc(#loc{n})"
+)
+
+
+def ttgir(*pairs):
+    lines = ["module {", "    %0 = tt.load %ptr : tensor<64x128x!tt.ptr<f16>>"]
+    lines += [_DOT.format(n=i + 1, k=128, a=a, b=b) for i, (a, b) in enumerate(pairs)]
+    return "\n".join(lines + ["}"])
 
 
 def _load(name: str):
@@ -102,8 +119,22 @@ def test_the_launcher_keeps_its_default_tiles():
     assert "tc=" not in block and "block_l" not in block
 
 
+def test_dot_operand_types_are_read_from_the_ttgir():
+    assert fab.dot_operand_dtypes(ttgir(("f16", "f16"), ("f16", "f16"))) == [
+        ("f16", "f16"), ("f16", "f16"),
+    ]  # fmt: skip
+    assert fab.dot_operand_dtypes(ttgir(("f16", "f16"), ("f32", "f32"))) == [
+        ("f16", "f16"), ("f32", "f32"),
+    ]  # fmt: skip
+    assert fab.dot_operand_dtypes(ttgir(("bf16", "bf16"))) == [("bf16", "bf16")]
+    assert fab.dot_operand_dtypes(ttgir()) == []
+    assert fab.dot_operand_dtypes(ttgir(("f16", "f32"))) == [("f16", "f32")]
+
+
 def test_correct_checks_every_variant_and_graph_replays_the_tc_ones(monkeypatch):
     import torch
+
+    from server.kernels import fused_rope_attention as fra
 
     calls, graphs = [], []
     monkeypatch.setattr(fab, "CASES", [(2, 14, 2, 64, [3, 20])])
@@ -121,6 +152,10 @@ def test_correct_checks_every_variant_and_graph_replays_the_tc_ones(monkeypatch)
 
     def fake(c, S, grouped=False, num_warps=4, block_l=None, tc=False):
         calls.append((S, grouped, tc, block_l, num_warps))
+        pairs = [("f16", "f16")] * 2 if tc else []
+        monkeypatch.setattr(
+            fra, "LAST_KERNEL", types.SimpleNamespace(asm={"ttgir": ttgir(*pairs)})
+        )
         return ref_out + (0.005 if tc else 0.0)
 
     monkeypatch.setattr(fab, "fused", fake)
@@ -155,6 +190,33 @@ def test_correct_checks_every_variant_and_graph_replays_the_tc_ones(monkeypatch)
         True, True, False, False,
     ]  # fmt: skip
     assert not fab.correct(a)["all_pass"]
+
+    # p@v compiled on fp32 operands: the tensor-core rows fail on that alone
+    def fp32_pv(c, S, grouped=False, num_warps=4, block_l=None, tc=False):
+        pairs = [("f16", "f16"), ("f32", "f32")] if tc else []
+        monkeypatch.setattr(
+            fra, "LAST_KERNEL", types.SimpleNamespace(asm={"ttgir": ttgir(*pairs)})
+        )
+        return ref_out.clone()
+
+    monkeypatch.setattr(fab, "fused", fp32_pv)
+    res = fab.correct(a)
+    rows = [r for r in res["cases"] if r["kernel"] in a.variants]
+    assert [r["pass"] for r in rows] == [True, True, False, False]
+    assert rows[2]["dot_operand_dtypes"] == [("f16", "f16"), ("f32", "f32")]
+
+    # a KV write that differs from the unfused path's fails the row
+    def bad_write(c, S, grouped=False, num_warps=4, block_l=None, tc=False):
+        if block_l == 128:
+            c["k_pool"][0, 0, 0] += 1
+        monkeypatch.setattr(fra, "LAST_KERNEL", None)
+        return ref_out.clone()
+
+    monkeypatch.setattr(fab, "fused", bad_write)
+    res = fab.correct(a)
+    rows = [r for r in res["cases"] if r["kernel"] in a.variants]
+    assert [r["k_pool_bitexact"] for r in rows] == [False, False, True, True]
+    assert [r["pass"] for r in rows][:2] == [False, False]
 
 
 def test_repro_runs_the_sweep_parts(tmp_path):
@@ -195,8 +257,9 @@ print(json.dumps({{"shells": shells, "sweep": m.ATTN_SWEEP}}))
     for kind in v.split():
         fab.parse_variant(kind)
     doc = (ROOT / "docs" / "l4_attn_sweep.md").read_text()
-    for kind in v.split():
-        assert f"`{kind}`" in doc, kind
+    # the doc's candidate list and the run's are the same list
+    assert set(re.findall(r"`((?:ph|gq|tc)_L\d+_w\d+)`", doc)) == set(v.split())
+    assert len(v.split()) == len(set(v.split())) == 10
 
 
 def test_wrapper_runs_setup_then_the_sweep(monkeypatch, tmp_path):

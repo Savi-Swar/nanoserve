@@ -42,6 +42,7 @@ VARIANTS = [
     (True, False, None, 4, 1),
     (True, True, None, 4, 1),
     (True, True, 32, 4, 2),
+    (True, True, 32, 4, 1),
     (True, True, 128, 8, 1),
 ]
 rows = []
@@ -81,7 +82,7 @@ def rows():
 
 
 def test_every_variant_ran_on_every_case(rows):
-    assert len(rows) == 3 * 6
+    assert len(rows) == 3 * 7
     assert {(r["grouped"], r["tc"]) for r in rows} == {
         (False, False), (True, False), (True, True),
     }  # fmt: skip
@@ -129,3 +130,17 @@ def test_tc_changes_the_arithmetic(rows):
         return r["out_hash"]
 
     assert all(out(i, True) != out(i, False) for i in range(3))
+
+
+def test_the_tile_reaches_the_grouped_kernel(rows):
+    # case 1 has a 71-token row: tiles of 32, 64 (the default) and 128 split
+    # it at different points, so the online softmax rescales differently and
+    # the outputs differ; a launcher that ignored block_l would give one
+    def out(bl):
+        (r,) = [
+            r for r in rows
+            if r["case"] == 1 and r["tc"] and r["block_l"] == bl and r["splits"] == 1
+        ]  # fmt: skip
+        return r["out_hash"]
+
+    assert len({out(32), out(None), out(128)}) == 3

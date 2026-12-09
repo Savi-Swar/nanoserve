@@ -165,6 +165,26 @@ def parse_variant(kind: str) -> dict:
     }
 
 
+def dot_operand_dtypes(ttgir: str) -> list[tuple[str, str]]:
+    """(a, b) element types of every tt.dot in a kernel's ttgir, from the
+    type signature after the colon: tensor<AxBxT, ...> * tensor<...> -> ..."""
+    out = []
+    for line in ttgir.splitlines():
+        if not re.search(r"= tt\.dot ", line):
+            continue
+        sig = line.split(" : ", 1)[1]
+        types = re.findall(r"tensor<(?:\d+x)+([a-z][a-z0-9]*)", sig)
+        out.append((types[0], types[1]))
+    return out
+
+
+def _compiled_dots() -> list[tuple[str, str]] | None:
+    from server.kernels import fused_rope_attention as fra
+
+    asm = getattr(fra.LAST_KERNEL, "asm", None)
+    return dot_operand_dtypes(asm["ttgir"]) if asm and "ttgir" in asm else None
+
+
 def _tol(cfg) -> float:
     """max |out - torch reference| allowed: the fp16 output's rounding, and
     for tensor-core dots also q and p rounded to fp16"""
@@ -234,6 +254,7 @@ def correct(a) -> dict:
                 u, f = _clone(base), _clone(base)
                 out_u = unfused_triton(u, S)
                 out_f = fused(f, S, **cfg)
+                dots = _compiled_dots()  # the attention kernel, not the merge
                 torch.cuda.synchronize()
                 err = (out_f.float().cpu() - ref_out.float()).abs().max().item()
                 row = {
@@ -244,11 +265,16 @@ def correct(a) -> dict:
                     "v_pool_bitexact": bool(torch.equal(u["v_pool"], f["v_pool"])),
                     "max_abs_vs_torch_ref": err,
                     "tolerance": _tol(cfg),
+                    "dot_operand_dtypes": dots,
                 }  # fmt: skip
+                # a tensor-core variant must compile both its dots (q@k and
+                # p@v) on fp16 operands; a silent fp32 fallback fails here
+                tc_ok = not cfg["tc"] or dots == [("f16", "f16"), ("f16", "f16")]
                 row["pass"] = (
                     row["k_pool_bitexact"]
                     and row["v_pool_bitexact"]
                     and err < _tol(cfg)
+                    and tc_ok
                 )
                 ok &= row["pass"]
                 rows.append(row)

@@ -48,7 +48,10 @@ attention alone.
 
 Before this run, `tests/test_fused_attn_interpret.py` runs each kernel
 family through Triton's CPU interpreter on Linux CI against the torch
-reference. That checks the code and its math, not its speed.
+reference. That checks the code and its math, not its speed. It also
+checks that the tile size reaches the grouped kernel (tiles of 32, 64 and
+128 give three different outputs on a 71-token row) and that the
+tensor-core path changes the arithmetic.
 
 ## The run
 
@@ -61,7 +64,9 @@ the parts `attn_correct,attn_sweep`:
   64 and 128, lengths 1 to 4096) at split counts 1 and 4. Each is compared
   with the torch reference (within 4e-3, or 8e-3 for tensor-core dots) and
   with the unfused path's KV write (bit-exact). Each tensor-core candidate
-  also gets a CUDA graph replay check.
+  must also show, in its compiled kernel's ttgir, both dots (q against K,
+  p against V) taking fp16 operands, so a silent fp32 fallback fails; and
+  each gets a CUDA graph replay check.
 - **`attn_sweep`**: `bench.fused_attn_bench micro --shape 7b`. This is the
   same attention block as the last run (28 layers in one CUDA graph,
   variants interleaved, 7 repeats of 20 replays), over contexts 80 and 396,
@@ -75,7 +80,8 @@ is batch 32, context 396, rows unshared, unless stated. "Best" means the
 lowest mean over a family's candidates and split counts.
 
 1. **Correct.** Every candidate passes `attn_correct` in every case and
-   split, and every tensor-core graph replay equals its eager launch. The
+   split (for tensor-core candidates, both dots on fp16 operands), and
+   every tensor-core graph replay equals its eager launch. The
    largest tensor-core error against the reference is under 4e-3.
 2. **Reproducible.** The served kernel at split 1 is within 10% of the
    last run's 8.172 ms (7.35 to 8.99), and `fused_gqa` within 10% of

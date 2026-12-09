@@ -70,6 +70,9 @@ GQA_BLOCK_L = 64
 # incremented on every Triton launch, so a test can tell the fused kernel
 # actually ran rather than a fallback
 FUSED_CALLS = 0
+# the compiled attention kernel of the last launch (its .asm holds the
+# ttgir), so the bench can show which dots a variant compiled to
+LAST_KERNEL = None
 # the no-Triton torch path through the same forward (CPU tests)
 FALLBACK_CALLS = 0
 
@@ -545,7 +548,7 @@ def fused_rope_kv_paged_attention(
     lands. Writes rotated k and v into the pools and returns attention over
     lens + 1 tokens, [B, H, D] in q's dtype. max_len (length after this
     token) only sizes the split policy, as in paged_decode_attention."""
-    global FUSED_CALLS
+    global FUSED_CALLS, LAST_KERNEL
     if not HAS_TRITON:
         raise RuntimeError("triton is not available on this machine")
     if (
@@ -593,7 +596,7 @@ def fused_rope_kv_paged_attention(
         }
     if num_stages is not None:
         extra["num_stages"] = num_stages
-    kern[((B * Hkv if grouped else B * H) * S,)](
+    LAST_KERNEL = kern[((B * Hkv if grouped else B * H) * S,)](
         q, k, v, cos, sin, k_pool, v_pool, block_tables, lens, slots,
         out, m_part, l_part, acc_part,
         q.stride(0), q.stride(1), q.stride(2),
