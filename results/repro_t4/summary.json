@@ -42,6 +42,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 26,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 113.22265116670376,
+      "min": 110.85283950001212,
+      "max": 115.90718150000612,
+      "spread_pct": 4.464073176092844
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 18.197189380577353,
+      "min": 18.186796220472,
+      "max": 18.209771326771858,
+      "spread_pct": 0.12625634552322124
      }
     },
     "vllm": {
@@ -62,6 +81,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 22,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 92.35086599999438,
+      "min": 57.95170600001143,
+      "max": 156.15921149998258,
+      "spread_pct": 106.34172667095199
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 17.268901069553866,
+      "min": 17.24347472440968,
+      "max": 17.315640602362237,
+      "spread_pct": 0.4178950221666959
      }
     },
     "ratio": 0.9421584645355915,
@@ -70,6 +108,10 @@
      "prompts": 32,
      "same": 19,
      "overlap": 30
+    },
+    "latency_apart": {
+     "ttft_p50_ms": false,
+     "tpot_p50_ms": true
     }
    },
    "nanoserve_first": {
@@ -91,6 +133,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 26,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 119.04890349999657,
+      "min": 109.55353849999483,
+      "max": 128.93583299995726,
+      "spread_pct": 16.28095171826844
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 18.19582062598437,
+      "min": 18.190114996063073,
+      "max": 18.20000379527567,
+      "spread_pct": 0.05434654152654736
      }
     },
     "vllm": {
@@ -111,6 +172,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 25,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 92.66245833335536,
+      "min": 59.841193999886855,
+      "max": 154.63385800012475,
+      "spread_pct": 102.29888749467348
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 17.283058307086243,
+      "min": 17.25684483464493,
+      "max": 17.32449657480285,
+      "spread_pct": 0.3914338478519306
      }
     },
     "ratio": 0.9392098424496316,
@@ -119,6 +199,10 @@
      "prompts": 32,
      "same": 21,
      "overlap": 30
+    },
+    "latency_apart": {
+     "ttft_p50_ms": false,
+     "tpot_p50_ms": true
     }
    }
   },
@@ -142,6 +226,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 22,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 218.40120833333762,
+      "min": 212.34248150000212,
+      "max": 229.39039099998126,
+      "spread_pct": 7.805776181402601
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 26.250735139107416,
+      "min": 26.211238559054927,
+      "max": 26.2821474724406,
+      "spread_pct": 0.27012162901310366
      }
     },
     "vllm": {
@@ -162,6 +265,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 21,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 148.0550606666687,
+      "min": 134.61764550001476,
+      "max": 154.91509049999763,
+      "spread_pct": 13.709389539666299
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 27.957729996062923,
+      "min": 27.9227468700787,
+      "max": 28.022234822834555,
+      "spread_pct": 0.35585132544689674
      }
     },
     "ratio": 1.0534064502041705,
@@ -170,6 +292,10 @@
      "prompts": 32,
      "same": 18,
      "overlap": 32
+    },
+    "latency_apart": {
+     "ttft_p50_ms": true,
+     "tpot_p50_ms": true
     }
    },
    "nanoserve_first": {
@@ -191,6 +317,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 22,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 230.95050816668086,
+      "min": 212.90360649993545,
+      "max": 264.36007100005554,
+      "spread_pct": 22.28029931979327
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 26.235424275590912,
+      "min": 26.219575429135197,
+      "max": 26.260490141732667,
+      "spread_pct": 0.1559521666876046
      }
     },
     "vllm": {
@@ -211,6 +356,25 @@
        "sw_power_cap"
       ],
       "runs_slowed": 3
+     },
+     "self_text": {
+      "prompts": 32,
+      "same": 20,
+      "overlap": 32
+     },
+     "ttft_p50_ms": {
+      "runs": 3,
+      "mean": 151.1295866666084,
+      "min": 134.55380899983993,
+      "max": 163.20548149997194,
+      "spread_pct": 18.958347688290544
+     },
+     "tpot_p50_ms": {
+      "runs": 3,
+      "mean": 27.984044973753726,
+      "min": 27.904935125984878,
+      "max": 28.030712110236216,
+      "spread_pct": 0.449459627331591
      }
     },
     "ratio": 1.0510755986003084,
@@ -219,6 +383,10 @@
      "prompts": 32,
      "same": 19,
      "overlap": 30
+    },
+    "latency_apart": {
+     "ttft_p50_ms": true,
+     "tpot_p50_ms": true
     }
    }
   }

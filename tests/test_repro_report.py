@@ -1,8 +1,10 @@
-"""docs/report.md is generated from, and checked against, results/repro_t4/.
+"""docs/report.md is generated from, and checked against, results/repro_t4/
+(the first session) and results/repro_t4_fused/ (the second).
 
-- results/repro_t4/summary.json is what bench.repro_summary builds from the
-  committed run files;
-- the report's tables are render_md() of that summary, byte for byte;
+- each summary.json is what bench.repro_summary builds from its committed
+  run files;
+- the report's two table blocks are render_md() of those summaries, byte for
+  byte;
 - every number in the report's prose is either computed below from the
   summary or the run files, or a literal with its reason. A number the
   report gains without an entry here fails the test, as does an entry the
@@ -12,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 from functools import cache
@@ -24,6 +27,8 @@ from tests.test_readme_numbers import readme_numbers
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN = ROOT / "results" / "repro_t4"
+FUSED = ROOT / "results" / "repro_t4_fused"
+FUSED_BLOCK = "repro-fused-tables"
 REPORT = ROOT / "docs" / "report.md"
 NS = rs.NANOSERVE_PREFIX
 
@@ -40,6 +45,51 @@ def j(path: str) -> dict:
 
 def H(c, o):
     return S()["headline"][str(c)][o]
+
+
+@cache
+def FS() -> dict:
+    return json.loads((FUSED / "summary.json").read_text())
+
+
+def FH(c, o):
+    return FS()["headline_fused"][str(c)][o]
+
+
+def predicted(c, o) -> float:
+    """The first report's cross-file estimate: headline ratio times fused
+    attention's ablation gain."""
+    return H(c, o)["ratio"] * V("fused_attn", c)["ratio"]
+
+
+def prediction_gap_ceiling() -> int:
+    """The measured fused ratios' largest distance from the estimate, in
+    whole percent rounded up."""
+    return math.ceil(
+        max(
+            abs(100 * (FH(c, o)["ratio"] / predicted(c, o) - 1))
+            for c in (8, 32)
+            for o in rs.ORDERS
+        )
+    )
+
+
+def fused_runs():
+    for p in sorted(FUSED.glob("*.json")):
+        if p.name.endswith((".result.json", "summary.json")):
+            continue
+        for cell in json.loads(p.read_text())["cells"]:
+            yield from cell["runs"]
+
+
+def fused_temp_max() -> float:
+    return max(
+        x[side]["gpu"]["temp_c_max"]
+        for c in (8, 32)
+        for o in rs.ORDERS
+        for x in [FH(c, o)]
+        for side in ("vllm", "nanoserve_prefix")
+    )
 
 
 def A(n, c):
@@ -102,6 +152,69 @@ C1, C0 = "{:,.1f}", "{:,.0f}"
 
 # token -> list of (expr, fmt); every expr must format to the token
 NUMBERS: dict[str, list[tuple[str, str]]] = {
+    # the second session: fused attention against vLLM
+    "1.110": [("FH(32,'vllm_first')['ratio']", F3)],
+    "1.109": [("FH(32,'nanoserve_first')['ratio']", F3)],
+    "1.002": [("FH(8,'vllm_first')['ratio']", F3)],
+    "1.007": [("FH(8,'nanoserve_first')['ratio']", F3)],
+    # "the 1.11 lead"
+    "1.11": [
+        ("FH(32,'vllm_first')['ratio']", "{:.2f}"),
+        ("FH(32,'nanoserve_first')['ratio']", "{:.2f}"),
+    ],
+    "1.093": [("predicted(32,'vllm_first')", F3)],
+    "1.091": [("predicted(32,'nanoserve_first')", F3)],
+    "1.009": [("predicted(8,'vllm_first')", F3)],
+    "1.006": [("predicted(8,'nanoserve_first')", F3)],
+    "1,221.4": [("FH(32,'vllm_first')['nanoserve_prefix']['mean']", C1)],
+    "1,217.9": [("FH(32,'nanoserve_first')['nanoserve_prefix']['mean']", C1)],
+    "1,100.7": [("FH(32,'vllm_first')['vllm']['mean']", C1)],
+    "1,098.4": [("FH(32,'nanoserve_first')['vllm']['mean']", C1)],
+    "24.4": [
+        ("FH(32,'vllm_first')['nanoserve_prefix']['tpot_p50_ms']['mean']", F1),
+        ("FH(32,'nanoserve_first')['nanoserve_prefix']['tpot_p50_ms']['mean']", F1),
+    ],
+    "27.3": [("FH(32,'vllm_first')['vllm']['tpot_p50_ms']['mean']", F1)],
+    "27.5": [("FH(32,'nanoserve_first')['vllm']['tpot_p50_ms']['mean']", F1)],
+    "16.7": [
+        ("FH(8,'vllm_first')['nanoserve_prefix']['tpot_p50_ms']['mean']", F1),
+        ("FH(8,'nanoserve_first')['nanoserve_prefix']['tpot_p50_ms']['mean']", F1),
+    ],
+    "17.0": [
+        ("FH(8,'vllm_first')['vllm']['tpot_p50_ms']['mean']", F1),
+        ("FH(8,'nanoserve_first')['vllm']['tpot_p50_ms']['mean']", F1),
+    ],
+    "18.2": [
+        ("H(8,'vllm_first')['nanoserve_prefix']['tpot_p50_ms']['mean']", F1),
+        ("H(8,'nanoserve_first')['nanoserve_prefix']['tpot_p50_ms']['mean']", F1),
+    ],
+    "17.3": [
+        ("H(8,'vllm_first')['vllm']['tpot_p50_ms']['mean']", F1),
+        ("H(8,'nanoserve_first')['vllm']['tpot_p50_ms']['mean']", F1),
+    ],
+    "209.9": [("FH(32,'vllm_first')['nanoserve_prefix']['ttft_p50_ms']['mean']", F1)],
+    "211.9": [
+        ("FH(32,'nanoserve_first')['nanoserve_prefix']['ttft_p50_ms']['mean']", F1)
+    ],
+    "153.5": [("FH(32,'vllm_first')['vllm']['ttft_p50_ms']['mean']", F1)],
+    "146.2": [("FH(32,'nanoserve_first')['vllm']['ttft_p50_ms']['mean']", F1)],
+    "218.4": [("H(32,'vllm_first')['nanoserve_prefix']['ttft_p50_ms']['mean']", F1)],
+    "231.0": [
+        ("H(32,'nanoserve_first')['nanoserve_prefix']['ttft_p50_ms']['mean']", F1)
+    ],
+    "148.1": [("H(32,'vllm_first')['vllm']['ttft_p50_ms']['mean']", F1)],
+    "151.1": [("H(32,'nanoserve_first')['vllm']['ttft_p50_ms']['mean']", F1)],
+    # "spreads from 55.3 to 150.0 ms": vLLM at 8 over both orders
+    "55.3": [("min(FH(8,o)['vllm']['ttft_p50_ms']['min'] for o in rs.ORDERS)", F1)],
+    "150.0": [("max(FH(8,o)['vllm']['ttft_p50_ms']['max'] for o in rs.ORDERS)", F1)],
+    "14": [("FH(32,'nanoserve_first')['same_text']['same']", F0)],
+    "16": [("FH(32,'nanoserve_first')['vllm']['self_text']['same']", F0)],
+    "29": [("FH(8,'vllm_first')['same_text']['overlap']", F0)],
+    "30": [("FH(8,'nanoserve_first')['same_text']['overlap']", F0)],
+    "31": [("FH(32,'vllm_first')['same_text']['overlap']", F0)],
+    "24": [("FS()['gpu_census']['runs']", F0)],
+    "39.0": [("fused_temp_max()", F1)],
+    "19.2": [("j('results/repro_t4_fused/done.result.json')['minutes']", F1)],
     "1.053": [("H(32,'vllm_first')['ratio']", F3)],
     "1.051": [("H(32,'nanoserve_first')['ratio']", F3)],
     "0.942": [("H(8,'vllm_first')['ratio']", F3)],
@@ -143,7 +256,11 @@ NUMBERS: dict[str, list[tuple[str, str]]] = {
     "1,063.2": [("earlier('nanoserve_first', 'vllm/cuda')", C1)],
     # "1% to 2% faster": every server and order, rounded
     "1": [("min(ratio_vs_earlier(NS)+ratio_vs_earlier('vllm/cuda'))", F0)],
-    "2": [("max(ratio_vs_earlier(NS)+ratio_vs_earlier('vllm/cuda'))", F0)],
+    "2": [
+        ("max(ratio_vs_earlier(NS)+ratio_vs_earlier('vllm/cuda'))", F0),
+        # "within 2% of those"
+        ("prediction_gap_ceiling()", F0),
+    ],
     # "1.05 there": the earlier session's two ratios, to two decimals
     "1.05": [
         ("earlier('vllm_first', NS)/earlier('vllm_first','vllm/cuda')", "{:.2f}"),
@@ -154,8 +271,12 @@ NUMBERS: dict[str, list[tuple[str, str]]] = {
     ],
     "19": [
         ("V('fused_attn',8)['same_text']['same']", F0),
+        ("FH(32,'vllm_first')['vllm']['self_text']['same']", F0),
     ],
-    "17": [("V('fused_attn',32)['same_text']['same']", F0)],
+    "17": [
+        ("V('fused_attn',32)['same_text']['same']", F0),
+        ("FH(32,'vllm_first')['same_text']['same']", F0),
+    ],
     # "17 is one below that ceiling": full's agreement with itself at 32 is 18 (below)
     "22": [("min(texts_other(8))", F0), ("max(texts_other(8))", F0)],
     "18": [
@@ -184,7 +305,11 @@ NUMBERS: dict[str, list[tuple[str, str]]] = {
         ("H(32,'nanoserve_first')['nanoserve_prefix']['gpu']['sm_mhz_mean']", C0)
     ],
     "15,360": [("float(setup_field(1).split()[0])", C0)],
-    "20": [("S()['setup']['nproc']", F0)],
+    "20": [
+        ("S()['setup']['nproc']", F0),
+        ("FH(8,'vllm_first')['same_text']['same']", F0),
+        ("FH(8,'nanoserve_first')['same_text']['same']", F0),
+    ],
     "26": [("S()['cuda']['tests']", F0)],
     "0": [
         ("S()['cuda']['skipped']", F0),
@@ -202,6 +327,7 @@ LITERALS = {
     "8": "a concurrency and the --warmup count the script passes, settings",
     "32": "a concurrency and the workload's prompt count, settings",
     "300": "the preamble's approximate length, from bench/compare.py's comment",
+    "1.15": "the roadmap target (1.15x vLLM's tokens/s): a goal, not a measurement",
 }
 
 
@@ -230,7 +356,10 @@ def _compare_files():
 
 def prose() -> str:
     doc = REPORT.read_text()
-    return re.sub(re.escape(rs.START) + ".*?" + re.escape(rs.END), " ", doc, flags=re.S)
+    for block in (rs.BLOCK, FUSED_BLOCK):
+        start, end = rs.markers(block)
+        doc = re.sub(re.escape(start) + ".*?" + re.escape(end), " ", doc, flags=re.S)
+    return doc
 
 
 def test_the_committed_summary_is_what_the_run_files_give():
@@ -295,3 +424,92 @@ def test_fused_attention_shares_a_text_with_full_on_every_prompt():
                 pair = x["vs_full"]["same_text"]["same"]
                 assert pair <= x["self_text"]["same"]
                 assert pair <= A("full", c)["self_text"]["same"]
+
+
+# --- the second session: fused attention against vLLM ---
+
+
+def test_the_fused_summary_is_what_its_run_files_give():
+    built = json.loads(json.dumps(rs.build(str(FUSED))))
+    assert built == FS()
+    # that session ran only the fused comparison
+    assert FS()["missing"] == [f"headline_{o} c{c}" for o in rs.ORDERS for c in (8, 32)]
+    assert FS()["ablate"] == {} and FS()["cuda"] is None
+
+
+def test_the_fused_tables_are_rendered_from_its_summary():
+    doc = REPORT.read_text()
+    assert rs.fill(doc, FS(), FUSED_BLOCK) == doc
+
+
+def test_the_fused_session_ran_clean_on_one_card():
+    setup = FS()["setup"]
+    assert setup["sha"].startswith("2b914d3") and setup["dirty"] == ""
+    # "same driver, same torch and vLLM builds"
+    for k in ("nanoserve", "vllm", "nvidia_smi"):
+        assert setup[k] == S()["setup"][k]
+    census = FS()["gpu_census"]
+    assert census["slowed_by"] == ["sw_power_cap"]
+    assert census["runs"] == census["min_at_idle_clock"]
+    assert census["runs"] == census["one_sample_not_slowed"]
+    runs = list(fused_runs())
+    assert len(runs) == census["runs"]
+    assert all(r["errors"] == 0 for r in runs)
+    assert all(r["completion_tokens"] == r["requests"] * max_tokens() for r in runs)
+    for o in rs.ORDERS:
+        name = f"headline_fused_{o}.result.json"
+        assert j(f"results/repro_t4_fused/{name}")["env"]["NANOSERVE_FUSED_ATTN"] == "1"
+
+
+def test_fused_attention_verdicts_the_prose_states():
+    for o in rs.ORDERS:
+        assert FH(32, o)["apart"] and FH(32, o)["ratio"] > 1  # ahead at 32
+        assert not FH(8, o)["apart"]  # level at 8
+        assert FH(32, o)["ratio"] < 1.15  # short of the roadmap
+        # "within 2%" of the cross-file estimate, at both concurrencies
+        for c in (8, 32):
+            assert abs(FH(c, o)["ratio"] / predicted(c, o) - 1) < 0.02
+
+
+def test_latency_claims():
+    for o in rs.ORDERS:
+        for x in (H(32, o), FH(32, o)):
+            # TTFT at 32 is vLLM's, apart, in both sessions and orders
+            assert x["latency_apart"]["ttft_p50_ms"]
+            ns, vl = x["nanoserve_prefix"], x["vllm"]
+            assert ns["ttft_p50_ms"]["min"] > vl["ttft_p50_ms"]["max"]
+        # fused: nanoserve's TPOT is the lower one, apart, at 8 and 32
+        for c in (8, 32):
+            x = FH(c, o)
+            assert x["latency_apart"]["tpot_p50_ms"]
+            assert (
+                x["nanoserve_prefix"]["tpot_p50_ms"]["max"]
+                < x["vllm"]["tpot_p50_ms"]["min"]
+            )
+        # at 8 the fused session's TTFT ranges overlap
+        assert not FH(8, o)["latency_apart"]["ttft_p50_ms"]
+        # the first session at 8: nanoserve's TPOT the higher one
+        assert (
+            H(8, o)["nanoserve_prefix"]["tpot_p50_ms"]["min"]
+            > H(8, o)["vllm"]["tpot_p50_ms"]["max"]
+        )
+
+
+def test_headline_text_never_exceeds_either_sides_ceiling():
+    for x in [H(c, o) for c in (8, 32) for o in rs.ORDERS] + [
+        FH(c, o) for c in (8, 32) for o in rs.ORDERS
+    ]:
+        pair = x["same_text"]["same"]
+        assert pair <= x["vllm"]["self_text"]["same"]
+        assert pair <= x["nanoserve_prefix"]["self_text"]["same"]
+    # "14 is two below vLLM's own ceiling"
+    x = FH(32, "nanoserve_first")
+    assert x["same_text"]["same"] == x["vllm"]["self_text"]["same"] - 2
+
+
+def test_the_second_card_was_cooler_and_both_servers_faster():
+    first_max = max(g["temp_c_max"] for g in gpu_groups())
+    assert fused_temp_max() < first_max
+    for o in rs.ORDERS:
+        for side in ("vllm", "nanoserve_prefix"):
+            assert FH(32, o)[side]["mean"] > H(32, o)[side]["mean"]

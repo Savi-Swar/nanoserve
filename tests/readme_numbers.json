@@ -3,7 +3,11 @@
  "numbers": [
   {
    "text": "24.4",
-   "expr": "rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')",
+   "expr": [
+    "rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')",
+    "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['nanoserve_prefix']['tpot_p50_ms']['mean']",
+    "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['nanoserve_first']['nanoserve_prefix']['tpot_p50_ms']['mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -3304,7 +3308,8 @@
   {
    "text": "212",
    "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
+    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
+    "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['nanoserve_first']['nanoserve_prefix']['ttft_p50_ms']['mean']"
    ],
    "fmt": "{:.0f}"
   },
@@ -3984,6 +3989,59 @@
    "text": "3.8",
    "expr": "100*(j('results/repro_t4/summary.json')['ablate']['fused_attn']['32']['vs_full']['ratio']-1)",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.11",
+   "expr": [
+    "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['ratio']",
+    "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['nanoserve_first']['ratio']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.110",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.109",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['nanoserve_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.002",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['8']['vllm_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.007",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['8']['nanoserve_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "27.3",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['vllm']['tpot_p50_ms']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "27.5",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['nanoserve_first']['vllm']['tpot_p50_ms']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "210",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['nanoserve_prefix']['ttft_p50_ms']['mean']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "146",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['nanoserve_first']['vllm']['ttft_p50_ms']['mean']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "153",
+   "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['vllm']['ttft_p50_ms']['mean']",
+   "fmt": "{:.0f}"
   }
  ]
 }

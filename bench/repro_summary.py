@@ -1,13 +1,17 @@
 """Summarise one scripts/repro_t4.py session from its output directory.
 
     python -m bench.repro_summary <OUT> [--out <OUT>/summary.json]
+        [--fill report.md [--block repro-tables]]
 
 Reads the bench.compare files the script wrote:
 
 - headline_{vllm,nanoserve}_first.json: vLLM and nanoserve with its prefix
   cache on shared-prefix, c 8 and 32. Per order and concurrency: the ratio
-  of mean tokens/s, whether the min-max ranges are apart, and the GPU as
-  sampled during the runs.
+  of mean tokens/s, whether the min-max ranges are apart, TTFT and TPOT p50
+  per side and whether those are apart, each side's agreement with itself,
+  and the GPU as sampled during the runs.
+- headline_fused_{vllm,nanoserve}_first.json: the same with fused attention,
+  when the optional headline_fused part ran.
 - ablate_<config>_{a,b}.json: nanoserve alone, one configuration per file,
   every configuration once in block a and once, in reverse order, in block b.
   Per configuration and concurrency: the runs of both blocks pooled, each
@@ -30,6 +34,8 @@ ORDERS = ("vllm_first", "nanoserve_first")
 BLOCKS = ("a", "b")
 ABLATE_REF = "full"
 NANOSERVE_PREFIX = "nanoserve/paged_fused_graph_compiled+prefix"
+# per-run medians bench.compare records, summarised like tokens/s
+LATENCY = ("ttft_p50_ms", "tpot_p50_ms")
 
 
 def _load(path: str) -> dict | None:
@@ -141,12 +147,25 @@ def headline(out_dir: str, missing: list, stem: str = "headline") -> dict:
                 missing.append(f"{stem}_{o} c{c}")
                 continue
             a, b = stats(tps(ns)), stats(tps(vl))
-            res.setdefault(str(c), {})[o] = {
-                "nanoserve_prefix": a | {"gpu": gpu_during(ns)},
-                "vllm": b | {"gpu": gpu_during(vl)},
+            side = {}
+            for name, runs, st in (("nanoserve_prefix", ns, a), ("vllm", vl, b)):
+                side[name] = (
+                    st
+                    | {
+                        "gpu": gpu_during(runs),
+                        # agreement with itself: the most the pair can reach
+                        "self_text": same_text(runs, runs),
+                    }
+                    | {k: stats([r[k] for r in runs]) for k in LATENCY}
+                )
+            res.setdefault(str(c), {})[o] = side | {
                 "ratio": a["mean"] / b["mean"],
                 "apart": apart(a, b),
                 "same_text": same_text(ns, vl),
+                "latency_apart": {
+                    k: apart(side["nanoserve_prefix"][k], side["vllm"][k])
+                    for k in LATENCY
+                },
             }
     return res
 
@@ -257,40 +276,91 @@ CHANGES = {
     "no_compile": "torch.compile off (paged_fused_graph)",
     "fused_attn": "plus the fused rotary/KV-write/attention launch",
 }
-START, END = "<!-- repro-tables:start -->", "<!-- repro-tables:end -->"
+BLOCK = "repro-tables"
+HEADLINES = (("headline", ""), ("headline_fused", ", fused attention"))
+
+
+def markers(block: str = BLOCK) -> tuple[str, str]:
+    return f"<!-- {block}:start -->", f"<!-- {block}:end -->"
+
+
+START, END = markers()
 
 
 def _cell(x: dict) -> str:
     return f"{x['mean']:,.1f} ({x['min']:,.1f}-{x['max']:,.1f})"
 
 
-def render_md(s: dict) -> str:
-    """The report's tables, from the summary alone."""
-    out = [
-        "| Concurrency | Order | nanoserve with prefix cache, tok/s | vLLM, tok/s "
-        "| Ratio | Ranges |",
-        "|---|---|---|---|---|---|",
-    ]
-    for stem, label in (("headline", ""), ("headline_fused", ", fused attention")):
-        for c in ("8", "32"):
-            x_by_o = s.get(stem, {}).get(c, {})
-            for o in ORDERS:
-                x = x_by_o.get(o)
-                if not x:
-                    continue
-                out.append(
-                    f"| {c} | {o.replace('_', ' ')}{label} | {_cell(x['nanoserve_prefix'])} "
-                    f"| {_cell(x['vllm'])} | {x['ratio']:.3f} "
-                    f"| {'apart' if x['apart'] else 'overlap'} |"
-                )
-    out += [
+def _table(head: list[str], rows: list[str]) -> list[str]:
+    """A markdown table, or nothing when it has no rows."""
+    if not rows:
+        return []
+    return [
+        "| " + " | ".join(head) + " |",
+        "|" + "---|" * len(head),
+        *rows,
         "",
-        "| Configuration | Change from full | c8 tok/s | c8 vs full "
-        "| c32 tok/s | c32 vs full |",
-        "|---|---|---|---|---|---|",
     ]
+
+
+def _headlines(s: dict, c: str):
+    """(name, entry) for every headline cell at concurrency c."""
+    for stem, label in HEADLINES:
+        for o in ORDERS:
+            x = s.get(stem, {}).get(c, {}).get(o)
+            if x:
+                yield f"{o.replace('_', ' ')}{label}", x
+
+
+def render_md(s: dict) -> str:
+    """The report's tables, from the summary alone; a table with no rows in
+    this summary is left out."""
+    rows = [
+        f"| {c} | {name} | {_cell(x['nanoserve_prefix'])} | {_cell(x['vllm'])} "
+        f"| {x['ratio']:.3f} | {'apart' if x['apart'] else 'overlap'} |"
+        for c in ("8", "32")
+        for name, x in _headlines(s, c)
+    ]
+    out = _table(
+        [
+            "Concurrency",
+            "Order",
+            "nanoserve with prefix cache, tok/s",
+            "vLLM, tok/s",
+            "Ratio",
+            "Ranges",
+        ],
+        rows,
+    )
+
+    def lat(x: dict, k: str) -> str:
+        a, b = x["nanoserve_prefix"][k], x["vllm"][k]
+        verdict = "apart" if x["latency_apart"][k] else "overlap"
+        return f"{_cell(a)} | {_cell(b)} | {verdict}"
+
+    rows = [
+        f"| {c} | {name} | {lat(x, 'ttft_p50_ms')} | {lat(x, 'tpot_p50_ms')} |"
+        for c in ("8", "32")
+        for name, x in _headlines(s, c)
+        if "latency_apart" in x
+    ]
+    out += _table(
+        [
+            "Concurrency",
+            "Order",
+            "TTFT p50 ms, nanoserve",
+            "TTFT p50 ms, vLLM",
+            "TTFT ranges",
+            "TPOT p50 ms, nanoserve",
+            "TPOT p50 ms, vLLM",
+            "TPOT ranges",
+        ],
+        rows,
+    )
+
+    rows = []
     for n in CHANGES:
-        by_c = s["ablate"].get(n)
+        by_c = s.get("ablate", {}).get(n)
         if not by_c:
             continue
         row = [n, CHANGES[n]]
@@ -309,13 +379,18 @@ def render_md(s: dict) -> str:
             else:
                 verdict = f"{v['ratio']:.3f}, within noise"
             row += [_cell(x), verdict]
-        out.append("| " + " | ".join(row) + " |")
-    out += [
-        "",
-        "| Compared | c8: same text | c8: a text in common | c32: same text "
-        "| c32: a text in common |",
-        "|---|---|---|---|---|",
-    ]
+        rows.append("| " + " | ".join(row) + " |")
+    out += _table(
+        [
+            "Configuration",
+            "Change from full",
+            "c8 tok/s",
+            "c8 vs full",
+            "c32 tok/s",
+            "c32 vs full",
+        ],
+        rows,
+    )
 
     def cells(pairs) -> str:
         return " | ".join(
@@ -324,63 +399,88 @@ def render_md(s: dict) -> str:
             for p, shared in pairs
         )
 
-    for o in ORDERS:
-        cs = [s["headline"].get(c, {}).get(o) for c in ("8", "32")]
-        if all(cs):
-            out.append(
-                f"| vLLM and nanoserve, headline {o.replace('_', ' ')} | "
+    rows = []
+    for stem, label in HEADLINES:
+        for o in ORDERS:
+            cs = [s.get(stem, {}).get(c, {}).get(o) for c in ("8", "32")]
+            if not all(cs):
+                continue
+            where = f"headline {o.replace('_', ' ')}{label}"
+            rows.append(
+                f"| vLLM and nanoserve, {where} | "
                 + cells((x["same_text"], True) for x in cs)
                 + " |"
             )
+            for side, name in (("vllm", "vLLM"), ("nanoserve_prefix", "nanoserve")):
+                if all("self_text" in x[side] for x in cs):
+                    rows.append(
+                        f"| {name} with itself, {where} | "
+                        + cells((x[side]["self_text"], False) for x in cs)
+                        + " |"
+                    )
     for n in CHANGES:
-        xs = [s["ablate"].get(n, {}).get(c) for c in ("8", "32")]
+        xs = [s.get("ablate", {}).get(n, {}).get(c) for c in ("8", "32")]
         if not all(xs):
             continue
-        out.append(
+        rows.append(
             f"| {n} with itself | " + cells((x["self_text"], False) for x in xs) + " |"
         )
         if all("vs_full" in x for x in xs):
-            out.append(
+            rows.append(
                 f"| {n} and full | "
                 + cells((x["vs_full"]["same_text"], True) for x in xs)
                 + " |"
             )
-    out += [
-        "",
-        "| Runs | Concurrency | SM clock mean, MHz | SM clock max, MHz | Power mean, W "
-        "| Max temp, C | Runs with sw_power_cap |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    rows = []
+    out += _table(
+        [
+            "Compared",
+            "c8: same text",
+            "c8: a text in common",
+            "c32: same text",
+            "c32: a text in common",
+        ],
+        rows,
+    )
+
+    groups = []
     for c in ("8", "32"):
-        for o in ORDERS:
-            x = s["headline"].get(c, {}).get(o)
-            if x:
-                rows += [
-                    (f"headline {o.replace('_', ' ')}: vLLM", c, x["vllm"]["gpu"]),
-                    (
-                        f"headline {o.replace('_', ' ')}: nanoserve",
-                        c,
-                        x["nanoserve_prefix"]["gpu"],
-                    ),
-                ]
+        for name, x in _headlines(s, c):
+            groups += [
+                (f"headline {name}: vLLM", c, x["vllm"]["gpu"]),
+                (f"headline {name}: nanoserve", c, x["nanoserve_prefix"]["gpu"]),
+            ]
         for n in CHANGES:
-            x = s["ablate"].get(n, {}).get(c)
+            x = s.get("ablate", {}).get(n, {}).get(c)
             if x:
-                rows.append((f"ablate {n}", c, x["gpu"]))
-    for name, c, g in rows:
-        if g:
-            out.append(
-                f"| {name} | {c} | {g['sm_mhz_mean']:,.0f} | {g['sm_mhz_max']:,.0f} "
-                f"| {g['power_w_mean']:.1f} | {g['temp_c_max']:.1f} "
-                f"| {g['runs_slowed']} of {g['runs_sampled']} |"
-            )
+                groups.append((f"ablate {n}", c, x["gpu"]))
+    rows = [
+        f"| {name} | {c} | {g['sm_mhz_mean']:,.0f} | {g['sm_mhz_max']:,.0f} "
+        f"| {g['power_w_mean']:.1f} | {g['temp_c_max']:.1f} "
+        f"| {g['runs_slowed']} of {g['runs_sampled']} |"
+        for name, c, g in groups
+        if g
+    ]
+    out += _table(
+        [
+            "Runs",
+            "Concurrency",
+            "SM clock mean, MHz",
+            "SM clock max, MHz",
+            "Power mean, W",
+            "Max temp, C",
+            "Runs with sw_power_cap",
+        ],
+        rows,
+    )
+    while out and out[-1] == "":
+        out.pop()
     return "\n".join(out) + "\n"
 
 
-def fill(doc: str, s: dict) -> str:
-    """`doc` with the text between the table markers replaced."""
-    i, k = doc.index(START) + len(START), doc.index(END)
+def fill(doc: str, s: dict, block: str = BLOCK) -> str:
+    """`doc` with the text between `block`'s table markers replaced."""
+    start, end = markers(block)
+    i, k = doc.index(start) + len(start), doc.index(end)
     return doc[:i] + "\n" + render_md(s) + doc[k:]
 
 
@@ -391,23 +491,27 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--fill", default="", help="a markdown file whose table block to rewrite"
     )
+    ap.add_argument(
+        "--block", default=BLOCK, help="the name in that file's table markers"
+    )
     a = ap.parse_args(argv)
     s = build(a.out_dir)
     if a.fill:
         with open(a.fill) as f:
             doc = f.read()
         with open(a.fill, "w") as f:
-            f.write(fill(doc, s))
+            f.write(fill(doc, s, a.block))
     path = a.out or os.path.join(a.out_dir, "summary.json")
     with open(path, "w") as f:
         json.dump(s, f, indent=1)
         f.write("\n")
-    for c, by_o in s["headline"].items():
-        for o, x in by_o.items():
-            print(
-                f"headline c{c} {o}: nanoserve+prefix / vLLM = {x['ratio']:.3f}"
-                f"{'' if x['apart'] else ' (ranges overlap)'}"
-            )
+    for stem, _ in HEADLINES:
+        for c, by_o in s[stem].items():
+            for o, x in by_o.items():
+                print(
+                    f"{stem} c{c} {o}: nanoserve+prefix / vLLM = {x['ratio']:.3f}"
+                    f"{'' if x['apart'] else ' (ranges overlap)'}"
+                )
     for n, by_c in s["ablate"].items():
         for c, x in by_c.items():
             v = x.get("vs_full")

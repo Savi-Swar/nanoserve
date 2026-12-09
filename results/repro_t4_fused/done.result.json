@@ -1,0 +1,13 @@
+{
+ "parts": [
+  "setup",
+  "headline_fused",
+  "summary"
+ ],
+ "rc": {
+  "headline_fused_vllm_first": 0,
+  "headline_fused_nanoserve_first": 0,
+  "summary": 0
+ },
+ "minutes": 19.2
+}
