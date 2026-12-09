@@ -1,0 +1,12 @@
+{
+ "sha": "eb370b4c416468f06d9bc189e3cfbcac1b1e5400",
+ "dirty": "",
+ "rc_checkout": 0,
+ "rc_sync": 0,
+ "rc_vllm": 0,
+ "nanoserve": "2.15.0+cu132 5.25.1 Tesla T4",
+ "vllm": "0.34.0 2.14.0+cu130",
+ "nvidia_smi": "Tesla T4, 15360 MiB, 620.70.06, 1590 MHz, 70.00 W",
+ "nproc": 20,
+ "minutes": 1.4
+}

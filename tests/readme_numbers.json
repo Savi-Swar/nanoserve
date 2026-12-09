@@ -210,7 +210,8 @@
     "rx('results/pr22_colab_t4.md', r'\\|\\s*(32)\\s*\\|\\s*32/32\\s*\\|')",
     "j('results/lora_kernel_check_t4.json')['cells'][1]['batch']",
     "max(j('results/plain_t4_short_nanoserve_first.json')['args']['concurrency'])",
-    "len({s['prompt_id'] for r in j('results/plain_t4_parity_vllm_first.json')['cells'][0]['runs'] for s in r['samples']})"
+    "len({s['prompt_id'] for r in j('results/plain_t4_parity_vllm_first.json')['cells'][0]['runs'] for s in r['samples']})",
+    "j('results/repro_t4/headline_vllm_first.json')['args']['concurrency'][-1]"
    ],
    "fmt": "{:.0f}"
   },
@@ -3948,6 +3949,41 @@
    "text": "89",
    "expr": "100*j('results/plain_t4_summary.json')['vs_reference']['short']['nanoserve']['8']['nanoserve_first']['ratio']",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "1.053",
+   "expr": "j('results/repro_t4/summary.json')['headline']['32']['vllm_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.051",
+   "expr": "j('results/repro_t4/summary.json')['headline']['32']['nanoserve_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.714",
+   "expr": "j('results/repro_t4/summary.json')['ablate']['no_prefix']['32']['vs_full']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.952",
+   "expr": "j('results/repro_t4/summary.json')['ablate']['no_compile']['32']['vs_full']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.999",
+   "expr": "j('results/repro_t4/summary.json')['ablate']['no_gprefill']['32']['vs_full']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.038",
+   "expr": "j('results/repro_t4/summary.json')['ablate']['fused_attn']['32']['vs_full']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "3.8",
+   "expr": "100*(j('results/repro_t4/summary.json')['ablate']['fused_attn']['32']['vs_full']['ratio']-1)",
+   "fmt": "{:.1f}"
   }
  ]
 }

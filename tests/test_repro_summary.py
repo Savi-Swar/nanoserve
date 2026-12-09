@@ -92,6 +92,10 @@ def test_headline_ratio_ranges_and_gpu(out):
         "runs_sampled": 3,
         "sm_mhz_min": 1500,
         "sm_mhz_max": 1590,
+        "sm_mhz_mean": 1545.0,
+        # each run's lowest sample (1500) left out: (5 * 1545 - 1500) / 4
+        "sm_mhz_mean_loaded": 1556.25,
+        "power_w_mean": 60.0,
         "temp_c_max": 70.0,
         "throttle_seen": ["gpu_idle"],
         "runs_slowed": 0,
@@ -144,3 +148,83 @@ def test_main_writes_the_summary_and_prints_it(out, capsys):
     assert "headline c32 vllm_first: nanoserve+prefix / vLLM = " in printed
     assert "ablate no_prefix c32: 790.5 tok/s = 0.712 of full" in printed
     assert "(overlap)" in printed  # fused_attn at c8
+
+
+def _texts(*per_run):
+    """Runs whose samples carry these text hashes, by prompt id."""
+    return [
+        {"samples": [{"prompt_id": i, "text_sha": t} for i, t in enumerate(run)]}
+        for run in per_run
+    ]
+
+
+def test_same_text_needs_one_text_across_every_run_of_both():
+    a = _texts(["x", "y", "z"], ["x", "y", "q"])
+    b = _texts(["x", "w", "z"], ["x", "w", "z"])
+    # prompt 0 agrees everywhere; 1 differs between sides; 2 varies within a
+    # prompts 0 and 2 still share a text across the sides
+    assert rs.same_text(a, b) == {"prompts": 3, "same": 1, "overlap": 2}
+    assert rs.same_text(a, []) == {"prompts": 0, "same": 0, "overlap": 0}
+    # with itself: prompt 2 varies across a's runs
+    assert rs.same_text(a, a) == {"prompts": 3, "same": 2, "overlap": 3}
+
+
+def test_gpu_census_counts_idle_minima_and_single_uncapped_samples(tmp_path):
+    def run(sm_min, n, share):
+        return {
+            "tokens_per_s": 1.0,
+            "gpu_during": {
+                "n": n,
+                "sm_mhz_min": sm_min,
+                "throttle_share": share,
+                "throttle_seen": ["sw_power_cap"],
+            },
+        }
+
+    d = {
+        "cells": [
+            {
+                "server": "s",
+                "concurrency": 8,
+                "runs": [run(585.0, 10, 0.9), run(690.0, 10, 0.9), run(585.0, 10, 0.8)],
+            }
+        ]
+    }
+    (tmp_path / "x.json").write_text(json.dumps(d))
+    # the run's own part record and the summary are not compare files
+    (tmp_path / "x.result.json").write_text(json.dumps(d))
+    (tmp_path / "summary.json").write_text(json.dumps(d))
+    assert rs.gpu_census(str(tmp_path)) == {
+        "runs": 3,
+        "min_at_idle_clock": 2,
+        "one_sample_not_slowed": 2,
+        "slowed_by": ["sw_power_cap"],
+    }
+
+
+def test_fused_headline_is_read_when_present_and_never_missing(out):
+    assert rs.build(out)["headline_fused"] == {}
+    os.rename(
+        os.path.join(out, "headline_vllm_first.json"),
+        os.path.join(out, "headline_fused_vllm_first.json"),
+    )
+    s = rs.build(out)
+    assert set(s["headline_fused"]["32"]) == {"vllm_first"}
+    # the optional part's absent order is not reported missing
+    assert not any(m.startswith("headline_fused") for m in s["missing"])
+    assert "| 32 | vllm first, fused attention |" in rs.render_md(s)
+
+
+def test_tables_render_and_fill_only_between_the_markers(out):
+    s = rs.build(out)
+    md = rs.render_md(s)
+    assert "| 32 | vllm first | 1,114.3 (1,110.0-1,118.0) |" in md
+    assert "| no_prefix | prefix cache off |" in md
+    assert "0.712, apart in both blocks" in md
+    assert "| 0.999, within noise |" in md  # fused_attn at c8
+    assert "| fused_attn and full | " in md
+    doc = f"before\n{rs.START}\nold\n{rs.END}\nafter\n"
+    filled = rs.fill(doc, s)
+    assert filled.startswith("before\n" + rs.START + "\n" + md)
+    assert filled.endswith(rs.END + "\nafter\n") and "old" not in filled
+    assert rs.fill(filled, s) == filled

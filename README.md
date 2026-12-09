@@ -707,6 +707,17 @@ vLLM decoding what nanoserve decodes, the one comparison nanoserve leads in
 both orders with ranges apart is shared-prefix serving at concurrency 32,
 at 1.05 times; the roadmap's 1.15 is not met.
 
+**Reproduced and taken apart.** A second session ran the comparison again
+from one script (`scripts/repro_t4.py`, commit `eb370b4`, a Modal T4) and got
+1.053 and 1.051 times vLLM at concurrency 32, ranges apart in both orders. Its
+ablations change one piece of nanoserve at a time. Without the prefix cache
+nanoserve serves 0.714 of the full configuration at 32, and without
+torch.compile 0.952, both apart. Captured prefill makes no measurable
+difference (0.999, ranges overlapping). The fused attention launch, which was
+off in the headline, adds 3.8% (1.038, apart in both blocks); it has not been
+run against vLLM yet. The card sat at its power cap in every run of both
+servers. Method, tables and limits are in [docs/report.md](docs/report.md).
+
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
 concurrency 8 and 0.79x at concurrency 32, though TTFT p50 at 32 is lower
