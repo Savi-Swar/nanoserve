@@ -409,7 +409,11 @@ class Server:
             return {}
         return parse_spec_counters(body) if r.status == 200 else {}
 
-    def wait_ready(self, timeout: float = 600.0):
+    def wait_ready(self, timeout: float | None = None):
+        # a 7B start (model load, inductor compile, graph capture per bucket)
+        # can need more than the default; NANOSERVE_READY_TIMEOUT raises it
+        if timeout is None:
+            timeout = float(os.environ.get("NANOSERVE_READY_TIMEOUT", "600"))
         t0 = time.perf_counter()
         while time.perf_counter() - t0 < timeout:
             if self.proc.poll() is not None:

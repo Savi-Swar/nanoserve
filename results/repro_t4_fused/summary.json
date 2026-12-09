@@ -383,6 +383,7 @@
    }
   }
  },
+ "short_fused": {},
  "ablate": {},
  "gpu_census": {
   "runs": 24,

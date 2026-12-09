@@ -272,3 +272,19 @@ def test_fill_rewrites_only_the_named_block(out):
     filled = rs.fill(doc, s, "other")
     assert "old a" in filled and "old b" not in filled
     assert rs.fill(filled, s, "other") == filled
+
+
+def test_short_fused_is_read_when_present_and_never_missing(out):
+    assert rs.build(out)["short_fused"] == {}
+    for o in ("vllm_first", "nanoserve_first"):
+        os.rename(
+            os.path.join(out, f"headline_{o}.json"),
+            os.path.join(out, f"short_fused_{o}.json"),
+        )
+    s = rs.build(out)
+    assert set(s["short_fused"]["8"]) == {"vllm_first", "nanoserve_first"}
+    assert s["short_fused"]["32"]["vllm_first"]["apart"]
+    assert not any(m.startswith("short_fused") for m in s["missing"])
+    md = rs.render_md(s)
+    assert "| 32 | nanoserve first, short prompts, fused attention |" in md
+    assert "| vLLM and nanoserve, headline vllm first, short prompts, " in md

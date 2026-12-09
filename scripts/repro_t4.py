@@ -11,9 +11,13 @@ one piece at a time.
     python3 scripts/repro_t4.py                      # in a checkout, or anywhere: it clones
     NANOSERVE_SHA=<commit> python3 scripts/repro_t4.py
     NANOSERVE_PARTS=setup,cuda,headline python3 scripts/repro_t4.py
+    NANOSERVE_MODEL=Qwen/Qwen2.5-7B-Instruct NANOSERVE_CUDA_TESTS=tests/test_fused_rope_attention.py \
+        NANOSERVE_PARTS=setup,cuda,short_fused,headline_fused,summary python3 scripts/repro_t4.py
 
 Needs an NVIDIA GPU (written for a T4, 16 GB), python3, git and network (the
 model, PyTorch and vLLM wheels). About 1.5 h on a T4. No secrets.
+NANOSERVE_MODEL picks another model (default Qwen/Qwen2.5-1.5B-Instruct); a
+7B in fp16 needs a 24 GB card (scripts/one_gpu_7b.py, docs/one_gpu_7b.md).
 
 Parts, in order, each with its own time cap; a part that fails or hits its
 cap is recorded and the rest still run:
@@ -21,8 +25,8 @@ cap is recorded and the rest still run:
   setup     the checkout at NANOSERVE_SHA (default: this checkout's HEAD if the
             script sits in one, else main), uv sync, vLLM 0.34.0 in its own
             venv, versions and nvidia-smi
-  cuda      tests/test_lora_delta.py on the GPU: the kernel against its
-            reference with the stricter asserts. Its CUDA tests skip when
+  cuda      tests/test_lora_delta.py (or NANOSERVE_CUDA_TESTS) on the GPU:
+            the kernel against its reference with the stricter asserts. Its CUDA tests skip when
             torch sees no GPU or Triton is missing; here a skip, or no test
             at all, fails the part, so it cannot pass without the kernel
             having run on the card
@@ -41,6 +45,12 @@ cap is recorded and the rest still run:
             (not in the default parts) the headline with the fused
             rotary/KV-write/attention launch on (NANOSERVE_FUSED_ATTN=1), the
             ablation that beat full in the first session (docs/report.md)
+  short_fused
+            (not in the default parts) short prompts, concurrency 8 and 32,
+            3 runs, vLLM and nanoserve in the headline_fused configuration,
+            both orders. Short prompts never reach the prefix cache's
+            128-token minimum, so the cache only keeps the configuration
+            the same as headline_fused's
   short     (not in the default parts) short prompts, c 1/8/32, vLLM and
             nanoserve, both orders
   parity    (not in the default parts) grounded-edit, c 1/4, 6 runs: vLLM with
@@ -67,7 +77,8 @@ import time
 import xml.etree.ElementTree as ET
 
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
-MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+MODEL = os.environ.get("NANOSERVE_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
+CUDA_TESTS = os.environ.get("NANOSERVE_CUDA_TESTS", "tests/test_lora_delta.py")
 VLLM_VERSION = "0.34.0"
 PARTS = os.environ.get("NANOSERVE_PARTS", "setup,cuda,headline,ablate,summary").split(
     ","
@@ -90,6 +101,7 @@ VLLM = os.path.join(BASE, "venv-vllm")
 
 SHARED = "--workload shared-prefix --concurrency 8 32 --runs 3"
 SHORT = "--workload short --concurrency 1 8 32 --runs 3"
+SHORT_8_32 = "--workload short --concurrency 8 32 --runs 3"
 PARITY = (
     "--workload grounded-edit --concurrency 1 4 --runs 6 --requests 32 "
     "--max-tokens 256 --spec-engine spec_graph --spec-lookup earliest2-6"
@@ -105,7 +117,11 @@ ABLATIONS = {
     "no_compile": ("nanoserve_prefix", "paged_fused_graph", GPREFILL),
     "fused_attn": ("nanoserve_prefix", COMPILED, FUSED),
 }
-CAP_S = {"setup": 1800, "cuda": 900, "compare": 1500}
+CAP_S = {
+    "setup": 1800,
+    "cuda": 900,
+    "compare": int(os.environ.get("NANOSERVE_COMPARE_CAP_S", "1500")),
+}
 
 
 def minutes() -> float:
@@ -218,6 +234,7 @@ def setup() -> dict:
     )
     info = {
         "sha": out("git rev-parse HEAD"),
+        "model": MODEL,
         "dirty": out("git status --short"),
         "rc_checkout": rc_co,
         "rc_sync": rc_sync,
@@ -272,7 +289,7 @@ def main() -> int:
             junit,
             sh(
                 f".venv/bin/python -m pytest -q -rs --junitxml {junit} "
-                f"tests/test_lora_delta.py 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}",
+                f"{CUDA_TESTS} 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}",
                 CAP_S["cuda"],
             ),
         )
@@ -295,6 +312,13 @@ def main() -> int:
         ):
             name = f"headline_fused_{order}"
             rc[name] = compare(name, servers, COMPILED, SHARED, FUSED)
+    if "short_fused" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix vllm"),
+        ):
+            name = f"short_fused_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHORT_8_32, FUSED)
     if "ablate" in PARTS:
         names = list(ABLATIONS)
         for block, order in (("a", names), ("b", names[::-1])):
