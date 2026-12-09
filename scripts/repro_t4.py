@@ -1,0 +1,319 @@
+"""Reproduce nanoserve's T4 result against vLLM, with its ablations, in one script.
+
+The result: on the shared-prefix workload (32 prompts behind one ~300-token
+system preamble, greedy, 128 tokens), nanoserve's compiled, CUDA-graphed
+engine with its prefix cache served 1.05 times vLLM 0.34.0's tokens per
+second at concurrency 32, in both server orders, with vLLM decoding plain
+greedy and caching prefixes too (README, "vLLM decoding plain greedy: the
+rerun"). This script measures that again and takes the configuration apart
+one piece at a time.
+
+    python3 scripts/repro_t4.py                      # in a checkout, or anywhere: it clones
+    NANOSERVE_SHA=<commit> python3 scripts/repro_t4.py
+    NANOSERVE_PARTS=setup,cuda,headline python3 scripts/repro_t4.py
+
+Needs an NVIDIA GPU (written for a T4, 16 GB), python3, git and network (the
+model, PyTorch and vLLM wheels). About 1.5 h on a T4. No secrets.
+
+Parts, in order, each with its own time cap; a part that fails or hits its
+cap is recorded and the rest still run:
+
+  setup     the checkout at NANOSERVE_SHA (default: this checkout's HEAD if the
+            script sits in one, else main), uv sync, vLLM 0.34.0 in its own
+            venv, versions and nvidia-smi
+  cuda      tests/test_lora_delta.py on the GPU: the kernel against its
+            reference with the stricter asserts. Its CUDA tests skip when
+            torch sees no GPU or Triton is missing; here a skip, or no test
+            at all, fails the part, so it cannot pass without the kernel
+            having run on the card
+  headline  shared-prefix, concurrency 8 and 32, 3 runs: vLLM and nanoserve
+            with its prefix cache, in both server orders
+  ablate    shared-prefix, concurrency 8 and 32, 3 runs, nanoserve alone,
+            one change at a time from the headline configuration:
+              full        paged_fused_graph_compiled, prefix cache, captured prefill
+              no_gprefill the same without captured prefill
+              no_prefix   the same without the prefix cache
+              no_compile  paged_fused_graph (CUDA graphs, no torch.compile)
+              fused_attn  full plus the fused rotary/KV-write/attention launch
+            run in that order and then in reverse, so drift over the session
+            falls on every configuration alike
+  short     (not in the default parts) short prompts, c 1/8/32, vLLM and
+            nanoserve, both orders
+  parity    (not in the default parts) grounded-edit, c 1/4, 6 runs: vLLM with
+            n-gram speculation and spec_graph, both orders
+  summary   python -m bench.repro_summary OUT -> OUT/summary.json
+
+Every bench.compare run samples the GPU during each run (SM clock,
+temperature, power, throttle reasons), not only before it. Output: OUT
+(default ./repro_t4_out next to the checkout's parent, or /kaggle/working or
+/content on those hosts) and OUT.tar.gz, rewritten after each part, so a
+session that dies keeps what it finished. Each part also prints a compact
+JSON line between ===RESULT <part>=== and ===END===.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import xml.etree.ElementTree as ET
+
+REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
+MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+VLLM_VERSION = "0.34.0"
+PARTS = os.environ.get("NANOSERVE_PARTS", "setup,cuda,headline,ablate,summary").split(
+    ","
+)
+T0 = time.time()
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for root in ("/kaggle/working", "/content"):
+    if os.path.isdir(root):
+        BASE = root
+        break
+else:
+    BASE = (
+        os.path.dirname(HERE) if os.path.isdir(os.path.join(HERE, ".git")) else "/tmp"
+    )
+OUT = os.environ.get("NANOSERVE_OUT", os.path.join(BASE, "repro_t4_out"))
+BUNDLE = OUT + ".tar.gz"
+REPO = os.environ.get("NANOSERVE_REPO", os.path.join(BASE, "nanoserve-repro"))
+VLLM = os.path.join(BASE, "venv-vllm")
+
+SHARED = "--workload shared-prefix --concurrency 8 32 --runs 3"
+SHORT = "--workload short --concurrency 1 8 32 --runs 3"
+PARITY = (
+    "--workload grounded-edit --concurrency 1 4 --runs 6 --requests 32 "
+    "--max-tokens 256 --spec-engine spec_graph --spec-lookup earliest2-6"
+)
+GPREFILL = {"NANOSERVE_GRAPH_PREFILL": "1"}
+COMPILED = "paged_fused_graph_compiled"
+# name: (bench.compare servers, engine, environment)
+ABLATIONS = {
+    "full": ("nanoserve_prefix", COMPILED, GPREFILL),
+    "no_gprefill": ("nanoserve_prefix", COMPILED, {"NANOSERVE_GRAPH_PREFILL": "0"}),
+    "no_prefix": ("nanoserve", COMPILED, GPREFILL),
+    "no_compile": ("nanoserve_prefix", "paged_fused_graph", GPREFILL),
+    "fused_attn": (
+        "nanoserve_prefix",
+        COMPILED,
+        {**GPREFILL, "NANOSERVE_FUSED_ATTN": "1"},
+    ),
+}
+CAP_S = {"setup": 1800, "cuda": 900, "compare": 1500}
+
+
+def minutes() -> float:
+    return round((time.time() - T0) / 60, 1)
+
+
+def sh(cmd: str, cap_s: float | None = None, cwd: str | None = None, env=None) -> int:
+    """Run a shell command in its own session; on timeout kill the whole
+    group (servers included). The exit code, 124 on timeout."""
+    print(f"\n$ {cmd}  [{minutes()} min]", flush=True)
+    p = subprocess.Popen(
+        cmd,
+        shell=True,
+        executable="/bin/bash",
+        cwd=cwd or REPO,
+        env=dict(os.environ, **(env or {})),
+        start_new_session=True,
+    )
+    try:
+        return p.wait(timeout=cap_s)
+    except subprocess.TimeoutExpired:
+        print(f"TIMEOUT after {cap_s} s: {cmd}", flush=True)
+        os.killpg(p.pid, 9)
+        p.wait()
+        return 124
+
+
+def out(cmd: str, cwd: str | None = None) -> str:
+    r = subprocess.run(cmd, shell=True, cwd=cwd or REPO, capture_output=True, text=True)
+    return (r.stdout + r.stderr).strip()
+
+
+def cleanup() -> None:
+    # A capped part can leave a server holding the GPU. Matched by what
+    # bench.compare starts; pkill runs without a shell, so it cannot match
+    # a wrapper of its own.
+    subprocess.run(
+        [
+            "pkill",
+            "-9",
+            "-f",
+            "vllm.entrypoints|serve.py --engine|bench.compare --servers",
+        ]
+    )
+    time.sleep(3)
+
+
+def bundle() -> None:
+    with tarfile.open(BUNDLE + ".tmp", "w:gz") as t:
+        t.add(OUT, arcname=os.path.basename(OUT))
+    os.replace(BUNDLE + ".tmp", BUNDLE)
+    print(f"bundle {BUNDLE}: {os.path.getsize(BUNDLE) / 1024:.0f} KB", flush=True)
+
+
+def emit(name: str, obj: dict) -> None:
+    with open(os.path.join(OUT, f"{name}.result.json"), "w") as f:
+        json.dump(obj, f, indent=1)
+    print(f"===RESULT {name}===\n{json.dumps(obj, separators=(',', ':'))}\n===END===")
+    bundle()
+
+
+def compare(name: str, servers: str, engine: str, extra: str, env=None) -> int:
+    """One bench.compare session; its JSON, table and server logs go to OUT."""
+    path = os.path.join(OUT, f"{name}.json")
+    rc = sh(
+        f".venv/bin/python -m bench.compare --servers {servers} "
+        f"--vllm-python {VLLM}/bin/python --engine {engine} --device cuda "
+        f"--model {MODEL} --warmup 8 --wait-quiet 60 --max-swap-gb 0 "
+        f"{extra} --out {path} --md {path[:-5]}.md",
+        CAP_S["compare"],
+        env=env,
+    )
+    cleanup()
+    sh(
+        f"mkdir -p {OUT}/logs/{name} && cp -r results/compare_logs/. {OUT}/logs/{name}/ ; rm -rf results/compare_logs"
+    )
+    if os.path.exists(path[:-5] + ".md"):
+        with open(path[:-5] + ".md") as f:
+            print(f.read(), flush=True)
+    emit(
+        name,
+        {
+            "rc": rc,
+            "minutes": minutes(),
+            "servers": servers,
+            "engine": engine,
+            "env": env or {},
+        },
+    )
+    return rc
+
+
+def setup() -> dict:
+    os.makedirs(OUT, exist_ok=True)
+    os.environ.pop("VIRTUAL_ENV", None)
+    want = os.environ.get("NANOSERVE_SHA", "")
+    if not os.path.isdir(os.path.join(REPO, ".git")):
+        sh(f"git clone -q {REPO_URL} {REPO}", 600, cwd="/")
+    if not want and os.path.isdir(os.path.join(HERE, ".git")):
+        want = out("git rev-parse HEAD", cwd=HERE)
+    sh("git fetch -q origin", 300)
+    rc_co = sh(f"git checkout -q {want or 'origin/main'}", 60)
+    sh(f"{sys.executable} -m pip install -q uv", 600, cwd="/")
+    rc_sync = sh("uv sync -q --python 3.12", CAP_S["setup"])
+    rc_vllm = sh(
+        f"uv venv -q --python 3.12 {VLLM} && "
+        f"uv pip install -q --python {VLLM}/bin/python vllm=={VLLM_VERSION}",
+        CAP_S["setup"],
+        cwd="/",
+    )
+    info = {
+        "sha": out("git rev-parse HEAD"),
+        "dirty": out("git status --short"),
+        "rc_checkout": rc_co,
+        "rc_sync": rc_sync,
+        "rc_vllm": rc_vllm,
+        "nanoserve": out(
+            '.venv/bin/python -c "import torch, transformers; '
+            'print(torch.__version__, transformers.__version__, torch.cuda.get_device_name(0))"'
+        ),
+        "vllm": out(
+            f'{VLLM}/bin/python -c "import vllm, torch; print(vllm.__version__, torch.__version__)"'
+        ),
+        "nvidia_smi": out(
+            "nvidia-smi --query-gpu=name,memory.total,driver_version,clocks.max.sm,power.limit "
+            "--format=csv,noheader"
+        ),
+        "nproc": os.cpu_count(),
+        "minutes": minutes(),
+    }
+    emit("setup", info)
+    return info
+
+
+def judge_junit(path: str, rc: int) -> dict:
+    """pytest's exit code made strict: a skipped test, or none collected,
+    fails the part even when pytest exits 0."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return {"rc": rc or 1, "pytest_rc": rc, "junit": "missing"}
+    suite = root if root.tag == "testsuite" else root.find("testsuite")
+    n = {k: int(suite.get(k, 0)) for k in ("tests", "failures", "errors", "skipped")}
+    strict = rc or (1 if n["skipped"] or not n["tests"] else 0)
+    return {"rc": strict, "pytest_rc": rc} | n
+
+
+def main() -> int:
+    if not shutil.which("nvidia-smi"):
+        # also keeps cleanup()'s pkill off any machine that is not a GPU box
+        print("no nvidia-smi: this script needs an NVIDIA GPU", flush=True)
+        return 2
+    os.makedirs(OUT, exist_ok=True)
+    rc: dict[str, int] = {}
+    if "setup" in PARTS:
+        info = setup()
+        if info["rc_checkout"] or info["rc_sync"] or info["rc_vllm"]:
+            print("setup failed; nothing else here means anything", flush=True)
+            return 1
+    if "cuda" in PARTS:
+        log = os.path.join(OUT, "cuda_tests.txt")
+        junit = os.path.join(OUT, "cuda_tests.xml")
+        got = judge_junit(
+            junit,
+            sh(
+                f".venv/bin/python -m pytest -q -rs --junitxml {junit} "
+                f"tests/test_lora_delta.py 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}",
+                CAP_S["cuda"],
+            ),
+        )
+        rc["cuda"] = got["rc"]
+        emit(
+            "cuda",
+            got | {"tail": out(f"tail -n 3 {log}", cwd="/"), "minutes": minutes()},
+        )
+    if "headline" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix vllm"),
+        ):
+            name = f"headline_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHARED, GPREFILL)
+    if "ablate" in PARTS:
+        names = list(ABLATIONS)
+        for block, order in (("a", names), ("b", names[::-1])):
+            for n in order:
+                servers, engine, env = ABLATIONS[n]
+                name = f"ablate_{n}_{block}"
+                rc[name] = compare(name, servers, engine, SHARED, env)
+    if "short" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve"),
+            ("nanoserve_first", "nanoserve vllm"),
+        ):
+            rc[f"short_{order}"] = compare(f"short_{order}", servers, COMPILED, SHORT)
+    if "parity" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm_ngram nanoserve_spec"),
+            ("nanoserve_first", "nanoserve_spec vllm_ngram"),
+        ):
+            rc[f"parity_{order}"] = compare(
+                f"parity_{order}", servers, COMPILED, PARITY
+            )
+    if "summary" in PARTS:
+        rc["summary"] = sh(f".venv/bin/python -m bench.repro_summary {OUT}", 300)
+    emit("done", {"parts": PARTS, "rc": rc, "minutes": minutes()})
+    print(f"\nALL DONE in {minutes()} min; bundle at {BUNDLE}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
