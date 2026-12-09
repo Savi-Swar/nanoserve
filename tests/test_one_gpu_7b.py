@@ -178,3 +178,16 @@ def test_ready_timeout_comes_from_the_environment(monkeypatch):
     srv.proc = _Alive()
     with pytest.raises(RuntimeError, match=r"did not become ready in 0\.3s"):
         srv.wait_ready()
+
+
+def test_ref_is_a_commit_in_this_history():
+    """A mistyped pin would only fail on the GPU host, after setup."""
+    w = _load("one_gpu_7b")
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history (CI checks out one commit)")
+    assert git("cat-file", "-e", f"{w.REF}^{{commit}}").returncode == 0
+    assert git("merge-base", "--is-ancestor", w.REF, "HEAD").returncode == 0
