@@ -23,6 +23,12 @@ name: verify-mutants
 # The run is green once every mutant has a verdict: a surviving mutant is a
 # finding for the PR, not a failed run (set strict to make it one).
 #
+# Each command has a time limit (timeout_min) and a memory (PSS) limit
+# (mem_limit_mb). A command stopped by either counts as failed: under a
+# mutant that is KILLED, marked timed_out or memory_limit, and the run goes
+# on. A mutant that makes a test loop can otherwise exhaust the runner and
+# lose every verdict after it.
+#
 # On a pull request that touches these files the driver is run on itself.
 on:
   workflow_dispatch:
@@ -52,6 +58,13 @@ on:
         description: "limit for each command, minutes"
         required: false
         default: "30"
+      # 6144, not the driver's 4096: the whole fast suite peaked at 2,925 MB
+      # of summed RSS on a 16 GB runner (offload 48192808270), and its PSS
+      # is lower, but a broad test_cmd should keep about 2x headroom.
+      mem_limit_mb:
+        description: "memory (PSS) limit for each command, MB (0: none)"
+        required: false
+        default: "6144"
   pull_request:
     paths:
       - .github/workflows/verify-mutants.yml
@@ -105,6 +118,7 @@ jobs:
           STRICT: ${{ inputs.strict }}
           BASELINE_MAY_FAIL: ${{ inputs.baseline_may_fail }}
           TIMEOUT_MIN: ${{ inputs.timeout_min }}
+          MEM_LIMIT_MB: ${{ inputs.mem_limit_mb }}
           WANT_SHA: ${{ inputs.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$WANT_SHA" || {
@@ -112,7 +126,8 @@ jobs:
             exit 2
           }
           python3 -I "$RUNNER_TEMP/verify_mutants.py" \
-            --timeout-min "$TIMEOUT_MIN" --out "$RUNNER_TEMP/verify-mutants.json"
+            --timeout-min "$TIMEOUT_MIN" --mem-limit-mb "$MEM_LIMIT_MB" \
+            --out "$RUNNER_TEMP/verify-mutants.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
