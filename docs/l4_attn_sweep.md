@@ -10,7 +10,8 @@ The L4 profile ([l4_7b_gap.md](l4_7b_gap.md#result)) put the whole of
 nanoserve's 7B decode gap to vLLM in one kernel. At batch 32 the GEMMs
 match vLLM's within 1%, while the fused per-head attention kernel takes
 3.75 ms a step at context 80 and 9.60 ms at 396, against FlashAttention's
-0.90 and 3.80 ms with unshared blocks. In the attention-only micro bench
+0.90 ms and about 3.6 ms with unshared blocks (the 396 figure is an
+estimate: that vLLM cell mixed prefill into its decode steps). In the attention-only micro bench
 the served kernel took 8.172 ms at batch 32, context 396. 8 warps cut that
 to 6.483. The grouped kernel took 32.115.
 
