@@ -16,7 +16,7 @@ HTTP API.
 | Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **1.01x to 1.04x vLLM's tok/s**, parity within noise, identical text on all 32 prompts | vLLM with its own n-gram speculation, same session, both orders | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
-| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.05x vLLM's tok/s** in both orders, ranges apart | vLLM `0.34.0`, same session; nanoserve without its cache: 794.8 and 790.7 tok/s; 1.08x in an earlier session where vLLM ran a repetition penalty | [vLLM first](results/plain_t4_shared_vllm_first.md), [nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
+| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.11x vLLM's tok/s** in both orders with the fused attention launch on, ranges apart; level with vLLM at concurrency 8 | vLLM `0.34.0`, same session; with fused attention off, 1.05x in two sessions and 794.8 and 790.7 tok/s without nanoserve's cache; 1.08x in an earlier session where vLLM ran a repetition penalty | [report](docs/report.md#fused-attention-against-vllm), [fused, vLLM first](results/repro_t4_fused/headline_fused_vllm_first.md), [fused, nanoserve first](results/repro_t4_fused/headline_fused_nanoserve_first.md), [off, vLLM first](results/plain_t4_shared_vllm_first.md), [off, nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
@@ -714,8 +714,13 @@ ablations change one piece of nanoserve at a time. Without the prefix cache
 nanoserve serves 0.714 of the full configuration at 32, and without
 torch.compile 0.952, both apart. Captured prefill makes no measurable
 difference (0.999, ranges overlapping). The fused attention launch, which was
-off in the headline, adds 3.8% (1.038, apart in both blocks); it has not been
-run against vLLM yet. The card sat at its power cap in every run of both
+off in the headline, adds 3.8% (1.038, apart in both blocks). A third session
+(commit `2b914d3`, a Modal T4) ran it against vLLM: 1.110 and 1.109 times
+vLLM's tokens per second at concurrency 32, ranges apart in both orders, and
+1.002 and 1.007 at 8, ranges overlapping, so level there. The lead is decode
+speed: TPOT p50 at 32 is 24.4 ms against 27.3 and 27.5. Time to first token at
+32 is vLLM's, 210 and 212 ms for nanoserve against 153 and 146. The roadmap's
+1.15 is still not met. The card sat at its power cap in every run of both
 servers. Method, tables and limits are in [docs/report.md](docs/report.md).
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
@@ -1106,7 +1111,7 @@ generated or mapped to a committed result.
   most 6.5% of its tokens per second; on the other workloads its cost was not
   measured. Nanoserve trails plain vLLM on short prompts (88% to
   96% of its tokens per second) and leads only on shared-prefix serving at
-  concurrency 32 (1.05x). The earlier rows stay as measured. The "vLLM's
+  concurrency 32 (1.05x, or 1.11x with the fused attention launch on). The earlier rows stay as measured. The "vLLM's
   decoding in these comparisons" paragraph under
   [Results on a T4 GPU](#results-on-a-t4-gpu) has the check, and the
   paragraph after it the rerun.
@@ -1118,8 +1123,9 @@ generated or mapped to a committed result.
   against 69.0). The "Stream close" paragraph under
   [Results on a T4 GPU](#results-on-a-t4-gpu) has the runs. Against vLLM
   decoding plain greedy, the best cell is shared-prefix serving at
-  concurrency 32, at 1.05 times, and grounded-edit at concurrency 1 is
-  level, its sign set by the server order.
+  concurrency 32, at 1.11 times with the fused attention launch on (1.05
+  with it off), and grounded-edit at concurrency 1 is level, its sign set
+  by the server order.
 - **The time-to-first-token prediction missed.** The
   [prediction](results/ttft_prediction_t4.md), committed before the run, put
   the admit fix at 55 to 62 ms; it measured 66.5. In-process

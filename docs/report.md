@@ -3,10 +3,13 @@
 nanoserve's one lead over vLLM decoding the same text is shared-prefix serving
 at concurrency 32 (README, "vLLM decoding plain greedy: the rerun"). This
 report measures that comparison again in a new session from one script, then
-takes nanoserve's configuration apart one piece at a time to size each piece. Every number below comes from the committed files in
-[results/repro_t4/](../results/repro_t4/) through `bench/repro_summary.py`;
-`tests/test_repro_report.py` checks the tables and each number in the prose
-against them.
+takes nanoserve's configuration apart one piece at a time to size each piece.
+A second session then ran the one piece that was off, fused attention, against
+vLLM directly. Every number below comes from the committed files in
+[results/repro_t4/](../results/repro_t4/) and
+[results/repro_t4_fused/](../results/repro_t4_fused/) through
+`bench/repro_summary.py`; `tests/test_repro_report.py` checks the tables and
+each number in the prose against them.
 
 **Result.** The lead reproduces: nanoserve with its prefix cache serves 1.053
 and 1.051 times vLLM's tokens per second at concurrency 32 (vLLM first,
@@ -18,9 +21,16 @@ are larger than the lead itself, so the ablations size nanoserve's pieces but
 cannot assign the lead to any one of them; vLLM's own pieces were not ablated.
 Captured prefill, which was on for the headline, changes nothing measurable
 (0.999, ranges overlapping). The fused attention launch, which was off for
-the headline, adds 3.8% at 32 and 7.1% at 8, apart in both blocks. That one
-has not been run against vLLM yet; see "What is next". The T4 ran at its
-power cap in every measured run, for both servers.
+the headline, adds 3.8% at 32 and 7.1% at 8, apart in both blocks.
+
+**Fused attention against vLLM.** In the second session, with fused attention
+on, nanoserve serves 1.110 and 1.109 times vLLM's tokens per second at 32,
+ranges apart in both orders. At 8 it serves 1.002 and 1.007, ranges
+overlapping: level with vLLM, not ahead. That is still short of the
+roadmap's 1.15. The lead is per-token decode speed. At 32 nanoserve's time
+to first token is the higher one, in both sessions and both orders. The T4
+ran at its power cap in every measured run of both sessions, for both
+servers.
 
 ## Setup
 
@@ -41,6 +51,11 @@ power cap in every measured run, for both servers.
   Every run generated exactly 128 tokens per request on every server, with no
   errors.
 - **Session:** the whole script, from setup to summary, took 60.8 minutes.
+- **Second session:** the fused-attention comparison ran in a new container
+  of the same kind (same driver, same torch and vLLM builds) at commit
+  `2b914d3`, clean tree, and took 19.2 minutes. Between the two commits no
+  serving code changed; only the summary and repro scripts, docs, tests and
+  results did.
 
 ## Method
 
@@ -48,6 +63,8 @@ power cap in every measured run, for both servers.
 nanoserve back to back on the same card: `paged_fused_graph_compiled`, prefix
 cache on, captured prefill on (`NANOSERVE_GRAPH_PREFILL=1`). A difference
 counts only when the min-max ranges of the two servers' runs do not overlap.
+The second session's `headline_fused` part is the same comparison with
+`NANOSERVE_FUSED_ATTN=1` added for nanoserve.
 
 **Ablations.** nanoserve alone, in five configurations. Each changes exactly
 one thing from the headline configuration ("full"), and a test enforces that.
@@ -76,7 +93,10 @@ that cannot see the card cannot pass it.
 
 Tokens per second are the mean of the runs, with the min-max range in
 parentheses. Ratios are nanoserve over vLLM (headline) or configuration over
-full (ablations).
+full (ablations). TTFT and TPOT p50 are each run's median time to first token
+and time per output token, summarised over the runs the same way.
+
+### First session: headline and ablations
 
 <!-- repro-tables:start -->
 | Concurrency | Order | nanoserve with prefix cache, tok/s | vLLM, tok/s | Ratio | Ranges |
@@ -85,6 +105,13 @@ full (ablations).
 | 8 | nanoserve first | 418.4 (416.0-421.0) | 445.5 (437.5-450.0) | 0.939 | apart |
 | 32 | vllm first | 1,132.7 (1,125.8-1,142.7) | 1,075.3 (1,046.5-1,090.1) | 1.053 | apart |
 | 32 | nanoserve first | 1,131.5 (1,100.2-1,147.2) | 1,076.5 (1,050.4-1,092.5) | 1.051 | apart |
+
+| Concurrency | Order | TTFT p50 ms, nanoserve | TTFT p50 ms, vLLM | TTFT ranges | TPOT p50 ms, nanoserve | TPOT p50 ms, vLLM | TPOT ranges |
+|---|---|---|---|---|---|---|---|
+| 8 | vllm first | 113.2 (110.9-115.9) | 92.4 (58.0-156.2) | overlap | 18.2 (18.2-18.2) | 17.3 (17.2-17.3) | apart |
+| 8 | nanoserve first | 119.0 (109.6-128.9) | 92.7 (59.8-154.6) | overlap | 18.2 (18.2-18.2) | 17.3 (17.3-17.3) | apart |
+| 32 | vllm first | 218.4 (212.3-229.4) | 148.1 (134.6-154.9) | apart | 26.3 (26.2-26.3) | 28.0 (27.9-28.0) | apart |
+| 32 | nanoserve first | 231.0 (212.9-264.4) | 151.1 (134.6-163.2) | apart | 26.2 (26.2-26.3) | 28.0 (27.9-28.0) | apart |
 
 | Configuration | Change from full | c8 tok/s | c8 vs full | c32 tok/s | c32 vs full |
 |---|---|---|---|---|---|
@@ -97,7 +124,11 @@ full (ablations).
 | Compared | c8: same text | c8: a text in common | c32: same text | c32: a text in common |
 |---|---|---|---|---|
 | vLLM and nanoserve, headline vllm first | 19 of 32 | 30 of 32 | 18 of 32 | 32 of 32 |
+| vLLM with itself, headline vllm first | 22 of 32 | - | 21 of 32 | - |
+| nanoserve with itself, headline vllm first | 26 of 32 | - | 22 of 32 | - |
 | vLLM and nanoserve, headline nanoserve first | 21 of 32 | 30 of 32 | 19 of 32 | 30 of 32 |
+| vLLM with itself, headline nanoserve first | 25 of 32 | - | 20 of 32 | - |
+| nanoserve with itself, headline nanoserve first | 26 of 32 | - | 22 of 32 | - |
 | full with itself | 23 of 32 | - | 18 of 32 | - |
 | no_gprefill with itself | 23 of 32 | - | 19 of 32 | - |
 | no_gprefill and full | 22 of 32 | 32 of 32 | 18 of 32 | 32 of 32 |
@@ -130,6 +161,44 @@ full (ablations).
 | ablate fused_attn | 32 | 1,232 | 1,395 | 65.6 | 46.2 | 6 of 6 |
 <!-- repro-tables:end -->
 
+### Second session: fused attention against vLLM
+
+<!-- repro-fused-tables:start -->
+| Concurrency | Order | nanoserve with prefix cache, tok/s | vLLM, tok/s | Ratio | Ranges |
+|---|---|---|---|---|---|
+| 8 | vllm first, fused attention | 454.2 (448.3-457.4) | 453.4 (444.3-458.3) | 1.002 | overlap |
+| 8 | nanoserve first, fused attention | 455.1 (450.7-457.8) | 452.2 (443.7-457.2) | 1.007 | overlap |
+| 32 | vllm first, fused attention | 1,221.4 (1,202.5-1,231.5) | 1,100.7 (1,073.7-1,116.2) | 1.110 | apart |
+| 32 | nanoserve first, fused attention | 1,217.9 (1,200.3-1,227.7) | 1,098.4 (1,071.3-1,113.0) | 1.109 | apart |
+
+| Concurrency | Order | TTFT p50 ms, nanoserve | TTFT p50 ms, vLLM | TTFT ranges | TPOT p50 ms, nanoserve | TPOT p50 ms, vLLM | TPOT ranges |
+|---|---|---|---|---|---|---|---|
+| 8 | vllm first, fused attention | 112.9 (109.6-117.2) | 87.4 (55.3-150.0) | overlap | 16.7 (16.7-16.7) | 17.0 (17.0-17.0) | apart |
+| 8 | nanoserve first, fused attention | 115.3 (107.8-130.0) | 92.8 (58.2-148.9) | overlap | 16.7 (16.7-16.7) | 17.0 (17.0-17.0) | apart |
+| 32 | vllm first, fused attention | 209.9 (206.5-215.2) | 153.5 (147.2-163.7) | apart | 24.4 (24.4-24.4) | 27.3 (27.3-27.4) | apart |
+| 32 | nanoserve first, fused attention | 211.9 (211.0-213.6) | 146.2 (136.3-159.4) | apart | 24.4 (24.3-24.4) | 27.5 (27.4-27.6) | apart |
+
+| Compared | c8: same text | c8: a text in common | c32: same text | c32: a text in common |
+|---|---|---|---|---|
+| vLLM and nanoserve, headline vllm first, fused attention | 20 of 32 | 29 of 32 | 17 of 32 | 31 of 32 |
+| vLLM with itself, headline vllm first, fused attention | 26 of 32 | - | 19 of 32 | - |
+| nanoserve with itself, headline vllm first, fused attention | 26 of 32 | - | 25 of 32 | - |
+| vLLM and nanoserve, headline nanoserve first, fused attention | 20 of 32 | 30 of 32 | 14 of 32 | 32 of 32 |
+| vLLM with itself, headline nanoserve first, fused attention | 22 of 32 | - | 16 of 32 | - |
+| nanoserve with itself, headline nanoserve first, fused attention | 25 of 32 | - | 22 of 32 | - |
+
+| Runs | Concurrency | SM clock mean, MHz | SM clock max, MHz | Power mean, W | Max temp, C | Runs with sw_power_cap |
+|---|---|---|---|---|---|---|
+| headline vllm first, fused attention: vLLM | 8 | 1,393 | 1,530 | 67.7 | 38.0 | 3 of 3 |
+| headline vllm first, fused attention: nanoserve | 8 | 1,389 | 1,575 | 66.2 | 38.6 | 3 of 3 |
+| headline nanoserve first, fused attention: vLLM | 8 | 1,378 | 1,455 | 67.2 | 38.8 | 3 of 3 |
+| headline nanoserve first, fused attention: nanoserve | 8 | 1,386 | 1,560 | 65.5 | 38.9 | 3 of 3 |
+| headline vllm first, fused attention: vLLM | 32 | 1,384 | 1,485 | 66.8 | 37.7 | 3 of 3 |
+| headline vllm first, fused attention: nanoserve | 32 | 1,340 | 1,560 | 64.0 | 38.6 | 3 of 3 |
+| headline nanoserve first, fused attention: vLLM | 32 | 1,377 | 1,485 | 66.4 | 38.5 | 3 of 3 |
+| headline nanoserve first, fused attention: nanoserve | 32 | 1,335 | 1,575 | 64.5 | 39.0 | 3 of 3 |
+<!-- repro-fused-tables:end -->
+
 ## What the ablations say
 
 - **The prefix cache is the largest piece.** Without it nanoserve serves
@@ -154,10 +223,42 @@ full (ablations).
   at 8 the 19 sits further below 23 than the other configurations' 22 does.
   On every one of the 32 prompts, at both concurrencies, at least one of its
   texts is also one of full's. That is no sign of a wrong result, but no proof of a
-  right one either; the kernel's own correctness tests cover that. It was not
-  measured against vLLM. Applying its gain to the headline ratios would
-  put nanoserve ahead at 32 and about level at 8, but that is arithmetic
-  across files, not a measurement.
+  right one either; the kernel's own correctness tests cover that. The next
+  section measures it against vLLM.
+
+## Fused attention against vLLM
+
+- **Ahead at 32.** With fused attention on, nanoserve serves 1,221.4 and
+  1,217.9 tokens per second against vLLM's 1,100.7 and 1,098.4: 1.110 and
+  1.109 times, ranges apart in both orders.
+- **Level at 8.** 1.002 and 1.007, ranges overlapping. In the first session,
+  with fused attention off, nanoserve served 0.942 and 0.939 of vLLM at 8.
+- **The earlier estimate was close.** Before this run, the report
+  multiplied the first session's headline ratios by fused attention's
+  ablation gain, which gives 1.093 and 1.091 at 32, and 1.009 and 1.006 at
+  8. The measured ratios are within 2% of those.
+- **The lead is decode speed.** TPOT p50 at 32 is 24.4 ms for nanoserve in
+  both orders against 27.3 and 27.5 for vLLM, and 16.7 against 17.0 at 8,
+  apart in every cell. In the first session, with fused attention off,
+  nanoserve's TPOT p50 at 8 was the higher one (18.2 against 17.3). That
+  fits fused attention moving 8 from behind to level, though the two
+  sessions ran on different cards.
+- **Time to first token is vLLM's.** TTFT p50 at 32 is 209.9 and 211.9 ms for
+  nanoserve against 153.5 and 146.2 for vLLM, apart in both orders, as it was
+  in the first session (218.4 and 231.0 against 148.1 and 151.1). At 8 the
+  ranges overlap, because vLLM's TTFT p50 spreads from 55.3 to 150.0 ms
+  across its runs. nanoserve admits more slowly and decodes faster, and at 32
+  the decode wins on tokens per second.
+- **Text.** Same text on 20 of 32 prompts at 8 in both orders, and 17 and 14
+  at 32. vLLM's agreement with itself caps those: at 32 it is 19 and 16, so
+  14 is two below vLLM's own ceiling. A text in common on 29 and 30 prompts
+  at 8 and 31 and 32 at 32. As in the first session that is no sign of a
+  wrong result and no proof of a right one.
+- **The card was cooler and both servers faster.** Every run again shows
+  only `sw_power_cap`, but no run went above 39.0 °C, against 47.5 °C in the
+  first session. vLLM serves 1,100.7 and 1,098.4 tokens per second at 32
+  here against 1,075.3 and 1,076.5 there. Compare ratios within one session,
+  not absolute numbers across the two.
 
 **Text.** Greedy fp16 decoding depends on batch composition, so no server or
 configuration returns the same text for every prompt in every run at these
@@ -168,6 +269,10 @@ other's. A configuration's agreement with itself is the most any comparison
 with it can reach: a pair's same-text count cannot exceed either side's.
 
 ## GPU during the runs
+
+These are the first session's runs. The second session's 24 runs show the
+same: `sw_power_cap` only, the 585 MHz idle clock as every run's minimum, and
+exactly one uncapped sample per run.
 
 - **Power-limited throughout.** In all 84 measured runs, of both servers, the
   only throttle reason seen is the software power cap (`sw_power_cap`). Mean
@@ -200,15 +305,20 @@ here).
 
 ## Limits
 
-- **One session.** One container and one card, with 3 runs per cell (6 pooled
-  per ablation). The sandbox hides load and memory, so contention from other
-  tenants cannot be ruled out. It would have to land on both blocks and both
-  orders alike to fake these results.
+- **One session per comparison.** Each comparison ran in one container on
+  one card, with 3 runs per cell (6 pooled per ablation). The sandbox hides
+  load and memory, so contention from other tenants cannot be ruled out. It
+  would have to land on both blocks and both orders alike to fake these
+  results.
+- **Two containers.** The fused comparison ran in a different container from
+  the headline and the ablations, and the second card ran cooler and faster
+  for both servers. Its ratio stands on its own, but its absolute numbers do
+  not compare with the first session's.
 - **One change at a time.** Each ablation changes one thing from full, which
   is not a factorial design, so interactions are not measured. For example,
   fused attention without the prefix cache was not run.
-- **The fused-attention estimate against vLLM is not measured.** It is
-  arithmetic across files.
+- **Time to first token at 32.** nanoserve's is the higher one, so the
+  1.11 lead is a throughput lead, not a latency one.
 - **The in-run sampler costs something.** It runs during every measured run,
   for both servers alike.
 - **Power-capped T4 only.** None of this says how the servers compare on a
@@ -216,12 +326,18 @@ here).
 
 ## What is next
 
-The fused attention launch should run against vLLM directly, in both orders.
-The script's `headline_fused` part does that.
+Fused attention is still off by default. This comparison and the kernel's
+correctness tests are the case for turning it on, which is a separate
+change. The other gap is time to first token at 32, where vLLM admits
+faster.
 
 ## Reproduce
 
 ```bash
 python3 scripts/repro_t4.py   # on a CUDA box; about an hour on a T4
 uv run python -m bench.repro_summary results/repro_t4 --fill docs/report.md
+# the second session: fused attention against vLLM, about 20 minutes
+NANOSERVE_PARTS=setup,headline_fused,summary python3 scripts/repro_t4.py
+uv run python -m bench.repro_summary results/repro_t4_fused \
+    --fill docs/report.md --block repro-fused-tables
 ```

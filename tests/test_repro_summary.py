@@ -17,6 +17,9 @@ NS = rs.NANOSERVE_PREFIX
 def _run(tps, sm=(1500, 1590), seen=("gpu_idle",), share=0.0):
     return {
         "tokens_per_s": tps,
+        # latency medians that move against tokens/s, so cells differ
+        "ttft_p50_ms": 50_000 / tps,
+        "tpot_p50_ms": 8_000 / tps,
         "gpu_during": {
             "n": 5,
             "sm_mhz_min": sm[0],
@@ -228,3 +231,44 @@ def test_tables_render_and_fill_only_between_the_markers(out):
     assert filled.startswith("before\n" + rs.START + "\n" + md)
     assert filled.endswith(rs.END + "\nafter\n") and "old" not in filled
     assert rs.fill(filled, s) == filled
+
+
+def test_headline_latency_and_self_agreement(out):
+    x = rs.build(out)["headline"]["32"]["vllm_first"]
+    for side, runs in (
+        ("nanoserve_prefix", [1110, 1115, 1118]),
+        ("vllm", [1040, 1075, 1070]),
+    ):
+        t = x[side]["ttft_p50_ms"]
+        assert t["mean"] == pytest.approx(sum(50_000 / v for v in runs) / 3)
+        assert t["min"] == pytest.approx(50_000 / max(runs))
+        assert x[side]["tpot_p50_ms"]["runs"] == 3
+        # the fixtures carry no samples: nothing to agree on
+        assert x[side]["self_text"] == {"prompts": 0, "same": 0, "overlap": 0}
+    # nanoserve's 1110-1118 against vLLM's 1040-1075: ranges apart, so the
+    # latencies derived from them are apart too
+    assert x["latency_apart"] == {"ttft_p50_ms": True, "tpot_p50_ms": True}
+    md = rs.render_md(rs.build(out))
+    assert "| TTFT p50 ms, nanoserve | TTFT p50 ms, vLLM | TTFT ranges |" in md
+    assert "| vLLM with itself, headline vllm first | 0 of 0 | - |" in md
+
+
+def test_a_session_without_ablations_renders_no_empty_tables(out):
+    for p in os.listdir(out):
+        if p.startswith("ablate_"):
+            os.remove(os.path.join(out, p))
+    md = rs.render_md(rs.build(out))
+    assert "| Configuration |" not in md
+    assert "| Compared |" in md and "| Runs |" in md
+    assert not md.endswith("\n\n")
+    # an empty summary renders nothing at all
+    assert rs.render_md({}) == "\n"
+
+
+def test_fill_rewrites_only_the_named_block(out):
+    s = rs.build(out)
+    a, b = rs.markers(), rs.markers("other")
+    doc = f"{a[0]}\nold a\n{a[1]}\n{b[0]}\nold b\n{b[1]}\n"
+    filled = rs.fill(doc, s, "other")
+    assert "old a" in filled and "old b" not in filled
+    assert rs.fill(filled, s, "other") == filled
