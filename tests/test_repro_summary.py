@@ -288,3 +288,18 @@ def test_short_fused_is_read_when_present_and_never_missing(out):
     md = rs.render_md(s)
     assert "| 32 | nanoserve first, short prompts, fused attention |" in md
     assert "| vLLM and nanoserve, headline vllm first, short prompts, " in md
+
+
+def test_the_tensor_core_parts_are_summarized_only_when_they_ran(out):
+    assert "headline_tc" not in rs.build(out) and "short_tc" not in rs.build(out)
+    for o in ("vllm_first", "nanoserve_first"):
+        _file(
+            os.path.join(out, f"headline_tc_{o}.json"),
+            [("vllm/cuda", 8, [440, 441, 442]), ("vllm/cuda", 32, [1040, 1041, 1042]),
+             (NS, 8, [430, 431, 432]), (NS, 32, [1030, 1031, 1032])],
+        )  # fmt: skip
+    s = rs.build(out)
+    assert "short_tc" not in s
+    h = s["headline_tc"]
+    assert set(h) == {"8", "32"} and set(h["32"]) == {"vllm_first", "nanoserve_first"}
+    assert h["32"]["vllm_first"]["ratio"] == pytest.approx(1031 / 1041)

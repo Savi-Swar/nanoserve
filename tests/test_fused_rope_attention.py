@@ -163,3 +163,122 @@ def test_grouped_kernel_close_and_pools_exact(case, splits):
     torch.testing.assert_close(got, want, atol=4e-3, rtol=0)
     assert torch.equal(u["k_pool"], f["k_pool"])
     assert torch.equal(u["v_pool"], f["v_pool"])
+
+
+@pytest.mark.parametrize(
+    "flags, H, Hkv, want",
+    [
+        ((False, False), 28, 4, {"grouped": False}),
+        ((True, False), 28, 4, {"grouped": True}),
+        (
+            (False, True),
+            28,
+            4,
+            {"grouped": True, "tc": True, "block_l": 32, "num_warps": 4},
+        ),
+        # no grouping: the tensor-core kernel would pad a group of 1 to 16 rows
+        ((False, True), 8, 8, {"grouped": False}),
+    ],
+)
+def test_served_kernel_args_follow_the_flags(monkeypatch, flags, H, Hkv, want):
+    monkeypatch.setattr(fra, "FUSED_GROUPED", flags[0])
+    monkeypatch.setattr(fra, "FUSED_TC", flags[1])
+    assert fra.served_kernel_args(H, Hkv) == want
+
+
+def test_flag_3_reads_as_tensor_core_serving():
+    import subprocess
+    import sys
+
+    code = (
+        "import os; os.environ['NANOSERVE_FUSED_ATTN'] = '3'\n"
+        "from server.kernels import fused_rope_attention as f\n"
+        "print(f.FUSED_ATTN, f.FUSED_GROUPED, f.FUSED_TC, f.TC_BLOCK_L, f.TC_WARPS)"
+    )
+    got = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert got.stdout.split() == ["True", "False", "True", "32", "4"]
+
+
+def test_the_decode_step_launches_with_the_served_args(monkeypatch):
+    # the tiny model is grouped (4 query heads, 2 kv heads): with flag 3 each
+    # decode step's launch gets the tensor-core options; a stub stands in for
+    # the GPU kernel with the reference math, so the tokens stay the same
+    from server.kernels import paged_attention_triton as pat
+    from server.request import Request, SamplingParams
+    from tests.tiny import tiny_runner
+
+    m = tiny_runner()
+
+    def reqs():
+        sp = SamplingParams(max_tokens=8, temperature=0.0, ignore_eos=True)
+        return [Request(i, p, sp) for i, p in enumerate(["hello world", "abc"])]
+
+    monkeypatch.setattr(fra, "FUSED_ATTN", False)
+    prev = pat.use_triton_attention(m.model)
+    try:
+        off = _decode(m, reqs)
+    finally:
+        pat.restore_attention(m.model, prev)
+
+    seen = []
+
+    def stub(
+        q,
+        k,
+        v,
+        cos,
+        sin,
+        kf,
+        vf,
+        tables,
+        lens,
+        slots,
+        bs,
+        scale=None,
+        max_len=None,
+        **kw,
+    ):
+        seen.append(kw)
+        return fra.reference_fused_rope_kv_attention(
+            q, k, v, cos, sin, kf, vf, tables, lens, slots, bs, scale=scale
+        )
+
+    monkeypatch.setattr(fra, "FUSED_ATTN", True)
+    monkeypatch.setattr(fra, "FUSED_TC", True)
+    monkeypatch.setattr(fra, "_on_triton", lambda q: True)
+    monkeypatch.setattr(fra, "fused_rope_kv_paged_attention", stub)
+    prev = pat.use_triton_attention(m.model)
+    try:
+        on = _decode(m, reqs)
+    finally:
+        pat.restore_attention(m.model, prev)
+    assert len(seen) >= 2 * 7
+    assert all(
+        kw == {"grouped": True, "tc": True, "block_l": 32, "num_warps": 4}
+        for kw in seen
+    )
+    assert on == off
+
+
+@pytest.mark.skipif(
+    not (HAS_TRITON and torch.cuda.is_available()), reason="needs CUDA + Triton"
+)
+def test_tensor_core_serving_warms_and_compiles_fp16_dots(monkeypatch):
+    from bench.fused_attn_bench import _compiled_dots
+    from tests.tiny import tiny_runner
+
+    monkeypatch.setattr(fra, "FUSED_TC", True)
+    model = tiny_runner().model.to("cuda", torch.float16)
+    fra.warm_fused_kernels(model)
+    assert _compiled_dots() == [("f16", "f16"), ("f16", "f16")]
+
+
+def test_last_kernel_is_cleared_before_a_launch(monkeypatch):
+    monkeypatch.setattr(fra, "LAST_KERNEL", object())
+    monkeypatch.setattr(fra, "HAS_TRITON", False)
+    z = torch.zeros(1, 2, 64)
+    with pytest.raises(RuntimeError):
+        fra.fused_rope_kv_paged_attention(z, z, z, z[:, 0], z[:, 0], z, z, z, z, z, 16)
+    assert fra.LAST_KERNEL is None

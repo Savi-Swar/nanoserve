@@ -302,6 +302,19 @@ def test_the_pick_among_qualifiers_is_the_fastest_at_the_headline_cell():
             assert a["max"] < b["min"], c
         else:
             assert b["max"] < a["min"], c
+
+    # and the prose states those winners: the batch-32 winner, the batch-8
+    # winner and the batch-8 cell it does not win
+    def winner(c):
+        a, b = m[c]["tc_L32_w4_s1"], m[c]["tc_L128_w4_s1"]
+        return "tc_L32_w4" if a["mean"] < b["mean"] else "tc_L128_w4"
+
+    (w32,) = {winner(c) for c in CELLS if c[2] == 32}
+    w8 = {c: winner(c) for c in CELLS if c[2] == 8}
+    (main8,) = {w for w in w8.values() if list(w8.values()).count(w) > 1}
+    (odd,) = [c for c, w in w8.items() if w != main8]
+    where = f"{'shared' if odd[0] else 'unshared'} context {odd[1]}"
+    assert f"`{w32}` wins at batch 32, `{main8}` at batch 8 except {where}" in f
     a, b = m[(0, 80, 8)]["tc_L32_w4_s1"], m[(0, 80, 8)]["tc_L128_w4_s1"]
     assert f"{a['mean']:.3f} against {b['mean']:.3f} at batch 8, context 80" in f
 

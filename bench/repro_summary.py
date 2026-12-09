@@ -14,6 +14,8 @@ Reads the bench.compare files the script wrote:
   when the optional headline_fused part ran.
 - short_fused_{vllm,nanoserve}_first.json: the same on short prompts, when
   the optional short_fused part ran (scripts/one_gpu_7b.py runs it).
+- headline_tc_* and short_tc_*: the same two with the tensor-core grouped
+  kernel (NANOSERVE_FUSED_ATTN=3), when those parts ran.
 - ablate_<config>_{a,b}.json: nanoserve alone, one configuration per file,
   every configuration once in block a and once, in reverse order, in block b.
   Per configuration and concurrency: the runs of both blocks pooled, each
@@ -259,6 +261,13 @@ def gpu_census(out_dir: str) -> dict:
 
 def build(out_dir: str) -> dict:
     missing: list = []
+    # the optional headline_tc and short_tc parts (the tensor-core kernel),
+    # only when they ran, so earlier runs' summaries stay as committed
+    tc = {
+        stem: headline(out_dir, [], stem)
+        for stem in ("headline_tc", "short_tc")
+        if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
+    }
     return {
         "setup": _load(os.path.join(out_dir, "setup.result.json")),
         "cuda": _load(os.path.join(out_dir, "cuda.result.json")),
@@ -267,6 +276,7 @@ def build(out_dir: str) -> dict:
         "headline_fused": headline(out_dir, [], "headline_fused"),
         # the optional short_fused part: short prompts, same configuration
         "short_fused": headline(out_dir, [], "short_fused"),
+        **tc,
         "ablate": ablate(out_dir, missing),
         "gpu_census": gpu_census(out_dir),
         "missing": missing,
@@ -285,6 +295,8 @@ HEADLINES = (
     ("headline", ""),
     ("headline_fused", ", fused attention"),
     ("short_fused", ", short prompts, fused attention"),
+    ("headline_tc", ", tensor-core attention"),
+    ("short_tc", ", short prompts, tensor-core attention"),
 )
 
 
@@ -514,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(s, f, indent=1)
         f.write("\n")
     for stem, _ in HEADLINES:
-        for c, by_o in s[stem].items():
+        for c, by_o in s.get(stem, {}).items():
             for o, x in by_o.items():
                 print(
                     f"{stem} c{c} {o}: nanoserve+prefix / vLLM = {x['ratio']:.3f}"
