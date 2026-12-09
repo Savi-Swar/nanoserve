@@ -35,6 +35,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import statistics
 import threading
 import time
@@ -136,14 +137,38 @@ def unfused_triton(c, num_splits):
     )  # fmt: skip
 
 
-def fused(c, num_splits, grouped=False, num_warps=4):
+def fused(c, num_splits, grouped=False, num_warps=4, block_l=None, tc=False):
     from server.kernels import fused_rope_attention as fra
 
     return fra.fused_rope_kv_paged_attention(
         c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
         c["tables"], c["lens"], c["slots"], BS, num_splits=num_splits,
-        grouped=grouped, num_warps=num_warps,
+        grouped=grouped, num_warps=num_warps, block_l=block_l, tc=tc,
     )  # fmt: skip
+
+
+# a sweep variant: <family>_L<K/V tile>_w<warps>; ph the per-head kernel,
+# gq the grouped kernel with fp32 dots, tc the grouped kernel on tensor cores
+VARIANT_RE = re.compile(r"^(ph|gq|tc)_L(\d+)_w(\d+)$")
+
+
+def parse_variant(kind: str) -> dict:
+    m = VARIANT_RE.match(kind)
+    assert m, f"unknown variant {kind!r} (want ph|gq|tc _L<n>_w<n>)"
+    fam, block_l, warps = m.group(1), int(m.group(2)), int(m.group(3))
+    assert block_l % BS == 0 and block_l & (block_l - 1) == 0, kind
+    return {
+        "grouped": fam != "ph",
+        "tc": fam == "tc",
+        "block_l": block_l,
+        "num_warps": warps,
+    }
+
+
+def _tol(cfg) -> float:
+    """max |out - torch reference| allowed: the fp16 output's rounding, and
+    for tensor-core dots also q and p rounded to fp16"""
+    return 8e-3 if cfg.get("tc") else 4e-3
 
 
 def reference(c):
@@ -200,13 +225,46 @@ def correct(a) -> dict:
             ok &= row["pass"]
             rows.append(row)
             print(json.dumps(row), flush=True)
+    for kind in getattr(a, "variants", None) or []:
+        cfg = parse_variant(kind)
+        for i, (B, h, hkv, d, lens) in enumerate(CASES):
+            base = make_case(B, h, hkv, d, lens, "cuda", torch.float16, seed=i)
+            ref_out, _ = reference(_clone(base))
+            for S in (1, 4):
+                u, f = _clone(base), _clone(base)
+                out_u = unfused_triton(u, S)
+                out_f = fused(f, S, **cfg)
+                torch.cuda.synchronize()
+                err = (out_f.float().cpu() - ref_out.float()).abs().max().item()
+                row = {
+                    "kernel": kind, "B": B, "H": h, "H_kv": hkv, "D": d,
+                    "lens_before": lens, "splits": S,
+                    "out_bitexact_vs_unfused": bool(torch.equal(out_u, out_f)),
+                    "k_pool_bitexact": bool(torch.equal(u["k_pool"], f["k_pool"])),
+                    "v_pool_bitexact": bool(torch.equal(u["v_pool"], f["v_pool"])),
+                    "max_abs_vs_torch_ref": err,
+                    "tolerance": _tol(cfg),
+                }  # fmt: skip
+                row["pass"] = (
+                    row["k_pool_bitexact"]
+                    and row["v_pool_bitexact"]
+                    and err < _tol(cfg)
+                )
+                ok &= row["pass"]
+                rows.append(row)
+                print(json.dumps(row), flush=True)
     g = [graph_replay_check(False), graph_replay_check(True)]
+    g += [
+        graph_replay_check(**parse_variant(k))
+        for k in (getattr(a, "variants", None) or [])
+        if k.startswith("tc_")
+    ]
     print(json.dumps(g), flush=True)
     ok &= all(x["pass"] for x in g)
     return {"cases": rows, "graph": g, "all_pass": ok}
 
 
-def graph_replay_check(grouped: bool = False) -> dict:
+def graph_replay_check(grouped: bool = False, **cfg) -> dict:
     """Capture the fused launch in a CUDA graph at one set of lengths and
     tables, then copy in longer lengths, new tables and new q/k/v and
     replay: the replay must equal an eager launch on the new inputs."""
@@ -223,11 +281,11 @@ def graph_replay_check(grouped: bool = False) -> dict:
     s = torch.cuda.Stream()
     s.wait_stream(torch.cuda.current_stream())
     with torch.cuda.stream(s):
-        fused(st, 1, grouped)
+        fused(st, 1, grouped, **cfg)
     torch.cuda.current_stream().wait_stream(s)
     g = torch.cuda.CUDAGraph()
     with torch.cuda.graph(g):
-        out = fused(st, 1, grouped)
+        out = fused(st, 1, grouped, **cfg)
     # new inputs
     for key in ("q", "k", "v", "cos", "sin", "lens", "slots"):
         st[key].copy_(b[key])
@@ -237,13 +295,14 @@ def graph_replay_check(grouped: bool = False) -> dict:
     st["v_pool"].zero_()
     st["k_pool"][: b["k_pool"].shape[0]] = b["k_pool"]
     st["v_pool"][: b["v_pool"].shape[0]] = b["v_pool"]
-    want = fused(_clone(st), 1, grouped)
+    want = fused(_clone(st), 1, grouped, **cfg)
     g.replay()
     torch.cuda.synchronize()
     return {
         "pass": bool(torch.equal(out, want)),
         "check": "graph replay == eager",
         "kernel": "gqa" if grouped else "per_head",
+        **cfg,
     }
 
 
@@ -277,6 +336,8 @@ def _variant(kind, S):
                 fused(c, S, num_warps=int(kind[len("fused_w") :]))
             elif kind == "fused_gqa":
                 fused(c, S, grouped=True)
+            elif VARIANT_RE.match(kind):
+                fused(c, S, **parse_variant(kind))
             elif kind == "unfused":
                 unfused_triton(c, S)  # includes the lens + 1 the cache does
             else:  # attention alone, lengths precomputed
@@ -305,11 +366,15 @@ def _spread(v):
     return {"mean": statistics.fmean(v), "min": min(v), "max": max(v), "runs": v}
 
 
-def micro_kinds(warps) -> tuple[str, ...]:
+def micro_kinds(warps, variants=()) -> tuple[str, ...]:
     """The variants timed per split: the default per-head kernel runs at 4
-    warps; each other warp count asked for adds a fused_w<n> variant."""
+    warps; each other warp count asked for adds a fused_w<n> variant, and
+    each sweep variant (ph|gq|tc _L<n>_w<n>) is timed after them."""
     extra = tuple(f"fused_w{w}" for w in sorted(set(warps)) if w != 4)
-    return ("unfused", "fused", *extra, "fused_gqa", "attn_only")
+    for v in variants:
+        parse_variant(v)
+    sweep = tuple(dict.fromkeys(variants))
+    return ("unfused", "fused", *extra, *sweep, "fused_gqa", "attn_only")
 
 
 def micro_cells(a) -> list[tuple[int, int, int]]:
@@ -353,7 +418,7 @@ def micro(a) -> dict:
         splits = sorted(set(a.splits) | {1})
         names, graphs = [], []
         for S in splits:
-            for kind in micro_kinds(a.warps):
+            for kind in micro_kinds(a.warps, getattr(a, "variants", None) or ()):
                 names.append(f"{kind}_s{S}")
                 graphs.append(_capture(_variant(kind, S), layers))
         times = {n: [] for n in names}
@@ -522,6 +587,13 @@ def main(argv=None) -> int:
         nargs="+",
         default=[4],
         help="micro: num_warps of the per-head fused kernel (4 is the default one)",
+    )
+    p.add_argument(
+        "--variants",
+        nargs="+",
+        default=[],
+        help="correct and micro: sweep variants ph|gq|tc _L<tile>_w<warps>, "
+        "e.g. tc_L64_w4 (the grouped kernel on tensor cores, 64-token tiles)",
     )
     p.add_argument("--repeats", type=int, default=7)
     p.add_argument("--replays", type=int, default=20)
