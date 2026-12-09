@@ -127,7 +127,8 @@ predictions 3 to 6 are unchanged.
 
 Measured on 2026-12-09 on Modal, one NVIDIA L4 (23,034 MiB, driver
 620.70.06, 72 W power limit), at commit `7499ead` with a clean tree. Every
-part exited 0, and the `cuda` part ran 34 tests with none skipped. The run
+part exited 0, and the `cuda` part ran 34 tests with none skipped
+([cuda_tests.xml](../results/one_gpu_7b/cuda_tests.xml)). The run
 files and all 16 server logs are in
 [results/one_gpu_7b/](../results/one_gpu_7b/).
 
@@ -204,7 +205,7 @@ Rows that do not say "short prompts" are the shared-prefix workload
 
 | # | Predicted | Measured | Verdict |
 |---|---|---|---|
-| 1 | Both servers fit; nanoserve peaks at 15.5 to 16.5 GiB | All 16 server starts came up and served. vLLM's KV cache was 3.28 to 3.72 GiB, or 61,440 to 69,632 tokens (stated: 3 to 4 GiB, 55,000 to 75,000). nanoserve's pool was 576 blocks on short prompts and 1,600 on shared prefix at concurrency 32, as stated. nanoserve's peak GPU memory was not recorded | Met. The peak is not scored |
+| 1 | Both servers fit; nanoserve peaks at 15.5 to 16.5 GiB | All 16 server starts came up and served. vLLM's KV cache was 3.28 to 3.72 GiB, or 61,440 to 69,632 tokens (stated: 3 to 4 GiB, 55,000 to 75,000). nanoserve's pool was 576 blocks on short prompts and 1,600 on shared prefix at concurrency 32, as stated. nanoserve's peak GPU memory was not recorded | Fit met. The peak was not measured, so it is not scored |
 | 2 | vLLM TPOT of 60 to 68 ms at 32 and 58 to 64 at 8; 442 to 507 tok/s at 32 and 120 to 135 at 8 | TPOT of 63.0 to 64.4 ms at 32 and 57.7 to 58.1 at 8; 479.7 to 493.8 tok/s at 32 and 135.1 to 136.5 at 8 | Met at 32. **Missed at 8**: TPOT on short prompts sat up to 0.3 ms below the band, and tok/s was above the band in all four cells |
 | 3 | Short prompts at 32: 0.95, interval 0.88 to 1.00 | 0.970 and 0.967 | Within the interval. The point was 2 points low |
 | 4 | Short prompts at 8: 0.95, interval 0.88 to 1.00 | 0.981 and 0.980 | Within the interval. The point was 3 points low |
