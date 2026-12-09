@@ -28,7 +28,8 @@ import sys
 
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run measures; NANOSERVE_SHA overrides it
-REF = "PIN_ME"
+# (the PR head adds this line and tests to it)
+REF = "0371622f2b28"
 BASE = "/content"
 REPO = os.path.join(BASE, "nanoserve-attn-sweep")
 OUT = os.path.join(BASE, "l4_attn_sweep_out")
