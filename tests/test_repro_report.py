@@ -156,7 +156,7 @@ NUMBERS: dict[str, list[tuple[str, str]]] = {
         ("V('fused_attn',8)['same_text']['same']", F0),
     ],
     "17": [("V('fused_attn',32)['same_text']['same']", F0)],
-    # "17 is at that floor": full's agreement with itself at 32 is 18 (below)
+    # "17 is one below that ceiling": full's agreement with itself at 32 is 18 (below)
     "22": [("min(texts_other(8))", F0), ("max(texts_other(8))", F0)],
     "18": [
         ("min(texts_other(32))", F0),
@@ -282,7 +282,16 @@ def test_fused_attention_shares_a_text_with_full_on_every_prompt():
     for c in (8, 32):
         t = V("fused_attn", c)["same_text"]
         assert t["overlap"] == t["prompts"] == 32
-    # and "17 is at that floor": full with itself at 32
+    # and "17 is one below that ceiling": full with itself at 32
     assert (
-        V("fused_attn", 32)["same_text"]["same"] <= A("full", 32)["self_text"]["same"]
+        V("fused_attn", 32)["same_text"]["same"]
+        == A("full", 32)["self_text"]["same"] - 1
     )
+    # a pair can never agree more often than either side agrees with itself
+    for n in rs.CHANGES:
+        for c in (8, 32):
+            x = A(n, c)
+            if "vs_full" in x:
+                pair = x["vs_full"]["same_text"]["same"]
+                assert pair <= x["self_text"]["same"]
+                assert pair <= A("full", c)["self_text"]["same"]

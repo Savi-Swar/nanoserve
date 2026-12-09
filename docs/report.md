@@ -150,7 +150,7 @@ full (ablations).
   layer for rotary, the KV write and attention (`NANOSERVE_FUSED_ATTN=1`)
   serves 1.038 of full at 32 and 1.071 at 8, apart in both blocks. Its text
   is the same as full's in every run on 19 of 32 prompts at 8 and 17 of 32 at
-  32. Full agrees with itself on only 23 and 18, so 17 is at that floor, and
+  32. Full agrees with itself on only 23 and 18, so 17 is one below that ceiling, and
   at 8 the 19 sits further below 23 than the other configurations' 22 does.
   On every one of the 32 prompts, at both concurrencies, at least one of its
   texts is also one of full's. That is no sign of a wrong result, but no proof of a
@@ -164,8 +164,8 @@ configuration returns the same text for every prompt in every run at these
 batch sizes. In the third table, "same text" counts the prompts whose output
 was one and the same text across every run of both sides, and "a text in
 common" the prompts where at least one text of one side is also one of the
-other's. A configuration's agreement with itself is the floor for any
-comparison with it.
+other's. A configuration's agreement with itself is the most any comparison
+with it can reach: a pair's same-text count cannot exceed either side's.
 
 ## GPU during the runs
 

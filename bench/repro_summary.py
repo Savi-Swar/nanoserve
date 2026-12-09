@@ -175,7 +175,7 @@ def ablate(out_dir: str, missing: list) -> dict:
             pooled = [r for blk in per_block.values() for r in blk]
             res.setdefault(n, {})[str(c)] = stats(tps(pooled)) | {
                 "_runs": pooled,
-                # agreement with itself: the floor for any comparison
+                # agreement with itself: the most any comparison with it can reach
                 "self_text": same_text(pooled, pooled),
                 "block_mean": {
                     b: statistics.fmean(tps(r)) for b, r in per_block.items()
