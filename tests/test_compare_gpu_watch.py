@@ -23,6 +23,23 @@ def test_throttle_mask_reads_nvidia_smi_text_and_nothing_else():
     assert compare.throttle_mask("0xzz") is None
 
 
+def test_throttle_reasons_are_nvmls_bits():
+    # nvml.h, as vendored in NVIDIA/go-nvml at gen/nvml/nvml.h
+    assert compare.THROTTLE_REASONS == {
+        0x1: "gpu_idle",
+        0x2: "applications_clocks",
+        0x4: "sw_power_cap",
+        0x8: "hw_slowdown",
+        0x10: "sync_boost",
+        0x20: "sw_thermal",
+        0x40: "hw_thermal",
+        0x80: "hw_power_brake",
+        0x100: "display_clocks",
+        0x200: "board_limit",
+        0x400: "reliability",
+    }
+
+
 def test_throttle_names_decode_nvml_bits_and_keep_unknown_ones():
     assert compare.throttle_names(0) == []
     assert compare.throttle_names(0x1) == ["gpu_idle"]

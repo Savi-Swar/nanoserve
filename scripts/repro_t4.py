@@ -21,8 +21,11 @@ cap is recorded and the rest still run:
   setup     the checkout at NANOSERVE_SHA (default: this checkout's HEAD if the
             script sits in one, else main), uv sync, vLLM 0.34.0 in its own
             venv, versions and nvidia-smi
-  cuda      the CUDA tests of the LoRA delta kernel and bank
-            (tests/test_lora_delta.py, tests/test_lora.py)
+  cuda      tests/test_lora_delta.py on the GPU: the kernel against its
+            reference with the stricter asserts. Its CUDA tests skip when
+            torch sees no GPU or Triton is missing; here a skip, or no test
+            at all, fails the part, so it cannot pass without the kernel
+            having run on the card
   headline  shared-prefix, concurrency 8 and 32, 3 runs: vLLM and nanoserve
             with its prefix cache, in both server orders
   ablate    shared-prefix, concurrency 8 and 32, 3 runs, nanoserve alone,
@@ -52,10 +55,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
 import time
+import xml.etree.ElementTree as ET
 
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
@@ -234,7 +239,24 @@ def setup() -> dict:
     return info
 
 
+def judge_junit(path: str, rc: int) -> dict:
+    """pytest's exit code made strict: a skipped test, or none collected,
+    fails the part even when pytest exits 0."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return {"rc": rc or 1, "pytest_rc": rc, "junit": "missing"}
+    suite = root if root.tag == "testsuite" else root.find("testsuite")
+    n = {k: int(suite.get(k, 0)) for k in ("tests", "failures", "errors", "skipped")}
+    strict = rc or (1 if n["skipped"] or not n["tests"] else 0)
+    return {"rc": strict, "pytest_rc": rc} | n
+
+
 def main() -> int:
+    if not shutil.which("nvidia-smi"):
+        # also keeps cleanup()'s pkill off any machine that is not a GPU box
+        print("no nvidia-smi: this script needs an NVIDIA GPU", flush=True)
+        return 2
     os.makedirs(OUT, exist_ok=True)
     rc: dict[str, int] = {}
     if "setup" in PARTS:
@@ -244,18 +266,19 @@ def main() -> int:
             return 1
     if "cuda" in PARTS:
         log = os.path.join(OUT, "cuda_tests.txt")
-        rc["cuda"] = sh(
-            ".venv/bin/python -m pytest -q -rs tests/test_lora_delta.py tests/test_lora.py "
-            f"2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}",
-            CAP_S["cuda"],
+        junit = os.path.join(OUT, "cuda_tests.xml")
+        got = judge_junit(
+            junit,
+            sh(
+                f".venv/bin/python -m pytest -q -rs --junitxml {junit} "
+                f"tests/test_lora_delta.py 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}",
+                CAP_S["cuda"],
+            ),
         )
+        rc["cuda"] = got["rc"]
         emit(
             "cuda",
-            {
-                "rc": rc["cuda"],
-                "tail": out(f"tail -n 3 {log}", cwd="/"),
-                "minutes": minutes(),
-            },
+            got | {"tail": out(f"tail -n 3 {log}", cwd="/"), "minutes": minutes()},
         )
     if "headline" in PARTS:
         for order, servers in (

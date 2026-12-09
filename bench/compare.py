@@ -660,8 +660,9 @@ def gpu_state() -> dict | None:
         return None
 
 
-# The bits of nvidia-smi's clocks_throttle_reasons.active, NVML's clock event
-# reasons (nvml.h).
+# The bits of nvidia-smi's clocks_throttle_reasons.active: NVML's
+# nvmlClocksEventReason* / nvmlClocksThrottleReason* values, as defined in
+# NVIDIA's nvml.h (vendored in NVIDIA/go-nvml at gen/nvml/nvml.h).
 THROTTLE_REASONS = {
     0x1: "gpu_idle",
     0x2: "applications_clocks",
@@ -672,6 +673,8 @@ THROTTLE_REASONS = {
     0x40: "hw_thermal",
     0x80: "hw_power_brake",
     0x100: "display_clocks",
+    0x200: "board_limit",
+    0x400: "reliability",
 }
 
 

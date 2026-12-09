@@ -92,6 +92,7 @@ def test_parts_run_in_order_and_the_ablation_blocks_mirror(
     monkeypatch.setattr(repro, "compare", lambda name, *a: calls.append(name) or 0)
     monkeypatch.setattr(repro, "sh", lambda cmd, *a, **k: calls.append(cmd) or 0)
     monkeypatch.setattr(repro, "emit", lambda *a: None)
+    monkeypatch.setattr(repro.shutil, "which", lambda _: "/usr/bin/nvidia-smi")
     assert repro.main() == 0
     names = list(repro.ABLATIONS)
     assert calls[:2] == ["headline_vllm_first", "headline_nanoserve_first"]
@@ -100,3 +101,36 @@ def test_parts_run_in_order_and_the_ablation_blocks_mirror(
     ]
     assert calls[12].startswith(".venv/bin/python -m bench.repro_summary ")
     assert len(calls) == 13
+
+
+def test_without_nvidia_smi_nothing_runs(repro, monkeypatch):
+    ran = []
+    monkeypatch.setattr(repro.shutil, "which", lambda _: None)
+    monkeypatch.setattr(repro, "sh", lambda *a, **k: ran.append(a) or 0)
+    monkeypatch.setattr(repro, "cleanup", lambda: ran.append("cleanup"))
+    assert repro.main() == 2 and ran == []
+
+
+def _junit(path, tests, skipped=0, failures=0, wrap=True):
+    suite = (
+        f'<testsuite name="pytest" tests="{tests}" skipped="{skipped}" '
+        f'failures="{failures}" errors="0"></testsuite>'
+    )
+    with open(path, "w") as f:
+        f.write(f"<testsuites>{suite}</testsuites>" if wrap else suite)
+    return str(path)
+
+
+def test_cuda_part_fails_on_a_skip_or_no_tests(repro, tmp_path):
+    j = tmp_path / "j.xml"
+    assert repro.judge_junit(_junit(j, 40), 0)["rc"] == 0
+    assert repro.judge_junit(_junit(j, 40, wrap=False), 0)["rc"] == 0
+    # torch saw no GPU: the CUDA tests skip and pytest exits 0
+    got = repro.judge_junit(_junit(j, 40, skipped=12), 0)
+    assert got["rc"] == 1 and got["pytest_rc"] == 0 and got["skipped"] == 12
+    assert repro.judge_junit(_junit(j, 0), 0)["rc"] == 1
+    # pytest's own failure stands
+    assert repro.judge_junit(_junit(j, 40, failures=1), 1)["rc"] == 1
+    # no report at all (pytest killed by the cap): never a pass
+    assert repro.judge_junit(str(tmp_path / "none.xml"), 0)["rc"] == 1
+    assert repro.judge_junit(str(tmp_path / "none.xml"), 124)["rc"] == 124
