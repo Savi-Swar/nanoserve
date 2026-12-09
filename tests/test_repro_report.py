@@ -461,7 +461,23 @@ def test_the_fused_session_ran_clean_on_one_card():
         assert j(f"results/repro_t4_fused/{name}")["env"]["NANOSERVE_FUSED_ATTN"] == "1"
 
 
+def said(*phrases: str, doc: str | None = None) -> None:
+    """Each sentence that states a checked fact, verbatim, so a change to its
+    wording fails with the fact it carries (prose wraps at any space)."""
+    text = " ".join((doc if doc is not None else REPORT.read_text()).split())
+    for ph in phrases:
+        assert ph in text, f"the report no longer says: {ph!r}"
+
+
 def test_fused_attention_verdicts_the_prose_states():
+    said(
+        "1.110 and 1.109 times vLLM's tokens per second at 32, ranges apart in "
+        "both orders",
+        "At 8 it serves 1.002 and 1.007, ranges overlapping: level with vLLM, "
+        "not ahead.",
+        "That is still short of the roadmap's 1.15.",
+        "The measured ratios are within 2% of those.",
+    )
     for o in rs.ORDERS:
         assert FH(32, o)["apart"] and FH(32, o)["ratio"] > 1  # ahead at 32
         assert not FH(8, o)["apart"]  # level at 8
@@ -472,6 +488,30 @@ def test_fused_attention_verdicts_the_prose_states():
 
 
 def test_latency_claims():
+    said(
+        "At 32 nanoserve's time to first token is the higher one, in both "
+        "sessions and both orders.",
+        "TTFT p50 at 32 is 209.9 and 211.9 ms for nanoserve against 153.5 and "
+        "146.2 for vLLM, apart in both orders",
+        "(218.4 and 231.0 against 148.1 and 151.1)",
+        "TPOT p50 at 32 is 24.4 ms for nanoserve in both orders against 27.3 "
+        "and 27.5 for vLLM, and 16.7 against 17.0 at 8, apart in every cell.",
+        "nanoserve's TPOT p50 at 8 was the higher one (18.2 against 17.3)",
+    )
+    said(
+        "1.002 and 1.007 at 8, ranges overlapping, so level there",
+        "TPOT p50 at 32 is 24.4 ms against 27.3 and 27.5",
+        "Time to first token at 32 is vLLM's, 210 and 212 ms for nanoserve "
+        "against 153 and 146",
+        "level with vLLM at concurrency 8",
+        "The roadmap's 1.15 is still not met.",
+        doc=(ROOT / "README.md").read_text(),
+    )
+    # the README's rounded TTFTs and the report's are the same order
+    assert [round(FH(32, o)["vllm"]["ttft_p50_ms"]["mean"]) for o in rs.ORDERS] == [
+        153,
+        146,
+    ]
     for o in rs.ORDERS:
         for x in (H(32, o), FH(32, o)):
             # TTFT at 32 is vLLM's, apart, in both sessions and orders
@@ -502,12 +542,27 @@ def test_headline_text_never_exceeds_either_sides_ceiling():
         pair = x["same_text"]["same"]
         assert pair <= x["vllm"]["self_text"]["same"]
         assert pair <= x["nanoserve_prefix"]["self_text"]["same"]
-    # "14 is two below vLLM's own ceiling"
+    said(
+        "Same text on 20 of 32 prompts at 8 in both orders, and 17 and 14 at 32.",
+        "at 32 it is 19 and 16, so 14 is two below vLLM's own ceiling.",
+        "A text in common on 29 and 30 prompts at 8 and 31 and 32 at 32.",
+    )
+    # "14 is two below vLLM's own ceiling", and vLLM's is the lower ceiling
+    for o in rs.ORDERS:
+        x = FH(32, o)
+        assert (
+            x["vllm"]["self_text"]["same"] < x["nanoserve_prefix"]["self_text"]["same"]
+        )
+    assert [FH(32, o)["vllm"]["self_text"]["same"] for o in rs.ORDERS] == [19, 16]
     x = FH(32, "nanoserve_first")
     assert x["same_text"]["same"] == x["vllm"]["self_text"]["same"] - 2
 
 
 def test_the_second_card_was_cooler_and_both_servers_faster():
+    said(
+        "no run went above 39.0 °C, against 47.5 °C in the first session.",
+        "here against 1,075.3 and 1,076.5 there.",
+    )
     first_max = max(g["temp_c_max"] for g in gpu_groups())
     assert fused_temp_max() < first_max
     for o in rs.ORDERS:

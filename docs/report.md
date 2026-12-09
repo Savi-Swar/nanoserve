@@ -53,8 +53,9 @@ servers.
 - **Session:** the whole script, from setup to summary, took 60.8 minutes.
 - **Second session:** the fused-attention comparison ran in a new container
   of the same kind (same driver, same torch and vLLM builds) at commit
-  `2b914d3`, clean tree, and took 19.2 minutes. Between the two commits only
-  the summary and repro scripts changed, not the serving code.
+  `2b914d3`, clean tree, and took 19.2 minutes. Between the two commits no
+  serving code changed; only the summary and repro scripts, docs, tests and
+  results did.
 
 ## Method
 
