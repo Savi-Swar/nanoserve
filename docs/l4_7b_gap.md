@@ -190,8 +190,10 @@ marked below as mixed or as estimates. The next vLLM profile needs
 <!-- l4-7b-gap-score:end -->
 
 Nine of seventeen missed, seven hit, and one is unscored. 5a is unscored
-because its 396 cell mixes prefill into the decode steps, which can only
-make the step longer, so 2.74 ms is an upper bound on vLLM's clean delta.
+because its 396 cell mixes prefill into the decode steps. The prefill
+makes steps longer and the steps with fewer rows make them shorter; with
+busy time above wall time the prefill most likely dominates, so 2.74 ms is
+most likely an upper bound on vLLM's clean delta.
 5c is scored on the cache-on cell; the cache-off one would give 0.40 with
 prefill mixed in, about 0.37 with the estimate below, also under half.
 Prediction 7 is split in two: the cap held, and the estimate of about 50
