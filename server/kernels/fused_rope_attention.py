@@ -79,7 +79,22 @@ FALLBACK_CALLS = 0
 ELIGIBLE = ("Qwen2Attention", "LlamaAttention", "MistralAttention")
 
 
-if HAS_TRITON:
+# Triton's CPU interpreter (tests/test_fused_attn_interpret.py) runs no
+# inline asm; there numpy's fp32 ops already round each result and never
+# contract into an FMA, so plain ops give the same roundings
+_INTERPRET = os.environ.get("TRITON_INTERPRET", "0") == "1"
+
+if HAS_TRITON and _INTERPRET:
+
+    @triton.jit
+    def _mul_rn(a, b):
+        return a * b
+
+    @triton.jit
+    def _add_rn(a, b):
+        return a + b
+
+elif HAS_TRITON:
 
     @triton.jit
     def _mul_rn(a, b):
@@ -104,6 +119,9 @@ if HAS_TRITON:
             is_pure=True,
             pack=1,
         )
+
+
+if HAS_TRITON:
 
     @triton.jit
     def _rope(x, xr, cos, sin, neg_first, like_ptr):
