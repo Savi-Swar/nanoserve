@@ -58,10 +58,13 @@ on:
         description: "limit for each command, minutes"
         required: false
         default: "30"
+      # 6144, not the driver's 4096: the whole fast suite peaked at 2,925 MB
+      # of summed RSS on a 16 GB runner (offload 48192808270), and its PSS
+      # is lower, but a broad test_cmd should keep about 2x headroom.
       mem_limit_mb:
         description: "memory (PSS) limit for each command, MB (0: none)"
         required: false
-        default: "4096"
+        default: "6144"
   pull_request:
     paths:
       - .github/workflows/verify-mutants.yml
