@@ -11,6 +11,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import time
 import types
 
 import pytest
@@ -403,6 +404,8 @@ def test_vllm_stepprof_sends_each_contexts_prompt_and_records_the_cache(
 
         def generate(self, prompts, sp, use_tqdm=False):
             sent.append((len(prompts), {len(p["prompt_token_ids"]) for p in prompts}))
+            # longer generations take longer, so the step time is never zero
+            time.sleep(0.002 * sp.max_tokens)
             out = types.SimpleNamespace(token_ids=[0] * sp.max_tokens)
             return [types.SimpleNamespace(outputs=[out]) for _ in prompts]
 
