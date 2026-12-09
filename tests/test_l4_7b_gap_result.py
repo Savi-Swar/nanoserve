@@ -31,6 +31,11 @@ def _result_section():
     return text.split("\n## Result\n", 1)[1]
 
 
+def flat() -> str:
+    """the Result section with line breaks folded, for phrase checks"""
+    return " ".join(_result_section().split())
+
+
 def micro():
     """(shared, ctx, B) -> variant -> {mean, min, max} at split 1."""
     return {
@@ -102,11 +107,12 @@ def measured():
         "4d": f2[(32, 396)]["step_ms_mean"] - f1[(32, 396)]["step_ms_mean"],
         "5a": off[(32, 396)]["step_ms"] - off[(32, 80)]["step_ms"],
         "5b": on[(32, 396)]["step_ms"] - on[(32, 80)]["step_ms"],
-        "5c": [kernel_ms(v[(32, 396)], "flash_fwd") / attn396 for v in (on, off)],
+        "5c": kernel_ms(on[(32, 396)], "flash_fwd") / attn396,
         "6a": sc[32],
         "6b": sc[8],
         "6c": (25, min(self_stable("vllm", C) for C in (8, 32))),
         "7": _j("done.result.json")["minutes"] + _j("setup.result.json")["minutes"],
+        "5a_mixed": mixed_cell(),
     }
 
 
@@ -123,20 +129,35 @@ INTERVALS = {
     "5b": (0.8, 2.0),
     "6a": (0.91, 0.97),
     "6b": (0.93, 0.98),
-    "7": (0.0, 75.0),
+    "7a": (0.0, 75.0),
+    # "about 50 minutes" had no interval; within a fifth of it counts
+    "7b": (40.0, 60.0),
 }
+# a prediction whose measuring cell is not clean is not scored
+UNSCORED = {"5a"}
+
+
+def mixed_cell():
+    """vLLM's cache-off cell at batch 32, context 396 holds more prompt
+    tokens than its chunked-prefill budget, so prefill mixes into decode"""
+    log = (RUN / "stepprof_vllm_cache_off.log").read_text()
+    budget = int(re.search(r"max_num_batched_tokens=(\d+)", log).group(1))
+    return 32 * 396 > budget
 
 
 def expected_verdicts():
     x = measured()
+    x = x | {"7a": x["7"], "7b": x["7"]}
     v = {k: lo <= x[k] <= hi for k, (lo, hi) in INTERVALS.items()}
     v["3"] = all(0.85 <= r <= 1.15 for r in x["3"])
     v["4b"] = all(b >= 0.95 for b in x["4b"])
     v["4c"] = x["4c"] < 0.02
-    v["5c"] = all(r <= 0.5 for r in x["5c"])
+    v["5c"] = x["5c"] <= 0.5
     shared, self_min = x["6c"]
     v["6c"] = shared <= self_min
-    return {k: "hit" if ok else "miss" for k, ok in v.items()}
+    out = {k: "hit" if ok else "miss" for k, ok in v.items()}
+    assert x["5a_mixed"]
+    return out | dict.fromkeys(UNSCORED, "unscored")
 
 
 def score_rows():
@@ -170,12 +191,14 @@ def test_verdicts_follow_from_the_data():
     want = expected_verdicts()
     assert set(rows) == set(want)
     assert {k: r[3] for k, r in rows.items()} == want
-    n_miss = sum(v == "miss" for v in want.values())
-    assert (
-        f"{['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][n_miss]} of sixteen missed"
-        in _result_section()
+    words = "zero one two three four five six seven eight nine ten".split()
+    n = {w: sum(v == w for v in want.values()) for w in ("miss", "hit", "unscored")}
+    assert len(want) == 17
+    sentence = (
+        f"{words[n['miss']].capitalize()} of seventeen missed, {words[n['hit']]} hit, "
+        f"and {words[n['unscored']]} is unscored."
     )
-    assert len(want) == 16
+    assert sentence in flat()
 
 
 def test_measured_column_quotes_the_data():
@@ -194,11 +217,12 @@ def test_measured_column_quotes_the_data():
     assert got["4b"] == " and ".join(f"{100 * b:.1f}%" for b in sorted(x["4b"]))
     assert got["4c"] == f"up to {100 * x['4c']:.1f}% apart"
     assert got["4d"] == f"{x['4d']:.2f} ms more"
-    assert got["5a"] == f"{x['5a']:.2f} ms" and got["5b"] == f"{x['5b']:.2f} ms"
-    on, off = x["5c"]
-    assert got["5c"] == f"{on:.2f} (cache on), {off:.2f} (off)"
+    assert got["5a"] == f"{x['5a']:.2f} ms, with prefill mixed in at 396"
+    assert got["5b"] == f"{x['5b']:.2f} ms"
+    assert got["5c"] == f"{x['5c']:.2f} (cache on)"
     assert got["6a"] == f"{x['6a']:.3f}" and got["6b"] == f"{x['6b']:.3f}"
-    assert round(x["7"]) == 31 and got["7"] == "31 minutes"
+    for k in ("7a", "7b"):
+        assert got[k] == f"{round(x['7'])} minutes timed, plus an untimed weight fetch"
 
 
 def test_the_time_table_quotes_the_profiles():
@@ -225,20 +249,54 @@ def test_the_time_table_quotes_the_profiles():
         ("attention kernel, ms", at),
     ):
         assert f"| {label} | " + " | ".join(f"{v:.2f}" for v in vals) + " |" in sec
-    # the gap is the kernel: per-head minus flash against the step gap
-    for c, kgap, sgap in ((80, "2.85", "2.78"), (396, "5.80", "5.50")):
-        k = kernel_ms(f1[(32, c)], "_fused_rope_kv_attn_kernel") - kernel_ms(
-            off[(32, c)], "flash_fwd"
-        )
-        s = f1[(32, c)]["step_ms_mean"] - off[(32, c)]["step_ms"]
-        assert (f"{k:.2f}", f"{s:.2f}") == (kgap, sgap)
+    txt = flat()
+    head = "kernel, ms | 3.75 | 9.60 | 0.90 | 3.80 | 1.55 |"
+    assert head in sec  # the mixed cell's 3.80 is labelled in its column
+    assert "| ctx 396, prefill mixed in |" in sec
+    ph = [kernel_ms(f1[(32, c)], "_fused_rope_kv_attn_kernel") for c in (80, 396)]
+    # context 80, clean: the kernel gap against the step gap
+    k80 = ph[0] - kernel_ms(off[(32, 80)], "flash_fwd")
+    s80 = f1[(32, 80)]["step_ms_mean"] - off[(32, 80)]["step_ms"]
+    assert (
+        f"FlashAttention is {k80:.2f} ms against a step difference of {s80:.2f} ms"
+        in txt
+    )
+    # context 396: vLLM's batch-32 decode kernel scaled to 28 calls a step
+    (dec,) = [
+        r for r in off[(32, 396)]["top_kernels"]
+        if "flash_fwd_splitkv_kernel" in r["kernel"] and r["calls_per_step"] > 1
+    ]  # fmt: skip
+    est = dec["gpu_ms_per_step"] * 28 / dec["calls_per_step"]
+    s396 = f1[(32, 396)]["step_ms_mean"] - off[(32, 396)]["step_ms"]
+    assert (
+        f"scaled from {dec['calls_per_step']:.1f} to 28 calls a step is about {est:.2f} ms"
+        in txt
+    )
+    assert f"kernel difference is about {ph[1] - est:.2f} ms" in txt
+    assert f"the step difference there, {s396:.2f} ms" in txt
+    assert (
+        f"{dec['gpu_ms_per_step']:.3f} ms at {dec['calls_per_step']:.1f} calls a step"
+        in txt
+    )
+    other = kernel_ms(off[(32, 396)], "flash_fwd") - dec["gpu_ms_per_step"]
+    assert f"the batch-8 one, {other:.3f} ms" in txt
     # the step walls are apart within their runs
     for c in (80, 396):
         assert f1[(32, c)]["step_ms_min"] > off[(32, c)]["step_ms_max"]
     unique = 32 * 396 * PER_TOK
-    assert f"{unique / 1e6:.0f} MB" == "727 MB"
-    assert round(unique / at[1] / 1e6) == 76 and round(unique / at[3] / 1e6) == 191
-    assert "at 76 GB/s, vLLM's at 191 GB/s" in sec
+    assert (
+        f"The step reads {unique / 1e6:.0f} MB of unique KV at batch 32, context 396; "
+        f"the per-head kernel moves it at {unique / ph[1] / 1e6:.0f} GB/s, vLLM's at "
+        f"about {unique / est / 1e6:.0f} GB/s by that estimate"
+    ) in txt
+    assert f"about {round(est, 1)} ms by the estimate above" in txt
+    on5c = kernel_ms(on[(32, 396)], "flash_fwd") / ph[1]
+    mixed5c = kernel_ms(off[(32, 396)], "flash_fwd") / ph[1]
+    assert f"{on5c:.2f} (cache on)" in sec
+    assert (
+        f"would give {mixed5c:.2f} with prefill mixed in, about {est / ph[1]:.2f}"
+        in txt
+    )
 
 
 def test_the_ranges_behind_the_comparisons_do_not_overlap():
@@ -271,3 +329,85 @@ def test_the_screen_line_matches_its_report():
     for C in (8, 32):
         pct = re.search(rf"concurrency {C}: nanoserve\S* / vllm/cuda = (\d+)%", md)
         assert pct and int(pct.group(1)) == round(100 * sc[C])
+
+
+def test_the_prose_quotes_the_run():
+    txt = flat()
+    # the chunked-prefill budget and the cell that crosses it
+    logs = [(RUN / f"stepprof_vllm_cache_{c}.log").read_text() for c in ("on", "off")]
+    budgets = {
+        int(b) for lg in logs for b in re.findall(r"max_num_batched_tokens=(\d+)", lg)
+    }
+    assert budgets == {8192} and "`max_num_batched_tokens=8192`" in txt
+    assert f"32 rows of 396 tokens are {32 * 396:,} prompt tokens" in txt
+    assert f"batch 8 at 396 is {8 * 396:,}, batch 32 at 80 is {32 * 80:,}" in txt
+    cell = vllm("off")[(32, 396)]
+    calls = {
+        round(r["calls_per_step"], 1)
+        for r in cell["top_kernels"]
+        if "splitkv_kernel<" in r["kernel"] and r["calls_per_step"] > 1
+    }
+    assert (
+        calls == {26.6}
+        and "each layer kernel at 26.6 calls a step rather than 28" in txt
+    )
+    (relu,) = [r for r in cell["top_kernels"] if "gemm_relu" in r["kernel"]]
+    assert f"at {relu['calls_per_step']:.1f} calls a step that no other cell has" in txt
+    others = [r for (B, c), r in vllm("off").items() if (B, c) != (32, 396)]
+    others += list(vllm("on").values())
+    assert not any("gemm_relu" in k["kernel"] for r in others for k in r["top_kernels"])
+    assert cell["gpu_busy_ms_per_step"] > cell["step_ms"]
+    assert (
+        f"GPU busy time ({cell['gpu_busy_ms_per_step']:.2f} ms) above the step's wall time ({cell['step_ms']:.2f})"
+        in txt
+    )
+    # the screen's GPU samples
+    runs = [
+        r["gpu_during"]
+        for c in _j("headline_gqa_vllm_first.json")["cells"]
+        for r in c["runs"]
+    ]
+    sh = [100 * g["throttle_share"] for g in runs]
+    assert all(g["throttle_seen"] == ["sw_power_cap"] for g in runs)
+    assert (
+        f"in every run of the screen, in {min(sh):.1f} to {max(sh):.1f}% of each run's samples "
+        f"(SM clock {min(g['sm_mhz_min'] for g in runs):.0f} to {max(g['sm_mhz_max'] for g in runs):.0f} MHz, "
+        f"run means {min(g['sm_mhz_mean'] for g in runs):.0f} to {max(g['sm_mhz_mean'] for g in runs):.0f}, "
+        f"at most {max(g['temp_c_max'] for g in runs):.1f} C)"
+    ) in txt
+    # the part times: cumulative minutes in the result files
+    mins = {n: _j(f"{n}.result.json")["minutes"] for n in (
+        "attn_micro", "stepprof_f1", "stepprof_f2", "stepprof_vllm_cache_on",
+        "stepprof_vllm_cache_off", "headline_gqa_vllm_first",
+    )}  # fmt: skip
+    seq = list(mins.values())
+    part = [seq[0]] + [round(b - a, 1) for a, b in zip(seq, seq[1:])]
+    setup = _j("setup.result.json")["minutes"]
+    assert (
+        f"The time was {setup} minutes of setup and {_j('done.result.json')['minutes']} of parts "
+        f"(micro {part[0]}, the two nanoserve profiles {part[1]} and {part[2]}, the two vLLM "
+        f"profiles {part[3]} and {part[4]}, the screen {part[5]})"
+    ) in txt
+    # 8 warps, quoted again in the prose
+    m = micro()
+    w8 = [v["fused_w8"]["mean"] / v["fused"]["mean"] for v in m.values()]
+    assert f"8 warps took {min(w8):.3f} to {max(w8):.3f} of the time of 4 warps" in txt
+    assert (
+        f"fits the {100 * (1 - max(w8)):.0f} to {100 * (1 - min(w8)):.0f}% that 8 warps saved"
+        in txt
+    )
+    # the last run's short-prompt TPOT gap at concurrency 32, each order
+    gaps = []
+    for order in ("vllm_first", "nanoserve_first"):
+        d = json.loads(
+            (ROOT / "results" / "one_gpu_7b" / f"short_fused_{order}.json").read_text()
+        )
+        tp = {
+            c["server"].split("/")[0]: statistics.mean(r["tpot_p50_ms"] for r in c["runs"])
+            for c in d["cells"] if c["concurrency"] == 32
+        }  # fmt: skip
+        gaps.append(tp["nanoserve"] - tp["vllm"])
+    assert (
+        f"a TPOT difference of {min(gaps):.2f} to {max(gaps):.2f} ms at concurrency 32"
+        in txt
+    )
