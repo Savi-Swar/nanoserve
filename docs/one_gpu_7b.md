@@ -24,6 +24,16 @@ card.
   launch (`NANOSERVE_GRAPH_PREFILL=1 NANOSERVE_FUSED_ATTN=1`), the
   configuration that measured 1.11x vLLM on the T4 with the 1.5B model
   ([report](report.md#fused-attention-against-vllm)).
+- Memory budgets, as `bench.compare` starts the two servers. vLLM:
+  `--max-num-seqs 32 --max-model-len 2048 --gpu-memory-utilization 0.85`,
+  which leaves it about 3 to 4 GiB of KV after its 14.2 GiB of weights,
+  room for 55,000 to 75,000 tokens at 57 KB each. nanoserve: `--max-batch 32` and a KV pool
+  that `bench.compare` sizes to 32 rows of the workload's prompt ceiling
+  plus 128 tokens, plus 32 blocks of slack (576 blocks or 9,216 tokens for
+  short prompts, 1,600 or 25,600 for shared prefix). Both hold the KV of all
+  32 rows at once, so neither is limited by KV at concurrency 32, and
+  neither preempts. The budgets are not equal in bytes. Raising nanoserve's
+  pool to vLLM's would only leave blocks unused.
 - Script: `scripts/one_gpu_7b.py`, which clones a pinned commit and runs
   `scripts/repro_t4.py` with `NANOSERVE_MODEL=Qwen/Qwen2.5-7B-Instruct` and
   the parts `setup,cuda,short_fused,headline_fused,summary`.
