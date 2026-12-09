@@ -398,3 +398,19 @@ def test_predictions_scored_as_the_section_says():
         assert pair <= x[NS]["self_text"]["same"]
     # 9: each compare session under its 30-minute cap
     assert all(m < 30 for m in session_minutes())
+
+
+def test_counted_claims_state_their_counts():
+    # a count whose token also means something else in the section is
+    # checked in its sentence, so "all 8 cells" cannot drift to another number
+    text = " ".join(prose().split())
+    runs = S()["gpu_census"]["runs"]
+    servers = len(logs("vllm")) + len(logs("nanoserve_prefix"))
+    for phrase in (
+        f"Holds in all {sum(1 for _ in cells())} cells",
+        f"Every one of the {runs} runs",
+        f"all {servers} server logs",
+        f"All {servers} server starts",
+        f"ran {S()['cuda']['tests']} tests with none skipped",
+    ):
+        assert phrase in text, phrase
