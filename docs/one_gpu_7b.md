@@ -122,3 +122,140 @@ and 115 to 138); prediction 3 names the T4 session its 3.3 ms comes from
 and adds the closer `f527d6b` gap; the time cap in prediction 9 raised
 from 120 to 150 minutes, since four 30-minute compare caps alone reach 120. The point predictions and intervals of
 predictions 3 to 6 are unchanged.
+
+## Result
+
+Measured on 2026-12-09 on Modal, one NVIDIA L4 (23,034 MiB, driver
+620.70.06, 72 W power limit), at commit `7499ead` with a clean tree. Every
+part exited 0, and the `cuda` part ran 34 tests with none skipped. The run
+files and all 16 server logs are in
+[results/one_gpu_7b/](../results/one_gpu_7b/).
+
+**The roadmap's row is met on both workloads.** At concurrency 32, with a 7B
+model on one 24 GB GPU, nanoserve served 0.970 and 0.967 of vLLM's tokens/s
+on short prompts and 0.921 and 0.922 on shared prefix (vLLM first, then
+nanoserve first). Even nanoserve's slowest run against vLLM's fastest gives
+0.912 on shared prefix. vLLM is ahead in every cell, with ranges apart.
+nanoserve does not lead anywhere on this card, and on shared prefix it is
+further behind than predicted.
+
+Rows that do not say "short prompts" are the shared-prefix workload
+(`headline_fused`).
+
+<!-- one-gpu-7b-tables:start -->
+| Concurrency | Order | nanoserve with prefix cache, tok/s | vLLM, tok/s | Ratio | Ranges |
+|---|---|---|---|---|---|
+| 8 | vllm first, fused attention | 130.4 (130.2-130.5) | 135.1 (134.5-135.5) | 0.965 | apart |
+| 8 | nanoserve first, fused attention | 130.4 (130.3-130.5) | 135.1 (134.3-135.5) | 0.966 | apart |
+| 8 | vllm first, short prompts, fused attention | 133.7 (133.6-133.7) | 136.2 (136.1-136.3) | 0.981 | apart |
+| 8 | nanoserve first, short prompts, fused attention | 133.7 (133.7-133.7) | 136.5 (136.4-136.5) | 0.980 | apart |
+| 32 | vllm first, fused attention | 442.1 (441.0-442.9) | 479.8 (472.5-483.7) | 0.921 | apart |
+| 32 | nanoserve first, fused attention | 442.4 (441.6-443.1) | 479.7 (472.6-483.3) | 0.922 | apart |
+| 32 | vllm first, short prompts, fused attention | 477.5 (477.2-478.0) | 492.1 (491.6-492.6) | 0.970 | apart |
+| 32 | nanoserve first, short prompts, fused attention | 477.6 (477.5-477.8) | 493.8 (493.4-494.5) | 0.967 | apart |
+
+| Concurrency | Order | TTFT p50 ms, nanoserve | TTFT p50 ms, vLLM | TTFT ranges | TPOT p50 ms, nanoserve | TPOT p50 ms, vLLM | TPOT ranges |
+|---|---|---|---|---|---|---|---|
+| 8 | vllm first, fused attention | 245.3 (235.7-261.1) | 210.0 (180.9-267.8) | overlap | 59.9 (59.9-59.9) | 58.1 (58.1-58.2) | apart |
+| 8 | nanoserve first, fused attention | 244.0 (236.8-257.5) | 211.2 (179.6-272.2) | overlap | 59.9 (59.9-59.9) | 58.1 (58.1-58.1) | apart |
+| 8 | vllm first, short prompts, fused attention | 217.2 (215.5-218.3) | 180.6 (179.7-181.2) | apart | 58.6 (58.6-58.6) | 57.8 (57.8-57.8) | apart |
+| 8 | nanoserve first, short prompts, fused attention | 216.7 (215.5-217.4) | 180.5 (180.1-181.1) | apart | 58.6 (58.6-58.6) | 57.7 (57.7-57.7) | apart |
+| 32 | vllm first, fused attention | 426.4 (413.7-444.0) | 270.2 (237.0-301.3) | apart | 69.5 (69.3-69.5) | 64.4 (64.4-64.5) | apart |
+| 32 | nanoserve first, fused attention | 416.0 (409.4-422.7) | 287.9 (270.3-316.9) | apart | 69.5 (69.3-69.6) | 64.4 (64.3-64.4) | apart |
+| 32 | vllm first, short prompts, fused attention | 350.5 (344.1-354.3) | 275.8 (254.1-292.8) | apart | 64.7 (64.7-64.7) | 63.1 (63.1-63.1) | apart |
+| 32 | nanoserve first, short prompts, fused attention | 348.2 (346.2-351.1) | 264.3 (252.5-272.5) | apart | 64.7 (64.7-64.7) | 63.0 (63.0-63.0) | apart |
+
+| Compared | c8: same text | c8: a text in common | c32: same text | c32: a text in common |
+|---|---|---|---|---|
+| vLLM and nanoserve, headline vllm first, fused attention | 25 of 32 | 29 of 32 | 23 of 32 | 30 of 32 |
+| vLLM with itself, headline vllm first, fused attention | 30 of 32 | - | 25 of 32 | - |
+| nanoserve with itself, headline vllm first, fused attention | 29 of 32 | - | 27 of 32 | - |
+| vLLM and nanoserve, headline nanoserve first, fused attention | 25 of 32 | 28 of 32 | 23 of 32 | 29 of 32 |
+| vLLM with itself, headline nanoserve first, fused attention | 32 of 32 | - | 28 of 32 | - |
+| nanoserve with itself, headline nanoserve first, fused attention | 28 of 32 | - | 27 of 32 | - |
+| vLLM and nanoserve, headline vllm first, short prompts, fused attention | 31 of 32 | 32 of 32 | 21 of 32 | 32 of 32 |
+| vLLM with itself, headline vllm first, short prompts, fused attention | 31 of 32 | - | 25 of 32 | - |
+| nanoserve with itself, headline vllm first, short prompts, fused attention | 32 of 32 | - | 25 of 32 | - |
+| vLLM and nanoserve, headline nanoserve first, short prompts, fused attention | 31 of 32 | 32 of 32 | 24 of 32 | 31 of 32 |
+| vLLM with itself, headline nanoserve first, short prompts, fused attention | 31 of 32 | - | 26 of 32 | - |
+| nanoserve with itself, headline nanoserve first, short prompts, fused attention | 32 of 32 | - | 30 of 32 | - |
+
+| Runs | Concurrency | SM clock mean, MHz | SM clock max, MHz | Power mean, W | Max temp, C | Runs with sw_power_cap |
+|---|---|---|---|---|---|---|
+| headline vllm first, fused attention: vLLM | 8 | 1,540 | 2,040 | 70.9 | 79.8 | 3 of 3 |
+| headline vllm first, fused attention: nanoserve | 8 | 1,559 | 2,040 | 71.0 | 79.6 | 3 of 3 |
+| headline nanoserve first, fused attention: vLLM | 8 | 1,524 | 2,040 | 70.7 | 79.7 | 3 of 3 |
+| headline nanoserve first, fused attention: nanoserve | 8 | 1,546 | 2,040 | 70.9 | 79.8 | 3 of 3 |
+| headline vllm first, short prompts, fused attention: vLLM | 8 | 1,531 | 2,040 | 70.8 | 79.8 | 3 of 3 |
+| headline vllm first, short prompts, fused attention: nanoserve | 8 | 1,630 | 2,040 | 70.8 | 67.6 | 3 of 3 |
+| headline nanoserve first, short prompts, fused attention: vLLM | 8 | 1,659 | 2,040 | 70.7 | 65.2 | 3 of 3 |
+| headline nanoserve first, short prompts, fused attention: nanoserve | 8 | 1,652 | 2,040 | 70.9 | 66.5 | 3 of 3 |
+| headline vllm first, fused attention: vLLM | 32 | 1,314 | 2,040 | 69.9 | 79.4 | 3 of 3 |
+| headline vllm first, fused attention: nanoserve | 32 | 1,426 | 2,040 | 70.0 | 80.1 | 3 of 3 |
+| headline nanoserve first, fused attention: vLLM | 32 | 1,332 | 2,040 | 70.0 | 79.9 | 3 of 3 |
+| headline nanoserve first, fused attention: nanoserve | 32 | 1,435 | 2,040 | 70.0 | 79.9 | 3 of 3 |
+| headline vllm first, short prompts, fused attention: vLLM | 32 | 1,407 | 2,040 | 69.8 | 72.0 | 3 of 3 |
+| headline vllm first, short prompts, fused attention: nanoserve | 32 | 1,498 | 2,040 | 69.8 | 65.8 | 3 of 3 |
+| headline nanoserve first, short prompts, fused attention: vLLM | 32 | 1,474 | 2,040 | 69.6 | 62.5 | 3 of 3 |
+| headline nanoserve first, short prompts, fused attention: nanoserve | 32 | 1,495 | 2,040 | 69.8 | 66.9 | 3 of 3 |
+<!-- one-gpu-7b-tables:end -->
+
+### Scored against the prediction
+
+| # | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 1 | Both servers fit; nanoserve peaks at 15.5 to 16.5 GiB | All 16 server starts came up and served. vLLM's KV cache was 3.28 to 3.72 GiB, or 61,440 to 69,632 tokens (stated: 3 to 4 GiB, 55,000 to 75,000). nanoserve's pool was 576 blocks on short prompts and 1,600 on shared prefix at concurrency 32, as stated. nanoserve's peak GPU memory was not recorded | Met. The peak is not scored |
+| 2 | vLLM TPOT of 60 to 68 ms at 32 and 58 to 64 at 8; 442 to 507 tok/s at 32 and 120 to 135 at 8 | TPOT of 63.0 to 64.4 ms at 32 and 57.7 to 58.1 at 8; 479.7 to 493.8 tok/s at 32 and 135.1 to 136.5 at 8 | Met at 32. **Missed at 8**: TPOT on short prompts sat up to 0.3 ms below the band, and tok/s was above the band in all four cells |
+| 3 | Short prompts at 32: 0.95, interval 0.88 to 1.00 | 0.970 and 0.967 | Within the interval. The point was 2 points low |
+| 4 | Short prompts at 8: 0.95, interval 0.88 to 1.00 | 0.981 and 0.980 | Within the interval. The point was 3 points low |
+| 5 | Shared prefix at 32: 1.03, interval 0.95 to 1.10 | 0.921 and 0.922 | **Missed**, below the interval. The predicted lead is a deficit |
+| 6 | Shared prefix at 8: 1.00, interval 0.94 to 1.06 | 0.965 and 0.966 | Within the interval, but a deficit with ranges apart, not level |
+| 7 | nanoserve's TTFT p50 at 32 is 1.2 to 1.8 times vLLM's | 1.27 and 1.32 times on short prompts, 1.58 and 1.45 on shared prefix, ranges apart | Met |
+| 8 | The two servers share a text no more often than either agrees with itself | Holds in all 8 cells | Met |
+| 9 | About 75 minutes, 30-minute compare caps, a 150-minute cap | Setup took 5.7 minutes and the parts after it 61.8, plus a weight fetch between them that was not timed. Each compare session took 14.3 to 17.1 minutes | Met |
+
+Prediction 2's tok/s band at concurrency 8 missed for two reasons: vLLM's
+step there was at or under the bottom of its TPOT band, and vLLM served more
+of its decode rate on this card than on the T4. It delivered 0.981 to 0.984 of
+8 / TPOT at 8 and 0.965 to 0.972 of 32 / TPOT at 32, above the T4 shares
+the band carried over (0.96 to 0.98 and 0.94 to 0.95). At 32 the TPOT was
+low enough in its band that the tok/s band still held.
+
+### Where the shared-prefix deficit comes from
+
+The deficit is in the decode step. At concurrency 32, nanoserve's TPOT was
+5.0 to 5.1 ms above vLLM's on shared prefix, against 1.6 to 1.7 ms on short
+prompts. The shared-prefix prompts carry about 300 more tokens of context
+per row. That longer context added 4.73 ms to nanoserve's step at 32 and
+1.30 to 1.36 ms to vLLM's. At 8 it added 1.31 to 1.32 ms against 0.30 to
+0.43. So nanoserve pays several times what vLLM pays for each extra token of
+context read. On the T4 with the 1.5B model it was the other way round:
+nanoserve's step was the faster one (24.4 ms against vLLM's 27.3 and
+27.5 in the two orders), and prediction
+5 assumed that lead would carry over and shrink. Instead it reversed.
+
+Why it reversed is not measured here. The fused attention kernel's
+microbenchmark (`bench/fused_attn_bench.py`, which has a case at the 7B
+attention shape) has not been run on an L4. That is the next measurement.
+
+On short prompts, the gap of 1.6 to 1.7 ms at 32 and 0.8 to 0.9 ms at 8 is
+close to the `f527d6b` T4 gap that prediction 3 cites. That gap was 1.4 to
+1.6 ms, not the 1.5 to 1.6 the prediction states: in
+`gprefill_t4_short_on_vllm`, nanoserve's 24.9 ms was 1.4 above vLLM's 23.5.
+The point of 0.95 was too low. The 0.98 that the T4 gap alone gave was
+closer.
+
+### Conditions and limits
+
+- Every one of the 48 runs, on both servers, was held at the card's power
+  limit (`sw_power_cap`, mean power 69.6 to 71.0 W), with mean SM clocks
+  of 1,314 to 1,659 MHz per group of runs. Both servers ran under the same cap. These
+  are numbers for an L4 at its power limit, which is how an L4 runs under
+  load.
+- The machine-state checks read zeros in Modal's sandbox, so these files do
+  not show that the host was quiet. The sandbox showed 20 CPUs; Modal
+  reserved 4 for the run.
+- One session, three runs per cell. The rows are apart, but a second
+  session on another L4 has not been run.
+- The `gguf` field in each comparison file's environment block is
+  `bench.compare`'s default; llama.cpp did not run.

@@ -169,7 +169,8 @@
     "j('results/served_text_probe.json')['cases'][0]['summary']['prompts']",
     "j('results/divergence_probe_cpu_head.json')['summary']['alone_equal']",
     "j('results/lora_kernel_check_t4.json')['cells'][0]['batch']",
-    "j('results/plain_t4_summary.json')['probe_c1']['vllm_first']['vllm']['prompts']"
+    "j('results/plain_t4_summary.json')['probe_c1']['vllm_first']['vllm']['prompts']",
+    "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][0]"
    ],
    "fmt": "{:.0f}"
   },
@@ -215,7 +216,8 @@
     "j('results/lora_kernel_check_t4.json')['cells'][1]['batch']",
     "max(j('results/plain_t4_short_nanoserve_first.json')['args']['concurrency'])",
     "len({s['prompt_id'] for r in j('results/plain_t4_parity_vllm_first.json')['cells'][0]['runs'] for s in r['samples']})",
-    "j('results/repro_t4/headline_vllm_first.json')['args']['concurrency'][-1]"
+    "j('results/repro_t4/headline_vllm_first.json')['args']['concurrency'][-1]",
+    "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][-1]"
    ],
    "fmt": "{:.0f}"
   },
@@ -942,7 +944,7 @@
   },
   {
    "text": "90",
-   "literal": "the roadmap's target for concurrency 8, not a measurement"
+   "literal": "the roadmap's targets (90% of vLLM at concurrency 8 on the T4, and at concurrency 32 on a 7B model on one GPU), not measurements"
   },
   {
    "text": "1.7",
@@ -1688,7 +1690,11 @@
   },
   {
    "text": "0.92",
-   "expr": "rx(S, r'\"8\": \\{[^}]*\"top1_agreement\": ([\\d.]+)')",
+   "expr": [
+    "rx(S, r'\"8\": \\{[^}]*\"top1_agreement\": ([\\d.]+)')",
+    "j('results/one_gpu_7b/summary.json')['headline_fused']['32']['vllm_first']['ratio']",
+    "j('results/one_gpu_7b/summary.json')['headline_fused']['32']['nanoserve_first']['ratio']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -4042,6 +4048,32 @@
    "text": "153",
    "expr": "j('results/repro_t4_fused/summary.json')['headline_fused']['32']['vllm_first']['vllm']['ttft_p50_ms']['mean']",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "0.97",
+   "expr": [
+    "j('results/one_gpu_7b/summary.json')['short_fused']['32']['vllm_first']['ratio']",
+    "j('results/one_gpu_7b/summary.json')['short_fused']['32']['nanoserve_first']['ratio']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.98",
+   "expr": [
+    "j('results/one_gpu_7b/summary.json')['short_fused']['8']['vllm_first']['ratio']",
+    "j('results/one_gpu_7b/summary.json')['short_fused']['8']['nanoserve_first']['ratio']"
+   ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.965",
+   "expr": "j('results/one_gpu_7b/summary.json')['headline_fused']['8']['vllm_first']['ratio']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.966",
+   "expr": "j('results/one_gpu_7b/summary.json')['headline_fused']['8']['nanoserve_first']['ratio']",
+   "fmt": "{:.3f}"
   }
  ]
 }
