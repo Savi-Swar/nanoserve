@@ -54,7 +54,7 @@ Decode on this card is bound by memory bandwidth at every batch size here.
 At batch 32 a step does 32 multiply-adds per weight it reads, against about
 400 that the L4's fp16 tensor cores (121 TFLOPS dense) can do in the time
 it takes to read one weight at 300 GB/s. A step reads the weights once:
-28 layers of 233.0M parameters plus the 545M-parameter output projection,
+28 layers of 233.1M parameters plus the 545M-parameter output projection,
 7.07B parameters, 14.1 GB in fp16. The T4 read the 1.5B model's 3.087 GB in
 12.73 ms at its best copy bandwidth, 76% of its 320 GB/s peak. At 76% to 90%
 of the L4's peak, the 7B weights take 52 to 62 ms per step. KV reads add
@@ -67,12 +67,23 @@ shared-prefix ones (57 KB per token).
    activations, graphs and compiled kernels); vLLM is started at `--gpu-memory-utilization 0.85`.
    No server start fails for memory.
 2. **vLLM's throughput.** TPOT p50 of 60 to 68 ms at concurrency 32 and 58
-   to 64 ms at 8. On the T4, vLLM's served throughput at 32 was 95% of
-   32 / TPOT, so 430 to 520 tok/s at concurrency 32 and 115 to 138 at 8.
+   to 64 ms at 8. On the T4, vLLM's served throughput was 94% to 95% of
+   32 / TPOT at concurrency 32 and 96% to 98% of 8 / TPOT at 8. Carried over,
+   that gives 442 to 507 tok/s at concurrency 32 (0.94 × 32 / 68 ms to
+   0.95 × 32 / 60 ms) and 120 to 135 at 8 (0.96 × 8 / 64 ms to
+   0.98 × 8 / 58 ms).
 3. **Short prompts, concurrency 32: nanoserve at 0.95 of vLLM, 80% interval
-   0.88 to 1.00.** On the T4 with the 1.5B model, short prompts, nanoserve's
-   TPOT sat 3.3 ms above vLLM's at concurrency 32 and 3.5 ms at 8 (26.7
-   against 23.4, 19.9 against 16.4). That gap is small kernels the GPU
+   0.88 to 1.00.** On the T4 with the 1.5B model, short prompts, the
+   compiled engine without captured prefill (commit `3f9a49c`) had a TPOT
+   3.3 ms above vLLM's at concurrency 32 and 3.5 ms at 8 (26.7 against
+   23.4, 19.9 against 16.4). With captured prefill on (commit `f527d6b`,
+   the configuration closest to this run's), the gap was 1.5 to 1.6 ms:
+   24.9 against 23.4 and 23.5 at 32, and 18.0 against 16.4 and 16.5 at 8.
+   This run adds the fused attention launch, which has no T4 short-prompt
+   measurement. A 1.5 ms gap on a 64 ms step alone would give about 0.98.
+   The point is kept lower at 0.95 because the GPU kernel part of the gap
+   grows with the model (below) and the fused launch on short prompts is
+   unmeasured. That gap is small kernels the GPU
    runs outside the GEMMs and attention, plus serving-loop time on the host.
    The host part does not grow with the model and is hidden behind a longer
    step by the overlapped loop. The kernel part grows with the hidden size
@@ -98,8 +109,16 @@ shared-prefix ones (57 KB per token).
    both servers stays at or below each server's agreement with itself.
 9. **Time.** About 75 minutes on the card, most of it server starts (vLLM's
    compile and graph capture, nanoserve's model load, inductor compile and
-   graph capture per bucket). The cap asked for is 120 minutes.
+   graph capture per bucket). Each of the four compare sessions is
+   capped at 30 minutes, and the run is asked for with a 150-minute cap.
 
 A ratio counts as a lead or a deficit only when the three-run min-max
 ranges of the two servers do not overlap. Otherwise the cell is reported as
 level.
+
+Amended before the run (2026-12-09, after review, no measurement yet): the
+band in prediction 2 restated from its own arithmetic (it was 430 to 520
+and 115 to 138); prediction 3 names the T4 session its 3.3 ms comes from
+and adds the closer `f527d6b` gap; the time cap in prediction 9 raised
+from 120 to 150 minutes, since four 30-minute compare caps alone reach 120. The point predictions and intervals of
+predictions 3 to 6 are unchanged.

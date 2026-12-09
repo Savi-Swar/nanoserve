@@ -6,7 +6,7 @@
 Self-contained, so it can be uploaded as text to a GPU host (Modal, Colab,
 Kaggle) and run with that host's python from any directory: it clones the
 repo at a pinned commit into /content, then runs scripts/repro_t4.py from
-that clone in two steps,
+that clone twice, with the weight fetch in between:
 
   1. setup: the checkout, uv sync, vLLM 0.34.0 in its own venv, versions
   2. the model's weights fetched once into the Hugging Face cache, so the
@@ -17,7 +17,9 @@ that clone in two steps,
 
 Needs an NVIDIA GPU with 24 GB (written for an L4), 4 CPU cores, 32 GB of
 host memory (nanoserve loads the fp16 weights through host memory), about
-40 GB of disk and network. About 75 minutes on an L4. No secrets.
+40 GB of disk and network. About 75 minutes on an L4. Each of the four compare sessions is capped
+at 30 minutes; the bundle is rewritten after every part, so a run stopped
+by its host keeps what finished. No secrets.
 
 Output: /content/one_gpu_7b_out and /content/one_gpu_7b_out.tar.gz,
 rewritten after each part.
@@ -46,7 +48,7 @@ ENV = {
     "NANOSERVE_CUDA_TESTS": "tests/test_fused_rope_attention.py",
     # two server starts per compare session, each a 7B load plus compile
     "NANOSERVE_READY_TIMEOUT": "1500",
-    "NANOSERVE_COMPARE_CAP_S": "3000",
+    "NANOSERVE_COMPARE_CAP_S": "1800",
 }
 
 
