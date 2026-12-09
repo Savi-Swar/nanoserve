@@ -12,6 +12,8 @@ Reads the bench.compare files the script wrote:
   and the GPU as sampled during the runs.
 - headline_fused_{vllm,nanoserve}_first.json: the same with fused attention,
   when the optional headline_fused part ran.
+- short_fused_{vllm,nanoserve}_first.json: the same on short prompts, when
+  the optional short_fused part ran (scripts/one_gpu_7b.py runs it).
 - ablate_<config>_{a,b}.json: nanoserve alone, one configuration per file,
   every configuration once in block a and once, in reverse order, in block b.
   Per configuration and concurrency: the runs of both blocks pooled, each
@@ -263,6 +265,8 @@ def build(out_dir: str) -> dict:
         "headline": headline(out_dir, missing),
         # the optional headline_fused part: the headline with fused attention
         "headline_fused": headline(out_dir, [], "headline_fused"),
+        # the optional short_fused part: short prompts, same configuration
+        "short_fused": headline(out_dir, [], "short_fused"),
         "ablate": ablate(out_dir, missing),
         "gpu_census": gpu_census(out_dir),
         "missing": missing,
@@ -277,7 +281,11 @@ CHANGES = {
     "fused_attn": "plus the fused rotary/KV-write/attention launch",
 }
 BLOCK = "repro-tables"
-HEADLINES = (("headline", ""), ("headline_fused", ", fused attention"))
+HEADLINES = (
+    ("headline", ""),
+    ("headline_fused", ", fused attention"),
+    ("short_fused", ", short prompts, fused attention"),
+)
 
 
 def markers(block: str = BLOCK) -> tuple[str, str]:

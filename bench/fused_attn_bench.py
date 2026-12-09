@@ -103,6 +103,7 @@ CASES = [
     (2, 8, 8, 128, [17, 2047]),  # MHA, ends on a block edge after the token
     (5, 16, 4, 64, [1, 31, 32, 33, 700]),  # group 4
     (1, 12, 2, 128, [4095]),  # long, one row
+    (3, 28, 4, 128, [0, 333, 640]),  # Qwen2.5-7B shape, group 7, head dim 128
 ]
 
 
