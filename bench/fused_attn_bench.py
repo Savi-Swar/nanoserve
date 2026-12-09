@@ -58,21 +58,30 @@ def rope_cos_sin(pos: torch.Tensor, d: int, dtype, base: float = 1e6):
 
 
 def make_case(
-    B, h, hkv, d, lens_before, device="cpu", dtype=torch.float32, seed=0, bs=BS
-):
+    B, h, hkv, d, lens_before, device="cpu", dtype=torch.float32, seed=0, bs=BS,
+    shared=0,
+):  # fmt: skip
     """Random q/k/v, cos/sin at each row's position, pools with every row's
     history filled, block ids scattered (a random permutation), table rows
     padded with junk ids past the used blocks. lens_before excludes this
-    step's token; slots is where it lands."""
+    step's token; slots is where it lands.
+
+    shared > 0: every row's first shared // bs blocks are the same physical
+    blocks (a prefix cache hit on a common preamble); the rest are the row's
+    own. Each row must already hold the shared tokens, so the new token never
+    lands in a shared block."""
+    ns = shared // bs
+    assert all(L >= ns * bs for L in lens_before), "rows shorter than the prefix"
     g = torch.Generator().manual_seed(seed)
-    need = [(L + 1 + bs - 1) // bs for L in lens_before]
-    nb = sum(need) + 3
+    need = [(L + 1 + bs - 1) // bs - ns for L in lens_before]
+    nb = ns + sum(need) + 3
     perm = torch.randperm(nb, generator=g)
-    w = max(need) + 1
+    w = ns + max(need) + 1
     tables = torch.randint(0, nb, (B, w), generator=g)
-    i = 0
+    i = ns
     for b, n in enumerate(need):
-        tables[b, :n] = perm[i : i + n]
+        tables[b, :ns] = perm[:ns]
+        tables[b, ns : ns + n] = perm[i : i + n]
         i += n
     lens = torch.tensor(lens_before, dtype=torch.long)
     slots = tables.gather(1, (lens // bs)[:, None])[:, 0] * bs + lens % bs
@@ -127,13 +136,13 @@ def unfused_triton(c, num_splits):
     )  # fmt: skip
 
 
-def fused(c, num_splits, grouped=False):
+def fused(c, num_splits, grouped=False, num_warps=4):
     from server.kernels import fused_rope_attention as fra
 
     return fra.fused_rope_kv_paged_attention(
         c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
         c["tables"], c["lens"], c["slots"], BS, num_splits=num_splits,
-        grouped=grouped,
+        grouped=grouped, num_warps=num_warps,
     )  # fmt: skip
 
 
@@ -241,12 +250,17 @@ def graph_replay_check(grouped: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 # micro
 # ---------------------------------------------------------------------------
-def _layers(B, ctx, seed):
+def _layers(B, ctx, seed, shape=(H, HKV, D), shared=0, device="cuda"):
     """LAYERS independent pools/inputs at one (B, ctx), rows with lengths
-    ctx-1 before the step (so attention covers ctx tokens)."""
+    ctx-1 before the step (so attention covers ctx tokens); with shared > 0
+    the rows' first shared tokens sit in the same blocks."""
+    h, hkv, d = shape
     out = []
     for li in range(LAYERS):
-        c = make_case(B, H, HKV, D, [ctx - 1] * B, "cuda", torch.float16, seed + li)
+        c = make_case(
+            B, h, hkv, d, [ctx - 1] * B, device, torch.float16, seed + li,
+            shared=shared,
+        )  # fmt: skip
         c["lens1"] = c["lens"] + 1
         out.append(c)
     return out
@@ -259,6 +273,8 @@ def _variant(kind, S):
         for c in layers:
             if kind == "fused":
                 fused(c, S)
+            elif kind.startswith("fused_w"):  # the per-head kernel, other warps
+                fused(c, S, num_warps=int(kind[len("fused_w") :]))
             elif kind == "fused_gqa":
                 fused(c, S, grouped=True)
             elif kind == "unfused":
@@ -289,62 +305,107 @@ def _spread(v):
     return {"mean": statistics.fmean(v), "min": min(v), "max": max(v), "runs": v}
 
 
+def micro_kinds(warps) -> tuple[str, ...]:
+    """The variants timed per split: the default per-head kernel runs at 4
+    warps; each other warp count asked for adds a fused_w<n> variant."""
+    extra = tuple(f"fused_w{w}" for w in sorted(set(warps)) if w != 4)
+    return ("unfused", "fused", *extra, "fused_gqa", "attn_only")
+
+
+def micro_cells(a) -> list[tuple[int, int, int]]:
+    """(shared, ctx, B) for every cell; a shared prefix needs rows at least
+    that long (ctx - 1 tokens before the step), so shorter cells are left out."""
+    return [
+        (sh, ctx, B)
+        for sh in a.shared
+        for ctx in a.ctx
+        for B in a.batches
+        if (sh // BS) * BS <= ctx - 1
+    ]
+
+
+def unique_kv_bytes(B, ctx, shared, hkv, d) -> int:
+    """K and V bytes a step must read at least once over LAYERS layers (fp16):
+    the shared blocks once, every row's own tokens once."""
+    s = (shared // BS) * BS
+    return LAYERS * (s + B * (ctx - s)) * hkv * d * 2 * 2
+
+
+def parse_shape(s: str) -> tuple[int, int, int]:
+    """ "H,H_KV,D" -> (H, H_KV, D); "7b" and "1.5b" are the Qwen2.5 shapes."""
+    named = {"1.5b": (12, 2, 128), "7b": (28, 4, 128)}
+    if s.lower() in named:
+        return named[s.lower()]
+    h, hkv, d = (int(x) for x in s.split(","))
+    assert h % hkv == 0, "query heads must be a multiple of KV heads"
+    return h, hkv, d
+
+
 def micro(a) -> dict:
     from server.kernels import paged_attention_triton as pat
 
+    shape = parse_shape(a.shape)
+    h, hkv, d = shape
     rows = []
-    for ctx in a.ctx:
-        for B in a.batches:
-            layers = _layers(B, ctx, seed=1000 + ctx + B)
-            auto = pat._auto_splits(B, H, ctx, 256)
-            splits = sorted(set(a.splits) | {1})
-            names, graphs = [], []
-            for S in splits:
-                for kind in ("unfused", "fused", "fused_gqa", "attn_only"):
-                    names.append(f"{kind}_s{S}")
-                    graphs.append(_capture(_variant(kind, S), layers))
-            times = {n: [] for n in names}
-            ev0, ev1 = torch.cuda.Event(True), torch.cuda.Event(True)
-            for r in range(a.repeats):
-                order = list(range(len(names)))
-                order = order[r % len(order) :] + order[: r % len(order)]
-                for j in order:
+    for shared, ctx, B in micro_cells(a):
+        layers = _layers(B, ctx, seed=1000 + ctx + B, shape=shape, shared=shared)
+        auto = pat._auto_splits(B, h, ctx, 256)
+        splits = sorted(set(a.splits) | {1})
+        names, graphs = [], []
+        for S in splits:
+            for kind in micro_kinds(a.warps):
+                names.append(f"{kind}_s{S}")
+                graphs.append(_capture(_variant(kind, S), layers))
+        times = {n: [] for n in names}
+        ev0, ev1 = torch.cuda.Event(True), torch.cuda.Event(True)
+        for r in range(a.repeats):
+            order = list(range(len(names)))
+            order = order[r % len(order) :] + order[: r % len(order)]
+            for j in order:
+                graphs[j].replay()
+                torch.cuda.synchronize()
+                ev0.record()
+                for _ in range(a.replays):
                     graphs[j].replay()
-                    torch.cuda.synchronize()
-                    ev0.record()
-                    for _ in range(a.replays):
-                        graphs[j].replay()
-                    ev1.record()
-                    ev1.synchronize()
-                    times[names[j]].append(ev0.elapsed_time(ev1) / a.replays)
-            kv_bytes = LAYERS * B * ctx * HKV * D * 2 * 2
-            row = {"ctx": ctx, "B": B, "auto_splits": auto, "ms_per_step": {}}
-            for n in names:
-                row["ms_per_step"][n] = _spread(times[n])
-            for S in splits:
-                t = row["ms_per_step"][f"attn_only_s{S}"]["mean"]
-                row.setdefault("attn_only_gb_s", {})[f"s{S}"] = kv_bytes / t / 1e6
-                u = row["ms_per_step"][f"unfused_s{S}"]
-                f = row["ms_per_step"][f"fused_s{S}"]
-                row.setdefault("fused_saves_ms", {})[f"s{S}"] = u["mean"] - f["mean"]
-                row.setdefault("ranges_overlap", {})[f"s{S}"] = (
-                    f["min"] <= u["max"] and u["min"] <= f["max"]
-                )
-            best = min(names, key=lambda n: row["ms_per_step"][n]["mean"])
-            row["best"] = best
-            rows.append(row)
-            print(
-                f"ctx={ctx} B={B} auto S={auto}: "
-                + "; ".join(
-                    f"{n} {row['ms_per_step'][n]['mean']:.3f}"
-                    for n in names
-                    if n.endswith(("_s1", f"_s{auto}"))
-                )
-                + f"; best {best}",
-                flush=True,
+                ev1.record()
+                ev1.synchronize()
+                times[names[j]].append(ev0.elapsed_time(ev1) / a.replays)
+        kv_bytes = LAYERS * B * ctx * hkv * d * 2 * 2
+        row = {
+            "ctx": ctx,
+            "B": B,
+            "shared": (shared // BS) * BS,
+            "shape": list(shape),
+            "unique_kv_bytes": unique_kv_bytes(B, ctx, shared, hkv, d),
+            "auto_splits": auto,
+            "ms_per_step": {},
+        }
+        for n in names:
+            row["ms_per_step"][n] = _spread(times[n])
+        for S in splits:
+            t = row["ms_per_step"][f"attn_only_s{S}"]["mean"]
+            row.setdefault("attn_only_gb_s", {})[f"s{S}"] = kv_bytes / t / 1e6
+            u = row["ms_per_step"][f"unfused_s{S}"]
+            f = row["ms_per_step"][f"fused_s{S}"]
+            row.setdefault("fused_saves_ms", {})[f"s{S}"] = u["mean"] - f["mean"]
+            row.setdefault("ranges_overlap", {})[f"s{S}"] = (
+                f["min"] <= u["max"] and u["min"] <= f["max"]
             )
-            del graphs, layers
-            torch.cuda.empty_cache()
+        best = min(names, key=lambda n: row["ms_per_step"][n]["mean"])
+        row["best"] = best
+        rows.append(row)
+        print(
+            f"shared={shared} ctx={ctx} B={B} auto S={auto}: "
+            + "; ".join(
+                f"{n} {row['ms_per_step'][n]['mean']:.3f}"
+                for n in names
+                if n.endswith(("_s1", f"_s{auto}"))
+            )
+            + f"; best {best}",
+            flush=True,
+        )
+        del graphs, layers
+        torch.cuda.empty_cache()
     return {"rows": rows}
 
 
@@ -443,6 +504,25 @@ def main(argv=None) -> int:
     p.add_argument("--ctx", type=int, nargs="+", default=[128])
     p.add_argument("--batches", type=int, nargs="+", default=[8, 32])
     p.add_argument("--splits", type=int, nargs="+", default=[1])
+    p.add_argument(
+        "--shape",
+        default="1.5b",
+        help='micro: attention shape "H,H_KV,D", or 7b / 1.5b (Qwen2.5)',
+    )
+    p.add_argument(
+        "--shared",
+        type=int,
+        nargs="+",
+        default=[0],
+        help="micro: leading tokens every row shares (same blocks), per cell",
+    )
+    p.add_argument(
+        "--warps",
+        type=int,
+        nargs="+",
+        default=[4],
+        help="micro: num_warps of the per-head fused kernel (4 is the default one)",
+    )
     p.add_argument("--repeats", type=int, default=7)
     p.add_argument("--replays", type=int, default=20)
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")

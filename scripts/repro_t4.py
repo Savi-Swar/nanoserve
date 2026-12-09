@@ -55,6 +55,25 @@ cap is recorded and the rest still run:
             nanoserve, both orders
   parity    (not in the default parts) grounded-edit, c 1/4, 6 runs: vLLM with
             n-gram speculation and spec_graph, both orders
+  attn_micro
+            (not in the default parts) bench.fused_attn_bench micro at the
+            model's attention shape (NANOSERVE_ATTN_SHAPE, default 1.5b):
+            contexts 80 and 396 (the short and shared-prefix workloads'
+            mean context during decode), rows unshared and sharing a
+            320-token prefix, batch 8 and 32, the per-head kernel at 4 and 8
+            warps, the grouped kernel, the unfused path, attention alone
+  stepprof  (not in the default parts) bench.stepprof on the compiled
+            engine, batch 8 and 32, contexts 80 and 396, with the per-head
+            fused kernel (NANOSERVE_FUSED_ATTN=1) and then the grouped one
+            (=2): step wall, GPU busy, GEMM time and the top kernels
+  vllm_stepprof
+            (not in the default parts) scripts/vllm_stepprof.py, the same
+            batches and contexts, vLLM's prefix cache on (the rows share
+            the prompt's blocks) and off (each row its own, like stepprof)
+  headline_gqa
+            (not in the default parts) the headline_fused comparison with
+            the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
+            a screen, not a headline
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -110,6 +129,12 @@ GPREFILL = {"NANOSERVE_GRAPH_PREFILL": "1"}
 COMPILED = "paged_fused_graph_compiled"
 # name: (bench.compare servers, engine, environment)
 FUSED = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "1"}
+GQA = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "2"}
+ATTN_SHAPE = os.environ.get("NANOSERVE_ATTN_SHAPE", "1.5b")
+# mean context during decode: prompt + 64 of the 128 generated tokens
+# (short prompts 14 to 23 tokens, shared-prefix 330 to 338)
+PROFILE_CTX = "80 396"
+PROFILE = f"--batches 8 32 --ctx {PROFILE_CTX}"
 ABLATIONS = {
     "full": ("nanoserve_prefix", COMPILED, GPREFILL),
     "no_gprefill": ("nanoserve_prefix", COMPILED, {"NANOSERVE_GRAPH_PREFILL": "0"}),
@@ -121,6 +146,7 @@ CAP_S = {
     "setup": 1800,
     "cuda": 900,
     "compare": int(os.environ.get("NANOSERVE_COMPARE_CAP_S", "1500")),
+    "profile": 1200,
 }
 
 
@@ -211,6 +237,17 @@ def compare(name: str, servers: str, engine: str, extra: str, env=None) -> int:
             "env": env or {},
         },
     )
+    return rc
+
+
+def profile(name: str, cmd: str, env=None) -> int:
+    """One profiling command, capped; its JSON lands in OUT, its log next to it."""
+    log = os.path.join(OUT, f"{name}.log")
+    rc = sh(
+        f"{cmd} 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}", CAP_S["profile"], env=env
+    )
+    cleanup()
+    emit(name, {"rc": rc, "minutes": minutes(), "cmd": cmd, "env": env or {}})
     return rc
 
 
@@ -340,6 +377,33 @@ def main() -> int:
             rc[f"parity_{order}"] = compare(
                 f"parity_{order}", servers, COMPILED, PARITY
             )
+    if "attn_micro" in PARTS:
+        rc["attn_micro"] = profile(
+            "attn_micro",
+            f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
+            f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --warps 4 8 "
+            f"--out {OUT}/attn_micro.json",
+        )
+    if "stepprof" in PARTS:
+        for flag in ("1", "2"):
+            name = f"stepprof_f{flag}"
+            rc[name] = profile(
+                name,
+                f".venv/bin/python -m bench.stepprof --model {MODEL} --device cuda "
+                f"--engines {COMPILED} {PROFILE} --out {OUT}/{name}.json",
+                {**GPREFILL, "NANOSERVE_FUSED_ATTN": flag},
+            )
+    if "vllm_stepprof" in PARTS:
+        for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
+            name = f"stepprof_vllm_cache_{cache}"
+            rc[name] = profile(
+                name,
+                f"{VLLM}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
+                f"{PROFILE}{flag} --out {OUT}/{name}.json",
+            )
+    if "headline_gqa" in PARTS:
+        name = "headline_gqa_vllm_first"
+        rc[name] = compare(name, "vllm nanoserve_prefix", COMPILED, SHARED, GQA)
     if "summary" in PARTS:
         rc["summary"] = sh(f".venv/bin/python -m bench.repro_summary {OUT}", 300)
     emit("done", {"parts": PARTS, "rc": rc, "minutes": minutes()})

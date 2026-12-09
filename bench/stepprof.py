@@ -34,6 +34,13 @@ import torch
 from server.request import Request, SamplingParams
 
 PHASES = ("gather", "forward", "scatter")
+# the profile prompt: one sentence repeated, cut to --ctx tokens (long enough
+# for a 512-token context; the first tokens are the ones every earlier
+# profile used, when it was repeated 20 times)
+FOX = (
+    "The quick brown fox jumps over the lazy dog and keeps on running through "
+    "the field. " * 30
+)
 # spec_cont defaults, as served (server/spec_batched.py BatchedSpecEngine)
 SPEC_NGRAM, SPEC_DRAFT = 3, 8
 
@@ -431,7 +438,13 @@ def parse_args(argv=None):
     p.add_argument("--batches", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument("--steps", type=int, default=20)
     p.add_argument("--warm", type=int, default=3)
-    p.add_argument("--ctx", type=int, default=64, help="prompt tokens per row")
+    p.add_argument(
+        "--ctx",
+        type=int,
+        nargs="+",
+        default=[64],
+        help="prompt tokens per row; several values profile each with one model load",
+    )
     p.add_argument(
         "--prompt",
         default="fox",
@@ -472,10 +485,15 @@ def summarize(results: list[dict]) -> list[dict]:
     GEMM ms as mean and min-max across repeats."""
     groups: dict = {}
     for r in results:
-        groups.setdefault((r["engine"], r["B"], r.get("variant", "off")), []).append(r)
+        ctx = r.get("ctx_tokens")
+        ctx = ctx if isinstance(ctx, int) else None  # per-row prompts: no one length
+        key = (r["engine"], r["B"], r.get("variant", "off"), ctx)
+        groups.setdefault(key, []).append(r)
     out = []
-    for (eng, B, var), rs in groups.items():
+    for (eng, B, var, ctx), rs in groups.items():
         row = {"engine": eng, "B": B, "variant": var, "repeats": len(rs)}
+        if ctx is not None:
+            row["ctx_tokens"] = ctx
         for key in (
             "step_ms_mean",
             "tok_s",
@@ -502,15 +520,16 @@ def main(argv=None) -> int:
     dtype = getattr(torch, args.dtype) if args.dtype else None
     runner = ModelRunner(args.model, device=args.device, dtype=dtype)
     runner.warmup()
-    base = runner.encode(
-        "The quick brown fox jumps over the lazy dog and keeps on running through "
-        "the field. " * 20
-    )
-    prompt_ids = base[: args.ctx]
+    base = runner.encode(FOX)
+    if args.prompt == "fox" and max(args.ctx) > len(base):
+        raise SystemExit(
+            f"--ctx {max(args.ctx)} is longer than the prompt ({len(base)})"
+        )
+    by_ctx = {c: base[:c] for c in args.ctx}
     if args.prompt == "grounded-edit":
         from bench.grounded_edit import prompts
 
-        prompt_ids = [runner.encode(p) for p in prompts()]
+        by_ctx = {0: [runner.encode(p) for p in prompts()]}
     env = environment(args, runner)
     print("environment:", json.dumps(env, indent=2), flush=True)
 
@@ -530,13 +549,15 @@ def main(argv=None) -> int:
         args.gemv_table_entries = len(table)
     results = []
     cells = [
-        (kind, B, rep, var)
+        (ctx, kind, B, rep, var)
+        for ctx in by_ctx
         for kind in args.engines
         for B in args.batches
         for rep in range(args.repeats)
         for var in args.variants
     ]
-    for kind, B, rep, var in cells:
+    for ctx, kind, B, rep, var in cells:
+        prompt_ids = by_ctx[ctx]
         merge, gemv = VARIANTS[var]
         with fused_attention(runner, kind):
             # applied before the state is built, so graphs capture it;
