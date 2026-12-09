@@ -121,3 +121,86 @@ What follows from the result:
   that configuration is served, re-measured the same way.
 - **Neither.** The result says why, and the next change is predicted
   first.
+
+## Result
+
+Run files: [results/l4_attn_sweep/](../results/l4_attn_sweep/). One L4
+(Modal L4C4), commit `5aea51ffba27`, clean tree, torch 2.15.0. Setup took
+2.0 minutes and the two parts 6.2 (`attn_correct` 3.1, `attn_sweep` 3.1).
+Both parts returned 0.
+
+<!-- l4-attn-sweep-score:start -->
+| # | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 1 | every candidate correct; tensor-core dots on fp16; largest tensor-core error under 4e-3 | 144 of 144 rows and 7 of 7 graph checks pass; every tensor-core row has two fp16 dots; largest error 0.00098 | hit |
+| 2 | served kernel 7.35 to 8.99 ms, grouped fp32 kernel within 10% of 32.115 | 7.968 and 30.522 ms | hit |
+| 3 | best per-head candidate 4.5 to 6.5 ms, at least 1.5 ms under the served kernel | 5.445 ms (`ph_L64_w4`, split 1), 2.523 under | hit |
+| 4 | best tensor-core candidate 2.5 to 5.0 ms, at least 1 ms under the best per-head | 3.027 ms (`tc_L32_w4`, split 1), 2.418 under | hit |
+| 5a | batch 8, context 396: best tensor-core candidate 0.6 to 1.6 ms | 0.862 ms | hit |
+| 5b | batch 8, context 396: its best split count 2 or 4 | split 1 | miss |
+| 6 | batch 32, context 80: best tensor-core candidate 0.6 to 1.8 ms | 0.750 ms | hit |
+| 7 | sharing 320 tokens cuts the best tensor-core time 15 to 65% | 57.9% | hit |
+| 8a | the run inside a 40-minute cap | 8.2 minutes | hit |
+| 8b | about 15 minutes | 8.2 minutes | miss |
+<!-- l4-attn-sweep-score:end -->
+
+Two of ten missed. 5b: at batch 8 the tensor-core kernel was fastest at
+split count 1, though 32 programs leave 26 of the 58 SMs idle; splitting
+added the merge kernel's cost and took more than it saved (0.862 ms at
+split 1 against 0.922 at split 2 for `tc_L32_w4`). 8b: the run took about
+half the predicted time ("about 15" had no interval; as in the last
+doc's score, within a fifth of it, 12 to 18, counts).
+
+Times in ms per decode step over 28 layers (means of 7 repeats; every
+comparison below has min-to-max ranges apart):
+
+| cell | served (`fused`, split 1) | best per-head | `tc_L32_w4`, split 1 |
+|---|---|---|---|
+| batch 8, context 80 | 0.499 | 0.232 | 0.150 |
+| batch 32, context 80 | 2.452 | 1.235 | 0.750 |
+| batch 8, context 396 | 1.986 | 1.433 | 0.862 |
+| batch 32, context 396 | 7.968 | 5.445 | 3.027 |
+| batch 8, context 396, 320 shared | 1.593 | 1.178 | 0.661 |
+| batch 32, context 396, 320 shared | 6.204 | 4.179 | 1.282 |
+
+`tc_L32_w4` at split 1 takes 0.434 of the served kernel's time or less in
+every cell. At batch 32, context 396 it reads the 727 MB of unique KV at
+240 GB/s, against the served kernel's 91 GB/s and the L4's 300 GB/s peak.
+The per-head candidates confirm the spill reading: 64- and 128-token tiles
+at 4 warps beat the served 256-token tile at every cell. Their outputs are
+not bit-exact against the unfused path in every case (27 of the 60
+per-head rows are, against 12 of 12 for the served kernel), so serving one
+would also have given up bit-exactness.
+
+For scale only: in the step profiles of [l4_7b_gap.md](l4_7b_gap.md#result)
+vLLM's FlashAttention decode took 0.90 ms a step at batch 32, context 80,
+and about 3.6 at 396 (an estimate). This micro bench is a different
+harness (attention alone in a CUDA graph), so these are not a head-to-head.
+
+### What follows
+
+The decision rule's first branch. All five tensor-core candidates qualify
+at split count 1: each passes `attn_correct`, takes 3.027 to 3.165 ms at
+batch 32, context 396 (under 4.5), and is faster than the served kernel in
+every cell. The rule does not say how to choose among qualifiers. The
+choice, made after the run, is the fastest at batch 32, context 396, the
+headline workload's batch: `tc_L32_w4`. It is served for grouped-query
+models at split count 1, which graph capture already forces, so capture
+needs no change. The re-measure is the shared-prefix
+and short-prompt workloads, both orders, with the step profile, against a
+new prediction committed first.
+
+### Limits
+
+- One card, one run; the ranges are within the run.
+- `tc_L32_w4` wins at batch 32, `tc_L128_w4` at batch 8 except unshared
+  context 396 (both at split 1, ranges apart). The best tensor-core time
+  at batch 8 with sharing (0.449 ms) is `tc_L128_w4`; `tc_L32_w4` takes
+  0.661 there, and 0.150 against 0.130 at batch 8, context 80. A tile
+  chosen per batch size is not tried here.
+- Attention alone, in a CUDA graph with every row at one context. The
+  served step adds the rest of the layer, and serving mixes contexts.
+- The tensor-core kernel rounds the scaled query and the probabilities to
+  fp16, so it is not bit-exact against the per-head kernel; its largest
+  error against the fp32 torch reference here was 0.00098, and token
+  agreement in serving is measured in the re-measure, not assumed.

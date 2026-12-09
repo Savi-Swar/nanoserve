@@ -1,0 +1,11 @@
+{
+ "parts": [
+  "attn_correct",
+  "attn_sweep"
+ ],
+ "rc": {
+  "attn_correct": 0,
+  "attn_sweep": 0
+ },
+ "minutes": 6.2
+}
