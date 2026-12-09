@@ -54,6 +54,25 @@ flag stays off by default; flag 1 (per-head) is unchanged.
 profile, summed over the 28 layers. "Ratio" is nanoserve's mean tokens/s
 over vLLM's in the same session.
 
+The serving numbers come from a written model, so a miss can be traced to
+the link that broke:
+
+- **Attention in the step.** Flag 3's attention is flag 1's, from the last
+  step profile, times the sweep's tensor-core over per-head time for the
+  same cell. For shared prefix, flag 1's attention is first scaled by the
+  sweep's shared over unshared time for the per-head kernel, since the
+  step profile's rows are unshared.
+- **Time per output token.** It drops by the attention saved; nothing else
+  in the step changes.
+- **Time to first token** is unchanged.
+- **Tokens/s ratio.** It is vLLM's (TTFT + 127 TPOT) over nanoserve's,
+  using the medians of the last comparison. With the per-head kernel's own
+  figures, this reproduces that run's ratios within 0.007 (0.914 to 0.982
+  against the measured 0.921 to 0.981).
+
+The model's attention saved, in ms per step: 5.93 for shared prefix and
+2.60 for short prompts at concurrency 32; 1.13 and 0.63 at concurrency 8.
+
 1. **Correct on the card.** The `cuda` part passes with no test skipped.
 2. **The control reproduces.** With flag 1, the step at batch 32 is within
    3% of the last profile's 66.55 ms (context 80) and 72.01 ms (context
@@ -65,19 +84,21 @@ over vLLM's in the same session.
 4. **The step follows.** The flag-3 step at batch 32, context 396 is 4 to
    8 ms shorter than the flag-1 step of the same run. The GEMM time per
    step changes by under 2%.
-5. **Shared prefix, concurrency 32.** The ratio is 0.99 (0.96 to 1.03) in
-   both orders. Sharing cuts the new kernel's time to 0.207 of the old
-   kernel's.
-6. **Short prompts, concurrency 32.** The ratio is 1.01 (0.98 to 1.04) in
-   both orders.
-7. **Concurrency 8.** The ratio is 0.98 (0.96 to 1.00) on shared prefix
-   and 0.99 (0.97 to 1.01) on short prompts, in both orders. Attention is
-   a small part of a batch-8 step.
+5. **Shared prefix, concurrency 32.** The ratio is 0.995 and 0.998 by the
+   model (vLLM first, nanoserve first; interval 0.96 to 1.03 in both),
+   against 0.921 and 0.922. With rows sharing 320 tokens, the new kernel
+   takes 0.207 of the old one's time.
+6. **Short prompts, concurrency 32.** The ratio is 1.006 and 1.004 by the
+   model (interval 0.98 to 1.04 in both), against 0.970 and 0.967.
+7. **Concurrency 8.** The ratio is 0.985 and 0.985 on shared prefix
+   (interval 0.96 to 1.00), against 0.965 and 0.966, and 0.993 and 0.991
+   on short prompts (interval 0.97 to 1.01), against 0.981 and 0.980.
+   Attention is a small part of a batch-8 step.
 8. **Text.** At concurrency 32, nanoserve and vLLM share a text for at
-   least 28 of 32 prompts in each session ("a text in common"), as they
-   did with the per-head kernel (28 to 32). The tensor-core kernel is not
-   bit-exact against the per-head kernel, so the same-text counts may move
-   by a few.
+   least 28 of 32 prompts in each session ("a text in common"); with the
+   per-head kernel it was 29 to 32 at concurrency 32. The tensor-core
+   kernel is not bit-exact against the per-head kernel, so the same-text
+   counts may move by a few.
 9. **Time.** 75 timed minutes (interval 60 to 95), plus an untimed weight
    fetch: setup 6, `cuda` 2, `stepprof` 8, four compare sessions about 15
    each. The run is asked for with a 120-minute cap.

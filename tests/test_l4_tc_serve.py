@@ -172,7 +172,122 @@ def test_the_prediction_quotes_its_sources():
         f"took {min(ratios.values()):.3f} to {max(ratios.values()):.3f} of the per-head kernel's time"
         in f
     )
-    assert f"cuts the new kernel's time to {ratios[(320, 396, 32)]:.3f} of the old" in f
+    assert (
+        f"sharing 320 tokens, the new kernel takes {ratios[(320, 396, 32)]:.3f} of the old"
+        in f
+    )
+
+
+ORDERS = ("vllm_first", "nanoserve_first")
+
+
+def _model():
+    """The Prediction section's model, from the three run files it names."""
+    step = {
+        (r["B"], r["ctx_tokens"]): r
+        for r in _j("results/l4_7b_gap/stepprof_f1.json")["results"]
+    }
+    attn = {
+        k: sum(
+            t["gpu_ms_per_step"]
+            for t in r["top_kernels"]
+            if "_fused_rope_kv_attn_kernel" in t["kernel"]
+        )
+        for k, r in step.items()
+    }
+    sw = {
+        (r["shared"], r["ctx"], r["B"]): r["ms_per_step"]
+        for r in _j("results/l4_attn_sweep/attn_sweep.json")["rows"]
+    }
+
+    def mean(c, k):
+        return sw[c][k]["mean"]
+
+    def saved(B, ctx, shared):
+        a = attn[(B, ctx)]
+        if shared:
+            a *= mean((320, ctx, B), "fused_s1") / mean((0, ctx, B), "fused_s1")
+        c = (320 if shared else 0, ctx, B)
+        return a * (1 - mean(c, "tc_L32_w4_s1") / mean(c, "fused_s1"))
+
+    def T(side, tpot):
+        return side["ttft_p50_ms"]["mean"] / 1000 + 127 * tpot / 1000
+
+    s = _j("results/one_gpu_7b/summary.json")
+    out = {}
+    for k, ctx, shared in (("headline_fused", 396, True), ("short_fused", 80, False)):
+        for c in ("8", "32"):
+            sv = saved(int(c), ctx, shared)
+            cells = []
+            for o in ORDERS:
+                x = s[k][c][o]
+                n, v = x["nanoserve_prefix"], x["vllm"]
+                tn, tv = n["tpot_p50_ms"]["mean"], v["tpot_p50_ms"]["mean"]
+                cells.append(
+                    {
+                        "measured": x["ratio"],
+                        "model_old": T(v, tv) / T(n, tn),
+                        "model_new": T(v, tv) / T(n, tn - sv),
+                        "overlap": x["same_text"]["overlap"],
+                    }
+                )
+            out[(k, c)] = {"saved": sv, "cells": cells}
+    return out
+
+
+def test_the_written_model_gives_the_predicted_numbers():
+    f, m = flat(), _model()
+    saved = {k: f"{v['saved']:.2f}" for k, v in m.items()}
+    assert (
+        f"{saved[('headline_fused', '32')]} for shared prefix and "
+        f"{saved[('short_fused', '32')]} for short prompts at concurrency 32; "
+        f"{saved[('headline_fused', '8')]} and {saved[('short_fused', '8')]} at concurrency 8"
+    ) in f
+    cells = [c for v in m.values() for c in v["cells"]]
+    gap = max(abs(c["model_old"] - c["measured"]) for c in cells)
+    lo = min(c["model_old"] for c in cells)
+    hi = max(c["model_old"] for c in cells)
+    mlo = min(c["measured"] for c in cells)
+    mhi = max(c["measured"] for c in cells)
+    assert (
+        f"within {gap:.3f} ({lo:.3f} to {hi:.3f} against the measured {mlo:.3f} to {mhi:.3f})"
+        in f
+    )
+
+    def pair(k, c, key):
+        a, b = (x[key] for x in m[(k, c)]["cells"])
+        return f"{a:.3f} and {b:.3f}"
+
+    intervals = {
+        ("headline_fused", "32"): (0.96, 1.03),
+        ("short_fused", "32"): (0.98, 1.04),
+        ("headline_fused", "8"): (0.96, 1.00),
+        ("short_fused", "8"): (0.97, 1.01),
+    }
+    for (k, c), (a, b) in intervals.items():
+        assert pair(k, c, "model_new") in f, (k, c)
+        assert all(a <= x["model_new"] <= b for x in m[(k, c)]["cells"]), (k, c)
+    assert (
+        f"0.995 and 0.998 by the model (vLLM first, nanoserve first; interval 0.96 to 1.03 in both), against {pair('headline_fused', '32', 'measured')}"
+        in f
+    )
+    assert (
+        f"1.006 and 1.004 by the model (interval 0.98 to 1.04 in both), against {pair('short_fused', '32', 'measured')}"
+        in f
+    )
+    assert (
+        f"{pair('headline_fused', '8', 'model_new')} on shared prefix (interval 0.96 to 1.00), against "
+        f"{pair('headline_fused', '8', 'measured')}, and {pair('short_fused', '8', 'model_new')} on short "
+        f"prompts (interval 0.97 to 1.01), against {pair('short_fused', '8', 'measured')}"
+    ) in f
+    ov = [
+        x["overlap"]
+        for k in ("headline_fused", "short_fused")
+        for x in m[(k, "32")]["cells"]
+    ]
+    assert (
+        f"with the per-head kernel it was {min(ov)} to {max(ov)} at concurrency 32" in f
+    )
 
 
 def test_the_served_configuration_is_the_sweeps_pick():
