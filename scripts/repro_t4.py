@@ -37,6 +37,10 @@ cap is recorded and the rest still run:
               fused_attn  full plus the fused rotary/KV-write/attention launch
             run in that order and then in reverse, so drift over the session
             falls on every configuration alike
+  headline_fused
+            (not in the default parts) the headline with the fused
+            rotary/KV-write/attention launch on (NANOSERVE_FUSED_ATTN=1), the
+            ablation that beat full in the first session (docs/report.md)
   short     (not in the default parts) short prompts, c 1/8/32, vLLM and
             nanoserve, both orders
   parity    (not in the default parts) grounded-edit, c 1/4, 6 runs: vLLM with
@@ -93,16 +97,13 @@ PARITY = (
 GPREFILL = {"NANOSERVE_GRAPH_PREFILL": "1"}
 COMPILED = "paged_fused_graph_compiled"
 # name: (bench.compare servers, engine, environment)
+FUSED = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "1"}
 ABLATIONS = {
     "full": ("nanoserve_prefix", COMPILED, GPREFILL),
     "no_gprefill": ("nanoserve_prefix", COMPILED, {"NANOSERVE_GRAPH_PREFILL": "0"}),
     "no_prefix": ("nanoserve", COMPILED, GPREFILL),
     "no_compile": ("nanoserve_prefix", "paged_fused_graph", GPREFILL),
-    "fused_attn": (
-        "nanoserve_prefix",
-        COMPILED,
-        {**GPREFILL, "NANOSERVE_FUSED_ATTN": "1"},
-    ),
+    "fused_attn": ("nanoserve_prefix", COMPILED, FUSED),
 }
 CAP_S = {"setup": 1800, "cuda": 900, "compare": 1500}
 
@@ -287,6 +288,13 @@ def main() -> int:
         ):
             name = f"headline_{order}"
             rc[name] = compare(name, servers, COMPILED, SHARED, GPREFILL)
+    if "headline_fused" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix"),
+            ("nanoserve_first", "nanoserve_prefix vllm"),
+        ):
+            name = f"headline_fused_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHARED, FUSED)
     if "ablate" in PARTS:
         names = list(ABLATIONS)
         for block, order in (("a", names), ("b", names[::-1])):

@@ -1,0 +1,26 @@
+{
+ "parts": [
+  "setup",
+  "cuda",
+  "headline",
+  "ablate",
+  "summary"
+ ],
+ "rc": {
+  "cuda": 0,
+  "headline_vllm_first": 0,
+  "headline_nanoserve_first": 0,
+  "ablate_full_a": 0,
+  "ablate_no_gprefill_a": 0,
+  "ablate_no_prefix_a": 0,
+  "ablate_no_compile_a": 0,
+  "ablate_fused_attn_a": 0,
+  "ablate_fused_attn_b": 0,
+  "ablate_no_compile_b": 0,
+  "ablate_no_prefix_b": 0,
+  "ablate_no_gprefill_b": 0,
+  "ablate_full_b": 0,
+  "summary": 0
+ },
+ "minutes": 60.8
+}

@@ -1,0 +1,538 @@
+{
+ "setup": {
+  "sha": "eb370b4c416468f06d9bc189e3cfbcac1b1e5400",
+  "dirty": "",
+  "rc_checkout": 0,
+  "rc_sync": 0,
+  "rc_vllm": 0,
+  "nanoserve": "2.15.0+cu132 5.25.1 Tesla T4",
+  "vllm": "0.34.0 2.14.0+cu130",
+  "nvidia_smi": "Tesla T4, 15360 MiB, 620.70.06, 1590 MHz, 70.00 W",
+  "nproc": 20,
+  "minutes": 1.4
+ },
+ "cuda": {
+  "rc": 0,
+  "pytest_rc": 0,
+  "tests": 26,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "tail": "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n26 passed, 1 warning in 16.07s",
+  "minutes": 1.7
+ },
+ "headline": {
+  "8": {
+   "vllm_first": {
+    "nanoserve_prefix": {
+     "runs": 3,
+     "mean": 419.75750574569173,
+     "min": 419.1694729934986,
+     "max": 420.6579515477311,
+     "spread_pct": 0.35460439274058325,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1530.0,
+      "sm_mhz_mean": 1341.111111111111,
+      "power_w_mean": 67.86722222222222,
+      "temp_c_max": 46.03,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "vllm": {
+     "runs": 3,
+     "mean": 445.52750046415866,
+     "min": 437.000548601589,
+     "max": 450.53317811095496,
+     "spread_pct": 3.0374397753825346,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1395.0,
+      "sm_mhz_mean": 1302.9411764705883,
+      "power_w_mean": 67.13333333333333,
+      "temp_c_max": 45.47,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "ratio": 0.9421584645355915,
+    "apart": true,
+    "same_text": {
+     "prompts": 32,
+     "same": 19
+    }
+   },
+   "nanoserve_first": {
+    "nanoserve_prefix": {
+     "runs": 3,
+     "mean": 418.4450967312316,
+     "min": 416.0065755624351,
+     "max": 420.95379701049484,
+     "spread_pct": 1.1822868726879476,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1410.0,
+      "sm_mhz_mean": 1342.173202614379,
+      "power_w_mean": 67.34075163398693,
+      "temp_c_max": 46.03,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "vllm": {
+     "runs": 3,
+     "mean": 445.52886673317863,
+     "min": 437.4533492475345,
+     "max": 450.0205259734423,
+     "spread_pct": 2.8207323170900462,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1380.0,
+      "sm_mhz_mean": 1303.547794117647,
+      "power_w_mean": 67.49816176470587,
+      "temp_c_max": 45.75,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "ratio": 0.9392098424496316,
+    "apart": true,
+    "same_text": {
+     "prompts": 32,
+     "same": 21
+    }
+   }
+  },
+  "32": {
+   "vllm_first": {
+    "nanoserve_prefix": {
+     "runs": 3,
+     "mean": 1132.747077375383,
+     "min": 1125.7694200588194,
+     "max": 1142.684298466163,
+     "spread_pct": 1.4932617126266194,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1395.0,
+      "sm_mhz_mean": 1273.4615384615383,
+      "power_w_mean": 67.54641025641025,
+      "temp_c_max": 45.09,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "vllm": {
+     "runs": 3,
+     "mean": 1075.3181520350809,
+     "min": 1046.4612330491289,
+     "max": 1090.0577234079599,
+     "spread_pct": 4.054287587010691,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1425.0,
+      "sm_mhz_mean": 1310.7857142857144,
+      "power_w_mean": 66.31506349206349,
+      "temp_c_max": 45.06,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "ratio": 1.0534064502041705,
+    "apart": true,
+    "same_text": {
+     "prompts": 32,
+     "same": 18
+    }
+   },
+   "nanoserve_first": {
+    "nanoserve_prefix": {
+     "runs": 3,
+     "mean": 1131.4725224810807,
+     "min": 1100.216926300965,
+     "max": 1147.2155890107397,
+     "spread_pct": 4.153760853751576,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1590.0,
+      "sm_mhz_mean": 1288.2417582417584,
+      "power_w_mean": 66.87282051282051,
+      "temp_c_max": 45.47,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "vllm": {
+     "runs": 3,
+     "mean": 1076.4901439894854,
+     "min": 1050.4004395486638,
+     "max": 1092.5082489370832,
+     "spread_pct": 3.9115833640954025,
+     "gpu": {
+      "runs_sampled": 3,
+      "sm_mhz_min": 585.0,
+      "sm_mhz_max": 1410.0,
+      "sm_mhz_mean": 1315.0,
+      "power_w_mean": 67.48690476190477,
+      "temp_c_max": 45.44,
+      "throttle_seen": [
+       "sw_power_cap"
+      ],
+      "runs_slowed": 3
+     }
+    },
+    "ratio": 1.0510755986003084,
+    "apart": true,
+    "same_text": {
+     "prompts": 32,
+     "same": 19
+    }
+   }
+  }
+ },
+ "headline_fused": {},
+ "ablate": {
+  "full": {
+   "8": {
+    "runs": 6,
+    "mean": 419.8411556128567,
+    "min": 417.57286724318107,
+    "max": 421.23231444070046,
+    "spread_pct": 0.8716266017745631,
+    "block_mean": {
+     "a": 419.3453718445071,
+     "b": 420.3369393812063
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1545.0,
+     "sm_mhz_mean": 1343.0555555555554,
+     "power_w_mean": 67.37416666666667,
+     "temp_c_max": 46.38,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    }
+   },
+   "32": {
+    "runs": 6,
+    "mean": 1140.6879250318439,
+    "min": 1119.7777649899097,
+    "max": 1148.5860719397895,
+    "spread_pct": 2.525520461617544,
+    "block_mean": {
+     "a": 1138.0182139615827,
+     "b": 1143.357636102105
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1395.0,
+     "sm_mhz_mean": 1274.8076923076922,
+     "power_w_mean": 65.81628205128204,
+     "temp_c_max": 45.75,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    }
+   }
+  },
+  "fused_attn": {
+   "8": {
+    "runs": 6,
+    "mean": 449.49467143187826,
+    "min": 445.1166543416609,
+    "max": 450.75636994809247,
+    "spread_pct": 1.254679079613139,
+    "block_mean": {
+     "a": 450.45095199210544,
+     "b": 448.538390871651
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1515.0,
+     "sm_mhz_mean": 1292.3988970588236,
+     "power_w_mean": 66.86364583333334,
+     "temp_c_max": 46.59,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 19
+     },
+     "ratio": 1.0706303215456219,
+     "apart": true,
+     "same_sign_in_every_block": true
+    }
+   },
+   "32": {
+    "runs": 6,
+    "mean": 1184.0720365004795,
+    "min": 1158.512448209571,
+    "max": 1197.917603385187,
+    "spread_pct": 3.327935628990772,
+    "block_mean": {
+     "a": 1187.1137398358185,
+     "b": 1181.0303331651405
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1395.0,
+     "sm_mhz_mean": 1232.5,
+     "power_w_mean": 65.59551282051282,
+     "temp_c_max": 46.19,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 17
+     },
+     "ratio": 1.0380332872090536,
+     "apart": true,
+     "same_sign_in_every_block": true
+    }
+   }
+  },
+  "no_compile": {
+   "8": {
+    "runs": 6,
+    "mean": 393.7088780698013,
+    "min": 388.43389754792554,
+    "max": 395.7750622895972,
+    "spread_pct": 1.864617525940102,
+    "block_mean": {
+     "a": 393.03742105887494,
+     "b": 394.3803350807277
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1545.0,
+     "sm_mhz_mean": 1374.6052631578948,
+     "power_w_mean": 66.68438596491228,
+     "temp_c_max": 47.47,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 22
+     },
+     "ratio": 0.9377567511100496,
+     "apart": true,
+     "same_sign_in_every_block": true
+    }
+   },
+   "32": {
+    "runs": 6,
+    "mean": 1086.477475810714,
+    "min": 1067.8349030780707,
+    "max": 1096.8529137704659,
+    "spread_pct": 2.670834079716408,
+    "block_mean": {
+     "a": 1085.8776650515972,
+     "b": 1087.077286569831
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1530.0,
+     "sm_mhz_mean": 1299.107142857143,
+     "power_w_mean": 65.84642857142858,
+     "temp_c_max": 47.44,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 18
+     },
+     "ratio": 0.9524756526026901,
+     "apart": true,
+     "same_sign_in_every_block": true
+    }
+   }
+  },
+  "no_gprefill": {
+   "8": {
+    "runs": 6,
+    "mean": 417.9650842509641,
+    "min": 411.46814218662047,
+    "max": 421.1210607643322,
+    "spread_pct": 2.3095035785131977,
+    "block_mean": {
+     "a": 419.6098903073782,
+     "b": 416.3202781945501
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1575.0,
+     "sm_mhz_mean": 1342.2222222222222,
+     "power_w_mean": 67.73407407407407,
+     "temp_c_max": 46.72,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 22
+     },
+     "ratio": 0.9955314734231949,
+     "apart": false,
+     "same_sign_in_every_block": false
+    }
+   },
+   "32": {
+    "runs": 6,
+    "mean": 1139.1999101181002,
+    "min": 1128.4637578089507,
+    "max": 1148.7032399549469,
+    "spread_pct": 1.7766400757438543,
+    "block_mean": {
+     "a": 1137.9069606897149,
+     "b": 1140.4928595464855
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1395.0,
+     "sm_mhz_mean": 1280.0,
+     "power_w_mean": 66.12525641025641,
+     "temp_c_max": 45.72,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 18
+     },
+     "ratio": 0.9986955109446766,
+     "apart": false,
+     "same_sign_in_every_block": true
+    }
+   }
+  },
+  "no_prefix": {
+   "8": {
+    "runs": 6,
+    "mean": 369.2397217897685,
+    "min": 368.55291017335753,
+    "max": 370.01613358871236,
+    "spread_pct": 0.3962800665817688,
+    "block_mean": {
+     "a": 369.6677451757723,
+     "b": 368.8116984037647
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1485.0,
+     "sm_mhz_mean": 1288.796052631579,
+     "power_w_mean": 67.55421929824563,
+     "temp_c_max": 47.06,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 22
+     },
+     "ratio": 0.8794748129224647,
+     "apart": true,
+     "same_sign_in_every_block": true
+    }
+   },
+   "32": {
+    "runs": 6,
+    "mean": 814.5684751860894,
+    "min": 812.8040723090581,
+    "max": 816.5657614665329,
+    "spread_pct": 0.4618014656920489,
+    "block_mean": {
+     "a": 814.7389197275188,
+     "b": 814.3980306446598
+    },
+    "gpu": {
+     "runs_sampled": 6,
+     "sm_mhz_min": 585.0,
+     "sm_mhz_max": 1515.0,
+     "sm_mhz_mean": 1177.361111111111,
+     "power_w_mean": 66.77907407407407,
+     "temp_c_max": 46.81,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "runs_slowed": 6
+    },
+    "vs_full": {
+     "same_text": {
+      "prompts": 32,
+      "same": 18
+     },
+     "ratio": 0.7141028298018931,
+     "apart": true,
+     "same_sign_in_every_block": true
+    }
+   }
+  }
+ },
+ "gpu_census": {
+  "runs": 84,
+  "min_at_idle_clock": 83,
+  "one_sample_not_slowed": 83,
+  "slowed_by": [
+   "sw_power_cap"
+  ]
+ },
+ "missing": []
+}
