@@ -1,0 +1,9 @@
+/content/nanoserve-7b-profile/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+shared=0 ctx=80 B=8 auto S=1: unfused_s1 1.162; fused_s1 0.504; fused_w8_s1 0.407; fused_gqa_s1 2.882; attn_only_s1 0.498; best fused_w8_s1
+shared=0 ctx=80 B=32 auto S=1: unfused_s1 3.255; fused_s1 2.501; fused_w8_s1 2.016; fused_gqa_s1 9.375; attn_only_s1 2.592; best fused_w8_s1
+shared=0 ctx=396 B=8 auto S=1: unfused_s1 2.736; fused_s1 1.979; fused_w8_s1 1.446; fused_gqa_s1 9.767; attn_only_s1 1.999; best fused_w8_s1
+shared=0 ctx=396 B=32 auto S=1: unfused_s1 8.833; fused_s1 8.172; fused_w8_s1 6.483; fused_gqa_s1 32.115; attn_only_s1 8.225; best fused_w8_s1
+shared=320 ctx=396 B=8 auto S=1: unfused_s1 2.343; fused_s1 1.565; fused_w8_s1 1.189; fused_gqa_s1 9.518; attn_only_s1 1.572; best fused_w8_s1
+shared=320 ctx=396 B=32 auto S=1: unfused_s1 6.869; fused_s1 6.217; fused_w8_s1 5.353; fused_gqa_s1 31.556; attn_only_s1 6.291; best fused_w8_s1
+wrote /content/l4_7b_profile_out/attn_micro.json
