@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 1.0,
+ "cmd": ".venv/bin/python -m bench.fused_attn_bench micro --shape 7b --ctx 80 396 --shared 0 320 --batches 8 32 --warps 4 8 --out /content/l4_7b_profile_out/attn_micro.json",
+ "env": {}
+}

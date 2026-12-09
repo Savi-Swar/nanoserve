@@ -1,0 +1,17 @@
+{
+ "parts": [
+  "attn_micro",
+  "stepprof",
+  "vllm_stepprof",
+  "headline_gqa"
+ ],
+ "rc": {
+  "attn_micro": 0,
+  "stepprof_f1": 0,
+  "stepprof_f2": 0,
+  "stepprof_vllm_cache_on": 0,
+  "stepprof_vllm_cache_off": 0,
+  "headline_gqa_vllm_first": 0
+ },
+ "minutes": 29.2
+}

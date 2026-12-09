@@ -142,3 +142,146 @@ wrong file), and the T4 measurements of the grouped kernel added. With
 them, predictions 2, 4 and 6 for the grouped kernel were lowered (they were
 1.0 to 3.5 ms faster, point 2.0; 0.95, interval 0.92 to 0.99; and 0.965,
 0.94 to 0.99), and the decision rule's threshold was stated as a number.
+
+## Result
+
+Run files: [results/l4_7b_gap/](../results/l4_7b_gap/). One L4 (Modal
+L4C4), commit `ba5dee3c8fda`, clean tree, nanoserve on torch 2.15.0 and
+vLLM 0.34.0 on torch 2.14.0. The card reported `sw_power_cap` throttling
+in every run of the screen, in 96.8 to 98.5% of each run's samples (SM
+clock 795 to 2040 MHz, run means 1299 to 1669, at most 80.7 C); the
+profiling parts recorded no clocks. All six parts returned 0.
+
+One cell is not a clean decode measurement: vLLM with its prefix cache
+off at batch 32, context 396. vLLM ran with chunked prefill and
+`max_num_batched_tokens=8192` (its log says so), and 32 rows of 396
+tokens are 12,672 prompt tokens, so the prefill took two scheduler steps
+and the second chunk ran mixed with the first rows' decode. The cell's
+kernels show it: each layer kernel at 26.6 calls a step rather than 28;
+the GEMM and flash configurations vLLM uses at batch 8, from steps that
+ran with fewer rows; a large GEMM (`gemm_relu` 256x128) at 1.4 calls a
+step that no other cell has; and GPU busy time (68.29 ms) above the
+step's wall time (66.51). No other cell crosses
+8192 tokens (batch 8 at 396 is 3,168, batch 32 at 80 is 2,560, and with
+the cache on almost nothing is prefilled). Figures from that cell are
+marked below as mixed or as estimates. The next vLLM profile needs
+`max_num_batched_tokens` of at least batch times context.
+
+<!-- l4-7b-gap-score:start -->
+| # | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 1a | per-head micro delta, batch 32, 3.0 to 6.0 ms | 5.67 ms | hit |
+| 1b | sharing the prefix takes 0 to 25% off the per-head kernel at 396 | 23.9% | hit |
+| 2a | grouped minus per-head at 396, batch 32, 3.0 ms less to 0.5 more | 23.94 ms more | miss |
+| 2b | grouped minus per-head at 396, batch 8, 0 to 1.5 ms more | 7.79 ms more | miss |
+| 3 | 8 warps within 15% of 4 warps at every cell | 1 of 6 cells; 8 warps took 0.731 to 0.861 of the time | miss |
+| 4a | nanoserve step delta, per-head kernel, 3.5 to 6.5 ms | 5.45 ms | hit |
+| 4b | GPU busy at least 95% of the step at 396 | 98.6% and 98.9% | hit |
+| 4c | GEMM time per step within 2% between the two kernels | up to 3.8% apart | miss |
+| 4d | grouped step at 396 minus per-head step, 3.0 ms less to 0.5 more | 28.09 ms more | miss |
+| 5a | vLLM delta, prefix cache off, 1.5 to 3.0 ms | 2.74 ms, with prefill mixed in at 396 | unscored |
+| 5b | vLLM delta, prefix cache on, 0.8 to 2.0 ms | 0.46 ms | miss |
+| 5c | vLLM attention at 396 at most half of nanoserve's per-head kernel | 0.16 (cache on) | hit |
+| 6a | screen, concurrency 32, 0.91 to 0.97 of vLLM | 0.668 | miss |
+| 6b | screen, concurrency 8, 0.93 to 0.98 of vLLM | 0.832 | miss |
+| 6c | the servers share a text no more often than either agrees with itself | 25/32 shared; 26 to 28 self | hit |
+| 7a | the run inside a 75-minute cap | 31 minutes timed, plus an untimed weight fetch | hit |
+| 7b | about 50 minutes | 31 minutes timed, plus an untimed weight fetch | miss |
+<!-- l4-7b-gap-score:end -->
+
+Nine of seventeen missed, seven hit, and one is unscored. 5a is unscored
+because its 396 cell mixes prefill into the decode steps, which can only
+make the step longer, so 2.74 ms is an upper bound on vLLM's clean delta.
+5c is scored on the cache-on cell; the cache-off one would give 0.40 with
+prefill mixed in, about 0.37 with the estimate below, also under half.
+Prediction 7 is split in two: the cap held, and the estimate of about 50
+minutes, given without an interval, is scored a miss.
+
+The grouped kernel was the prediction's main bet and it lost badly: at
+context 396 it took 32.115 ms of attention a step at batch 32 against the
+per-head kernel's 8.172, and it served 0.668 of vLLM's tokens/s at
+concurrency 32 (TPOT 98.0 ms against 64.6). The other miss that matters is
+3: warps are a lever. 8 warps took 0.731 to 0.861 of the time of 4 warps
+at every cell, 1.689 ms less at batch 32, context 396. vLLM's prefix cache
+saved more than predicted (5b): with every row sharing its whole prompt,
+its step grew by only 0.46 ms from context 80 to 396. The GEMM drift in 4c
+(2.5 to 2.6% at batch 8, 3.8% at batch 32, the grouped profile ran
+second) has no clock record to explain it; a hotter card is likely, not
+shown. 6c holds nearly by construction: a prompt counts as shared only if
+vLLM's text was the same in every run. The time was 1.6 minutes of setup
+and 29.2 of parts (micro 1.0, the two nanoserve profiles 1.9 and 1.5, the
+two vLLM profiles 3.4 and 4.2, the screen 17.2), with the weight fetch
+between them untimed.
+
+### Where the time goes
+
+At batch 32 the decode step is GEMMs plus attention, and in the clean
+cells the GEMMs match:
+
+| step part, batch 32 | nanoserve, ctx 80 | ctx 396 | vLLM cache off, ctx 80 | ctx 396, prefill mixed in | vLLM cache on, ctx 396 |
+|---|---|---|---|---|---|
+| step wall, ms | 66.55 | 72.01 | 63.77 | 66.51 | 63.47 |
+| GEMMs, ms | 60.82 | 60.80 | 61.16 | 63.36 | 61.28 |
+| attention kernel, ms | 3.75 | 9.60 | 0.90 | 3.80 | 1.55 |
+
+(In the mixed cell the GEMMs include the prefill's, and the attention is
+two flash configurations: the batch-32 one, 3.390 ms at 26.6 calls a
+step, and the batch-8 one, 0.411 ms, from the steps with fewer rows. The rest of each step is elementwise kernels
+of under 1 ms. Step walls are means over 20 steps; within-run ranges are
+in the files and do not overlap between the servers.)
+
+The attention kernel is the gap. At context 80, where every cell is
+clean, the per-head kernel minus FlashAttention is 2.85 ms against a step
+difference of 2.78 ms. At context 396 the clean comparison is only an
+estimate: vLLM's decode kernel scaled from 26.6 to 28 calls a step is
+about 3.57 ms, so the kernel difference is about 6.03 ms (the step
+difference there, 5.50 ms, includes vLLM's prefill). The step reads 727
+MB of unique KV at batch 32, context 396; the per-head kernel moves it at
+76 GB/s, vLLM's at about 204 GB/s by that estimate, and the L4's DRAM
+peaks at 300 GB/s. The last run's short-prompt gap (0.97 of vLLM, a TPOT
+difference of 1.60 to 1.71 ms at concurrency 32) is most likely the same
+kernel at short context; that is inference, since the serving gap is
+smaller than this profile's 2.78 ms and serving was not profiled.
+
+Why the two kernels are slow, from the code, not measured (the run
+recorded no register counts):
+
+- The per-head kernel converts a 256-token K tile to fp32 before its dot:
+  256 x 128 floats over 128 threads at 4 warps is 256 registers a thread
+  for K alone, more than the 255 a thread can hold, so it spills. 8 warps
+  halve that, which fits the 14 to 27% that 8 warps saved. It also reads
+  each tile 7 times, once per query head of the group.
+- The grouped kernel reads each tile once but does its dots in fp32
+  `input_precision="ieee"`, which runs on CUDA cores, not tensor cores,
+  over K and V tiles converted to fp32, and pads the group of 7 to 16
+  rows, so 9 of 16 rows of every dot are padding. At batch 8 it also
+  launches only 32 programs for 58 SMs at split count 1.
+
+### What follows
+
+The grouped kernel took time off nowhere, so the decision rule's second
+branch applies: a kernel change chosen from the profile, predicted first.
+The profile points at the attention kernel alone. The target is vLLM's
+decode kernel with unshared blocks at batch 32, context 396, about 3.6 ms
+by the estimate above; the step would then sit about 6 ms lower. The next
+run is a short micro sweep on an L4 of kernel candidates aimed at the two
+causes above: the per-head kernel with smaller tiles or more warps, and a
+grouped kernel whose dots take fp16 K and V on tensor cores with fp32
+accumulation and a split count that fills the card at batch 8. The
+candidates and their predictions go in their own doc, committed before
+that run.
+
+### Limits
+
+- One card, one run, no repeat of the profiles; the micro bench's
+  min-to-max ranges are within runs. Wherever this section calls one
+  number larger than another the ranges do not overlap. The GEMM
+  comparison in the table is within 1% in the clean cells.
+- vLLM's cache-off profile at batch 32, context 396 mixes prefill into
+  its decode steps (above); figures from it are labelled.
+- The step profiles hold every row at one context, while serving mixes
+  contexts and shares blocks only in the shared-prefix workload.
+- The screen ran once, vLLM first, with the card throttling; it is a
+  screen, and the grouped kernel lost by too much for order or clock to
+  change the verdict.
+- The register explanations above come from reading the code.
