@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(
 # the interpreter must be switched on before triton is imported, so the
 # kernels run in a child process
 CHILD = r"""
-import json, os, sys
+import hashlib, json, os, sys
 os.environ["TRITON_INTERPRET"] = "1"
 import torch
 from bench.fused_attn_bench import BS, make_case, reference
@@ -59,6 +59,7 @@ for i, (B, h, hkv, d, lens, shared) in enumerate(CASES):
             "case": i, "grouped": grouped, "tc": tc, "block_l": bl, "splits": S,
             "dtype": str(out.dtype), "shape": list(out.shape),
             "max_abs": (out.float() - ref.float()).abs().max().item(),
+            "out_hash": hashlib.sha1(out.numpy().tobytes()).hexdigest(),
             "k_pool_exact": bool(torch.equal(c["k_pool"], ref_c["k_pool"])),
             "v_pool_exact": bool(torch.equal(c["v_pool"], ref_c["v_pool"])),
         })
@@ -113,3 +114,18 @@ def test_tc_is_the_grouped_kernels_option():
             torch.zeros(1, 1, dtype=torch.long), torch.zeros(1, dtype=torch.long),
             torch.zeros(1, dtype=torch.long), 16, tc=True,
         )  # fmt: skip
+
+
+def test_tc_changes_the_arithmetic(rows):
+    # the tensor-core path rounds q and p to fp16, so on the same tile and
+    # split its output differs from the fp32 grouped kernel's: a launcher
+    # that dropped tc would run the fp32 kernel and pass every check above
+    def out(case, tc):
+        (r,) = [
+            r for r in rows
+            if r["case"] == case and r["grouped"] and r["tc"] is tc
+            and r["block_l"] is None and r["splits"] == 1
+        ]  # fmt: skip
+        return r["out_hash"]
+
+    assert all(out(i, True) != out(i, False) for i in range(3))
