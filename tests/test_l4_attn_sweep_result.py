@@ -258,6 +258,54 @@ def test_the_prose_quotes_the_run():
     )
 
 
+def test_the_run_commit_and_the_vllm_figures_are_quoted_from_their_sources():
+    f = flat()
+    assert f"commit `{_j('setup.result.json')['sha'][:12]}`" in f
+    # vLLM's decode kernel, from the 7B profile's cache-off step profile
+    gap = ROOT / "results" / "l4_7b_gap" / "stepprof_vllm_cache_off.json"
+    off = {(r["B"], r["ctx_tokens"]): r for r in json.loads(gap.read_text())["results"]}
+    flash80 = sum(
+        k["gpu_ms_per_step"]
+        for k in off[(32, 80)]["top_kernels"]
+        if "flash_fwd" in k["kernel"]
+    )
+    (dec,) = [
+        k for k in off[(32, 396)]["top_kernels"]
+        if "flash_fwd_splitkv_kernel" in k["kernel"] and k["calls_per_step"] > 1
+    ]  # fmt: skip
+    est = dec["gpu_ms_per_step"] * 28 / dec["calls_per_step"]
+    assert (
+        f"took {flash80:.2f} ms a step at batch 32, context 80, "
+        f"and about {round(est, 1)} at 396 (an estimate)" in f
+    )
+
+
+def test_the_pick_among_qualifiers_is_the_fastest_at_the_headline_cell():
+    m, f = sweep(), flat()
+    q = [
+        k for k in m[(0, 396, 32)]
+        if k.startswith("tc_") and k.endswith("_s1")
+        and m[(0, 396, 32)][k]["mean"] < 4.5
+        and all(m[c][k]["max"] < m[c]["fused_s1"]["min"] for c in CELLS)
+    ]  # fmt: skip
+    t = sorted(m[(0, 396, 32)][k]["mean"] for k in q)
+    assert (
+        f"All {['no', 'one', 'two', 'three', 'four', 'five'][len(q)]} tensor-core candidates qualify"
+        in f
+    )
+    assert f"takes {t[0]:.3f} to {t[-1]:.3f} ms at batch 32, context 396" in f
+    assert "made after the run" in f
+    # the trade named in Limits: L32 at batch 32, L128 at batch 8 but unshared 396
+    for c in CELLS:
+        a, b = m[c]["tc_L32_w4_s1"], m[c]["tc_L128_w4_s1"]
+        if c[2] == 32 or c == (0, 396, 8):
+            assert a["max"] < b["min"], c
+        else:
+            assert b["max"] < a["min"], c
+    a, b = m[(0, 80, 8)]["tc_L32_w4_s1"], m[(0, 80, 8)]["tc_L128_w4_s1"]
+    assert f"{a['mean']:.3f} against {b['mean']:.3f} at batch 8, context 80" in f
+
+
 def test_the_prediction_is_unchanged_since_it_was_merged():
     def git(*a):
         return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)

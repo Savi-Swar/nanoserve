@@ -179,22 +179,25 @@ harness (attention alone in a CUDA graph), so these are not a head-to-head.
 
 ### What follows
 
-The decision rule's first branch: `tc_L32_w4` passes `attn_correct`, is
-under 4.5 ms at batch 32, context 396, and at its split count, 1, is
-faster than the served kernel in every cell. It is served for
-grouped-query models at split count 1, which graph capture already
-forces, so capture needs no change. The re-measure is the shared-prefix
+The decision rule's first branch. All five tensor-core candidates qualify
+at split count 1: each passes `attn_correct`, takes 3.027 to 3.165 ms at
+batch 32, context 396 (under 4.5), and is faster than the served kernel in
+every cell. The rule does not say how to choose among qualifiers. The
+choice, made after the run, is the fastest at batch 32, context 396, the
+headline workload's batch: `tc_L32_w4`. It is served for grouped-query
+models at split count 1, which graph capture already forces, so capture
+needs no change. The re-measure is the shared-prefix
 and short-prompt workloads, both orders, with the step profile, against a
 new prediction committed first.
 
 ### Limits
 
 - One card, one run; the ranges are within the run.
-- The best tensor-core time at batch 8 with sharing (0.449 ms) is
-  `tc_L128_w4`; the served choice, `tc_L32_w4` at split 1, takes 0.661
-  there. It is the one fixed configuration that is fastest at batch 32,
-  context 396 and still under the served kernel everywhere; a tile chosen
-  per batch size is not tried here.
+- `tc_L32_w4` wins at batch 32, `tc_L128_w4` at batch 8 except unshared
+  context 396 (both at split 1, ranges apart). The best tensor-core time
+  at batch 8 with sharing (0.449 ms) is `tc_L128_w4`; `tc_L32_w4` takes
+  0.661 there, and 0.150 against 0.130 at batch 8, context 80. A tile
+  chosen per batch size is not tried here.
 - Attention alone, in a CUDA graph with every row at one context. The
   served step adds the rest of the layer, and serving mixes contexts.
 - The tensor-core kernel rounds the scaled query and the probabilities to
