@@ -253,6 +253,7 @@ def test_every_verdict_and_measured_value_is_recomputed():
         assert cells[2] == meas, (cells[0], cells[2], meas)
         assert cells[3] == ("hit" if verdict else "miss"), cells[0]
     missed = [k for k, (_, ok) in v.items() if not ok]
+    assert v["2"][1] and v["4"][1] and "Items 2 and 4 hold" in result()
     assert missed == ["6", "8"]
     words = {2: "Two"}
     assert f"{words[len(missed)]} of ten missed." in result()
@@ -326,6 +327,10 @@ def test_the_tables_are_the_run():
 
 def test_the_rule_prose():
     s, f, st = summ(), result(), prof()["step_b1"]["step_ms_median"]
+    off = [r for r in prof()["burst"] if not r["prefill_first"]]
+    assert {r["steps_before_full"] for r in off} == {1}
+    assert {len(r["prefills"]) for r in off} == {2}
+    assert "every rule-off burst took one decode step between them" in f
     assert f"about the step's {st:.1f} ms in each cell" in f
     served = json.loads((ROOT / "results" / "l4_tc_serve" / "summary.json").read_text())
 
@@ -411,15 +416,31 @@ def test_the_prefill_prose():
     assert "The bench now files attention kernels first" in f
 
     def nonfwd(r):
-        return (
-            r["phases_ms"].get("gather", 0) + r["phases_ms"]["kv_write"] + r["other_ms"]
-        ) / r["instrumented_ms"]
+        # the gather, the KV write and the table's Rest (the untimed time,
+        # sampling and the fused-table rebuild): everything but the forward
+        ph = r["phases_ms"]
+        parts = ph.get("gather", 0) + ph["kv_write"] + rest(r)
+        assert (
+            abs(parts / r["instrumented_ms"] - (1 - forward(r) / r["instrumented_ms"]))
+            < 1e-9
+        )
+        return parts / r["instrumented_ms"]
 
     assert (
         f"together are {100 * nonfwd(m):.1f}% of the miss admission and {100 * nonfwd(h):.1f}% of the hit one"
         in f
     )
     assert nonfwd(h) < 0.20 and "under the 20% the rule names" in f
+    assert f"by {100 * (0.20 - nonfwd(h)):.1f} points on the hit path" in f
+    # item 9 against the top-twelve limit: every kernel outside the twelve
+    # counted as attention filed under GEMM
+    outside = m["gpu_busy_ms"] - sum(k["gpu_ms"] for k in m["top_kernels"])
+    bound = (gemm(m) - outside) / m["gpu_busy_ms"]
+    assert (
+        f"has {outside:.1f} ms of kernels" in f
+        and f"would still be {100 * bound:.1f}%" in f
+    )
+    assert bound >= 0.55
     fm, fh = forward(m) / m["instrumented_ms"], forward(h) / h["instrumented_ms"]
     assert f"({100 * fm:.1f}% and {100 * fh:.1f}% at B=31)" in f
     assert f"miss path's GPU time ({100 * gemm(m) / m['gpu_busy_ms']:.1f}%)" in f
@@ -427,6 +448,10 @@ def test_the_prefill_prose():
 
 def test_the_gpu_and_timing_lines():
     p, f = prof(), result()
+    sha, date = _j("setup.result.json")["sha"], p["environment"]["date"]
+    assert f"commit `{sha[:12]}` with a clean tree" in f
+    d, hm = date[:10], date[11:16]
+    assert f"run on {d} at {hm} UTC" in f and date.endswith("+00:00")
     gb, gs = p["gpu_burst"], p["gpu_split"]
     assert gb["throttle_seen"] == ["sw_power_cap"] and gb["throttle_share"] == 1.0
     assert f"in every one of the {gb['n']} samples during the bursts" in f

@@ -228,8 +228,9 @@ By the rule written with the prediction:
   workloads, both orders, with its own written prediction.
 - The forward dominates the batched prefill (96.1% and 80.6% at B=31) and
   the GEMMs dominate the miss path's GPU time (85.3%). The gather, the KV
-  write and the rest together are 3.6% of the miss admission and 19.0% of
-  the hit one, under the 20% the rule names. So the next change to the
+  write and the rest (as the table counts them) together are 3.9% of the
+  miss admission and 19.4% of the hit one, under the 20% the rule names,
+  by 0.6 points on the hit path. So the next change to the
   prefill itself is padding and the GEMM shapes: packing the rows without
   left padding would remove about a quarter of the prefill's rows on
   both paths. The hit path's copies are second.
@@ -238,6 +239,9 @@ By the rule written with the prediction:
 
 - In-process: no HTTP, and the arrivals are a schedule, not the server's.
 - The attention and GEMM columns are corrected from the top twelve
-  kernels per admission, not from every kernel.
+  kernels per admission, not from every kernel. Item 9 holds either way:
+  outside the top twelve the miss admission at B=31 has 10.4 ms of
+  kernels, and if all of it were attention filed as GEMM the GEMM share
+  would still be 80.9%.
 - The 8.2 ms tokenizing time is from this Mac, not the L4 host.
 - One card, one session, at the card's power limit throughout the bursts.

@@ -195,3 +195,37 @@ def test_kernel_kind_files_attention_before_gemm():
         == "rest"
     )
     assert ap.kernel_kind("aten::scaled_dot_product_attention") == "rest"
+
+
+def test_kernel_split_files_the_attention_kernel_under_attention():
+    import types
+
+    from torch.autograd import DeviceType
+
+    def ev(key, us, count=1):
+        return types.SimpleNamespace(
+            key=key, count=count, device_type=DeviceType.CUDA, self_device_time_total=us
+        )
+
+    evs = [
+        ev(
+            "fmha_cutlassF_f16_aligned_64x128_rf_sm80(PyTorchMemEffAttention",
+            20_000.0,
+            28,
+        ),
+        ev(
+            "ampere_fp16_s16816gemm_fp16_128x128_ldg8_f2f_stages_64x3_tn", 150_000.0, 56
+        ),
+        ev(
+            "void at::native::elementwise_kernel<direct_copy_kernel_cuda>",
+            30_000.0,
+            112,
+        ),
+    ]
+    prof = types.SimpleNamespace(key_averages=lambda: evs)
+    r = ap.kernel_split(prof, 1)
+    assert r["attention_ms"] == pytest.approx(20.0)
+    assert r["gemm_ms"] == pytest.approx(150.0)
+    assert r["rest_ms"] == pytest.approx(30.0) and r["gpu_busy_ms"] == pytest.approx(
+        200.0
+    )
