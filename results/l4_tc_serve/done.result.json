@@ -1,0 +1,20 @@
+{
+ "parts": [
+  "cuda",
+  "stepprof",
+  "short_tc",
+  "headline_tc",
+  "summary"
+ ],
+ "rc": {
+  "cuda": 0,
+  "stepprof_f1": 0,
+  "stepprof_f3": 0,
+  "headline_tc_vllm_first": 0,
+  "headline_tc_nanoserve_first": 0,
+  "short_tc_vllm_first": 0,
+  "short_tc_nanoserve_first": 0,
+  "summary": 0
+ },
+ "minutes": 58.2
+}
