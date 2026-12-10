@@ -159,7 +159,12 @@ What the result decides:
   step directly.
 - If item 4 holds at 32 in both workloads, short prompts at 8 is not
   more than 10 ms slower, and item 8 holds, packing becomes the default
-  in its own PR.
+  in its own PR, with a cap: a batch with more prompt tokens than the
+  largest packed batch this run measured falls back to the padded path.
+  The packed row's attention and mask grow with the square of its total
+  tokens (31 prompts of 512 tokens would make a 15.9k by 15.9k mask), so
+  the default covers only the sizes measured here. The cap gets its own
+  CPU test in that PR.
 - If both become the default, the README's 7B L4 rows move to this run's
   `ps` figures. A flag that misses stays opt-in, and the result says
   which item missed and what the in-process split shows.
@@ -180,4 +185,8 @@ What the result decides:
 - Packing shares a cached prefix only between rows with the same block
   list. A row whose prefix is a shorter run of the same blocks gets its
   own copy.
+- The result covers short and shared-prefix prompts only: at most 515
+  packed tokens on a miss and 368 suffix tokens against 656 cached ones
+  on a hit. Long prompts are not measured, which is why the decision
+  rule caps the default.
 - Packing is not tested under tensor parallelism; this run is one GPU.

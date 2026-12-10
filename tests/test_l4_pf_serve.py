@@ -38,10 +38,10 @@ def git(*a):
 
 
 def until_results(path: str) -> str:
-    """The commit before the one that first added the run's results, or
-    HEAD while they are not committed."""
+    """The commit that first added the run's results, or HEAD while they
+    are not committed."""
     added = git("log", "--diff-filter=A", "--format=%H", "--", path).stdout.split()
-    return f"{added[-1]}^" if added else "HEAD"
+    return added[-1] if added else "HEAD"
 
 
 def full_history():

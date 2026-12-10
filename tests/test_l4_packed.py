@@ -40,10 +40,10 @@ def git(*a):
 
 
 def until_results(path: str) -> str:
-    """The commit before the one that first added the run's results, or
-    HEAD while they are not committed."""
+    """The commit that first added the run's results, or HEAD while they
+    are not committed."""
     added = git("log", "--diff-filter=A", "--format=%H", "--", path).stdout.split()
-    return f"{added[-1]}^" if added else "HEAD"
+    return added[-1] if added else "HEAD"
 
 
 def full_history():
@@ -140,7 +140,9 @@ def test_the_pin_has_both_flags_and_the_reviewed_code():
         "diff", "--name-only", w.REF, until_results("results/l4_packed")
     ).stdout.split()
     assert all(
-        f.startswith(("docs/", "tests/")) or f == "scripts/l4_packed.py" for f in files
+        f.startswith(("docs/", "tests/", "results/l4_packed/"))
+        or f == "scripts/l4_packed.py"
+        for f in files
     ), files
 
 
@@ -297,3 +299,17 @@ def test_the_prediction_has_ten_items_and_holds_its_own_estimates():
     assert 150 <= h - 120 and h - 70 <= 205 and "hit admission 150 to 205 ms" in f
     assert 88 <= h7 - 15 and h7 - 2 <= 102 and "hit admission takes 88 to 102 ms" in f
     assert "within 115 minutes" in f
+
+
+def test_the_default_is_capped_at_the_sizes_measured():
+    f = flat()
+    miss, hit = split("miss", 31), split("hit", 31)
+    assert rows(miss)[1] == 515 and rows(hit)[1] == 368
+    # the two distinct prefixes, gathered once each
+    assert sum(set(hit["cached_tokens"])) == 656
+    assert (
+        "at most 515 packed tokens on a miss and 368 suffix tokens against 656 cached ones"
+        in f
+    )
+    assert "falls back to the padded path" in f
+    assert f"{31 * 512 / 1000:.1f}k by {31 * 512 / 1000:.1f}k mask" in f
