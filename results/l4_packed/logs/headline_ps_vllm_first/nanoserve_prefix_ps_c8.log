@@ -1,0 +1,172 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+loading Qwen/Qwen2.5-7B-Instruct ...
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<05:19,  1.06it/s]Loading weights:   1%|          | 2/339 [00:01<02:57,  1.89it/s]Loading weights:  12%|█▏        | 41/339 [00:01<00:05, 52.05it/s]Loading weights:  16%|█▌        | 54/339 [00:01<00:04, 57.24it/s]Loading weights:  19%|█▉        | 65/339 [00:01<00:04, 61.68it/s]Loading weights:  22%|██▏       | 76/339 [00:01<00:04, 63.42it/s]Loading weights:  26%|██▌       | 88/339 [00:01<00:03, 71.83it/s]Loading weights:  29%|██▉       | 100/339 [00:02<00:03, 60.38it/s]Loading weights:  34%|███▎      | 114/339 [00:02<00:03, 72.44it/s]Loading weights:  37%|███▋      | 126/339 [00:02<00:02, 71.59it/s]Loading weights:  41%|████      | 138/339 [00:02<00:02, 75.32it/s]Loading weights:  44%|████▍     | 150/339 [00:02<00:02, 76.29it/s]Loading weights:  47%|████▋     | 160/339 [00:02<00:02, 78.26it/s]Loading weights:  51%|█████     | 173/339 [00:03<00:01, 86.77it/s]Loading weights:  54%|█████▍    | 183/339 [00:03<00:01, 89.57it/s]Loading weights:  57%|█████▋    | 193/339 [00:03<00:01, 90.10it/s]Loading weights:  60%|█████▉    | 203/339 [00:03<00:01, 82.12it/s]Loading weights:  63%|██████▎   | 212/339 [00:03<00:01, 77.70it/s]Loading weights:  65%|██████▍   | 220/339 [00:03<00:01, 74.03it/s]Loading weights:  68%|██████▊   | 232/339 [00:03<00:01, 78.65it/s]Loading weights:  72%|███████▏  | 244/339 [00:03<00:01, 84.73it/s]Loading weights:  75%|███████▍  | 253/339 [00:04<00:01, 81.77it/s]Loading weights:  77%|███████▋  | 262/339 [00:04<00:01, 50.06it/s]Loading weights:  83%|████████▎ | 280/339 [00:04<00:00, 64.05it/s]Loading weights:  85%|████████▍ | 288/339 [00:04<00:00, 60.60it/s]Loading weights:  87%|████████▋ | 295/339 [00:05<00:01, 42.11it/s]Loading weights:  90%|█████████ | 306/339 [00:05<00:00, 44.05it/s]Loading weights:  97%|█████████▋| 328/339 [00:05<00:00, 62.43it/s]Loading weights: 100%|██████████| 339/339 [00:05<00:00, 61.46it/s]
+/content/nanoserve-packed/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/content/nanoserve-packed/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-packed/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-packed/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-packed/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+  device=cuda dtype=torch.float16; warming up ...
+nanoserve on http://127.0.0.1:8711  (engine=paged_fused_graph_compiled, max_batch=8, max_queue=40, prefix_cache)
+  POST /generate   POST /generate {stream:true}   GET /metrics   GET /healthz   GET /info
+
+shutting down: draining in-flight requests ...
+  drained cleanly: True
+final metrics:
+# HELP nanoserve_requests_accepted_total Requests admitted.
+# TYPE nanoserve_requests_accepted_total counter
+nanoserve_requests_accepted_total 104
+# HELP nanoserve_requests_completed_total Requests finished.
+# TYPE nanoserve_requests_completed_total counter
+nanoserve_requests_completed_total 104
+# HELP nanoserve_requests_shed_total Requests refused (overload).
+# TYPE nanoserve_requests_shed_total counter
+nanoserve_requests_shed_total 0
+# HELP nanoserve_requests_cancelled_total Requests cancelled.
+# TYPE nanoserve_requests_cancelled_total counter
+nanoserve_requests_cancelled_total 0
+# HELP nanoserve_requests_timed_out_total Requests past deadline.
+# TYPE nanoserve_requests_timed_out_total counter
+nanoserve_requests_timed_out_total 0
+# HELP nanoserve_queue_depth Admitted, not finished.
+# TYPE nanoserve_queue_depth gauge
+nanoserve_queue_depth 0
+# HELP nanoserve_draining 1 while shutting down.
+# TYPE nanoserve_draining gauge
+nanoserve_draining 1
+# HELP nanoserve_running_requests Rows in the batch.
+# TYPE nanoserve_running_requests gauge
+nanoserve_running_requests 0
+# HELP nanoserve_kv_blocks_free Free KV blocks.
+# TYPE nanoserve_kv_blocks_free gauge
+nanoserve_kv_blocks_free 423
+# HELP nanoserve_kv_blocks_total KV pool size.
+# TYPE nanoserve_kv_blocks_total counter
+nanoserve_kv_blocks_total 424
+# HELP nanoserve_prefix_cache_hits_total nanoserve prefix cache hits total
+# TYPE nanoserve_prefix_cache_hits_total counter
+nanoserve_prefix_cache_hits_total 103
+# HELP nanoserve_prefix_tokens_reused_total nanoserve prefix tokens reused total
+# TYPE nanoserve_prefix_tokens_reused_total counter
+nanoserve_prefix_tokens_reused_total 32512
+# HELP nanoserve_prompt_tokens_total nanoserve prompt tokens total
+# TYPE nanoserve_prompt_tokens_total counter
+nanoserve_prompt_tokens_total 34574
+# HELP nanoserve_prefix_cache_evictions_total nanoserve prefix cache evictions total
+# TYPE nanoserve_prefix_cache_evictions_total counter
+nanoserve_prefix_cache_evictions_total 0
+# HELP nanoserve_prefix_cached_blocks nanoserve prefix cached blocks
+# TYPE nanoserve_prefix_cached_blocks gauge
+nanoserve_prefix_cached_blocks 328
+# HELP nanoserve_output_tokens_total Output tokens generated.
+# TYPE nanoserve_output_tokens_total counter
+nanoserve_output_tokens_total 13312
+# HELP nanoserve_throughput_tokens_per_second Output tokens per second since start.
+# TYPE nanoserve_throughput_tokens_per_second gauge
+nanoserve_throughput_tokens_per_second 68.4
+# HELP nanoserve_ttft_p99_ms TTFT p99, last 256 requests.
+# TYPE nanoserve_ttft_p99_ms gauge
+nanoserve_ttft_p99_ms 235.0
+# HELP nanoserve_time_to_first_token_seconds Arrival to first generated token.
+# TYPE nanoserve_time_to_first_token_seconds histogram
+nanoserve_time_to_first_token_seconds_bucket{le="0.025"} 0
+nanoserve_time_to_first_token_seconds_bucket{le="0.05"} 0
+nanoserve_time_to_first_token_seconds_bucket{le="0.1"} 21
+nanoserve_time_to_first_token_seconds_bucket{le="0.25"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="0.5"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="1.0"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="2.5"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="5.0"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="10.0"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="30.0"} 104
+nanoserve_time_to_first_token_seconds_bucket{le="+Inf"} 104
+nanoserve_time_to_first_token_seconds_sum 16.71199568199927
+nanoserve_time_to_first_token_seconds_count 104
+# HELP nanoserve_time_per_output_token_seconds Mean gap between a request's output tokens after the first.
+# TYPE nanoserve_time_per_output_token_seconds histogram
+nanoserve_time_per_output_token_seconds_bucket{le="0.005"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.01"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.02"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.04"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.08"} 104
+nanoserve_time_per_output_token_seconds_bucket{le="0.16"} 104
+nanoserve_time_per_output_token_seconds_bucket{le="0.32"} 104
+nanoserve_time_per_output_token_seconds_bucket{le="0.64"} 104
+nanoserve_time_per_output_token_seconds_bucket{le="1.28"} 104
+nanoserve_time_per_output_token_seconds_bucket{le="+Inf"} 104
+nanoserve_time_per_output_token_seconds_sum 6.08897335629923
+nanoserve_time_per_output_token_seconds_count 104
+# HELP nanoserve_request_latency_seconds Arrival to finish.
+# TYPE nanoserve_request_latency_seconds histogram
+nanoserve_request_latency_seconds_bucket{le="0.1"} 0
+nanoserve_request_latency_seconds_bucket{le="0.25"} 0
+nanoserve_request_latency_seconds_bucket{le="0.5"} 0
+nanoserve_request_latency_seconds_bucket{le="1.0"} 0
+nanoserve_request_latency_seconds_bucket{le="2.5"} 0
+nanoserve_request_latency_seconds_bucket{le="5.0"} 0
+nanoserve_request_latency_seconds_bucket{le="10.0"} 104
+nanoserve_request_latency_seconds_bucket{le="30.0"} 104
+nanoserve_request_latency_seconds_bucket{le="60.0"} 104
+nanoserve_request_latency_seconds_bucket{le="120.0"} 104
+nanoserve_request_latency_seconds_bucket{le="+Inf"} 104
+nanoserve_request_latency_seconds_sum 790.0116119320014
+nanoserve_request_latency_seconds_count 104
+# HELP nanoserve_queue_wait_seconds Arrival to admission into the running batch.
+# TYPE nanoserve_queue_wait_seconds histogram
+nanoserve_queue_wait_seconds_bucket{le="0.001"} 0
+nanoserve_queue_wait_seconds_bucket{le="0.01"} 22
+nanoserve_queue_wait_seconds_bucket{le="0.05"} 22
+nanoserve_queue_wait_seconds_bucket{le="0.1"} 104
+nanoserve_queue_wait_seconds_bucket{le="0.25"} 104
+nanoserve_queue_wait_seconds_bucket{le="0.5"} 104
+nanoserve_queue_wait_seconds_bucket{le="1.0"} 104
+nanoserve_queue_wait_seconds_bucket{le="2.5"} 104
+nanoserve_queue_wait_seconds_bucket{le="5.0"} 104
+nanoserve_queue_wait_seconds_bucket{le="10.0"} 104
+nanoserve_queue_wait_seconds_bucket{le="+Inf"} 104
+nanoserve_queue_wait_seconds_sum 6.767463169000166
+nanoserve_queue_wait_seconds_count 104
+# HELP nanoserve_prompt_tokens Prompt length per request.
+# TYPE nanoserve_prompt_tokens histogram
+nanoserve_prompt_tokens_bucket{le="8"} 0
+nanoserve_prompt_tokens_bucket{le="16"} 0
+nanoserve_prompt_tokens_bucket{le="32"} 0
+nanoserve_prompt_tokens_bucket{le="64"} 0
+nanoserve_prompt_tokens_bucket{le="128"} 0
+nanoserve_prompt_tokens_bucket{le="256"} 0
+nanoserve_prompt_tokens_bucket{le="512"} 104
+nanoserve_prompt_tokens_bucket{le="1024"} 104
+nanoserve_prompt_tokens_bucket{le="2048"} 104
+nanoserve_prompt_tokens_bucket{le="4096"} 104
+nanoserve_prompt_tokens_bucket{le="+Inf"} 104
+nanoserve_prompt_tokens_sum 34574.0
+nanoserve_prompt_tokens_count 104
+# HELP nanoserve_output_tokens Output length per request.
+# TYPE nanoserve_output_tokens histogram
+nanoserve_output_tokens_bucket{le="8"} 0
+nanoserve_output_tokens_bucket{le="16"} 0
+nanoserve_output_tokens_bucket{le="32"} 0
+nanoserve_output_tokens_bucket{le="64"} 0
+nanoserve_output_tokens_bucket{le="128"} 104
+nanoserve_output_tokens_bucket{le="256"} 104
+nanoserve_output_tokens_bucket{le="512"} 104
+nanoserve_output_tokens_bucket{le="1024"} 104
+nanoserve_output_tokens_bucket{le="2048"} 104
+nanoserve_output_tokens_bucket{le="4096"} 104
+nanoserve_output_tokens_bucket{le="+Inf"} 104
+nanoserve_output_tokens_sum 13312.0
+nanoserve_output_tokens_count 104
+# HELP nanoserve_requests_finished_total Requests finished, by status and finish reason.
+# TYPE nanoserve_requests_finished_total counter
+nanoserve_requests_finished_total{status="done",reason="length"} 104
+# HELP nanoserve_adapter_requests_total Requests finished, by LoRA adapter (base = none).
+# TYPE nanoserve_adapter_requests_total counter
+nanoserve_adapter_requests_total{adapter="base"} 104
+
+bye.

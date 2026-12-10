@@ -190,3 +190,185 @@ What the result decides:
   on a hit. Long prompts are not measured, which is why the decision
   rule caps the default.
 - Packing is not tested under tensor parallelism; this run is one GPU.
+
+## Result
+
+Run files: [results/l4_packed/](../results/l4_packed/). One L4 (Modal
+L4C4), commit `486445f7b869` with a clean tree, every part rc 0. The
+in-process part started at 09:27 UTC on 2026-12-10, after the prediction
+was merged (`828474c`, 09:22 UTC). It took 2.6 minutes. The four serving
+sessions took 21.1 to 23.5 minutes each, 90.1 minutes for all parts,
+after 1.8 minutes of setup. The card was at its power limit
+(`sw_power_cap`) in all 72 runs.
+
+<!-- ps-score:start -->
+| # | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 1 | `pf` within 2% (tokens/s) and 15% (TTFT) of the last session | tokens/s -0.1% to +0.1%; TTFT -1.9% to +1.6% | hit |
+| 2 | `ps` tail 50–75 ms shorter; tail/127 within 0.5 ms of `pf` tail/128 | 58.6 to 66.0 ms shorter; per step within 0.03 ms | hit |
+| 3 | `ps` TPOT p50 0.5–1.1% below `pf`, ranges apart | 0.78% to 0.82% below, apart in all 4 | hit |
+| 4 | TTFT `ps` − `pf`: short c32 -25 to -70 (apart); shared c32 -60 to -120 (apart); shared c8 0 to -25; short c8 within 10 | short c32 -29.6 (apart); shared c32 -0.8; shared c8 -2.1; short c8 -0.1 | miss |
+| 5 | `ps`/`pf` tokens/s 1.005–1.013 at c8, 1.008–1.025 at c32, apart in at least 3 | c8 1.0076, 1.0076; c32 1.0079, 1.0112; apart in 3 | miss |
+| 6 | TTFT against vLLM: below at c8; short c32 at most +10; shared c32 within 40; tokens/s 0.990–1.002 at c8, 1.008–1.035 at c32 | c8 -21.2 and -19.1 ms; short c32 -14.0; shared c32 +86.8; tokens/s c8 0.993, 0.996, c32 1.012, 1.013 | miss |
+| 7 | in process: miss 31 185–220 ms, hit 31 150–205, hit 7 88–102 | miss 31 191.0, hit 31 251.7, hit 7 101.3 | miss |
+| 8 | paths packing does not touch within 7% of the admission run | miss 1 +0.11%, miss 7 -7.02%, hit 1 +0.33% | miss |
+| 9 | gather at hit 31 at most 5 ms | 8.8 ms | miss |
+| 10 | flags as given, every part rc 0, within 115 minutes | as given, rc 0, ended within 97 minutes | hit |
+<!-- ps-score:end -->
+
+Four of ten hit. The skip did what the prediction said: each wave's tail
+lost one step, and time per output token fell by the 0.8% the rule had
+added. Tokens/s rose 0.76% to 0.79% in the three cells where packing
+changed little, and 1.12% on short prompts at 32.
+
+Packing worked on short prompts and not on shared prefix. On short
+prompts at 32, time to first token fell 29.6 ms with the ranges apart.
+On shared prefix at 32 it fell 0.8 ms. In process, the packed hit batch
+lost 55 ms of GEMM and gained 50 ms of attention.
+
+In the score, pairs of figures are shared prefix first, then short
+prompts. Item 5 missed by a hair: the shared c32 ratio is 1.00794, under
+the 1.008 floor.
+
+### Time to first token
+
+Time to first token p50, mean over six runs (min–max), ms:
+
+<!-- ps-ttft:start -->
+| Workload | Concurrency | pf | ps | ps − pf | Apart | vLLM | ps − vLLM |
+|---|---|---|---|---|---|---|---|
+| shared prefix | 8 | 188.6 (181.2–202.6) | 186.5 (180.7–196.6) | -2.1 | no | 207.7 (172.9–267.4) | -21.2 |
+| shared prefix | 32 | 367.4 (354.1–383.4) | 366.6 (353.4–393.9) | -0.8 | no | 279.8 (257.6–311.1) | +86.8 |
+| short prompts | 8 | 162.1 (160.7–164.2) | 162.0 (161.0–165.4) | -0.1 | no | 181.1 (180.2–182.3) | -19.1 |
+| short prompts | 32 | 297.3 (292.4–301.3) | 267.7 (256.6–277.5) | -29.6 | yes | 281.7 (261.7–289.4) | -14.0 |
+<!-- ps-ttft:end -->
+
+On short prompts, `ps`'s time to first token is now below vLLM's mean at
+both concurrencies. At 32 the ranges overlap, so that is not a measured
+lead. On shared prefix at 32, nanoserve still trails vLLM by 86.8 ms.
+
+### Throughput and time per token
+
+Tokens/s, mean over six runs (min–max), and time per output token p50, ms:
+
+<!-- ps-tps:start -->
+| Workload | Concurrency | pf | ps | vLLM | ps/pf | ps/vLLM | ps/vLLM apart | TPOT pf | TPOT ps |
+|---|---|---|---|---|---|---|---|---|---|
+| shared prefix | 8 | 133.0 (132.8–133.2) | 134.0 (133.8–134.2) | 135.0 (134.2–135.3) | 1.0076 | 0.993 | yes | 59.11 | 58.64 |
+| shared prefix | 32 | 482.8 (479.0–484.8) | 486.6 (483.3–488.3) | 481.0 (473.9–484.5) | 1.0079 | 1.012 | no | 63.70 | 63.20 |
+| short prompts | 8 | 134.5 (134.4–134.6) | 135.5 (135.4–135.6) | 136.1 (136.0–136.2) | 1.0076 | 0.996 | yes | 58.66 | 58.21 |
+| short prompts | 32 | 492.4 (491.2–493.0) | 498.0 (495.8–499.1) | 491.4 (489.8–492.8) | 1.0112 | 1.013 | yes | 63.05 | 62.53 |
+<!-- ps-tps:end -->
+
+On short prompts at concurrency 32, `ps` serves 1.3% more tokens/s than
+vLLM, with the ranges apart: its slowest run (495.8) beat vLLM's fastest
+(492.8). On shared prefix at 32 the 1.2% lead is inside the noise. At
+concurrency 8 nanoserve is 0.4% to 0.7% behind, with the ranges apart.
+
+### The skip
+
+Time from a wave's last first token to its last finished request, median
+over the waves, ms:
+
+<!-- ps-tail:start -->
+| Workload | Concurrency | pf | ps | Shorter by | pf / 128 | ps / 127 |
+|---|---|---|---|---|---|---|
+| shared prefix | 8 | 7507.6 | 7448.5 | 59.1 | 58.65 | 58.65 |
+| shared prefix | 32 | 8094.6 | 8031.7 | 63.0 | 63.24 | 63.24 |
+| short prompts | 8 | 7451.4 | 7392.7 | 58.6 | 58.21 | 58.21 |
+| short prompts | 32 | 8012.4 | 7946.4 | 66.0 | 62.60 | 62.57 |
+<!-- ps-tail:end -->
+
+With the skip, the tail is 127 step-times, the 127 tokens each late row
+makes after its first. The step the rule moved to the end of the wave is
+gone.
+
+### Packing, in process
+
+Admission time, median of five, ms (`admitprof_packed` against the
+admission run, a different card instance):
+
+<!-- ps-admit:start -->
+| Path | Batch | Packing runs | Admission run, ms | This run, ms | Change |
+|---|---|---|---|---|---|
+| miss | 31 | yes | 247.4 | 191.0 | -22.78% |
+| hit | 31 | yes | 271.8 | 251.7 | -7.39% |
+| hit | 7 | yes | 103.2 | 101.3 | -1.87% |
+| miss | 1 | no | 68.7 | 68.8 | +0.11% |
+| miss | 7 | no (captured graph) | 96.8 | 90.0 | -7.02% |
+| hit | 1 | no | 75.9 | 76.2 | +0.33% |
+<!-- ps-admit:end -->
+
+Where the batch-31 time went, GPU ms per admission, admission run →
+this run. Attention is the memory-efficient attention kernel; copies are
+the `direct_copy` and `CatArrayBatchedCopy` kernels. The admission run's
+profiler filed the attention kernel under GEMM (a fault
+[its result](l4_admit.md#result) records), so its GEMM figures here have
+the attention kernel taken out:
+
+<!-- ps-split:start -->
+| Path | Batch | GEMM | Attention | Copies | Gather | Admission |
+|---|---|---|---|---|---|---|
+| miss | 31 | 203.8 → 150.9 | 5.4 → 7.7 | 2.7 → 1.8 | – | 247.4 → 191.0 |
+| hit | 31 | 146.7 → 91.6 | 21.8 → 72.1 | 42.0 → 31.4 | 13.3 → 8.8 | 271.8 → 251.7 |
+<!-- ps-split:end -->
+
+On the miss path GEMM time fell 52.9 ms, more than the one tile in six
+(35 ms) the kernel names suggested, and attention grew 2.3 ms. Part of
+the 22.78% drop in admission time is the card instance, not packing
+(below).
+
+On the hit path GEMM time fell 55.1 ms, also more than predicted, but
+attention grew 50.3 ms: it took back 91% of the GEMM saving. The packed
+row puts 368 suffix queries against all 1,024 keys (both prefixes and
+every suffix) under one mask: 376.8k query-key pairs, where the 31
+padded rows held 174.6k (16 queries against 352 keys each). The kernel
+computes the masked pairs too. That is arithmetic on the shapes; why the
+kernel takes 3.3 times as long for 2.2 times the pairs is not measured.
+The copies fell 10.6 ms, not most of 42.0, and the gather of two
+prefixes took 8.8 ms against 4.0 ms for one at batch 1.
+
+Item 8 missed on a path packing does not run: the miss batch of 7 goes
+through the captured graph in both runs, and it was 7.02% faster here.
+That this is the card instance and not the change is an inference. The
+data fit it: that batch ran the same 12 top kernels and 1,422 kernels per
+admission in both runs, and during the in-process part this card's mean
+SM clock was 1,724 MHz against 1,594 (8.2% higher), at most 62.5 C
+against 80.6. It is still a miss against the written range.
+
+The same card effect would reach the batch-31 rows. 7.02% of the hit
+batch's old 271.8 ms is 19.1 ms, nearly all of the 20.1 ms it saved in
+process, so in process packing's net effect on the hit path is not told
+apart from the card's. The served shared-prefix TTFT moved 0.8 ms.
+`ps`'s runs there spread over 40.5 ms (353.4 to 393.9), so the served
+figure could not resolve a 20 ms change either.
+
+### What follows
+
+By the rule written with the prediction:
+
+- Items 2 and 3 hold, so the skip becomes the default, and the
+  prefill-first rule with it, in one PR.
+- Item 4 missed on shared prefix at 32 (and item 8 missed), so packing
+  stays opt-in. The in-process split above is why: packed attention on
+  the hit path costs most of what packed GEMMs save.
+- Only one flag becomes the default, so the README's 7B L4 rows do not
+  move to `ps` figures; `ps` carries packing.
+
+The next packing change is to keep the GEMMs packed and run attention
+per prompt, so each suffix computes only against its own prefix and
+itself. On the miss path the packed attention cost 2.3 ms; on the hit
+path it is the 50 ms that cancelled the GEMM saving.
+
+### Limits
+
+- `ps` carries both flags. The skip's share is read from the tail and
+  time per token, packing's from time to first token and the in-process
+  part; no server ran either alone.
+- The in-process comparison is across two card instances; the
+  captured-graph batch of 7 moved 7.02% with no code change on its path.
+- Why the masked attention kernel is slower per pair is not measured.
+- The wall time in item 10 is bounded from control's spawn record (09:22
+  UTC), the in-process part's start and the parts' minutes; the weight
+  fetch is not timed in the bundle.
+- One card, one session per order, at the card's power limit throughout.

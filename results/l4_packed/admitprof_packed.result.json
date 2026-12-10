@@ -1,0 +1,10 @@
+{
+ "rc": 0,
+ "minutes": 2.6,
+ "cmd": ".venv/bin/python -m bench.admitprof --model Qwen/Qwen2.5-7B-Instruct --device cuda --engine paged_fused_graph_compiled --out /content/l4_packed_out/admitprof_packed.json",
+ "env": {
+  "NANOSERVE_GRAPH_PREFILL": "1",
+  "NANOSERVE_FUSED_ATTN": "3",
+  "NANOSERVE_PACKED_PREFILL": "1"
+ }
+}
