@@ -656,8 +656,10 @@ def test_the_readme_row_is_the_default_d():
     ]
     assert {f"{x['ratio']:.2f}" for x in c8} == {"0.99"} and all(x["apart"] for x in c8)
     assert (
-        "at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart" in row
+        "at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order"
+        in row
     )
+    assert "0.99x at concurrency 8 with ranges apart in each order" in readme
     t8 = [
         cell(k, 8, "pooled")["d_vs_vllm"]["ttft_p50_ms_diff"]
         for k in ("short_pp", "headline_pp")
