@@ -1136,6 +1136,15 @@ generated or mapped to a committed result.
   [served](docs/l4_tc_serve.md#result)). At concurrency 8 it serves 0.99x
   with ranges apart, and its first token comes later at both
   concurrencies.
+- **The default engine as shipped is not measured on a GPU.** The
+  prefill-first rule and the idle-step skip are on by default, and packed
+  prefill is off. The L4 run that licensed the default ran the skip only
+  together with packed prefill ([result](docs/l4_packed.md#result)). That
+  the skip shortens each wave by a step without packing is an inference
+  from what each flag moves, not a measurement. The 7B L4 figures above
+  are from servers with both off. The next GPU session runs the shipped
+  default as its own server (`nanoserve_prefix_default` in
+  `bench.compare`).
 - **The time-to-first-token prediction missed.** The
   [prediction](results/ttft_prediction_t4.md), committed before the run, put
   the admit fix at 55 to 62 ms; it measured 66.5. In-process
