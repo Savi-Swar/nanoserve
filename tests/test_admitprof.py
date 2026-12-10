@@ -167,3 +167,31 @@ def test_run_bursts_warms_each_cell_and_alternates_the_arms(svc, monkeypatch):
     assert calls == want
     # the untimed warm burst is not in the rows
     assert len(rows) == 12 and [r["rep"] for r in rows[:6]] == [0, 0, 1, 1, 2, 2]
+
+
+def test_kernel_kind_files_attention_before_gemm():
+    # the kernel names from results/l4_admit/admitprof.json
+    fmha = "fmha_cutlassF_f16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t"
+    assert ap.kernel_kind(fmha) == "attention"
+    assert (
+        ap.kernel_kind(
+            "void cutlass::Kernel2<cutlass_80_tensorop_f16_s16816gemm_relu_f16_256x128>"
+        )
+        == "gemm"
+    )
+    assert (
+        ap.kernel_kind("ampere_fp16_s16816gemm_fp16_128x128_ldg8_f2f_stages_64x3_tn")
+        == "gemm"
+    )
+    assert (
+        ap.kernel_kind("pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits>")
+        == "attention"
+    )
+    assert ap.kernel_kind("_fused_rope_kv_attn_gqa_kernel") == "attention"
+    assert (
+        ap.kernel_kind(
+            "void at::native::elementwise_kernel<128, 4, direct_copy_kernel_cuda>"
+        )
+        == "rest"
+    )
+    assert ap.kernel_kind("aten::scaled_dot_product_attention") == "rest"
