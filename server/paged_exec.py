@@ -112,23 +112,29 @@ class PagedKVStore:
             self._flat(self.key[li]).index_copy_(0, s, k)
             self._flat(self.val[li]).index_copy_(0, s, v)
 
-    def write_batch(self, tables, lengths, k_layers, v_layers, starts=None):
+    def write_batch(
+        self, tables, lengths, k_layers, v_layers, starts=None, offsets=None
+    ):
         """Write a left-padded prompt batch in one index_copy_ per layer.
         k_layers[li]/v_layers[li] are [B', n_kv, W, head_dim] with prompt j's
         `lengths[j]` tokens at positions W - lengths[j] .. W; rows past
         len(tables) are ignored. Row j lands at sequence positions
         starts[j] .. starts[j] + lengths[j] (default 0: a whole prompt; a
         prefix hit's suffix starts after its cached blocks). Same values as
-        one write_range per row, without the per-row launches."""
+        one write_range per row, without the per-row launches. With
+        `offsets` the batch is packed instead: one row whose prompt j holds
+        columns offsets[j] .. offsets[j] + lengths[j]."""
         W = k_layers[0].shape[2]
         rows, cols, slots = [], [], []
         bs = self.block_size
         if starts is None:
             starts = [0] * len(tables)
         for j, (table, n, a) in enumerate(zip(tables, lengths, starts)):
+            c0 = W - n if offsets is None else offsets[j]
+            r0 = j if offsets is None else 0
             for p in range(n):
-                rows.append(j)
-                cols.append(W - n + p)
+                rows.append(r0)
+                cols.append(c0 + p)
                 q = a + p
                 slots.append(table[q // bs] * bs + q % bs)
         dev0 = self.layer_dev[0]
@@ -156,6 +162,23 @@ class PagedKVStore:
             s = by[str(self.layer_dev[li])]
             self._flat(self.key[li]).index_copy_(0, s, k_last[li].to(s.device))
             self._flat(self.val[li]).index_copy_(0, s, v_last[li].to(s.device))
+
+    def gather_packed(self, tables, lengths):
+        """The KV of several sequences end to end in one row: keys[li] and
+        values[li] are [1, n_kv, sum(lengths), head_dim], sequence j at
+        columns sum(lengths[:j]) onward. No padding."""
+        dev = self.key[0].device
+        idx = torch.cat([self._slots(tb, 0, L, dev) for tb, L in zip(tables, lengths)])
+        N = idx.numel()
+        flat_by = self._per_dev(idx)
+        keys, vals = [], []
+        for li in range(self.n_layers):
+            flat_idx = flat_by[str(self.layer_dev[li])]
+            k = self._flat(self.key[li]).index_select(0, flat_idx)
+            v = self._flat(self.val[li]).index_select(0, flat_idx)
+            keys.append(k.view(1, N, self.n_kv, self.head_dim).transpose(1, 2))
+            vals.append(v.view(1, N, self.n_kv, self.head_dim).transpose(1, 2))
+        return keys, vals
 
     def gather_batch(self, tables, lengths, T_max):
         """Left-padded KV for the whole batch. Returns (keys, values, mask)
@@ -242,6 +265,35 @@ class CppAllocator:
 PREFIX_MIN_TOKENS = 128
 
 
+def packed_prefill_enabled() -> bool:
+    """NANOSERVE_PACKED_PREFILL=1: a batched prefill that is not captured
+    runs its prompts end to end in one row, with a block-diagonal causal
+    mask, instead of left-padded to the longest; prefix hits keep one copy
+    of each distinct cached prefix (docs/l4_packed.md)."""
+    return os.environ.get("NANOSERVE_PACKED_PREFILL", "0") == "1"
+
+
+def packed_mask(segs: list[int], past: list[int], past_of: list[int], dtype, dev):
+    """Additive [1, 1, T, P + T] mask for a packed prefill. Row j's T_j =
+    segs[j] queries sit at columns P + sum(segs[:j]) onward; they see every
+    key of past block past_of[j] (past[k] keys each, laid end to end before
+    the queries; -1 for none) and their own row's keys causally."""
+    T, P = sum(segs), sum(past)
+    seg = torch.repeat_interleave(
+        torch.arange(len(segs), device=dev), torch.tensor(segs, device=dev)
+    )
+    q = torch.arange(T, device=dev)
+    allow = (seg[:, None] == seg[None, :]) & (q[None, :] <= q[:, None])
+    if P:
+        pseg = torch.repeat_interleave(
+            torch.arange(len(past), device=dev), torch.tensor(past, device=dev)
+        )
+        owner = torch.tensor(past_of, device=dev)[seg]
+        allow = torch.cat([owner[:, None] == pseg[None, :], allow], dim=1)
+    neg = torch.finfo(dtype).min
+    return torch.where(allow, 0.0, neg).to(dtype)[None, None]
+
+
 def graph_prefill_enabled() -> bool:
     """NANOSERVE_GRAPH_PREFILL=1: capture the batched prefill in CUDA graphs
     on the single-device graphed engines (kernels/graph_prefill.py)."""
@@ -319,6 +371,7 @@ class PagedBatchState:
         # and a CUDA device; silently stays un-graphed otherwise.
         self._graphed = None
         self._graph_prefill = None
+        self.packed_prefill = packed_prefill_enabled()
         # blocks the state holds for itself (graph mode's scratch block);
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
@@ -465,7 +518,10 @@ class PagedBatchState:
                 raise
             if hits:
                 try:
-                    self._add_prefix(hits)
+                    if self.packed_prefill and len(hits) > 1:
+                        self._add_prefix_packed(hits)
+                    else:
+                        self._add_prefix(hits)
                 except Exception:
                     for _, _, _, sid in hits:
                         self.alloc.free_seq(sid)
@@ -537,6 +593,64 @@ class PagedBatchState:
             r.cached_tokens = a
             self._admit_row(r, ids, sid, int(first[i]), t)
 
+    @torch.no_grad()
+    def _add_prefix_packed(self, hits):
+        """_add_prefix with the suffixes end to end in one row. Rows whose
+        cached blocks are the same share one copy of that past (on the
+        shared-prefix workload every row does), so the past is gathered once
+        per distinct prefix, not once per row, and nothing is padded."""
+        dev = self.m.device
+        bs = self.block_size
+        Lh = [len(b) * bs for _, _, b, _ in hits]
+        suf = [ids[a:] for (_, ids, _, _), a in zip(hits, Lh)]
+        uniq: dict[tuple, int] = {}
+        for _, _, b, _ in hits:
+            uniq.setdefault(tuple(b), len(uniq))
+        past_of = [uniq[tuple(b)] for _, _, b, _ in hits]
+        tables = list(uniq)
+        plen = [len(b) * bs for b in tables]
+        keys, vals = self.store.gather_packed([list(b) for b in tables], plen)
+        P = sum(plen)
+        cache = DynamicCache()
+        for li in range(self.store.n_layers):
+            cache.update(keys[li], vals[li], li)
+        segs = [len(x) for x in suf]
+        T = sum(segs)
+        offs = [sum(segs[:j]) for j in range(len(segs))]
+        ids_cat = [tok for x in suf for tok in x]
+        pos = [p for x, a in zip(suf, Lh) for p in range(a, a + len(x))]
+        out = self.m.model(
+            input_ids=torch.tensor([ids_cat], device=dev),
+            attention_mask=packed_mask(segs, plen, past_of, self.m.dtype, dev),
+            position_ids=torch.tensor([pos], device=dev),
+            past_key_values=cache,
+            use_cache=True,
+            cache_position=torch.arange(P, P + T, device=dev),
+            logits_to_keep=torch.tensor(
+                [o + n - 1 for o, n in zip(offs, segs)], device=dev
+            ),
+        )
+        rs = [r for r, _, _, _ in hits]
+        first = _sample_batch(out.logits[0], rs)
+        self.m.sync()
+        t = time.perf_counter()
+        full = out.past_key_values
+        n_l = self.store.n_layers
+        sids = [sid for _, _, _, sid in hits]
+        self.store.write_batch(
+            [self.alloc.tables[sid] for sid in sids],
+            segs,
+            [full.layers[li].keys[:, :, P:, :] for li in range(n_l)],
+            [full.layers[li].values[:, :, P:, :] for li in range(n_l)],
+            starts=Lh,
+            offsets=offs,
+        )
+        for i, ((r, ids, _, sid), a) in enumerate(zip(hits, Lh)):
+            self.alloc.register(sid, ids, len(ids))
+            self.alloc.note(len(ids), a)
+            r.cached_tokens = a
+            self._admit_row(r, ids, sid, int(first[i]), t)
+
     def _admit_row(self, r: Request, ids: list[int], sid: int, tok: int, t: float):
         r.output_tokens.append(tok)
         r.first_token_time = t
@@ -566,6 +680,25 @@ class PagedBatchState:
             # captured prefill: the batch left-padded to a length bucket
             _, last_logits, gk, gv = gp
             first = _sample_batch(last_logits, reqs)
+        elif self.packed_prefill and len(reqs) > 1:
+            # packed: the prompts end to end in one row, block-diagonal
+            # causal mask, no padded rows for the GEMMs to run
+            segs = [len(x) for x in enc]
+            offs = [sum(segs[:j]) for j in range(len(segs))]
+            out = self.m.model(
+                input_ids=torch.tensor([[t for x in enc for t in x]], device=dev),
+                attention_mask=packed_mask(segs, [], [], self.m.dtype, dev),
+                position_ids=torch.tensor(
+                    [[p for x in enc for p in range(len(x))]], device=dev
+                ),
+                past_key_values=DynamicCache(),
+                use_cache=True,
+                logits_to_keep=torch.tensor(
+                    [o + n - 1 for o, n in zip(offs, segs)], device=dev
+                ),
+            )
+            gcache = out.past_key_values
+            first = _sample_batch(out.logits[0], reqs)
         elif self._graphed is not None and hasattr(self._graphed, "prefill"):
             # direct-stage prefill: hook-free layer calls, last-position
             # lm_head only. Same padded batch, same additive semantics the
@@ -608,8 +741,14 @@ class PagedBatchState:
             self.alloc.add_seq(sid, r.prompt_len + r.sampling.max_tokens)
             sids.append(sid)
         # every row's prompt KV in one scatter per layer
+        packed = gp is None and self.packed_prefill and len(reqs) > 1
+        lens = [len(x) for x in enc]
         self.store.write_batch(
-            [self.alloc.tables[sid] for sid in sids], [len(x) for x in enc], gk, gv
+            [self.alloc.tables[sid] for sid in sids],
+            lens,
+            gk,
+            gv,
+            offsets=[sum(lens[:j]) for j in range(len(lens))] if packed else None,
         )
         for j, (r, ids, sid) in enumerate(zip(reqs, enc, sids)):
             L = len(ids)

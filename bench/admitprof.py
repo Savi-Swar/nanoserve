@@ -281,6 +281,9 @@ def instrument(state, sync, bucket: dict) -> list:
         undo.append((obj, name))
 
     shadow(state.store, "gather_batch", "gather")
+    if hasattr(state.store, "gather_packed"):
+        # the packed hit path (NANOSERVE_PACKED_PREFILL) gathers here
+        shadow(state.store, "gather_packed", "gather")
     shadow(state.store, "write_batch", "kv_write")
     shadow(state, "_rebuild_fused", "rebuild")
     # the forward: whichever prefill the batch takes

@@ -81,6 +81,15 @@ cap is recorded and the rest still run:
             one session with the tensor-core kernel, shared prefix
             (headline_pf) or short prompts (short_pf), concurrency 8 and 32,
             in two orders: vLLM first, and the rule-on server first
+  admitprof_packed
+            (not in the default parts) admitprof with
+            NANOSERVE_PACKED_PREFILL=1: the same bursts and split, the
+            batched prefills packed
+  headline_ps, short_ps
+            (not in the default parts) vLLM, nanoserve_prefix_pf and
+            nanoserve_prefix_ps (the rule on with NANOSERVE_PACKED_PREFILL=1
+            and NANOSERVE_SKIP_IDLE_STEP=1) in one session, as headline_pf
+            and short_pf
   headline_gqa
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
@@ -471,6 +480,24 @@ def main() -> int:
         ):
             name = f"short_tc_{order}"
             rc[name] = compare(name, servers, COMPILED, SHORT_8_32, TC)
+    if "admitprof_packed" in PARTS:
+        rc["admitprof_packed"] = profile(
+            "admitprof_packed",
+            f".venv/bin/python -m bench.admitprof --model {MODEL} --device cuda "
+            f"--engine {COMPILED} --out {OUT}/admitprof_packed.json",
+            {**TC, "NANOSERVE_PACKED_PREFILL": "1"},
+        )
+    for part, extra in (("headline_ps", SHARED), ("short_ps", SHORT_8_32)):
+        if part not in PARTS:
+            continue
+        # rule on, and rule on with packed prefill and the idle-step skip,
+        # next to each other in both orders (docs/l4_packed.md)
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix_pf nanoserve_prefix_ps"),
+            ("nanoserve_first", "nanoserve_prefix_ps nanoserve_prefix_pf vllm"),
+        ):
+            name = f"{part}_{order}"
+            rc[name] = compare(name, servers, COMPILED, extra, TC)
     for part, extra in (("headline_pf", SHARED), ("short_pf", SHORT_8_32)):
         if part not in PARTS:
             continue

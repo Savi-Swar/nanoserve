@@ -23,6 +23,10 @@ _SENTINEL = object()
 # to admission, without a decode step, when more requests arrived during its
 # prefill and no row in the batch has decoded yet (PagedContinuousEngine).
 PREFILL_FIRST = os.environ.get("NANOSERVE_PREFILL_FIRST", "0") == "1"
+# NANOSERVE_SKIP_IDLE_STEP=1: with overlapped decode, do not issue step N+1
+# when every row in the batch reaches its length limit at step N
+# (docs/l4_pf_serve.md#where-the-step-went)
+SKIP_IDLE_STEP = os.environ.get("NANOSERVE_SKIP_IDLE_STEP", "0") == "1"
 
 
 class Engine:
@@ -364,6 +368,7 @@ class PagedContinuousEngine(Engine):
 
         self.max_batch = max_batch
         self.prefill_first = PREFILL_FIRST
+        self.skip_idle_step = SKIP_IDLE_STEP
         # issue decode step N+1 before reading step N's tokens, so the host
         # work between steps (token callbacks, finish handling, the next
         # step's input prep) overlaps the GPU instead of idling it
@@ -405,6 +410,18 @@ class PagedContinuousEngine(Engine):
 
     def _wants_admit(self, pending: list[Request]) -> bool:
         return bool(pending) and self.state.size < self.max_batch
+
+    def _all_end_next(self) -> bool:
+        """Whether every active row reaches its length limit with the step in
+        flight. Its token is not yet appended, so a row ends there when it
+        is one token short of max_tokens. Length is the latest a row can
+        end (EOS and stops end it sooner), so when this holds the batch
+        ends at that step and a step issued after it would make nothing."""
+        st = self.state
+        return all(
+            not st.active[i] or r.num_output + 1 >= r.sampling.max_tokens
+            for i, r in enumerate(st.reqs)
+        )
 
     def _admit_again(self, newly: list[Request], stop: bool) -> bool:
         """Prefill first: after a pass that admitted requests, go back to
@@ -550,7 +567,13 @@ class PagedContinuousEngine(Engine):
                 if self.overlap and st.can_overlap():
                     f = inflight if inflight is not None else st.launch()
                     inflight = None
-                    if not (stop or self._wants_admit(pending) or not self._q.empty()):
+                    idle = self.skip_idle_step and self._all_end_next()
+                    if not (
+                        stop
+                        or idle
+                        or self._wants_admit(pending)
+                        or not self._q.empty()
+                    ):
                         inflight = st.launch(f)
                     got, finished = st.retire(f)
                     if finished and inflight is not None:
