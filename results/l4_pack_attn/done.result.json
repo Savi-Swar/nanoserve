@@ -1,0 +1,20 @@
+{
+ "parts": [
+  "admitprof_abba",
+  "short_pp",
+  "headline_pp",
+  "summary"
+ ],
+ "rc": {
+  "admitprof_d1": 0,
+  "admitprof_pp1": 0,
+  "admitprof_pp2": 0,
+  "admitprof_d2": 0,
+  "headline_pp_vllm_first": 0,
+  "headline_pp_nanoserve_first": 0,
+  "short_pp_vllm_first": 0,
+  "short_pp_nanoserve_first": 0,
+  "summary": 0
+ },
+ "minutes": 94.4
+}

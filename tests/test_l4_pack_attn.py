@@ -35,6 +35,13 @@ def git(*a):
     return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
 
 
+def until_results(path: str) -> str:
+    """The commit that first added the run's results, or HEAD while they
+    are not committed."""
+    added = git("log", "--diff-filter=A", "--format=%H", "--", path).stdout.split()
+    return added[-1] if added else "HEAD"
+
+
 def full_history():
     if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
         pytest.skip("needs the full history")
@@ -103,9 +110,12 @@ def test_the_pin_has_the_change_and_the_parts():
     assert '"packed_attn"' in git("show", f"{w.REF}:server/service.py").stdout
     # after the pin only the prediction, its tests and the wrapper change,
     # so the run executes the code the prediction describes
-    files = git("diff", "--name-only", w.REF, "HEAD").stdout.split()
+    files = git(
+        "diff", "--name-only", w.REF, until_results("results/l4_pack_attn")
+    ).stdout.split()
     assert all(
-        f.startswith(("docs/", "tests/")) or f == "scripts/l4_pack_attn.py"
+        f.startswith(("docs/", "tests/", "results/l4_pack_attn/"))
+        or f == "scripts/l4_pack_attn.py"
         for f in files
     ), files
 

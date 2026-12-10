@@ -1,0 +1,230 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<01:46,  3.16it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 227.58it/s]Loading weights:  34%|███▍      | 116/339 [00:00<00:00, 250.51it/s]Loading weights:  45%|████▍     | 151/339 [00:00<00:00, 203.00it/s]Loading weights:  53%|█████▎    | 178/339 [00:00<00:00, 217.83it/s]Loading weights:  60%|██████    | 205/339 [00:01<00:00, 188.96it/s]Loading weights:  68%|██████▊   | 232/339 [00:01<00:00, 206.03it/s]Loading weights:  76%|███████▌  | 258/339 [00:01<00:00, 218.29it/s]Loading weights:  86%|████████▌ | 292/339 [00:01<00:00, 229.73it/s]Loading weights:  97%|█████████▋| 328/339 [00:01<00:00, 240.54it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 216.49it/s]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+  burst short c8 rep0 prefill_first=0: p50 196.9 ms prefills [1, 7]
+  burst short c8 rep0 prefill_first=1: p50 140.6 ms prefills [1, 7]
+  burst short c8 rep1 prefill_first=1: p50 138.2 ms prefills [1, 7]
+  burst short c8 rep1 prefill_first=0: p50 196.1 ms prefills [1, 7]
+  burst short c8 rep2 prefill_first=0: p50 200.6 ms prefills [1, 7]
+  burst short c8 rep2 prefill_first=1: p50 144.2 ms prefills [1, 7]
+  burst short c8 rep3 prefill_first=1: p50 141.3 ms prefills [1, 7]
+  burst short c8 rep3 prefill_first=0: p50 196.4 ms prefills [1, 7]
+  burst short c8 rep4 prefill_first=0: p50 196.4 ms prefills [1, 7]
+  burst short c8 rep4 prefill_first=1: p50 140.3 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep0 prefill_first=0: p50 328.5 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep0 prefill_first=1: p50 271.6 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep1 prefill_first=1: p50 273.1 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep1 prefill_first=0: p50 329.9 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep2 prefill_first=0: p50 316.8 ms prefills [2, 30]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep2 prefill_first=1: p50 260.8 ms prefills [2, 30]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep3 prefill_first=1: p50 259.9 ms prefills [2, 30]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep3 prefill_first=0: p50 330.4 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep4 prefill_first=0: p50 329.5 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst short c32 rep4 prefill_first=1: p50 259.1 ms prefills [2, 30]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep0 prefill_first=0: p50 217.7 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep0 prefill_first=1: p50 161.8 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep1 prefill_first=1: p50 161.9 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep1 prefill_first=0: p50 217.0 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep2 prefill_first=0: p50 220.1 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep2 prefill_first=1: p50 160.3 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep3 prefill_first=1: p50 160.8 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep3 prefill_first=0: p50 219.5 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep4 prefill_first=0: p50 220.9 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep4 prefill_first=1: p50 161.6 ms prefills [1, 7]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep0 prefill_first=0: p50 381.5 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep0 prefill_first=1: p50 321.6 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep1 prefill_first=1: p50 321.7 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep1 prefill_first=0: p50 376.9 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep2 prefill_first=0: p50 378.4 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep2 prefill_first=1: p50 321.7 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep3 prefill_first=1: p50 318.9 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep3 prefill_first=0: p50 376.9 ms prefills [1, 31]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep4 prefill_first=0: p50 392.4 ms prefills [2, 30]
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c32 rep4 prefill_first=1: p50 324.9 ms prefills [1, 31]
+USDT:2026-12-10 15:30:24 336:336 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-10 15:30:24 336:336 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split miss B=1: 68.6 ms phases {'forward_graph': 65.3, 'sample': 0.2, 'kv_write': 2.5, 'rebuild': 0.2}
+USDT:2026-12-10 15:30:24 336:336 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-10 15:30:25 336:336 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split miss B=7: 91.6 ms phases {'forward_graph': 86.4, 'sample': 0.2, 'kv_write': 3.1, 'rebuild': 0.3}
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/bench/admitprof.py:65: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  out = self.fn(*a, **k)
+USDT:2026-12-10 15:30:26 336:336 SyncActivityProfilerHandler.cpp:39] profiler_start
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-10 15:30:27 336:336 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split miss B=31: 235.8 ms phases {'forward_eager': 224.6, 'forward_graph': 0.0, 'sample': 0.2, 'kv_write': 4.3, 'rebuild': 0.6}
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/bench/admitprof.py:65: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  out = self.fn(*a, **k)
+USDT:2026-12-10 15:30:28 336:336 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-10 15:30:28 336:336 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split hit B=1: 76.4 ms phases {'gather': 3.9, 'forward_eager': 64.7, 'sample': 0.1, 'kv_write': 3.0, 'rebuild': 0.2}
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/bench/admitprof.py:65: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  out = self.fn(*a, **k)
+USDT:2026-12-10 15:30:30 336:336 SyncActivityProfilerHandler.cpp:39] profiler_start
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-10 15:30:30 336:336 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split hit B=7: 103.5 ms phases {'gather': 5.7, 'forward_eager': 84.4, 'sample': 0.1, 'kv_write': 3.1, 'rebuild': 0.3}
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-pack-attn/bench/admitprof.py:65: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  out = self.fn(*a, **k)
+USDT:2026-12-10 15:30:33 336:336 SyncActivityProfilerHandler.cpp:39] profiler_start
+/content/nanoserve-pack-attn/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-10 15:30:33 336:336 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split hit B=31: 264.2 ms phases {'gather': 13.4, 'forward_eager': 210.0, 'sample': 0.2, 'kv_write': 3.4, 'rebuild': 0.8}
+{"workload": "shared-prefix", "c": 8, "prefill_first": false, "bursts": 5, "ttft_p50_ms_mean": 219.04000000000002, "ttft_p50_ms_min": 217.0, "ttft_p50_ms_max": 220.9, "ttft_mean_ms_mean": 201.675, "prefills": [[1, 7]], "steps_before_full": [1]}
+{"workload": "shared-prefix", "c": 8, "prefill_first": true, "bursts": 5, "ttft_p50_ms_mean": 161.28, "ttft_p50_ms_min": 160.35, "ttft_p50_ms_max": 161.89999999999998, "ttft_mean_ms_mean": 151.09, "prefills": [[1, 7]], "steps_before_full": [0]}
+{"workload": "shared-prefix", "c": 32, "prefill_first": false, "bursts": 5, "ttft_p50_ms_mean": 381.18, "ttft_p50_ms_min": 376.85, "ttft_p50_ms_max": 392.35, "ttft_mean_ms_mean": 370.13375, "prefills": [[1, 31], [2, 30]], "steps_before_full": [1]}
+{"workload": "shared-prefix", "c": 32, "prefill_first": true, "bursts": 5, "ttft_p50_ms_mean": 321.73, "ttft_p50_ms_min": 318.85, "ttft_p50_ms_max": 324.85, "ttft_mean_ms_mean": 314.2725, "prefills": [[1, 31]], "steps_before_full": [0]}
+{"workload": "short", "c": 8, "prefill_first": false, "bursts": 5, "ttft_p50_ms_mean": 197.28, "ttft_p50_ms_min": 196.1, "ttft_p50_ms_max": 200.55, "ttft_mean_ms_mean": 181.82750000000001, "prefills": [[1, 7]], "steps_before_full": [1]}
+{"workload": "short", "c": 8, "prefill_first": true, "bursts": 5, "ttft_p50_ms_mean": 140.91, "ttft_p50_ms_min": 138.15, "ttft_p50_ms_max": 144.15, "ttft_mean_ms_mean": 132.46999999999997, "prefills": [[1, 7]], "steps_before_full": [0]}
+{"workload": "short", "c": 32, "prefill_first": false, "bursts": 5, "ttft_p50_ms_mean": 327.01, "ttft_p50_ms_min": 316.75, "ttft_p50_ms_max": 330.4, "ttft_mean_ms_mean": 317.663125, "prefills": [[1, 31], [2, 30]], "steps_before_full": [1]}
+{"workload": "short", "c": 32, "prefill_first": true, "bursts": 5, "ttft_p50_ms_mean": 264.89, "ttft_p50_ms_min": 259.1, "ttft_p50_ms_max": 273.05, "ttft_mean_ms_mean": 255.94, "prefills": [[1, 31], [2, 30]], "steps_before_full": [0]}
+{"B": 1, "step_ms_median": 56.26997600001005, "step_ms_min": 56.238948999975946, "step_ms_max": 56.600564000007125}
+wrote /content/l4_pack_attn_out/admitprof_d1.json
