@@ -104,10 +104,12 @@ def test_the_pin_has_the_rule_on_server_and_the_reviewed_code():
     )
     assert "headline_pf" in git("show", f"{w.REF}:scripts/repro_t4.py").stdout
     # after the pin only the prediction, its tests and the wrapper change,
-    # so the run executes the code the prediction describes
+    # so the run executes the code the prediction describes; the run's own
+    # files (results/l4_pf_serve/) are data, committed with the result
     files = git("diff", "--name-only", w.REF, "HEAD").stdout.split()
     assert all(
-        f.startswith(("docs/", "tests/")) or f == "scripts/l4_pf_serve.py"
+        f.startswith(("docs/", "tests/", "results/l4_pf_serve/"))
+        or f == "scripts/l4_pf_serve.py"
         for f in files
     ), files
 
