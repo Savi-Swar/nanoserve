@@ -8,6 +8,7 @@ schedules. Only the worker loop changes between naive / static / continuous.
 
 from __future__ import annotations
 
+import os
 import queue
 import threading
 import time
@@ -17,6 +18,11 @@ from .model import ModelRunner, sample
 from .request import Request
 
 _SENTINEL = object()
+
+# NANOSERVE_PREFILL_FIRST=1: a pass that admitted requests goes straight back
+# to admission, without a decode step, when more requests arrived during its
+# prefill and no row in the batch has decoded yet (PagedContinuousEngine).
+PREFILL_FIRST = os.environ.get("NANOSERVE_PREFILL_FIRST", "0") == "1"
 
 
 class Engine:
@@ -357,6 +363,7 @@ class PagedContinuousEngine(Engine):
         from .paged_exec import PagedBatchState
 
         self.max_batch = max_batch
+        self.prefill_first = PREFILL_FIRST
         # issue decode step N+1 before reading step N's tokens, so the host
         # work between steps (token callbacks, finish handling, the next
         # step's input prep) overlaps the GPU instead of idling it
@@ -398,6 +405,24 @@ class PagedContinuousEngine(Engine):
 
     def _wants_admit(self, pending: list[Request]) -> bool:
         return bool(pending) and self.state.size < self.max_batch
+
+    def _admit_again(self, newly: list[Request], stop: bool) -> bool:
+        """Prefill first: after a pass that admitted requests, go back to
+        admission instead of taking a decode step when more requests arrived
+        during the prefill, the batch has room, and no row has decoded yet
+        (each holds only its first token). A burst whose first request
+        arrives alone is then admitted in two prefills with no decode step
+        between them; the step cost the rest of the burst one step of time
+        to first token (docs/l4_admit.md). A row that has started decoding
+        never loses a step to this, and each skipped step admits at least
+        one request, so the skips are bounded by the batch size."""
+        return (
+            bool(newly)
+            and not stop
+            and not self._q.empty()
+            and self.state.size < self.max_batch
+            and all(len(r.output_tokens) == 1 for r in self.state.reqs)
+        )
 
     def _deliver(self, got: list[int], finished: list[int]) -> None:
         """Token callbacks for the rows that got a token, then evict and
@@ -502,6 +527,9 @@ class PagedContinuousEngine(Engine):
                 self._emit("first_token", r)
                 if self.on_token:
                     self.on_token(r, r.output_tokens[-1])
+
+            if self.prefill_first and self._admit_again(newly, stop):
+                continue
 
             # evict cancelled / timed-out sequences mid-batch, freeing their KV
             # blocks *before* we notify the caller (watcher sees pool reclaimed).

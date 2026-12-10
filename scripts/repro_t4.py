@@ -89,6 +89,12 @@ cap is recorded and the rest still run:
             model's attention shape with the sweep variants next to the
             served kernels: contexts 80 and 396, rows unshared and sharing a
             320-token prefix, batch 8 and 32, split 1, 2 and 4
+  admitprof (not in the default parts) bench.admitprof on the compiled engine
+            with the tensor-core kernel (NANOSERVE_FUSED_ATTN=3) and
+            prefix cache, in-process: bursts of 8 and 32 requests on both
+            workloads with the prefill-first rule off and on, the split of
+            one batched admission (miss and hit paths, batch 1, 7, 31) and
+            the batch-1 decode step
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -430,6 +436,13 @@ def main() -> int:
                 f"--engines {COMPILED} {PROFILE} --out {OUT}/{name}.json",
                 {**GPREFILL, "NANOSERVE_FUSED_ATTN": flag},
             )
+    if "admitprof" in PARTS:
+        rc["admitprof"] = profile(
+            "admitprof",
+            f".venv/bin/python -m bench.admitprof --model {MODEL} --device cuda "
+            f"--engine {COMPILED} --out {OUT}/admitprof.json",
+            TC,
+        )
     if "vllm_stepprof" in PARTS:
         for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
             name = f"stepprof_vllm_cache_{cache}"
