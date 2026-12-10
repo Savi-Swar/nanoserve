@@ -213,7 +213,7 @@ after 1.8 minutes of setup. The card was at its power limit
 | 7 | in process: miss 31 185–220 ms, hit 31 150–205, hit 7 88–102 | miss 31 191.0, hit 31 251.7, hit 7 101.3 | miss |
 | 8 | paths packing does not touch within 7% of the admission run | miss 1 +0.11%, miss 7 -7.02%, hit 1 +0.33% | miss |
 | 9 | gather at hit 31 at most 5 ms | 8.8 ms | miss |
-| 10 | flags as given, every part rc 0, within 115 minutes | as given, rc 0, ended within 96 minutes | hit |
+| 10 | flags as given, every part rc 0, within 115 minutes | as given, rc 0, ended within 97 minutes | hit |
 <!-- ps-score:end -->
 
 Four of ten hit. The skip did what the prediction said: each wave's tail
@@ -224,7 +224,7 @@ changed little, and 1.12% on short prompts at 32.
 Packing worked on short prompts and not on shared prefix. On short
 prompts at 32, time to first token fell 29.6 ms with the ranges apart.
 On shared prefix at 32 it fell 0.8 ms. In process, the packed hit batch
-lost 77 ms of GEMM and gained 50 ms of attention.
+lost 55 ms of GEMM and gained 50 ms of attention.
 
 In the score, pairs of figures are shared prefix first, then short
 prompts. Item 5 missed by a hair: the shared c32 ratio is 1.00794, under
@@ -301,37 +301,47 @@ admission run, a different card instance):
 
 Where the batch-31 time went, GPU ms per admission, admission run →
 this run. Attention is the memory-efficient attention kernel; copies are
-the `direct_copy` and `CatArrayBatchedCopy` kernels:
+the `direct_copy` and `CatArrayBatchedCopy` kernels. The admission run's
+profiler filed the attention kernel under GEMM (a fault
+[its result](l4_admit.md#result) records), so its GEMM figures here have
+the attention kernel taken out:
 
 <!-- ps-split:start -->
 | Path | Batch | GEMM | Attention | Copies | Gather | Admission |
 |---|---|---|---|---|---|---|
-| miss | 31 | 209.2 → 150.9 | 5.4 → 7.7 | 2.7 → 1.8 | – | 247.4 → 191.0 |
-| hit | 31 | 168.6 → 91.6 | 21.8 → 72.1 | 42.0 → 31.4 | 13.3 → 8.8 | 271.8 → 251.7 |
+| miss | 31 | 203.8 → 150.9 | 5.4 → 7.7 | 2.7 → 1.8 | – | 247.4 → 191.0 |
+| hit | 31 | 146.7 → 91.6 | 21.8 → 72.1 | 42.0 → 31.4 | 13.3 → 8.8 | 271.8 → 251.7 |
 <!-- ps-split:end -->
 
-On the miss path packing saved what was predicted and more: GEMM time
-fell 58.4 ms, more than the one tile in six the kernel names suggested,
-and attention grew 2.3 ms.
+On the miss path GEMM time fell 52.9 ms, more than the one tile in six
+(35 ms) the kernel names suggested, and attention grew 2.3 ms. Part of
+the 22.78% drop in admission time is the card instance, not packing
+(below).
 
-On the hit path GEMM time fell 76.9 ms, also more than predicted, but
-attention grew 50.3 ms. The packed row puts 368 suffix queries against
-all 1,024 keys (both prefixes and every suffix) under one mask: 376.8k
-query-key pairs, where the 31 padded rows held 174.6k (16 queries
-against 352 keys each). The kernel computes the masked pairs too. That
-is arithmetic on the shapes; why the kernel takes 3.3 times as long for
-2.2 times the pairs is not measured. The copies fell 10.6 ms, not most
-of 42.0, and the gather of two prefixes took 8.8 ms against 4.0 ms for
-one at batch 1.
-
-The served shared-prefix TTFT moved 0.8 ms, less than the 20.1 ms the
-hit batch saved in process. `ps`'s runs there spread over 40.5 ms
-(353.4 to 393.9), so the served figure cannot resolve a 20 ms change.
+On the hit path GEMM time fell 55.1 ms, also more than predicted, but
+attention grew 50.3 ms: it took back 91% of the GEMM saving. The packed
+row puts 368 suffix queries against all 1,024 keys (both prefixes and
+every suffix) under one mask: 376.8k query-key pairs, where the 31
+padded rows held 174.6k (16 queries against 352 keys each). The kernel
+computes the masked pairs too. That is arithmetic on the shapes; why the
+kernel takes 3.3 times as long for 2.2 times the pairs is not measured.
+The copies fell 10.6 ms, not most of 42.0, and the gather of two
+prefixes took 8.8 ms against 4.0 ms for one at batch 1.
 
 Item 8 missed on a path packing does not run: the miss batch of 7 goes
-through the captured graph in both runs, and it was 7.02% faster here,
-with the same kernels. That is the card instance, not the change. It is
-still a miss against the written range.
+through the captured graph in both runs, and it was 7.02% faster here.
+That this is the card instance and not the change is an inference. The
+data fit it: that batch ran the same 12 top kernels and 1,422 kernels per
+admission in both runs, and during the in-process part this card's mean
+SM clock was 1,724 MHz against 1,594 (8.2% higher), at most 62.5 C
+against 80.6. It is still a miss against the written range.
+
+The same card effect would reach the batch-31 rows. 7.02% of the hit
+batch's old 271.8 ms is 19.1 ms, nearly all of the 20.1 ms it saved in
+process, so in process packing's net effect on the hit path is not told
+apart from the card's. The served shared-prefix TTFT moved 0.8 ms.
+`ps`'s runs there spread over 40.5 ms (353.4 to 393.9), so the served
+figure could not resolve a 20 ms change either.
 
 ### What follows
 

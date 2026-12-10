@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import math
 import pathlib
 import statistics
 import subprocess
@@ -100,6 +101,12 @@ def attn(r: dict) -> float:
 
 def copies(r: dict) -> float:
     return kernels(r, "direct_copy", "CatArrayBatchedCopy")
+
+
+def gemm(r: dict) -> float:
+    """GEMM ms without attention: the admission run's profiler filed the
+    attention kernel under GEMM (attention_ms 0, docs/l4_admit.md)."""
+    return r["gemm_ms"] - attn(r) if r["attention_ms"] == 0 else r["gemm_ms"]
 
 
 def admit_change(path: str, B: int) -> float:
@@ -305,7 +312,7 @@ def verdicts() -> dict[str, tuple[str, bool]]:
     rc0 = all(v == 0 for v in _j("done.result.json")["rc"].values())
     mins = end_by_minutes()
     v10 = (
-        f"as given, rc 0, ended within {mins:.0f} minutes",
+        f"as given, rc 0, ended within {math.ceil(mins)} minutes",
         reported and rc0 and mins <= 115,
     )
     vs = (v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
@@ -488,7 +495,7 @@ def test_the_summary_paragraph():
     assert f"On shared prefix at 32 it fell {d[('headline_ps', 32)]:.1f} ms" in f
     o, n = split("old", "hit", 31), split("new", "hit", 31)
     assert (
-        f"lost {o['gemm_ms'] - n['gemm_ms']:.0f} ms of GEMM and gained {attn(n) - attn(o):.0f} ms of attention"
+        f"lost {gemm(o) - gemm(n):.0f} ms of GEMM and gained {attn(n) - attn(o):.0f} ms of attention"
         in f
     )
 
@@ -531,7 +538,7 @@ def test_the_in_process_tables_and_prose():
             [
                 p,
                 "31",
-                arrow(o["gemm_ms"], n["gemm_ms"]),
+                arrow(gemm(o), gemm(n)),
                 arrow(attn(o), attn(n)),
                 arrow(copies(o), copies(n)),
                 gather,
@@ -542,11 +549,20 @@ def test_the_in_process_tables_and_prose():
 
     f = result()
     o, n = split("old", "miss", 31), split("new", "miss", 31)
-    assert f"GEMM time fell {o['gemm_ms'] - n['gemm_ms']:.1f} ms" in f
+    assert (
+        attn(o) > 0
+        and o["attention_ms"] == 0
+        and abs(n["attention_ms"] - attn(n)) < 0.01
+    )
+    assert f"GEMM time fell {gemm(o) - gemm(n):.1f} ms" in f
+    assert round(o["gemm_ms"] / 6) == 35 and "one tile in six (35 ms)" in f
     assert f"attention grew {attn(n) - attn(o):.1f} ms" in f
+    assert f"the {-admit_change('miss', 31):.2f}% drop in admission time" in f
     o, n = split("old", "hit", 31), split("new", "hit", 31)
-    assert f"On the hit path GEMM time fell {o['gemm_ms'] - n['gemm_ms']:.1f} ms" in f
+    assert f"On the hit path GEMM time fell {gemm(o) - gemm(n):.1f} ms" in f
     assert f"but attention grew {attn(n) - attn(o):.1f} ms" in f
+    took = 100 * (attn(n) - attn(o)) / (gemm(o) - gemm(n))
+    assert f"it took back {took:.0f}% of the GEMM saving" in f
     # the shapes: one packed row against the 31 padded ones
     suf = [p - c for p, c in zip(n["prompt_tokens"], n["cached_tokens"])]
     q, keys = sum(suf), sum(set(n["cached_tokens"])) + sum(suf)
@@ -569,13 +585,41 @@ def test_the_in_process_tables_and_prose():
         in f
     )
     saved = o["admit_ms_median"] - n["admit_ms_median"]
-    assert f"less than the {saved:.1f} ms the hit batch saved in process" in f
+    card = -admit_change("miss", 7) / 100 * o["admit_ms_median"]
+    assert card < saved < card + 1.5
+    assert (
+        f"{-admit_change('miss', 7):.2f}% of the hit batch's old {o['admit_ms_median']:.1f} ms "
+        f"is {card:.1f} ms, nearly all of the {saved:.1f} ms it saved in process"
+    ) in f
+    assert (
+        f"The served shared-prefix TTFT moved {-pooled('headline_ps', 32)['ps_vs_pf']['ttft_p50_ms_diff']:.1f} ms"
+        in f
+    )
     ps = pooled("headline_ps", 32)["ps"]["ttft_p50_ms"]
     assert (
         f"`ps`'s runs there spread over {ps['max'] - ps['min']:.1f} ms "
         f"({ps['min']:.1f} to {ps['max']:.1f})" in f
     )
     assert saved < ps["max"] - ps["min"]
+
+
+def test_the_card_reading_of_item_8():
+    f = result()
+    o, n = split("old", "miss", 7), split("new", "miss", 7)
+    assert sorted(k["kernel"] for k in o["top_kernels"]) == sorted(
+        k["kernel"] for k in n["top_kernels"]
+    )
+    assert len(n["top_kernels"]) == 12 and "the same 12 top kernels" in f
+    assert o["kernels_per_admit"] == n["kernels_per_admit"] == 1422
+    assert "1,422 kernels per admission in both runs" in f
+    go = json.loads(ADMIT.read_text())["gpu_split"]
+    gn = _j("admitprof_packed.json")["gpu_split"]
+    assert (
+        f"mean SM clock was {gn['sm_mhz_mean']:,.0f} MHz against {go['sm_mhz_mean']:,.0f} "
+        f"({pct(gn['sm_mhz_mean'], go['sm_mhz_mean']):.1f}% higher), at most "
+        f"{gn['temp_c_max']:.1f} C against {go['temp_c_max']:.1f}" in f
+    )
+    assert "That this is the card instance and not the change is an inference" in f
 
 
 def test_the_run_paragraph():
