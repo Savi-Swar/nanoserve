@@ -327,6 +327,29 @@ def test_the_step_table_and_the_kernel_ratios():
     )
     assert f"Attention with flag 1 took {attn(f1[(32, 396)]):.2f} ms here" in f
     assert f"flag 3 came in at {attn(f3[(32, 396)]):.2f} instead of 3.65" in f
+    # the whole step was faster this session, not just attention
+    last = {
+        (r["B"], r["ctx_tokens"]): r
+        for r in json.loads(
+            (ROOT / "results" / "l4_7b_gap" / "stepprof_f1.json").read_text()
+        )["results"]
+    }
+    a, b = f1[(32, 396)], last[(32, 396)]
+    d_step = b["step_ms_mean"] - a["step_ms_mean"]
+    d_rest = (b["step_ms_mean"] - attn(b)) - (a["step_ms_mean"] - attn(a))
+    assert d_step > 0 and d_rest > 0 and attn(a) < attn(b)
+    assert (
+        f"was {d_step:.2f} ms shorter than in the profile the model used, {d_rest:.2f} ms of it outside attention"
+        in f
+    )
+    s, o7 = summary(), old()
+    fell = sorted(
+        o7["headline_fused"]["32"][o]["vllm"]["tpot_p50_ms"]["mean"]
+        - s["headline_tc"]["32"][o]["vllm"]["tpot_p50_ms"]["mean"]
+        for o in ORDERS
+    )
+    assert f"also fell, by {fell[0]:.2f} to {fell[1]:.2f} ms" in f
+    assert "works the other way, leaving less to save" in f
 
 
 LINKS = (

@@ -204,9 +204,14 @@ session, took back most of what nanoserve's shorter first-token time
 gave. On short prompts nanoserve's time per token came in 0.26 to 0.28 ms
 over the model.
 
-Part of the time-per-token gap is the model's starting point. Attention
-with flag 1 took 8.95 ms here, against the 9.60 the model started from, so
-flag 3 came in at 3.33 instead of 3.65. nanoserve's time to first token
+Part of the time-per-token gap is the starting point. This session's
+flag-1 step at batch 32, context 396 was 1.66 ms shorter than in the
+profile the model used, 1.02 ms of it outside attention, and vLLM's time
+per token on shared prefix also fell, by 0.38 to 0.43 ms. That reads like
+a faster session, though nothing here isolates it. The smaller flag-1
+attention works the other way, leaving less to save: Attention with flag 1
+took 8.95 ms here, against the 9.60 the model started from, and flag 3
+came in at 3.33 instead of 3.65. nanoserve's time to first token
 fell by 34.6 to 42.3 ms on shared prefix (from 426.4 and 416.0). That is
 likely because a request's first token waits behind the other rows'
 decode steps, which are now shorter, but nothing in the run measures that.
