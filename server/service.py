@@ -618,6 +618,9 @@ class InferenceService:
             # captured prefill (NANOSERVE_GRAPH_PREFILL): the (batch, length)
             # buckets it built, None when it is off or not supported
             "graph_prefill": _prefill_buckets(getattr(self.engine, "state", None)),
+            # NANOSERVE_PREFILL_FIRST: whether a burst is admitted without a
+            # decode step between its prefills; None for engines without it
+            "prefill_first": getattr(self.engine, "prefill_first", None),
         }
 
     def _spec_rows(self) -> list:
