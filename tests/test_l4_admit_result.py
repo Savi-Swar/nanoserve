@@ -432,6 +432,22 @@ def test_the_prefill_prose():
     )
     assert nonfwd(h) < 0.20 and "under the 20% the rule names" in f
     assert f"by {100 * (0.20 - nonfwd(h)):.1f} points on the hit path" in f
+    # the margin against the clean admission's spread over its reps
+    nf, tot = (
+        (1 - forward(h) / h["instrumented_ms"]) * h["instrumented_ms"],
+        h["instrumented_ms"],
+    )
+    span = h["admit_ms_max"] - h["admit_ms_min"]
+    lo, hi = (nf - span) / (tot - span), (nf + span) / (tot + span)
+    assert (
+        f"five reps span {span:.1f} ms ({h['admit_ms_min']:.1f} to {h['admit_ms_max']:.1f})"
+        in f
+    )
+    assert (
+        f"the share would be {100 * lo:.1f}% to {100 * hi:.1f}%, which covers 20%" in f
+    )
+    assert lo < 0.20 < hi and h["reps"] == 5
+    assert "rests on the rule as written, not on a measured gap" in f
     # item 9 against the top-twelve limit: every kernel outside the twelve
     # counted as attention filed under GEMM
     outside = m["gpu_busy_ms"] - sum(k["gpu_ms"] for k in m["top_kernels"])

@@ -230,7 +230,13 @@ By the rule written with the prediction:
   the GEMMs dominate the miss path's GPU time (85.3%). The gather, the KV
   write and the rest (as the table counts them) together are 3.9% of the
   miss admission and 19.4% of the hit one, under the 20% the rule names,
-  by 0.6 points on the hit path. So the next change to the
+  by 0.6 points on the hit path. That margin is not a clear separation.
+  The phase split is one instrumented pass, so the run has no repeat
+  spread for the share itself. The clean admission's five reps span
+  8.3 ms (267.6 to 275.9). If a span that size sat entirely outside the
+  forward, in either direction, the share would be 16.9% to 21.8%, which
+  covers 20%. The decision below rests on the rule as written, not on a
+  measured gap. So the next change to the
   prefill itself is padding and the GEMM shapes: packing the rows without
   left padding would remove about a quarter of the prefill's rows on
   both paths. The hit path's copies are second.
