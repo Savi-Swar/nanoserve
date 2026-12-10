@@ -627,3 +627,48 @@ def test_the_top_12_cutoffs_are_quoted():
     p = sorted(f"{cut[a]:.2f}" for a in ("pp1", "pp2"))
     r = result()
     assert f"{d[0]} to {d[1]} ms in `d` and {p[0]} to {p[1]} ms in `pp`" in r
+
+
+def test_the_readme_row_is_the_default_d():
+    """By the rule, item 1 held, so the README's 7B L4 row quotes `d`, the
+    engine's defaults, and the limit that said the default is not measured
+    is gone."""
+    text = (ROOT / "README.md").read_text()
+    readme = " ".join(text.split())
+    (row,) = [
+        line for line in text.splitlines() if line.startswith("| 7B on one GPU vs vLLM")
+    ]
+    assert "the engine's defaults" in row and "docs/l4_pack_attn.md#result" in row
+    c32 = {
+        k: [cell(k, 32, v)["d_vs_vllm"] for v, _ in VIEWS]
+        for k in ("short_pp", "headline_pp")
+    }
+    pooled = {f"{c32[k][2]['ratio']:.2f}" for k in c32}
+    assert pooled == {"1.01"}
+    assert "**1.01x vLLM's tok/s on short prompts and on shared prefix**" in row
+    per_order = sorted(f"{x['ratio']:.2f}" for k in c32 for x in c32[k][:2])
+    assert all(x["apart"] for k in c32 for x in c32[k][:2])
+    assert f"ranges apart in each order ({per_order[0]}x to {per_order[-1]}x)" in row
+    c8 = [
+        cell(k, 8, o)["d_vs_vllm"]
+        for k in ("short_pp", "headline_pp")
+        for o in rs.ORDERS
+    ]
+    assert {f"{x['ratio']:.2f}" for x in c8} == {"0.99"} and all(x["apart"] for x in c8)
+    assert (
+        "at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order"
+        in row
+    )
+    assert "0.99x at concurrency 8 with ranges apart in each order" in readme
+    t8 = [
+        cell(k, 8, "pooled")["d_vs_vllm"]["ttft_p50_ms_diff"]
+        for k in ("short_pp", "headline_pp")
+    ]
+    assert all(t < 0 for t in t8)
+    st = cell("short_pp", 32, "pooled")["d_vs_vllm"]["ttft_p50_ms_diff"]
+    sh = cell("headline_pp", 32, "pooled")["d_vs_vllm"]["ttft_p50_ms_diff"]
+    assert (
+        f"by {st:.1f} ms on short prompts and {sh:.1f} ms on shared prefix, pooled"
+        in readme
+    )
+    assert "not measured on any device" not in readme
