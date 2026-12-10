@@ -187,6 +187,10 @@ def test_the_prediction_has_eight_items_and_holds_its_own_estimates():
     assert re.findall(r"^(\d+)\. ", sec, flags=re.M) == [str(i) for i in range(1, 9)]
     f, st = flat(sec), step_b1()
     assert "below rule off's" in f and "40 to 75 ms" in f
+    assert (
+        "(from the first cluster's first token to the second's, waves taken in send order)"
+        in f
+    )
     # item 3 and 2: about one batch-1 step
     assert 40 <= st <= 75
     # item 5: one step saved per wave

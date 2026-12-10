@@ -203,3 +203,24 @@ def test_earlier_summaries_are_unchanged():
         committed = json.loads((out / "summary.json").read_text())
         assert json.loads(json.dumps(built)) == committed
         assert not any(k.endswith("_pf") for k in built)
+
+
+def test_waves_are_send_order_and_the_gap_runs_start_to_start():
+    # item 2 of docs/l4_pf_serve.md is scored on this definition. Wave 0's
+    # first cluster holds two requests, and the later sender gets its token
+    # first; wave 1's first send comes before wave 0's second cluster, so a
+    # wave taken in first-token order would mix the two.
+    c = 4
+    sends = [0.000, 0.002, 0.004, 0.006, 0.150, 0.152, 0.154, 0.156]
+    firsts = [0.083, 0.080, 0.170, 0.172, 0.160, 0.300, 0.301, 0.302]
+    run = {
+        "samples": [
+            {"t_send": s, "t_first": f, "prompt_id": i}
+            for i, (s, f) in enumerate(zip(sends, firsts))
+        ]
+    }
+    ws = rs.waves([run], c)
+    assert [w["sizes"] for w in ws] == [[2, 2], [1, 3]]
+    # from the first cluster's start (0.080), not its end (0.083)
+    assert ws[0]["gap_ms"] == pytest.approx(90.0)
+    assert ws[1]["gap_ms"] == pytest.approx(140.0)

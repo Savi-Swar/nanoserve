@@ -73,8 +73,9 @@ apart when the two min–max ranges do not overlap.
    last session's nanoserve mean in each of the four cells, and time to
    first token p50 within 10%.
 2. In each cell, at least 90% of the rule-on waves have two clusters of
-   first tokens. The median gap between the clusters is 40 to 75 ms below
-   rule off's.
+   first tokens. The median gap between the clusters (from the first
+   cluster's first token to the second's, waves taken in send order) is 40
+   to 75 ms below rule off's.
 3. In each cell, the rule lowers time to first token p50 by 40 to 75 ms,
    with the ranges apart.
 4. In each cell, time per output token p50 with the rule on is within
