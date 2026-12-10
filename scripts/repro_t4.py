@@ -90,6 +90,17 @@ cap is recorded and the rest still run:
             nanoserve_prefix_ps (the rule on with NANOSERVE_PACKED_PREFILL=1
             and NANOSERVE_SKIP_IDLE_STEP=1) in one session, as headline_pf
             and short_pf
+  admitprof_abba
+            (not in the default parts) admitprof four times on one card:
+            the engine's defaults (packing off), packed with attention per
+            prompt (NANOSERVE_PACKED_PREFILL=1, NANOSERVE_PACKED_ATTN=
+            per_prompt), per prompt again, the defaults again (ABBA), so each
+            arm runs first in one pair: admitprof_d1, _pp1, _pp2, _d2
+  headline_pp, short_pp
+            (not in the default parts) vLLM, nanoserve_prefix_default (the
+            engine's defaults) and nanoserve_prefix_pp (the defaults with
+            packing, attention per prompt) in one session, in two orders:
+            vLLM first, and the per-prompt server first (docs/l4_pack_attn.md)
   headline_gqa
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
@@ -495,6 +506,36 @@ def main() -> int:
         for order, servers in (
             ("vllm_first", "vllm nanoserve_prefix_pf nanoserve_prefix_ps"),
             ("nanoserve_first", "nanoserve_prefix_ps nanoserve_prefix_pf vllm"),
+        ):
+            name = f"{part}_{order}"
+            rc[name] = compare(name, servers, COMPILED, extra, TC)
+    if "admitprof_abba" in PARTS:
+        base = {**TC, "NANOSERVE_PACKED_PREFILL": "0", "NANOSERVE_PACKED_ATTN": "mask"}
+        pp = {
+            **TC,
+            "NANOSERVE_PACKED_PREFILL": "1",
+            "NANOSERVE_PACKED_ATTN": "per_prompt",
+        }
+        for name, env in (
+            ("admitprof_d1", base),
+            ("admitprof_pp1", pp),
+            ("admitprof_pp2", pp),
+            ("admitprof_d2", base),
+        ):
+            rc[name] = profile(
+                name,
+                f".venv/bin/python -m bench.admitprof --model {MODEL} --device cuda "
+                f"--engine {COMPILED} --out {OUT}/{name}.json",
+                env,
+            )
+    for part, extra in (("headline_pp", SHARED), ("short_pp", SHORT_8_32)):
+        if part not in PARTS:
+            continue
+        # the shipped default and packing with attention per prompt; the
+        # default in the middle both times (docs/l4_pack_attn.md)
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix_default nanoserve_prefix_pp"),
+            ("nanoserve_first", "nanoserve_prefix_pp nanoserve_prefix_default vllm"),
         ):
             name = f"{part}_{order}"
             rc[name] = compare(name, servers, COMPILED, extra, TC)

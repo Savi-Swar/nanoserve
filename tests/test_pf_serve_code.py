@@ -29,7 +29,11 @@ def test_the_rule_on_server_is_nanoserve_prefix_plus_the_flag():
     assert off.name == rs.NANOSERVE_PREFIX and on.name == rs.PF
     # every nanoserve server sets each engine flag, so an exported one
     # cannot leak into a server that should have it off
-    rest = {"NANOSERVE_PACKED_PREFILL": "0", "NANOSERVE_SKIP_IDLE_STEP": "0"}
+    rest = {
+        "NANOSERVE_PACKED_PREFILL": "0",
+        "NANOSERVE_SKIP_IDLE_STEP": "0",
+        "NANOSERVE_PACKED_ATTN": "mask",
+    }
     assert off.env == {"NANOSERVE_PREFILL_FIRST": "0"} | rest
     assert on.env == {"NANOSERVE_PREFILL_FIRST": "1"} | rest
     assert (

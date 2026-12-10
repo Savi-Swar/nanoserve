@@ -23,6 +23,7 @@ Verified token-for-token against naive decoding by the equivalence oracle.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 
@@ -31,6 +32,7 @@ from transformers import DynamicCache
 
 from .batched import _sample_batch
 from .model import ModelRunner
+from .packed_attention import build_plan, packed_attn_mode, per_prompt
 from .paged_cache import BlockAllocator
 from .prefix_blocks import SharedBlockAllocator
 from .request import Request
@@ -372,6 +374,7 @@ class PagedBatchState:
         self._graphed = None
         self._graph_prefill = None
         self.packed_prefill = packed_prefill_enabled()
+        self.packed_attn = packed_attn_mode()
         # blocks the state holds for itself (graph mode's scratch block);
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
@@ -619,17 +622,18 @@ class PagedBatchState:
         offs = [sum(segs[:j]) for j in range(len(segs))]
         ids_cat = [tok for x in suf for tok in x]
         pos = [p for x, a in zip(suf, Lh) for p in range(a, a + len(x))]
-        out = self.m.model(
-            input_ids=torch.tensor([ids_cat], device=dev),
-            attention_mask=packed_mask(segs, plen, past_of, self.m.dtype, dev),
-            position_ids=torch.tensor([pos], device=dev),
-            past_key_values=cache,
-            use_cache=True,
-            cache_position=torch.arange(P, P + T, device=dev),
-            logits_to_keep=torch.tensor(
-                [o + n - 1 for o, n in zip(offs, segs)], device=dev
-            ),
-        )
+        with self._packed_attention(segs, plen, past_of):
+            out = self.m.model(
+                input_ids=torch.tensor([ids_cat], device=dev),
+                attention_mask=packed_mask(segs, plen, past_of, self.m.dtype, dev),
+                position_ids=torch.tensor([pos], device=dev),
+                past_key_values=cache,
+                use_cache=True,
+                cache_position=torch.arange(P, P + T, device=dev),
+                logits_to_keep=torch.tensor(
+                    [o + n - 1 for o, n in zip(offs, segs)], device=dev
+                ),
+            )
         rs = [r for r, _, _, _ in hits]
         first = _sample_batch(out.logits[0], rs)
         self.m.sync()
@@ -650,6 +654,15 @@ class PagedBatchState:
             self.alloc.note(len(ids), a)
             r.cached_tokens = a
             self._admit_row(r, ids, sid, int(first[i]), t)
+
+    def _packed_attention(self, segs, past, past_of):
+        """The context a packed forward runs in: attention per prompt under
+        NANOSERVE_PACKED_ATTN=per_prompt (server/packed_attention.py), else
+        nothing, and the block-diagonal mask does the work."""
+        if self.packed_attn != "per_prompt":
+            return contextlib.nullcontext()
+        plan = build_plan(segs, past, past_of, self.m.dtype, self.m.device)
+        return per_prompt(self.m.model, plan)
 
     def _admit_row(self, r: Request, ids: list[int], sid: int, tok: int, t: float):
         r.output_tokens.append(tok)
@@ -685,18 +698,19 @@ class PagedBatchState:
             # causal mask, no padded rows for the GEMMs to run
             segs = [len(x) for x in enc]
             offs = [sum(segs[:j]) for j in range(len(segs))]
-            out = self.m.model(
-                input_ids=torch.tensor([[t for x in enc for t in x]], device=dev),
-                attention_mask=packed_mask(segs, [], [], self.m.dtype, dev),
-                position_ids=torch.tensor(
-                    [[p for x in enc for p in range(len(x))]], device=dev
-                ),
-                past_key_values=DynamicCache(),
-                use_cache=True,
-                logits_to_keep=torch.tensor(
-                    [o + n - 1 for o, n in zip(offs, segs)], device=dev
-                ),
-            )
+            with self._packed_attention(segs, [], []):
+                out = self.m.model(
+                    input_ids=torch.tensor([[t for x in enc for t in x]], device=dev),
+                    attention_mask=packed_mask(segs, [], [], self.m.dtype, dev),
+                    position_ids=torch.tensor(
+                        [[p for x in enc for p in range(len(x))]], device=dev
+                    ),
+                    past_key_values=DynamicCache(),
+                    use_cache=True,
+                    logits_to_keep=torch.tensor(
+                        [o + n - 1 for o, n in zip(offs, segs)], device=dev
+                    ),
+                )
             gcache = out.past_key_values
             first = _sample_batch(out.logits[0], reqs)
         elif self._graphed is not None and hasattr(self._graphed, "prefill"):
