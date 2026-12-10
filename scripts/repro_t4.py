@@ -75,6 +75,12 @@ cap is recorded and the rest still run:
             (not in the default parts) headline_fused and short_fused with
             the tensor-core grouped kernel (NANOSERVE_FUSED_ATTN=3), both
             orders
+  headline_pf, short_pf
+            (not in the default parts) vLLM, nanoserve_prefix and
+            nanoserve_prefix_pf (the same with NANOSERVE_PREFILL_FIRST=1) in
+            one session with the tensor-core kernel, shared prefix
+            (headline_pf) or short prompts (short_pf), concurrency 8 and 32,
+            in two orders: vLLM first, and the rule-on server first
   headline_gqa
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
@@ -465,6 +471,17 @@ def main() -> int:
         ):
             name = f"short_tc_{order}"
             rc[name] = compare(name, servers, COMPILED, SHORT_8_32, TC)
+    for part, extra in (("headline_pf", SHARED), ("short_pf", SHORT_8_32)):
+        if part not in PARTS:
+            continue
+        # rule off and on next to each other, off in the middle both times;
+        # the rule-on server runs last in one order and first in the other
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix nanoserve_prefix_pf"),
+            ("nanoserve_first", "nanoserve_prefix_pf nanoserve_prefix vllm"),
+        ):
+            name = f"{part}_{order}"
+            rc[name] = compare(name, servers, COMPILED, extra, TC)
     if "headline_gqa" in PARTS:
         name = "headline_gqa_vllm_first"
         rc[name] = compare(name, "vllm nanoserve_prefix", COMPILED, SHARED, GQA)

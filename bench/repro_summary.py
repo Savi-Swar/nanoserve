@@ -16,6 +16,11 @@ Reads the bench.compare files the script wrote:
   the optional short_fused part ran (scripts/one_gpu_7b.py runs it).
 - headline_tc_* and short_tc_*: the same two with the tensor-core grouped
   kernel (NANOSERVE_FUSED_ATTN=3), when those parts ran.
+- headline_pf_* and short_pf_*: vLLM, nanoserve_prefix and the same with
+  NANOSERVE_PREFILL_FIRST=1 in one session, in two orders, when those parts
+  ran. Per concurrency: each side per order and pooled over both orders, the
+  rule on against off and each against vLLM, the rule as each server
+  reported it, and each nanoserve side's waves as clusters of first tokens.
 - ablate_<config>_{a,b}.json: nanoserve alone, one configuration per file,
   every configuration once in block a and once, in reverse order, in block b.
   Per configuration and concurrency: the runs of both blocks pooled, each
@@ -174,6 +179,110 @@ def headline(out_dir: str, missing: list, stem: str = "headline") -> dict:
     return res
 
 
+PF = NANOSERVE_PREFIX + "+prefill_first"
+# (key in the summary, server in the run files)
+PF_SIDES = (("vllm", "vllm/cuda"), ("off", NANOSERVE_PREFIX), ("on", PF))
+# first tokens closer than this belong to one admission
+CLUSTER_GAP_S = 0.008
+
+
+def clusters(ts: list[float], gap: float = CLUSTER_GAP_S) -> list[list[float]]:
+    """First-token times grouped where consecutive ones are under gap apart."""
+    ts = sorted(ts)
+    out = [[ts[0]]] if ts else []
+    for x in ts[1:]:
+        if x - out[-1][-1] < gap:
+            out[-1].append(x)
+        else:
+            out.append([x])
+    return out
+
+
+def waves(runs: list[dict], c: int) -> list[dict]:
+    """Each run's requests in send order, c per wave: the clusters of each
+    wave's first tokens and, when there are two or more, the time from the
+    first cluster's start to the second's."""
+    out = []
+    for r in runs:
+        s = sorted(r.get("samples", []), key=lambda x: x["t_send"])
+        for w in range(len(s) // c):
+            cl = clusters([x["t_first"] for x in s[w * c : (w + 1) * c]])
+            out.append(
+                {
+                    "sizes": [len(k) for k in cl],
+                    "gap_ms": 1e3 * (cl[1][0] - cl[0][0]) if len(cl) > 1 else None,
+                }
+            )
+    return out
+
+
+def _side(runs: list[dict], c: int) -> dict:
+    ws = waves(runs, c)
+    gaps = [w["gap_ms"] for w in ws if w["gap_ms"] is not None]
+    return (
+        stats(tps(runs))
+        | {k: stats([r[k] for r in runs]) for k in LATENCY}
+        | {
+            "gpu": gpu_during(runs),
+            "waves": len(ws),
+            "waves_by_clusters": {
+                str(n): sum(1 for w in ws if len(w["sizes"]) == n)
+                for n in sorted({len(w["sizes"]) for w in ws})
+            },
+            "first_cluster_sizes": sorted({w["sizes"][0] for w in ws}),
+            "gap_ms_median": statistics.median(gaps) if gaps else None,
+        }
+    )
+
+
+def _against(a: dict, b: dict) -> dict:
+    """a against b: tokens/s ratio, latency differences, ranges apart."""
+    return {
+        "ratio": a["mean"] / b["mean"],
+        "apart": apart(a, b),
+        **{f"{k}_diff": a[k]["mean"] - b[k]["mean"] for k in LATENCY},
+        "latency_apart": {k: apart(a[k], b[k]) for k in LATENCY},
+    }
+
+
+def prefill_first(out_dir: str, missing: list, stem: str) -> dict:
+    """The rule-on session: per concurrency, per order and pooled."""
+    res: dict = {}
+    for c in (8, 32):
+        pooled: dict = {k: [] for k, _ in PF_SIDES}
+        cell: dict = {}
+        for o in ORDERS:
+            d = _load(os.path.join(out_dir, f"{stem}_{o}.json"))
+            got = {k: runs_of(d, srv, c) for k, srv in PF_SIDES}
+            if not all(got.values()):
+                missing.append(f"{stem}_{o} c{c}")
+                continue
+            sides = {k: _side(v, c) for k, v in got.items()}
+            info = {
+                cl["server"]: (cl.get("server_info") or {}).get("prefill_first")
+                for cl in d["cells"]
+                if cl["concurrency"] == c
+            }
+            cell[o] = sides | {
+                "prefill_first": {k: info.get(srv) for k, srv in PF_SIDES},
+                "on_vs_off": _against(sides["on"], sides["off"]),
+                "on_vs_vllm": _against(sides["on"], sides["vllm"]),
+                "off_vs_vllm": _against(sides["off"], sides["vllm"]),
+            }
+            for k in pooled:
+                pooled[k] += got[k]
+        if len(cell) == len(ORDERS):
+            sides = {k: _side(v, c) for k, v in pooled.items()}
+            cell["pooled"] = sides | {
+                "on_vs_off": _against(sides["on"], sides["off"]),
+                "on_vs_vllm": _against(sides["on"], sides["vllm"]),
+                "off_vs_vllm": _against(sides["off"], sides["vllm"]),
+            }
+        if cell:
+            res[str(c)] = cell
+    return res
+
+
 def ablate(out_dir: str, missing: list) -> dict:
     names = sorted(
         {
@@ -268,6 +377,12 @@ def build(out_dir: str) -> dict:
         for stem in ("headline_tc", "short_tc")
         if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
     }
+    # the optional headline_pf and short_pf parts (the prefill-first rule)
+    pf = {
+        stem: prefill_first(out_dir, missing, stem)
+        for stem in ("headline_pf", "short_pf")
+        if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
+    }
     return {
         "setup": _load(os.path.join(out_dir, "setup.result.json")),
         "cuda": _load(os.path.join(out_dir, "cuda.result.json")),
@@ -277,6 +392,7 @@ def build(out_dir: str) -> dict:
         # the optional short_fused part: short prompts, same configuration
         "short_fused": headline(out_dir, [], "short_fused"),
         **tc,
+        **pf,
         "ablate": ablate(out_dir, missing),
         "gpu_census": gpu_census(out_dir),
         "missing": missing,
