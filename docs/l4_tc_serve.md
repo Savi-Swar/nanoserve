@@ -162,7 +162,7 @@ vLLM is still ahead, by 1.2 to 1.4%, with ranges apart.
 | short prompts | 8 | vLLM first | 134.9 (134.9-134.9) | 136.6 (136.6-136.6) | 0.987 | apart | 0.981 |
 | short prompts | 8 | nanoserve first | 135.0 (134.9-135.0) | 136.6 (136.6-136.6) | 0.988 | apart | 0.980 |
 
-The parity at concurrency 32 is two opposite gaps that cancel. nanoserve
+The tie at concurrency 32 comes from two opposite gaps that cancel. nanoserve
 now takes less time per output token, 62.9 ms against vLLM's 64.0 on
 shared prefix and 62.4 against 62.9 on short prompts (ranges apart in
 every session). Its time to first token is still longer: 381.4 to 384.0
@@ -183,17 +183,33 @@ the step shrank by 5.21 ms, 0.42 less than the attention saved.
 **The model against the run.** The written model predicted 0.995 and 0.998
 on shared prefix at concurrency 32; the run gave 1.007 and 1.010. On short
 prompts it predicted 1.006 and 1.004 and the run gave 1.000 and 1.001.
-Every concurrency-32 cell landed within 0.012 of the model. Two of its
-links moved:
+Every concurrency-32 cell landed within 0.012 of the model.
 
-- **The attention ratio held, but flag 1 was faster than last time.**
-  Attention with flag 1 took 8.95 ms here, against the 9.60 the model
-  started from, so flag 3 came in at 3.33 instead of 3.65.
-- **Time to first token was not unchanged.** It fell by 34.6 to 42.3 ms
-  on shared prefix at concurrency 32 (from 426.4 and 416.0). A request's
-  first token waits behind the other rows' decode steps, which are now
-  shorter. The model held it fixed, and that is most of why shared prefix
-  beat it.
+Moving each of the model's four inputs to its measured value, one at a
+time, shows what each link was worth. Each row is one input; each change
+is in the predicted ratio (vLLM first / nanoserve first). The last row is
+the formula's own error against the measured ratio.
+
+| Input | Shared prefix, model → run | Change | Short prompts, model → run | Change |
+|---|---|---|---|---|
+| nanoserve TTFT, ms | 426.4, 416.0 → 384.0, 381.4 | +0.0050 / +0.0041 | 350.5, 348.2 → 339.9, 330.2 | +0.0013 / +0.0022 |
+| nanoserve TPOT, ms | 63.52 → 62.94, 62.91 | +0.0088 / +0.0093 | 62.12 → 62.38, 62.40 | -0.0040 / -0.0044 |
+| vLLM TTFT, ms | 270.2, 287.9 → 276.1, 284.4 | +0.0007 / -0.0004 | 275.8, 264.3 → 271.5, 270.1 | -0.0005 / +0.0007 |
+| vLLM TPOT, ms | 64.42, 64.37 → 63.99 | -0.0064 / -0.0056 | 63.12, 63.01 → 62.90, 62.88 | -0.0034 / -0.0020 |
+| formula against the measured ratio | | +0.0038 / +0.0049 | | +0.0003 / +0.0008 |
+
+On shared prefix the largest link is nanoserve's time per token, 0.6 ms
+under the model. vLLM's own time per token, faster than in the per-head
+session, took back most of what nanoserve's shorter first-token time
+gave. On short prompts nanoserve's time per token came in 0.26 to 0.28 ms
+over the model.
+
+Part of the time-per-token gap is the model's starting point. Attention
+with flag 1 took 8.95 ms here, against the 9.60 the model started from, so
+flag 3 came in at 3.33 instead of 3.65. nanoserve's time to first token
+fell by 34.6 to 42.3 ms on shared prefix (from 426.4 and 416.0). That is
+likely because a request's first token waits behind the other rows'
+decode steps, which are now shorter, but nothing in the run measures that.
 
 **Text.** At concurrency 32 nanoserve and vLLM have a text in common for
 32 and 31 of 32 prompts on shared prefix and 28 and 31 on short prompts.

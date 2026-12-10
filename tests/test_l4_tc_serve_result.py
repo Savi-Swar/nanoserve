@@ -329,6 +329,152 @@ def test_the_step_table_and_the_kernel_ratios():
     assert f"flag 3 came in at {attn(f3[(32, 396)]):.2f} instead of 3.65" in f
 
 
+LINKS = (
+    ("nanoserve TTFT, ms", "nanoserve_prefix", "ttft_p50_ms", 1),
+    ("nanoserve TPOT, ms", "nanoserve_prefix", "tpot_p50_ms", 2),
+    ("vLLM TTFT, ms", "vllm", "ttft_p50_ms", 1),
+    ("vLLM TPOT, ms", "vllm", "tpot_p50_ms", 2),
+)
+
+
+def _prediction_model():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "p", ROOT / "tests" / "test_l4_tc_serve.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def links():
+    """Each of the model's four inputs moved to its measured value, one at a
+    time: (model values, run values, ratio change) per input and order, plus
+    the formula's own error against the measured ratio."""
+    mod = _prediction_model()
+    model, o7, s = mod._model(), old(), summary()
+    n_after = (
+        mod._j("results/one_gpu_7b/headline_fused_vllm_first.json")["environment"][
+            "max_tokens"
+        ]
+        - 1
+    )
+
+    def ratio(nt, nd, vt, vd):
+        return (vt + n_after * vd) / (nt + n_after * nd)
+
+    out = {}
+    for k, ok in OLD.items():
+        saved = model[(ok, "32")]["saved"]
+        per = []
+        for o in ORDERS:
+            a, b = o7[ok]["32"][o], s[k]["32"][o]
+            base = [a[side][key]["mean"] for _, side, key, _ in LINKS]
+            base[1] -= saved
+            run = [b[side][key]["mean"] for _, side, key, _ in LINKS]
+            r0 = ratio(*base)
+            deltas = []
+            for i in range(4):
+                x = list(base)
+                x[i] = run[i]
+                deltas.append(ratio(*x) - r0)
+            per.append(
+                {
+                    "base": base,
+                    "run": run,
+                    "deltas": deltas,
+                    "rest": b["ratio"] - ratio(*run),
+                }
+            )
+        out[k] = per
+    return out
+
+
+def _vals(xs, nd):
+    xs = [round(x, nd) for x in xs]
+    return f"{xs[0]:.{nd}f}" if xs[0] == xs[1] else f"{xs[0]:.{nd}f}, {xs[1]:.{nd}f}"
+
+
+def link_rows():
+    lk, rows = links(), []
+    for i, (name, *_, nd) in enumerate(LINKS):
+        cells = []
+        for k in WORK:
+            per = lk[k]
+            cells.append(
+                f"{_vals([p['base'][i] for p in per], nd)} → {_vals([p['run'][i] for p in per], nd)}"
+            )
+            cells.append(" / ".join(f"{p['deltas'][i]:+.4f}" for p in per))
+        rows.append(f"| {name} | " + " | ".join(cells) + " |")
+    rest = " | ".join(
+        " | " + " / ".join(f"{p['rest']:+.4f}" for p in lk[k]) for k in WORK
+    )
+    rows.append(
+        f"| formula against the measured ratio |{rest} |".replace("|  |", "| |")
+    )
+    return rows
+
+
+def test_the_links_table_moves_each_input_once():
+    sec, f, lk = _result_section(), flat(), links()
+    for row in link_rows():
+        assert row in sec, row
+    # the per-link changes and the rest add up to the run's ratio
+    s = summary()
+    for k in WORK:
+        for o, p in zip(ORDERS, lk[k]):
+            mod = _prediction_model()
+            r0 = next(
+                c["model_new"]
+                for c in [mod._model()[(OLD[k], "32")]["cells"][ORDERS.index(o)]]
+            )
+            assert (
+                abs(r0 + sum(p["deltas"]) + p["rest"] - s[k]["32"][o]["ratio"]) < 0.002
+            )
+    # the largest link on shared prefix is nanoserve's time per token
+    sh = lk["headline_tc"]
+    big = {max(range(4), key=lambda i: abs(p["deltas"][i])) for p in sh}
+    assert big == {1}
+    gap = [p["base"][1] - p["run"][1] for p in sh]
+    assert f"nanoserve's time per token, {min(gap):.1f} ms under the model" in f
+    over = [p["run"][1] - p["base"][1] for p in lk["short_tc"]]
+    assert f"came in {min(over):.2f} to {max(over):.2f} ms over the model" in f
+    assert "likely because" in f and "nothing in the run measures that" in f
+    assert "most of why" not in f
+    # the word the result avoids: the ranges overlap, so it reports a tie
+    assert "The tie at concurrency 32 comes from two opposite gaps" in f
+    assert "parity" not in _result_section().lower()
+
+
+def test_the_readme_row_quotes_this_run():
+    s = summary()
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    (row,) = [
+        line
+        for line in (ROOT / "README.md").read_text().splitlines()
+        if line.startswith("| 7B on one GPU vs vLLM")
+    ]
+    short, shared = ratios("short_tc", "32"), ratios("headline_tc", "32")
+    assert (
+        len({f"{x:.2f}" for x in short}) == 1 and len({f"{x:.2f}" for x in shared}) == 1
+    )
+    assert (
+        f"**{short[0]:.2f}x vLLM's tok/s on short prompts, {shared[0]:.2f}x on shared prefix**"
+        in row
+    )
+    c32_apart = {s[k]["32"][o]["apart"] for k in WORK for o in ORDERS}
+    c8_apart = {s[k]["8"][o]["apart"] for k in WORK for o in ORDERS}
+    assert c32_apart == {False} and "in both orders, ranges overlapping" in row
+    c8 = {f"{s[k]['8'][o]['ratio']:.2f}" for k in WORK for o in ORDERS}
+    assert len(c8) == 1 and c8_apart == {True}
+    assert (
+        f"at concurrency 8, {c8.pop()}x on both workloads, vLLM ahead with ranges apart"
+        in row
+    )
+    assert "the whole of the decode step's gap in that kernel" in readme
+
+
 def test_the_model_against_the_run():
     import importlib.util
 

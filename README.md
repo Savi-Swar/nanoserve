@@ -1130,8 +1130,8 @@ generated or mapped to a committed result.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8 and
   on time to first token.** At concurrency 32 it reached vLLM's tokens/s
   only once the per-head attention kernel was replaced: 0.92x before, 1.01x
-  after on shared prefix. A step profile had put the whole gap in that
-  kernel ([profile](docs/l4_7b_gap.md#result),
+  after on shared prefix. A step profile had put the whole of the decode
+  step's gap in that kernel ([profile](docs/l4_7b_gap.md#result),
   [kernel sweep](docs/l4_attn_sweep.md#result),
   [served](docs/l4_tc_serve.md#result)). At concurrency 8 it serves 0.99x
   with ranges apart, and its first token comes later at both
