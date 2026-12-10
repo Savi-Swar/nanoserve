@@ -374,7 +374,10 @@ By the rule written with the prediction:
 - The in-process arms alternate once (ABBA); a drift between parts is
   split between the arms, not removed. The two pairs agree within 4.0 ms
   on every batch-31 admission.
-- Copies and indexing count only each profile's top 12 kernels.
+- Copies and indexing count only each profile's top 12 kernels. At hit 31
+  the 12th kernel takes 2.03 to 2.04 ms in `d` and 1.87 to 1.88 ms in `pp`, so
+  a copy kernel under that cutoff in either arm is not counted, and "about
+  26 ms" is a top-12 figure.
 - Why the attention kernel is four times faster is inferred from the
   shapes and the kernel's tile size; its tiling is not profiled. That the
   copies `pp` drops are `repeat_kv`'s is also inferred.

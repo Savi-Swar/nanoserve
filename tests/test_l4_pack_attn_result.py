@@ -616,3 +616,14 @@ def test_the_prose_figures_are_the_data():
     # the estimate's figures
     assert "between the 252.7" in r and "the 271.8" in r
     assert all(ratio(p, "hit", 31) < 0.759 for p in PAIRS)
+
+
+def test_the_top_12_cutoffs_are_quoted():
+    cut = {
+        a: min(k["gpu_ms"] for k in split(a, "hit", 31)["top_kernels"]) for a in ARMS
+    }
+    assert all(len(split(a, "hit", 31)["top_kernels"]) == 12 for a in ARMS)
+    d = sorted(f"{cut[a]:.2f}" for a in ("d1", "d2"))
+    p = sorted(f"{cut[a]:.2f}" for a in ("pp1", "pp2"))
+    r = result()
+    assert f"{d[0]} to {d[1]} ms in `d` and {p[0]} to {p[1]} ms in `pp`" in r
