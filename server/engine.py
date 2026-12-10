@@ -19,14 +19,16 @@ from .request import Request
 
 _SENTINEL = object()
 
-# NANOSERVE_PREFILL_FIRST=1: a pass that admitted requests goes straight back
+# Both rules are on by default since the L4 run that measured them together
+# (docs/l4_packed.md#result); set the variable to 0 to turn one off.
+# NANOSERVE_PREFILL_FIRST: a pass that admitted requests goes straight back
 # to admission, without a decode step, when more requests arrived during its
 # prefill and no row in the batch has decoded yet (PagedContinuousEngine).
-PREFILL_FIRST = os.environ.get("NANOSERVE_PREFILL_FIRST", "0") == "1"
-# NANOSERVE_SKIP_IDLE_STEP=1: with overlapped decode, do not issue step N+1
+PREFILL_FIRST = os.environ.get("NANOSERVE_PREFILL_FIRST", "1") == "1"
+# NANOSERVE_SKIP_IDLE_STEP: with overlapped decode, do not issue step N+1
 # when every row in the batch reaches its length limit at step N
 # (docs/l4_pf_serve.md#where-the-step-went)
-SKIP_IDLE_STEP = os.environ.get("NANOSERVE_SKIP_IDLE_STEP", "0") == "1"
+SKIP_IDLE_STEP = os.environ.get("NANOSERVE_SKIP_IDLE_STEP", "1") == "1"
 
 
 class Engine:

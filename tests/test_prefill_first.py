@@ -1,7 +1,7 @@
 """NANOSERVE_PREFILL_FIRST (server/engine.py): a burst whose first request
 arrives alone is admitted in two prefills with no decode step between them,
 a row that has started decoding never loses a step, the skips stop when the
-batch is full, and the rule is off unless asked for."""
+batch is full, and the rule is on unless turned off."""
 
 from __future__ import annotations
 
@@ -134,9 +134,10 @@ def test_tokens_match_with_and_without_the_rule():
 
 
 @pytest.mark.parametrize(
-    "value,expect", [(None, "False"), ("0", "False"), ("1", "True")]
+    "value,expect", [(None, "True"), ("0", "False"), ("1", "True")]
 )
-def test_flag_is_off_unless_asked_for(value, expect):
+def test_flag_is_on_unless_turned_off(value, expect):
+    # on by default since docs/l4_packed.md#result
     env = {k: v for k, v in os.environ.items() if k != "NANOSERVE_PREFILL_FIRST"}
     if value is not None:
         env["NANOSERVE_PREFILL_FIRST"] = value

@@ -1,7 +1,7 @@
 """NANOSERVE_SKIP_IDLE_STEP (server/engine.py): with overlapped decode, a
 batch whose rows all reach their length limit at step N issues no step N+1.
 Same tokens, one launch fewer per such batch, every step still issued when
-only some rows end, and off unless asked for."""
+only some rows end, and on unless turned off."""
 
 from __future__ import annotations
 
@@ -92,9 +92,10 @@ def test_a_lone_short_row_ends_without_an_idle_step():
 
 
 @pytest.mark.parametrize(
-    "value,expect", [(None, "False"), ("0", "False"), ("1", "True")]
+    "value,expect", [(None, "True"), ("0", "False"), ("1", "True")]
 )
-def test_flag_is_off_unless_asked_for(value, expect):
+def test_flag_is_on_unless_turned_off(value, expect):
+    # on by default since docs/l4_packed.md#result
     env = {k: v for k, v in os.environ.items() if k != "NANOSERVE_SKIP_IDLE_STEP"}
     if value is not None:
         env["NANOSERVE_SKIP_IDLE_STEP"] = value
