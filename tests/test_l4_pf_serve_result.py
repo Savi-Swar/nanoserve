@@ -354,7 +354,19 @@ def test_the_tail_table_and_the_one_step_reading():
         )
         for pf, _, _, c in CELLS
     ]
-    assert f"within {max(diffs):.2f} ms in every cell" in f
+    assert max(diffs) < 0.05 and "agree within 0.05 ms in every cell" in f
+    # one step over the 127 tokens after the first
+    tp = [
+        pct(
+            pooled(pf, c)["on"]["tpot_p50_ms"]["mean"],
+            pooled(pf, c)["off"]["tpot_p50_ms"]["mean"],
+        )
+        for pf, _, _, c in CELLS
+    ]
+    assert (
+        all(abs(x - 100 / 127) < 0.05 for x in tp)
+        and f"one step over 127 tokens is the {100 / 127:.1f}%" in f
+    )
 
 
 def test_the_result_prose():
@@ -399,6 +411,19 @@ def test_the_result_prose():
     lens = [b - a for a, b in zip([0.0, *sess], sess)]
     assert f"{min(lens[1:]):.1f} to {max(lens):.1f} minutes" in f
     assert f"{_j('setup.result.json')['minutes']:.1f} minutes of setup" in f
+    # Limits: the session-to-session spread and the spawn record
+    d_ttft = [
+        pct(
+            pooled(pf, c)["off"]["ttft_p50_ms"]["mean"],
+            last(tc, c)["ttft_p50_ms"]["mean"],
+        )
+        for pf, tc, _, c in CELLS
+    ]
+    assert (
+        f"Rule-off TTFT was {min(d_ttft):.1f}% to {max(d_ttft):.1f}% above the last session's"
+        in f
+    )
+    assert f"control's spawn record ({SPAWN[11:16]} UTC)" in f
     first = min(
         _j(f"{pf}_{o}.json")["environment"]["date"]
         for pf in ("headline_pf", "short_pf")

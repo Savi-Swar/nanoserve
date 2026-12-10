@@ -195,7 +195,7 @@ finished request, median over the waves, ms:
 
 Every request makes 128 tokens, so the late rows need 127 decode steps
 after their first token. Rule off spends 127 step-times there. Rule on
-spends 128: the two agree within 0.04 ms in every cell. The rule moves
+spends 128: the two agree within 0.05 ms in every cell. The rule moves
 one step from before the late rows' first token to after it, and the
 wave ends when it did. Time to first token falls by that step and time
 per output token rises by it (one step over 127 tokens is the 0.8%).
