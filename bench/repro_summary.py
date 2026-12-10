@@ -182,6 +182,13 @@ def headline(out_dir: str, missing: list, stem: str = "headline") -> dict:
 PF = NANOSERVE_PREFIX + "+prefill_first"
 # (key in the summary, server in the run files)
 PF_SIDES = (("vllm", "vllm/cuda"), ("off", NANOSERVE_PREFIX), ("on", PF))
+PF_PAIRS = (("on", "off"), ("on", "vllm"), ("off", "vllm"))
+# the packed-prefill session (docs/l4_packed.md): rule on, against rule on
+# with NANOSERVE_PACKED_PREFILL and NANOSERVE_SKIP_IDLE_STEP
+PS = PF + "+packed+skip_idle"
+PS_SIDES = (("vllm", "vllm/cuda"), ("pf", PF), ("ps", PS))
+PS_PAIRS = (("ps", "pf"), ("ps", "vllm"), ("pf", "vllm"))
+PS_INFO = ("prefill_first", "packed_prefill", "skip_idle_step")
 # first tokens closer than this belong to one admission
 CLUSTER_GAP_S = 0.008
 
@@ -245,38 +252,58 @@ def _against(a: dict, b: dict) -> dict:
     }
 
 
-def prefill_first(out_dir: str, missing: list, stem: str) -> dict:
-    """The rule-on session: per concurrency, per order and pooled."""
+def prefill_first(
+    out_dir: str,
+    missing: list,
+    stem: str,
+    sides=PF_SIDES,
+    pairs=PF_PAIRS,
+    info_keys: tuple | None = None,
+) -> dict:
+    """A three-server session: per concurrency, per order and pooled. The
+    rule-on session by default; with sides/pairs/info_keys, any three
+    servers, each pair compared as f"{a}_vs_{b}", and the flags each
+    server reported (info_keys; the rule alone by default)."""
     res: dict = {}
     for c in (8, 32):
-        pooled: dict = {k: [] for k, _ in PF_SIDES}
+        pooled: dict = {k: [] for k, _ in sides}
         cell: dict = {}
         for o in ORDERS:
             d = _load(os.path.join(out_dir, f"{stem}_{o}.json"))
-            got = {k: runs_of(d, srv, c) for k, srv in PF_SIDES}
+            got = {k: runs_of(d, srv, c) for k, srv in sides}
             if not all(got.values()):
                 missing.append(f"{stem}_{o} c{c}")
                 continue
-            sides = {k: _side(v, c) for k, v in got.items()}
-            info = {
-                cl["server"]: (cl.get("server_info") or {}).get("prefill_first")
+            infos = {
+                cl["server"]: cl.get("server_info") or {}
                 for cl in d["cells"]
                 if cl["concurrency"] == c
             }
-            cell[o] = sides | {
-                "prefill_first": {k: info.get(srv) for k, srv in PF_SIDES},
-                "on_vs_off": _against(sides["on"], sides["off"]),
-                "on_vs_vllm": _against(sides["on"], sides["vllm"]),
-                "off_vs_vllm": _against(sides["off"], sides["vllm"]),
-            }
+            per = {k: _side(v, c) for k, v in got.items()}
+            if info_keys is None:
+                flags = {
+                    "prefill_first": {
+                        k: infos.get(srv, {}).get("prefill_first") for k, srv in sides
+                    }
+                }
+            else:
+                flags = {
+                    "flags": {
+                        k: {f: infos.get(srv, {}).get(f) for f in info_keys}
+                        for k, srv in sides
+                    }
+                }
+            cell[o] = (
+                per
+                | flags
+                | {f"{a}_vs_{b}": _against(per[a], per[b]) for a, b in pairs}
+            )
             for k in pooled:
                 pooled[k] += got[k]
         if len(cell) == len(ORDERS):
-            sides = {k: _side(v, c) for k, v in pooled.items()}
-            cell["pooled"] = sides | {
-                "on_vs_off": _against(sides["on"], sides["off"]),
-                "on_vs_vllm": _against(sides["on"], sides["vllm"]),
-                "off_vs_vllm": _against(sides["off"], sides["vllm"]),
+            per = {k: _side(v, c) for k, v in pooled.items()}
+            cell["pooled"] = per | {
+                f"{a}_vs_{b}": _against(per[a], per[b]) for a, b in pairs
             }
         if cell:
             res[str(c)] = cell
@@ -383,6 +410,12 @@ def build(out_dir: str) -> dict:
         for stem in ("headline_pf", "short_pf")
         if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
     }
+    # the optional headline_ps and short_ps parts (packed prefill)
+    ps = {
+        stem: prefill_first(out_dir, missing, stem, PS_SIDES, PS_PAIRS, PS_INFO)
+        for stem in ("headline_ps", "short_ps")
+        if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
+    }
     return {
         "setup": _load(os.path.join(out_dir, "setup.result.json")),
         "cuda": _load(os.path.join(out_dir, "cuda.result.json")),
@@ -393,6 +426,7 @@ def build(out_dir: str) -> dict:
         "short_fused": headline(out_dir, [], "short_fused"),
         **tc,
         **pf,
+        **ps,
         "ablate": ablate(out_dir, missing),
         "gpu_census": gpu_census(out_dir),
         "missing": missing,

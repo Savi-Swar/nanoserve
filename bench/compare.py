@@ -173,6 +173,7 @@ def nanoserve_spec(
     tp: int = 1,
     speculative: bool = False,
     prefill_first: bool = False,
+    packed: bool = False,
 ) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
@@ -220,6 +221,10 @@ def nanoserve_spec(
         # NANOSERVE_PREFILL_FIRST (server/engine.py): a burst is admitted
         # without a decode step between its prefills
         name += "+prefill_first"
+    if packed:
+        # NANOSERVE_PACKED_PREFILL and NANOSERVE_SKIP_IDLE_STEP
+        # (docs/l4_packed.md)
+        name += "+packed+skip_idle"
     if tp > 1:
         # tensor parallel across tp GPUs (serve.py --tp)
         cmd += ["--tp", str(tp)]
@@ -231,7 +236,11 @@ def nanoserve_spec(
         name += f"+{args.quant}"
     # the rule is set for every nanoserve server, on or off, so one exported
     # into this process cannot turn it on for the server that should be off
-    env = {"NANOSERVE_PREFILL_FIRST": "1" if prefill_first else "0"}
+    env = {
+        "NANOSERVE_PREFILL_FIRST": "1" if prefill_first else "0",
+        "NANOSERVE_PACKED_PREFILL": "1" if packed else "0",
+        "NANOSERVE_SKIP_IDLE_STEP": "1" if packed else "0",
+    }
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
 
@@ -1377,7 +1386,9 @@ def parse_args(argv=None):
         "run in one session; vllm_ngram: vLLM with --vllm-spec-config; "
         "vllm_genconfig: vLLM decoding with the model's generation_config.json "
         "(its default), to measure what those sampling defaults cost it; "
-        "nanoserve_prefix_pf: nanoserve_prefix with NANOSERVE_PREFILL_FIRST=1",
+        "nanoserve_prefix_pf: nanoserve_prefix with NANOSERVE_PREFILL_FIRST=1; "
+        "nanoserve_prefix_ps: nanoserve_prefix_pf with NANOSERVE_PACKED_PREFILL=1 "
+        "and NANOSERVE_SKIP_IDLE_STEP=1",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1522,6 +1533,7 @@ SERVERS = (
     "nanoserve",
     "nanoserve_prefix",
     "nanoserve_prefix_pf",
+    "nanoserve_prefix_ps",
     "nanoserve_tp",
     "nanoserve_spec",
     "llamacpp",
@@ -1564,6 +1576,9 @@ def server_spec(which: str, args, C: int):
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
         "nanoserve_prefix_pf": lambda a, c: nanoserve_spec(
             a, c, prefix_cache=True, prefill_first=True
+        ),
+        "nanoserve_prefix_ps": lambda a, c: nanoserve_spec(
+            a, c, prefix_cache=True, prefill_first=True, packed=True
         ),
         "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),

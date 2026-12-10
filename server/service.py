@@ -621,6 +621,11 @@ class InferenceService:
             # NANOSERVE_PREFILL_FIRST: whether a burst is admitted without a
             # decode step between its prefills; None for engines without it
             "prefill_first": getattr(self.engine, "prefill_first", None),
+            # NANOSERVE_PACKED_PREFILL and NANOSERVE_SKIP_IDLE_STEP
+            "packed_prefill": getattr(
+                getattr(self.engine, "state", None), "packed_prefill", None
+            ),
+            "skip_idle_step": getattr(self.engine, "skip_idle_step", None),
         }
 
     def _spec_rows(self) -> list:
