@@ -1,0 +1,17 @@
+{
+ "parts": [
+  "admitprof_packed",
+  "short_ps",
+  "headline_ps",
+  "summary"
+ ],
+ "rc": {
+  "admitprof_packed": 0,
+  "headline_ps_vllm_first": 0,
+  "headline_ps_nanoserve_first": 0,
+  "short_ps_vllm_first": 0,
+  "short_ps_nanoserve_first": 0,
+  "summary": 0
+ },
+ "minutes": 90.1
+}
