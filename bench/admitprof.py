@@ -13,9 +13,11 @@ HTTP) and measures two things.
   Per burst: each request's time to first token (the engine's first-token
   time minus its arrival, the service's ttft_ms) and the engine's order of
   admissions (prefill batch sizes) and decode steps until every request of
-  the burst is in the batch. Each rep runs the burst with the prefill-first
-  rule off and then on (server/engine.py, NANOSERVE_PREFILL_FIRST), so the
-  two see the same card state.
+  the burst is in the batch. Each (workload, c) starts with one untimed
+  burst, so every prompt is cached and every shape warm. Each rep then runs
+  the burst with the prefill-first rule off and on (server/engine.py,
+  NANOSERVE_PREFILL_FIRST), off first in even reps and on first in odd
+  ones, so the two arms see the same card and cache state.
 - split: one batched admission of B rows into the served state, run from
   this thread while the engine's worker is idle (blocked on an empty queue):
   the clean wall time (synced around state.add, median of --reps), the
@@ -136,6 +138,24 @@ def until_full(events: list[tuple], c: int) -> list[tuple]:
     return out
 
 
+def send_offsets(c: int, spread_ms: float) -> list[float]:
+    """Send times in seconds from the burst's start: the first at 0, the
+    rest evenly over the next spread_ms, the last at spread_ms."""
+    return [0.0] + [spread_ms / 1e3 * i / max(1, c - 1) for i in range(1, c)]
+
+
+def steps_before_full(events: list[tuple], c: int) -> int | None:
+    """Decode steps taken before the first step with all c rows in the
+    batch; None if no step held all c (the burst never filled it)."""
+    n = 0
+    for k, size in events:
+        if k == "step":
+            if size >= c:
+                return n
+            n += 1
+    return None
+
+
 def burst(
     svc, prompts: list[str], c: int, spread_ms: float, tokens: int, prefill_first: bool
 ) -> dict:
@@ -143,7 +163,7 @@ def burst(
     eng.prefill_first = prefill_first
     res: list = [None] * c
     t0 = time.perf_counter() + 0.05
-    offs = [0.0] + [spread_ms / 1e3 * i / max(1, c - 1) for i in range(1, c)]
+    offs = send_offsets(c, spread_ms)
 
     def go(i: int):
         while time.perf_counter() < t0 + offs[i]:
@@ -168,7 +188,8 @@ def burst(
         "ttft_mean_ms": statistics.fmean(ttft),
         "events": [list(e) for e in ev],
         "prefills": [n for k, n in ev if k == "add"],
-        "steps_before_full": sum(1 for k, _ in ev if k == "step") - 1,
+        "steps_before_full": steps_before_full(ev, c),
+        "send_offsets_ms": [o * 1e3 for o in offs],
         "statuses": sorted({r["status"] for r in res}),
     }
 
@@ -182,8 +203,14 @@ def run_bursts(
         # prefix is then in the cache, and every engine path is warm
         svc.generate(prompts[0], max_tokens=4, ignore_eos=True)
         for c in cs:
+            # one untimed burst at this c first: every prompt of the burst
+            # is then cached (shared prefix) and every shape warm, so the
+            # first timed burst does not start colder than the rest
+            burst(svc, prompts, c, spread_ms, tokens, False)
             for rep in range(reps):
-                for flag in (False, True):
+                # the arms alternate in order by rep, so order is not
+                # confounded with the rule
+                for flag in (False, True) if rep % 2 == 0 else (True, False):
                     r = burst(svc, prompts, c, spread_ms, tokens, flag)
                     out.append({"workload": name, "rep": rep, **r})
                     print(
@@ -216,7 +243,10 @@ def summarize_bursts(rows: list[dict]) -> list[dict]:
                 "ttft_p50_ms_max": max(p50),
                 "ttft_mean_ms_mean": statistics.fmean(r["ttft_mean_ms"] for r in rs),
                 "prefills": sorted({tuple(r["prefills"]) for r in rs}),
-                "steps_before_full": sorted({r["steps_before_full"] for r in rs}),
+                "steps_before_full": sorted(
+                    {r["steps_before_full"] for r in rs},
+                    key=lambda x: (x is None, x or 0),
+                ),
             }
         )
     return out

@@ -31,13 +31,21 @@ class Traced:
     step runs, i.e. requests that arrive during that prefill or step."""
 
     def __init__(
-        self, prefill_first: bool, max_batch: int = 8, on_add=None, on_step=None
+        self,
+        prefill_first: bool,
+        max_batch: int = 8,
+        on_add=None,
+        on_step=None,
+        num_blocks: int = 256,
     ):
         self.done: list[Request] = []
         self.all_done = threading.Event()
         self.expect = 0
         self.eng = PagedContinuousEngine(
-            tiny_runner(), on_finish=self._fin, max_batch=max_batch, num_blocks=256
+            tiny_runner(),
+            on_finish=self._fin,
+            max_batch=max_batch,
+            num_blocks=num_blocks,
         )
         self.eng.prefill_first = prefill_first
         self.log: list[tuple] = []
@@ -72,11 +80,11 @@ class Traced:
         self.expect += 1
         self.eng.submit(r)
 
-    def run(self, first: list[Request]) -> list[tuple]:
+    def run(self, first: list[Request], timeout: float = 60) -> list[tuple]:
         self.eng.start()
         for r in first:
             self.submit(r)
-        assert self.all_done.wait(60)
+        assert self.all_done.wait(timeout), "the engine stopped making progress"
         self.eng.stop()
         return self.log
 
@@ -141,3 +149,24 @@ def test_flag_is_off_unless_asked_for(value, expect):
         check=True,
     )
     assert out.stdout.strip() == expect
+
+
+def test_a_row_that_decoded_once_keeps_its_steps():
+    # row 0 has decoded exactly once (two tokens) when request 1 arrives;
+    # request 2 arrives during request 1's prefill: the step comes first
+    t = Traced(True, on_step={0: [_req(1)]}, on_add={1: [_req(2)]})
+    log = t.run([_req(0)])
+    i = log.index(("add", [1]))
+    assert log[i + 1] == ("step", 2)
+
+
+def test_a_full_pool_does_not_spin():
+    # two rows fit in the pool and the batch has room for four. A burst of
+    # eleven arrives during the first prefill: the queue stays non-empty and
+    # every row holds one token while nothing more fits. A pass that admits
+    # nothing must step (and free blocks), not go back to admission.
+    on_add = {0: [_req(k) for k in range(1, 11)]}
+    t = Traced(True, max_batch=4, on_add=on_add, num_blocks=2)
+    log = t.run([_req(0)], timeout=30)
+    assert len(t.done) == 11 and all(r.num_output == 6 for r in t.done)
+    assert max(n for k, n in log if k == "step") <= 2
