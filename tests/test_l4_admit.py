@@ -143,6 +143,10 @@ print(json.dumps(shells))
     cmd, e = prof
     assert "--model Qwen/Qwen2.5-7B-Instruct --device cuda" in cmd
     assert "--engine paged_fused_graph_compiled" in cmd and "admitprof.json" in cmd
+    # the bench's defaults are the design the prediction describes
+    # (tests/test_admitprof.py); the part overrides none of them
+    for flag in ("--spread-ms", "--burst-", "--concurrency", "--batches", "--reps"):
+        assert flag not in cmd
     assert e == {"NANOSERVE_GRAPH_PREFILL": "1", "NANOSERVE_FUSED_ATTN": "3"}
 
 
@@ -178,6 +182,30 @@ def test_every_wave_came_in_two_clusters():
     first = {len(cl[0]) for _, _, (_, cl) in allw}
     assert (min(first), max(first)) == (1, 3)
     assert "exactly two clusters. The first cluster held 1 to 3 requests" in f
+    # arrival at the server is not recorded: the first cluster is not
+    # always the earliest senders
+    off = 0
+    for wl in WORK:
+        for c in (8, 32):
+            for o in ORDERS:
+                for cell in _j(f"{RUN}/{wl}_{o}.json")["cells"]:
+                    if cell["concurrency"] != c or not cell["server"].startswith(
+                        "nanoserve"
+                    ):
+                        continue
+                    for r in cell["runs"]:
+                        s = sorted(r["samples"], key=lambda x: x["t_send"])
+                        for w in range(len(s) // c):
+                            wave = s[w * c : (w + 1) * c]
+                            k = len(clusters([x["t_first"] for x in wave])[0])
+                            by_first = sorted(wave, key=lambda x: x["t_first"])[:k]
+                            off += {id(x) for x in by_first} != {
+                                id(x) for x in wave[:k]
+                            }
+    assert (
+        f"In {off} of the 72 waves the first cluster was not the earliest senders" in f
+    )
+    assert "That is an inference about arrival" in f
 
 
 def test_the_quoted_cluster_times_and_prefill_medians():

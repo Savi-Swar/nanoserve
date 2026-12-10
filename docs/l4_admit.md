@@ -26,10 +26,13 @@ request per client, and every client's request finishes on the same step.
 In every one of nanoserve's 72 waves (two workloads, concurrency 8 and 32,
 both orders, three runs, every wave), the first tokens came in exactly two
 clusters. The first cluster held 1 to 3 requests, the second the rest of
-the wave. The engine loop (server/engine.py) explains the pattern. The
-first request arrives alone, a few ms ahead of the others, and is prefilled
-alone. Then the batch takes a decode step. Only then are the requests that
-arrived during that prefill prefilled together. The decode step at batch 8
+the wave. The engine loop (server/engine.py) explains the pattern if the
+first request reaches the engine alone, a few ms ahead of the others: it is
+prefilled alone, the batch takes a decode step, and only then are the
+requests that arrived during that prefill prefilled together. That is an
+inference about arrival: the files record when the clients sent, not when
+the server received. In 14 of the 72 waves the first cluster was not the
+earliest senders. The decode step at batch 8
 takes 58.10 ms ([step profile](../results/l4_tc_serve/stepprof_f3.json),
 context 80). A batch-1 step reads the same weights, so the rest of the
 burst waits about one such step for nothing. At concurrency 32 on short
@@ -63,8 +66,11 @@ admits at least one request, so the skips stop when the batch is full
 
 - **burst:** short prompts and shared prefix, concurrency 8 and 32, five
   reps. The first request of each burst is sent at t=0 and the rest evenly
-  over the next 15 ms; each request generates 16 tokens. Every rep runs the
-  rule off, then on. Per burst it records each request's time to first
+  over the next 15 ms; each request generates 16 tokens. Each (workload,
+  concurrency) cell starts with one untimed burst at the same concurrency,
+  so every prompt is cached and every shape warm before the first timed
+  one. Every rep runs both arms, off first in even reps and on first in odd
+  ones, so order is not confounded with the rule. Per burst it records each request's time to first
   token (as the service reports it), the prefill batch sizes, and the
   decode steps taken before the whole burst is in the batch.
 - **split:** one admission of B = 1, 7 and 31 rows on the miss path (short
