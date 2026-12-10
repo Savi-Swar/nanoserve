@@ -38,7 +38,12 @@ def _reqs(prompts, base=0):
 
 
 def _run(
-    m, packed: bool, batches: list[list[str]], prefix_cache: bool = True, fused=False
+    m,
+    packed: bool,
+    batches: list[list[str]],
+    prefix_cache: bool = True,
+    fused=False,
+    attn: str = "mask",
 ):
     """Admit each batch of prompts at once and decode it to the end.
     fused: the served engines' state, with their attention function
@@ -55,6 +60,7 @@ def _run(
             m, num_blocks=512, block_size=16, prefix_cache=prefix_cache, fused=fused
         )
         st.packed_prefill = packed
+        st.packed_attn = attn
         out, base = [], 0
         for prompts in batches:
             reqs = _reqs(prompts, base)

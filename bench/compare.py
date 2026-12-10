@@ -175,6 +175,7 @@ def nanoserve_spec(
     prefill_first: bool = False,
     packed: bool = False,
     skip_idle: bool | None = None,
+    packed_attn: str = "mask",
 ) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
@@ -227,7 +228,13 @@ def nanoserve_spec(
     if packed:
         # NANOSERVE_PACKED_PREFILL and NANOSERVE_SKIP_IDLE_STEP
         # (docs/l4_packed.md)
-        name += "+packed+skip_idle"
+        # NANOSERVE_PACKED_ATTN=per_prompt: the GEMMs packed, attention per
+        # prompt (server/packed_attention.py, docs/l4_pack_attn.md)
+        name += (
+            "+packed+skip_idle"
+            if packed_attn == "mask"
+            else (f"+packed_{packed_attn}+skip_idle")
+        )
     elif skip_idle:
         # NANOSERVE_SKIP_IDLE_STEP alone: with prefill_first, the engine's
         # default since docs/l4_packed.md#result, unmeasured on a GPU there
@@ -247,6 +254,7 @@ def nanoserve_spec(
         "NANOSERVE_PREFILL_FIRST": "1" if prefill_first else "0",
         "NANOSERVE_PACKED_PREFILL": "1" if packed else "0",
         "NANOSERVE_SKIP_IDLE_STEP": "1" if skip_idle else "0",
+        "NANOSERVE_PACKED_ATTN": packed_attn,
     }
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
@@ -1397,7 +1405,8 @@ def parse_args(argv=None):
         "nanoserve_prefix_ps: nanoserve_prefix_pf with NANOSERVE_PACKED_PREFILL=1 "
         "and NANOSERVE_SKIP_IDLE_STEP=1; nanoserve_prefix_default: "
         "nanoserve_prefix_pf with NANOSERVE_SKIP_IDLE_STEP=1 only, the engine's "
-        "defaults",
+        "defaults; nanoserve_prefix_pp: nanoserve_prefix_ps with "
+        "NANOSERVE_PACKED_ATTN=per_prompt (packed GEMMs, attention per prompt)",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1544,6 +1553,7 @@ SERVERS = (
     "nanoserve_prefix_pf",
     "nanoserve_prefix_ps",
     "nanoserve_prefix_default",
+    "nanoserve_prefix_pp",
     "nanoserve_tp",
     "nanoserve_spec",
     "llamacpp",
@@ -1592,6 +1602,14 @@ def server_spec(which: str, args, C: int):
         ),
         "nanoserve_prefix_default": lambda a, c: nanoserve_spec(
             a, c, prefix_cache=True, prefill_first=True, skip_idle=True
+        ),
+        "nanoserve_prefix_pp": lambda a, c: nanoserve_spec(
+            a,
+            c,
+            prefix_cache=True,
+            prefill_first=True,
+            packed=True,
+            packed_attn="per_prompt",
         ),
         "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),

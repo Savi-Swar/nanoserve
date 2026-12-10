@@ -625,6 +625,10 @@ class InferenceService:
             "packed_prefill": getattr(
                 getattr(self.engine, "state", None), "packed_prefill", None
             ),
+            # NANOSERVE_PACKED_ATTN (server/packed_attention.py)
+            "packed_attn": getattr(
+                getattr(self.engine, "state", None), "packed_attn", None
+            ),
             "skip_idle_step": getattr(self.engine, "skip_idle_step", None),
         }
 

@@ -189,6 +189,13 @@ PS = PF + "+packed+skip_idle"
 PS_SIDES = (("vllm", "vllm/cuda"), ("pf", PF), ("ps", PS))
 PS_PAIRS = (("ps", "pf"), ("ps", "vllm"), ("pf", "vllm"))
 PS_INFO = ("prefill_first", "packed_prefill", "skip_idle_step")
+# the engine's defaults (prefill-first and the skip) against the same with
+# packing and attention per prompt (docs/l4_pack_attn.md)
+DEFAULT = PF + "+skip_idle"
+PP = PF + "+packed_per_prompt+skip_idle"
+PP_SIDES = (("vllm", "vllm/cuda"), ("d", DEFAULT), ("pp", PP))
+PP_PAIRS = (("pp", "d"), ("pp", "vllm"), ("d", "vllm"))
+PP_INFO = PS_INFO + ("packed_attn",)
 # first tokens closer than this belong to one admission
 CLUSTER_GAP_S = 0.008
 
@@ -416,6 +423,12 @@ def build(out_dir: str) -> dict:
         for stem in ("headline_ps", "short_ps")
         if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
     }
+    # the optional headline_pp and short_pp parts (attention per prompt)
+    pp = {
+        stem: prefill_first(out_dir, missing, stem, PP_SIDES, PP_PAIRS, PP_INFO)
+        for stem in ("headline_pp", "short_pp")
+        if glob.glob(os.path.join(out_dir, f"{stem}_*_first.json"))
+    }
     return {
         "setup": _load(os.path.join(out_dir, "setup.result.json")),
         "cuda": _load(os.path.join(out_dir, "cuda.result.json")),
@@ -427,6 +440,7 @@ def build(out_dir: str) -> dict:
         **tc,
         **pf,
         **ps,
+        **pp,
         "ablate": ablate(out_dir, missing),
         "gpu_census": gpu_census(out_dir),
         "missing": missing,

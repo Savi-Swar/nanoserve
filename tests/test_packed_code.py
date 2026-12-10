@@ -37,6 +37,7 @@ def test_the_ps_server_is_the_rule_on_server_plus_both_flags():
         "NANOSERVE_PREFILL_FIRST": "1",
         "NANOSERVE_PACKED_PREFILL": "1",
         "NANOSERVE_SKIP_IDLE_STEP": "1",
+        "NANOSERVE_PACKED_ATTN": "mask",
     }
     assert (
         pf.env["NANOSERVE_PACKED_PREFILL"] == pf.env["NANOSERVE_SKIP_IDLE_STEP"] == "0"
@@ -67,15 +68,19 @@ def test_the_default_server_runs_the_engine_defaults():
         "NANOSERVE_PREFILL_FIRST": "1",
         "NANOSERVE_PACKED_PREFILL": "0",
         "NANOSERVE_SKIP_IDLE_STEP": "1",
+        "NANOSERVE_PACKED_ATTN": "mask",
     }
+    import server.packed_attention as pa
+
     defaults = {
         "NANOSERVE_PREFILL_FIRST": eng.PREFILL_FIRST,
         "NANOSERVE_PACKED_PREFILL": pe.packed_prefill_enabled(),
         "NANOSERVE_SKIP_IDLE_STEP": eng.SKIP_IDLE_STEP,
     }
-    if any(k in os.environ for k in defaults):
+    if any(k in os.environ for k in [*defaults, "NANOSERVE_PACKED_ATTN"]):
         pytest.skip("a flag is set in this environment")
-    assert {k: "1" if v else "0" for k, v in defaults.items()} == d.env
+    want = {k: "1" if v else "0" for k, v in defaults.items()}
+    assert want | {"NANOSERVE_PACKED_ATTN": pa.packed_attn_mode()} == d.env
 
 
 @pytest.mark.parametrize("on", [False, True])
