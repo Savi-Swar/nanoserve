@@ -100,7 +100,8 @@
    "text": "10.7",
    "expr": [
     "rx(S, r'continuous_fused vs naive: ([\\d.]+)x')",
-    "100*(j('results/weight_quant.json')['results']['int4']['perplexity']/j('results/weight_quant.json')['results']['none']['perplexity']-1)"
+    "100*(j('results/weight_quant.json')['results']['int4']['perplexity']/j('results/weight_quant.json')['results']['none']['perplexity']-1)",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['32']['pooled']['d_vs_vllm']['ttft_p50_ms_diff']"
    ],
    "fmt": "{:.1f}"
   },
@@ -351,9 +352,7 @@
    "text": "1.00",
    "expr": [
     "j('results/spec_draft.json')['results']['prose']['speedup']['mean']",
-    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['4']['nanoserve_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['short_tc']['32']['vllm_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['short_tc']['32']['nanoserve_first']['ratio']"
+    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['4']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -1196,7 +1195,10 @@
   },
   {
    "text": "80.7",
-   "expr": "j('results/lora_study.json')['env']['foreign_cpu'][0][1]",
+   "expr": [
+    "j('results/lora_study.json')['env']['foreign_cpu'][0][1]",
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['32']['pooled']['d_vs_vllm']['ttft_p50_ms_diff']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2779,10 +2781,12 @@
    "expr": [
     "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_mean']",
     "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['1']['vllm_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['headline_tc']['8']['vllm_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['headline_tc']['8']['nanoserve_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['short_tc']['8']['vllm_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['short_tc']['8']['nanoserve_first']['ratio']"
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['8']['vllm_first']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['8']['nanoserve_first']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['8']['pooled']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['8']['vllm_first']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['8']['nanoserve_first']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['8']['pooled']['d_vs_vllm']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2843,7 +2847,12 @@
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm_second_runs']['nanoserve_first']",
     "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['1']['pooled']['ratio']",
     "j('results/l4_tc_serve/summary.json')['headline_tc']['32']['vllm_first']['ratio']",
-    "j('results/l4_tc_serve/summary.json')['headline_tc']['32']['nanoserve_first']['ratio']"
+    "j('results/l4_tc_serve/summary.json')['headline_tc']['32']['nanoserve_first']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['32']['pooled']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['32']['pooled']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['32']['vllm_first']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['short_pp']['32']['nanoserve_first']['d_vs_vllm']['ratio']",
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['32']['nanoserve_first']['d_vs_vllm']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2916,7 +2925,8 @@
    "expr": [
     "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_first_runs']['vllm_first']",
     "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_first_runs']['nanoserve_first']",
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['tok_s_fix_over_vllm_pc']"
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['tok_s_fix_over_vllm_pc']",
+    "j('results/l4_pack_attn/summary.json')['headline_pp']['32']['vllm_first']['d_vs_vllm']['ratio']"
    ],
    "fmt": "{:.2f}"
   },

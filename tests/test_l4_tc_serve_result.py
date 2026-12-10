@@ -470,31 +470,20 @@ def test_the_links_table_moves_each_input_once():
     assert "parity" not in _result_section().lower()
 
 
-def test_the_readme_row_quotes_this_run():
-    s = summary()
+def test_the_readme_quotes_this_run_in_its_limit():
+    """The 7B row moved to the engine's defaults (docs/l4_pack_attn.md#result);
+    this run's shared-prefix figure stays in the README's L4 limit."""
     readme = " ".join((ROOT / "README.md").read_text().split())
     (row,) = [
         line
         for line in (ROOT / "README.md").read_text().splitlines()
         if line.startswith("| 7B on one GPU vs vLLM")
     ]
-    short, shared = ratios("short_tc", "32"), ratios("headline_tc", "32")
-    assert (
-        len({f"{x:.2f}" for x in short}) == 1 and len({f"{x:.2f}" for x in shared}) == 1
-    )
-    assert (
-        f"**{short[0]:.2f}x vLLM's tok/s on short prompts, {shared[0]:.2f}x on shared prefix**"
-        in row
-    )
-    c32_apart = {s[k]["32"][o]["apart"] for k in WORK for o in ORDERS}
-    c8_apart = {s[k]["8"][o]["apart"] for k in WORK for o in ORDERS}
-    assert c32_apart == {False} and "in both orders, ranges overlapping" in row
-    c8 = {f"{s[k]['8'][o]['ratio']:.2f}" for k in WORK for o in ORDERS}
-    assert len(c8) == 1 and c8_apart == {True}
-    assert (
-        f"at concurrency 8, {c8.pop()}x on both workloads, vLLM ahead with ranges apart"
-        in row
-    )
+    assert "docs/l4_pack_attn.md#result" in row and "l4_tc_serve" not in row
+    shared = ratios("headline_tc", "32")
+    assert len({f"{x:.2f}" for x in shared}) == 1
+    assert f"0.92x before, {shared[0]:.2f}x after on shared prefix" in readme
+    assert "[served](docs/l4_tc_serve.md#result)" in readme
     assert "the whole of the decode step's gap in that kernel" in readme
 
 
