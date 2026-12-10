@@ -351,7 +351,9 @@
    "text": "1.00",
    "expr": [
     "j('results/spec_draft.json')['results']['prose']['speedup']['mean']",
-    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['4']['nanoserve_first']['ratio']"
+    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['4']['nanoserve_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['short_tc']['32']['vllm_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['short_tc']['32']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2776,7 +2778,11 @@
    "text": "0.99",
    "expr": [
     "j('results/stepsplit_t4_summary.json')['served']['c4']['fix_over_vllm_mean']",
-    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['1']['vllm_first']['ratio']"
+    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['1']['vllm_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['headline_tc']['8']['vllm_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['headline_tc']['8']['nanoserve_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['short_tc']['8']['vllm_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['short_tc']['8']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2835,7 +2841,9 @@
    "expr": [
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm_second_runs']['vllm_first']",
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_vllm_second_runs']['nanoserve_first']",
-    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['1']['pooled']['ratio']"
+    "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['1']['pooled']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['headline_tc']['32']['vllm_first']['ratio']",
+    "j('results/l4_tc_serve/summary.json')['headline_tc']['32']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -4056,24 +4064,6 @@
     "j('results/one_gpu_7b/summary.json')['short_fused']['32']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}"
-  },
-  {
-   "text": "0.98",
-   "expr": [
-    "j('results/one_gpu_7b/summary.json')['short_fused']['8']['vllm_first']['ratio']",
-    "j('results/one_gpu_7b/summary.json')['short_fused']['8']['nanoserve_first']['ratio']"
-   ],
-   "fmt": "{:.2f}"
-  },
-  {
-   "text": "0.965",
-   "expr": "j('results/one_gpu_7b/summary.json')['headline_fused']['8']['vllm_first']['ratio']",
-   "fmt": "{:.3f}"
-  },
-  {
-   "text": "0.966",
-   "expr": "j('results/one_gpu_7b/summary.json')['headline_fused']['8']['nanoserve_first']['ratio']",
-   "fmt": "{:.3f}"
   }
  ]
 }

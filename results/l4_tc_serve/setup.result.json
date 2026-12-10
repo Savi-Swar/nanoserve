@@ -1,0 +1,13 @@
+{
+ "sha": "da600813558c2a1d070fa7b86b8287474b37f55f",
+ "model": "Qwen/Qwen2.5-7B-Instruct",
+ "dirty": "",
+ "rc_checkout": 0,
+ "rc_sync": 0,
+ "rc_vllm": 0,
+ "nanoserve": "2.15.0+cu132 5.25.1 NVIDIA L4",
+ "vllm": "0.34.0 2.14.0+cu130",
+ "nvidia_smi": "NVIDIA L4, 23034 MiB, 620.70.06, 2040 MHz, 72.00 W",
+ "nproc": 20,
+ "minutes": 1.7
+}

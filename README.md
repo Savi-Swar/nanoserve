@@ -17,7 +17,7 @@ HTTP API.
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
 | Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.11x vLLM's tok/s** in both orders with the fused attention launch on, ranges apart; level with vLLM at concurrency 8 | vLLM `0.34.0`, same session; with fused attention off, 1.05x in two sessions and 794.8 and 790.7 tok/s without nanoserve's cache; 1.08x in an earlier session where vLLM ran a repetition penalty | [report](docs/report.md#fused-attention-against-vllm), [fused, vLLM first](results/repro_t4_fused/headline_fused_vllm_first.md), [fused, nanoserve first](results/repro_t4_fused/headline_fused_nanoserve_first.md), [off, vLLM first](results/plain_t4_shared_vllm_first.md), [off, nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
-| 7B on one GPU vs vLLM (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, both servers caching prefixes, fused attention launch on) | **0.97x vLLM's tok/s on short prompts, 0.92x on shared prefix**, in both orders, vLLM ahead with ranges apart; the roadmap's 90% is met on both | vLLM `0.34.0`, same session; at concurrency 8, 0.98x on short prompts and 0.965x to 0.966x on shared prefix | [report](docs/one_gpu_7b.md#result), [short, vLLM first](results/one_gpu_7b/short_fused_vllm_first.md), [shared, vLLM first](results/one_gpu_7b/headline_fused_vllm_first.md) |
+| 7B on one GPU vs vLLM (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, both servers caching prefixes, tensor-core attention kernel) | **1.00x vLLM's tok/s on short prompts, 1.01x on shared prefix**, in both orders, ranges overlapping: this run shows no difference either way; with the per-head kernel it was 0.97x and 0.92x, vLLM ahead | vLLM `0.34.0`, same session; at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart | [report](docs/l4_tc_serve.md#result), [short, vLLM first](results/l4_tc_serve/short_tc_vllm_first.md), [shared, vLLM first](results/l4_tc_serve/headline_tc_vllm_first.md), [per-head run](docs/one_gpu_7b.md#result) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
@@ -1127,12 +1127,15 @@ generated or mapped to a committed result.
   concurrency 32, at 1.11 times with the fused attention launch on (1.05
   with it off), and grounded-edit at concurrency 1 is level, its sign set
   by the server order.
-- **On a 7B model on one L4, nanoserve trails vLLM in every cell.** It
-  meets the roadmap's 90% at concurrency 32, but the T4's shared-prefix lead
-  reversed to 0.92x, and the prediction for that cell missed below its
-  interval. On that card nanoserve's decode step grows several times faster
-  than vLLM's as the context lengthens, and why is not yet measured
-  ([report](docs/one_gpu_7b.md#where-the-shared-prefix-deficit-comes-from)).
+- **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8 and
+  on time to first token.** At concurrency 32 it reached vLLM's tokens/s
+  only once the per-head attention kernel was replaced: 0.92x before, 1.01x
+  after on shared prefix. A step profile had put the whole gap in that
+  kernel ([profile](docs/l4_7b_gap.md#result),
+  [kernel sweep](docs/l4_attn_sweep.md#result),
+  [served](docs/l4_tc_serve.md#result)). At concurrency 8 it serves 0.99x
+  with ranges apart, and its first token comes later at both
+  concurrencies.
 - **The time-to-first-token prediction missed.** The
   [prediction](results/ttft_prediction_t4.md), committed before the run, put
   the admit fix at 55 to 62 ms; it measured 66.5. In-process

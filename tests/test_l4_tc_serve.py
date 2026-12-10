@@ -210,8 +210,16 @@ def _model():
         c = (320 if shared else 0, ctx, B)
         return a * (1 - mean(c, "tc_L32_w4_s1") / mean(c, "fused_s1"))
 
+    # decode tokens after the first: the comparison's max_tokens less one
+    n_after = (
+        _j("results/one_gpu_7b/headline_fused_vllm_first.json")["environment"][
+            "max_tokens"
+        ]
+        - 1
+    )
+
     def T(side, tpot):
-        return side["ttft_p50_ms"]["mean"] / 1000 + 127 * tpot / 1000
+        return side["ttft_p50_ms"]["mean"] / 1000 + n_after * tpot / 1000
 
     s = _j("results/one_gpu_7b/summary.json")
     out = {}
@@ -237,6 +245,13 @@ def _model():
 
 def test_the_written_model_gives_the_predicted_numbers():
     f, m = flat(), _model()
+    n_after = (
+        _j("results/one_gpu_7b/headline_fused_vllm_first.json")["environment"][
+            "max_tokens"
+        ]
+        - 1
+    )
+    assert f"vLLM's (TTFT + {n_after} TPOT) over nanoserve's" in f
     saved = {k: f"{v['saved']:.2f}" for k, v in m.items()}
     assert (
         f"{saved[('headline_fused', '32')]} for shared prefix and "
