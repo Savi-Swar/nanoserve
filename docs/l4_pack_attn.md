@@ -197,3 +197,189 @@ What the result decides:
   forward. That is safe in this engine because a packed admission's forward
   finishes before any other forward runs. An engine that decodes on another
   thread during a packed admission would need the plan to be thread-local.
+
+## Result
+
+Run files: [results/l4_pack_attn/](../results/l4_pack_attn/). One L4 (Modal
+L4C4), commit `616af1c4e4d9` with a clean tree, every part rc 0. The
+prediction was merged at 15:24:40 UTC on 2026-12-10 (`a6faece`); the run
+was spawned at 15:25:05 and its in-process part started at 15:29. The
+parts took 94.4 minutes after 1.8 minutes of setup. The only throttle
+reason the card reported was its power limit (`sw_power_cap`), in all 72
+served runs and in each in-process part.
+
+<!-- pa-score:start -->
+| # | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 1 | vLLM tokens/s within 2%, `d` TTFT within 15% of the last session's `pf` | vLLM tokens/s -0.14% to +0.12%; `d` TTFT -3.3% to +1.3% | hit |
+| 2 | batch 31 `pp`/`d`: hit 0.74–0.90, miss 0.74–0.90 | hit 0.722, 0.710; miss 0.866, 0.856 | miss |
+| 3 | hit 31: `pp` attention ≤ 1.15× `d`; GEMM 25–45% below | attention 0.25×, 0.25×; GEMM 25.4%, 25.6% below | hit |
+| 4 | miss 1, miss 7, hit 1 within 0.97–1.03; hit 7 0.98–1.08 | miss 1 1.003, 1.005; miss 7 1.015, 1.008; hit 1 0.996, 1.004; hit 7 0.951, 0.946 | miss |
+| 5 | TTFT `pp` − `d`: short c32 −45 to −20 (apart); shared c32 −60 to −15; shared c8 within 15; short c8 within 10 | shared prefix c8 -5.6 to -5.3; shared prefix c32 -67.5 to -62.1 (apart in each); short prompts c8 -1.9 to +0.9; short prompts c32 -34.8 to -24.1 (apart in each) | miss |
+| 6 | `pp`/`d` tokens/s 0.997–1.008; TPOT within 0.5% | `pp`/`d` 0.9985 to 1.0073; TPOT within 0.03% | hit |
+| 7 | `d`/vLLM c8 0.988–0.999, c32 1.000–1.022; TTFT below vLLM at c8; short c32 −10 to +40; shared c32 +50 to +125 | c8 0.9923 to 0.9949, c32 1.0088 to 1.0152; TTFT c8 -23.5 to -18.6, short c32 +2.7 to +18.6, shared c32 +73.3 to +88.1 | hit |
+| 8 | c32: TTFT short below vLLM, shared +20 to +90; `pp`/vLLM 1.002–1.030 | TTFT short -21.4 to -16.2, shared +11.2 to +20.6; `pp`/vLLM 1.0107 to 1.0226 | miss |
+| 9 | flags as given, every part rc 0, within 120 minutes | as given, rc 0, ended within 99 minutes | hit |
+<!-- pa-score:end -->
+
+Five of nine hit. Items 2, 4 and 5 missed, and item 8 with them, and
+every miss is a larger saving than predicted:
+
+- the hit batch of 31 went from 264.2 to 190.7 ms in the first pair and
+  268.2 to 190.4 ms in the second, 0.722 and 0.710 of `d` against a band
+  of 0.74 to 0.90 (the miss batch, 0.866 and 0.856, is inside it);
+- the hit batch of 7, which was to stay about 4% slower, ran about 5% faster;
+- served time to first token at concurrency 32 fell 62.1 to 67.5 ms on
+  shared prefix, past the band's −60, and 24.1 to 34.8 ms on short prompts,
+  inside its band, with the ranges apart in each order and pooled;
+- on shared prefix at 32, `pp` came within 11.2 to 20.6 ms of vLLM's mean,
+  where the band started at 20.
+
+The shipped default, `d`, matches the last session (item 1) and is the
+first measurement of the engine's defaults on the L4 (item 7, all hit).
+
+In the score, `pp`/`d` pairs are the first ABBA pair then the second;
+served ranges run over vLLM first, nanoserve first and pooled.
+
+### Time to first token
+
+Time to first token p50, mean (min–max), ms; three runs per order, six
+pooled:
+
+<!-- pa-ttft:start -->
+| Workload | Concurrency | Order | d | pp | pp − d | Apart | vLLM | d − vLLM | pp − vLLM |
+|---|---|---|---|---|---|---|---|---|---|
+| shared prefix | 8 | vLLM first | 186.8 (180.3–198.7) | 181.5 (174.4–193.7) | -5.3 | no | 210.3 (178.6–270.3) | -23.5 | -28.7 |
+| shared prefix | 8 | nanoserve first | 185.9 (177.6–199.9) | 180.3 (172.8–193.8) | -5.6 | no | 209.3 (179.6–266.7) | -23.4 | -29.0 |
+| shared prefix | 8 | pooled | 186.3 (177.6–199.9) | 180.9 (172.8–193.8) | -5.4 | no | 209.8 (178.6–270.3) | -23.5 | -28.9 |
+| shared prefix | 32 | vLLM first | 355.3 (347.1–362.7) | 287.7 (274.3–301.0) | -67.5 | yes | 267.1 (231.1–299.6) | +88.1 | +20.6 |
+| shared prefix | 32 | nanoserve first | 359.2 (349.5–370.6) | 297.0 (279.1–329.2) | -62.1 | yes | 285.8 (273.3–296.0) | +73.3 | +11.2 |
+| shared prefix | 32 | pooled | 357.2 (347.1–370.6) | 292.4 (274.3–329.2) | -64.8 | yes | 276.5 (231.1–299.6) | +80.7 | +15.9 |
+| short prompts | 8 | vLLM first | 161.8 (161.1–162.9) | 162.7 (161.1–164.5) | +0.9 | no | 181.4 (181.2–181.7) | -19.6 | -18.7 |
+| short prompts | 8 | nanoserve first | 162.3 (160.7–163.7) | 160.4 (159.7–161.0) | -1.9 | no | 180.9 (180.1–181.4) | -18.6 | -20.5 |
+| short prompts | 8 | pooled | 162.0 (160.7–163.7) | 161.6 (159.7–164.5) | -0.5 | no | 181.2 (180.1–181.7) | -19.1 | -19.6 |
+| short prompts | 32 | vLLM first | 293.5 (292.5–295.4) | 269.4 (264.2–277.4) | -24.1 | yes | 290.7 (272.8–303.6) | +2.7 | -21.4 |
+| short prompts | 32 | nanoserve first | 301.2 (290.7–308.2) | 266.5 (258.5–276.2) | -34.8 | yes | 282.6 (281.1–284.5) | +18.6 | -16.2 |
+| short prompts | 32 | pooled | 297.4 (290.7–308.2) | 267.9 (258.5–277.4) | -29.4 | yes | 286.7 (272.8–303.6) | +10.7 | -18.8 |
+<!-- pa-ttft:end -->
+
+### Throughput and time per token
+
+Tokens/s, mean (min–max), and time per output token p50, ms:
+
+<!-- pa-tps:start -->
+| Workload | Concurrency | Order | d | pp | vLLM | pp/d | d/vLLM | d/vLLM apart | pp/vLLM | pp/vLLM apart | TPOT d | TPOT pp |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| shared prefix | 8 | vLLM first | 134.1 (133.8–134.3) | 133.9 (133.0–134.4) | 135.1 (134.3–135.6) | 0.9985 | 0.9923 | yes | 0.9908 | no | 58.63 | 58.63 |
+| shared prefix | 8 | nanoserve first | 134.1 (133.9–134.4) | 134.1 (133.6–134.4) | 135.1 (134.4–135.5) | 1.0000 | 0.9930 | yes | 0.9930 | no | 58.62 | 58.60 |
+| shared prefix | 8 | pooled | 134.1 (133.8–134.4) | 134.0 (133.0–134.4) | 135.1 (134.3–135.6) | 0.9992 | 0.9927 | no | 0.9919 | no | 58.62 | 58.61 |
+| shared prefix | 32 | vLLM first | 487.6 (485.7–488.9) | 491.1 (488.2–492.9) | 480.3 (473.7–483.9) | 1.0073 | 1.0152 | yes | 1.0226 | yes | 63.16 | 63.17 |
+| shared prefix | 32 | nanoserve first | 487.1 (484.7–488.5) | 489.5 (482.9–492.8) | 480.7 (473.8–484.5) | 1.0049 | 1.0132 | yes | 1.0182 | no | 63.17 | 63.16 |
+| shared prefix | 32 | pooled | 487.3 (484.7–488.9) | 490.3 (482.9–492.9) | 480.5 (473.7–484.5) | 1.0061 | 1.0142 | yes | 1.0204 | no | 63.17 | 63.16 |
+| short prompts | 8 | vLLM first | 135.5 (135.5–135.6) | 135.5 (135.4–135.6) | 136.2 (136.1–136.2) | 0.9999 | 0.9949 | yes | 0.9948 | yes | 58.22 | 58.22 |
+| short prompts | 8 | nanoserve first | 135.5 (135.5–135.6) | 135.5 (135.5–135.6) | 136.2 (136.2–136.3) | 1.0002 | 0.9948 | yes | 0.9950 | yes | 58.21 | 58.21 |
+| short prompts | 8 | pooled | 135.5 (135.5–135.6) | 135.5 (135.4–135.6) | 136.2 (136.1–136.3) | 1.0001 | 0.9949 | yes | 0.9949 | yes | 58.21 | 58.22 |
+| short prompts | 32 | vLLM first | 496.4 (495.9–496.9) | 497.3 (495.4–498.3) | 490.9 (490.1–491.8) | 1.0019 | 1.0111 | yes | 1.0131 | yes | 62.56 | 62.57 |
+| short prompts | 32 | nanoserve first | 496.2 (495.5–496.8) | 497.1 (494.6–498.6) | 491.8 (490.9–493.1) | 1.0019 | 1.0088 | yes | 1.0107 | yes | 62.57 | 62.56 |
+| short prompts | 32 | pooled | 496.3 (495.5–496.9) | 497.2 (494.6–498.6) | 491.4 (490.1–493.1) | 1.0019 | 1.0100 | yes | 1.0119 | yes | 62.56 | 62.56 |
+<!-- pa-tps:end -->
+
+`pp`'s tokens/s is within 0.73% of `d`'s in every cell and order, with the
+ranges overlapping. At concurrency 32 both nanoserve servers serve more
+tokens/s than vLLM with the ranges apart, except `pp` on shared prefix
+nanoserve first and pooled. At concurrency 8 both trail vLLM by 0.5% to
+0.9%.
+
+### In process
+
+Admission time, median of five, ms, in the order the arms ran:
+
+<!-- pa-admit:start -->
+| Path | Batch | d1 | pp1 | pp2 | d2 | pp1/d1 | pp2/d2 |
+|---|---|---|---|---|---|---|---|
+| miss | 1 | 68.6 | 68.8 | 68.9 | 68.6 | 1.003 | 1.005 |
+| miss | 7 | 91.6 | 92.9 | 93.4 | 92.7 | 1.015 | 1.008 |
+| miss | 31 | 235.8 | 204.3 | 202.0 | 236.2 | 0.866 | 0.856 |
+| hit | 1 | 76.4 | 76.2 | 75.9 | 75.6 | 0.996 | 1.004 |
+| hit | 7 | 103.5 | 98.4 | 97.9 | 103.5 | 0.951 | 0.946 |
+| hit | 31 | 264.2 | 190.7 | 190.4 | 268.2 | 0.722 | 0.710 |
+<!-- pa-admit:end -->
+
+Where the time went, GPU ms per admission, `d` → `pp`. Attention is the
+memory-efficient attention kernel. Copies (`direct_copy`,
+`CatArrayBatchedCopy`) and indexing (`index_elementwise`,
+`vectorized_gather`) count only the kernels among each profile's top 12,
+so a 0.0 means not in the top 12. Gather is the prefix gather phase:
+
+<!-- pa-split:start -->
+| Path | Batch | Pair | GEMM | Attention | Copies | Indexing | Gather | Admission |
+|---|---|---|---|---|---|---|---|---|
+| miss | 31 | d1 → pp1 | 188.7 → 157.8 | 5.0 → 2.2 | 2.5 → 1.9 | 0.0 → 2.3 | – | 235.8 → 204.3 |
+| miss | 31 | d2 → pp2 | 192.7 → 158.6 | 5.1 → 2.3 | 2.6 → 1.9 | 0.0 → 2.3 | – | 236.2 → 202.0 |
+| hit | 7 | d1 → pp1 | 68.8 → 67.1 | 2.8 → 0.8 | 6.8 → 3.4 | 0.0 → 1.9 | 5.7 → 3.7 | 103.5 → 98.4 |
+| hit | 7 | d2 → pp2 | 68.5 → 67.3 | 2.9 → 0.9 | 7.3 → 3.5 | 0.0 → 1.9 | 5.7 → 3.8 | 103.5 → 97.9 |
+| hit | 31 | d1 → pp1 | 137.4 → 102.4 | 21.3 → 5.3 | 40.5 → 14.5 | 2.0 → 9.1 | 13.4 → 8.7 | 264.2 → 190.7 |
+| hit | 31 | d2 → pp2 | 137.7 → 102.5 | 21.4 → 5.3 | 40.5 → 14.6 | 2.0 → 9.0 | 14.5 → 8.8 | 268.2 → 190.4 |
+<!-- pa-split:end -->
+
+On the hit batch of 31, GEMM time fell 34.9 to 35.2 ms, at the bottom of
+item 3's 25% to 45%. The estimate had attention per prompt costing what
+padded attention costs, 21.8 ms. It cost far less: attention fell from
+21.3 ms to 5.3 in the first pair and 21.4 ms to 5.3 in the second, the
+same kernel about four times faster. Copies fell about 26 ms.
+
+Why the same kernel is four times faster is arithmetic on the shapes and
+the kernel's name (`fmha_cutlassF_f16_aligned_64x128`, 64-query tiles), not
+a profile of its tiling. Padded, each of a row's 28 query heads brings
+about 16 queries, a quarter of a 64-query tile: 31 × 28 = 868 tiles per
+key block. Folded, each of the 4 key/value heads brings 7 × 16 = 112
+queries, which fill two tiles: 31 × 4 × 2 = 248. That is 3.5 times fewer
+tiles over the same keys, against 4.0 times less kernel time measured. The
+112 direct-copy calls in `d`'s padded forward (24.6 ms) are not among
+`pp`'s top 12 kernels. That they are `repeat_kv`'s copies of keys and
+values for each query head is an inference.
+
+The hit batch of 7 is packed too, and the same fold took its attention
+from 2.8 ms to 0.8 and its copies from about 7 ms to 3.5. The estimate of
+1.04 there came from the mask mode's attention cost.
+
+On the miss batch of 31, GEMM time fell 30.9 to 34.0 ms and attention
+2.7 to 2.8 ms. Its ratio, 0.866 and 0.856, is inside the band, above the estimate of 0.825.
+
+`d` took 264.2 and 268.2 ms at hit 31, between the 252.7 the estimate used
+after its card correction and the 271.8 of the admission run. The ABBA
+pairs compare `pp` with `d` on one card, so the misses do not come from
+that correction: against the uncorrected estimate (0.759) the hit ratios
+still miss.
+
+### What follows
+
+By the rule written with the prediction:
+
+- Item 1 holds and every `d` session ended rc 0, so the README's 7B L4
+  rows move to `d`'s figures, labelled as the engine's defaults, and the
+  README limit that says the default is not measured comes out, in one
+  PR.
+- Items 2, 4 and 5 missed, so packing with attention per prompt stays
+  opt-in. The misses are all on the side of a larger saving, but the rule
+  names bands, not directions, and this result does not license the
+  default. Making it the default needs a new prediction, written from
+  these figures, and a run that scores it.
+- The `mask` mode stays opt-in.
+
+### Limits
+
+- One card, one session per order: a per-order figure is three runs. `d`
+  ran in the middle both times.
+- The in-process arms alternate once (ABBA); a drift between parts is
+  split between the arms, not removed. The two pairs agree within 4.0 ms
+  on every batch-31 admission.
+- Copies and indexing count only each profile's top 12 kernels.
+- Why the attention kernel is four times faster is inferred from the
+  shapes and the kernel's tile size; its tiling is not profiled. That the
+  copies `pp` drops are `repeat_kv`'s is also inferred.
+- The prompts are close in length (suffixes of 2 to 16 tokens, prefixes of
+  320 and 336), so attention per prompt pays little padding here. A batch
+  of very different lengths was not measured.
+- The wall time in item 9 is bounded from control's spawn record, the
+  in-process part's start (to the minute) and the parts' minutes.

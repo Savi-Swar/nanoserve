@@ -1,0 +1,10 @@
+{
+ "rc": 0,
+ "minutes": 94.4,
+ "servers": "nanoserve_prefix_pp nanoserve_prefix_default vllm",
+ "engine": "paged_fused_graph_compiled",
+ "env": {
+  "NANOSERVE_GRAPH_PREFILL": "1",
+  "NANOSERVE_FUSED_ATTN": "3"
+ }
+}
