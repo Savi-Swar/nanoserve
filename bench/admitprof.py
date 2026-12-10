@@ -316,19 +316,28 @@ PHASE_KEYS = (
 )
 
 
+def kernel_kind(name: str) -> str:
+    """attention, gemm or rest. Attention is tested first: PyTorch's
+    memory-efficient attention kernel (fmha_cutlassF_...) also carries the
+    GEMM marker 'cutlass', and the first L4 run filed it under GEMM
+    (docs/l4_admit.md#result)."""
+    from bench.stepprof import is_gemm_kernel
+
+    n = name.lower()
+    if not n.startswith("aten::") and any(m in n for m in ATTN_MARKERS):
+        return "attention"
+    return "gemm" if is_gemm_kernel(name) else "rest"
+
+
 def kernel_split(prof, n: int) -> dict:
-    from bench.stepprof import _dev_time, _is_kernel, is_gemm_kernel
+    from bench.stepprof import _dev_time, _is_kernel
 
     ka = prof.key_averages()
     kern = [e for e in ka if _is_kernel(e) and _dev_time(e) > 0]
     if not kern:
         return {}
-    attn = [
-        e
-        for e in kern
-        if not is_gemm_kernel(e.key) and any(m in e.key.lower() for m in ATTN_MARKERS)
-    ]
-    gemm = [e for e in kern if is_gemm_kernel(e.key)]
+    attn = [e for e in kern if kernel_kind(e.key) == "attention"]
+    gemm = [e for e in kern if kernel_kind(e.key) == "gemm"]
     ms = lambda es: sum(_dev_time(e) for e in es) / 1e3 / n  # noqa: E731
     busy = ms(kern)
     return {

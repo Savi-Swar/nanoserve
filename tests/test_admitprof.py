@@ -167,3 +167,65 @@ def test_run_bursts_warms_each_cell_and_alternates_the_arms(svc, monkeypatch):
     assert calls == want
     # the untimed warm burst is not in the rows
     assert len(rows) == 12 and [r["rep"] for r in rows[:6]] == [0, 0, 1, 1, 2, 2]
+
+
+def test_kernel_kind_files_attention_before_gemm():
+    # the kernel names from results/l4_admit/admitprof.json
+    fmha = "fmha_cutlassF_f16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t"
+    assert ap.kernel_kind(fmha) == "attention"
+    assert (
+        ap.kernel_kind(
+            "void cutlass::Kernel2<cutlass_80_tensorop_f16_s16816gemm_relu_f16_256x128>"
+        )
+        == "gemm"
+    )
+    assert (
+        ap.kernel_kind("ampere_fp16_s16816gemm_fp16_128x128_ldg8_f2f_stages_64x3_tn")
+        == "gemm"
+    )
+    assert (
+        ap.kernel_kind("pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits>")
+        == "attention"
+    )
+    assert ap.kernel_kind("_fused_rope_kv_attn_gqa_kernel") == "attention"
+    assert (
+        ap.kernel_kind(
+            "void at::native::elementwise_kernel<128, 4, direct_copy_kernel_cuda>"
+        )
+        == "rest"
+    )
+    assert ap.kernel_kind("aten::scaled_dot_product_attention") == "rest"
+
+
+def test_kernel_split_files_the_attention_kernel_under_attention():
+    import types
+
+    from torch.autograd import DeviceType
+
+    def ev(key, us, count=1):
+        return types.SimpleNamespace(
+            key=key, count=count, device_type=DeviceType.CUDA, self_device_time_total=us
+        )
+
+    evs = [
+        ev(
+            "fmha_cutlassF_f16_aligned_64x128_rf_sm80(PyTorchMemEffAttention",
+            20_000.0,
+            28,
+        ),
+        ev(
+            "ampere_fp16_s16816gemm_fp16_128x128_ldg8_f2f_stages_64x3_tn", 150_000.0, 56
+        ),
+        ev(
+            "void at::native::elementwise_kernel<direct_copy_kernel_cuda>",
+            30_000.0,
+            112,
+        ),
+    ]
+    prof = types.SimpleNamespace(key_averages=lambda: evs)
+    r = ap.kernel_split(prof, 1)
+    assert r["attention_ms"] == pytest.approx(20.0)
+    assert r["gemm_ms"] == pytest.approx(150.0)
+    assert r["rest_ms"] == pytest.approx(30.0) and r["gpu_busy_ms"] == pytest.approx(
+        200.0
+    )

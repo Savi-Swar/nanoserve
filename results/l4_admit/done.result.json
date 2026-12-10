@@ -1,0 +1,9 @@
+{
+ "parts": [
+  "admitprof"
+ ],
+ "rc": {
+  "admitprof": 0
+ },
+ "minutes": 2.6
+}
