@@ -245,6 +245,13 @@ def test_the_in_process_ranges_hold_the_estimates():
     assert 0.74 <= e["hit"] / e["d_hit"] <= 0.90
     assert 0.74 <= e["miss"] / e["d_miss"] <= 0.90
     assert "0.74 to 0.90 on the hit path and 0.74 to 0.90 on the miss path" in f
+    # the band holds the estimate without the card correction too
+    raw_hit = e["hit"] / admit("old", "hit", 31)
+    raw_miss = e["miss"] / admit("old", "miss", 31)
+    assert 0.74 <= raw_hit <= 0.90 and 0.74 <= raw_miss <= 0.90
+    assert (
+        f"{raw_hit:.3f} of the default on the hit path and {raw_miss:.3f} on the miss"
+    ) in f
     assert (
         0.98 <= e["pp7"] / e["d7"] <= 1.08 and "at hit 7, `pp`/`d` is 0.98 to 1.08" in f
     )

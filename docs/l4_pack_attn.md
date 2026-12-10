@@ -95,6 +95,10 @@ prediction does not depend on it.
   card would take about 96.0 ms. Attention per prompt takes back only
   the 1.6 ms the mask added (4.5 ms against 2.9), so the estimate is
   still about 1.04 of the default.
+
+Without the card correction, the batch-31 estimates are 0.759 of the
+default on the hit path and 0.767 on the miss path. Item 2's band holds
+the estimate either way.
 - **Served.** In the packed run, the miss batch's in-process saving was
   about 39.0 ms on one card (230.0 to 191.0). Served time to first token
   on short prompts at 32 fell 29.6 ms, 0.76 of that saving. The same
@@ -186,3 +190,10 @@ What the result decides:
   are close in length.
 - The result covers short and shared-prefix prompts only. It is one GPU,
   not tensor parallelism.
+- With attention per prompt, the forward still builds the full packed mask
+  (`packed_mask`), which per-prompt attention does not use. Building it is
+  charged to `pp`'s admission time.
+- The per-prompt plan is module state, set for the duration of one packed
+  forward. That is safe in this engine because a packed admission's forward
+  finishes before any other forward runs. An engine that decodes on another
+  thread during a packed admission would need the plan to be thread-local.
