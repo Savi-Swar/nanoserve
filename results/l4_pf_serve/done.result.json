@@ -1,0 +1,15 @@
+{
+ "parts": [
+  "short_pf",
+  "headline_pf",
+  "summary"
+ ],
+ "rc": {
+  "headline_pf_vllm_first": 0,
+  "headline_pf_nanoserve_first": 0,
+  "short_pf_vllm_first": 0,
+  "short_pf_nanoserve_first": 0,
+  "summary": 0
+ },
+ "minutes": 87.7
+}
