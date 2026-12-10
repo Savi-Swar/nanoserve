@@ -1406,7 +1406,9 @@ def parse_args(argv=None):
         "and NANOSERVE_SKIP_IDLE_STEP=1; nanoserve_prefix_default: "
         "nanoserve_prefix_pf with NANOSERVE_SKIP_IDLE_STEP=1 only, the engine's "
         "defaults; nanoserve_prefix_pp: nanoserve_prefix_ps with "
-        "NANOSERVE_PACKED_ATTN=per_prompt (packed GEMMs, attention per prompt)",
+        "NANOSERVE_PACKED_ATTN=per_prompt (packed GEMMs, attention per prompt); "
+        "nanoserve_default: nanoserve with the engine's defaults (the rule and the "
+        "skip on, packing off) and no prefix cache, as the Mac demo serves",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1549,6 +1551,7 @@ def parse_args(argv=None):
 
 SERVERS = (
     "nanoserve",
+    "nanoserve_default",
     "nanoserve_prefix",
     "nanoserve_prefix_pf",
     "nanoserve_prefix_ps",
@@ -1593,6 +1596,9 @@ def server_spec(which: str, args, C: int):
         "llamacpp": llamacpp_spec,
         "vllm": vllm_spec,
         "nanoserve": nanoserve_spec,
+        "nanoserve_default": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True
+        ),
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
         "nanoserve_prefix_pf": lambda a, c: nanoserve_spec(
             a, c, prefix_cache=True, prefill_first=True
