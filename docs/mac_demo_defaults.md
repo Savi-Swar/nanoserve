@@ -226,3 +226,18 @@ log up to 17:00Z.
    session's recorded commit contains the addendum.
 
 The monitor and the driver are in `results/mac_demo_defaults/driver/`, as run.
+
+### Driver fix (2026-12-11, before any session)
+
+After the addendum merged, `driver/ab3.sh` read an open lid as closed. Under `set -o pipefail`,
+`ioreg | grep -q` fails, because `grep -q` exits at its first match and `ioreg` dies of
+SIGPIPE. The merge check had the same pattern.
+- Both checks now use `grep -c … >/dev/null`, which reads all of its input and still fails
+  on no match.
+- The merge check now also requires `main`'s copy of `driver/ab3.sh` to be byte-identical to
+  the script that runs. So no session starts until the exact driver that gates it is on
+  `main`, and each session's recorded commit contains it.
+
+The bug could only block a session. None had started: the driver was stopped at 17:32:36Z
+and again before this fix merged, and the gate log records both. The gates are otherwise
+unchanged, and so is `driver/abmon.py`.

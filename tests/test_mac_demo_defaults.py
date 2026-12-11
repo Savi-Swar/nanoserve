@@ -344,3 +344,35 @@ def test_a_window_starts_at_run_0s_first_request(tmp_path):
     )
     (w,) = m.windows(str(p), 3)
     assert (w["start"], w["end"]) == (10.0, 30.0)
+
+
+ADDENDUM_AT = "50a14ef"  # the merge of the addendum (PR 60)
+
+
+def test_the_addendum_as_merged_is_a_prefix_of_the_doc():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{ADDENDUM_AT}:docs/mac_demo_defaults.md").stdout
+    assert merged and "### Driver fix" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert (
+        text[len(merged) :]
+        .lstrip()
+        .startswith("### Driver fix (2026-12-11, before any session)")
+    )
+
+
+def test_the_driver_checks_survive_pipefail_and_gate_on_itself():
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "set -o pipefail" in driver
+    # grep -q closes its input early; under pipefail the producer's SIGPIPE fails it
+    assert "grep -q" not in driver
+    assert "grep -c '\"AppleClamshellState\" = No' >/dev/null" in driver
+    assert "SELF=${0:A}" in driver
+    assert (
+        "git -C $W show origin/main:results/mac_demo_defaults/driver/ab3.sh 2>/dev/null"
+        ' | cmp -s - "$SELF"' in driver
+    )
