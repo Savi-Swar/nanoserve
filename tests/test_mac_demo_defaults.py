@@ -13,9 +13,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "mac_demo_defaults.md")
-CAL = os.path.join(
-    ROOT, "results", "mac_demo_defaults", "pilot", "admitprof_mps.json"
-)
+CAL = os.path.join(ROOT, "results", "mac_demo_defaults", "pilot", "admitprof_mps.json")
 
 
 @pytest.fixture(scope="module")
