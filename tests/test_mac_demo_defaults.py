@@ -249,6 +249,21 @@ def test_the_gate_log_backs_the_attempts(doc):
 
 def test_the_rules_are_stated(doc):
     assert "reported in full, but not scored" in doc
+    assert (
+        "the median of its runs' TTFT p50 is 407 ms with the rule on and 228 ms "
+        "with it off (the means in its table are 445 and 303)" in doc
+    )
+    with open(os.path.join(ATTEMPT, "on_first.json")) as f:
+        c4 = {
+            "prefill_first" in c["server"]: [r["ttft_p50_ms"] for r in c["runs"]]
+            for c in json.load(f)["cells"]
+            if c["concurrency"] == 4
+        }
+    assert round(statistics.median(c4[True])) == 407
+    assert round(statistics.median(c4[False])) == 228
+    assert round(statistics.mean(c4[True])) == 445
+    assert round(statistics.mean(c4[False])) == 303
+    assert "whether the verdict would change if the unscored session had been" in doc
     assert "stays on AC throughout is scored" in doc
     assert "--max-swap-gb 5" in doc
     assert "swap growth over 0.25 GB from the window's start" in doc
@@ -310,3 +325,22 @@ def test_the_monitor_reads_windows_from_the_partial_result():
     assert len(wins) == 4 and all(w["end"] is not None for w in wins)
     assert all(w["start"] < w["end"] for w in wins)
     assert [w["start"] for w in wins] == sorted(w["start"] for w in wins)
+
+
+def test_a_window_starts_at_run_0s_first_request(tmp_path):
+    m = _abmon()
+    run = {"samples": [{"t_send": 12.0, "t_first": 12.5, "t_end": 30.0}]}
+    first = {
+        "samples": [
+            {"t_send": 10.0, "t_first": 10.4, "t_end": 25.0},
+            {"t_send": 11.0, "t_first": 11.4, "t_end": 26.0},
+        ]
+    }
+    p = tmp_path / "partial.json"
+    p.write_text(
+        json.dumps(
+            {"cells": [{"server": "s", "concurrency": 4, "runs": [first, run, run]}]}
+        )
+    )
+    (w,) = m.windows(str(p), 3)
+    assert (w["start"], w["end"]) == (10.0, 30.0)

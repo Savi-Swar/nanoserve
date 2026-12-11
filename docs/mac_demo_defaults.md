@@ -194,6 +194,11 @@ log up to 17:00Z.
    next complete session of that order that stays on AC throughout is scored. This replaces
    "the first complete session" for that case only. Aborted and extra sessions are still
    reported, not substituted.
+   This rule was written after `on_first` ran, and that session's numbers go against item 2:
+   at concurrency 4, the median of its runs' TTFT p50 is 407 ms with the rule on and 228 ms
+   with it off (the means in its table are 445 and 303). So the result reports the unscored
+   `on_first`'s numbers in full beside the scored `on_first`. For each item, it states
+   whether the verdict would change if the unscored session had been scored instead.
 2. **Stale swap.** The Mac holds about 4.1 GB of swap that is not being used: free memory is
    about 50%, and there were no swap-outs over 30 to 60 s at rest. `bench.compare` runs with
    `--max-swap-gb 5` so that it starts. Its own swap-growth abort stays at its default, 1 GB
