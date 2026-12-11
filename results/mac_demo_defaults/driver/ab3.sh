@@ -4,6 +4,7 @@
 # compare --max-swap-gb 5 (stale swap); abmon.py aborts on AC loss, or on swap-outs > 0 /
 # growth > 256 MB inside a cell's timed window; startup swap recorded per cell.
 set -o pipefail
+SELF=${0:A}                       # this script, absolute
 A=$1; shift                       # attempt label, e.g. attempt5
 S=/private/tmp/claude-501/s/494295464672/scratchpad/demo/ab
 D=$S/$A; mkdir -p $D
@@ -12,8 +13,12 @@ LOG=$S/gate.log
 W=~/Projects/nanoserve-demo
 PY=$W/.venv/bin/python
 hot() { ps -Ao pid,pcpu,comm -r | awk 'NR>1 && $2>50 {print $1":"$2":"$3}' | tr '\n' ' '; }
-lidopen() { ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = No'; }
-merged() { git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -q '^## Addendum (2026-12-11'; }
+lidopen() { ioreg -r -k AppleClamshellState -d 4 | grep -c '"AppleClamshellState" = No' >/dev/null; }
+# main must hold the addendum and this exact script, so a session's recorded commit holds what gated it
+merged() {
+  git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -c '^## Addendum (2026-12-11' >/dev/null &&
+    git -C $W show origin/main:results/mac_demo_defaults/driver/ab3.sh 2>/dev/null | cmp -s - "$SELF"
+}
 swapmb() { sysctl -n vm.swapusage | awk '{print int($6)}'; }
 echo "=== $A armed $(date -u +%T) ===" >> $LOG
 end=$(( $(date +%s) + 43200 ))
@@ -23,7 +28,7 @@ while [ $(date +%s) -lt $end ]; do
   cur=$(cat $L 2>/dev/null)
   case "$cur" in ""|nanoserve-demo*) ;; *) echo "$(date -u +%T) lock held by other: $cur" >> $LOG; sleep 30; continue;; esac
   if [ $(( $(date +%s) - lastfetch )) -ge 300 ]; then git -C $W fetch -q origin 2>>$LOG; lastfetch=$(date +%s); fi
-  if ! merged; then echo "$(date -u +%T) addendum not on origin/main yet ($(git -C $W rev-parse --short origin/main))" >> $LOG; sleep 60; continue; fi
+  if ! merged; then echo "$(date -u +%T) addendum or this driver not on origin/main yet ($(git -C $W rev-parse --short origin/main))" >> $LOG; sleep 60; continue; fi
   ac=$(pmset -g batt | head -1 | grep -c "AC Power")
   l=$(sysctl -n vm.loadavg | awk '{print $2}')
   h=$(hot); lid=0; lidopen && lid=1
