@@ -4,10 +4,12 @@ admitprof run, so the prediction rests on the data it names."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
 import statistics
+import subprocess
 
 import pytest
 
@@ -165,3 +167,180 @@ def test_the_scored_sessions_are_named_before_the_run(doc):
     assert "not substituted" in doc
     assert "A ratio is the ratio of the arms' medians of the run figures" in doc
     assert "4 requests at concurrency 1, not scored" in doc
+
+
+# --- the addendum (2026-12-11) -------------------------------------------------
+
+FROZEN_AT = "93f9a3c"  # the merge of the prediction (PR 59)
+UNSCORED = os.path.join(ROOT, "results", "mac_demo_defaults", "unscored")
+ATTEMPT = os.path.join(UNSCORED, "2026-12-11T1627Z")
+DRIVER = os.path.join(ROOT, "results", "mac_demo_defaults", "driver")
+
+
+def git(*a):
+    return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+
+
+def test_the_prediction_above_the_addendum_is_the_merged_text():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{FROZEN_AT}:docs/mac_demo_defaults.md").stdout
+    assert merged and "## Addendum" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert (
+        text[len(merged) :]
+        .lstrip()
+        .startswith(
+            "## Addendum (2026-12-11, written and pushed before any further run)"
+        )
+    )
+
+
+def test_the_unscored_session_is_recorded_as_the_addendum_says(doc):
+    with open(os.path.join(ATTEMPT, "on_first.json")) as f:
+        on = json.load(f)
+    env = on["environment"]
+    assert on["complete"] is True and env["git"] == FROZEN_AT
+    assert env["bench_lock"].split()[2] == "HARD"
+    assert env["foreign_cpu_at_start"] == [
+        ["IntelligencePlatformComputeService", 103.3],
+        ["XProtectRemediatorSheepSwap", 96.3],
+    ]
+    seen = {
+        (c["concurrency"], r["run"]): r["foreign_cpu"]
+        for c in on["cells"]
+        if "prefill_first" in c["server"]
+        for r in c["runs"]
+        if r["foreign_cpu"]
+    }
+    assert seen == {
+        (4, 1): [["Google Chrome Helper (Aperitif Renderer)", 20.5]],
+        (4, 2): [["WindowServer", 35.3]],
+    }
+    with open(os.path.join(ATTEMPT, "pmset_power_1620_1658Z.log")) as f:
+        power = f.read()
+    assert "11:36:08 -0500 Sleep" in power and "Clamshell Sleep" in power
+    assert "11:41:59 -0500 Wake" in power and "Using Batt" in power
+    for figure in (
+        "IntelligencePlatformComputeService (103.3% CPU)",
+        "XProtectRemediatorSheepSwap (96.3%)",
+        "Chrome's renderer (20.5%)",
+        "WindowServer (35.3%)",
+        "16:36:13Z to 16:41:59Z",
+        "16:56:45Z",
+    ):
+        assert figure in doc
+
+
+def test_the_gate_log_backs_the_attempts(doc):
+    with open(os.path.join(UNSCORED, "gate_to_1700Z.log")) as f:
+        log = f.read()
+    assert "GATE NEVER PASSED" in log
+    assert "16:22:09 end off_first rc=2" in log and "16:22:26 end on_first rc=2" in log
+    assert "16:27:52 ABORT off_first" in log
+    assert "dswapMB=190 dswapins=4 dswapouts=12124" in log
+    assert "16:56:45 end on_first rc=0" in log and "ac=0" in log
+    assert "12,124 swap-outs and +190 MB" in doc and "after 41 s" in doc
+    with open(os.path.join(ATTEMPT, "off_first.log")) as f:
+        assert "REFUSING" not in f.read()  # the 16:27Z abort was the monitor's
+
+
+def test_the_rules_are_stated(doc):
+    assert "reported in full, but not scored" in doc
+    assert (
+        "the median of its runs' TTFT p50 is 407 ms with the rule on and 228 ms "
+        "with it off (the means in its table are 445 and 303)" in doc
+    )
+    with open(os.path.join(ATTEMPT, "on_first.json")) as f:
+        c4 = {
+            "prefill_first" in c["server"]: [r["ttft_p50_ms"] for r in c["runs"]]
+            for c in json.load(f)["cells"]
+            if c["concurrency"] == 4
+        }
+    assert round(statistics.median(c4[True])) == 407
+    assert round(statistics.median(c4[False])) == 228
+    assert round(statistics.mean(c4[True])) == 445
+    assert round(statistics.mean(c4[False])) == 303
+    assert "whether the verdict would change if the unscored session had been" in doc
+    assert "stays on AC throughout is scored" in doc
+    assert "--max-swap-gb 5" in doc
+    assert "swap growth over 0.25 GB from the window's start" in doc
+    assert "Startup swap is recorded per cell as a condition, but does not abort" in doc
+    assert "aborted the moment AC is lost or the lid is closed" in doc
+    assert "The driver starts no session until this addendum is merged" in doc
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "merged()" in driver and "lidopen" in driver and "--max-swap-gb 5" in driver
+    assert "checkout -q --detach origin/main" in driver
+    with open(os.path.join(DRIVER, "abmon.py")) as f:
+        mon = f.read()
+    assert 'reason = f"lid closed at' in mon and 'reason = f"AC lost at' in mon
+
+
+def _abmon():
+    spec = importlib.util.spec_from_file_location(
+        "abmon", os.path.join(DRIVER, "abmon.py")
+    )
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _s(perf, swap, outs, ac=True):
+    return {
+        "perf": perf,
+        "utc": f"t{perf}",
+        "swap_mb": swap,
+        "swapouts": outs,
+        "swapins": 0,
+        "ac": ac,
+    }
+
+
+def test_the_monitor_ignores_startup_and_aborts_inside_a_window():
+    m = _abmon()
+    assert m.SWAP_GROWTH_MB == 256
+    win = [{"cell": "x c4", "start": 10.0, "end": 20.0}]
+    # paging before the window (startup) and after it does not abort
+    log = [_s(0, 4000, 0), _s(5, 4300, 900), _s(9, 4300, 900), _s(15, 4400, 900)]
+    log.append(_s(25, 4900, 5000))
+    assert m.check(log, win) is None
+    # one swap-out inside the window aborts
+    assert "swap-outs 1" in m.check([*log[:3], _s(15, 4300, 901)], win)
+    # growth over 256 MB from the window's start aborts; 256 does not
+    assert m.check([*log[:3], _s(15, 4556, 900)], win) is None
+    assert "swap grew 257 MB" in m.check([*log[:3], _s(15, 4557, 900)], win)
+    rows = m.summarize(log, win)
+    assert rows[0]["startup"]["swapouts_delta"] == 900
+    assert rows[0]["startup"]["swap_mb_delta"] == 300
+    assert rows[0]["timed"]["swapouts_delta"] == 0
+    assert rows[0]["timed"]["swap_mb_delta"] == 100
+
+
+def test_the_monitor_reads_windows_from_the_partial_result():
+    m = _abmon()
+    wins = m.windows(os.path.join(ATTEMPT, "on_first.json"), 3)
+    assert len(wins) == 4 and all(w["end"] is not None for w in wins)
+    assert all(w["start"] < w["end"] for w in wins)
+    assert [w["start"] for w in wins] == sorted(w["start"] for w in wins)
+
+
+def test_a_window_starts_at_run_0s_first_request(tmp_path):
+    m = _abmon()
+    run = {"samples": [{"t_send": 12.0, "t_first": 12.5, "t_end": 30.0}]}
+    first = {
+        "samples": [
+            {"t_send": 10.0, "t_first": 10.4, "t_end": 25.0},
+            {"t_send": 11.0, "t_first": 11.4, "t_end": 26.0},
+        ]
+    }
+    p = tmp_path / "partial.json"
+    p.write_text(
+        json.dumps(
+            {"cells": [{"server": "s", "concurrency": 4, "runs": [first, run, run]}]}
+        )
+    )
+    (w,) = m.windows(str(p), 3)
+    assert (w["start"], w["end"]) == (10.0, 30.0)

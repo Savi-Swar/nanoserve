@@ -151,3 +151,78 @@ only is not a result.
   and 8. Both are well above what 4 requests of about 150 tokens use.
 - The demo's real traffic is not a closed loop of 4. The served run shows what the rule does
   to bursts of up to 4. It does not show the public demo's own traffic mix.
+
+## Addendum (2026-12-11, written and pushed before any further run)
+
+The prediction above is unchanged. This addendum covers what happened to the first attempts
+and the rules for the sessions that follow. It was written after one complete session had
+run, and it decides which sessions count only by the conditions they ran under, never by
+their numbers.
+
+### Attempts so far (none scored)
+
+- **06:24Z to 07:09Z.** The quiet gate never passed: the Mac was on battery throughout. No
+  session started.
+- **16:21:53Z.** The gate passed and both sessions started under HARD. `bench.compare`
+  refused each at startup because swap in use was 4.1 GB, over its 2 GB default. No run
+  happened. These logs were overwritten by the next attempt; the gate log keeps their lines.
+- **16:24Z.** A gate that also waited for swap under 2 GB, stopped after 1 minute when the
+  next rule was adopted. No session started.
+- **16:27:11Z,** with `--max-swap-gb 5` and an abort on any swap-out or on growth over
+  0.25 GB:
+  - `off_first` was aborted after 41 s, while its first server loaded the model: 12,124
+    swap-outs and +190 MB of swap. No run happened.
+  - `on_first` completed, with no swap-outs, but the lid was closed at 16:36:08Z. The Mac
+    slept from 16:36:13Z to 16:41:59Z and stayed on battery to the end (16:56:45Z).
+    `bench.compare` saw foreign processes:
+    - at its start, IntelligencePlatformComputeService (103.3% CPU) and
+      XProtectRemediatorSheepSwap (96.3%);
+    - while it waited for quiet before runs, syspolicyd, XProtectRemediatorBundlore, mds,
+      duetexpertd, and Claude's renderer (over 1 GB);
+    - during two of the rule-on arm's c4 runs, Chrome's renderer (20.5%) and WindowServer
+      (35.3%).
+
+    It is not scored. Its numbers are reported with the result.
+
+The files are in `results/mac_demo_defaults/unscored/`: the 16:27Z attempt's outputs and logs,
+the sleep, wake and power-source lines of the power log for 16:20Z to 16:58Z, and the gate
+log up to 17:00Z.
+
+### Rules for the sessions that follow
+
+1. **A session in which the Mac slept or left AC is reported in full, but not scored.** The
+   next complete session of that order that stays on AC throughout is scored. This replaces
+   "the first complete session" for that case only. Aborted and extra sessions are still
+   reported, not substituted.
+   This rule was written after `on_first` ran, and that session's numbers go against item 2:
+   at concurrency 4, the median of its runs' TTFT p50 is 407 ms with the rule on and 228 ms
+   with it off (the means in its table are 445 and 303). So the result reports the unscored
+   `on_first`'s numbers in full beside the scored `on_first`. For each item, it states
+   whether the verdict would change if the unscored session had been scored instead.
+2. **Stale swap.** The Mac holds about 4.1 GB of swap that is not being used: free memory is
+   about 50%, and there were no swap-outs over 30 to 60 s at rest. `bench.compare` runs with
+   `--max-swap-gb 5` so that it starts. Its own swap-growth abort stays at its default, 1 GB
+   since the session's start.
+3. **Paging abort.** A monitor reads `bench.compare`'s partial result after every run.
+   - A cell's timed window runs from its run 0's first request to its last run's last token.
+   - Inside a window, the session is aborted on any swap-out, or on swap growth over 0.25 GB
+     from the window's start.
+   - Each cell starts a fresh server. The time before its window is startup: the model load
+     and the 4 warmup requests. Startup swap is recorded per cell as a condition, but does
+     not abort.
+   - The monitor learns a window's start when run 0 finishes, so it checks that run
+     afterwards and aborts within one run.
+4. **AC and the lid.** A session starts only on AC with the lid open, and it is aborted the
+   moment AC is lost or the lid is closed.
+5. **Both orders run under the same rules.** For each scored session, the result records:
+   - swap used, and the swap-in and swap-out deltas, for startup and for the timed window of
+     each cell;
+   - the foreign processes `bench.compare` saw.
+
+   It also states the raised swap guard as a limit.
+
+6. **This addendum comes first.** The driver starts no session until this addendum is merged
+   on `main` through a verified PR. It then moves the deploy checkout to that `main`, so each
+   session's recorded commit contains the addendum.
+
+The monitor and the driver are in `results/mac_demo_defaults/driver/`, as run.

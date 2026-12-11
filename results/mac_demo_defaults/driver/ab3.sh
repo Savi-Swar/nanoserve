@@ -1,0 +1,64 @@
+#!/bin/zsh
+# step 5 (docs/mac_demo_defaults.md + addendum): both orders on AC, lid open, under HARD,
+# only once the addendum is merged on origin/main (the deploy worktree moves to that commit);
+# compare --max-swap-gb 5 (stale swap); abmon.py aborts on AC loss, or on swap-outs > 0 /
+# growth > 256 MB inside a cell's timed window; startup swap recorded per cell.
+set -o pipefail
+A=$1; shift                       # attempt label, e.g. attempt5
+S=/private/tmp/claude-501/s/494295464672/scratchpad/demo/ab
+D=$S/$A; mkdir -p $D
+L=~/Projects/.bench-lock
+LOG=$S/gate.log
+W=~/Projects/nanoserve-demo
+PY=$W/.venv/bin/python
+hot() { ps -Ao pid,pcpu,comm -r | awk 'NR>1 && $2>50 {print $1":"$2":"$3}' | tr '\n' ' '; }
+lidopen() { ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = No'; }
+merged() { git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -q '^## Addendum (2026-12-11'; }
+swapmb() { sysctl -n vm.swapusage | awk '{print int($6)}'; }
+echo "=== $A armed $(date -u +%T) ===" >> $LOG
+end=$(( $(date +%s) + 43200 ))
+ok=0
+lastfetch=0
+while [ $(date +%s) -lt $end ]; do
+  cur=$(cat $L 2>/dev/null)
+  case "$cur" in ""|nanoserve-demo*) ;; *) echo "$(date -u +%T) lock held by other: $cur" >> $LOG; sleep 30; continue;; esac
+  if [ $(( $(date +%s) - lastfetch )) -ge 300 ]; then git -C $W fetch -q origin 2>>$LOG; lastfetch=$(date +%s); fi
+  if ! merged; then echo "$(date -u +%T) addendum not on origin/main yet ($(git -C $W rev-parse --short origin/main))" >> $LOG; sleep 60; continue; fi
+  ac=$(pmset -g batt | head -1 | grep -c "AC Power")
+  l=$(sysctl -n vm.loadavg | awk '{print $2}')
+  h=$(hot); lid=0; lidopen && lid=1
+  echo "$(date -u +%T) ac=$ac lid_open=$lid load1=$l swapMB=$(swapmb) hot=[$h]" >> $LOG
+  if [ "$ac" = 1 ] && [ $lid = 1 ] && awk -v l=$l 'BEGIN{exit !(l<=2.5)}' && [ -z "$h" ]; then ok=1; break; fi
+  sleep 20
+done
+if [ $ok != 1 ]; then echo "$A GATE NEVER PASSED" >> $LOG; exit 3; fi
+cur=$(cat $L 2>/dev/null); if [ -n "$cur" ] && [ "${cur%% *}" != nanoserve-demo ]; then echo "$(date -u +%T) lost the lock race to: $cur" >> $LOG; exit 5; fi
+git -C $W checkout -q --detach origin/main || { echo "$(date -u +%T) could not move the deploy worktree" >> $LOG; exit 6; }
+echo "nanoserve-demo $(date -u +%Y-%m-%dT%H:%M:%SZ) HARD mps A/B $A (~25 min)" > $L
+echo "$(date -u +%T) HARD taken: $(cat $L) git=$(git -C $W rev-parse --short HEAD)" >> $LOG
+cd $W || exit 4
+mkdir -p results/mac_demo_defaults/ab
+if [ $# -gt 0 ]; then tags=($@); else tags=(off_first on_first); fi
+rc=0
+for tag in $tags; do
+  if [ $tag = off_first ]; then servers=(nanoserve nanoserve_default); else servers=(nanoserve_default nanoserve); fi
+  out=results/mac_demo_defaults/ab/$tag.json
+  rm -f $out results/mac_demo_defaults/ab/$tag.md
+  echo "$(date -u +%T) start $tag servers=$servers load=$(sysctl -n vm.loadavg) hot=[$(hot)] swapMB=$(swapmb)" >> $LOG
+  GUARDED_OWNER=nanoserve-demo ~/Projects/bin/guarded $PY -m bench.compare \
+    --servers $servers --workload short --concurrency 1 4 --runs 3 \
+    --device mps --engine paged --model Qwen/Qwen2.5-0.5B-Instruct \
+    --max-swap-gb 5 \
+    --out $out --md results/mac_demo_defaults/ab/$tag.md > $D/$tag.log 2>&1 &
+  job=$!
+  $PY -I $S/../abmon.py $job $out $D/${tag}_mon.jsonl $D/${tag}_mon_summary.json >> $LOG 2>&1
+  m=$?
+  wait $job; r=$?
+  [ $m != 0 ] && r=90
+  cp -p $out results/mac_demo_defaults/ab/$tag.md $D/ 2>/dev/null
+  echo "$(date -u +%T) end $tag rc=$r (compare/monitor) load=$(sysctl -n vm.loadavg) hot=[$(hot)] ac=$(pmset -g batt | head -1 | grep -c 'AC Power') swapMB=$(swapmb)" >> $LOG
+  [ $r != 0 ] && rc=$r
+done
+[ "$(cut -d' ' -f1 $L)" = nanoserve-demo ] && : > $L
+echo "$(date -u +%T) $A lock released rc=$rc" >> $LOG
+exit $rc
