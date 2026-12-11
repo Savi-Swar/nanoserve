@@ -1,5 +1,5 @@
 """docs/mac_demo_defaults.md: the prediction for the Mac demo on main's defaults.
-Every calibration figure the doc quotes is recomputed here from the committed
+Every pilot figure the doc quotes is recomputed here from the committed
 admitprof run, so the prediction rests on the data it names."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "mac_demo_defaults.md")
 CAL = os.path.join(
-    ROOT, "results", "mac_demo_defaults", "calibration", "admitprof_mps.json"
+    ROOT, "results", "mac_demo_defaults", "pilot", "admitprof_mps.json"
 )
 
 
@@ -39,7 +39,7 @@ def bursts(cal: dict, workload: str, c: int, on: bool) -> list[dict]:
     return sorted(rows, key=lambda r: r["rep"])
 
 
-def test_the_calibration_ran_on_the_demos_settings(cal):
+def test_the_pilot_ran_on_the_demos_settings(cal):
     env, args = cal["environment"], cal["args"]
     assert env["device"] == "mps" and env["engine"] == "paged"
     assert env["model"] == "Qwen/Qwen2.5-0.5B-Instruct"
@@ -92,7 +92,7 @@ def test_burst_figures_at_four(cal, doc):
     splits = [tuple(r["prefills"]) for r in off + on]
     assert splits.count((1, 3)) == 8 and splits.count((2, 2)) == 2
     assert "8 of the 10 bursts were admitted as 1 then 3, and 2 as 2 then 2" in doc
-    assert "as 8 of 10 calibration bursts did" in doc
+    assert "as 8 of 10 pilot bursts did" in doc
     # with the rule off a decode step ran before the burst was all admitted
     assert all(r["steps_before_full"] == 1 for r in off)
     assert all(r["steps_before_full"] == 0 for r in on)
@@ -115,3 +115,16 @@ def test_the_prediction_and_rule_are_stated(doc):
     assert "## Decision rule (written before the run)" in doc
     assert "NANOSERVE_PREFILL_FIRST=0" in doc
     assert "It needs its own go-ahead after this result" in doc
+
+
+def test_the_pilot_is_labelled_and_kept_out_of_the_score(doc):
+    assert "## Pilot (measured before this prediction)" in doc
+    assert "none of its data enters the scored result" in doc
+    assert "The A/B below is fresh runs, made after this prediction is pushed" in doc
+    # the pilot holds only the admitprof run and its logs, no bench.compare cell
+    pilot = os.path.dirname(CAL)
+    assert sorted(os.listdir(pilot)) == [
+        "admitprof_mps.json",
+        "calib_gate.log",
+        "calib_run.log",
+    ]

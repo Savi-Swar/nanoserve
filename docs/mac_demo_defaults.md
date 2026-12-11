@@ -18,13 +18,17 @@ before the demo moves.
 Main's code already passed a correctness check. Main served on `127.0.0.1:8791` with the
 demo's exact arguments, and 5 greedy prompts gave the same 48 tokens as `:8790`, 5 of 5.
 
-## Calibration (measured before this prediction)
+## Pilot (measured before this prediction)
+
+This calibration is a pilot. It ran before the prediction was written and informed its
+bands, so none of its data enters the scored result. The A/B below is fresh runs, made after
+this prediction is pushed.
 
 `bench.admitprof` ran once on the demo's settings: `--device mps --engine paged --model
 Qwen/Qwen2.5-0.5B-Instruct --max-batch 4 --concurrency 1 4 --batches 1 4 --reps 5`, at
 `77a4243`. It ran under a HARD bench lock from 02:50:33Z to 02:51:45Z on 2026-12-11, on AC,
 with a 1-minute load of 2.13 at the start and no foreign process above 50% CPU. The files are
-in `results/mac_demo_defaults/calibration/`.
+in `results/mac_demo_defaults/pilot/`.
 
 - **Decode step, batch 1:** 34.5 ms median (33.1 to 39.1).
 - **Admission of short prompts (no cache hit):** 53.8 ms for 1, 77.5 ms for 4.
@@ -33,8 +37,9 @@ in `results/mac_demo_defaults/calibration/`.
   - rule off: 159 ms median of the 5 bursts (147.9 to 544.4);
   - rule on: 95 ms median (89.7 to 121.0);
   - paired by burst, the rule saved 58.4 ms (median), 38.0 ms at the least.
-  - 8 of the 10 bursts were admitted as 1 then 3, and 2 as 2 then 2. With the rule off, the 3 waited one decode
-    step after the first admission. With it on, they were admitted straight after.
+  - 8 of the 10 bursts were admitted as 1 then 3, and 2 as 2 then 2. With the rule off,
+    the later requests waited one decode step after the first admission. With it on, they
+    were admitted straight after.
 - **Bursts of 1:** the ranges overlap (rule off 45.2 to 85.6 ms, on 44.9 to 68.6 ms).
 
 ## The run
@@ -60,9 +65,9 @@ python -m bench.compare --servers nanoserve nanoserve_default --workload short \
 ## How much the rule should save, served
 
 At concurrency 4, the 4 workers start together, so each run is about two waves of 4
-requests. If a wave reaches the engine as 1 then 3, as 8 of 10 calibration bursts did, the
+requests. If a wave reaches the engine as 1 then 3, as 8 of 10 pilot bursts did, the
 rule saves the 3 later requests about one decode step plus scheduling, about 58 ms in the
-calibration. Those are 6 of a run's 8 first tokens, so the run's p50 moves by about that
+pilot. Those are 6 of a run's 8 first tokens, so the run's p50 moves by about that
 much.
 
 **The main risk to this estimate:** the closed loop's threads send within a few
