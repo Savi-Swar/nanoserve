@@ -1,0 +1,18 @@
+02:45:52 ac=1 load1=2.90 hot=[38718:63.4:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.1vWX3h/tools/.venv/bin/python ]
+02:46:12 ac=1 load1=2.72 hot=[38807:100.0:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.1vWX3h/tools/.venv/bin/python 39001:99.0:/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python ]
+02:46:32 ac=1 load1=3.16 hot=[38807:97.9:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.1vWX3h/tools/.venv/bin/python ]
+02:46:52 ac=1 load1=3.57 hot=[38807:99.5:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.1vWX3h/tools/.venv/bin/python ]
+02:47:13 ac=1 load1=3.56 hot=[38807:98.0:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.1vWX3h/tools/.venv/bin/python 38946:89.9:/Applications/Claude.app/Contents/Frameworks/Claude ]
+02:47:33 ac=1 load1=3.70 hot=[38807:99.8:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.1vWX3h/tools/.venv/bin/python ]
+02:47:53 ac=1 load1=4.77 hot=[]
+02:48:13 ac=1 load1=4.82 hot=[]
+02:48:33 ac=1 load1=4.02 hot=[]
+02:48:53 ac=1 load1=3.69 hot=[]
+02:49:13 ac=1 load1=3.61 hot=[]
+02:49:33 ac=1 load1=3.10 hot=[45079:100.0:/private/tmp/claude-501/s/644660737814/scratchpad/ee101/tools/.venv/bin/python ]
+02:49:53 ac=1 load1=2.88 hot=[]
+02:50:13 ac=1 load1=2.78 hot=[38946:201.0:/Applications/Claude.app/Contents/Frameworks/Claude ]
+02:50:33 ac=1 load1=2.13 hot=[]
+02:50:33 HARD taken: nanoserve-demo 2026-12-11T02:50:33Z HARD mps calibration admitprof 0.5B paged (~15 min)
+02:51:45 admitprof rc=0 load={ 2.16 3.35 3.87 } hot=[]
+02:51:45 lock released

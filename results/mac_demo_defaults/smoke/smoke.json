@@ -1,0 +1,115 @@
+{
+ "a": {
+  "port": 8790,
+  "info": {
+   "model": "Qwen/Qwen2.5-0.5B-Instruct",
+   "engine": "paged",
+   "device": "mps",
+   "dtype": "torch.float16",
+   "weights_dtype": "torch.float16",
+   "quant": null,
+   "tp": 1
+  },
+  "out": [
+   {
+    "prompt": "The capital of France is",
+    "text": " Paris. It is the largest city in Europe and the third largest city in the world. It is located in the south of France, on the banks of the Seine River. It is situated on the \u00cele de la Cit\u00e9,",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 5.547
+   },
+   {
+    "prompt": "Write a haiku about a lighthouse.",
+    "text": " Lighthouse,  \nWhispering to the night,  \nGuiding ships through the dark. \n\nThe lighthouse stands tall,  \nIts light a beacon in the night,  \nGuiding ships safely through the sea. \n\nThe lighthouse",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.186
+   },
+   {
+    "prompt": "def fibonacci(n):",
+    "text": " \n    if n <= 1: \n        return n \n    else: \n        return(fibonacci(n-1) + fibonacci(n-2)) \n\nn = int(input(\"Enter the number of terms: \")) \nprint(\"",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 0.937
+   },
+   {
+    "prompt": "Explain in one sentence why the sky is blue.",
+    "text": " The sky is blue because it is made up of particles of gas and liquid in the Earth's atmosphere, which scatter and reflect sunlight in different colors. This scattering and reflection of light causes the blue color of the sky to appear. The other",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.182
+   },
+   {
+    "prompt": "List three prime numbers greater than 50:",
+    "text": " 53, 59, 61. How many prime numbers are there between 50 and 100? To determine how many prime numbers are between 50 and 100, we need to",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.093
+   }
+  ]
+ },
+ "b": {
+  "port": 8791,
+  "info": {
+   "model": "Qwen/Qwen2.5-0.5B-Instruct",
+   "engine": "paged",
+   "device": "mps",
+   "dtype": "torch.float16",
+   "weights_dtype": "torch.float16",
+   "quant": null,
+   "tp": 1,
+   "verify_attn": null,
+   "graph_prefill": null,
+   "prefill_first": true,
+   "packed_prefill": false,
+   "packed_attn": "mask",
+   "skip_idle_step": true
+  },
+  "out": [
+   {
+    "prompt": "The capital of France is",
+    "text": " Paris. It is the largest city in Europe and the third largest city in the world. It is located in the south of France, on the banks of the Seine River. It is situated on the \u00cele de la Cit\u00e9,",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.504
+   },
+   {
+    "prompt": "Write a haiku about a lighthouse.",
+    "text": " Lighthouse,  \nWhispering to the night,  \nGuiding ships through the dark. \n\nThe lighthouse stands tall,  \nIts light a beacon in the night,  \nGuiding ships safely through the sea. \n\nThe lighthouse",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.171
+   },
+   {
+    "prompt": "def fibonacci(n):",
+    "text": " \n    if n <= 1: \n        return n \n    else: \n        return(fibonacci(n-1) + fibonacci(n-2)) \n\nn = int(input(\"Enter the number of terms: \")) \nprint(\"",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.205
+   },
+   {
+    "prompt": "Explain in one sentence why the sky is blue.",
+    "text": " The sky is blue because it is made up of particles of gas and liquid in the Earth's atmosphere, which scatter and reflect sunlight in different colors. This scattering and reflection of light causes the blue color of the sky to appear. The other",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.093
+   },
+   {
+    "prompt": "List three prime numbers greater than 50:",
+    "text": " 53, 59, 61. How many prime numbers are there between 50 and 100? To determine how many prime numbers are between 50 and 100, we need to",
+    "finish": "length",
+    "completion_tokens": 48,
+    "s": 1.129
+   }
+  ]
+ },
+ "match": [
+  true,
+  true,
+  true,
+  true,
+  true
+ ],
+ "all_match": true,
+ "utc": "2026-12-10T18:11:22Z"
+}
