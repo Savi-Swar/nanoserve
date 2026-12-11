@@ -3,7 +3,7 @@
 Every second: perf_counter (mach_absolute_time, the clock compare's samples use),
 UTC, swap used, vm_stat swap-ins/outs, AC. Aborts the session (kills only the
 job's own process tree) when:
-  - AC is lost, at any time;
+  - AC is lost or the lid is closed, at any time;
   - inside a timed window, swap-outs rise above 0 or swap used grows by more
     than 256 MB. A cell's timed window runs from its run 0's first request to
     its last run's last token, read from compare's partial --out JSON (written
@@ -47,11 +47,19 @@ def on_ac() -> bool:
     return "AC Power" in out.splitlines()[0]
 
 
+def lid_closed() -> bool:
+    out = subprocess.check_output(
+        ["ioreg", "-r", "-k", "AppleClamshellState", "-d", "4"], text=True
+    )
+    return '"AppleClamshellState" = Yes' in out
+
+
 def sample() -> dict:
     s = {"perf": time.perf_counter(), "utc": time.strftime("%H:%M:%S", time.gmtime())}
     s["swap_mb"] = swap_mb()
     s.update(vm())
     s["ac"] = on_ac()
+    s["lid_closed"] = lid_closed()
     return s
 
 
@@ -192,6 +200,8 @@ def main() -> int:
             lf.flush()
             if not s["ac"]:
                 reason = f"AC lost at {s['utc']}"
+            elif s["lid_closed"]:
+                reason = f"lid closed at {s['utc']}"
             else:
                 reason = check(log, windows(out_json, runs_per_cell))
             if reason:
@@ -206,6 +216,7 @@ def main() -> int:
         "first": log[0],
         "last": log[-1],
         "ac_throughout": all(s["ac"] for s in log),
+        "lid_open_throughout": not any(s.get("lid_closed") for s in log),
         "cells": summarize(log, wins) if wins else [],
     }
     with open(summary_path, "w") as f:

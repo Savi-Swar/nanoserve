@@ -253,7 +253,15 @@ def test_the_rules_are_stated(doc):
     assert "--max-swap-gb 5" in doc
     assert "swap growth over 0.25 GB from the window's start" in doc
     assert "Startup swap is recorded per cell as a condition, but does not abort" in doc
-    assert "The session is aborted the moment AC is lost" in doc
+    assert "aborted the moment AC is lost or the lid is closed" in doc
+    assert "The driver starts no session until this addendum is merged" in doc
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "merged()" in driver and "lidopen" in driver and "--max-swap-gb 5" in driver
+    assert "checkout -q --detach origin/main" in driver
+    with open(os.path.join(DRIVER, "abmon.py")) as f:
+        mon = f.read()
+    assert 'reason = f"lid closed at' in mon and 'reason = f"AC lost at' in mon
 
 
 def _abmon():

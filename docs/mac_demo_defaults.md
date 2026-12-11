@@ -207,12 +207,17 @@ log up to 17:00Z.
      not abort.
    - The monitor learns a window's start when run 0 finishes, so it checks that run
      afterwards and aborts within one run.
-4. **AC.** The session is aborted the moment AC is lost.
+4. **AC and the lid.** A session starts only on AC with the lid open, and it is aborted the
+   moment AC is lost or the lid is closed.
 5. **Both orders run under the same rules.** For each scored session, the result records:
    - swap used, and the swap-in and swap-out deltas, for startup and for the timed window of
      each cell;
    - the foreign processes `bench.compare` saw.
 
    It also states the raised swap guard as a limit.
+
+6. **This addendum comes first.** The driver starts no session until this addendum is merged
+   on `main` through a verified PR. It then moves the deploy checkout to that `main`, so each
+   session's recorded commit contains the addendum.
 
 The monitor and the driver are in `results/mac_demo_defaults/driver/`, as run.
