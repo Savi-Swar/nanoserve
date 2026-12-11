@@ -1,0 +1,18 @@
+{
+ "check": "5 greedy prompts, max_tokens 48, temperature 0, one at a time, to each server; smoke.py compares completion text and completion_tokens",
+ "utc": "2026-12-10T18:11:22Z",
+ "a": {
+  "port": 8790,
+  "what": "the public demo (LaunchAgent com.nanoserve.serve), WorkingDirectory ~/Projects/nanoserve",
+  "commit": "6671ef2",
+  "pid_started": "2026-12-07T02:02:16Z",
+  "evidence": "ps lstart of the :8790 listener; the checkout's reflog shows HEAD at 6671ef2 from 2026-12-04T16:30Z, apart from a fast-forward to c365e86 that was reset after 40 s (2026-12-10T02:58:09Z to 02:58:49Z), after the process started"
+ },
+ "b": {
+  "port": 8791,
+  "what": "main's code from the deploy worktree ~/Projects/nanoserve-demo, the demo's exact arguments, bound to 127.0.0.1; stopped after the check",
+  "commit": "77a4243",
+  "evidence": "serve8791.log ('nanoserve on http://127.0.0.1:8791'); /info in smoke.json reports prefill_first true"
+ },
+ "all_match": true
+}

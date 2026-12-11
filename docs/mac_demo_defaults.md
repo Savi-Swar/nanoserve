@@ -3,7 +3,8 @@
 ## Why
 
 The public demo (`:8790`, a LaunchAgent) serves Qwen2.5-0.5B-Instruct with the `paged`
-engine on the Mac's GPU (MPS). It runs from a checkout at `6671ef2`, 263 commits behind main.
+engine on the Mac's GPU (MPS). It runs from a checkout at `6671ef2`, 268 commits behind
+`77a4243` (where the pilot ran) and 271 behind `eb5f028` (main when this was written).
 Moving it to main changes one thing that touches this engine's scheduling:
 
 - **`NANOSERVE_PREFILL_FIRST`**, on by default since PR 54. After an admission, the engine
@@ -15,8 +16,16 @@ overlapped decode and `paged` runs without it. Packing stays off. The rule has b
 only on CUDA cards (T4, L4). This run measures it on the demo's own machine and engine
 before the demo moves.
 
-Main's code already passed a correctness check. Main served on `127.0.0.1:8791` with the
-demo's exact arguments, and 5 greedy prompts gave the same 48 tokens as `:8790`, 5 of 5.
+Main's code already passed a correctness check, at 2026-12-10T18:11:22Z.
+
+- `77a4243` served on `127.0.0.1:8791` with the demo's exact arguments.
+- `:8790` ran `6671ef2`. Its process started at 2026-12-07T02:02:16Z, when the checkout was at
+  that commit.
+- Five greedy prompts, 48 tokens each, gave the same text and token count on both, 5 of 5.
+
+The record is in `results/mac_demo_defaults/smoke/`: `smoke.json` holds both servers'
+`/info` and outputs, `smoke.py` the script, `serve8791.log` the `:8791` log, and
+`provenance.json` the commit and the evidence for each server.
 
 ## Pilot (measured before this prediction)
 
@@ -45,22 +54,34 @@ in `results/mac_demo_defaults/pilot/`.
 ## The run
 
 `bench.compare` serves the `short` workload (32 prompts, 128 tokens per request, ignore EOS)
-on MPS, from the deploy checkout at main's code. It runs two servers:
+on MPS, from the deploy checkout at this prediction's merge commit, which each session's JSON
+records. It runs two servers:
 
 - `nanoserve`, every flag off: the demo as it runs today;
 - `nanoserve_default`, the engine's defaults (prefill-first on), as the demo will run.
 
 Each server serves concurrency 1 and 4, 3 runs each, with 8 requests per run (the closed loop
 behind `bench.compare`: C workers, each one request at a time). A server is started for each
-cell, with `--max-batch` equal to the concurrency, on `127.0.0.1`. There are two sessions:
-`nanoserve nanoserve_default`, then `nanoserve_default nanoserve`. Both run under a HARD
-bench lock on AC, with the load and any foreign process recorded. About 10 minutes each.
+cell, with `--max-batch` equal to the concurrency, on `127.0.0.1`. Before its runs, each fresh
+server gets `bench.compare`'s warmup: 4 requests at concurrency 1, not scored.
+
+There are two sessions, `off_first` and then `on_first`. Both run under a HARD bench lock on
+AC, with the load and any foreign process recorded. About 10 minutes each.
 
 ```
+# off_first
 python -m bench.compare --servers nanoserve nanoserve_default --workload short \
   --concurrency 1 4 --runs 3 --device mps --engine paged \
-  --model Qwen/Qwen2.5-0.5B-Instruct --out ... --md ...
+  --model Qwen/Qwen2.5-0.5B-Instruct \
+  --out results/mac_demo_defaults/ab/off_first.json \
+  --md results/mac_demo_defaults/ab/off_first.md
+# on_first: the same with --servers nanoserve_default nanoserve, and
+#   --out results/mac_demo_defaults/ab/on_first.json --md results/mac_demo_defaults/ab/on_first.md
 ```
+
+**The result is the first complete `off_first` session and the first complete `on_first`
+session.** An aborted or extra session is reported with the result, not substituted for one
+of these.
 
 ## How much the rule should save, served
 
@@ -84,13 +105,16 @@ saved milliseconds over a run of about 10 s: about 1%.
 
 Each order is scored on its own (3 runs per arm), and then pooled (6 runs per arm). A range
 is a min–max over runs. Ranges are apart when they do not overlap. A saving is the
-difference between the arms' medians of the run figures.
+difference between the arms' medians of the run figures. A ratio is the ratio of the arms'
+medians of the run figures, `nanoserve_default` over `nanoserve`.
 
 **An item holds only if it holds in each order and pooled.** A gain that shows in one order
 only is not a result.
 
 1. **Concurrency 1 shows no effect.** The TTFT p50 ranges overlap, and `nanoserve_default`'s
-   tokens/s is 0.97 to 1.03 of `nanoserve`'s.
+   tokens/s is 0.97 to 1.03 of `nanoserve`'s. This is a check that nothing changed. With
+   3 runs against 3, overlapping ranges cannot show the effect is zero, and the result
+   will not cite them as showing that.
 2. **The rule brings the first token sooner at concurrency 4.** `nanoserve_default`'s TTFT p50
    is lower, with ranges apart, by 25 to 90 ms.
 3. **Decode is unchanged at concurrency 4.** `nanoserve_default`'s TPOT p50 is 0.97 to 1.03 of
@@ -102,7 +126,8 @@ only is not a result.
 
 ## Decision rule (written before the run)
 
-- **Code.** The demo moves to main's code. The correctness check passed (5 of 5 identical).
+- **Code.** The demo moves to main's code. The correctness check passed: 5 of 5 identical,
+  recorded in `results/mac_demo_defaults/smoke/`.
 - **The flag.** Prefill-first stays at main's default, on, unless `nanoserve_default` is
   worse with ranges apart, in either order, on any of:
   - tokens/s at concurrency 1 or 4;

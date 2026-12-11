@@ -126,3 +126,42 @@ def test_the_pilot_is_labelled_and_kept_out_of_the_score(doc):
         "calib_gate.log",
         "calib_run.log",
     ]
+
+
+SMOKE = os.path.join(ROOT, "results", "mac_demo_defaults", "smoke")
+
+
+def test_the_correctness_check_is_recorded(doc):
+    with open(os.path.join(SMOKE, "smoke.json")) as f:
+        smoke = json.load(f)
+    with open(os.path.join(SMOKE, "provenance.json")) as f:
+        prov = json.load(f)
+    a, b = smoke["a"], smoke["b"]
+    assert (a["port"], b["port"]) == (8790, 8791)
+    assert len(a["out"]) == len(b["out"]) == 5
+    for x, y in zip(a["out"], b["out"]):
+        assert x["prompt"] == y["prompt"]
+        assert x["text"] == y["text"]
+        assert x["completion_tokens"] == y["completion_tokens"] == 48
+    assert smoke["all_match"] is True and smoke["match"] == [True] * 5
+    # the old code has no prefill_first in /info; main's reports it on
+    assert "prefill_first" not in a["info"] and b["info"]["prefill_first"] is True
+    assert (prov["a"]["commit"], prov["b"]["commit"]) == ("6671ef2", "77a4243")
+    assert prov["utc"] == smoke["utc"] == "2026-12-10T18:11:22Z"
+    assert "results/mac_demo_defaults/smoke/" in doc
+    assert "5 of 5" in doc
+
+
+def test_the_scored_sessions_are_named_before_the_run(doc):
+    for order in ("off_first", "on_first"):
+        for ext in ("json", "md"):
+            assert f"results/mac_demo_defaults/ab/{order}.{ext}" in doc
+    assert "--servers nanoserve nanoserve_default" in doc
+    assert "--servers nanoserve_default nanoserve" in doc
+    assert (
+        "The result is the first complete `off_first` session and the first "
+        "complete `on_first` session." in doc
+    )
+    assert "not substituted" in doc
+    assert "A ratio is the ratio of the arms' medians of the run figures" in doc
+    assert "4 requests at concurrency 1, not scored" in doc
