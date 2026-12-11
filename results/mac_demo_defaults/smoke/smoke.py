@@ -3,6 +3,7 @@
 Usage: python -I smoke.py PORT_A PORT_B OUT.json
 Exit 0 only if every completion text and token count match.
 """
+
 import json
 import sys
 import time
@@ -47,7 +48,10 @@ def run(port):
 
 
 a, b, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-res = {"a": {"port": a, "info": call(a, "/info")}, "b": {"port": b, "info": call(b, "/info")}}
+res = {
+    "a": {"port": a, "info": call(a, "/info")},
+    "b": {"port": b, "info": call(b, "/info")},
+}
 res["a"]["out"] = run(a)
 res["b"]["out"] = run(b)
 res["match"] = [
@@ -57,6 +61,13 @@ res["match"] = [
 res["all_match"] = all(res["match"])
 res["utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 json.dump(res, open(path, "w"), indent=1)
-print(json.dumps({"match": res["match"], "all_match": res["all_match"],
-                  "b_prefill_first": res["b"]["info"].get("prefill_first")}))
+print(
+    json.dumps(
+        {
+            "match": res["match"],
+            "all_match": res["all_match"],
+            "b_prefill_first": res["b"]["info"].get("prefill_first"),
+        }
+    )
+)
 sys.exit(0 if res["all_match"] else 1)
