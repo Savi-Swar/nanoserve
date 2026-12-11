@@ -1,0 +1,123 @@
+# The Mac demo on main's defaults: prefill-first on MPS
+
+## Why
+
+The public demo (`:8790`, a LaunchAgent) serves Qwen2.5-0.5B-Instruct with the `paged`
+engine on the Mac's GPU (MPS). It runs from a checkout at `6671ef2`, 263 commits behind main.
+Moving it to main changes one thing that touches this engine's scheduling:
+
+- **`NANOSERVE_PREFILL_FIRST`**, on by default since PR 54. After an admission, the engine
+  goes back to admit any request already queued before it runs a decode step. A burst is
+  then prefilled without a decode step between its prefills.
+
+`NANOSERVE_SKIP_IDLE_STEP` (also on by default) does nothing here, because it acts only with
+overlapped decode and `paged` runs without it. Packing stays off. The rule has been measured
+only on CUDA cards (T4, L4). This run measures it on the demo's own machine and engine
+before the demo moves.
+
+Main's code already passed a correctness check. Main served on `127.0.0.1:8791` with the
+demo's exact arguments, and 5 greedy prompts gave the same 48 tokens as `:8790`, 5 of 5.
+
+## Calibration (measured before this prediction)
+
+`bench.admitprof` ran once on the demo's settings: `--device mps --engine paged --model
+Qwen/Qwen2.5-0.5B-Instruct --max-batch 4 --concurrency 1 4 --batches 1 4 --reps 5`, at
+`77a4243`. It ran under a HARD bench lock from 02:50:33Z to 02:51:45Z on 2026-12-11, on AC,
+with a 1-minute load of 2.13 at the start and no foreign process above 50% CPU. The files are
+in `results/mac_demo_defaults/calibration/`.
+
+- **Decode step, batch 1:** 34.5 ms median (33.1 to 39.1).
+- **Admission of short prompts (no cache hit):** 53.8 ms for 1, 77.5 ms for 4.
+- **Bursts of 4 short prompts, sent over 15 ms**, time to first token p50 per burst over 5
+  bursts:
+  - rule off: 159 ms median of the 5 bursts (147.9 to 544.4);
+  - rule on: 95 ms median (89.7 to 121.0);
+  - paired by burst, the rule saved 58.4 ms (median), 38.0 ms at the least.
+  - 8 of the 10 bursts were admitted as 1 then 3, and 2 as 2 then 2. With the rule off, the 3 waited one decode
+    step after the first admission. With it on, they were admitted straight after.
+- **Bursts of 1:** the ranges overlap (rule off 45.2 to 85.6 ms, on 44.9 to 68.6 ms).
+
+## The run
+
+`bench.compare` serves the `short` workload (32 prompts, 128 tokens per request, ignore EOS)
+on MPS, from the deploy checkout at main's code. It runs two servers:
+
+- `nanoserve`, every flag off: the demo as it runs today;
+- `nanoserve_default`, the engine's defaults (prefill-first on), as the demo will run.
+
+Each server serves concurrency 1 and 4, 3 runs each, with 8 requests per run (the closed loop
+behind `bench.compare`: C workers, each one request at a time). A server is started for each
+cell, with `--max-batch` equal to the concurrency, on `127.0.0.1`. There are two sessions:
+`nanoserve nanoserve_default`, then `nanoserve_default nanoserve`. Both run under a HARD
+bench lock on AC, with the load and any foreign process recorded. About 10 minutes each.
+
+```
+python -m bench.compare --servers nanoserve nanoserve_default --workload short \
+  --concurrency 1 4 --runs 3 --device mps --engine paged \
+  --model Qwen/Qwen2.5-0.5B-Instruct --out ... --md ...
+```
+
+## How much the rule should save, served
+
+At concurrency 4, the 4 workers start together, so each run is about two waves of 4
+requests. If a wave reaches the engine as 1 then 3, as 8 of 10 calibration bursts did, the
+rule saves the 3 later requests about one decode step plus scheduling, about 58 ms in the
+calibration. Those are 6 of a run's 8 first tokens, so the run's p50 moves by about that
+much.
+
+**The main risk to this estimate:** the closed loop's threads send within a few
+milliseconds of each other, not over 15 ms. If every wave reaches the engine in one piece,
+the rule has nothing to do and the saving is near zero. Item 2 then misses.
+
+At concurrency 1, the server's batch is 1, so the rule cannot act.
+
+Decode itself does not change. One extra admission inside a 128-token request adds about
+50 ms over 127 steps, under 1% of time per output token. Throughput at 4 gains at most the
+saved milliseconds over a run of about 10 s: about 1%.
+
+## Prediction
+
+Each order is scored on its own (3 runs per arm), and then pooled (6 runs per arm). A range
+is a min–max over runs. Ranges are apart when they do not overlap. A saving is the
+difference between the arms' medians of the run figures.
+
+**An item holds only if it holds in each order and pooled.** A gain that shows in one order
+only is not a result.
+
+1. **Concurrency 1 shows no effect.** The TTFT p50 ranges overlap, and `nanoserve_default`'s
+   tokens/s is 0.97 to 1.03 of `nanoserve`'s.
+2. **The rule brings the first token sooner at concurrency 4.** `nanoserve_default`'s TTFT p50
+   is lower, with ranges apart, by 25 to 90 ms.
+3. **Decode is unchanged at concurrency 4.** `nanoserve_default`'s TPOT p50 is 0.97 to 1.03 of
+   `nanoserve`'s.
+4. **Throughput at concurrency 4 is not worse.** `nanoserve_default`'s tokens/s is 0.99 to
+   1.04 of `nanoserve`'s, and not below it with ranges apart.
+5. **The two sessions agree.** `nanoserve`'s median tokens/s at concurrency 1 differs by 5% or
+   less between the two orders.
+
+## Decision rule (written before the run)
+
+- **Code.** The demo moves to main's code. The correctness check passed (5 of 5 identical).
+- **The flag.** Prefill-first stays at main's default, on, unless `nanoserve_default` is
+  worse with ranges apart, in either order, on any of:
+  - tokens/s at concurrency 1 or 4;
+  - TTFT p50 at concurrency 1 or 4;
+  - TPOT p50 at concurrency 4.
+
+  If it is, the plist sets `NANOSERVE_PREFILL_FIRST=0` in its EnvironmentVariables.
+
+- **The claim.** The README and the site say the demo's first token comes sooner only if item
+  2's direction holds with ranges apart in each order and pooled, whatever the size.
+- **The restart** (the plist switch and `launchctl kickstart`) is a separate step. It needs
+  its own go-ahead after this result.
+- **This prediction is frozen** when it merges. The result is appended below it, misses
+  included.
+
+## Limits
+
+- One machine (an Apple Silicon laptop on AC), one model (0.5B), one workload (short prompts,
+  no prefix cache, as the demo serves).
+- Each server's `--num-blocks` and `--max-queue` come from `bench.compare`, not the demo's 256
+  and 8. Both are well above what 4 requests of about 150 tokens use.
+- The demo's real traffic is not a closed loop of 4. The served run shows what the rule does
+  to bursts of up to 4. It does not show the public demo's own traffic mix.
