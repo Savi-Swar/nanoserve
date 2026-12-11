@@ -8,9 +8,9 @@ Endpoint: `https://nanoserve.tail0904da.ts.net`. Probed from a GitHub runner eve
 
 | window | probes | uptime | outages | longest outage | largest probe gap |
 |---|---|---|---|---|---|
-| 24 hours | 101 | 67.327% | 8 | 167 min | 15 min |
-| 7 days | 684 | 69.444% | 42 | 545 min | 323 min |
-| 30 days | 685 | 69.489% | 42 | 545 min | 907 min |
-| 90 days | 685 | 69.489% | 42 | 545 min | 907 min |
+| 24 hours | 102 | 66.667% | 8 | 167 min | 15 min |
+| 7 days | 685 | 69.343% | 42 | 545 min | 323 min |
+| 30 days | 686 | 69.388% | 42 | 545 min | 907 min |
+| 90 days | 686 | 69.388% | 42 | 545 min | 907 min |
 
-Record: 685 probes over 7.5 days since 2026-12-03 22:46 UTC.
+Record: 686 probes over 7.5 days since 2026-12-03 22:46 UTC.
