@@ -1,8 +1,9 @@
 #!/bin/zsh
 # step 5 (docs/mac_demo_defaults.md + addendum): both orders on AC, lid open, under HARD,
 # only once the addendum is merged on origin/main (the deploy worktree moves to that commit);
-# compare --max-swap-gb 5 (stale swap); abmon.py aborts on AC loss, or on swap-outs > 0 /
-# growth > 256 MB inside a cell's timed window; startup swap recorded per cell.
+# compare --max-swap-gb 7 (addendum 2: swap left from a burst); abmon.py aborts on AC loss, or on swap-outs > 0 /
+# growth > 256 MB inside a cell's timed window; swap at start, startup and timed deltas
+# recorded per cell. Releases the lock by deleting the file.
 set -o pipefail
 SELF=${0:A}                       # this script, absolute
 A=$1; shift                       # attempt label, e.g. attempt5
@@ -14,10 +15,13 @@ W=~/Projects/nanoserve-demo
 PY=$W/.venv/bin/python
 hot() { ps -Ao pid,pcpu,comm -r | awk 'NR>1 && $2>50 {print $1":"$2":"$3}' | tr '\n' ' '; }
 lidopen() { ioreg -r -k AppleClamshellState -d 4 | grep -c '"AppleClamshellState" = No' >/dev/null; }
-# main must hold the addendum and this exact script, so a session's recorded commit holds what gated it
+# main must hold both addenda, this exact script and the monitor it runs, so a session's
+# recorded commit holds what gated it
 merged() {
   git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -c '^## Addendum (2026-12-11' >/dev/null &&
-    git -C $W show origin/main:results/mac_demo_defaults/driver/ab3.sh 2>/dev/null | cmp -s - "$SELF"
+    git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -c '^### Addendum 2 (2026-12-12' >/dev/null &&
+    git -C $W show origin/main:results/mac_demo_defaults/driver/ab3.sh 2>/dev/null | cmp -s - "$SELF" &&
+    git -C $W show origin/main:results/mac_demo_defaults/driver/abmon.py 2>/dev/null | cmp -s - "${SELF:h}/abmon.py"
 }
 swapmb() { sysctl -n vm.swapusage | awk '{print int($6)}'; }
 echo "=== $A armed $(date -u +%T) ===" >> $LOG
@@ -28,7 +32,7 @@ while [ $(date +%s) -lt $end ]; do
   cur=$(cat $L 2>/dev/null)
   case "$cur" in ""|nanoserve-demo*) ;; *) echo "$(date -u +%T) lock held by other: $cur" >> $LOG; sleep 30; continue;; esac
   if [ $(( $(date +%s) - lastfetch )) -ge 300 ]; then git -C $W fetch -q origin 2>>$LOG; lastfetch=$(date +%s); fi
-  if ! merged; then echo "$(date -u +%T) addendum or this driver not on origin/main yet ($(git -C $W rev-parse --short origin/main))" >> $LOG; sleep 60; continue; fi
+  if ! merged; then echo "$(date -u +%T) addenda, this driver or its monitor not on origin/main yet ($(git -C $W rev-parse --short origin/main))" >> $LOG; sleep 60; continue; fi
   ac=$(pmset -g batt | head -1 | grep -c "AC Power")
   l=$(sysctl -n vm.loadavg | awk '{print $2}')
   h=$(hot); lid=0; lidopen && lid=1
@@ -53,10 +57,10 @@ for tag in $tags; do
   GUARDED_OWNER=nanoserve-demo ~/Projects/bin/guarded $PY -m bench.compare \
     --servers $servers --workload short --concurrency 1 4 --runs 3 \
     --device mps --engine paged --model Qwen/Qwen2.5-0.5B-Instruct \
-    --max-swap-gb 5 \
+    --max-swap-gb 7 \
     --out $out --md results/mac_demo_defaults/ab/$tag.md > $D/$tag.log 2>&1 &
   job=$!
-  $PY -I $S/../abmon.py $job $out $D/${tag}_mon.jsonl $D/${tag}_mon_summary.json >> $LOG 2>&1
+  $PY -I ${SELF:h}/abmon.py $job $out $D/${tag}_mon.jsonl $D/${tag}_mon_summary.json >> $LOG 2>&1
   m=$?
   wait $job; r=$?
   [ $m != 0 ] && r=90
@@ -64,6 +68,6 @@ for tag in $tags; do
   echo "$(date -u +%T) end $tag rc=$r (compare/monitor) load=$(sysctl -n vm.loadavg) hot=[$(hot)] ac=$(pmset -g batt | head -1 | grep -c 'AC Power') swapMB=$(swapmb)" >> $LOG
   [ $r != 0 ] && rc=$r
 done
-[ "$(cut -d' ' -f1 $L)" = nanoserve-demo ] && : > $L
+[ "$(cut -d' ' -f1 $L 2>/dev/null)" = nanoserve-demo ] && rm -f $L
 echo "$(date -u +%T) $A lock released rc=$rc" >> $LOG
 exit $rc

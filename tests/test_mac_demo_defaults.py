@@ -272,7 +272,9 @@ def test_the_rules_are_stated(doc):
     assert "The driver starts no session until this addendum is merged" in doc
     with open(os.path.join(DRIVER, "ab3.sh")) as f:
         driver = f.read()
-    assert "merged()" in driver and "lidopen" in driver and "--max-swap-gb 5" in driver
+    assert "merged()" in driver and "lidopen" in driver
+    # addendum 2 raised the cap; compare runs with 7 and only 7
+    assert "--max-swap-gb 7" in driver and "--max-swap-gb 5" not in driver
     assert "checkout -q --detach origin/main" in driver
     with open(os.path.join(DRIVER, "abmon.py")) as f:
         mon = f.read()
@@ -317,6 +319,9 @@ def test_the_monitor_ignores_startup_and_aborts_inside_a_window():
     assert rows[0]["startup"]["swap_mb_delta"] == 300
     assert rows[0]["timed"]["swapouts_delta"] == 0
     assert rows[0]["timed"]["swap_mb_delta"] == 100
+    # addendum 2: swap used at the start of startup and of the window, on every row
+    assert rows[0]["startup"]["swap_mb_at_start"] == 4000
+    assert rows[0]["timed"]["swap_mb_at_start"] == 4300
 
 
 def test_the_monitor_reads_windows_from_the_partial_result():
@@ -376,3 +381,71 @@ def test_the_driver_checks_survive_pipefail_and_gate_on_itself():
         "git -C $W show origin/main:results/mac_demo_defaults/driver/ab3.sh 2>/dev/null"
         ' | cmp -s - "$SELF"' in driver
     )
+
+
+DRIVER_FIX_AT = "3b58e46"  # the merge of the driver fix (PR 61)
+
+
+def test_addendum_2_follows_the_merged_text():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{DRIVER_FIX_AT}:docs/mac_demo_defaults.md").stdout
+    assert merged and "### Addendum 2" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert (
+        text[len(merged) :]
+        .lstrip()
+        .startswith(
+            "### Addendum 2 (2026-12-12, written and pushed before any further session)"
+        )
+    )
+
+
+def test_the_attempt_5_gate_log_backs_addendum_2(doc):
+    with open(os.path.join(UNSCORED, "gate_attempt5_0038_1238Z.log")) as f:
+        lines = f.read().splitlines()
+    samples = [ln for ln in lines if "swapMB=" in ln]
+    assert len(samples) == 205
+    assert all(" ac=0 " in ln for ln in samples)
+    assert sum(" lid_open=0 " in ln for ln in samples) == 114
+    assert not any("HARD" in ln or " start " in ln for ln in lines)
+    assert lines[-1] == "attempt5 GATE NEVER PASSED"
+    swap = {ln.split()[0]: int(ln.split("swapMB=")[1].split()[0]) for ln in samples}
+    first, last = samples[0].split()[0], samples[-1].split()[0]
+    assert (first, swap[first]) == ("00:38:31", 4884)
+    assert (last, swap[last]) == ("12:31:39", 5905)
+    peak = max(swap, key=swap.get)
+    assert (peak, swap[peak]) == ("05:33:33", 7432)
+    early = [v for k, v in swap.items() if k < "05:21"]
+    assert (min(early), max(early)) == (4812, 4884)
+    assert swap["05:21:47"] == 4948
+    assert "/Applications/Google" in next(ln for ln in samples if ln.startswith(peak))
+    for s in (
+        "In all 205 of its samples the Mac was on battery, and in 114 of them the lid "
+        "was closed",
+        "it rose from 4,948 to 7,432 MB",
+        "between 4,812 and 4,884 MB until 05:21Z",
+        "to 5,905 MB at 12:31:39Z",
+        "Swap in use was 4,884 MB when the gate started",
+        "Rule 2's cap rises from `--max-swap-gb 5` to `--max-swap-gb 7`",
+        "or on swap growth over 0.25 GB from the window's start",
+        "1 GB since the session's start",
+    ):
+        assert s in doc, s
+
+
+def test_the_driver_pins_its_monitor_and_deletes_the_lock():
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "grep -c '^### Addendum 2 (2026-12-12' >/dev/null" in driver
+    assert (
+        "git -C $W show origin/main:results/mac_demo_defaults/driver/abmon.py 2>/dev/null"
+        ' | cmp -s - "${SELF:h}/abmon.py"' in driver
+    )
+    # the monitor that runs is the one the gate compared
+    assert "$PY -I ${SELF:h}/abmon.py $job" in driver
+    # an empty lock file still throttles every session: delete it, never truncate
+    assert ": > $L" not in driver
+    assert "= nanoserve-demo ] && rm -f $L" in driver
