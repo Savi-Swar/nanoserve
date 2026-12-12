@@ -283,3 +283,56 @@ with the lid open.
 there was when the first addendum was written. The run guards against paging by aborting
 on it inside the timed windows, not by starting from a clean memory state. If swap is over 7 GB at a session's start,
 `bench.compare` refuses; that is reported as a refusal, not as a session.
+
+### Addendum 3 (2026-12-12, written and pushed before any further session): a settle gate replaces the swap cap
+
+No session has run since Addendum 2.
+- The driver was re-armed as attempt 6 at 15:56:07Z, with `main` 995403f's driver and
+  monitor. The Mac was on AC with the lid open in all 23 samples.
+- The gate held on load, which ran from 3.14 to 9.39, and on processes above 50% CPU
+  (Spotlight, XProtect, `frauddefensed` and search's processes).
+- Swap went from 7,060 MB to 7,879 MB at 15:56:28Z and was 7,367 MB at 16:03:31Z, over
+  Addendum 2's cap of 7 GB (7,168 MB) from the second sample on.
+- The driver was stopped at 16:03:58Z, before any session, when search took the lock. The
+  log is `unscored/gate_attempt6_1556_1604Z.log`.
+
+**Why the cap goes.** Swap in use on this Mac rises with bursts from other work and drains
+slowly. A fixed cap keeps chasing a number that only a reboot resets, and a reboot would take
+down both public demos and every other session. The swap that sits there is not the hazard;
+paging during the session is. So the start gate now looks at paging, as search's r3 run does.
+
+**What changes.**
+1. `bench.compare` runs with `--max-swap-gb 0`, which turns off its check on swap in use at
+   the start. Rule 2's cap, and Addendum 2's 7 GB, no longer apply.
+2. **Settle gate.** Once the other gates pass (lock free, AC, lid open, load at most 2.5, no
+   process above 50% CPU), the driver writes a SOFT lock and counts swap-outs over 60-second
+   windows. It takes HARD, and the session starts, right after the first window with 0
+   swap-outs. If no window is clean within 10 minutes, it deletes its lock, logs the give-up,
+   and starts no session. A give-up is reported, but it is not a session.
+3. The gate log records every settle window, and swap used and the swap-out count when
+   HARD is taken.
+4. The driver's gate also requires this addendum on `main`.
+
+**What stays the same.**
+- Rule 3's aborts inside a cell's timed window: any swap-out, or swap growth over 0.25 GB
+  from the window's start.
+- `bench.compare`'s own growth abort, 1 GB since the session's start. It is measured from the
+  session's start whatever `--max-swap-gb` is set to.
+- `bench.compare`'s other refusals: under 30% free memory, or a foreign process holding a
+  large resident set.
+- `swap_mb_at_start` on every cell's row, for startup and for the timed window.
+- The AC and lid rules, and which sessions are scored: for each order, the first complete
+  session on AC with the lid open.
+
+**Limit.** A session may start with any amount of swap in use. The run guards against
+paging, not against stale swap. The settle gate shows no paging in the minute before HARD,
+and rule 3 aborts on paging inside the timed windows. Paging during startup (the model load
+and warmup) is still recorded, not aborted.
+
+**A note on Addendum 2.** Addendum 2 named only `/Applications/Google` among the processes
+above 50% CPU during the 05:21Z to 05:33Z burst. The same window's samples also show
+Xcode's `clang` (05:21:27Z), a Python 3.15 process (05:26:30Z), `top` (05:28:11Z and
+05:29:31Z), Claude (05:30:31Z), and a git pre-push hook's Python at 97 to 99% (05:30:51Z and
+05:31:11Z). The largest step, 6,003 to 7,432 MB at 05:33:33Z, coincides with the Google
+process at 99%. The log does not show which process caused the burst. The verifier pointed
+this out on PR 62.

@@ -1,7 +1,8 @@
 #!/bin/zsh
 # step 5 (docs/mac_demo_defaults.md + addendum): both orders on AC, lid open, under HARD,
 # only once the addendum is merged on origin/main (the deploy worktree moves to that commit);
-# compare --max-swap-gb 7 (addendum 2: swap left from a burst); abmon.py aborts on AC loss, or on swap-outs > 0 /
+# addendum 3: no start cap on swap in use (compare --max-swap-gb 0); instead, a SOFT lock and
+# 60 s with 0 swap-outs right before HARD, giving up after 10 min. abmon.py aborts on AC loss, or on swap-outs > 0 /
 # growth > 256 MB inside a cell's timed window; swap at start, startup and timed deltas
 # recorded per cell. Releases the lock by deleting the file.
 set -o pipefail
@@ -15,15 +16,17 @@ W=~/Projects/nanoserve-demo
 PY=$W/.venv/bin/python
 hot() { ps -Ao pid,pcpu,comm -r | awk 'NR>1 && $2>50 {print $1":"$2":"$3}' | tr '\n' ' '; }
 lidopen() { ioreg -r -k AppleClamshellState -d 4 | grep -c '"AppleClamshellState" = No' >/dev/null; }
-# main must hold both addenda, this exact script and the monitor it runs, so a session's
+# main must hold all three addenda, this exact script and the monitor it runs, so a session's
 # recorded commit holds what gated it
 merged() {
   git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -c '^## Addendum (2026-12-11' >/dev/null &&
     git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -c '^### Addendum 2 (2026-12-12' >/dev/null &&
+    git -C $W show origin/main:docs/mac_demo_defaults.md 2>/dev/null | grep -c '^### Addendum 3 (2026-12-12' >/dev/null &&
     git -C $W show origin/main:results/mac_demo_defaults/driver/ab3.sh 2>/dev/null | cmp -s - "$SELF" &&
     git -C $W show origin/main:results/mac_demo_defaults/driver/abmon.py 2>/dev/null | cmp -s - "${SELF:h}/abmon.py"
 }
 swapmb() { sysctl -n vm.swapusage | awk '{print int($6)}'; }
+swapouts() { vm_stat | awk '/^Swapouts:/ {gsub(/\./, "", $2); print $2}'; }
 echo "=== $A armed $(date -u +%T) ===" >> $LOG
 end=$(( $(date +%s) + 43200 ))
 ok=0
@@ -43,8 +46,21 @@ done
 if [ $ok != 1 ]; then echo "$A GATE NEVER PASSED" >> $LOG; exit 3; fi
 cur=$(cat $L 2>/dev/null); if [ -n "$cur" ] && [ "${cur%% *}" != nanoserve-demo ]; then echo "$(date -u +%T) lost the lock race to: $cur" >> $LOG; exit 5; fi
 git -C $W checkout -q --detach origin/main || { echo "$(date -u +%T) could not move the deploy worktree" >> $LOG; exit 6; }
+# settle (addendum 3, as search's r3 gate): HARD only after 60 s with 0 swap-outs; give up after 10 min
+echo "nanoserve-demo $(date -u +%Y-%m-%dT%H:%M:%SZ) SOFT mps A/B $A: settling (0 swap-outs for 60 s) before HARD" > $L
+settled=0; t0=$(date +%s)
+while [ $(( $(date +%s) - t0 )) -lt 600 ]; do
+  a=$(swapouts); sleep 60; d=$(( $(swapouts) - a ))
+  echo "$(date -u +%T) settle: swapouts +$d in 60 s, swapMB=$(swapmb)" >> $LOG
+  [ $d -eq 0 ] && { settled=1; break; }
+done
+if [ $settled != 1 ]; then
+  [ "$(cut -d' ' -f1 $L 2>/dev/null)" = nanoserve-demo ] && rm -f $L
+  echo "$(date -u +%T) $A GAVE UP: swap-outs did not settle within 10 min; lock released, no session" >> $LOG
+  exit 7
+fi
 echo "nanoserve-demo $(date -u +%Y-%m-%dT%H:%M:%SZ) HARD mps A/B $A (~25 min)" > $L
-echo "$(date -u +%T) HARD taken: $(cat $L) git=$(git -C $W rev-parse --short HEAD)" >> $LOG
+echo "$(date -u +%T) HARD taken: $(cat $L) git=$(git -C $W rev-parse --short HEAD) swapMB=$(swapmb) swapouts=$(swapouts)" >> $LOG
 cd $W || exit 4
 mkdir -p results/mac_demo_defaults/ab
 if [ $# -gt 0 ]; then tags=($@); else tags=(off_first on_first); fi
@@ -57,7 +73,7 @@ for tag in $tags; do
   GUARDED_OWNER=nanoserve-demo ~/Projects/bin/guarded $PY -m bench.compare \
     --servers $servers --workload short --concurrency 1 4 --runs 3 \
     --device mps --engine paged --model Qwen/Qwen2.5-0.5B-Instruct \
-    --max-swap-gb 7 \
+    --max-swap-gb 0 \
     --out $out --md results/mac_demo_defaults/ab/$tag.md > $D/$tag.log 2>&1 &
   job=$!
   $PY -I ${SELF:h}/abmon.py $job $out $D/${tag}_mon.jsonl $D/${tag}_mon_summary.json >> $LOG 2>&1

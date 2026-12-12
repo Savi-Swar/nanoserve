@@ -273,8 +273,9 @@ def test_the_rules_are_stated(doc):
     with open(os.path.join(DRIVER, "ab3.sh")) as f:
         driver = f.read()
     assert "merged()" in driver and "lidopen" in driver
-    # addendum 2 raised the cap; compare runs with 7 and only 7
-    assert "--max-swap-gb 7" in driver and "--max-swap-gb 5" not in driver
+    # addendum 3 dropped the start cap; compare runs with 0 and only 0
+    assert "--max-swap-gb 0" in driver
+    assert "--max-swap-gb 5" not in driver and "--max-swap-gb 7" not in driver
     assert "checkout -q --detach origin/main" in driver
     with open(os.path.join(DRIVER, "abmon.py")) as f:
         mon = f.read()
@@ -449,3 +450,81 @@ def test_the_driver_pins_its_monitor_and_deletes_the_lock():
     # an empty lock file still throttles every session: delete it, never truncate
     assert ": > $L" not in driver
     assert "= nanoserve-demo ] && rm -f $L" in driver
+
+
+ADDENDUM_2_AT = "995403f"  # the merge of addendum 2 (PR 62)
+
+
+def test_addendum_3_follows_the_merged_text():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{ADDENDUM_2_AT}:docs/mac_demo_defaults.md").stdout
+    assert merged and "### Addendum 3" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert (
+        text[len(merged) :]
+        .lstrip()
+        .startswith(
+            "### Addendum 3 (2026-12-12, written and pushed before any further session)"
+        )
+    )
+
+
+def test_the_attempt_6_gate_log_backs_addendum_3(doc):
+    with open(os.path.join(UNSCORED, "gate_attempt6_1556_1604Z.log")) as f:
+        lines = f.read().splitlines()
+    samples = [ln for ln in lines if "swapMB=" in ln]
+    assert len(samples) == 23
+    assert all(" ac=1 lid_open=1 " in ln for ln in samples)
+    assert not any("HARD" in ln or " start " in ln for ln in lines)
+    swap = [int(ln.split("swapMB=")[1].split()[0]) for ln in samples]
+    load = [float(ln.split("load1=")[1].split()[0]) for ln in samples]
+    assert (min(load), max(load)) == (3.14, 9.39)
+    assert swap[0] == 7060 and swap[1] == 7879 and max(swap) == 7879
+    assert samples[1].startswith("15:56:28") and samples[-1].startswith("16:03:31")
+    assert swap[-1] == 7367
+    assert all(s > 7 * 1024 for s in swap[1:]) and swap[0] <= 7 * 1024
+    assert "lock held by other: search-engine-wandprof" in lines[-2]
+    assert lines[-1].startswith("=== attempt6 stopped 16:03:58 before any session")
+    for s in (
+        "The Mac was on AC with the lid open in all 23 samples",
+        "which ran from 3.14 to 9.39",
+        "Swap went from 7,060 MB to 7,879 MB at 15:56:28Z and was 7,367 MB at 16:03:31Z",
+        "`bench.compare` runs with `--max-swap-gb 0`",
+        "right after the first window with 0 swap-outs",
+        "If no window is clean within 10 minutes, it deletes its lock",
+        "any swap-out, or swap growth over 0.25 GB from the window's start",
+        "1 GB since the session's start",
+    ):
+        assert s in doc, s
+
+
+def test_the_burst_note_lists_what_the_log_shows(doc):
+    with open(os.path.join(UNSCORED, "gate_attempt5_0038_1238Z.log")) as f:
+        log = {ln.split()[0]: ln for ln in f.read().splitlines() if "swapMB=" in ln}
+    assert "XcodeDefault.xctoolchain/usr/bin/clang" in log["05:21:27"]
+    assert "python@3.15" in log["05:26:30"]
+    assert ":top " in log["05:28:11"] and ":top " in log["05:29:31"]
+    assert "Claude.app" in log["05:30:31"]
+    for t in ("05:30:51", "05:31:11"):
+        assert "pre-push" in log[t] and ":9" in log[t]
+    assert "swapMB=6003" in log["05:33:12"] and "swapMB=7432" in log["05:33:33"]
+    assert "85777:99.1:/Applications/Google" in log["05:33:33"]
+    assert "The log does not show which process caused the burst" in doc
+
+
+def test_the_driver_settles_before_hard():
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "grep -c '^### Addendum 3 (2026-12-12' >/dev/null" in driver
+    soft = driver.index("SOFT mps A/B $A: settling (0 swap-outs for 60 s) before HARD")
+    hard = driver.index('HARD mps A/B $A (~25 min)" > $L')
+    loop = driver.index("while [ $(( $(date +%s) - t0 )) -lt 600 ]; do")
+    assert soft < loop < hard
+    assert "a=$(swapouts); sleep 60; d=$(( $(swapouts) - a ))" in driver
+    assert "[ $d -eq 0 ] && { settled=1; break; }" in driver
+    give_up = driver[loop:hard]
+    assert "= nanoserve-demo ] && rm -f $L" in give_up and "exit 7" in give_up
+    assert "swapouts() { vm_stat | awk '/^Swapouts:/" in driver
