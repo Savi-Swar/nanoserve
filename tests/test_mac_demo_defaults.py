@@ -524,7 +524,45 @@ def test_the_driver_settles_before_hard():
     loop = driver.index("while [ $(( $(date +%s) - t0 )) -lt 600 ]; do")
     assert soft < loop < hard
     assert "a=$(swapouts); sleep 60; d=$(( $(swapouts) - a ))" in driver
-    assert "[ $d -eq 0 ] && { settled=1; break; }" in driver
+    assert "[ $d -eq 0 ] && awk" in driver and "&& { settled=1; break; }" in driver
     give_up = driver[loop:hard]
     assert "= nanoserve-demo ] && rm -f $L" in give_up and "exit 7" in give_up
     assert "swapouts() { vm_stat | awk '/^Swapouts:/" in driver
+
+
+ADDENDUM_3_PUSHED = "46e13b6"  # addendum 3 as first pushed (PR 63)
+
+
+def test_the_note_on_addendum_3_follows_the_pushed_text(doc):
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    pushed = git("show", f"{ADDENDUM_3_PUSHED}:docs/mac_demo_defaults.md").stdout
+    assert pushed and "### Note on Addendum 3" not in pushed
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(pushed)
+    assert (
+        text[len(pushed) :]
+        .lstrip()
+        .startswith("### Note on Addendum 3 (2026-12-12, before it merged)")
+    )
+    with open(os.path.join(UNSCORED, "gate_attempt6_1556_1604Z.log")) as f:
+        log = f.read()
+    assert "duetexpertd" in log and "searchcore" in log
+    assert "16:03:51 lock held by other: search-engine-wandprof" in log
+    assert "control replaces the swap cap with a settle gate" in log
+    assert "Search's SOFT lock had appeared 7 seconds earlier, at 16:03:51Z" in doc
+
+
+def test_a_settle_window_counts_only_if_the_start_gates_still_hold():
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    loop = driver[driver.index("settled=0; t0=$(date +%s)") : driver.index("exit 7")]
+    assert (
+        "[ $d -eq 0 ] && awk -v l=$l 'BEGIN{exit !(l<=2.5)}' && [ -z \"$h\" ]"
+        " && { settled=1; break; }" in loop
+    )
+    assert "l=$(sysctl -n vm.loadavg | awk '{print $2}'); h=$(hot)" in loop
+    assert "load1=$l hot=[$h]" in loop
+    hard_line = next(ln for ln in driver.splitlines() if "HARD taken:" in ln)
+    assert "load1=" in hard_line and "hot=[$(hot)]" in hard_line

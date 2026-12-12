@@ -51,16 +51,18 @@ echo "nanoserve-demo $(date -u +%Y-%m-%dT%H:%M:%SZ) SOFT mps A/B $A: settling (0
 settled=0; t0=$(date +%s)
 while [ $(( $(date +%s) - t0 )) -lt 600 ]; do
   a=$(swapouts); sleep 60; d=$(( $(swapouts) - a ))
-  echo "$(date -u +%T) settle: swapouts +$d in 60 s, swapMB=$(swapmb)" >> $LOG
-  [ $d -eq 0 ] && { settled=1; break; }
+  # a window counts only if the pre-start gates still hold at its end
+  l=$(sysctl -n vm.loadavg | awk '{print $2}'); h=$(hot)
+  echo "$(date -u +%T) settle: swapouts +$d in 60 s, swapMB=$(swapmb) load1=$l hot=[$h]" >> $LOG
+  [ $d -eq 0 ] && awk -v l=$l 'BEGIN{exit !(l<=2.5)}' && [ -z "$h" ] && { settled=1; break; }
 done
 if [ $settled != 1 ]; then
   [ "$(cut -d' ' -f1 $L 2>/dev/null)" = nanoserve-demo ] && rm -f $L
-  echo "$(date -u +%T) $A GAVE UP: swap-outs did not settle within 10 min; lock released, no session" >> $LOG
+  echo "$(date -u +%T) $A GAVE UP: no clean 60 s window (0 swap-outs, load1 <= 2.5, no hot process) within 10 min; lock released, no session" >> $LOG
   exit 7
 fi
 echo "nanoserve-demo $(date -u +%Y-%m-%dT%H:%M:%SZ) HARD mps A/B $A (~25 min)" > $L
-echo "$(date -u +%T) HARD taken: $(cat $L) git=$(git -C $W rev-parse --short HEAD) swapMB=$(swapmb) swapouts=$(swapouts)" >> $LOG
+echo "$(date -u +%T) HARD taken: $(cat $L) git=$(git -C $W rev-parse --short HEAD) swapMB=$(swapmb) swapouts=$(swapouts) load1=$(sysctl -n vm.loadavg | awk '{print $2}') hot=[$(hot)]" >> $LOG
 cd $W || exit 4
 mkdir -p results/mac_demo_defaults/ab
 if [ $# -gt 0 ]; then tags=($@); else tags=(off_first on_first); fi

@@ -336,3 +336,21 @@ Xcode's `clang` (05:21:27Z), a Python 3.15 process (05:26:30Z), `top` (05:28:11Z
 05:31:11Z). The largest step, 6,003 to 7,432 MB at 05:33:33Z, coincides with the Google
 process at 99%. The log does not show which process caused the burst. The verifier pointed
 this out on PR 62.
+
+### Note on Addendum 3 (2026-12-12, before it merged)
+
+The verifier made three points on PR 63.
+1. **The settle gate now re-checks the pre-start gates.** As first pushed, the gate checked
+   load and processes above 50% CPU before the settle, but not during it, which can last up
+   to 10 minutes. AC and the lid were covered, because the monitor aborts on either at any
+   time. Now a 60-second window counts as clean only if, at its end, the 1-minute load is at
+   most 2.5 and no process is above 50% CPU, as well as having 0 swap-outs. Each settle line
+   and the HARD line record load and those processes. The 10-minute give-up is unchanged.
+2. **Why attempt 6 stopped.** Addendum 3 says the driver was stopped "when search took the
+   lock". The log's stop line gives control's decision to replace the swap cap as the reason.
+   Search's SOFT lock had appeared 7 seconds earlier, at 16:03:51Z. Both are true, but the
+   reason for the stop was control's decision.
+3. **The hot processes.** Attempt 6's samples also show `duetexpertd`. What the addendum
+   calls search's processes are Python processes run from search's working directories
+   `search-engine-demoserve` and `search-engine-latr3`, and a `searchcore` build binary from
+   `search-engine-latr3`.
