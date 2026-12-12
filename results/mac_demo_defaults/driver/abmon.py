@@ -9,8 +9,8 @@ job's own process tree) when:
     its last run's last token, read from compare's partial --out JSON (written
     after every run). Each cell starts a fresh server, so the time before a
     cell's window (server load and warmup) is startup: recorded, not aborted on.
-Writes a per-second log (jsonl) and a summary JSON with startup and timed swap
-deltas per cell.
+Writes a per-second log (jsonl) and a summary JSON with, per cell, swap used at the
+start of startup and of the timed window, and the startup and timed swap deltas.
 
 usage: python abmon.py JOB_PID OUT_JSON LOG_JSONL SUMMARY_JSON
 """
@@ -162,6 +162,7 @@ def summarize(log: list[dict], wins: list[dict]) -> list[dict]:
                 "startup": {
                     "from_utc": prev["utc"],
                     "to_utc": b["utc"],
+                    "swap_mb_at_start": prev["swap_mb"],
                     "swap_mb_delta": round(b["swap_mb"] - prev["swap_mb"], 1),
                     "swapouts_delta": b["swapouts"] - prev["swapouts"],
                     "swapins_delta": b["swapins"] - prev["swapins"],
@@ -169,6 +170,7 @@ def summarize(log: list[dict], wins: list[dict]) -> list[dict]:
                 "timed": {
                     "from_utc": b["utc"],
                     "to_utc": e["utc"],
+                    "swap_mb_at_start": b["swap_mb"],
                     "swap_mb_delta": round(e["swap_mb"] - b["swap_mb"], 1),
                     "swapouts_delta": e["swapouts"] - b["swapouts"],
                     "swapins_delta": e["swapins"] - b["swapins"],

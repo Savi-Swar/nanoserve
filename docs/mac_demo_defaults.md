@@ -241,3 +241,45 @@ SIGPIPE. The merge check had the same pattern.
 The bug could only block a session. None had started: the driver was stopped at 17:32:36Z
 and again before this fix merged, and the gate log records both. The gates are otherwise
 unchanged, and so is `driver/abmon.py`.
+
+### Addendum 2 (2026-12-12, written and pushed before any further session): swap cap 7 GB
+
+No session has run since the first addendum.
+- The driver was re-armed at 17:34:25Z on 2026-12-11, then restarted at 00:38:31Z on
+  2026-12-12. The restart wrapped it so that a lock file left empty at release is deleted:
+  attempt 4's release at 16:56:45Z had truncated `~/Projects/.bench-lock` instead of
+  deleting it, and the empty file throttled other sessions until it was removed at 00:38Z.
+- The gate then waited 12 hours and never passed. In all 205 of its samples the Mac was on
+  battery, and in 114 of them the lid was closed. It wrote no lock and started no session.
+  The log is `unscored/gate_attempt5_0038_1238Z.log`.
+
+**Why the cap changes.** Swap in use was 4,884 MB when the gate started. It stayed between
+4,812 and 4,884 MB until 05:21Z. From 05:21:47Z to 05:33:33Z, with the lid open on
+battery, it rose from 4,948 to 7,432 MB. During that time the gate's samples show processes under
+`/Applications/Google` above 50% CPU (the log cuts the path at the space in the app's
+name). Since then it has drained slowly, to 5,905 MB at 12:31:39Z, the gate's last sample
+before it expired at 12:38Z. That is above rule 2's cap of 5 GB, so `bench.compare` would
+refuse to start even on AC. Rebooting would clear the swap but take down both public demos
+and every other session. The swap sitting there is not the hazard; active paging during a
+timed window is, and rule 3 already aborts on that.
+
+**What changes.**
+1. Rule 2's cap rises from `--max-swap-gb 5` to `--max-swap-gb 7`. `bench.compare`'s own
+   growth abort stays at its default, 1 GB since the session's start.
+2. Rule 3 is unchanged. Inside a cell's timed window, a session is aborted on any swap-out,
+   or on swap growth over 0.25 GB from the window's start. Startup is recorded, not aborted.
+3. Every cell's row in the monitor's summary now also records swap used at the start of its
+   startup and at the start of its timed window (`swap_mb_at_start`). The gate log already
+   records swap at each order's start and end.
+4. The driver's gate also requires this addendum on `main`, and `main`'s copy of
+   `driver/abmon.py` to be byte-identical to the monitor it runs, as well as its own copy.
+   It releases the lock by deleting the file. Nothing else in the driver or the monitor
+   changes: the abort logic is the same, and the monitor only writes the extra field.
+
+Which sessions are scored is unchanged: for each order, the first complete session on AC
+with the lid open.
+
+**Limit.** A session may now start with up to 7 GB of swap in use, well above the 4.1 GB
+there was when the first addendum was written. The run guards against paging by aborting
+on it inside the timed windows, not by starting from a clean memory state. If swap is over 7 GB at a session's start,
+`bench.compare` refuses; that is reported as a refusal, not as a session.
