@@ -571,6 +571,7 @@ def test_a_settle_window_counts_only_if_the_start_gates_still_hold():
 
 
 ADDENDUM_3_AT = "53ad645"  # the merge of addendum 3 (PR 63)
+ADDENDUM_4_COMPARE = "7cbe62b"  # bench/compare.py as addendum 4 left it (PR 64)
 AB = os.path.join(ROOT, "results", "mac_demo_defaults", "ab")
 A7 = os.path.join(UNSCORED, "attempt7_2026-12-12T1839Z")
 A8 = os.path.join(UNSCORED, "attempt8_2026-12-12T1905Z")
@@ -678,6 +679,14 @@ def test_the_pairing_conditions_hold_for_the_code_so_far():
         if not p.startswith(("docs/", "results/", "tests/")) and p != "bench/compare.py"
     ]
     assert code == [], code
+    # the monitor decides what a clean window is: unchanged since the on_first
+    assert "results/mac_demo_defaults/driver/abmon.py" not in changed
+    # compare.py differs from the on_first's only by addendum 4's settle and
+    # baseline: pinned to that commit's blob, so any later edit comes back here
+    # and to the verifier (ruling on PR 64)
+    blob = git("rev-parse", f"{at}:bench/compare.py").stdout.strip()
+    pinned = git("rev-parse", f"{ADDENDUM_4_COMPARE}:bench/compare.py").stdout
+    assert blob and blob == pinned.strip()
 
 
 def test_the_driver_settles_each_cell_and_counts_growth_from_there():
@@ -690,3 +699,28 @@ def test_the_driver_settles_each_cell_and_counts_growth_from_there():
     )
     # an unreadable load fails both load checks (verifier, PR 63)
     assert driver.count('[ -n "$l" ] && awk -v l=$l') == 2
+
+
+ADDENDUM_4_PUSHED = "7cbe62b"  # addendum 4 as first pushed (PR 64)
+
+
+def test_the_rulings_follow_the_pushed_addendum_4(doc):
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    pushed = git("show", f"{ADDENDUM_4_PUSHED}:docs/mac_demo_defaults.md").stdout
+    assert pushed and "### The verifier's rulings on Addendum 4" not in pushed
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(pushed)
+    rest = text[len(pushed) :].lstrip()
+    assert rest.startswith(
+        "### The verifier's rulings on Addendum 4 (2026-12-12, before it merged)"
+    )
+    for s in (
+        "Attempt 8's `on_first` stands, with no re-run",
+        "The `off_first` is the first complete `off_first` under Addendum 4",
+        "`driver/abmon.py` is byte-identical to 53ad645's",
+        "`bench/compare.py` is the blob of 7cbe62b",
+        "each `off_first` cell's `pre_run.settle.waited_s`",
+    ):
+        assert s in doc, s

@@ -464,3 +464,33 @@ is then reported beside them, with the per-item counterfactual, as Addendum 1's 
 
 **Limit.** The two orders of the result may run about an hour apart or more, with different
 swap in use and different background work, on the same code and flags.
+
+### The verifier's rulings on Addendum 4 (2026-12-12, before it merged)
+
+**(b) Attempt 8's `on_first` stands, with no re-run.** It was complete under the rules in force
+when it ran: Addendum 3, the growth abort counted from the session's start (it grew at most
+177 MB), and the monitor's in-window aborts. It also passes Addendum 4's count per cell.
+Addendum 1's rule 1 scores the first complete session of each order, and its numbers have
+already been committed and seen. Re-running `on_first` now and scoring the new run would
+choose a session after seeing a result, which is what rule 1 prevents. A later `on_first` is
+reported as an extra session and never substituted.
+
+**(a) The pairing is allowed, on four conditions.**
+1. The `off_first` is the first complete `off_first` under Addendum 4. There are no re-runs
+   and no picking. A give-up (exit 4) is reported, and it is not a session.
+2. Its recorded commit passes the pairing test, which now also checks two things:
+   - `driver/abmon.py` is byte-identical to 53ad645's, since the monitor decides what counts
+     as a clean window;
+   - `bench/compare.py` is the blob of 7cbe62b, so any later change to it must edit the
+     test and go back to the verifier.
+3. The servers' command lines are identical for each cell, and so are `bench.compare`'s
+   arguments other than the three that Addendum 4 adds. The result checks this.
+4. The result states one limit. The `off_first`'s cells waited for a settle, at least 60
+   seconds idle after warmup, and the `on_first`'s did not. Each order's ratio is still
+   computed within one session, and both arms of the `off_first` get the settle, so neither
+   arm gains from it. The result reports each `off_first` cell's `pre_run.settle.waited_s`.
+
+The pairing is valid because the frozen text and rule 1 define the result as the first
+complete session of each order, and nothing requires both orders under one HARD hold. Each
+order is scored within its own session. The swap in use and the time between the two orders
+are a stated limit.
