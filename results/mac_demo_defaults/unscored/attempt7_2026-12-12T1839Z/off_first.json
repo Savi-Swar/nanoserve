@@ -1,0 +1,251 @@
+{
+ "environment": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "53ad645",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_result_paths": [
+   "results/mac_demo_defaults/ab/on_first.json",
+   "results/mac_demo_defaults/ab/on_first.md"
+  ],
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-12T18:39:57Z HARD mps A/B attempt7 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+   2.013671875,
+   2.46240234375,
+   2.83544921875
+  ],
+  "date": "2026-12-12T13:40-05:00",
+  "swap_used_mb_at_start": 5720.25,
+  "mem_available_mb_at_start": 3259.96875,
+  "foreign_cpu_at_start": [
+   [
+    "WindowServer",
+    30.3
+   ]
+  ],
+  "foreign_mem_at_start": [],
+  "memory_free_pct_at_start": 40.0
+ },
+ "args": {
+  "servers": [
+   "nanoserve",
+   "nanoserve_default"
+  ],
+  "concurrency": [
+   1,
+   4
+  ],
+  "runs": 3,
+  "requests": null,
+  "max_tokens": 128,
+  "workload": "short",
+  "warmup": 4,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "/Users/savi/Projects/nanoserve-demo/models/qwen2.5-1.5b-instruct-fp16.gguf",
+  "engine": "paged",
+  "device": "mps",
+  "dtype": null,
+  "quant": null,
+  "spec_engine": "spec_cont",
+  "draft_lookup": 0,
+  "draft_k": 0,
+  "spec_lookup": null,
+  "vllm_spec_config": "{\"method\": \"ngram\", \"num_speculative_tokens\": 8, \"prompt_lookup_min\": 2, \"prompt_lookup_max\": 4}",
+  "llama_server": "llama-server",
+  "nanoserve_port": 8711,
+  "llama_port": 8712,
+  "vllm_python": "/Users/savi/Projects/nanoserve-demo/.venv/bin/python",
+  "vllm_port": 8713,
+  "tp": 2,
+  "vllm_gpu_mem": 0.85,
+  "timeout": 600.0,
+  "out": "results/mac_demo_defaults/ab/off_first.json",
+  "md": "results/mac_demo_defaults/ab/off_first.md",
+  "label": null,
+  "max_load": 4.0,
+  "max_foreign_cpu": 50.0,
+  "max_foreign_mem_mb": 1024.0,
+  "max_swap_gb": 0.0,
+  "min_free_pct": 30.0,
+  "max_swap_growth_gb": 1.0,
+  "refuse_foreign_mem_gb": 4.0,
+  "wait_quiet": 900.0
+ },
+ "reference": null,
+ "complete": false,
+ "cells": [
+  {
+   "server": "nanoserve/paged",
+   "concurrency": 1,
+   "n_requests": 8,
+   "cmd": [
+    "/Users/savi/Projects/nanoserve-demo/.venv/bin/python",
+    "serve.py",
+    "--engine",
+    "paged",
+    "--model",
+    "Qwen/Qwen2.5-0.5B-Instruct",
+    "--port",
+    "8711",
+    "--max-batch",
+    "1",
+    "--num-blocks",
+    "49",
+    "--max-queue",
+    "12",
+    "--device",
+    "mps"
+   ],
+   "request_extra": {},
+   "server_info": null,
+   "spec_counters": null,
+   "runs": [
+    {
+     "run": 0,
+     "wall": 39.96315462497296,
+     "load_1m_before": 2.751953125,
+     "load_1m_after": 2.67578125,
+     "foreign_cpu": [
+      [
+       "Claude Helper (Renderer)",
+       125.7
+      ],
+      [
+       "mds",
+       40.4
+      ]
+     ],
+     "foreign_mem": [
+      [
+       "Claude Helper (Renderer)",
+       1154
+      ]
+     ],
+     "swap_used_mb": 7227.62,
+     "mem_available_mb": 3555.65625,
+     "requests": 8,
+     "errors": 0,
+     "completion_tokens": 1024,
+     "tokens_per_s": 25.62360278135057,
+     "ttft_p50_ms": 58.88841697014868,
+     "ttft_p99_ms": 342.1235066914232,
+     "tpot_p50_ms": 38.69964386241173,
+     "samples": [
+      {
+       "idx": 0,
+       "prompt_id": 0,
+       "t_send": 501716.99048475,
+       "t_first": 501717.352775875,
+       "t_end": 501722.673003125,
+       "completion_tokens": 128,
+       "prompt_tokens": 23,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ce5ef28455d16553259e174b29a5f60cea512c7c"
+      },
+      {
+       "idx": 1,
+       "prompt_id": 1,
+       "t_send": 501722.674494291,
+       "t_first": 501722.734441583,
+       "t_end": 501727.939910166,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "a5dac6e2952603a61f289ec20b9ae3bd96756eef"
+      },
+      {
+       "idx": 2,
+       "prompt_id": 2,
+       "t_send": 501727.940023083,
+       "t_first": 501727.997852625,
+       "t_end": 501733.139694291,
+       "completion_tokens": 128,
+       "prompt_tokens": 19,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "3dd457f9415f402ce57e0bbdc68afcb6c590000e"
+      },
+      {
+       "idx": 3,
+       "prompt_id": 3,
+       "t_send": 501733.13984425,
+       "t_first": 501733.202194958,
+       "t_end": 501738.228370208,
+       "completion_tokens": 128,
+       "prompt_tokens": 20,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ac626beaabeda8e4f68333bb74640768767392c3"
+      },
+      {
+       "idx": 4,
+       "prompt_id": 4,
+       "t_send": 501738.228468,
+       "t_first": 501738.285114791,
+       "t_end": 501742.879323791,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "c4165596086f1cc350f7e77f2749aadc2f3e39e1"
+      },
+      {
+       "idx": 5,
+       "prompt_id": 5,
+       "t_send": 501742.879450541,
+       "t_first": 501742.953632833,
+       "t_end": 501747.696185875,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "269a868ca3ac4f5d8ccbc0d5dcd091c2d7aa5616"
+      },
+      {
+       "idx": 6,
+       "prompt_id": 6,
+       "t_send": 501747.696331375,
+       "t_first": 501747.743695125,
+       "t_end": 501752.547229416,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "146e234379fe076896aeaa247541f3ab7505aadc"
+      },
+      {
+       "idx": 7,
+       "prompt_id": 7,
+       "t_send": 501752.547309208,
+       "t_first": 501752.591401875,
+       "t_end": 501756.952751,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "926871406c93b2cdb051513232ef496c0e56cd02"
+      }
+     ],
+     "gpu": null,
+     "gpu_during": null
+    }
+   ]
+  }
+ ]
+}

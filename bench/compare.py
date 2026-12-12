@@ -879,6 +879,71 @@ def memory_free_pct() -> float | None:
         return None
 
 
+def swapouts_count() -> int | None:
+    """Pages swapped out since boot: macOS `vm_stat` "Swapouts", else Linux
+    /proc/vmstat pswpout. None when neither is readable."""
+    try:
+        out = subprocess.check_output(["vm_stat"], text=True, timeout=10)
+        for line in out.splitlines():
+            if line.startswith("Swapouts:"):
+                return int(line.split()[-1].rstrip("."))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    try:
+        with open("/proc/vmstat") as f:
+            for line in f:
+                k, _, v = line.partition(" ")
+                if k == "pswpout":
+                    return int(v)
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def settle_swapouts(
+    window_s: float,
+    timeout_s: float,
+    label: str,
+    read=swapouts_count,
+    sleep=time.sleep,
+    clock=time.monotonic,
+) -> dict:
+    """Wait for a window of window_s seconds with no swap-outs, giving up after
+    timeout_s (a window starts only before the timeout). A fresh server's load
+    can page for a while after it answers; timing it then measures the pager.
+    Fails closed when the counter cannot be read."""
+    t0 = clock()
+    windows: list[int] = []
+    while clock() - t0 < timeout_s:
+        a = read()
+        sleep(window_s)
+        b = read()
+        if a is None or b is None:
+            return {
+                "settled": False,
+                "reason": "the swap-out counter could not be read",
+                "windows": windows,
+                "waited_s": round(clock() - t0, 1),
+            }
+        windows.append(b - a)
+        print(
+            f"    settle before {label}: swap-outs +{b - a} in {window_s:.0f}s",
+            flush=True,
+        )
+        if b == a:
+            return {
+                "settled": True,
+                "windows": windows,
+                "waited_s": round(clock() - t0, 1),
+            }
+    return {
+        "settled": False,
+        "reason": f"no {window_s:.0f}s window with 0 swap-outs within {timeout_s:.0f}s",
+        "windows": windows,
+        "waited_s": round(clock() - t0, 1),
+    }
+
+
 def wait_quiet(
     max_load: float, max_cpu: float, max_mem_mb: float, max_wait: float, label: str
 ) -> float:
@@ -962,6 +1027,9 @@ class Cell:
     spec: dict | None = None
     # fields added to every request body (ServerSpec.request_extra)
     request_extra: dict | None = None
+    # what happened between warmup and run 0: the swap-out settle, and the swap
+    # used that the growth abort counts from
+    pre_run: dict | None = None
 
     def stat(self, key: str) -> tuple[float, float, float]:
         xs = [getattr(r, key) for r in self.runs]
@@ -1541,6 +1609,26 @@ def parse_args(argv=None):
         help="refuse to start when another process holds this many GB or more resident",
     )
     p.add_argument(
+        "--settle-swapouts-s",
+        type=float,
+        default=0.0,
+        help="before each cell's first timed run, wait for a window this long with 0 "
+        "swap-outs (0 = no settle)",
+    )
+    p.add_argument(
+        "--settle-timeout-s",
+        type=float,
+        default=600.0,
+        help="give up the settle (abort, exit 4) after this many seconds",
+    )
+    p.add_argument(
+        "--swap-growth-from",
+        choices=("session", "cell"),
+        default="session",
+        help="count --max-swap-growth-gb from the session's start, or from each "
+        "cell's first timed run (after its settle)",
+    )
+    p.add_argument(
         "--wait-quiet",
         type=float,
         default=900.0,
@@ -1649,6 +1737,7 @@ def write_result(path, env, args, reference, cells, complete) -> None:
                         "request_extra": c.request_extra or {},
                         "server_info": c.info,
                         "spec_counters": c.spec,
+                        "pre_run": c.pre_run,
                         "runs": [asdict(r) for r in c.runs],
                     }
                     for c in cells
@@ -1731,6 +1820,7 @@ def main(argv=None) -> int:
                     )
                 spec_before = srv.spec_counters()
                 runs = []
+                pre_run: dict = {}
                 for r in range(args.runs):
                     if args.wait_quiet > 0:
                         wait_quiet(
@@ -1739,6 +1829,45 @@ def main(argv=None) -> int:
                             args.max_foreign_mem_mb,
                             args.wait_quiet,
                             f"run {r}",
+                        )
+                    if r == 0:
+                        if args.settle_swapouts_s > 0:
+                            pre_run["settle"] = settle_swapouts(
+                                args.settle_swapouts_s,
+                                args.settle_timeout_s,
+                                f"{spec.name} c{C}",
+                            )
+                            if not pre_run["settle"]["settled"]:
+                                write_result(
+                                    args.out,
+                                    env,
+                                    args,
+                                    reference,
+                                    [
+                                        *cells,
+                                        Cell(
+                                            spec.name,
+                                            C,
+                                            n,
+                                            [],
+                                            spec.cmd,
+                                            request_extra=spec.request_extra,
+                                            pre_run=pre_run,
+                                        ),
+                                    ],
+                                    False,
+                                )
+                                print(
+                                    f"ABORTING: {pre_run['settle']['reason']} before "
+                                    f"{spec.name} c{C}'s first timed run; no result "
+                                    "is written",
+                                    file=sys.stderr,
+                                )
+                                return 4
+                        pre_run["swap_growth_base_mb"] = (
+                            memory_state()[0]
+                            if args.swap_growth_from == "cell"
+                            else env["swap_used_mb_at_start"]
                         )
                     load_before = os.getloadavg()[0]
                     foreign, foreign_mem = foreign_processes()
@@ -1776,11 +1905,12 @@ def main(argv=None) -> int:
                         runs,
                         spec.cmd,
                         request_extra=spec.request_extra,
+                        pre_run=pre_run,
                     )
                     write_result(
                         args.out, env, args, reference, [*cells, partial], False
                     )
-                    grown = memory_state()[0] - env["swap_used_mb_at_start"]
+                    grown = memory_state()[0] - pre_run["swap_growth_base_mb"]
                     env["swap_growth_mb_max"] = max(
                         env.get("swap_growth_mb_max", 0.0), grown
                     )
@@ -1789,8 +1919,13 @@ def main(argv=None) -> int:
                         and grown > args.max_swap_growth_gb * 1024
                     ):
                         print(
-                            f"ABORTING: swap grew {grown / 1024:.1f} GB since the start "
-                            f"(limit {args.max_swap_growth_gb:.1f} GB); the machine is "
+                            f"ABORTING: swap grew {grown / 1024:.1f} GB since "
+                            + (
+                                "this cell's first timed run "
+                                if args.swap_growth_from == "cell"
+                                else "the start "
+                            )
+                            + f"(limit {args.max_swap_growth_gb:.1f} GB); the machine is "
                             "paging, so no result is written",
                             file=sys.stderr,
                         )
@@ -1819,6 +1954,7 @@ def main(argv=None) -> int:
                     info,
                     spec_ctr or None,
                     spec.request_extra,
+                    pre_run,
                 )
             )
 

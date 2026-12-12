@@ -1,0 +1,46 @@
+environment: {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "53ad645",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_result_paths": [
+    "results/mac_demo_defaults/ab/on_first.json",
+    "results/mac_demo_defaults/ab/on_first.md"
+  ],
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-12T18:39:57Z HARD mps A/B attempt7 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+    2.013671875,
+    2.46240234375,
+    2.83544921875
+  ],
+  "date": "2026-12-12T13:40-05:00",
+  "swap_used_mb_at_start": 5720.25,
+  "mem_available_mb_at_start": 3259.96875,
+  "foreign_cpu_at_start": [
+    [
+      "WindowServer",
+      30.3
+    ]
+  ],
+  "foreign_mem_at_start": [],
+  "memory_free_pct_at_start": 40.0
+}
+
+=== nanoserve/paged  concurrency=1  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 1 --num-blocks 49 --max-queue 12 --device mps
+    waiting for a quiet machine before run 0: load 3.3 busy [('Google Chrome Helper (Aperitif Renderer)', 55.0)]
+ABORTING: swap grew 1.5 GB since the start (limit 1.0 GB); the machine is paging, so no result is written

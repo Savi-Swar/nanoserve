@@ -1,0 +1,218 @@
+=== attempt7 armed with main 53ad645's driver and monitor (addendum 3: settle gate, no swap cap) ===
+=== attempt7 armed 16:21:02 ===
+16:21:02 ac=1 lid_open=0 load1=1.87 swapMB=7436 hot=[67450:91.0:/Library/Apple/System/Library/CoreServices/XProtect.app/Contents/MacOS/XProtectRemediatorPirrit ]
+16:21:23 ac=1 lid_open=0 load1=1.84 swapMB=7436 hot=[67450:94.2:/Library/Apple/System/Library/CoreServices/XProtect.app/Contents/MacOS/XProtectRemediatorPirrit ]
+16:21:43 ac=1 lid_open=0 load1=1.82 swapMB=7428 hot=[]
+16:22:03 ac=1 lid_open=0 load1=2.02 swapMB=7428 hot=[67889:98.8:/Library/Apple/System/Library/CoreServices/XProtect.app/Contents/MacOS/XProtectRemediatorDolittle ]
+16:22:23 ac=1 lid_open=0 load1=2.02 swapMB=7428 hot=[67889:96.9:/Library/Apple/System/Library/CoreServices/XProtect.app/Contents/MacOS/XProtectRemediatorDolittle 68057:66.1:/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python ]
+16:22:43 ac=1 lid_open=0 load1=1.78 swapMB=7388 hot=[]
+16:23:03 ac=1 lid_open=0 load1=1.56 swapMB=7388 hot=[]
+16:23:23 ac=1 lid_open=0 load1=1.40 swapMB=7388 hot=[]
+16:23:43 ac=1 lid_open=0 load1=1.75 swapMB=7388 hot=[]
+16:24:04 ac=1 lid_open=0 load1=1.54 swapMB=7388 hot=[]
+16:24:24 ac=1 lid_open=0 load1=1.56 swapMB=7372 hot=[]
+16:24:44 ac=1 lid_open=0 load1=1.47 swapMB=7372 hot=[]
+16:25:04 ac=1 lid_open=0 load1=1.33 swapMB=7372 hot=[]
+16:25:24 ac=1 lid_open=0 load1=1.32 swapMB=7372 hot=[]
+16:25:44 ac=1 lid_open=0 load1=1.39 swapMB=7372 hot=[]
+16:26:05 ac=1 lid_open=0 load1=1.67 swapMB=7372 hot=[]
+16:26:25 ac=1 lid_open=0 load1=1.48 swapMB=7372 hot=[]
+16:26:45 ac=1 lid_open=0 load1=1.42 swapMB=7372 hot=[]
+16:27:05 ac=1 lid_open=0 load1=1.53 swapMB=7324 hot=[69643:100.0:pmset ]
+16:27:25 ac=1 lid_open=0 load1=1.45 swapMB=7324 hot=[]
+16:27:45 lock held by other: search-engine-wandprof 2026-12-12T16:27:31Z SOFT r3 demo latency: starting the :8011 server
+16:28:15 lock held by other: search-engine-wandprof 2026-12-12T16:28:05Z SOFT r3 demo latency: settling (0 swap-outs for 60 s) before timed runs
+16:28:45 lock held by other: search-engine-wandprof 2026-12-12T16:28:05Z SOFT r3 demo latency: settling (0 swap-outs for 60 s) before timed runs
+16:29:15 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:29:45 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:30:15 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:30:45 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:31:15 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:31:45 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:32:15 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:32:45 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:33:15 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:33:45 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:34:16 lock held by other: search-engine-wandprof 2026-12-12T16:29:06Z HARD r3 demo latency: warm timed runs on :8011 (about 6 min)
+16:34:46 ac=1 lid_open=0 load1=2.71 swapMB=7268 hot=[74166:100.0:/Users/savi/Projects/search-engine-demoserve/.venv/bin/python ]
+16:35:06 ac=1 lid_open=0 load1=2.22 swapMB=7268 hot=[]
+16:35:26 ac=1 lid_open=0 load1=2.32 swapMB=7260 hot=[]
+16:35:46 ac=1 lid_open=0 load1=2.00 swapMB=7260 hot=[]
+16:36:07 ac=1 lid_open=0 load1=1.88 swapMB=7260 hot=[40313:131.0:/usr/libexec/PerfPowerServices ]
+16:36:27 ac=1 lid_open=0 load1=1.77 swapMB=7260 hot=[]
+16:36:47 ac=1 lid_open=0 load1=1.67 swapMB=7260 hot=[]
+16:37:07 ac=1 lid_open=0 load1=1.48 swapMB=7260 hot=[]
+16:37:27 ac=1 lid_open=0 load1=1.41 swapMB=7252 hot=[]
+16:39:42 ac=0 lid_open=0 load1=2.61 swapMB=7252 hot=[]
+ssh: connect to host github.com port 22: Undefined error: 0
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+16:48:43 ac=0 lid_open=0 load1=2.53 swapMB=7236 hot=[]
+16:50:39 ac=0 lid_open=0 load1=2.75 swapMB=7220 hot=[1:53.6:/sbin/launchd ]
+16:52:27 ac=0 lid_open=0 load1=2.71 swapMB=7220 hot=[]
+ssh: connect to host github.com port 22: Undefined error: 0
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+16:54:23 ac=0 lid_open=0 load1=2.28 swapMB=7212 hot=[]
+16:58:19 ac=0 lid_open=0 load1=1.92 swapMB=7204 hot=[]
+ssh: connect to host github.com port 22: Undefined error: 0
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+16:59:26 ac=0 lid_open=0 load1=1.59 swapMB=7204 hot=[]
+ssh: connect to host github.com port 22: Undefined error: 0
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+17:10:37 ac=0 lid_open=0 load1=1.51 swapMB=7196 hot=[52607:94.0:/Applications/Google ]
+17:12:32 ac=0 lid_open=0 load1=1.30 swapMB=7196 hot=[]
+17:15:14 ac=0 lid_open=0 load1=1.27 swapMB=7196 hot=[]
+17:15:34 ac=0 lid_open=0 load1=1.33 swapMB=7196 hot=[]
+ssh: connect to host github.com port 22: Undefined error: 0
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+17:35:44 ac=0 lid_open=0 load1=1.31 swapMB=7188 hot=[]
+17:37:34 ac=0 lid_open=0 load1=2.10 swapMB=7188 hot=[]
+ssh: connect to host github.com port 22: Undefined error: 0
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+17:44:18 ac=0 lid_open=0 load1=1.95 swapMB=7188 hot=[]
+17:46:06 ac=0 lid_open=0 load1=1.95 swapMB=7188 hot=[]
+17:46:36 ac=0 lid_open=1 load1=2.05 swapMB=7140 hot=[492:153.4:/usr/libexec/airportd 38946:54.2:/Applications/Claude.app/Contents/Frameworks/Claude ]
+17:46:57 ac=0 lid_open=1 load1=3.10 swapMB=7108 hot=[85777:99.1:/Applications/Google ]
+17:47:17 ac=0 lid_open=1 load1=3.13 swapMB=7108 hot=[]
+17:47:37 ac=0 lid_open=1 load1=3.03 swapMB=7108 hot=[]
+17:47:57 ac=0 lid_open=1 load1=2.52 swapMB=7108 hot=[]
+17:48:17 ac=0 lid_open=1 load1=2.54 swapMB=7108 hot=[]
+17:48:37 ac=0 lid_open=1 load1=2.65 swapMB=7084 hot=[77249:93.7:/System/Applications/Messages.app/Contents/MacOS/Messages ]
+17:48:57 ac=0 lid_open=1 load1=2.60 swapMB=6948 hot=[77249:97.9:/System/Applications/Messages.app/Contents/MacOS/Messages ]
+17:49:17 ac=0 lid_open=1 load1=2.35 swapMB=6948 hot=[]
+17:49:38 ac=0 lid_open=1 load1=2.24 swapMB=6948 hot=[]
+17:49:58 ac=0 lid_open=1 load1=2.13 swapMB=6948 hot=[]
+17:50:18 ac=0 lid_open=1 load1=2.33 swapMB=6948 hot=[]
+17:50:38 ac=0 lid_open=1 load1=2.38 swapMB=6948 hot=[419:55.3:/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer ]
+17:50:59 ac=0 lid_open=1 load1=2.93 swapMB=6948 hot=[79351:391.0:/Users/savi/Projects/search-engine-latr3/.venv/bin/python ]
+17:51:19 ac=0 lid_open=1 load1=3.66 swapMB=6932 hot=[81090:97.6:/Users/savi/Projects/search-engine-latr3/.venv/bin/python ]
+17:51:39 ac=0 lid_open=1 load1=3.72 swapMB=6932 hot=[82046:84.0:top ]
+17:51:59 ac=0 lid_open=1 load1=3.63 swapMB=7260 hot=[82101:98.2:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.6rgVJi/tools/.venv/bin/python ]
+17:52:19 ac=0 lid_open=1 load1=3.64 swapMB=7260 hot=[54724:81.7:/Applications/Google ]
+17:52:39 ac=0 lid_open=1 load1=3.66 swapMB=7260 hot=[419:51.0:/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer ]
+17:52:59 ac=0 lid_open=1 load1=6.31 swapMB=7212 hot=[87001:111.4:/System/Applications/Messages.app/Contents/MacOS/Messages ]
+17:53:19 ac=0 lid_open=1 load1=5.07 swapMB=7212 hot=[]
+17:53:40 ac=0 lid_open=1 load1=4.60 swapMB=7212 hot=[]
+17:54:00 ac=0 lid_open=1 load1=3.95 swapMB=7212 hot=[85777:336.5:/Applications/Google ]
+17:54:20 ac=0 lid_open=1 load1=3.11 swapMB=7212 hot=[]
+17:54:40 ac=0 lid_open=1 load1=2.73 swapMB=7212 hot=[]
+17:55:01 ac=0 lid_open=1 load1=2.24 swapMB=7212 hot=[]
+17:55:21 ac=0 lid_open=1 load1=2.04 swapMB=7196 hot=[]
+17:55:41 ac=0 lid_open=1 load1=3.03 swapMB=7196 hot=[93431:337.2:/Users/savi/Projects/search-engine-tunnelfix/target/debug/build/searchcore/e6c14ed1c104bfba/out/searchcore-e6c14ed1c104bfba ]
+17:56:01 ac=0 lid_open=1 load1=2.65 swapMB=7196 hot=[]
+17:56:21 ac=0 lid_open=1 load1=4.39 swapMB=7116 hot=[38946:312.8:/Applications/Claude.app/Contents/Frameworks/Claude 94266:79.2:/private/tmp/claude-501/s/644660737814/scratchpad/ee107/tools/.venv/bin/python 67337:58.7:/usr/libexec/duetexpertd ]
+17:56:41 ac=0 lid_open=1 load1=3.90 swapMB=7108 hot=[]
+17:57:01 ac=0 lid_open=1 load1=4.23 swapMB=7108 hot=[94044:380.2:/Users/savi/Projects/search-engine-tunnelfix/.venv/bin/python ]
+17:57:21 ac=0 lid_open=1 load1=4.41 swapMB=7108 hot=[98158:99.9:/Users/savi/Projects/search-engine-tunnelfix/.venv/bin/python ]
+17:57:42 ac=0 lid_open=1 load1=3.58 swapMB=7092 hot=[]
+17:58:02 ac=0 lid_open=1 load1=6.21 swapMB=6980 hot=[]
+17:58:22 ac=0 lid_open=1 load1=5.76 swapMB=6980 hot=[823:89.3:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang 825:84.6:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang ]
+17:58:42 ac=0 lid_open=1 load1=6.27 swapMB=6972 hot=[]
+17:59:02 ac=0 lid_open=1 load1=5.13 swapMB=6972 hot=[]
+17:59:22 ac=0 lid_open=1 load1=4.75 swapMB=6964 hot=[]
+17:59:43 ac=0 lid_open=1 load1=4.04 swapMB=6940 hot=[]
+18:00:03 ac=0 lid_open=1 load1=4.38 swapMB=6916 hot=[4106:374.4:/Users/savi/Projects/search-engine-tunnelfix/.venv/bin/python ]
+18:00:23 ac=0 lid_open=1 load1=6.18 swapMB=6892 hot=[4106:380.4:/Users/savi/Projects/search-engine-tunnelfix/.venv/bin/python ]
+18:00:43 ac=0 lid_open=1 load1=5.47 swapMB=6812 hot=[]
+18:01:03 ac=0 lid_open=1 load1=4.63 swapMB=5690 hot=[]
+18:01:23 ac=0 lid_open=1 load1=5.05 swapMB=5658 hot=[]
+18:01:43 ac=0 lid_open=1 load1=4.36 swapMB=5634 hot=[]
+18:02:04 ac=0 lid_open=1 load1=3.63 swapMB=5634 hot=[]
+18:02:24 ac=0 lid_open=1 load1=3.15 swapMB=5634 hot=[13753:50.4:/System/Library/PrivateFrameworks/DataAccess.framework/Support/dataaccessd ]
+18:02:44 ac=0 lid_open=1 load1=2.90 swapMB=5634 hot=[]
+18:03:04 ac=0 lid_open=1 load1=3.12 swapMB=5602 hot=[14785:119.1:/Users/savi/Projects/search-engine-latr3/.venv/bin/python ]
+18:03:24 ac=0 lid_open=1 load1=2.81 swapMB=5602 hot=[14785:382.5:/Users/savi/Projects/search-engine-latr3/.venv/bin/python ]
+18:03:44 ac=0 lid_open=1 load1=3.71 swapMB=5602 hot=[14785:383.9:/Users/savi/Projects/search-engine-latr3/.venv/bin/python ]
+18:04:04 ac=0 lid_open=1 load1=3.69 swapMB=5602 hot=[14785:97.5:/Users/savi/Projects/search-engine-latr3/.venv/bin/python ]
+18:04:24 ac=0 lid_open=1 load1=3.41 swapMB=5594 hot=[17145:51.4:/System/Library/PrivateFrameworks/WorkflowKit.framework/XPCServices/BackgroundShortcutRunner.xpc/Contents/MacOS/BackgroundShortcutRunner ]
+18:04:45 ac=0 lid_open=1 load1=3.50 swapMB=5578 hot=[]
+18:05:05 ac=0 lid_open=1 load1=3.69 swapMB=5570 hot=[18930:99.0:/Users/savi/Projects/exchange-engine-binentry/tools/.venv/bin/python ]
+18:05:25 ac=0 lid_open=1 load1=3.37 swapMB=5546 hot=[]
+18:05:45 ac=0 lid_open=1 load1=2.91 swapMB=5546 hot=[20520:80.8:/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python ]
+18:06:05 ac=1 lid_open=1 load1=3.01 swapMB=5530 hot=[21441:96.1:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.rizZxr/tools/.venv/bin/python ]
+18:06:26 ac=1 lid_open=1 load1=4.30 swapMB=5482 hot=[21441:98.5:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.rizZxr/tools/.venv/bin/python ]
+18:06:46 ac=1 lid_open=1 load1=5.14 swapMB=5482 hot=[]
+18:06:50 attempt7 paused (SIGSTOP 67492) before any session: control asked to wait out search's demo deploy
+18:36:56 search deploy wait hit 30 min; resuming anyway (gate still checks load and hot)
+18:36:56 attempt7 resumed (SIGCONT 67492): search demo up %cpu%memacflagacflgargsblockedcommcommandcpucputimeetimefflagsgid
+groupinblkinblockjobcktracektraceplimloginlognamelstartmajfltminflt
+msgrcvmsgsndninicenivcswnsignalsnsigsnswapnvcswnwchanoublkoublock
+p_rupaddrpageinpcpupendingpgidpidpmemppidpriprsnapstimeputimere
+rgidrgrouprssruidrusersesssigsigmaskslstartstatstatestimesvgid
+svuidtdevtimetpgidtsesstsizttttyucommuidupruserusrpriutimevsize
+vszwchanwqwqbwqlwqrxstats, health 200
+18:36:56 ac=1 lid_open=1 load1=1.98 swapMB=5808 hot=[]
+18:37:56 settle: swapouts +0 in 60 s, swapMB=5792 load1=2.72 hot=[67337:67.3:/usr/libexec/duetexpertd ]
+18:38:56 settle: swapouts +0 in 60 s, swapMB=5736 load1=2.63 hot=[85777:90.7:/Applications/Google ]
+18:39:57 settle: swapouts +0 in 60 s, swapMB=5720 load1=2.01 hot=[]
+18:39:57 HARD taken: nanoserve-demo 2026-12-12T18:39:57Z HARD mps A/B attempt7 (~25 min) git=53ad645 swapMB=5720 swapouts=114186372 load1=2.01 hot=[]
+18:39:57 start off_first servers=nanoserve nanoserve_default load={ 2.01 2.48 2.85 } hot=[] swapMB=5720
+{"aborted": null, "cells": 1}
+18:41:49 end off_first rc=3 (compare/monitor) load={ 2.68 2.60 2.85 } hot=[85777:380.3:/Applications/Google ] ac=1 swapMB=7203
+18:41:49 start on_first servers=nanoserve_default nanoserve load={ 2.68 2.60 2.85 } hot=[85777:380.3:/Applications/Google ] swapMB=7203
+{"aborted": "lid closed at 18:50:44", "cells": 1}
+18:50:50 end on_first rc=90 (compare/monitor) load={ 3.83 2.50 2.57 } hot=[161:299.5:/System/Library/PrivateFrameworks/XprotectFramework.framework/Versions/A/XPCServices/XprotectService.xpc/Contents/MacOS/XprotectService ] ac=1 swapMB=6963
+18:50:50 attempt7 lock released rc=90
+=== attempt8 armed with main 53ad645's driver and monitor: attempt7 off_first aborted by compare's growth abort (startup paging), on_first aborted on lid close ===
+=== attempt8 armed 18:51:18 ===
+18:51:18 ac=1 lid_open=0 load1=4.00 swapMB=6963 hot=[381:85.3:/Users/savi/Projects/exchange-engine-binentry/tools/.venv/bin/python ]
+18:51:38 ac=1 lid_open=0 load1=3.50 swapMB=6963 hot=[381:100.0:/Users/savi/Projects/exchange-engine-binentry/tools/.venv/bin/python ]
+18:51:59 ac=1 lid_open=0 load1=3.39 swapMB=6931 hot=[]
+18:52:19 ac=1 lid_open=0 load1=3.20 swapMB=6931 hot=[2550:100.0:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.fcq1aO/tools/.venv/bin/python ]
+18:52:39 ac=1 lid_open=0 load1=3.51 swapMB=6931 hot=[2922:100.0:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.fcq1aO/tools/.venv/bin/python 3990:67.9:/Users/savi/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc ]
+18:52:59 ac=1 lid_open=0 load1=3.79 swapMB=6923 hot=[4160:103.9:/Users/savi/Projects/search-engine-ansv2/.venv/bin/python 4763:82.2:/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python ]
+18:53:19 ac=1 lid_open=0 load1=4.99 swapMB=6218 hot=[85777:373.5:/Applications/Google ]
+18:53:39 ac=1 lid_open=0 load1=4.52 swapMB=6202 hot=[]
+18:53:59 ac=1 lid_open=0 load1=4.92 swapMB=6202 hot=[4160:389.2:/Users/savi/Projects/search-engine-ansv2/.venv/bin/python ]
+18:54:19 ac=1 lid_open=0 load1=4.32 swapMB=6202 hot=[4160:55.5:/Users/savi/Projects/search-engine-ansv2/.venv/bin/python ]
+18:54:39 ac=1 lid_open=0 load1=3.65 swapMB=6202 hot=[]
+18:55:00 ac=1 lid_open=0 load1=3.53 swapMB=6194 hot=[8542:100.0:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.U9IPjJ/tools/.venv/bin/python ]
+18:55:20 ac=1 lid_open=0 load1=3.01 swapMB=6194 hot=[]
+18:55:40 ac=1 lid_open=0 load1=2.64 swapMB=6194 hot=[]
+18:56:00 ac=1 lid_open=0 load1=2.50 swapMB=6194 hot=[]
+18:56:21 ac=1 lid_open=0 load1=2.15 swapMB=6194 hot=[]
+18:56:41 ac=1 lid_open=0 load1=1.96 swapMB=6186 hot=[]
+18:57:01 ac=1 lid_open=0 load1=1.92 swapMB=6186 hot=[]
+18:57:21 ac=1 lid_open=0 load1=3.14 swapMB=6186 hot=[]
+18:57:41 ac=1 lid_open=0 load1=2.75 swapMB=6186 hot=[]
+18:58:01 ac=1 lid_open=0 load1=2.26 swapMB=6186 hot=[13131:97.5:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang 13147:93.6:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang 13152:87.8:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang ]
+18:58:21 ac=1 lid_open=0 load1=2.10 swapMB=6186 hot=[]
+18:58:41 ac=1 lid_open=1 load1=2.16 swapMB=6154 hot=[67337:80.5:/usr/libexec/duetexpertd ]
+18:59:02 ac=1 lid_open=1 load1=2.82 swapMB=6146 hot=[13972:377.4:/Users/savi/Projects/search-engine-ansv2/target/debug/build/searchcore/e6c14ed1c104bfba/out/searchcore-e6c14ed1c104bfba ]
+18:59:22 ac=1 lid_open=1 load1=2.51 swapMB=6138 hot=[14557:93.8:/System/Applications/Messages.app/Contents/MacOS/Messages ]
+18:59:42 ac=1 lid_open=1 load1=2.33 swapMB=6138 hot=[]
+19:00:42 settle: swapouts +0 in 60 s, swapMB=6130 load1=3.51 hot=[]
+19:01:42 settle: swapouts +0 in 60 s, swapMB=6122 load1=2.65 hot=[]
+19:02:42 settle: swapouts +0 in 60 s, swapMB=6122 load1=3.15 hot=[]
+19:03:42 settle: swapouts +0 in 60 s, swapMB=6114 load1=2.63 hot=[91813:69.0:/Applications/Google ]
+19:04:42 settle: swapouts +0 in 60 s, swapMB=6034 load1=2.58 hot=[]
+19:05:42 settle: swapouts +0 in 60 s, swapMB=6034 load1=2.04 hot=[]
+19:05:42 HARD taken: nanoserve-demo 2026-12-12T19:05:42Z HARD mps A/B attempt8 (~25 min) git=53ad645 swapMB=6034 swapouts=114288360 load1=2.04 hot=[]
+19:05:42 start off_first servers=nanoserve nanoserve_default load={ 2.04 2.63 2.72 } hot=[] swapMB=6034
+{"aborted": "nanoserve/paged c1: swap-outs 1848 at 19:08:07 inside the timed window", "cells": 1}
+19:08:27 end off_first rc=90 (compare/monitor) load={ 3.71 3.19 2.93 } hot=[] ac=1 swapMB=7834
+19:08:27 start on_first servers=nanoserve_default nanoserve load={ 3.71 3.19 2.93 } hot=[] swapMB=7834
+{"aborted": null, "cells": 4}
+19:32:30 end on_first rc=0 (compare/monitor) load={ 2.06 2.28 2.35 } hot=[] ac=1 swapMB=7153
+19:32:30 attempt8 lock released rc=90
+=== attempt9 armed (off_first only): attempt8 on_first complete and scorable; attempt8 off_first aborted (1,848 swap-outs in its c1 timed window) ===
+=== attempt9 armed 19:32:51 ===
+19:32:51 ac=1 lid_open=1 load1=1.96 swapMB=7145 hot=[]
+=== attempt9 stopped 19:33:08 in its settle, before HARD and any session: control asks for a per-server settle (addendum 4) ===

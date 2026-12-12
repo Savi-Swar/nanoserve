@@ -354,3 +354,113 @@ The verifier made three points on PR 63.
    calls search's processes are Python processes run from search's working directories
    `search-engine-demoserve` and `search-engine-latr3`, and a `searchcore` build binary from
    `search-engine-latr3`.
+
+### Addendum 4 (2026-12-12, written and pushed before any further session): a settle before each cell
+
+**What happened under Addendum 3.** Two sessions took HARD on `main` 53ad645. The records are
+in `unscored/` and `ab/`, and the gate log is `unscored/gate_attempt7_to_9.log`.
+- **Attempt 7** took HARD at 18:39:57Z with swap at 5,720 MB, after its third settle window.
+  The first two windows had no swap-outs, but each had a process above 50% CPU.
+  - Before that, the driver was paused from 18:06:50Z to 18:36:56Z, so that search's demo
+    could redeploy, as control asked. The resume check read a process's age with
+    `ps -o etimes`, which macOS does not have. So it never passed, and the driver resumed at
+    its 30-minute fallback. That is why the resume line in the gate log holds `ps`'s field
+    list instead of an age.
+  - `off_first`: the first server's startup (18:39:57Z to 18:41:04Z) paged 98,520 times, and
+    swap grew 1,507 MB. Its first timed run had no swap-outs, but `bench.compare` then aborted
+    the session: swap had grown 1.5 GB since the session's start, over its 1 GB limit.
+  - `on_first`: its concurrency-1 cell finished, with no swap-outs in its timed window. The
+    lid was closed at 18:50:44Z, during the concurrency-4 cell and before any of its runs
+    had finished, and the monitor aborted the session.
+- **Attempt 8** took HARD at 19:05:42Z with swap at 6,034 MB, after its sixth settle window.
+  The first five each had load above 2.5 or a process above 50% CPU.
+  - `off_first`: the first server's startup (19:05:42Z to 19:07:43Z) paged 68,864 times, and
+    swap grew 1,036 MB. Paging went on into the timed window: by 19:08:07Z there were 1,848
+    swap-outs in it, and the monitor aborted the session. By the time the server stopped,
+    the window held 51,416 swap-outs. `bench.compare`'s own growth abort also fired, at
+    1.8 GB.
+  - `on_first` completed from 19:08:27Z to 19:32:30Z, on AC with the lid open throughout.
+    It had no swap-outs in any of its 4 timed windows. Its cells' startups paged 244,
+    37,696, 0 and 5,044 times. Swap was 7,834 MB at its start. Under Addendum 1's rule 1,
+    this is the scored `on_first`. Its files are `ab/on_first.json` and `ab/on_first.md`,
+    with its log and monitor record in `ab/on_first_attempt8/`.
+- **Attempt 9** (`off_first` only) was stopped at 19:33:08Z, in its settle and before HARD,
+  for this addendum.
+
+`off_first` has now paged twice in a row while its first server loaded. A session-wide settle
+before HARD cannot prevent that, because the paging starts after HARD, when the model loads.
+
+**What changes.**
+1. **A settle before each cell.** `bench.compare` runs with `--settle-swapouts-s 60
+   --settle-timeout-s 600`. After a cell's server has started and served its 4 warmup
+   requests, and right before its first timed run, compare counts swap-outs over 60-second
+   windows. The first window with 0 swap-outs ends the settle. If no window is clean within
+   10 minutes, compare aborts the session (exit 4) before that cell's first timed run, and
+   the driver releases HARD and reports it. A give-up is reported; it is not a session.
+   The windows are recorded in each cell's `pre_run.settle`.
+2. **This changes a pre-registered abort.** `bench.compare`'s 1 GB growth abort used to count
+   from the session's start. It now counts from each cell's settle end, the start of that
+   cell's timed runs (`--swap-growth-from cell`). The limit stays 1 GB. Control approved this
+   on 2026-12-12.
+   - **Why.** Attempt 7's `off_first` grew 1,507 MB during its first server's startup, and
+     attempt 8's grew 1,036 MB. The old count added that to the timed runs. Attempt 7's
+     timed window had no swap-outs at all, and still the session was aborted. Once a settle
+     shows 0 swap-outs and the monitor's in-window aborts hold, paging during startup does
+     not touch the timed numbers.
+   - **It applies to every cell in both orders, attempt 8's `on_first` included.** That
+     session ran under the old count and passed it: its swap grew at most 177 MB over the
+     session's start, by `bench.compare`'s count (201 MB by the monitor's). It also passes
+     the new count: in each of its 4 timed windows, swap never rose above the window's
+     start. So the change does not alter its status. The verifier rules whether it stands as
+     the scored `on_first`, or whether `on_first` runs again under this addendum.
+   - **Startup is reported, not hidden.** For each server and each order, the result table
+     gives startup swap growth and swap-outs, from the monitor's summary. If one arm pages
+     more at startup than the other, that appears as a finding.
+3. The driver's gate also requires this addendum on `main`. Both its load checks now also
+   fail when the load cannot be read, as the verifier asked on PR 63.
+
+**What stays the same.** The monitor's aborts inside a cell's timed window, which starts at
+run 0's first request: any swap-out, or swap growth over 0.25 GB from the window's start. The
+settle is before the window, so the monitor counts it as startup, recorded but not aborted on.
+Also unchanged: the settle before HARD, the AC and lid rules, and `swap_mb_at_start` on every
+row.
+
+**Pairing attempt 8's `on_first` with a later `off_first`.** The rules allow it, and require
+it.
+- The frozen text says: "The result is the first complete `off_first` session and the first
+  complete `on_first` session." Addendum 1's rule 1 scores, for each order, the next complete
+  session on AC.
+- Nothing requires the two orders to share a HARD hold or a commit. Each is its own
+  `bench.compare` run with its own JSON. The frozen "this prediction's merge commit" was
+  already replaced by Addendum 1's rule 6, which moves the deploy checkout to `main` before
+  each session.
+- Attempt 8's `on_first` is the first complete `on_first`, so it is the one scored. A later
+  `on_first` would be an extra session: reported, not substituted.
+
+What must match between the scored `on_first` and the `off_first` it is paired with, and is
+checked in the result:
+- **Code.** The serving code is identical: `git diff` between 53ad645 and the `off_first`'s
+  commit is empty for `server/`, `serve.py` and everything else the servers run. Only
+  `bench/compare.py`, the driver, the docs and tests may differ. In `bench/compare.py`, only
+  the settle and the growth baseline may differ.
+- **Flags.** The same servers, in the order's sequence, the same workload, concurrencies,
+  runs, requests per run, `max_tokens`, warmup, model, engine, device and
+  `--max-swap-gb 0`. The servers' own command lines must match per cell. The settle and
+  growth-baseline flags are the only differences, as this addendum adds them.
+- **Conditions.** Each session ran on AC with the lid open throughout, with HARD taken after a
+  clean settle and no swap-outs in any timed window.
+- **Swap at start.** Each session's swap used at start and each cell's `swap_mb_at_start` are
+  recorded. They are not required to match, because swap in use drifts with other work on
+  this Mac. That is a limit of the pairing.
+- **Settle and growth count.** The `on_first` ran without a settle before each cell, and
+  with the growth abort counted from the session's start. It needed no settle, since its
+  timed windows had no swap-outs, and it passes the growth abort under either count. The
+  `off_first` runs with both changes, which only add waiting before timing and move where
+  growth is counted from.
+
+The verifier rules on this pairing before the next session runs. If the verifier rules against
+it, both orders run again under this addendum and are scored as a pair. Attempt 8's `on_first`
+is then reported beside them, with the per-item counterfactual, as Addendum 1's rule 1 does.
+
+**Limit.** The two orders of the result may run about an hour apart or more, with different
+swap in use and different background work, on the same code and flags.

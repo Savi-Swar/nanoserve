@@ -1,0 +1,45 @@
+{
+ "aborted": "nanoserve/paged c1: swap-outs 1848 at 19:08:07 inside the timed window",
+ "first": {
+  "perf": 503194.595758,
+  "utc": "19:05:42",
+  "swap_mb": 6034.88,
+  "swapins": 103143998,
+  "swapouts": 114288360,
+  "ac": true,
+  "lid_closed": false
+ },
+ "last": {
+  "perf": 503359.101962541,
+  "utc": "19:08:27",
+  "swap_mb": 7834.25,
+  "swapins": 103149190,
+  "swapouts": 114408640,
+  "ac": true,
+  "lid_closed": false
+ },
+ "ac_throughout": true,
+ "lid_open_throughout": true,
+ "cells": [
+  {
+   "cell": "nanoserve/paged c1",
+   "startup": {
+    "from_utc": "19:05:42",
+    "to_utc": "19:07:43",
+    "swap_mb_at_start": 6034.88,
+    "swap_mb_delta": 1036.0,
+    "swapouts_delta": 68864,
+    "swapins_delta": 3595
+   },
+   "timed": {
+    "from_utc": "19:07:43",
+    "to_utc": "19:08:27",
+    "swap_mb_at_start": 7070.88,
+    "swap_mb_delta": 763.4,
+    "swapouts_delta": 51416,
+    "swapins_delta": 1597,
+    "ac_throughout": true
+   }
+  }
+ ]
+}

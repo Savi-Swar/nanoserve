@@ -1,0 +1,61 @@
+environment: {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "53ad645",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_result_paths": [
+    "results/mac_demo_defaults/ab/off_first.json"
+  ],
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-12T18:39:57Z HARD mps A/B attempt7 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+    2.6787109375,
+    2.603515625,
+    2.8408203125
+  ],
+  "date": "2026-12-12T13:42-05:00",
+  "swap_used_mb_at_start": 7203.62,
+  "mem_available_mb_at_start": 4801.25,
+  "foreign_cpu_at_start": [
+    [
+      "WindowServer",
+      34.1
+    ]
+  ],
+  "foreign_mem_at_start": [
+    [
+      "Google Chrome Helper (Aperitif Renderer)",
+      1606
+    ],
+    [
+      "Claude Helper (Renderer)",
+      1153
+    ]
+  ],
+  "memory_free_pct_at_start": 58.0
+}
+
+=== nanoserve/paged+prefill_first+skip_idle  concurrency=1  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 1 --num-blocks 49 --max-queue 12 --device mps
+    waiting for a quiet machine before run 0: load 2.7 busy [('Claude Helper (Renderer)', 1351)]
+    run 0:    25.6 tok/s  TTFT p50     59 ms  p99    382 ms  TPOT p50  37.6 ms  tokens 1024  errors 0  wall 40.0s  load 2.1->2.2  swap 7.0G avail 3.3G  foreign [('WindowServer', 22.2)]
+    waiting for a quiet machine before run 1: load 2.2 busy [('Claude Helper (Renderer)', 1291)]
+    run 1:    23.9 tok/s  TTFT p50     65 ms  p99    609 ms  TPOT p50  40.9 ms  tokens 1024  errors 0  wall 42.8s  load 1.9->1.7  swap 6.9G avail 3.7G
+    run 2:    24.1 tok/s  TTFT p50     62 ms  p99    325 ms  TPOT p50  41.2 ms  tokens 1024  errors 0  wall 42.6s  load 1.8->1.9  swap 6.9G avail 3.8G
+
+=== nanoserve/paged+prefill_first+skip_idle  concurrency=4  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 4 --num-blocks 100 --max-queue 24 --device mps
+    waiting for a quiet machine before run 0: load 2.5 busy [('Claude Helper (Renderer)', 1034)]
