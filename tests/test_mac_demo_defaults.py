@@ -524,7 +524,8 @@ def test_the_driver_settles_before_hard():
     loop = driver.index("while [ $(( $(date +%s) - t0 )) -lt 600 ]; do")
     assert soft < loop < hard
     assert "a=$(swapouts); sleep 60; d=$(( $(swapouts) - a ))" in driver
-    assert "[ $d -eq 0 ] && awk" in driver and "&& { settled=1; break; }" in driver
+    assert '[ $d -eq 0 ] && [ -n "$l" ] && awk' in driver
+    assert "&& { settled=1; break; }" in driver
     give_up = driver[loop:hard]
     assert "= nanoserve-demo ] && rm -f $L" in give_up and "exit 7" in give_up
     assert "swapouts() { vm_stat | awk '/^Swapouts:/" in driver
@@ -559,10 +560,167 @@ def test_a_settle_window_counts_only_if_the_start_gates_still_hold():
         driver = f.read()
     loop = driver[driver.index("settled=0; t0=$(date +%s)") : driver.index("exit 7")]
     assert (
-        "[ $d -eq 0 ] && awk -v l=$l 'BEGIN{exit !(l<=2.5)}' && [ -z \"$h\" ]"
+        "[ $d -eq 0 ] && [ -n \"$l\" ] && awk -v l=$l 'BEGIN{exit !(l<=2.5)}'"
+        ' && [ -z "$h" ]'
         " && { settled=1; break; }" in loop
     )
     assert "l=$(sysctl -n vm.loadavg | awk '{print $2}'); h=$(hot)" in loop
     assert "load1=$l hot=[$h]" in loop
     hard_line = next(ln for ln in driver.splitlines() if "HARD taken:" in ln)
     assert "load1=" in hard_line and "hot=[$(hot)]" in hard_line
+
+
+ADDENDUM_3_AT = "53ad645"  # the merge of addendum 3 (PR 63)
+ADDENDUM_4_COMPARE = "7cbe62b"  # bench/compare.py as addendum 4 left it (PR 64)
+AB = os.path.join(ROOT, "results", "mac_demo_defaults", "ab")
+A7 = os.path.join(UNSCORED, "attempt7_2026-12-12T1839Z")
+A8 = os.path.join(UNSCORED, "attempt8_2026-12-12T1905Z")
+
+
+def _j(*p):
+    with open(os.path.join(*p)) as f:
+        return json.load(f)
+
+
+def test_addendum_4_follows_the_merged_text():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{ADDENDUM_3_AT}:docs/mac_demo_defaults.md").stdout
+    assert merged and "### Addendum 4" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert (
+        text[len(merged) :]
+        .lstrip()
+        .startswith(
+            "### Addendum 4 (2026-12-12, written and pushed before any further session)"
+        )
+    )
+
+
+def test_attempts_7_and_8_are_as_addendum_4_says(doc):
+    off7 = _j(A7, "off_first_mon_summary.json")
+    (c,) = off7["cells"]
+    assert c["startup"]["swap_mb_delta"] == 1507.4
+    assert c["startup"]["swapouts_delta"] == 98520
+    assert c["timed"]["swapouts_delta"] == 0
+    assert off7["first"]["utc"] == "18:39:57" and off7["first"]["swap_mb"] == 5720.25
+    with open(os.path.join(A7, "off_first.log")) as f:
+        assert "ABORTING: swap grew 1.5 GB since the start (limit 1.0 GB)" in f.read()
+    on7 = _j(A7, "on_first_mon_summary.json")
+    assert on7["aborted"] == "lid closed at 18:50:44"
+    assert [c["timed"]["swapouts_delta"] for c in on7["cells"]] == [0]
+    off8 = _j(A8, "off_first_mon_summary.json")
+    (c,) = off8["cells"]
+    assert c["startup"]["swap_mb_delta"] == 1036.0
+    assert c["startup"]["swapouts_delta"] == 68864
+    assert c["timed"]["swapouts_delta"] == 51416
+    assert off8["aborted"] == (
+        "nanoserve/paged c1: swap-outs 1848 at 19:08:07 inside the timed window"
+    )
+    assert off8["first"]["swap_mb"] == 6034.88
+    for s in (
+        "paged 98,520 times, and swap grew 1,507 MB",
+        "paged 68,864 times, and swap grew 1,036 MB",
+        "by 19:08:07Z there were 1,848 swap-outs in it",
+        "the window held 51,416 swap-outs",
+        "Attempt 7's `off_first` grew 1,507 MB during its first server's startup, and "
+        "attempt 8's grew 1,036 MB",
+        "Swap was 7,834 MB at its start",
+        "Its cells' startups paged 244, 37,696, 0 and 5,044 times",
+    ):
+        assert s in doc, s
+
+
+def test_the_scored_on_first_is_attempt_8s_and_passes_either_growth_count(doc):
+    on = _j(AB, "on_first.json")
+    env = on["environment"]
+    assert on["complete"] is True and env["git"] == "53ad645" and not env["git_dirty"]
+    assert "HARD mps A/B attempt8" in env["bench_lock"]
+    assert env["swap_used_mb_at_start"] == 7834.25
+    assert round(env["swap_growth_mb_max"]) == 177
+    assert on["args"]["max_swap_gb"] == 0.0 and on["args"]["max_swap_growth_gb"] == 1.0
+    mon = _j(AB, "on_first_attempt8", "mon_summary.json")
+    assert mon["aborted"] is None
+    assert mon["ac_throughout"] and mon["lid_open_throughout"]
+    assert [c["timed"]["swapouts_delta"] for c in mon["cells"]] == [0, 0, 0, 0]
+    assert [c["startup"]["swapouts_delta"] for c in mon["cells"]] == [
+        244,
+        37696,
+        0,
+        5044,
+    ]
+    with open(os.path.join(AB, "on_first_attempt8", "mon.jsonl")) as f:
+        log = [json.loads(ln) for ln in f if '"perf"' in ln]
+    assert round(max(s["swap_mb"] for s in log) - log[0]["swap_mb"]) == 201
+    for c in mon["cells"]:
+        w = [
+            s for s in log if c["timed"]["from_utc"] <= s["utc"] <= c["timed"]["to_utc"]
+        ]
+        assert max(s["swap_mb"] for s in w) <= w[0]["swap_mb"]
+    assert "its swap grew at most 177 MB over the session's start" in doc
+    assert "(201 MB by the monitor's)" in doc
+
+
+def test_the_pairing_conditions_hold_for_the_code_so_far():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    # until the scored off_first exists, the code here is what it would run;
+    # once it does, its recorded commit is what must match the on_first's
+    off = os.path.join(AB, "off_first.json")
+    at = _j(off)["environment"]["git"] if os.path.exists(off) else "HEAD"
+    changed = git("diff", "--name-only", "53ad645", at, "--").stdout.split()
+    # the servers run server/ and serve.py; neither may differ from the on_first's
+    assert not [p for p in changed if p.startswith("server/") or p == "serve.py"]
+    code = [
+        p
+        for p in changed
+        if not p.startswith(("docs/", "results/", "tests/")) and p != "bench/compare.py"
+    ]
+    assert code == [], code
+    # the monitor decides what a clean window is: unchanged since the on_first
+    assert "results/mac_demo_defaults/driver/abmon.py" not in changed
+    # compare.py differs from the on_first's only by addendum 4's settle and
+    # baseline: pinned to that commit's blob, so any later edit comes back here
+    # and to the verifier (ruling on PR 64)
+    blob = git("rev-parse", f"{at}:bench/compare.py").stdout.strip()
+    pinned = git("rev-parse", f"{ADDENDUM_4_COMPARE}:bench/compare.py").stdout
+    assert blob and blob == pinned.strip()
+
+
+def test_the_driver_settles_each_cell_and_counts_growth_from_there():
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "grep -c '^### Addendum 4 (2026-12-12' >/dev/null" in driver
+    assert (
+        "--max-swap-gb 0 --settle-swapouts-s 60 --settle-timeout-s 600 "
+        "--swap-growth-from cell" in driver
+    )
+    # an unreadable load fails both load checks (verifier, PR 63)
+    assert driver.count('[ -n "$l" ] && awk -v l=$l') == 2
+
+
+ADDENDUM_4_PUSHED = "7cbe62b"  # addendum 4 as first pushed (PR 64)
+
+
+def test_the_rulings_follow_the_pushed_addendum_4(doc):
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    pushed = git("show", f"{ADDENDUM_4_PUSHED}:docs/mac_demo_defaults.md").stdout
+    assert pushed and "### The verifier's rulings on Addendum 4" not in pushed
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(pushed)
+    rest = text[len(pushed) :].lstrip()
+    assert rest.startswith(
+        "### The verifier's rulings on Addendum 4 (2026-12-12, before it merged)"
+    )
+    for s in (
+        "Attempt 8's `on_first` stands, with no re-run",
+        "The `off_first` is the first complete `off_first` under Addendum 4",
+        "`driver/abmon.py` is byte-identical to 53ad645's",
+        "`bench/compare.py` is the blob of 7cbe62b",
+        "each `off_first` cell's `pre_run.settle.waited_s`",
+    ):
+        assert s in doc, s

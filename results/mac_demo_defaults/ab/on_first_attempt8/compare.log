@@ -1,0 +1,78 @@
+environment: {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "53ad645",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_result_paths": [
+    "results/mac_demo_defaults/ab/off_first.json"
+  ],
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-12T19:05:42Z HARD mps A/B attempt8 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+    3.87548828125,
+    3.2490234375,
+    2.95703125
+  ],
+  "date": "2026-12-12T14:08-05:00",
+  "swap_used_mb_at_start": 7834.25,
+  "mem_available_mb_at_start": 4821.125,
+  "foreign_cpu_at_start": [],
+  "foreign_mem_at_start": [],
+  "memory_free_pct_at_start": 51.0
+}
+
+=== nanoserve/paged+prefill_first+skip_idle  concurrency=1  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 1 --num-blocks 49 --max-queue 12 --device mps
+    waiting for a quiet machine before run 0: load 4.8 busy [('Google Chrome Helper (Aperitif Renderer)', 331.2), ('Grok Bot Helper (Renderer)', 67.3), ('Google Chrome Helper (Aperitif Renderer)', 1160)]
+    run 0:    27.1 tok/s  TTFT p50     59 ms  p99    454 ms  TPOT p50  35.8 ms  tokens 1024  errors 0  wall 37.9s  load 3.8->3.1  swap 7.5G avail 3.0G
+    run 1:    24.8 tok/s  TTFT p50     60 ms  p99    184 ms  TPOT p50  40.7 ms  tokens 1024  errors 0  wall 41.3s  load 2.8->2.4  swap 7.5G avail 3.7G  foreign [('Google Chrome', 27.5)]
+    waiting for a quiet machine before run 2: load 2.4 busy [('PerfPowerServices', 109.4), ('Claude Helper (Renderer)', 1244)]
+    run 2:    22.8 tok/s  TTFT p50     76 ms  p99    709 ms  TPOT p50  42.6 ms  tokens 1024  errors 0  wall 45.0s  load 1.6->1.9  swap 7.3G avail 3.7G
+
+=== nanoserve/paged+prefill_first+skip_idle  concurrency=4  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 4 --num-blocks 100 --max-queue 24 --device mps
+    waiting for a quiet machine before run 0: load 2.2 busy [('Google Chrome Helper (Aperitif Renderer)', 90.7)]
+    run 0:    67.8 tok/s  TTFT p50    365 ms  p99    847 ms  TPOT p50  56.6 ms  tokens 1024  errors 0  wall 15.1s  load 2.4->2.6  swap 7.8G avail 3.5G
+    waiting for a quiet machine before run 1: load 2.6 busy [('duetexpertd', 98.7)]
+    run 1:    67.1 tok/s  TTFT p50    169 ms  p99    258 ms  TPOT p50  58.8 ms  tokens 1024  errors 0  wall 15.3s  load 2.3->2.7  swap 7.8G avail 4.5G  foreign [('WindowServer', 44.2), ('MenuBarAgent', 25.6), ('Claude Helper (Renderer)', 24.3)]
+    run 2:    63.8 tok/s  TTFT p50    512 ms  p99    849 ms  TPOT p50  59.0 ms  tokens 1024  errors 0  wall 16.1s  load 2.2->2.2  swap 7.0G avail 3.4G
+
+=== nanoserve/paged  concurrency=1  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 1 --num-blocks 49 --max-queue 12 --device mps
+    run 0:    23.9 tok/s  TTFT p50     72 ms  p99    187 ms  TPOT p50  41.2 ms  tokens 1024  errors 0  wall 42.8s  load 2.0->2.2  swap 7.0G avail 4.1G
+    run 1:    23.9 tok/s  TTFT p50     63 ms  p99    445 ms  TPOT p50  41.2 ms  tokens 1024  errors 0  wall 42.8s  load 2.1->1.8  swap 7.0G avail 3.8G
+    run 2:    23.6 tok/s  TTFT p50     62 ms  p99    332 ms  TPOT p50  41.3 ms  tokens 1024  errors 0  wall 43.4s  load 1.8->3.5  swap 7.0G avail 4.1G
+
+=== nanoserve/paged  concurrency=4  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 4 --num-blocks 100 --max-queue 24 --device mps
+    run 0:    66.3 tok/s  TTFT p50    237 ms  p99    599 ms  TPOT p50  58.1 ms  tokens 1024  errors 0  wall 15.4s  load 2.5->2.4  swap 7.0G avail 4.2G
+    run 1:    60.4 tok/s  TTFT p50    215 ms  p99    374 ms  TPOT p50  64.9 ms  tokens 1024  errors 0  wall 17.0s  load 2.3->2.3  swap 7.0G avail 4.3G
+    run 2:    65.9 tok/s  TTFT p50    259 ms  p99    370 ms  TPOT p50  59.1 ms  tokens 1024  errors 0  wall 15.5s  load 2.3->2.1  swap 7.0G avail 3.8G
+
+| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |
+|---|---|---|---|---|---|
+| 1 | nanoserve/paged+prefill_first+skip_idle | 24.9 (22.8–27.1) | 65 (59–76) | 449 (184–709) | 39.7 (35.8–42.6) |
+| 1 | nanoserve/paged | 23.8 (23.6–23.9) | 66 (62–72) | 321 (187–445) | 41.2 (41.2–41.3) |
+| 4 | nanoserve/paged+prefill_first+skip_idle | 66.2 (63.8–67.8) | 349 (169–512) | 651 (258–849) | 58.1 (56.6–59.0) |
+| 4 | nanoserve/paged | 64.2 (60.4–66.3) | 237 (215–259) | 448 (370–599) | 60.7 (58.1–64.9) |
+
+Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.8) and no other process above 50% CPU or holding 1 GB or more (swap used at most 7.8 GB).
+Output agreement, concurrency 1 (prompts with identical text in every run): nanoserve/paged+prefill_first+skip_idle vs nanoserve/paged 8/8.
+Output agreement, concurrency 4 (prompts with identical text in every run): nanoserve/paged+prefill_first+skip_idle vs nanoserve/paged 6/8.
+Token-count check passed: every run generated max_tokens=128 per request on every server.
+
+wrote results/mac_demo_defaults/ab/on_first.json
+wrote results/mac_demo_defaults/ab/on_first.md
