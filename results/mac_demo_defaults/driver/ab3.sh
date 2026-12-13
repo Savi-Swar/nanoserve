@@ -79,10 +79,12 @@ echo "$(date -u +%T) HARD taken: $(cat $L) git=$(git -C $W rev-parse --short HEA
 GUARDED_OWNER=nanoserve-demo ~/Projects/bin/guarded zsh -c 'ps -o pri=,nice= -p $$' > $D/qos_probe.txt 2>>$LOG &
 wait $!
 read ppri pnice < $D/qos_probe.txt
-echo "$(date -u +%T) qos probe through guarded: pri=$ppri nice=$pnice" >> $LOG
-if ! { [ -n "$ppri" ] && [ -n "$pnice" ] && [ "$ppri" -ge 31 ] && [ "$pnice" -le 0 ]; }; then
+read dpri dnice <<< "$(ps -o pri=,nice= -p $$)"   # the driver's own, recorded with every order
+echo "$(date -u +%T) qos probe through guarded: pri=$ppri nice=$pnice; driver pri=$dpri nice=$dnice" >> $LOG
+if ! { [ -n "$ppri" ] && [ -n "$pnice" ] && [ "$ppri" -ge 31 ] && [ "$pnice" -le 0 ] &&
+       [ "$dpri" -ge 31 ] && [ "$dnice" -le 0 ]; }; then
   [ "$(cut -d' ' -f1 $L 2>/dev/null)" = nanoserve-demo ] && rm -f $L
-  echo "$(date -u +%T) $A QOS GATE FAILED: the probe did not run at PRI 31 / nice 0; lock released, no session" >> $LOG
+  echo "$(date -u +%T) $A QOS GATE FAILED: the probe or the driver is not at PRI 31 / nice 0; lock released, no session" >> $LOG
   exit 8
 fi
 cd $W || exit 4
@@ -100,6 +102,7 @@ for tag in $tags; do
     --max-swap-gb 0 --settle-swapouts-s 60 --settle-timeout-s 600 --swap-growth-from cell \
     --out $out --md results/mac_demo_defaults/ab/$tag.md > $D/$tag.log 2>&1 &
   job=$!
+  echo "$(date -u +%T) driver pid $$ pri=$dpri nice=$dnice; rows: time pid pri nice command" > $D/${tag}_qos.log
   # addendum 5: compare and every python process under it stay at PRI 31 / nice 0, or the session ends
   ( while kill -0 $job 2>/dev/null; do
       for p in $job $(desc $job); do

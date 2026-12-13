@@ -571,8 +571,9 @@ The gate log for attempts 10 to 14 is `unscored/gate_attempt10_to_14.log`; attem
    under `nice -n 10`.
    - The driver turns off zsh's background nice (`setopt NO_BG_NICE`).
    - After HARD and before any timed work, a probe started through `guarded` exactly as
-     compare is started must read PRI 31 and nice 0. Otherwise the driver releases the lock
-     and stops (exit 8), and there is no session.
+     compare is started must read PRI 31 and nice 0, and so must the driver itself. Otherwise
+     the driver releases the lock and stops (exit 8), and there is no session. Both readings
+     go in the gate log, and the driver's heads each order's `<order>_qos.log`.
    - During each order, the driver reads compare and every python process under it every 10
      s, into `<order>_qos.log`. Any other reading aborts the session (exit 91), and no further
      order runs.

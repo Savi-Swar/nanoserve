@@ -917,6 +917,11 @@ def test_the_driver_runs_the_timed_work_at_normal_priority():
         in driver
     )
     assert '[ "$ppri" -ge 31 ] && [ "$pnice" -le 0 ]' in driver
+    # the driver's own priority gates too, and heads each order's qos log
+    assert '[ "$dpri" -ge 31 ] && [ "$dnice" -le 0 ]' in driver
+    assert (
+        "driver pid $$ pri=$dpri nice=$dnice; rows: time pid pri nice command" in driver
+    )
     assert "QOS GATE FAILED" in driver and "\n  exit 8\n" in driver
     # the probe runs after HARD and before any order
     assert (
