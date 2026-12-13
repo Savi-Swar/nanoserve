@@ -1219,3 +1219,32 @@ def test_the_scorer_reads_ranges_and_bands_as_the_prediction_does():
         dict(r, ttft_p50_ms=v) for r, v in zip(t[(sc.OFF, 1)], [27, 28, 29])
     ]
     assert sc.score(t, t)["verdict"]["1"] is True
+
+
+def _secs(a: str, b: str) -> int:
+    h1, m1, s1 = map(int, a.split(":"))
+    h2, m2, s2 = map(int, b.split(":"))
+    return (h2 * 3600 + m2 * 60 + s2) - (h1 * 3600 + m1 * 60 + s1)
+
+
+def test_off_firsts_extra_time_is_one_cells_quiet_waits(doc):
+    """Verifier on PR 67: off_first ran 3x on_first's wall time; the records say why."""
+    long = []
+    for order in ("off_first", "on_first"):
+        d = _j(AB, f"{order}.json")
+        assert all(c["pre_run"]["settle"]["waited_s"] == 60.0 for c in d["cells"])
+        for c in _j(A15, f"{order}_mon_summary.json")["cells"]:
+            st, tw = c["startup"], c["timed"]
+            assert 85 <= _secs(st["from_utc"], st["to_utc"]) <= 89
+            w = _secs(tw["from_utc"], tw["to_utc"])
+            if w > 90:
+                long.append((order, c["cell"], tw["from_utc"], tw["to_utc"], w))
+    assert long == [("off_first", "nanoserve/paged c4", "07:34:40", "07:57:45", 1385)]
+    with open(os.path.join(A15, "off_first.log")) as f:
+        cell = f.read().split("=== nanoserve/paged  concurrency=4")[1].split("===")[0]
+    assert "waiting for a quiet machine before run 1" in cell
+    assert "gave up waiting after 900s" in cell
+    assert "waiting for a quiet machine before run 2" in cell
+    assert "timed window ran from 07:34:40Z to 07:57:45Z: 23 min 5 s" in " ".join(
+        doc.split()
+    )

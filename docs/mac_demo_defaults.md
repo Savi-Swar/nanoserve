@@ -696,6 +696,23 @@ TTFT and TPOT are p50s in ms. Each figure is listed per run, runs 0 to 2.
   - Without it (`result_without_flagged_run.json`), every verdict is unchanged. `off_first`'s
     saving becomes 37.7 ms, but `on_first`'s 15.8 ms still misses item 2.
 - **Threads.** `OMP_NUM_THREADS=4` in both arms, set by `guarded`, as in every session.
+- **Why `off_first` took 32 min 21 s and `on_first` 9 min 49 s.** The difference is quiet waits
+  inside one cell: no settle ran long, and no settle step timed out.
+  - Each cell's settle before its first run took exactly 60 s, with 0 swap-outs, in both orders.
+  - By the monitor's records (`*_mon_summary.json`), each cell's startup took 85 to 89 s, and
+    every cell's timed window took 39 s to 1 min 26 s, except one.
+  - That one is `off_first`'s `nanoserve` at concurrency 4, whose timed window ran from
+    07:34:40Z to 07:57:45Z: 23 min 5 s. Its compare log shows "waiting for a quiet machine
+    before run 1", then "gave up waiting after 900s; running anyway", then "waiting for a quiet
+    machine before run 2".
+  - The cause was "Claude Helper (Renderer)" at 1,177 and then 1,204 MB resident. Run 2 started
+    once it fell under 1 GB: its record lists no foreign process.
+  - The other three cells of `off_first` took 7 min 43 s together, about as long as
+    `on_first`'s matching cells.
+  - The two orders' gate and priority logs differ only in timing. Each has a `start` and an
+    `end ... rc=0` line, with AC on and nothing hot. In both orders every priority reading names
+    only the deploy worktree's python: 3 processes per reading, except at a cell's edges. All
+    are 31 / 0, and the driver (pid 73022) heads both logs at 31 / 0.
 
 ### Normal priority against background priority
 
