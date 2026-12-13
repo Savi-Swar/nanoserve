@@ -276,3 +276,21 @@ was seen running, and it stands: version 3 is the scored session, and
 version 2's files are scored alongside with the same commands and reported
 in full. Both run the same script at `cd8a386`. If the two disagree on any
 item's held or missed, the result says so in its first line.
+
+### Addendum: if version 3 never completes (2026-12-13, 19:42Z, before version 3 has output)
+
+The verifier pointed out that the rule above does not say what happens if
+version 3 never finishes. This closes that:
+
+- If version 3 has not started by 00:52Z on 2026-12-14 (six hours after its
+  push), or it ends in an error or without all four score files, version 2
+  is the scored session. It is the original push of the same script.
+- If version 3 has started by then, it is left to finish and stays the
+  scored session.
+- There is no version 4, and no run on another host stands in for this
+  prediction.
+
+This was written with version 2's numbers already seen. They were opened
+after the previous addendum was pushed at 19:40:23Z, and `predict --runs 5`
+on them returns item 1 held, item 2 missed, items 3 and 4 held, with no
+win. Version 3 was still queued and had produced nothing.

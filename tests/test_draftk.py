@@ -405,6 +405,9 @@ def _doc():
         return f.read()
 
 
+# docs/draftk.md as pushed at 8d3e938: with the "version 2 started" addendum
+STARTED_BYTES = 14177
+STARTED_SHA256 = "1129fa04705b4953fc899cf5f4acec863698c6c99e1ba27b82148f0b5e90c6ed"
 # docs/draftk.md as pushed at 1d2a876: with the re-push addendum
 REPUSH_BYTES = 13201
 REPUSH_SHA256 = "59d56b61c29d4aca0a5a7d73fe172085f1c16c9049fffd2361dd880c511b79b0"
@@ -422,6 +425,7 @@ def test_the_pre_registration_is_a_byte_prefix():
     assert hashlib.sha256(_doc()[:PREREG_BYTES]).hexdigest() == PREREG_SHA256
     assert hashlib.sha256(_doc()[:PRED_BYTES]).hexdigest() == PRED_SHA256
     assert hashlib.sha256(_doc()[:SCORING_BYTES]).hexdigest() == SCORING_SHA256
+    assert hashlib.sha256(_doc()[:STARTED_BYTES]).hexdigest() == STARTED_SHA256
     assert hashlib.sha256(_doc()[:REPUSH_BYTES]).hexdigest() == REPUSH_SHA256
 
 
