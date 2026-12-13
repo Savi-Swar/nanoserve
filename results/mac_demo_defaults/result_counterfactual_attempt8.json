@@ -1,0 +1,157 @@
+{
+ "off_first": {
+  "1": {
+   "holds": true,
+   "ttft_ranges_overlap": true,
+   "ttft_range_on": [
+    25.7,
+    25.8
+   ],
+   "ttft_range_off": [
+    25.6,
+    25.7
+   ],
+   "tokens_per_s_ratio": 1.0015
+  },
+  "2": {
+   "holds": false,
+   "sooner_with_ranges_apart": true,
+   "saving_ms": 19.1,
+   "median_on": 63.4,
+   "median_off": 82.5,
+   "range_on": [
+    61.9,
+    64.8
+   ],
+   "range_off": [
+    80.0,
+    119.8
+   ]
+  },
+  "3": {
+   "holds": true,
+   "tpot_ratio": 1.0023
+  },
+  "4": {
+   "holds": true,
+   "tokens_per_s_ratio": 1.0139,
+   "below_with_ranges_apart": false
+  },
+  "worse_with_ranges_apart": {
+   "tokens_per_s_c1": false,
+   "ttft_p50_c1": false,
+   "tokens_per_s_c4": false,
+   "ttft_p50_c4": false,
+   "tpot_p50_c4": false
+  }
+ },
+ "on_first": {
+  "1": {
+   "holds": false,
+   "ttft_ranges_overlap": true,
+   "ttft_range_on": [
+    58.9,
+    76.1
+   ],
+   "ttft_range_off": [
+    62.1,
+    71.8
+   ],
+   "tokens_per_s_ratio": 1.0379
+  },
+  "2": {
+   "holds": false,
+   "sooner_with_ranges_apart": false,
+   "saving_ms": -127.4,
+   "median_on": 364.7,
+   "median_off": 237.3,
+   "range_on": [
+    168.6,
+    512.4
+   ],
+   "range_off": [
+    215.4,
+    258.6
+   ]
+  },
+  "3": {
+   "holds": true,
+   "tpot_ratio": 0.9949
+  },
+  "4": {
+   "holds": true,
+   "tokens_per_s_ratio": 1.0181,
+   "below_with_ranges_apart": false
+  },
+  "worse_with_ranges_apart": {
+   "tokens_per_s_c1": false,
+   "ttft_p50_c1": false,
+   "tokens_per_s_c4": false,
+   "ttft_p50_c4": false,
+   "tpot_p50_c4": false
+  }
+ },
+ "pooled": {
+  "1": {
+   "holds": false,
+   "ttft_ranges_overlap": true,
+   "ttft_range_on": [
+    25.7,
+    76.1
+   ],
+   "ttft_range_off": [
+    25.6,
+    71.8
+   ],
+   "tokens_per_s_ratio": 1.0414
+  },
+  "2": {
+   "holds": false,
+   "sooner_with_ranges_apart": false,
+   "saving_ms": 50.9,
+   "median_on": 116.7,
+   "median_off": 167.6,
+   "range_on": [
+    61.9,
+    512.4
+   ],
+   "range_off": [
+    80.0,
+    258.6
+   ]
+  },
+  "3": {
+   "holds": true,
+   "tpot_ratio": 0.982
+  },
+  "4": {
+   "holds": true,
+   "tokens_per_s_ratio": 1.0198,
+   "below_with_ranges_apart": false
+  },
+  "worse_with_ranges_apart": {
+   "tokens_per_s_c1": false,
+   "ttft_p50_c1": false,
+   "tokens_per_s_c4": false,
+   "ttft_p50_c4": false,
+   "tpot_p50_c4": false
+  }
+ },
+ "5": {
+  "holds": false,
+  "nanoserve_c1_median_tokens_per_s": {
+   "off_first": 56.2,
+   "on_first": 23.91
+  },
+  "diff_pct": 135.01
+ },
+ "verdict": {
+  "1": false,
+  "2": false,
+  "3": true,
+  "4": true,
+  "5": false
+ },
+ "claim_first_token_sooner": false,
+ "prefill_first_off": false
+}

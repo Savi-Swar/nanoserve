@@ -614,3 +614,142 @@ in every session so far. The result records it as a condition.
 - Other work on the Mac can still slow a session down. `bench.compare` waits for a quiet
   machine before each run, and flags a run that it starts without one; the result reports
   any flagged run.
+
+## Result (2026-12-13)
+
+**The scored sessions.** Attempt 15 ran both orders in one HARD hold on 13bb5a9, the first
+commit with Addendum 5: `off_first` from 07:30:18Z to 08:02:39Z, then `on_first` until
+08:12:28Z.
+- It was the first session to start after Addendum 5 merged, and both of its orders completed,
+  so under Addendum 5 item 2 it is scored for each order.
+- The scored records are `ab/off_first.json` and `ab/on_first.json`.
+- The scores are computed by `score.py` into `result.json`.
+
+### Summary: each item, as scored and with attempt 8's `on_first` in its place
+
+The third column is the verdict each item would have had if attempt 8's `on_first`, which
+Addendum 5 withdrew, had been scored in place of attempt 15's (the verifier's condition 2;
+`result_counterfactual_attempt8.json`). Figures are given in the order `off_first`,
+`on_first`, pooled.
+
+| item | scored (attempt 15) | with attempt 8's `on_first` |
+|---|---|---|
+| 1. no effect at concurrency 1 | **holds**: TTFT p50 ranges overlap in each; tokens/s ratio 1.0015, 0.9967, 1.0011 | **misses**: tokens/s ratio 1.0015, 1.0379, 1.0414 |
+| 2. first token sooner at concurrency 4, by 25 to 90 ms | **misses on size**: sooner with ranges apart in each, but the saving is 19.1, 15.8 and 17.8 ms | **misses**: `on_first` had the rule on later (median 364.7 against 237.3 ms), ranges overlapping |
+| 3. TPOT unchanged at concurrency 4 | **holds**: ratio 1.0023, 1.0045, 1.0033 | **holds**: 1.0023, 0.9949, 0.9820 |
+| 4. throughput at concurrency 4 not worse | **holds**: ratio 1.0139, 1.0014, 1.0065 | **holds**: 1.0139, 1.0181, 1.0198 |
+| 5. the sessions agree | **holds**: `nanoserve` at concurrency 1, 56.20 against 56.27 tok/s (0.13%) | **misses**: 56.20 against 23.91 tok/s (135%) |
+
+**The decision rule**, as scored:
+- **Code:** the demo moves to main's code. This was decided before the run (smoke test, 5 of 5).
+- **The flag:** prefill-first stays on. `nanoserve_default` was not worse with ranges apart, in
+  either order, on any listed measure. With attempt 8's `on_first` it would also stay on.
+- **The claim:** the first token comes sooner at concurrency 4. Item 2's direction holds with
+  ranges apart in each order and pooled. It applies to the demo once the demo runs this code
+  (step 6, which needs its own go-ahead). This result changes no README or site text. With
+  attempt 8's `on_first` the claim would not be allowed.
+
+### The runs
+
+TTFT and TPOT are p50s in ms. Each figure is listed per run, runs 0 to 2.
+
+| order | server | concurrency | tokens/s | TTFT | TPOT |
+|---|---|---|---|---|---|
+| `off_first` | `nanoserve` | 1 | 56.2, 56.2, 56.1 | 25.7, 25.6, 25.7 | 17.66, 17.71, 17.73 |
+| | | 4 | 171.4, 172.7, 170.5 | 82.5, 80.0, 119.8 | 22.55, 22.57, 22.60 |
+| | `nanoserve_default` | 1 | 56.3, 56.3, 56.3 | 25.7, 25.7, 25.8 | 17.65, 17.67, 17.63 |
+| | | 4 | 173.8, 174.1, 173.7 | 64.8, 61.9, 63.4 | 22.62, 22.54, 22.72 |
+| `on_first` | `nanoserve_default` | 1 | 56.1, 56.0, 56.4 | 25.8, 25.8, 25.7 | 17.74, 17.78, 17.66 |
+| | | 4 | 174.0, 173.6, 171.3 | 66.0, 63.5, 61.3 | 22.53, 22.64, 23.01 |
+| | `nanoserve` | 1 | 56.2, 56.3, 56.6 | 25.7, 25.7, 25.5 | 17.70, 17.63, 17.66 |
+| | | 4 | 172.5, 173.4, 173.5 | 76.8, 83.8, 79.3 | 22.66, 22.53, 22.54 |
+
+- **Item 1's TTFT ranges overlap by little.** In `off_first`, `nanoserve` spans 25.63 to 25.74 ms
+  and `nanoserve_default` 25.69 to 25.81 ms. In `on_first`, the spans are 25.52 to 25.74 and
+  25.69 to 25.82. As the prediction says, overlapping ranges are not shown to be no effect.
+- **Item 2 misses on size, not direction.** At concurrency 4 the rule's TTFT p50 was 61.3 to
+  66.0 ms across all six runs, against 76.8 to 119.8 ms without it. That is about 18 ms
+  sooner, under the predicted 25 to 90 ms.
+  - The prediction's size came from the pilot's step time. That pilot was measured at
+    background priority (Addendum 5), where a decode step took about 41 ms at concurrency 1.
+  - Here a step takes 17.7 ms at concurrency 1 and 22.6 ms at concurrency 4. The saving was
+    estimated as about one decode step plus scheduling, so a smaller saving at a shorter step
+    is what that estimate would give. That is an inference: the pilot was not re-run at
+    normal priority (Addendum 5 item 4).
+  - The miss stands as scored.
+
+### Conditions
+
+- **Priority.** Before any timed work, the probe through `guarded` and the driver both read
+  PRI 31 / nice 0 (`ab/attempt15/gate.log`). The watch read compare and every python
+  process under it every 10 s: 573 readings in `off_first` and 169 in `on_first`, all
+  31 / 0 (`ab/attempt15/*_qos.log`).
+- **Monitor.** It aborted nothing, and every timed window of every cell had 0 swap-outs.
+- **Machine.** AC and the lid open throughout. The 1-minute load was 1.19 to 1.79 at the runs'
+  starts. Swap was 5,611 MB at HARD and 5,579 MB at the end.
+- **One flagged run.** In `off_first`, `nanoserve` at concurrency 4, run 1, `bench.compare`
+  waited its full 900 s for a quiet machine, then ran with the run flagged.
+  - The cause was memory, not CPU: "Claude Helper (Renderer)" held 1,177 to 1,204 MB
+    resident, over compare's 1 GB threshold. No foreign process was over the CPU threshold,
+    and the load was 1.5.
+  - The run's TTFT p50, 80.0 ms, is inside its cell's other runs (82.5 and 119.8).
+  - Without it (`result_without_flagged_run.json`), every verdict is unchanged. `off_first`'s
+    saving becomes 37.7 ms, but `on_first`'s 15.8 ms still misses item 2.
+- **Threads.** `OMP_NUM_THREADS=4` in both arms, set by `guarded`, as in every session.
+
+### Normal priority against background priority
+
+Attempt 8's `on_first` is the comparison here: it ran the same servers and code with the timed
+processes at background priority (Addendum 5). The attempt-15 figures are its `on_first`, the
+same order. Each figure is the median of the runs.
+
+| | attempt 15 (PRI 31) | attempt 8 (PRI 4) |
+|---|---|---|
+| `nanoserve`, concurrency 1: tokens/s | 56.3 | 23.9 |
+| `nanoserve`, concurrency 1: TPOT p50 | 17.66 ms | 41.23 ms |
+| `nanoserve`, concurrency 1: TTFT p50 | 25.7 ms | 62.7 ms |
+| `nanoserve`, concurrency 4: tokens/s | 173.4 | 65.9 |
+| `nanoserve`, concurrency 4: TPOT p50 | 22.54 ms | 59.10 ms |
+
+At background priority the servers ran 2.3 to 2.6 times slower, and the spread between runs
+was wider. Attempt 8's rule-on TTFT at concurrency 4 ranged from 168.6 to 512.4 ms.
+
+### The live demo runs at PRI 20
+
+The demo on :8790 runs under launchd with no `ProcessType` in its LaunchAgent. It reads PRI 20,
+on all 30 threads. A timer test under a HARD lock, at 07:08:57Z to 07:11:42Z, measured how long
+a 5 ms sleep takes to wake, over 200 sleeps per arm and 4 rounds in rotated order
+(`timer/`). The medians and p99s ranged as follows across the rounds:
+
+| arm | PRI / nice | wake p50 | wake p99 |
+|---|---|---|---|
+| normal | 31 / 0 | 7.51 to 7.52 ms | 7.52 to 7.56 ms |
+| `taskpolicy -c utility` | 20 / 0 | 36.3 to 41.9 ms | 45.0 to 45.1 ms |
+| `taskpolicy -b` | 4 / 0 | 185.6 to 190.9 ms | 205.0 to 205.1 ms |
+
+The utility clamp stands in for the demo: it reads the same PRI on every thread. The demo's
+actual clamp and timer tier need root to read (`taskinfo`), and were not read. If the demo has
+that clamp, its sleeps and timed waits wake about 30 ms late. The deployed demo would then be
+slower than this A/B, which ran at PRI 31. That was not measured on the demo itself. Whether
+to set a `ProcessType` in the LaunchAgent is Savi's call; it is outside this result.
+
+### Sessions not scored
+
+- **Attempt 8's `on_first`** (53ad645) was withdrawn by Addendum 5 and moved to
+  `unscored/attempt8_2026-12-12T1905Z/`, with its compare log and monitor records.
+- **Attempts 12, 13 and 14** are in `unscored/`, as Addendum 5 lists them.
+- **A correction to attempt 14's note.** The note said compare wrote no JSON. It had written a
+  partial `off_first.json`: 1baf642, the first cell's runs 0 and 1. It was found untracked in
+  the deploy worktree after Addendum 5 merged, and it is now committed beside the note.
+- **Earlier sessions:** as Addenda 1 to 4 record them.
+
+### Limits
+
+- **Scope:** one Mac, one model (0.5B), one short workload, and a closed loop of 4. The
+  prediction's Limits section stands.
+- **The pilot:** it was measured at background priority and was not re-run. The size band in
+  item 2 came from it.
+- **The deployment:** the demo's scheduling (PRI 20, no `OMP_NUM_THREADS`) differs from the
+  A/B's.
+- **Overlapping ranges:** with 3 runs against 3, they do not show that an effect is zero
+  (item 1).

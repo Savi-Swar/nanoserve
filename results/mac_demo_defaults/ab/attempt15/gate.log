@@ -1,0 +1,14 @@
+=== attempt15 armed (both orders) with main 13bb5a9's driver and monitor (addendum 5: PRI 31 / nice 0 probe and watch; attempt 8's on_first withdrawn; first complete session of each order scored) ===
+=== attempt15 armed 07:28:50 ===
+07:28:51 ac=1 lid_open=1 load1=2.20 swapMB=5611 hot=[72568:84.5:/private/var/folders/gc/ld_4ds914bs6tdncscdkz0sr0000gn/T/pre-push.iHYEKY/tools/.venv/bin/python ]
+07:29:11 ac=1 lid_open=1 load1=2.16 swapMB=5611 hot=[]
+07:30:11 settle: swapouts +0 in 60 s, swapMB=5611 load1=1.60 hot=[]
+07:30:11 HARD taken: nanoserve-demo 2026-12-13T07:30:11Z HARD mps A/B attempt15 (~25 min) git=13bb5a9 swapMB=5611 swapouts=115893964 load1=1.60 hot=[]
+07:30:18 qos probe through guarded: pri=31 nice=0; driver pri=31 nice=0
+07:30:18 start off_first servers=nanoserve nanoserve_default load={ 1.51 2.05 2.14 } hot=[] swapMB=5611
+{"aborted": null, "cells": 4}
+08:02:39 end off_first rc=0 (compare/monitor) load={ 1.43 1.37 1.45 } hot=[] ac=1 swapMB=5587
+08:02:39 start on_first servers=nanoserve_default nanoserve load={ 1.43 1.37 1.45 } hot=[] swapMB=5587
+{"aborted": null, "cells": 4}
+08:12:28 end on_first rc=0 (compare/monitor) load={ 1.34 1.43 1.44 } hot=[] ac=1 swapMB=5579
+08:12:28 attempt15 lock released rc=0

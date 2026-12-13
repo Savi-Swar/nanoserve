@@ -6,3 +6,7 @@
 - Progress: nanoserve/paged c1 had run 0 (TPOT p50 42.2 ms) and run 1 (TPOT p50 41.1 ms) done. Before run 1, compare waited the full 900 s for a quiet machine, then ran anyway, flagged; "Claude Helper (Renderer)" was at about 1,150% CPU. Compare was waiting again before run 2 when it was stopped.
 - compare wrote no JSON (it was stopped mid-cell), and the monitor wrote no summary (it was stopped too). Only the compare log is committed.
 - Nothing is scored.
+
+## Correction, 2026-12-13 (result PR)
+
+The line above saying compare wrote no JSON is wrong. Compare had written a partial `off_first.json`: git 1baf642, nanoserve/paged c1 runs 0 and 1, `complete: false`. It was found untracked in the deploy worktree (~/Projects/nanoserve-demo) after Addendum 5 merged, and it is committed here as `off_first.json`. Nothing is scored.
