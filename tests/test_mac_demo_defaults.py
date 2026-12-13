@@ -1335,3 +1335,28 @@ def test_the_scorer_checks_item_1s_overlap_and_item_3s_lower_band():
     assert sc.score(s, s)["verdict"]["3"] is False
     s = sess([25, 26, 27], 19.5)  # 0.975: inside
     assert sc.score(s, s)["verdict"]["3"] is True
+
+
+def test_the_priority_comparison_is_labelled_an_inference(doc):
+    """Verifier on PR 67: two sessions, not an A/B of priority, against one session."""
+    flat = " ".join(doc.split())
+    summary = " ".join(doc.split("### Summary")[1].split("### The runs")[0].split())
+    assert "(attributed to priority)" in summary
+    assert "an inference from two sessions, not a controlled comparison" in summary
+    assert "than in attempt 8's `on_first`, which ran at background priority" in summary
+    assert "of every earlier session" not in flat
+    section = " ".join(
+        doc.split("### Normal priority against background priority")[1]
+        .split("### The live demo")[0]
+        .split()
+    )
+    assert "attributed to priority, as an inference" in section
+    assert "not an A/B of priority" in section
+    a8 = _j(A8, "on_first.json")["environment"]
+    a15 = _j(AB, "on_first.json")["environment"]
+    assert a8["git"] == "53ad645" and round(a8["swap_used_mb_at_start"]) == 7834
+    assert f"({round(a8['swap_used_mb_at_start']):,} MB, against" in section
+    assert a15["git"] == ADDENDUM_5_MERGED
+    assert (
+        f"against {round(a15['swap_used_mb_at_start']):,} MB at the start of attempt 15's"
+    ) in section

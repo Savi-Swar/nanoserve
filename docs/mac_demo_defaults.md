@@ -649,9 +649,10 @@ Addendum 5 withdrew, had been scored in place of attempt 15's (the verifier's co
   (step 6, which needs its own go-ahead). This result changes no README or site text. With
   attempt 8's `on_first` the claim would not be allowed.
 
-**Priority mattered more than the rule.** At normal priority the servers ran 2.3 to 2.6 times
-faster than at the background priority of every earlier session (see "Normal priority against
-background priority" below).
+**Priority mattered more than the rule (attributed to priority).** This is an inference from two
+sessions, not a controlled comparison. At normal priority the servers ran 2.3 to 2.6 times faster
+than in attempt 8's `on_first`, which ran at background priority. Every earlier session ran at
+background priority too (Addendum 5). See "Normal priority against background priority" below.
 
 ### The runs
 
@@ -734,9 +735,14 @@ TTFT and TPOT are p50s in ms. Each figure is listed per run, runs 0 to 2.
 
 ### Normal priority against background priority
 
-Attempt 8's `on_first` is the comparison here: it ran the same servers and code with the timed
-processes at background priority (Addendum 5). The attempt-15 figures are its `on_first`, the
-same order. Each figure is the median of the runs.
+Attempt 8's `on_first` is the comparison here. It ran the same servers and serving code, with the
+timed processes at background priority (Addendum 5). The attempt-15 figures are from its own
+`on_first`, the same order. Each figure is the median of the runs.
+
+**The difference is attributed to priority, as an inference.** These are two sessions about 13
+hours apart, not an A/B of priority. Besides priority, attempt 8 had no per-cell settle, ran an
+earlier `bench/compare.py` (53ad645, before Addendum 4's settle), and started with a different
+amount of swap in use (7,834 MB, against 5,588 MB at the start of attempt 15's `on_first`).
 
 | | attempt 15 (PRI 31) | attempt 8 (PRI 4) |
 |---|---|---|
@@ -746,8 +752,7 @@ same order. Each figure is the median of the runs.
 | `nanoserve`, concurrency 4: tokens/s | 173.4 | 65.9 |
 | `nanoserve`, concurrency 4: TPOT p50 | 22.54 ms | 59.10 ms |
 
-At background priority the servers ran 2.3 to 2.6 times slower, and the spread between runs
-was wider. Attempt 8's rule-on TTFT at concurrency 4 ranged from 168.6 to 512.4 ms.
+In attempt 8 the servers ran 2.3 to 2.6 times slower, and the spread between runs was wider. Attempt 8's rule-on TTFT at concurrency 4 ranged from 168.6 to 512.4 ms.
 
 ### The live demo runs at PRI 20
 
