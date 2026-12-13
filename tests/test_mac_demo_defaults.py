@@ -1271,3 +1271,67 @@ def test_the_summary_gives_the_priority_speedup_from_the_runs(doc):
     lo, hi = min(ratios), max(ratios)
     summary = doc.split("### Summary")[1].split("### The runs")[0]
     assert f"ran {lo:.1f} to {hi:.1f} times faster" in " ".join(summary.split())
+
+
+def test_the_contended_runs_are_the_ones_compare_lists(doc):
+    """Verifier on PR 67: compare's CONTENTION blocks name three runs, not one."""
+    listed = []
+    for order in ("off_first", "on_first"):
+        with open(os.path.join(A15, f"{order}.log")) as f:
+            block = f.read().split("CONTENTION:")[1].split("Output agreement")[0]
+        listed += [(order, ln) for ln in block.splitlines() if ln.startswith("- ")]
+    assert listed == [
+        (
+            "off_first",
+            "- nanoserve/paged concurrency 4 run 0: Claude Helper (Renderer) 1177 MB resident",
+        ),
+        (
+            "off_first",
+            "- nanoserve/paged concurrency 4 run 1: Claude Helper (Renderer) 1204 MB resident",
+        ),
+        ("on_first", "- nanoserve/paged concurrency 1 run 0: Python 85.5% CPU"),
+    ]
+    sc = _score_module()
+    off = sc.load(
+        os.path.join(AB, "off_first.json"),
+        [("nanoserve/paged", 4, 0), ("nanoserve/paged", 4, 1)],
+    )
+    on = sc.load(os.path.join(AB, "on_first.json"), [("nanoserve/paged", 1, 0)])
+    r = json.loads(json.dumps(sc.score(off, on)))
+    assert r == _j(MDD, "result_without_contended_runs.json")
+    assert r["verdict"] == _j(MDD, "result.json")["verdict"]
+    assert r["claim_first_token_sooner"] and not r["prefill_first_off"]
+    flat = " ".join(doc.split())
+    assert f"`off_first`'s saving is {r['off_first']['2']['saving_ms']} ms" in flat
+    assert f"with item 5's difference at {r['5']['diff_pct']}%" in flat
+    off_only = sc.score(off, sc.load(os.path.join(AB, "on_first.json")))
+    assert (
+        f"`on_first`'s stays {off_only['on_first']['2']['saving_ms']} ms and the pooled saving "
+        f"is {off_only['pooled']['2']['saving_ms']} ms"
+    ) in flat
+
+
+def test_the_scorer_checks_item_1s_overlap_and_item_3s_lower_band():
+    # verifier's surviving mutants on PR 67, equivalent on the real data
+    sc = _score_module()
+
+    def sess(c1_off, tpot_on):
+        def runs(ttft, tp):
+            return [
+                {"run": i, "ttft_p50_ms": t, "tpot_p50_ms": tp, "tokens_per_s": 56.0}
+                for i, t in enumerate(ttft)
+            ]
+
+        return {
+            (sc.ON, 1): runs([25, 26, 27], 17.0),
+            (sc.OFF, 1): runs(c1_off, 17.0),
+            (sc.ON, 4): runs([60, 61, 62], tpot_on),
+            (sc.OFF, 4): runs([90, 91, 92], 20.0),
+        }
+
+    s = sess([30, 31, 32], 20.0)  # c1 TTFT ranges apart: item 1 misses
+    assert sc.score(s, s)["verdict"]["1"] is False
+    s = sess([25, 26, 27], 19.2)  # TPOT ratio 0.96: under 0.97
+    assert sc.score(s, s)["verdict"]["3"] is False
+    s = sess([25, 26, 27], 19.5)  # 0.975: inside
+    assert sc.score(s, s)["verdict"]["3"] is True

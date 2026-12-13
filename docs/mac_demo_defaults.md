@@ -699,6 +699,20 @@ TTFT and TPOT are p50s in ms. Each figure is listed per run, runs 0 to 2.
   - The run's TTFT p50, 80.0 ms, is inside its cell's other runs (82.5 and 119.8).
   - Without it (`result_without_flagged_run.json`), every verdict is unchanged. `off_first`'s
     saving becomes 37.7 ms, but `on_first`'s 15.8 ms still misses item 2.
+  - **Contended runs: two in `off_first`, not one, and one in `on_first`.** compare's own
+    CONTENTION block in `ab/attempt15/off_first.log` lists run 0 of the same cell as well as
+    run 1: "Claude Helper (Renderer)" held 1,177 MB at run 0's start. Run 0 did not wait,
+    because compare's quiet wait comes only before a cell's later runs. `on_first.log` lists
+    one more: `nanoserve` at concurrency 1, run 0, which started with another "Python" process
+    at 85.5% CPU.
+  - Without both of `off_first`'s contended runs, `off_first`'s saving is 56.4 ms, inside 25
+    to 90. But `on_first`'s stays 15.8 ms and the pooled saving is 18.1 ms, so item 2 still
+    misses. Without all three (`result_without_contended_runs.json`), items 1, 3, 4 and 5 still
+    hold, with item 5's difference at 0.39%. Item 2 still misses, and the claim and the flag
+    are unchanged.
+  - `off_first`'s contention fell only on the rule-off arm, where it can only make the rule's
+    saving look larger. `on_first` had no contended run at concurrency 4. There the rule is
+    still sooner with ranges apart: 61.3 to 66.0 ms against 76.8 to 83.8 ms.
 - **Threads.** `OMP_NUM_THREADS=4` in both arms, set by `guarded`, as in every session.
 - **Why `off_first` took 32 min 21 s and `on_first` 9 min 49 s.** The difference is quiet waits
   inside one cell: no settle ran long, and no settle step timed out.
