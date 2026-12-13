@@ -1,0 +1,91 @@
+{
+ "refs": "results/grounded_edit_ref_cpu.json",
+ "steps_by_length": {
+  "4": {
+   "earliest2-6": 2325,
+   "longest2-4": 2393
+  },
+  "8": {
+   "earliest2-6": 1738,
+   "longest2-4": 1803
+  },
+  "12": {
+   "earliest2-6": 1498,
+   "longest2-4": 1568
+  },
+  "16": {
+   "earliest2-6": 1380,
+   "longest2-4": 1431
+  },
+  "24": {
+   "earliest2-6": 1260,
+   "longest2-4": 1307
+  },
+  "32": {
+   "earliest2-6": 1191,
+   "longest2-4": 1235
+  }
+ },
+ "candidates": {
+  "k8_n1": {
+   "steps": 1738,
+   "rows_per_step_tree": 6.8135788262370545,
+   "rows_per_step_flat": 6.8135788262370545
+  },
+  "k8_n2": {
+   "steps": 1718,
+   "rows_per_step_tree": 8.59662398137369,
+   "rows_per_step_flat": 8.781140861466822
+  },
+  "k8_n4": {
+   "steps": 1687,
+   "rows_per_step_tree": 10.17190278601067,
+   "rows_per_step_flat": 10.643153526970954
+  },
+  "k8_n8": {
+   "steps": 1679,
+   "rows_per_step_tree": 11.076235854675401,
+   "rows_per_step_flat": 11.768314472900537
+  },
+  "k12_n1": {
+   "steps": 1498,
+   "rows_per_step_tree": 9.147530040053404,
+   "rows_per_step_flat": 9.147530040053404
+  },
+  "k12_n2": {
+   "steps": 1477,
+   "rows_per_step_tree": 11.859174001354097,
+   "rows_per_step_flat": 12.094109681787407
+  },
+  "k12_n4": {
+   "steps": 1446,
+   "rows_per_step_tree": 14.278008298755188,
+   "rows_per_step_flat": 14.894190871369295
+  },
+  "k12_n8": {
+   "steps": 1438,
+   "rows_per_step_tree": 15.608484005563282,
+   "rows_per_step_flat": 16.45271210013908
+  },
+  "k16_n1": {
+   "steps": 1380,
+   "rows_per_step_tree": 11.340579710144928,
+   "rows_per_step_flat": 11.340579710144928
+  },
+  "k16_n2": {
+   "steps": 1358,
+   "rows_per_step_tree": 15.073637702503682,
+   "rows_per_step_flat": 15.313696612665685
+  },
+  "k16_n4": {
+   "steps": 1327,
+   "rows_per_step_tree": 18.43858327053504,
+   "rows_per_step_flat": 19.165033911077618
+  },
+  "k16_n8": {
+   "steps": 1319,
+   "rows_per_step_tree": 20.155420773313114,
+   "rows_per_step_flat": 21.196360879454133
+  }
+ }
+}
