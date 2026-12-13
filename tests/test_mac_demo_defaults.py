@@ -676,7 +676,9 @@ def test_the_pairing_conditions_hold_for_the_code_so_far():
     code = [
         p
         for p in changed
-        if not p.startswith(("docs/", "results/", "tests/")) and p != "bench/compare.py"
+        if not p.startswith(("docs/", "results/", "tests/"))
+        and p != "bench/compare.py"
+        and p not in OUTSIDE_THE_AB
     ]
     assert code == [], code
     # the monitor decides what a clean window is: unchanged since the on_first
@@ -687,6 +689,91 @@ def test_the_pairing_conditions_hold_for_the_code_so_far():
     blob = git("rev-parse", f"{at}:bench/compare.py").stdout.strip()
     pinned = git("rev-parse", f"{ADDENDUM_4_COMPARE}:bench/compare.py").stdout
     assert blob and blob == pinned.strip()
+
+
+# Files the pairing test lets change between the arms (verifier's ruling on
+# the uptime PR, a condition-2 change): none is code the A/B runs, which the
+# next test checks. An explicit list, never a pattern; the test's purpose, no
+# measured code changing between the arms, is unchanged.
+OUTSIDE_THE_AB = (
+    "README.md",
+    ".github/workflows/uptime.yml",
+    "bench/uptime.py",
+)
+
+
+def _repo_module(name: str) -> str | None:
+    """The repo file for a module name, or None if it is not this repo's."""
+    base = os.path.join(ROOT, *name.split("."))
+    for path in (base + ".py", os.path.join(base, "__init__.py")):
+        if os.path.isfile(path):
+            return os.path.relpath(path, ROOT)
+    return None
+
+
+def _import_closure(entries: list[str]) -> set[str]:
+    """Repo files reachable by import from the entry files: every import
+    statement anywhere in a file (function-level ones too), resolved to this
+    repo's modules, followed to a fixed point."""
+    import ast
+
+    seen: set[str] = set()
+    todo = list(entries)
+    while todo:
+        rel = todo.pop()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        pkg = os.path.dirname(rel).replace(os.sep, ".")
+        with open(os.path.join(ROOT, rel)) as f:
+            tree = ast.parse(f.read(), rel)
+        for node in ast.walk(tree):
+            names: list[str] = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    parts = pkg.split(".") if pkg else []
+                    parts = parts[: len(parts) - (node.level - 1)]
+                    mod = ".".join(parts + ([node.module] if node.module else []))
+                else:
+                    mod = node.module or ""
+                names = [mod] + [
+                    f"{mod}.{a.name}" if mod else a.name for a in node.names
+                ]
+            for n in names:
+                parts = n.split(".")
+                for i in range(len(parts), 0, -1):  # the module and its packages
+                    hit = _repo_module(".".join(parts[:i]))
+                    if hit and hit not in seen:
+                        todo.append(hit)
+    return seen
+
+
+def test_nothing_outside_the_ab_is_run_by_the_ab():
+    server = [
+        os.path.relpath(os.path.join(d, f), ROOT)
+        for d, _, fs in os.walk(os.path.join(ROOT, "server"))
+        for f in fs
+        if f.endswith(".py")
+    ]
+    entries = [
+        "serve.py",
+        "bench/compare.py",
+        "results/mac_demo_defaults/driver/abmon.py",
+    ]
+    closure = _import_closure(entries + server)
+    # the closure is real: it reaches the engine and compare's own imports
+    assert {"serve.py", "bench/compare.py", "server/engine.py"} <= closure
+    assert not closure & set(OUTSIDE_THE_AB), closure & set(OUTSIDE_THE_AB)
+    # and nothing in it, nor the driver, names a listed file or module
+    texts = closure | {"results/mac_demo_defaults/driver/ab3.sh"}
+    for rel in sorted(texts):
+        with open(os.path.join(ROOT, rel)) as f:
+            src = f.read()
+        for p in OUTSIDE_THE_AB:
+            assert p not in src, (rel, p)
+        assert "bench.uptime" not in src and "import uptime" not in src, rel
 
 
 def test_the_driver_settles_each_cell_and_counts_growth_from_there():

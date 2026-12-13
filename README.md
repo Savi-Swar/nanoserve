@@ -1086,11 +1086,25 @@ was disabled and re-enabled in GitHub (`04:09Z`) to restart the schedule.
 That was the only scheduled run in its first day, so the probe now chains
 itself: a dispatched run probes every fifteen minutes for five and a half
 hours, committing each probe, then dispatches the next, and the cron is
-kept only as a fallback that restarts a broken chain. The one failed probe
-so far, at `13:52Z` (no answer within twenty seconds while the server
-process was running), stays in the record; its cause is not established.
-The probe is reported, not a target. The endpoint's test is a 72-hour soak
-under scripted load from outside (`.github/workflows/soak.yml`,
+kept only as a fallback that restarts a broken chain. The first failed
+probe, at `13:52Z` (no answer within twenty seconds while the server process
+was running), stays in the record; its cause is not established. The probe
+is reported, not a target. The endpoint runs on a laptop and is down while
+it sleeps, so the status page also splits each probe by the host's state
+(`bench/uptime.py --host-sleep`, from the Mac's `pmset -g log`): a probe
+within 90 s of a sleep interval counts as host-asleep, and one outside the
+exported record as unknown, not awake. Over the record to `03:53Z` on 13
+December ([split](results/uptime/split_20261213T0353Z.json),
+[probes](results/uptime/probes_20261213T0353Z.csv),
+[sleep record](results/uptime/host_sleep.json)), 529 of 855 probes (61.87%)
+were up. Of the 391 probes with the host awake, 382 were up (97.70%); of the
+321 with it asleep, 70 were (the Mac answers during some of its brief
+wakes); 143 fall outside the sleep record, which starts on 6 December. All 9
+failures with the host awake came in two runs of twenty-second timeouts,
+each starting soon after a wake ([outage note](docs/outage_2026-12-12.md)).
+No availability is claimed beyond these measured figures. The endpoint's
+test is a 72-hour soak under scripted load from outside
+(`.github/workflows/soak.yml`,
 `bench/soak.py`): legs of just under six hours on GitHub runners, each
 dispatching the next, send a steady stream of streamed chat requests under
 the public rate limit, a health check every minute, and a burst every two
@@ -1166,6 +1180,8 @@ generated or mapped to a committed result.
   requests got a `502` from the tunnel: one at `2026-12-06T03:17:16Z` while
   the Mac was awake (cause unknown), one at `12:41:49Z` while it slept. No
   availability target is claimed; a 24/7 endpoint needs always-on hardware.
+  The outside probe shows the same split: 97.70% of probes up while the host
+  was awake against 61.87% overall (above).
 - **At peak throughput vLLM is far ahead.** In the T4 engine ladder's
   session vLLM served 1715.1 tok/s and nanoserve's best engine 34% of that
   (`results/summary.txt`).

@@ -1,0 +1,20 @@
+{
+  "probes": 855,
+  "up": 529,
+  "uptime_pct": 61.87134502923977,
+  "first": "2026-12-03T22:46:00+00:00",
+  "last": "2026-12-13T03:53:47+00:00",
+  "span_days": 9.213738425925927,
+  "largest_gap_min": 906.6333333333333,
+  "longest_outage_min": 545.15,
+  "outages": 56,
+  "by_host_state": {
+    "awake": 391,
+    "awake_up": 382,
+    "asleep": 321,
+    "asleep_up": 70,
+    "unknown": 143,
+    "unknown_up": 77,
+    "awake_uptime_pct": 97.69820971867007
+  }
+}

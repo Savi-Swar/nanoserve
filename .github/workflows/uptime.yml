@@ -42,7 +42,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: src
-          sparse-checkout: bench/uptime.py
+          # the host's sleep record splits probes by host-awake and -asleep
+          sparse-checkout: |
+            bench/uptime.py
+            results/uptime/host_sleep.json
           sparse-checkout-cone-mode: false
 
       - name: Probe (once, or every 15 minutes for LOOP_H hours)
@@ -61,7 +64,12 @@ jobs:
             out=$(curl -s -o /dev/null -w '%{http_code},%{time_total}' --max-time 20 "$URL" || true)
             [ -n "$out" ] || out="000,20"
             echo "$ts,$out" | tee -a uptime/probes.csv
-            python3 ../src/bench/uptime.py render uptime/probes.csv --out uptime
+            host=../src/results/uptime/host_sleep.json
+            if [ -f "$host" ]; then
+              python3 ../src/bench/uptime.py render uptime/probes.csv --out uptime --host-sleep "$host"
+            else
+              python3 ../src/bench/uptime.py render uptime/probes.csv --out uptime
+            fi
             git config user.name "nanoserve-uptime"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add uptime/probes.csv uptime/STATUS.md uptime/status.svg
