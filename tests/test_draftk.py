@@ -390,3 +390,79 @@ def test_a_ratio_over_target_with_overlapping_ranges_is_not_a_win(tmp_path):
     assert res["concurrency"]["1"]["vllm_first"]["ratio"] == pytest.approx(1.15)
     assert res["concurrency"]["1"]["verdict"] == "level"
     assert not res["win"]
+
+
+# --------------------------------------------------------------------------
+# the prediction (docs/draftk.md): append-only, and quoting committed data
+# --------------------------------------------------------------------------
+# docs/draftk.md as pushed at 2a10b06, before the tuning pass ran
+PREREG_BYTES = 6465
+PREREG_SHA256 = "0beb7936bd1252a2c6c95843759c8ab36b1b09504e352a2147496c59473a0278"
+
+
+def _doc():
+    with open(os.path.join(ROOT, "docs", "draftk.md"), "rb") as f:
+        return f.read()
+
+
+def test_the_pre_registration_is_a_byte_prefix():
+    import hashlib
+
+    assert hashlib.sha256(_doc()[:PREREG_BYTES]).hexdigest() == PREREG_SHA256
+
+
+def test_the_doc_quotes_the_committed_tuning_curve():
+    doc = _doc().decode()
+    block = doc.split("<!-- draftk-curve:start -->")[1].split(
+        "<!-- draftk-curve:end -->"
+    )[0]
+    md = open(os.path.join(ROOT, "results", "draftk", "tune_curve.md")).read()
+    assert block.strip() == md.strip()
+    # and the committed curve is what the summary makes of the committed runs
+    tune = os.path.join(ROOT, "results", "draftk", "tune")
+    rows = ds.curve(
+        [os.path.join(tune, f"draftk_tune_t4_pass_{p}.json") for p in ("a", "b")]
+    )
+    assert ds.render_curve(rows, ds.pick(rows)) == md
+
+
+def test_the_frozen_picks_are_the_rule_applied():
+    with open(os.path.join(ROOT, "results", "draftk", "tune_curve.json")) as f:
+        cur = json.load(f)
+    picks = {int(c): v for c, v in cur["picks"].items()}
+    assert picks == ds.pick(cur["rows"])
+    pick_env = ",".join(
+        f"{c}={v['vllm']}/{v['nanoserve']}" for c, v in sorted(picks.items())
+    )
+    doc = _doc().decode()
+    assert f"`NANOSERVE_DRAFTK_PICK={pick_env}`" in doc
+    for c, v in picks.items():
+        assert f"| {c} | {v['vllm']} | {v['nanoserve']} |" in doc
+    # the tuning means quoted for the picks
+    mean = {
+        (r["family"], r["concurrency"], r["k"]): r["tokens_per_s_mean"]
+        for r in cur["rows"]
+    }
+    for c in (1, 4):
+        n = mean[("nanoserve", c, picks[c]["nanoserve"])]
+        v = mean[("vllm", c, picks[c]["vllm"])]
+        flat = " ".join(doc.split())  # the prose wraps
+        assert f"{n / v:.3f}" in flat and f"{n:.1f} against {v:.1f}" in flat
+
+
+def test_the_tuning_pass_texts_agree_everywhere():
+    shas: dict[int, set] = {}
+    for p in ("a", "b"):
+        path = os.path.join(
+            ROOT, "results", "draftk", "tune", f"draftk_tune_t4_pass_{p}.json"
+        )
+        with open(path) as f:
+            d = json.load(f)
+        assert d["complete"] and d["environment"]["git"] == "2a10b06"
+        assert d["environment"]["vllm"] == "0.34.0"
+        for c in d["cells"]:
+            for r in c["runs"]:
+                assert r["errors"] == 0
+                for s in r["samples"]:
+                    shas.setdefault(s["prompt_id"], set()).add(s["text_sha"])
+    assert len(shas) == 32 and all(len(v) == 1 for v in shas.values())
