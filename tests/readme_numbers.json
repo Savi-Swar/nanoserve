@@ -4074,6 +4074,46 @@
     "j('results/one_gpu_7b/summary.json')['short_fused']['32']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "529",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['up']",
+   "fmt": "{}"
+  },
+  {
+   "text": "855",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['probes']",
+   "fmt": "{}"
+  },
+  {
+   "text": "61.87",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['uptime_pct']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "391",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['by_host_state']['awake']",
+   "fmt": "{}"
+  },
+  {
+   "text": "382",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['by_host_state']['awake_up']",
+   "fmt": "{}"
+  },
+  {
+   "text": "97.70",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['by_host_state']['awake_uptime_pct']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "321",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['by_host_state']['asleep']",
+   "fmt": "{}"
+  },
+  {
+   "text": "143",
+   "expr": "j('results/uptime/split_20261213T0353Z.json')['by_host_state']['unknown']",
+   "fmt": "{}"
   }
  ]
 }
