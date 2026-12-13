@@ -1655,10 +1655,44 @@ SERVERS = (
 )
 
 
+# servers whose longest draft per step a --servers entry may set with #kN
+DRAFT_K_SERVERS = ("nanoserve_spec", "vllm_ngram", "vllm_ngram_nopc")
+DRAFT_K_MAX = 32
+
+
+def split_draft_k(s: str) -> tuple[str, int | None]:
+    """'vllm_ngram#k12' -> ('vllm_ngram', 12); no suffix -> (s, None)."""
+    head, hash_, tail = s.partition("#")
+    if not hash_:
+        return s, None
+    if not (tail.startswith("k") and tail[1:].isdigit()):
+        raise ValueError(f"draft length suffix {s!r}: want #kN")
+    k = int(tail[1:])
+    if not 1 <= k <= DRAFT_K_MAX:
+        raise ValueError(f"draft length {k} in {s!r}: want 1..{DRAFT_K_MAX}")
+    return head, k
+
+
+def server_base(s: str) -> str:
+    """The SERVERS name of a --servers entry, without @POLICY or #kN."""
+    return s.partition("#")[0].partition("@")[0]
+
+
 def server_choice(s: str) -> str:
     """--servers entry: a name from SERVERS, or nanoserve_spec@POLICY with a
-    prompt-lookup policy server.spec_draft.parse_lookup accepts."""
-    base, at, policy = s.partition("@")
+    prompt-lookup policy server.spec_draft.parse_lookup accepts. A #kN suffix
+    sets the longest draft per step for that server only (nanoserve_spec,
+    vllm_ngram, vllm_ngram_nopc), so several draft lengths run in one session:
+    nanoserve_spec#k12, nanoserve_spec@earliest2-6#k16, vllm_ngram#k12."""
+    try:
+        rest, k = split_draft_k(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+    base, at, policy = rest.partition("@")
+    if k is not None and base not in DRAFT_K_SERVERS:
+        raise argparse.ArgumentTypeError(
+            f"only {', '.join(DRAFT_K_SERVERS)} take #kN: {s!r}"
+        )
     if base not in SERVERS:
         raise argparse.ArgumentTypeError(f"unknown server {s!r}")
     if at:
@@ -1677,10 +1711,23 @@ def server_choice(s: str) -> str:
 
 def server_spec(which: str, args, C: int):
     """ServerSpec for one --servers entry at concurrency C;
-    nanoserve_spec@POLICY overrides --spec-lookup for that server only."""
-    base, _, policy = which.partition("@")
-    a = argparse.Namespace(**{**vars(args), "spec_lookup": policy}) if policy else args
-    return {
+    nanoserve_spec@POLICY overrides --spec-lookup and #kN the longest draft
+    per step (--draft-k, or num_speculative_tokens in vLLM's
+    --vllm-spec-config) for that server only."""
+    rest, k = split_draft_k(which)
+    base, _, policy = rest.partition("@")
+    over: dict = {}
+    if policy:
+        over["spec_lookup"] = policy
+    if k is not None:
+        if base.startswith("vllm"):
+            cfg = json.loads(args.vllm_spec_config)
+            cfg["num_speculative_tokens"] = k
+            over["vllm_spec_config"] = json.dumps(cfg)
+        else:
+            over["draft_k"] = k
+    a = argparse.Namespace(**{**vars(args), **over}) if over else args
+    spec = {
         "llamacpp": llamacpp_spec,
         "vllm": vllm_spec,
         "nanoserve": nanoserve_spec,
@@ -1713,6 +1760,10 @@ def server_spec(which: str, args, C: int):
             a, c, speculative=True, prefix_cache=False
         ),
     }[base](a, C)
+    if k is not None and base.startswith("vllm"):
+        # nanoserve's name already carries +kN (nanoserve_spec)
+        spec.name += f"+k{k}"
+    return spec
 
 
 def write_result(path, env, args, reference, cells, complete) -> None:
@@ -1783,13 +1834,17 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
     # vLLM when present (the CUDA comparison), else llama.cpp (the Mac one)
+    bases = [server_base(s) for s in args.servers]
+    first_ngram = next(
+        (s for s in args.servers if server_base(s) == "vllm_ngram"), None
+    )
     reference = (
         "vllm/cuda"
-        if "vllm" in args.servers
-        else "vllm/cuda+ngram"
-        if "vllm_ngram" in args.servers
+        if "vllm" in bases
+        else server_spec(first_ngram, args, 1).name
+        if first_ngram
         else "llama.cpp/metal"
-        if "llamacpp" in args.servers
+        if "llamacpp" in bases
         else None
     )
     cells: list[Cell] = []
@@ -1805,7 +1860,9 @@ def main(argv=None) -> int:
                 f"\n=== {spec.name}  concurrency={C}  requests/run={n}  runs={args.runs}"
             )
             print("   ", " ".join(spec.cmd))
-            log = os.path.join(logdir, f"{which.replace('@', '_')}_c{C}.log")
+            log = os.path.join(
+                logdir, f"{which.replace('@', '_').replace('#', '_')}_c{C}.log"
+            )
             with Server(spec, log) as srv:
                 if args.warmup:
                     closed_loop(

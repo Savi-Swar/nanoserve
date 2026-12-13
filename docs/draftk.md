@@ -1,0 +1,242 @@
+# Draft length against vLLM on grounded-edit: the last lever for 1.15x
+
+## Why
+
+The roadmap asks for one workload where nanoserve serves at least 1.15
+times vLLM's tokens per second on the same model and GPU. The candidate
+is grounded-edit (`bench/grounded_edit.py`): 32 passages handed back with
+one rename, 256 tokens each, so most output tokens are already in the
+prompt. Both servers speculate there by prompt lookup. nanoserve runs
+`spec_graph`, which verifies the drafts as extra rows of the CUDA-graphed
+decode step, with the `earliest2-6` lookup. vLLM runs its n-gram proposer
+(min 2, max 4). Both draft at most 8 tokens per step.
+
+The best session so far serves nanoserve at 1.03 times vLLM at
+concurrency 1 in both orders, and level at 4
+([stream close](../README.md#results-on-a-t4-gpu)). The two servers are
+close on everything that sets that number:
+
+- **Drafts.** nanoserve takes 1,738 verify steps per run. vLLM's drafts
+  counter reads 1,803, which is also what `bench/draft_sim.py`'s replay of
+  vLLM's lookup (`longest2-4`) gives. So nanoserve needs about 3.6% fewer
+  steps.
+- **Step cost.** From the committed served means, each server spends about
+  20 ms per step at concurrency 1. This is an estimate: per-request time,
+  less time to first token, over the steps.
+
+So 1.15 over a vLLM tuned as well as nanoserve needs about 12% more, and it
+has to come from something vLLM does not also get.
+
+One lever could still do that: the draft length k. With exact greedy
+verification a drafting choice changes only the number of steps, so it can
+be replayed on a CPU. On `results/grounded_edit_ref_cpu.json`,
+`earliest2-6` takes:
+
+| k             | 4     | 8     | 12    | 16    | 24    | 32    |
+| ------------- | ----- | ----- | ----- | ----- | ----- | ----- |
+| steps per run | 2,325 | 1,738 | 1,498 | 1,380 | 1,260 | 1,191 |
+
+At k=16 that is 0.794 of the steps at k=8. On a T4 at batch 1, the
+verify rows cost spec_graph almost nothing: a step with 9 rows takes 18.1 ms
+against 17.7 ms for the plain one-row step
+([profile](../results/stepprof_t4_spec.json)). If that holds to 17 rows,
+nanoserve at k=16 serves about 1.2 times itself at k=8.
+
+vLLM's replayed steps drop by the same share (`longest2-4`: 1,803 at k=8,
+1,431 at k=16). The lever is a win only if vLLM's step cost grows with k
+and nanoserve's does not. Nothing committed says which way that goes, so
+this run measures it.
+
+Two other levers were replayed and set aside:
+
+- **Several candidate drafts per step, verified as extra rows.** With up to
+  4 continuations per step, steps fall by at most 3.8% for about 60% more
+  rows (k=16: 1,380 to 1,327), so this was not built.
+- **A custom small-M GEMV.** Matrix multiplies are 13.9 of the 18.1 ms
+  step. The weight-read floor is about 9.7 ms at the T4's 320 GB/s peak, an
+  estimate. That bounds the gain at about 2.5 ms a step, so it was not
+  pursued here.
+
+## The change
+
+There is no serving-code change. `--draft-k` already sets spec_graph's
+longest draft. The commit this run pins adds:
+
+- **A `#kN` suffix on `bench.compare --servers` entries.** It applies to
+  `nanoserve_spec`, `vllm_ngram` and `vllm_ngram_nopc`. It sets that
+  server's longest draft for that entry only: `--draft-k N` for nanoserve,
+  and `num_speculative_tokens` N in vLLM's `--speculative-config`, with
+  every other field unchanged. The name records it as `+kN`, so several
+  lengths run in one session.
+- **Phases `draftk_tune` and `draftk_score`** in
+  `scripts/kaggle_vllm_compare.py`, and `NANOSERVE_VLLM_PIN`.
+- **`bench/draftk_summary.py`**: the k curve, the pick and the score.
+
+## The run
+
+There are two Kaggle sessions on one T4 each (Kaggle first; Modal T4 with
+free credits as the backup), Qwen2.5-1.5B-Instruct fp16, vLLM pinned to
+0.34.0 as in every earlier T4 session. Both use grounded-edit with 32
+requests of 256 tokens per run, 8 warm-up requests per server, and
+concurrency 1 and 4. nanoserve runs the paged engine with `spec_graph` and
+`earliest2-6` named explicitly; vLLM runs n-gram, min 2 and max 4, with its
+prefix cache on (its default).
+
+1. **Tuning pass** (`NANOSERVE_PHASES=draftk_tune`,
+   `NANOSERVE_DRAFTK_LIST=8,12,16`). Each server runs at k = 8, 12 and 16.
+   One run per server and length goes into each of two passes, the second
+   pass in reverse order: vLLM k8, k12, k16, nanoserve k8, k12, k16, then
+   the same six backwards. That gives 2 runs per server, length and
+   concurrency, and drift over the session lands on every length alike.
+2. **The pick, by the rule fixed here before the tuning pass runs.** For
+   each server and concurrency, the k with the highest mean tokens/s over
+   its 2 tuning runs is chosen; on an exact tie, the smaller k.
+   `bench.draftk_summary curve` applies it (its `picks`).
+3. **The prediction.** It is appended to this file with the tuning curve
+   and the picks, pushed, and cleared before the scored session. The picks
+   are frozen there.
+4. **Scored session** (`NANOSERVE_PHASES=draftk_score`,
+   `NANOSERVE_DRAFTK_PICK` from the prediction, 5 runs). For each
+   concurrency, vLLM and nanoserve at their frozen k run fresh, in both
+   server orders. No tuning run is scored.
+
+The budget is about 1 h per session on the T4, capped by
+`NANOSERVE_GPU_CAP_MIN`, and logged in the GPU ledger.
+
+## How it is scored
+
+This is fixed here, before any tuning data exists:
+
+- **Ratio.** For each concurrency and order, nanoserve's mean tokens/s
+  over vLLM's.
+- **Win.** A win at a concurrency needs the ratio at or above 1.15 in both
+  orders, with nanoserve's min-max range above vLLM's in both orders.
+- **Other verdicts.**
+  - "lead below target": nanoserve is above with ranges apart in both
+    orders, but not by 1.15.
+  - "behind": vLLM is above with ranges apart in both.
+  - "level": anything else with both orders complete.
+- **The mechanism.** It is reported from the tuning curve whatever the
+  verdict: tokens/s, verify steps per request and the wall time of one
+  verify step, for each server, length and concurrency. Steps come from
+  each server's speculation counters (see `bench/draftk_summary.py` for
+  why vLLM's come from its drafts counter).
+- **Closing rule.** If neither concurrency is a win, grounded-edit is
+  closed as the 1.15 candidate on this card and model. The measured win on
+  record stays shared-prefix serving at concurrency 32 (1.110 and 1.109
+  times vLLM with fused attention on; [report](report.md)), and the 1.15
+  target is reported as not met.
+
+## Tuning pass (2026-12-13)
+
+A Kaggle T4 session ran phase `draftk_tune` at `2a10b06` (clean tree), with
+vLLM 0.34.0 and torch 2.15.0+cu132. The kernel log spans 47.5 minutes from
+09:30Z. Every cell finished with 0 errors. All 32 prompts returned one and
+the same text in all 24 cells, on both servers and at every k
+([pass a](../results/draftk/tune/draftk_tune_t4_pass_a.md),
+[pass b](../results/draftk/tune/draftk_tune_t4_pass_b.md),
+[curve](../results/draftk/tune_curve.json)):
+
+<!-- draftk-curve:start -->
+
+| Concurrency | Server | k | tok/s (runs) | mean | verify steps/request | tokens/step | step ms (mean) | picked |
+|---|---|---|---|---|---|---|---|---|
+| 1 | nanoserve | 8 | 223.8, 221.6 | 222.7 | 54.3, 54.3 | 4.70, 4.70 | 19.95 |  |
+| 1 | nanoserve | 12 | 239.9, 239.9 | 239.9 | 46.8, 46.8 | 5.45, 5.45 | 21.36 | yes |
+| 1 | nanoserve | 16 | 235.5, 236.0 | 235.8 | 43.1, 43.1 | 5.91, 5.91 | 23.63 |  |
+| 4 | nanoserve | 8 | 514.5, 514.7 | 514.6 | 54.3, 54.3 | 4.70, 4.70 | 33.42 |  |
+| 4 | nanoserve | 12 | 544.2, 545.1 | 544.6 | 46.8, 46.8 | 5.45, 5.45 | 36.38 | yes |
+| 4 | nanoserve | 16 | 529.7, 530.2 | 529.9 | 43.1, 43.1 | 5.91, 5.91 | 40.39 |  |
+| 1 | vllm | 8 | 222.0, 214.2 | 218.1 | 56.3, 56.3 | 4.53, 4.53 | 19.45 |  |
+| 1 | vllm | 12 | 238.1, 239.0 | 238.5 | 49.0, 49.0 | 5.20, 5.20 | 20.25 | yes |
+| 1 | vllm | 16 | 224.8, 223.4 | 224.1 | 44.8, 44.8 | 5.69, 5.69 | 23.59 |  |
+| 4 | vllm | 8 | 506.0, 504.1 | 505.0 | 56.3, 56.3 | 4.53, 4.53 | 32.49 |  |
+| 4 | vllm | 12 | 541.6, 538.8 | 540.2 | 49.0, 49.0 | 5.20, 5.20 | 34.37 | yes |
+| 4 | vllm | 16 | 507.9, 504.5 | 506.2 | 44.8, 44.8 | 5.69, 5.69 | 39.97 |  |
+
+<!-- draftk-curve:end -->
+
+**What the curve shows.**
+- **Steps.** nanoserve's served steps per request match the replay at
+  every k (54.3, 46.8 and 43.1 are 1,738, 1,498 and 1,380 over 32).
+- **Step cost.** Step time rises with k on both servers, by similar
+  amounts.
+  - nanoserve: 19.95, 21.36 and 23.63 ms at c1.
+  - vLLM: 19.45, 20.25 and 23.59 ms at c1.
+- **The asymmetry the lever needed is not there.** From k=8 to 12, vLLM's
+  step grows by less than nanoserve's (0.80 against 1.41 ms). From 12 to
+  16, vLLM's grows by more (3.34 against 2.27 ms), but by then both have
+  passed their best k.
+- **Gain from tuning.** At k=12 nanoserve serves 1.077 times its k=8 at
+  c1, and vLLM 1.094 times its own.
+- **The "Why" projection was wrong.** It projected about 1.2 for nanoserve
+  at k=16 against k=8, assuming the extra verify rows stay nearly free.
+  Served, k=16 gives 1.059: the step costs 18.4% more (23.63 against 19.95
+  ms), and that eats most of the 0.794 steps. The batch-1 profile's 9-row
+  step at 18.1 ms does not carry over to 17 rows served.
+- **Ratio at the picks.** At each server's pick, nanoserve's tuning mean is
+  1.006 times vLLM's at c1 (239.9 against 238.5) and 1.008 at c4 (544.6
+  against 540.2). These are 2 runs each; the scored session below decides.
+- **Limits.** The GPU reading in these files is the one taken before each
+  run (585 MHz, idle), so whether the card slowed under load is not
+  recorded. vLLM's two k=8 runs at c1 differ by 3.6% (222.0 and 214.2).
+
+### The picks, frozen
+
+By the rule above (`bench.draftk_summary curve`, `picks` in
+[the curve](../results/draftk/tune_curve.json)):
+
+| Concurrency | vLLM k | nanoserve k |
+|---|---|---|
+| 1 | 12 | 12 |
+| 4 | 12 | 12 |
+
+The scored session runs phase `draftk_score` with
+`NANOSERVE_DRAFTK_PICK=1=12/12,4=12/12`, `NANOSERVE_RUNS=5` and vLLM 0.34.0,
+at the merge commit of this prediction.
+
+## Prediction
+
+Written after the tuning pass and before the scored session. The scored
+runs are fresh: no tuning run is scored.
+
+1. **No win.** At neither concurrency is nanoserve at or above 1.15 times
+   vLLM in both orders. The closing rule applies: grounded-edit is closed as
+   the 1.15 candidate on this card and model.
+2. **Ratio.** In each order, at c1 and at c4, nanoserve's mean tokens/s is
+   0.97 to 1.04 times vLLM's.
+3. **Drafting is unchanged by the session.** Text is deterministic here
+   (the tuning pass returned one text per prompt in every cell). So tokens
+   per step at k=12 are again 5.45 for nanoserve and 5.20 for vLLM, within
+   0.02.
+4. **Step cost.** nanoserve's mean step time at c1 is 20.0 to 22.5 ms, and
+   vLLM's 19.0 to 21.5 ms.
+
+If item 1 holds, the result section records 1.11x at shared-prefix c32 as
+the measured win and states the roadmap's 1.15 as not met on the T4 with
+Qwen2.5-1.5B.
+
+### Addendum: how items 2 to 4 are scored (2026-12-13, before the scored session)
+
+The verifier pointed out that items 3 and 4 above did not say how they are
+computed. The items themselves are unchanged; this fixes their scoring
+before any scored run exists. `bench.draftk_summary predict`, run on the
+scored session's four files, returns each item held or missed:
+
+- **Item 1** holds when `score()` finds no win and both orders are present
+  at both concurrencies.
+- **Item 2** uses `score()`'s ratio per concurrency and order: all four must
+  lie within 0.97 to 1.04.
+- **Item 3** takes each server's tokens per step in each file on its own
+  (each concurrency and order), counted as in `cell_row`. All eight must lie
+  within 0.02 of 5.45 (nanoserve) and 5.20 (vLLM).
+- **Item 4** pools each server's step time at c1 over both orders: the mean
+  of `cell_row`'s per-run step times over the 10 runs.
+
+On the tuning runs cut into that shape (pass a as `vllm_first`, pass b as
+`nanoserve_first`), all four items hold. A test pins that, along with cases
+where each one misses.
+
+One clarification for "The run": the Kaggle machine reports two T4s
+(`2x Tesla T4`). Each server ran on one of them: vLLM's command sets no
+tensor parallelism, and nanoserve's sets no `--tp`.

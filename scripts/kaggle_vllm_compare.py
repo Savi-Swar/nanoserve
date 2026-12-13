@@ -54,6 +54,14 @@ exactness, step profiles and a same-session served A/B with vLLM.
 Phase "lora" runs bench.lora_study on CUDA at each commit in
 NANOSERVE_LORA_SHAS (default: the pinned one), in rounds that alternate the
 commit order, so a LoRA change gets a before/after within one session.
+Phase "draftk_tune" is the tuning pass of the draft-length sweep
+(docs/draftk.md): grounded-edit at c1 and c4, vLLM n-gram and spec_graph
+(earliest2-6) at each draft length in NANOSERVE_DRAFTK_LIST, one run per
+server and length in each of two passes, the second in reverse order.
+Phase "draftk_score" serves the lengths frozen in the prediction
+(NANOSERVE_DRAFTK_PICK, e.g. "1=12/16,4=8/8": concurrency=vLLM k/nanoserve
+k) on fresh runs in both server orders.
+NANOSERVE_VLLM_PIN pins the vLLM version installed (empty = latest).
 Everything it produces lands in /kaggle/working/out for `kaggle kernels
 output` to pull.
 
@@ -89,6 +97,12 @@ SPEC_LOOKUP = os.environ.get("NANOSERVE_SPEC_LOOKUP", "")
 CONTROL_LOOKUP = os.environ.get("NANOSERVE_CONTROL_LOOKUP", "")
 # fusedpc phase: workloads to serve (short first; shared-prefix is optional)
 FUSEDPC_WORKLOADS = os.environ.get("NANOSERVE_FUSEDPC_WORKLOADS", "short").split(",")
+# draft-length sweep (docs/draftk.md): the lengths tuned, and the ones frozen
+DRAFTK_LIST = [
+    int(k) for k in os.environ.get("NANOSERVE_DRAFTK_LIST", "8,12,16").split(",")
+]
+DRAFTK_PICK = os.environ.get("NANOSERVE_DRAFTK_PICK", "")
+VLLM_PIN = os.environ.get("NANOSERVE_VLLM_PIN", "")
 # the repo and both venvs live outside /kaggle/working, so the kernel output
 # (everything under /kaggle/working) is only the results
 REPO = "/tmp/nanoserve"
@@ -143,7 +157,8 @@ def install_vllm() -> None:
     sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
     # --python, not VIRTUAL_ENV: the Kaggle image points uv at the system
     # interpreter, and the first run installed vLLM there
-    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
+    pkg = f"vllm=={VLLM_PIN}" if VLLM_PIN else "vllm"
+    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python {pkg}")
     sh(
         f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
     )
@@ -260,7 +275,8 @@ def prefix_phase() -> int:
     cache needs the gather path), vLLM (prefix caching on by default in its
     V1 engine) as the reference. Both server orders."""
     sh(f"uv venv -q --python 3.12 {VLLM_VENV}")
-    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python vllm")
+    pkg = f"vllm=={VLLM_PIN}" if VLLM_PIN else "vllm"
+    sh(f"uv pip install -q --python {VLLM_VENV}/bin/python {pkg}")
     sh(
         f"{VLLM_VENV}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'"
     )
@@ -399,6 +415,65 @@ def beat_phase() -> int:
             f"--out {OUT}/{BEAT_STEM}_{tag}.json --md {OUT}/{BEAT_STEM}_{tag}.md",
             cwd=REPO,
             check=False,
+        )
+    return rc
+
+
+def draftk_servers(ks: list[int]) -> list[str]:
+    """vLLM n-gram at each draft length, then spec_graph at each."""
+    return [f"vllm_ngram#k{k}" for k in ks] + [f"nanoserve_spec#k{k}" for k in ks]
+
+
+def parse_draftk_pick(pick: str) -> dict[int, tuple[int, int]]:
+    """'1=12/16,4=8/8' -> {1: (12, 16), 4: (8, 8)}: concurrency -> (vLLM k,
+    nanoserve k)."""
+    out = {}
+    for part in filter(None, pick.split(",")):
+        c, _, ks = part.partition("=")
+        v, _, n = ks.partition("/")
+        out[int(c)] = (int(v), int(n))
+    if not out:
+        raise ValueError(f"NANOSERVE_DRAFTK_PICK {pick!r}: want e.g. 1=12/16,4=8/8")
+    return out
+
+
+def draftk_compare(servers: list[str], conc: list[int], runs: int, stem: str) -> int:
+    """One bench.compare run on grounded-edit: spec_graph with earliest2-6
+    (its served default, named explicitly) and vLLM n-gram, 32 requests of
+    256 tokens per run, 8 warm-up requests per server, as in the beat phase."""
+    return sh(
+        f".venv/bin/python -m bench.compare --workload grounded-edit "
+        f"--servers {' '.join(servers)} --vllm-python {VLLM_VENV}/bin/python "
+        f"--engine {ENGINE} --spec-engine spec_graph --spec-lookup earliest2-6 "
+        f"--device cuda --model {MODEL} --concurrency {' '.join(map(str, conc))} "
+        f"--runs {runs} --requests 32 --max-tokens 256 --warmup 8 "
+        f"--wait-quiet 60 --max-swap-gb 0 --out {OUT}/{stem}.json --md {OUT}/{stem}.md",
+        cwd=REPO,
+        check=False,
+    )
+
+
+def draftk_tune_phase() -> int:
+    """The tuning pass: every length on both servers at c1 and c4, one run
+    per pass, two passes in opposite orders (2 runs per server and length),
+    so drift over the session lands on every length alike."""
+    install_vllm()
+    servers = draftk_servers(DRAFTK_LIST)
+    rc = draftk_compare(servers, [1, 4], 1, "draftk_tune_t4_pass_a")
+    rc |= draftk_compare(servers[::-1], [1, 4], 1, "draftk_tune_t4_pass_b")
+    return rc
+
+
+def draftk_score_phase() -> int:
+    """The scored session: the frozen lengths only, fresh runs (NANOSERVE_RUNS),
+    both server orders, one concurrency at a time (each has its own pick)."""
+    install_vllm()
+    rc = 0
+    for c, (kv, kn) in sorted(parse_draftk_pick(DRAFTK_PICK).items()):
+        v, n = f"vllm_ngram#k{kv}", f"nanoserve_spec#k{kn}"
+        rc |= draftk_compare([v, n], [c], int(RUNS), f"draftk_score_t4_c{c}_vllm_first")
+        rc |= draftk_compare(
+            [n, v], [c], int(RUNS), f"draftk_score_t4_c{c}_nanoserve_first"
         )
     return rc
 
@@ -728,6 +803,10 @@ def main() -> int:
         rc |= attnv2_phase()
     if "beat" in PHASES:
         rc |= beat_phase()
+    if "draftk_tune" in PHASES:
+        rc |= draftk_tune_phase()
+    if "draftk_score" in PHASES:
+        rc |= draftk_score_phase()
     for name in (
         "spec_check_t4_spec.json",
         "tp_check.json",

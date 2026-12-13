@@ -1,0 +1,598 @@
+"""The draft-length sweep (docs/draftk.md): per-server #kN in bench.compare,
+the Kaggle phases that run it, and bench.draftk_summary's curve, pick and score."""
+
+import importlib.util
+import json
+import os
+
+import pytest
+
+from bench import compare
+from bench import draftk_summary as ds
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _args(*argv):
+    return compare.parse_args(list(argv))
+
+
+# --------------------------------------------------------------------------
+# bench.compare: #kN
+# --------------------------------------------------------------------------
+def test_draft_k_suffix_sets_the_length_for_that_server_only():
+    args = _args(
+        "--servers",
+        "vllm_ngram#k12",
+        "vllm_ngram",
+        "nanoserve_spec#k16",
+        "nanoserve_spec@longest2-4#k4",
+        "nanoserve_spec",
+        "--spec-engine",
+        "spec_graph",
+    )
+    v12 = compare.server_spec("vllm_ngram#k12", args, 1)
+    v = compare.server_spec("vllm_ngram", args, 1)
+    n16 = compare.server_spec("nanoserve_spec#k16", args, 1)
+    n4 = compare.server_spec("nanoserve_spec@longest2-4#k4", args, 1)
+    n = compare.server_spec("nanoserve_spec", args, 1)
+    cfg = json.loads(v12.cmd[v12.cmd.index("--speculative-config") + 1])
+    base = json.loads(compare.DEFAULT_VLLM_SPEC)
+    assert cfg == {**base, "num_speculative_tokens": 12}
+    assert v.cmd[v.cmd.index("--speculative-config") + 1] == compare.DEFAULT_VLLM_SPEC
+    assert n16.cmd[n16.cmd.index("--draft-k") + 1] == "16"
+    assert n4.cmd[n4.cmd.index("--draft-k") + 1] == "4"
+    assert n4.cmd[n4.cmd.index("--spec-lookup") + 1] == "longest2-4"
+    assert "--draft-k" not in n.cmd
+    # distinct names, so the cells stay apart and the summary can read k back
+    assert (v12.name, v.name) == ("vllm/cuda+ngram+k12", "vllm/cuda+ngram")
+    assert n16.name == "nanoserve/spec_graph+k16"
+    assert n4.name == "nanoserve/spec_graph+k4+longest2-4"
+    assert [ds.draft_k(s.name) for s in (v12, n16, n4)] == [12, 16, 4]
+    # the overrides do not leak into the shared args
+    assert args.draft_k == 0  # the default: serve.py decides
+    assert args.vllm_spec_config == compare.DEFAULT_VLLM_SPEC
+
+
+def test_draft_k_suffix_overrides_a_global_draft_k():
+    args = _args("--servers", "nanoserve_spec#k12", "--draft-k", "6")
+    s = compare.server_spec("nanoserve_spec#k12", args, 4)
+    assert s.cmd[s.cmd.index("--draft-k") + 1] == "12"
+    plain = compare.server_spec("nanoserve_spec", args, 4)
+    assert plain.cmd[plain.cmd.index("--draft-k") + 1] == "6"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "nanoserve#k8",  # no speculation
+        "vllm#k8",
+        "vllm_ngram#8",
+        "vllm_ngram#k",
+        "vllm_ngram#k0",
+        f"vllm_ngram#k{compare.DRAFT_K_MAX + 1}",
+        "vllm_ngram#kx",
+        "nanoserve_spec@sideways3#k8",
+    ],
+)
+def test_bad_draft_k_suffixes_are_refused(bad):
+    with pytest.raises(SystemExit):
+        _args("--servers", bad)
+
+
+def test_the_reference_row_is_the_first_vllm_ngram_entry(tmp_path, monkeypatch):
+    """main picks the reference before any server starts: with only #kN
+    entries it must still be vLLM n-gram, under the first entry's name."""
+    seen = {}
+
+    def stop(*a, **k):
+        raise SystemExit(0)
+
+    monkeypatch.setattr(compare, "preflight", lambda args: None)
+    monkeypatch.setattr(compare, "environment", lambda args: {"load_avg_at_start": [0]})
+
+    real = compare.server_spec
+
+    def spy(which, args, C):
+        spec = real(which, args, C)
+        seen.setdefault("first", spec.name)
+        stop()
+
+    monkeypatch.setattr(compare, "server_spec", spy)
+    with pytest.raises(SystemExit):
+        compare.main(
+            [
+                "--servers",
+                "vllm_ngram#k12",
+                "nanoserve_spec#k16",
+                "--workload",
+                "grounded-edit",
+                "--out",
+                str(tmp_path / "r.json"),
+            ]
+        )
+    assert seen["first"] == "vllm/cuda+ngram+k12"
+
+
+# --------------------------------------------------------------------------
+# the Kaggle phases
+# --------------------------------------------------------------------------
+def _kaggle(monkeypatch, **env):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    spec = importlib.util.spec_from_file_location(
+        "kaggle_draftk", os.path.join(ROOT, "scripts", "kaggle_vllm_compare.py")
+    )
+    k = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(k)
+    cmds = []
+    monkeypatch.setattr(
+        k, "sh", lambda cmd, cwd=None, check=True: cmds.append(cmd) or 0
+    )
+    monkeypatch.setattr(k, "install_vllm", lambda: None)
+    return k, cmds
+
+
+def _servers(cmd):
+    words = cmd.split()
+    i = words.index("--servers") + 1
+    out = []
+    while not words[i].startswith("--"):
+        out.append(words[i])
+        i += 1
+    return out
+
+
+def test_tuning_pass_runs_every_length_twice_in_opposite_orders(monkeypatch):
+    k, cmds = _kaggle(monkeypatch, NANOSERVE_DRAFTK_LIST="8,12,16")
+    assert k.draftk_tune_phase() == 0
+    assert len(cmds) == 2
+    a, b = (_servers(c) for c in cmds)
+    assert a == [
+        "vllm_ngram#k8",
+        "vllm_ngram#k12",
+        "vllm_ngram#k16",
+        "nanoserve_spec#k8",
+        "nanoserve_spec#k12",
+        "nanoserve_spec#k16",
+    ]
+    assert b == a[::-1]
+    for c in cmds:
+        assert "--runs 1 " in c
+        assert "--concurrency 1 4 " in c
+        assert "--workload grounded-edit" in c
+        assert "--spec-engine spec_graph --spec-lookup earliest2-6" in c
+        assert "--requests 32 --max-tokens 256 --warmup 8" in c
+    assert "draftk_tune_t4_pass_a.json" in cmds[0]
+    assert "draftk_tune_t4_pass_b.json" in cmds[1]
+    # every server in a pass is parseable by bench.compare
+    for s in a:
+        compare.server_choice(s)
+
+
+def test_scored_session_serves_the_frozen_picks_in_both_orders(monkeypatch):
+    k, cmds = _kaggle(
+        monkeypatch, NANOSERVE_DRAFTK_PICK="4=8/12,1=12/16", NANOSERVE_RUNS="5"
+    )
+    assert k.draftk_score_phase() == 0
+    got = [(_servers(c), c.split("--concurrency ")[1].split()[0]) for c in cmds]
+    assert got == [
+        (["vllm_ngram#k12", "nanoserve_spec#k16"], "1"),
+        (["nanoserve_spec#k16", "vllm_ngram#k12"], "1"),
+        (["vllm_ngram#k8", "nanoserve_spec#k12"], "4"),
+        (["nanoserve_spec#k12", "vllm_ngram#k8"], "4"),
+    ]
+    assert all("--runs 5 " in c for c in cmds)
+    assert "draftk_score_t4_c1_vllm_first.json" in cmds[0]
+    assert "draftk_score_t4_c4_nanoserve_first.json" in cmds[3]
+
+
+def test_pick_parsing(monkeypatch):
+    k, _ = _kaggle(monkeypatch)
+    assert k.parse_draftk_pick("1=12/16,4=8/8") == {1: (12, 16), 4: (8, 8)}
+    with pytest.raises(ValueError):
+        k.parse_draftk_pick("")
+
+
+def test_vllm_pin(monkeypatch):
+    k, _ = _kaggle(monkeypatch, NANOSERVE_VLLM_PIN="0.34.0")
+    assert k.VLLM_PIN == "0.34.0"
+    src = open(os.path.join(ROOT, "scripts", "kaggle_vllm_compare.py")).read()
+    assert 'f"vllm=={VLLM_PIN}" if VLLM_PIN else "vllm"' in src
+
+
+# --------------------------------------------------------------------------
+# bench.draftk_summary
+# --------------------------------------------------------------------------
+def _policy_fixture(tmp_path):
+    """results/beat_policy_t4_*.json (the earliest2-6 session) with k8 names:
+    a real served session at k=8 on both servers."""
+    paths = []
+    for o in ("vllm_first", "nanoserve_first"):
+        with open(os.path.join(ROOT, "results", f"beat_policy_t4_{o}.json")) as f:
+            d = json.load(f)
+        d["cells"] = [c for c in d["cells"] if "recent3" not in c["server"]]
+        for c in d["cells"]:
+            c["server"] = (
+                c["server"].replace("ngram", "ngram+k8")
+                if c["server"].startswith("vllm")
+                else c["server"].replace("spec_graph", "spec_graph+k8")
+            )
+        p = tmp_path / f"{o}.json"
+        p.write_text(json.dumps(d))
+        paths.append(str(p))
+    return paths
+
+
+def test_curve_reproduces_the_committed_step_counts(tmp_path):
+    rows = {
+        (r["family"], r["concurrency"]): r for r in ds.curve(_policy_fixture(tmp_path))
+    }
+    # README: at concurrency 1 nanoserve verified 1,738 times per run and vLLM
+    # 1,803, 32 requests per run
+    assert rows[("nanoserve", 1)]["steps_per_request"] == [1738 / 32] * 2
+    assert rows[("vllm", 1)]["steps_per_request"] == [1803 / 32] * 2
+    # vLLM's accepted counter overcounts (drafts past max_tokens)
+    vb = rows[("vllm", 1)]
+    assert vb["steps_per_request"][0] > 53.0  # by drafts
+    n = rows[("nanoserve", 1)]
+    assert n["runs"] == 6 and n["errors"] == 0
+    assert round(n["tokens_per_step"][0], 2) == 4.70
+    for r in rows.values():
+        assert 10 < r["step_ms_mean"] < 60
+
+
+def test_pick_takes_the_highest_mean_and_the_smaller_k_on_a_tie():
+    rows = [
+        {"family": "vllm", "concurrency": 1, "k": 8, "tokens_per_s_mean": 200.0},
+        {"family": "vllm", "concurrency": 1, "k": 12, "tokens_per_s_mean": 210.0},
+        {"family": "vllm", "concurrency": 1, "k": 16, "tokens_per_s_mean": 205.0},
+        {"family": "nanoserve", "concurrency": 1, "k": 8, "tokens_per_s_mean": 230.0},
+        {"family": "nanoserve", "concurrency": 1, "k": 16, "tokens_per_s_mean": 230.0},
+        {"family": "nanoserve", "concurrency": 4, "k": 16, "tokens_per_s_mean": 1.0},
+        {"family": "nanoserve", "concurrency": 4, "k": 12, "tokens_per_s_mean": 2.0},
+    ]
+    assert ds.pick(rows) == {1: {"nanoserve": 8, "vllm": 12}, 4: {"nanoserve": 12}}
+
+
+def _score_file(tmp_path, name, c, n_runs, v_runs, n_first):
+    cells = [
+        {
+            "server": "nanoserve/spec_graph+k16+earliest2-6",
+            "concurrency": c,
+            "runs": [{"tokens_per_s": t} for t in n_runs],
+        },
+        {
+            "server": "vllm/cuda+ngram+k12",
+            "concurrency": c,
+            "runs": [{"tokens_per_s": t} for t in v_runs],
+        },
+    ]
+    p = tmp_path / name
+    p.write_text(json.dumps({"cells": cells if n_first else cells[::-1]}))
+    return str(p)
+
+
+@pytest.mark.parametrize(
+    "n_runs, v_runs, verdict",
+    [
+        ([115, 116, 117], [99, 100, 101], "win"),  # 1.16, apart
+        ([112, 113, 114], [99, 100, 101], "lead below target"),  # 1.13, apart
+        ([101, 106, 111], [99, 100, 101], "level"),  # 1.06, touching ranges
+        ([90, 91, 92], [99, 100, 101], "behind"),
+    ],
+)
+def test_score_verdicts(tmp_path, n_runs, v_runs, verdict):
+    paths = [
+        _score_file(tmp_path, "c1_vllm_first.json", 1, n_runs, v_runs, False),
+        _score_file(tmp_path, "c1_nanoserve_first.json", 1, n_runs, v_runs, True),
+    ]
+    res = ds.score(paths)
+    assert res["concurrency"]["1"]["verdict"] == verdict
+    assert res["win"] == (verdict == "win")
+
+
+def test_a_win_needs_both_orders(tmp_path):
+    one = [_score_file(tmp_path, "c1_vllm_first.json", 1, [120] * 3, [100] * 3, False)]
+    res = ds.score(one)
+    assert res["concurrency"]["1"]["verdict"] == "incomplete"
+    assert not res["win"]
+    two = one + [
+        _score_file(
+            tmp_path, "c1_nanoserve_first.json", 1, [112, 113, 114], [100] * 3, True
+        )
+    ]
+    res = ds.score(two)
+    assert res["concurrency"]["1"]["verdict"] == "lead below target"
+    assert not res["win"]
+
+
+def test_the_target_is_at_or_above_1_15(tmp_path):
+    # exactly 1.15 with ranges apart counts; just under does not
+    paths = [
+        _score_file(tmp_path, "c1_vllm_first.json", 1, [115.0] * 3, [100.0] * 3, False),
+        _score_file(
+            tmp_path, "c1_nanoserve_first.json", 1, [115.0] * 3, [100.0] * 3, True
+        ),
+    ]
+    assert ds.score(paths)["win"]
+    paths[1] = _score_file(
+        tmp_path, "c1_nanoserve_first.json", 1, [114.9] * 3, [100.0] * 3, True
+    )
+    assert not ds.score(paths)["win"]
+
+
+# --------------------------------------------------------------------------
+# the CPU replay behind docs/draftk.md's "Why"
+# --------------------------------------------------------------------------
+def _replay():
+    with open(os.path.join(ROOT, "results", "draftk", "replay_cpu.json")) as f:
+        return json.load(f)
+
+
+def test_one_candidate_is_the_served_lookup():
+    """candidates(n=1) is earliest2-6's draft, so the candidate replay at n=1
+    counts what draft_sim counts for the served policy."""
+    from bench import draft_sim, draftk_replay
+    from server.spec_draft import match_lookup
+
+    with open(draftk_replay.REFS) as f:
+        refs = json.load(f)
+    sub = {k: refs[k][:3] for k in ("prompt_ids", "output_ids")}
+    for k in (8, 16):
+        r = draftk_replay.replay_candidates(sub, k, 1)
+        assert r["steps"] == draft_sim.score(sub, k)["earliest2-6"]["steps"]
+        assert r["rows_per_step_tree"] == r["rows_per_step_flat"]
+    ctx = sub["prompt_ids"][0] + sub["output_ids"][0][:40]
+    assert list(draftk_replay.candidates(ctx, 8, 1)[0]) == match_lookup(
+        ctx, 6, 2, 8, "earliest"
+    )
+    more = draftk_replay.candidates(ctx, 8, 4)
+    assert len(set(more)) == len(more)
+
+
+def test_the_doc_quotes_the_committed_replay():
+    doc = open(os.path.join(ROOT, "docs", "draftk.md")).read()
+    r = _replay()
+    steps = r["steps_by_length"]
+    row = " | ".join(
+        f"{steps[str(k)]['earliest2-6']:,}" for k in (4, 8, 12, 16, 24, 32)
+    )
+    assert f"| steps per run | {row} |" in doc.replace("|---", "")
+    assert steps["8"]["longest2-4"] == 1803 and "1,803" in doc
+    assert f"{steps['16']['longest2-4']:,} at\nk=16" in doc or "1,431 at" in doc
+    ratio = steps["16"]["earliest2-6"] / steps["8"]["earliest2-6"]
+    assert f"{ratio:.3f} of the steps" in doc
+    c = r["candidates"]
+    assert (c["k16_n1"]["steps"], c["k16_n4"]["steps"]) == (1380, 1327)
+    drop = 1 - c["k16_n4"]["steps"] / c["k16_n1"]["steps"]
+    assert f"at most {100 * drop:.1f}%" in doc
+    rows = c["k16_n4"]["rows_per_step_tree"] / c["k16_n1"]["rows_per_step_tree"]
+    assert 1.55 < rows < 1.65  # "about 60% more rows"
+
+
+def test_a_ratio_over_target_with_overlapping_ranges_is_not_a_win(tmp_path):
+    # mean 1.15 over vLLM but one run inside vLLM's range: level, not a win
+    paths = [
+        _score_file(
+            tmp_path, "c1_vllm_first.json", 1, [100, 115, 130], [99, 100, 101], False
+        ),
+        _score_file(
+            tmp_path,
+            "c1_nanoserve_first.json",
+            1,
+            [100, 115, 130],
+            [99, 100, 101],
+            True,
+        ),
+    ]
+    res = ds.score(paths)
+    assert res["concurrency"]["1"]["vllm_first"]["ratio"] == pytest.approx(1.15)
+    assert res["concurrency"]["1"]["verdict"] == "level"
+    assert not res["win"]
+
+
+# --------------------------------------------------------------------------
+# the prediction (docs/draftk.md): append-only, and quoting committed data
+# --------------------------------------------------------------------------
+# docs/draftk.md as pushed at 2a10b06, before the tuning pass ran
+PREREG_BYTES = 6465
+PREREG_SHA256 = "0beb7936bd1252a2c6c95843759c8ab36b1b09504e352a2147496c59473a0278"
+
+
+def _doc():
+    with open(os.path.join(ROOT, "docs", "draftk.md"), "rb") as f:
+        return f.read()
+
+
+# docs/draftk.md as pushed at a6b163d: the tuning pass and the prediction
+PRED_BYTES = 10920
+PRED_SHA256 = "ed85a351a8261a8c3fa0c1acae3f888a7cae489a3bf15ce18654336c25158f9d"
+
+
+def test_the_pre_registration_is_a_byte_prefix():
+    import hashlib
+
+    assert hashlib.sha256(_doc()[:PREREG_BYTES]).hexdigest() == PREREG_SHA256
+    assert hashlib.sha256(_doc()[:PRED_BYTES]).hexdigest() == PRED_SHA256
+
+
+def test_the_doc_quotes_the_committed_tuning_curve():
+    doc = _doc().decode()
+    block = doc.split("<!-- draftk-curve:start -->")[1].split(
+        "<!-- draftk-curve:end -->"
+    )[0]
+    md = open(os.path.join(ROOT, "results", "draftk", "tune_curve.md")).read()
+    assert block.strip() == md.strip()
+    # and the committed curve is what the summary makes of the committed runs
+    tune = os.path.join(ROOT, "results", "draftk", "tune")
+    rows = ds.curve(
+        [os.path.join(tune, f"draftk_tune_t4_pass_{p}.json") for p in ("a", "b")]
+    )
+    assert ds.render_curve(rows, ds.pick(rows)) == md
+
+
+def test_the_frozen_picks_are_the_rule_applied():
+    with open(os.path.join(ROOT, "results", "draftk", "tune_curve.json")) as f:
+        cur = json.load(f)
+    picks = {int(c): v for c, v in cur["picks"].items()}
+    assert picks == ds.pick(cur["rows"])
+    pick_env = ",".join(
+        f"{c}={v['vllm']}/{v['nanoserve']}" for c, v in sorted(picks.items())
+    )
+    doc = _doc().decode()
+    assert f"`NANOSERVE_DRAFTK_PICK={pick_env}`" in doc
+    for c, v in picks.items():
+        assert f"| {c} | {v['vllm']} | {v['nanoserve']} |" in doc
+    # the tuning means quoted for the picks
+    mean = {
+        (r["family"], r["concurrency"], r["k"]): r["tokens_per_s_mean"]
+        for r in cur["rows"]
+    }
+    for c in (1, 4):
+        n = mean[("nanoserve", c, picks[c]["nanoserve"])]
+        v = mean[("vllm", c, picks[c]["vllm"])]
+        flat = " ".join(doc.split())  # the prose wraps
+        assert f"{n / v:.3f}" in flat and f"{n:.1f} against {v:.1f}" in flat
+
+
+def test_the_tuning_pass_texts_agree_everywhere():
+    shas: dict[int, set] = {}
+    for p in ("a", "b"):
+        path = os.path.join(
+            ROOT, "results", "draftk", "tune", f"draftk_tune_t4_pass_{p}.json"
+        )
+        with open(path) as f:
+            d = json.load(f)
+        assert d["complete"] and d["environment"]["git"] == "2a10b06"
+        assert d["environment"]["vllm"] == "0.34.0"
+        for c in d["cells"]:
+            for r in c["runs"]:
+                assert r["errors"] == 0
+                for s in r["samples"]:
+                    shas.setdefault(s["prompt_id"], set()).add(s["text_sha"])
+    assert len(shas) == 32 and all(len(v) == 1 for v in shas.values())
+
+
+def test_behind_needs_both_orders(tmp_path):
+    # vLLM apart above in one order only: level, not behind
+    paths = [
+        _score_file(
+            tmp_path, "c1_vllm_first.json", 1, [90, 91, 92], [99, 100, 101], False
+        ),
+        _score_file(
+            tmp_path, "c1_nanoserve_first.json", 1, [95, 100, 105], [99, 100, 101], True
+        ),
+    ]
+    assert ds.score(paths)["concurrency"]["1"]["verdict"] == "level"
+
+
+# --------------------------------------------------------------------------
+# predict: items 1-4 of the prediction, scored mechanically
+# --------------------------------------------------------------------------
+def _scored_from_tuning(tmp_path, k=12, edit=None):
+    """Score-session-shaped files (one per concurrency and order, vLLM and
+    nanoserve at k) cut from the committed tuning pass: pass a stands in for
+    vllm_first, pass b for nanoserve_first."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for p, order in (("a", "vllm_first"), ("b", "nanoserve_first")):
+        path = os.path.join(
+            ROOT, "results", "draftk", "tune", f"draftk_tune_t4_pass_{p}.json"
+        )
+        with open(path) as f:
+            d = json.load(f)
+        for c in (1, 4):
+            cells = [
+                x
+                for x in d["cells"]
+                if x["concurrency"] == c and ds.draft_k(x["server"]) == k
+            ]
+            assert len(cells) == 2
+            out = {**d, "cells": json.loads(json.dumps(cells))}
+            if edit:
+                edit(out, c, order)
+            q = tmp_path / f"draftk_score_t4_c{c}_{order}.json"
+            q.write_text(json.dumps(out))
+            paths.append(str(q))
+    return paths
+
+
+def test_predict_on_the_tuning_runs_holds_every_item(tmp_path):
+    res = ds.predict(_scored_from_tuning(tmp_path), runs=1)
+    assert res["complete"]
+    assert {i: v["holds"] for i, v in res["items"].items()} == {
+        "1": True,
+        "2": True,
+        "3": True,
+        "4": True,
+    }
+    tps = res["items"]["3"]["tokens_per_step"]
+    assert len(tps) == 8  # two servers x two concurrencies x two orders
+    assert round(tps["nanoserve_c1_vllm_first"], 3) == 5.447
+    assert round(tps["vllm_c4_nanoserve_first"], 3) == 5.204
+    # item 4 pools both orders' runs at c1: here one run per order
+    step = res["items"]["4"]["step_ms_c1_mean"]
+    assert round(step["nanoserve"], 2) == 21.36 and round(step["vllm"], 2) == 20.25
+
+
+def test_predict_misses(tmp_path):
+    def slow_vllm(d, c, order):
+        for cell in d["cells"]:
+            if cell["server"].startswith("vllm"):
+                for r in cell["runs"]:
+                    r["tokens_per_s"] *= 0.8  # nanoserve ~1.26x, apart
+                    for s in r["samples"]:
+                        s["t_end"] = s["t_first"] + (s["t_end"] - s["t_first"]) * 1.25
+
+    res = ds.predict(_scored_from_tuning(tmp_path / "a", edit=slow_vllm), runs=1)
+    held = {i: v["holds"] for i, v in res["items"].items()}
+    assert held == {"1": False, "2": False, "3": True, "4": False}
+
+    def fewer_accepted(d, c, order):
+        if c == 4 and order == "nanoserve_first":
+            for cell in d["cells"]:
+                if cell["server"].startswith("nanoserve"):
+                    cell["spec_counters"]["nanoserve_spec_accepted_tokens_total"] -= 300
+
+    res = ds.predict(_scored_from_tuning(tmp_path / "b", edit=fewer_accepted), runs=1)
+    held = {i: v["holds"] for i, v in res["items"].items()}
+    assert held == {"1": True, "2": True, "3": False, "4": True}
+
+    # one order missing: nothing holds that needs both
+    paths = [
+        p for p in _scored_from_tuning(tmp_path / "c") if "c4_nanoserve_first" not in p
+    ]
+    res = ds.predict(paths, runs=1)
+    assert not res["complete"]
+    assert not res["items"]["1"]["holds"] and not res["items"]["2"]["holds"]
+    assert not res["items"]["3"]["holds"]
+
+
+def test_predict_bands_are_the_doc_s():
+    flat = " ".join(_doc().decode().split())
+    lo, hi = ds.PRED_RATIO
+    assert f"{lo:.2f} to {hi:.2f} times vLLM's" in flat
+    for fam, v in ds.PRED_TOKENS_PER_STEP.items():
+        assert f"{v:.2f} for {dict(vllm='vLLM').get(fam, fam)}" in flat
+    assert f"within {ds.PRED_TOKENS_PER_STEP_TOL:.2f}" in flat
+    n, v = ds.PRED_STEP_MS_C1["nanoserve"], ds.PRED_STEP_MS_C1["vllm"]
+    assert (
+        f"{n[0]:.1f} to {n[1]:.1f} ms, and vLLM's {v[0]:.1f} to {v[1]:.1f} ms" in flat
+    )
+
+
+def test_predict_needs_both_concurrencies_and_every_run(tmp_path):
+    every = _scored_from_tuning(tmp_path, edit=None)
+    # c1 only (a session cut off before c4): complete is False, nothing holds
+    c1 = [p for p in every if "_c1_" in p]
+    res = ds.predict(c1, runs=1)
+    assert not res["complete"]
+    assert not any(v["holds"] for v in res["items"].values())
+    # a run short of what the session was asked for: nothing holds either
+    res = ds.predict(every, runs=2)
+    assert not res["complete"]
+    assert not any(v["holds"] for v in res["items"].values())
+    # the scored session's shape, as the doc freezes it
+    assert ds.PRED_CONCURRENCY == {"1", "4"} and ds.PRED_RUNS == 5
+    assert "`NANOSERVE_RUNS=5`" in _doc().decode()
