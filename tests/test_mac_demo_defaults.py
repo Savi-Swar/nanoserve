@@ -634,15 +634,16 @@ def test_attempts_7_and_8_are_as_addendum_4_says(doc):
         assert s in doc, s
 
 
-def test_the_scored_on_first_is_attempt_8s_and_passes_either_growth_count(doc):
-    on = _j(AB, "on_first.json")
+def test_attempt_8s_on_first_passed_either_growth_count(doc):
+    # scored under addendum 4, withdrawn by addendum 5; moved to unscored/ by the result
+    on = _j(A8, "on_first.json")
     env = on["environment"]
     assert on["complete"] is True and env["git"] == "53ad645" and not env["git_dirty"]
     assert "HARD mps A/B attempt8" in env["bench_lock"]
     assert env["swap_used_mb_at_start"] == 7834.25
     assert round(env["swap_growth_mb_max"]) == 177
     assert on["args"]["max_swap_gb"] == 0.0 and on["args"]["max_swap_growth_gb"] == 1.0
-    mon = _j(AB, "on_first_attempt8", "mon_summary.json")
+    mon = _j(A8, "on_first_mon_summary.json")
     assert mon["aborted"] is None
     assert mon["ac_throughout"] and mon["lid_open_throughout"]
     assert [c["timed"]["swapouts_delta"] for c in mon["cells"]] == [0, 0, 0, 0]
@@ -652,7 +653,7 @@ def test_the_scored_on_first_is_attempt_8s_and_passes_either_growth_count(doc):
         0,
         5044,
     ]
-    with open(os.path.join(AB, "on_first_attempt8", "mon.jsonl")) as f:
+    with open(os.path.join(A8, "on_first_mon.jsonl")) as f:
         log = [json.loads(ln) for ln in f if '"perf"' in ln]
     assert round(max(s["swap_mb"] for s in log) - log[0]["swap_mb"]) == 201
     for c in mon["cells"]:
@@ -875,7 +876,7 @@ def test_addendum_5_states_what_it_withdraws_and_checks(doc):
 def test_addendum_5_quotes_the_withdrawn_session_as_item_2_counts_it(doc):
     """Verifier's condition 1 on PR 66: the withdrawn on_first's c4 TTFT, by
     item 2's statistic (the median of the runs' p50s), from its own record."""
-    on = _j(AB, "on_first.json")
+    on = _j(A8, "on_first.json")
     assert on["environment"]["git"] == "53ad645"
     c4 = {c["server"]: c for c in on["cells"] if c["concurrency"] == 4}
     runs = {k: sorted(r["ttft_p50_ms"] for r in c["runs"]) for k, c in c4.items()}
@@ -1017,3 +1018,345 @@ def test_the_watch_aborts_a_background_priority_python_and_only_that(tmp_path, b
         assert "QOS ABORT t:" in (tmp_path / "gate.log").read_text()
     else:
         assert all(l.split()[2:4] == ["31", "0"] for l in qos.splitlines()), qos
+
+
+# --- the result (2026-12-13) ----------------------------------------------
+
+ADDENDUM_5_MERGED = "13bb5a9"  # main with addendum 5; attempt 15 ran on it
+MDD = os.path.join(ROOT, "results", "mac_demo_defaults")
+A15 = os.path.join(AB, "attempt15")
+
+
+def _score_module():
+    spec = importlib.util.spec_from_file_location(
+        "mdd_score", os.path.join(MDD, "score.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_result_follows_the_merged_addendum_5():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{ADDENDUM_5_MERGED}:docs/mac_demo_defaults.md").stdout
+    assert merged and "## Result (2026-12-13)" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert text[len(merged) :].lstrip().startswith("## Result (2026-12-13)")
+
+
+def test_addendum_5_keeps_condition_2_as_written(doc):
+    # verifier's note on PR 66: the condition-2 sentence had no test
+    assert "It does not leave this only to a table further down." in doc
+
+
+def test_the_scored_sessions_are_attempt_15s_and_clean():
+    for order in ("off_first", "on_first"):
+        d = _j(AB, f"{order}.json")
+        env = d["environment"]
+        assert d["complete"] is True and env["git"] == ADDENDUM_5_MERGED
+        assert not env["git_dirty"] and env["bg_work"] is False
+        assert "HARD mps A/B attempt15" in env["bench_lock"]
+        mon = _j(A15, f"{order}_mon_summary.json")
+        assert mon["aborted"] is None
+        assert [c["timed"]["swapouts_delta"] for c in mon["cells"]] == [0, 0, 0, 0]
+
+
+def test_the_scored_sessions_ran_at_normal_priority(doc):
+    with open(os.path.join(A15, "gate.log")) as f:
+        gate = f.read()
+    # the first session armed after addendum 5 merged, and the only one
+    assert gate.startswith(
+        "=== attempt15 armed (both orders) with main 13bb5a9's driver"
+    )
+    assert gate.count(" armed ") == 2 and gate.count("HARD taken") == 1
+    assert "qos probe through guarded: pri=31 nice=0; driver pri=31 nice=0" in gate
+    assert "attempt15 lock released rc=0" in gate
+    counts = {}
+    for order in ("off_first", "on_first"):
+        with open(os.path.join(A15, f"{order}_qos.log")) as f:
+            head, *rows = f.read().splitlines()
+        assert "pri=31 nice=0" in head
+        assert rows and all(r.split()[2:4] == ["31", "0"] for r in rows)
+        counts[order] = len(rows)
+    assert (
+        f"{counts['off_first']} readings in `off_first` and {counts['on_first']} in "
+        "`on_first`, all"
+    ) in " ".join(doc.split())
+
+
+def test_the_scorer_reproduces_the_committed_results():
+    sc = _score_module()
+    a8 = os.path.join(A8, "on_first.json")
+    off, on = os.path.join(AB, "off_first.json"), os.path.join(AB, "on_first.json")
+    flagged = [("nanoserve/paged", 4, 1)]
+    for name, o, n in (
+        ("result.json", sc.load(off), sc.load(on)),
+        ("result_counterfactual_attempt8.json", sc.load(off), sc.load(a8)),
+        ("result_without_flagged_run.json", sc.load(off, flagged), sc.load(on)),
+    ):
+        assert json.loads(json.dumps(sc.score(o, n))) == _j(MDD, name), name
+
+
+def test_the_flagged_run_is_the_one_the_result_names():
+    with open(os.path.join(A15, "off_first.log")) as f:
+        log = f.read()
+    assert log.count("gave up waiting after 900s; running anyway") == 1
+    cell = log[: log.index("gave up waiting")].rsplit("=== ", 1)[1]
+    assert cell.startswith("nanoserve/paged  concurrency=4")
+    assert "waiting for a quiet machine before run 1" in cell
+    with open(os.path.join(A15, "on_first.log")) as f:
+        assert "gave up waiting" not in f.read()
+
+
+def _verdict_word(holds: bool, item: str) -> str:
+    return "holds" if holds else ("misses on size" if item == "2" else "misses")
+
+
+def test_the_summary_states_the_scores(doc):
+    flat = " ".join(doc.split())
+    res = _j(MDD, "result.json")
+    cf = _j(MDD, "result_counterfactual_attempt8.json")
+    orders = ("off_first", "on_first", "pooled")
+    assert res["verdict"] == {"1": True, "2": False, "3": True, "4": True, "5": True}
+    assert cf["verdict"] == {"1": False, "2": False, "3": True, "4": True, "5": False}
+    assert res["claim_first_token_sooner"] and not cf["claim_first_token_sooner"]
+    assert not res["prefill_first_off"] and not cf["prefill_first_off"]
+    # item 2 misses on size only: sooner with ranges apart everywhere
+    assert all(res[o]["2"]["sooner_with_ranges_apart"] for o in orders)
+    sav = ", ".join(f"{res[o]['2']['saving_ms']:.1f}" for o in orders[:2])
+    assert f"the saving is {sav} and {res['pooled']['2']['saving_ms']:.1f} ms" in flat
+    for row, key, fmt in (
+        ("1", "tokens_per_s_ratio", "{:.4f}"),
+        ("3", "tpot_ratio", "{:.4f}"),
+        ("4", "tokens_per_s_ratio", "{:.4f}"),
+    ):
+        for r in (res, cf):
+            assert ", ".join(fmt.format(r[o][row][key]) for o in orders) in flat, (
+                row,
+                r,
+            )
+    for r in (res, cf):
+        for i in "12345":
+            assert f"**{_verdict_word(r['verdict'][i], i)}**" in flat
+    a, b = res["5"]["nanoserve_c1_median_tokens_per_s"].values()
+    assert f"{a:.2f} against {b:.2f} tok/s ({res['5']['diff_pct']:.2f}%)" in flat
+    a, b = cf["5"]["nanoserve_c1_median_tokens_per_s"].values()
+    assert f"{a:.2f} against {b:.2f} tok/s ({cf['5']['diff_pct']:.0f}%)" in flat
+    i2 = cf["on_first"]["2"]
+    assert f"(median {i2['median_on']} against {i2['median_off']} ms)" in flat
+    nf = _j(MDD, "result_without_flagged_run.json")
+    assert nf["verdict"] == res["verdict"]
+    assert (
+        f"`off_first`'s saving becomes {nf['off_first']['2']['saving_ms']} ms" in flat
+    )
+
+
+def test_the_timer_table_follows_the_timer_record(doc):
+    with open(os.path.join(MDD, "timer", "timer_20261213.jsonl")) as f:
+        rows = [json.loads(ln) for ln in f if '"arm"' in ln]
+    flat = " ".join(doc.split())
+    for arm, pri in (("normal", 31), ("utility", 20), ("bg", 4)):
+        r = [x for x in rows if x["arm"] == arm]
+        assert (
+            len(r) == 4
+            and {x["pri"] for x in r} == {pri}
+            and {x["nice"] for x in r} == {0}
+        )
+        p50 = sorted(x["wake_ms_p50"] for x in r)
+        p99 = sorted(x["wake_ms_p99"] for x in r)
+        nd = 2 if arm == "normal" else 1
+        assert f"| {pri} / 0 | {p50[0]:.{nd}f} to {p50[-1]:.{nd}f} ms | " in flat, arm
+        assert f"{p99[0]:.{nd}f} to {p99[-1]:.{nd}f} ms |" in flat, arm
+
+
+def test_the_scorer_reads_ranges_and_bands_as_the_prediction_does():
+    sc = _score_module()
+
+    def sess(on4, off4, tpot=(20.0, 20.0), tps4=(100.0, 100.0)):
+        def runs(ttft, tp, tps):
+            return [
+                {"run": i, "ttft_p50_ms": t, "tpot_p50_ms": tp, "tokens_per_s": tps}
+                for i, t in enumerate(ttft)
+            ]
+
+        return {
+            (sc.ON, 1): runs([25, 26, 27], 17.0, 56.0),
+            (sc.OFF, 1): runs([25, 26, 27], 17.0, 56.0),
+            (sc.ON, 4): runs(on4, tpot[0], tps4[0]),
+            (sc.OFF, 4): runs(off4, tpot[1], tps4[1]),
+        }
+
+    # 30 ms sooner, apart: holds; 20 ms: direction only; touching ranges: not apart
+    s = sess([60, 61, 62], [90, 91, 92])
+    assert sc.score(s, s)["verdict"]["2"] is True
+    s = sess([60, 61, 62], [80, 81, 82])
+    r = sc.score(s, s)
+    assert r["verdict"]["2"] is False and r["claim_first_token_sooner"] is True
+    s = sess([60, 61, 82], [82, 90, 100])
+    assert sc.score(s, s)["claim_first_token_sooner"] is False
+    # worse with ranges apart in one order turns the flag off
+    worse = sess([100, 101, 102], [60, 61, 62])
+    assert (
+        sc.score(sess([60, 61, 62], [90, 91, 92]), worse)["prefill_first_off"] is True
+    )
+
+    # TPOT band 0.97-1.03; throughput band 0.99-1.04
+    def ok(i, **kw):
+        s = sess([60] * 3, [90] * 3, **kw)
+        return sc.score(s, s)["verdict"][i]
+
+    assert ok("3", tpot=(20.5, 20.0)) and not ok("3", tpot=(20.7, 20.0))
+    assert ok("4", tps4=(103.5, 100.0)) and not ok("4", tps4=(98.0, 100.0))
+    # a slower decode with ranges apart turns the flag off on its own
+    slow = sess([60] * 3, [90] * 3, tpot=(25.0, 20.0))
+    assert sc.score(slow, slow)["prefill_first_off"] is True
+    # ranges that touch overlap: item 1 still holds when c1 TTFTs share an end
+    t = sess([60] * 3, [90] * 3)
+    t[(sc.OFF, 1)] = [
+        dict(r, ttft_p50_ms=v) for r, v in zip(t[(sc.OFF, 1)], [27, 28, 29])
+    ]
+    assert sc.score(t, t)["verdict"]["1"] is True
+
+
+def _secs(a: str, b: str) -> int:
+    h1, m1, s1 = map(int, a.split(":"))
+    h2, m2, s2 = map(int, b.split(":"))
+    return (h2 * 3600 + m2 * 60 + s2) - (h1 * 3600 + m1 * 60 + s1)
+
+
+def test_off_firsts_extra_time_is_one_cells_quiet_waits(doc):
+    """Verifier on PR 67: off_first ran 3x on_first's wall time; the records say why."""
+    long = []
+    for order in ("off_first", "on_first"):
+        d = _j(AB, f"{order}.json")
+        assert all(c["pre_run"]["settle"]["waited_s"] == 60.0 for c in d["cells"])
+        for c in _j(A15, f"{order}_mon_summary.json")["cells"]:
+            st, tw = c["startup"], c["timed"]
+            assert 85 <= _secs(st["from_utc"], st["to_utc"]) <= 89
+            w = _secs(tw["from_utc"], tw["to_utc"])
+            if w > 90:
+                long.append((order, c["cell"], tw["from_utc"], tw["to_utc"], w))
+    assert long == [("off_first", "nanoserve/paged c4", "07:34:40", "07:57:45", 1385)]
+    with open(os.path.join(A15, "off_first.log")) as f:
+        cell = f.read().split("=== nanoserve/paged  concurrency=4")[1].split("===")[0]
+    assert "waiting for a quiet machine before run 1" in cell
+    assert "gave up waiting after 900s" in cell
+    assert "waiting for a quiet machine before run 2" in cell
+    assert "timed window ran from 07:34:40Z to 07:57:45Z: 23 min 5 s" in " ".join(
+        doc.split()
+    )
+
+
+def test_the_summary_gives_the_priority_speedup_from_the_runs(doc):
+    def med(path, server, conc, k):
+        (c,) = [
+            x
+            for x in _j(path)["cells"]
+            if x["server"] == server and x["concurrency"] == conc
+        ]
+        return statistics.median(r[k] for r in c["runs"])
+
+    new, old = os.path.join(AB, "on_first.json"), os.path.join(A8, "on_first.json")
+    srv = "nanoserve/paged"
+    ratios = [
+        med(new, srv, c, "tokens_per_s") / med(old, srv, c, "tokens_per_s")
+        for c in (1, 4)
+    ] + [
+        med(old, srv, c, "tpot_p50_ms") / med(new, srv, c, "tpot_p50_ms")
+        for c in (1, 4)
+    ]
+    lo, hi = min(ratios), max(ratios)
+    summary = doc.split("### Summary")[1].split("### The runs")[0]
+    assert f"ran {lo:.1f} to {hi:.1f} times faster" in " ".join(summary.split())
+
+
+def test_the_contended_runs_are_the_ones_compare_lists(doc):
+    """Verifier on PR 67: compare's CONTENTION blocks name three runs, not one."""
+    listed = []
+    for order in ("off_first", "on_first"):
+        with open(os.path.join(A15, f"{order}.log")) as f:
+            block = f.read().split("CONTENTION:")[1].split("Output agreement")[0]
+        listed += [(order, ln) for ln in block.splitlines() if ln.startswith("- ")]
+    assert listed == [
+        (
+            "off_first",
+            "- nanoserve/paged concurrency 4 run 0: Claude Helper (Renderer) 1177 MB resident",
+        ),
+        (
+            "off_first",
+            "- nanoserve/paged concurrency 4 run 1: Claude Helper (Renderer) 1204 MB resident",
+        ),
+        ("on_first", "- nanoserve/paged concurrency 1 run 0: Python 85.5% CPU"),
+    ]
+    sc = _score_module()
+    off = sc.load(
+        os.path.join(AB, "off_first.json"),
+        [("nanoserve/paged", 4, 0), ("nanoserve/paged", 4, 1)],
+    )
+    on = sc.load(os.path.join(AB, "on_first.json"), [("nanoserve/paged", 1, 0)])
+    r = json.loads(json.dumps(sc.score(off, on)))
+    assert r == _j(MDD, "result_without_contended_runs.json")
+    assert r["verdict"] == _j(MDD, "result.json")["verdict"]
+    assert r["claim_first_token_sooner"] and not r["prefill_first_off"]
+    flat = " ".join(doc.split())
+    assert f"`off_first`'s saving is {r['off_first']['2']['saving_ms']} ms" in flat
+    assert f"with item 5's difference at {r['5']['diff_pct']}%" in flat
+    off_only = sc.score(off, sc.load(os.path.join(AB, "on_first.json")))
+    assert (
+        f"`on_first`'s stays {off_only['on_first']['2']['saving_ms']} ms and the pooled saving "
+        f"is {off_only['pooled']['2']['saving_ms']} ms"
+    ) in flat
+
+
+def test_the_scorer_checks_item_1s_overlap_and_item_3s_lower_band():
+    # verifier's surviving mutants on PR 67, equivalent on the real data
+    sc = _score_module()
+
+    def sess(c1_off, tpot_on):
+        def runs(ttft, tp):
+            return [
+                {"run": i, "ttft_p50_ms": t, "tpot_p50_ms": tp, "tokens_per_s": 56.0}
+                for i, t in enumerate(ttft)
+            ]
+
+        return {
+            (sc.ON, 1): runs([25, 26, 27], 17.0),
+            (sc.OFF, 1): runs(c1_off, 17.0),
+            (sc.ON, 4): runs([60, 61, 62], tpot_on),
+            (sc.OFF, 4): runs([90, 91, 92], 20.0),
+        }
+
+    s = sess([30, 31, 32], 20.0)  # c1 TTFT ranges apart: item 1 misses
+    assert sc.score(s, s)["verdict"]["1"] is False
+    s = sess([25, 26, 27], 19.2)  # TPOT ratio 0.96: under 0.97
+    assert sc.score(s, s)["verdict"]["3"] is False
+    s = sess([25, 26, 27], 19.5)  # 0.975: inside
+    assert sc.score(s, s)["verdict"]["3"] is True
+
+
+def test_the_priority_comparison_is_labelled_an_inference(doc):
+    """Verifier on PR 67: two sessions, not an A/B of priority, against one session."""
+    flat = " ".join(doc.split())
+    summary = " ".join(doc.split("### Summary")[1].split("### The runs")[0].split())
+    assert "(attributed to priority)" in summary
+    assert "an inference from two sessions, not a controlled comparison" in summary
+    assert "than in attempt 8's `on_first`, which ran at background priority" in summary
+    assert "of every earlier session" not in flat
+    section = " ".join(
+        doc.split("### Normal priority against background priority")[1]
+        .split("### The live demo")[0]
+        .split()
+    )
+    assert "attributed to priority, as an inference" in section
+    assert "not an A/B of priority" in section
+    a8 = _j(A8, "on_first.json")["environment"]
+    a15 = _j(AB, "on_first.json")["environment"]
+    assert a8["git"] == "53ad645" and round(a8["swap_used_mb_at_start"]) == 7834
+    assert f"({round(a8['swap_used_mb_at_start']):,} MB, against" in section
+    assert a15["git"] == ADDENDUM_5_MERGED
+    assert (
+        f"against {round(a15['swap_used_mb_at_start']):,} MB at the start of attempt 15's"
+    ) in section

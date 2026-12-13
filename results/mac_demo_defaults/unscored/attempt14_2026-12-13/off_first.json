@@ -1,0 +1,387 @@
+{
+ "environment": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "1baf642",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-13T06:06:41Z HARD mps A/B attempt14 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+   2.55419921875,
+   3.6064453125,
+   3.72119140625
+  ],
+  "date": "2026-12-13T01:06-05:00",
+  "swap_used_mb_at_start": 5803.62,
+  "mem_available_mb_at_start": 6145.453125,
+  "foreign_cpu_at_start": [],
+  "foreign_mem_at_start": [
+   [
+    "Claude Helper (Renderer)",
+    1159
+   ]
+  ],
+  "memory_free_pct_at_start": 75.0,
+  "swap_growth_mb_max": 0.0
+ },
+ "args": {
+  "servers": [
+   "nanoserve",
+   "nanoserve_default"
+  ],
+  "concurrency": [
+   1,
+   4
+  ],
+  "runs": 3,
+  "requests": null,
+  "max_tokens": 128,
+  "workload": "short",
+  "warmup": 4,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "/Users/savi/Projects/nanoserve-demo/models/qwen2.5-1.5b-instruct-fp16.gguf",
+  "engine": "paged",
+  "device": "mps",
+  "dtype": null,
+  "quant": null,
+  "spec_engine": "spec_cont",
+  "draft_lookup": 0,
+  "draft_k": 0,
+  "spec_lookup": null,
+  "vllm_spec_config": "{\"method\": \"ngram\", \"num_speculative_tokens\": 8, \"prompt_lookup_min\": 2, \"prompt_lookup_max\": 4}",
+  "llama_server": "llama-server",
+  "nanoserve_port": 8711,
+  "llama_port": 8712,
+  "vllm_python": "/Users/savi/Projects/nanoserve-demo/.venv/bin/python",
+  "vllm_port": 8713,
+  "tp": 2,
+  "vllm_gpu_mem": 0.85,
+  "timeout": 600.0,
+  "out": "results/mac_demo_defaults/ab/off_first.json",
+  "md": "results/mac_demo_defaults/ab/off_first.md",
+  "label": null,
+  "max_load": 4.0,
+  "max_foreign_cpu": 50.0,
+  "max_foreign_mem_mb": 1024.0,
+  "max_swap_gb": 0.0,
+  "min_free_pct": 30.0,
+  "max_swap_growth_gb": 1.0,
+  "refuse_foreign_mem_gb": 4.0,
+  "settle_swapouts_s": 60.0,
+  "settle_timeout_s": 600.0,
+  "swap_growth_from": "cell",
+  "wait_quiet": 900.0
+ },
+ "reference": null,
+ "complete": false,
+ "cells": [
+  {
+   "server": "nanoserve/paged",
+   "concurrency": 1,
+   "n_requests": 8,
+   "cmd": [
+    "/Users/savi/Projects/nanoserve-demo/.venv/bin/python",
+    "serve.py",
+    "--engine",
+    "paged",
+    "--model",
+    "Qwen/Qwen2.5-0.5B-Instruct",
+    "--port",
+    "8711",
+    "--max-batch",
+    "1",
+    "--num-blocks",
+    "49",
+    "--max-queue",
+    "12",
+    "--device",
+    "mps"
+   ],
+   "request_extra": {},
+   "server_info": null,
+   "spec_counters": null,
+   "pre_run": {
+    "settle": {
+     "settled": true,
+     "windows": [
+      0
+     ],
+     "waited_s": 60.1
+    },
+    "swap_growth_base_mb": 5763.62
+   },
+   "runs": [
+    {
+     "run": 0,
+     "wall": 44.59499999997206,
+     "load_1m_before": 2.2822265625,
+     "load_1m_after": 2.98291015625,
+     "foreign_cpu": [
+      [
+       "logd",
+       92.9
+      ],
+      [
+       "XProtectRemediatorAdload",
+       91.9
+      ],
+      [
+       "top",
+       37.8
+      ]
+     ],
+     "foreign_mem": [],
+     "swap_used_mb": 5763.62,
+     "mem_available_mb": 5002.875,
+     "requests": 8,
+     "errors": 0,
+     "completion_tokens": 1024,
+     "tokens_per_s": 22.96221549502504,
+     "ttft_p50_ms": 68.61108297016472,
+     "ttft_p99_ms": 711.0576467489589,
+     "tpot_p50_ms": 42.243177492188025,
+     "samples": [
+      {
+       "idx": 0,
+       "prompt_id": 0,
+       "t_send": 524001.024223958,
+       "t_first": 524001.780782541,
+       "t_end": 524006.627729583,
+       "completion_tokens": 128,
+       "prompt_tokens": 23,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ce5ef28455d16553259e174b29a5f60cea512c7c"
+      },
+      {
+       "idx": 1,
+       "prompt_id": 1,
+       "t_send": 524006.628135583,
+       "t_first": 524006.696170791,
+       "t_end": 524012.448527333,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "a5dac6e2952603a61f289ec20b9ae3bd96756eef"
+      },
+      {
+       "idx": 2,
+       "prompt_id": 2,
+       "t_send": 524012.448710583,
+       "t_first": 524012.508417083,
+       "t_end": 524017.926336708,
+       "completion_tokens": 128,
+       "prompt_tokens": 19,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "3dd457f9415f402ce57e0bbdc68afcb6c590000e"
+      },
+      {
+       "idx": 3,
+       "prompt_id": 3,
+       "t_send": 524017.927676875,
+       "t_first": 524017.996863833,
+       "t_end": 524023.955616583,
+       "completion_tokens": 128,
+       "prompt_tokens": 20,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ac626beaabeda8e4f68333bb74640768767392c3"
+      },
+      {
+       "idx": 4,
+       "prompt_id": 4,
+       "t_send": 524023.957249708,
+       "t_first": 524024.063794916,
+       "t_end": 524029.632560458,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "c4165596086f1cc350f7e77f2749aadc2f3e39e1"
+      },
+      {
+       "idx": 5,
+       "prompt_id": 5,
+       "t_send": 524029.632852541,
+       "t_first": 524029.717550458,
+       "t_end": 524035.029397916,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "269a868ca3ac4f5d8ccbc0d5dcd091c2d7aa5616"
+      },
+      {
+       "idx": 6,
+       "prompt_id": 6,
+       "t_send": 524035.029538916,
+       "t_first": 524035.090573416,
+       "t_end": 524040.400047958,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "146e234379fe076896aeaa247541f3ab7505aadc"
+      },
+      {
+       "idx": 7,
+       "prompt_id": 7,
+       "t_send": 524040.400119416,
+       "t_first": 524040.438731916,
+       "t_end": 524045.618096375,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "926871406c93b2cdb051513232ef496c0e56cd02"
+      }
+     ],
+     "gpu": null,
+     "gpu_during": null
+    },
+    {
+     "run": 1,
+     "wall": 42.69462729198858,
+     "load_1m_before": 1.64794921875,
+     "load_1m_after": 1.65625,
+     "foreign_cpu": [
+      [
+       "launchd",
+       27.4
+      ]
+     ],
+     "foreign_mem": [
+      [
+       "Claude Helper (Renderer)",
+       1152
+      ]
+     ],
+     "swap_used_mb": 5715.62,
+     "mem_available_mb": 5441.515625,
+     "requests": 8,
+     "errors": 0,
+     "completion_tokens": 1024,
+     "tokens_per_s": 23.984282448394815,
+     "ttft_p50_ms": 61.88583350740373,
+     "ttft_p99_ms": 548.2193825987631,
+     "tpot_p50_ms": 41.067954232113244,
+     "samples": [
+      {
+       "idx": 0,
+       "prompt_id": 0,
+       "t_send": 524946.939814666,
+       "t_first": 524947.5244115,
+       "t_end": 524952.732417708,
+       "completion_tokens": 128,
+       "prompt_tokens": 23,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ce5ef28455d16553259e174b29a5f60cea512c7c"
+      },
+      {
+       "idx": 1,
+       "prompt_id": 1,
+       "t_send": 524952.732708541,
+       "t_first": 524952.794706375,
+       "t_end": 524957.959771708,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "a5dac6e2952603a61f289ec20b9ae3bd96756eef"
+      },
+      {
+       "idx": 2,
+       "prompt_id": 2,
+       "t_send": 524957.959903041,
+       "t_first": 524958.021306875,
+       "t_end": 524963.254663458,
+       "completion_tokens": 128,
+       "prompt_tokens": 19,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "3dd457f9415f402ce57e0bbdc68afcb6c590000e"
+      },
+      {
+       "idx": 3,
+       "prompt_id": 3,
+       "t_send": 524963.254870625,
+       "t_first": 524963.319789583,
+       "t_end": 524968.583828333,
+       "completion_tokens": 128,
+       "prompt_tokens": 20,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ac626beaabeda8e4f68333bb74640768767392c3"
+      },
+      {
+       "idx": 4,
+       "prompt_id": 4,
+       "t_send": 524968.583951708,
+       "t_first": 524968.647125166,
+       "t_end": 524973.865592208,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "c4165596086f1cc350f7e77f2749aadc2f3e39e1"
+      },
+      {
+       "idx": 5,
+       "prompt_id": 5,
+       "t_send": 524973.865764708,
+       "t_first": 524973.927538541,
+       "t_end": 524979.158148375,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "269a868ca3ac4f5d8ccbc0d5dcd091c2d7aa5616"
+      },
+      {
+       "idx": 6,
+       "prompt_id": 6,
+       "t_send": 524979.158290791,
+       "t_first": 524979.215725458,
+       "t_end": 524984.374379166,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "146e234379fe076896aeaa247541f3ab7505aadc"
+      },
+      {
+       "idx": 7,
+       "prompt_id": 7,
+       "t_send": 524984.374511,
+       "t_first": 524984.420691875,
+       "t_end": 524989.633485208,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "926871406c93b2cdb051513232ef496c0e56cd02"
+      }
+     ],
+     "gpu": null,
+     "gpu_during": null
+    }
+   ]
+  }
+ ]
+}

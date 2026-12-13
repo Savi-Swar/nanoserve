@@ -1,0 +1,14 @@
+{"driver_pri_nice": " 31  0", "start": "2026-12-13T07:08:57Z"}
+{"round": 1, "arm": "normal", "pri": 31, "nice": 0, "n": 200, "load1": 1.73486328125, "wake_ms_p50": 7.507, "wake_ms_p99": 7.521, "wake_ms_max": 7.521}
+{"round": 1, "arm": "utility", "pri": 20, "nice": 0, "n": 200, "load1": 1.916015625, "wake_ms_p50": 41.855, "wake_ms_p99": 45.014, "wake_ms_max": 45.018}
+{"round": 1, "arm": "bg", "pri": 4, "nice": 0, "n": 200, "load1": 2.08740234375, "wake_ms_p50": 187.94, "wake_ms_p99": 205.031, "wake_ms_max": 205.033}
+{"round": 2, "arm": "bg", "pri": 4, "nice": 0, "n": 200, "load1": 2.18115234375, "wake_ms_p50": 187.127, "wake_ms_p99": 205.031, "wake_ms_max": 205.04}
+{"round": 2, "arm": "utility", "pri": 20, "nice": 0, "n": 200, "load1": 2.15283203125, "wake_ms_p50": 38.163, "wake_ms_p99": 45.045, "wake_ms_max": 45.086}
+{"round": 2, "arm": "normal", "pri": 31, "nice": 0, "n": 200, "load1": 2.15283203125, "wake_ms_p50": 7.517, "wake_ms_p99": 7.558, "wake_ms_max": 7.569}
+{"round": 3, "arm": "utility", "pri": 20, "nice": 0, "n": 200, "load1": 2.22021484375, "wake_ms_p50": 36.273, "wake_ms_p99": 45.049, "wake_ms_max": 45.049}
+{"round": 3, "arm": "bg", "pri": 4, "nice": 0, "n": 200, "load1": 2.09130859375, "wake_ms_p50": 185.629, "wake_ms_p99": 205.074, "wake_ms_max": 205.077}
+{"round": 3, "arm": "normal", "pri": 31, "nice": 0, "n": 200, "load1": 2.09130859375, "wake_ms_p50": 7.517, "wake_ms_p99": 7.559, "wake_ms_max": 7.575}
+{"round": 4, "arm": "normal", "pri": 31, "nice": 0, "n": 200, "load1": 2.09130859375, "wake_ms_p50": 7.515, "wake_ms_p99": 7.548, "wake_ms_max": 7.558}
+{"round": 4, "arm": "bg", "pri": 4, "nice": 0, "n": 200, "load1": 1.814453125, "wake_ms_p50": 190.886, "wake_ms_p99": 205.071, "wake_ms_max": 205.078}
+{"round": 4, "arm": "utility", "pri": 20, "nice": 0, "n": 200, "load1": 1.9892578125, "wake_ms_p50": 38.77, "wake_ms_p99": 45.06, "wake_ms_max": 45.072}
+{"end": "2026-12-13T07:11:42Z"}

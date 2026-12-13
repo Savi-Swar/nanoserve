@@ -1,0 +1,105 @@
+{
+ "aborted": null,
+ "first": {
+  "perf": 528195.9013785,
+  "utc": "07:30:18",
+  "swap_mb": 5611.62,
+  "swapins": 104468196,
+  "swapouts": 115893964,
+  "ac": true,
+  "lid_closed": false
+ },
+ "last": {
+  "perf": 530136.432983291,
+  "utc": "08:02:38",
+  "swap_mb": 5587.62,
+  "swapins": 104469668,
+  "swapouts": 115893964,
+  "ac": true,
+  "lid_closed": false
+ },
+ "ac_throughout": true,
+ "lid_open_throughout": true,
+ "cells": [
+  {
+   "cell": "nanoserve/paged c1",
+   "startup": {
+    "from_utc": "07:30:18",
+    "to_utc": "07:31:47",
+    "swap_mb_at_start": 5611.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 47
+   },
+   "timed": {
+    "from_utc": "07:31:47",
+    "to_utc": "07:33:13",
+    "swap_mb_at_start": 5611.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 8,
+    "ac_throughout": true
+   }
+  },
+  {
+   "cell": "nanoserve/paged c4",
+   "startup": {
+    "from_utc": "07:33:13",
+    "to_utc": "07:34:40",
+    "swap_mb_at_start": 5611.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 205
+   },
+   "timed": {
+    "from_utc": "07:34:40",
+    "to_utc": "07:57:45",
+    "swap_mb_at_start": 5611.62,
+    "swap_mb_delta": -24.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 1122,
+    "ac_throughout": true
+   }
+  },
+  {
+   "cell": "nanoserve/paged+prefill_first+skip_idle c1",
+   "startup": {
+    "from_utc": "07:57:45",
+    "to_utc": "07:59:11",
+    "swap_mb_at_start": 5587.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 74
+   },
+   "timed": {
+    "from_utc": "07:59:11",
+    "to_utc": "08:00:27",
+    "swap_mb_at_start": 5587.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 4,
+    "ac_throughout": true
+   }
+  },
+  {
+   "cell": "nanoserve/paged+prefill_first+skip_idle c4",
+   "startup": {
+    "from_utc": "08:00:27",
+    "to_utc": "08:01:54",
+    "swap_mb_at_start": 5587.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 4
+   },
+   "timed": {
+    "from_utc": "08:01:54",
+    "to_utc": "08:02:33",
+    "swap_mb_at_start": 5587.62,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 8,
+    "ac_throughout": true
+   }
+  }
+ ]
+}
