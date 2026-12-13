@@ -258,3 +258,21 @@ defaults (commit, phase, picks, vLLM pin, a 90-minute GPU cap).
 The scored session is version 3. If Kaggle also starts version 2, that is
 reported, and its files are scored alongside with the same commands if
 Kaggle still serves them; they do not replace version 3's.
+
+### Addendum: version 2 started after all (2026-12-13, 19:37Z, before any scored file was opened)
+
+Version 2 left the queue between 18:47:22Z (a status check read `QUEUED`)
+and 18:52:00Z (the check just before version 3's push read `RUNNING`).
+Version 3 was pushed at 18:52:03Z anyway: the push command printed that
+status and did not stop on it. That was a mistake in the push step, and it
+costs a second session of GPU time.
+
+Version 2 finished between 19:18Z and 19:36Z. A watcher downloaded its
+output at 19:36:47Z. As this is written, nobody has opened those files or
+the kernel log, and version 3 is still queued.
+
+The rule in the addendum above was pushed at 18:51:52Z, before version 2
+was seen running, and it stands: version 3 is the scored session, and
+version 2's files are scored alongside with the same commands and reported
+in full. Both run the same script at `cd8a386`. If the two disagree on any
+item's held or missed, the result says so in its first line.
