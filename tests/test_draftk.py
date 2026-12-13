@@ -519,7 +519,7 @@ def _scored_from_tuning(tmp_path, k=12, edit=None):
 
 
 def test_predict_on_the_tuning_runs_holds_every_item(tmp_path):
-    res = ds.predict(_scored_from_tuning(tmp_path))
+    res = ds.predict(_scored_from_tuning(tmp_path), runs=1)
     assert res["complete"]
     assert {i: v["holds"] for i, v in res["items"].items()} == {
         "1": True,
@@ -545,7 +545,7 @@ def test_predict_misses(tmp_path):
                     for s in r["samples"]:
                         s["t_end"] = s["t_first"] + (s["t_end"] - s["t_first"]) * 1.25
 
-    res = ds.predict(_scored_from_tuning(tmp_path / "a", edit=slow_vllm))
+    res = ds.predict(_scored_from_tuning(tmp_path / "a", edit=slow_vllm), runs=1)
     held = {i: v["holds"] for i, v in res["items"].items()}
     assert held == {"1": False, "2": False, "3": True, "4": False}
 
@@ -555,7 +555,7 @@ def test_predict_misses(tmp_path):
                 if cell["server"].startswith("nanoserve"):
                     cell["spec_counters"]["nanoserve_spec_accepted_tokens_total"] -= 300
 
-    res = ds.predict(_scored_from_tuning(tmp_path / "b", edit=fewer_accepted))
+    res = ds.predict(_scored_from_tuning(tmp_path / "b", edit=fewer_accepted), runs=1)
     held = {i: v["holds"] for i, v in res["items"].items()}
     assert held == {"1": True, "2": True, "3": False, "4": True}
 
@@ -563,7 +563,7 @@ def test_predict_misses(tmp_path):
     paths = [
         p for p in _scored_from_tuning(tmp_path / "c") if "c4_nanoserve_first" not in p
     ]
-    res = ds.predict(paths)
+    res = ds.predict(paths, runs=1)
     assert not res["complete"]
     assert not res["items"]["1"]["holds"] and not res["items"]["2"]["holds"]
     assert not res["items"]["3"]["holds"]
@@ -580,3 +580,19 @@ def test_predict_bands_are_the_doc_s():
     assert (
         f"{n[0]:.1f} to {n[1]:.1f} ms, and vLLM's {v[0]:.1f} to {v[1]:.1f} ms" in flat
     )
+
+
+def test_predict_needs_both_concurrencies_and_every_run(tmp_path):
+    every = _scored_from_tuning(tmp_path, edit=None)
+    # c1 only (a session cut off before c4): complete is False, nothing holds
+    c1 = [p for p in every if "_c1_" in p]
+    res = ds.predict(c1, runs=1)
+    assert not res["complete"]
+    assert not any(v["holds"] for v in res["items"].values())
+    # a run short of what the session was asked for: nothing holds either
+    res = ds.predict(every, runs=2)
+    assert not res["complete"]
+    assert not any(v["holds"] for v in res["items"].values())
+    # the scored session's shape, as the doc freezes it
+    assert ds.PRED_CONCURRENCY == {"1", "4"} and ds.PRED_RUNS == 5
+    assert "`NANOSERVE_RUNS=5`" in _doc().decode()

@@ -214,11 +214,17 @@ PRED_RATIO = (0.97, 1.04)
 PRED_TOKENS_PER_STEP = {"nanoserve": 5.45, "vllm": 5.20}
 PRED_TOKENS_PER_STEP_TOL = 0.02
 PRED_STEP_MS_C1 = {"nanoserve": (20.0, 22.5), "vllm": (19.0, 21.5)}
+# what the scored session must contain (docs/draftk.md, "The picks, frozen"):
+# concurrency 1 and 4, both orders each, NANOSERVE_RUNS=5 runs per cell
+PRED_CONCURRENCY = {"1", "4"}
+PRED_RUNS = 5
 
 
-def predict(paths: list[str]) -> dict[str, Any]:
+def predict(paths: list[str], runs: int = PRED_RUNS) -> dict[str, Any]:
     """Items 1-4 of the prediction over the scored session's files (one per
-    concurrency and order, as score() takes them):
+    concurrency and order, as score() takes them). Nothing holds unless the
+    files cover both concurrencies in PRED_CONCURRENCY in both orders, with
+    `runs` runs per server and file:
 
     1. no win at either concurrency: not score()["win"], with every
        concurrency complete (both orders);
@@ -230,7 +236,9 @@ def predict(paths: list[str]) -> dict[str, Any]:
        pooled over both orders' runs, within PRED_STEP_MS_C1."""
     sc = score(paths)
     concs = sc["concurrency"]
-    complete = bool(concs) and all(v["complete"] for v in concs.values())
+    complete = set(concs) == PRED_CONCURRENCY and all(
+        v["complete"] for v in concs.values()
+    )
     ratios = {
         f"c{c}_{o}": v[o]["ratio"]
         for c, v in concs.items()
@@ -243,6 +251,7 @@ def predict(paths: list[str]) -> dict[str, Any]:
         order = "vllm_first" if "vllm_first" in p else "nanoserve_first"
         for c in load_cells([p]):
             r = cell_row(c)
+            complete = complete and len(c["runs"]) == runs
             tps[f"{r['family']}_c{r['concurrency']}_{order}"] = r["tokens_per_step"]
             if r["concurrency"] == 1:
                 step_c1[r["family"]].extend(r["step_ms"])
@@ -251,12 +260,14 @@ def predict(paths: list[str]) -> dict[str, Any]:
     items = {
         "1": {"holds": complete and not sc["win"], "win": sc["win"]},
         "2": {
-            "holds": complete and all(lo <= v <= hi for v in ratios.values()),
+            "holds": complete
+            and len(ratios) == 4
+            and all(lo <= v <= hi for v in ratios.values()),
             "ratios": ratios,
         },
         "3": {
             "holds": complete
-            and bool(tps)
+            and len(tps) == 8
             and all(
                 abs(v - PRED_TOKENS_PER_STEP[k.split("_")[0]])
                 <= PRED_TOKENS_PER_STEP_TOL
@@ -265,7 +276,8 @@ def predict(paths: list[str]) -> dict[str, Any]:
             "tokens_per_step": tps,
         },
         "4": {
-            "holds": len(step_mean) == 2
+            "holds": complete
+            and all(len(v) == 2 * runs for v in step_c1.values())
             and all(
                 PRED_STEP_MS_C1[f][0] <= v <= PRED_STEP_MS_C1[f][1]
                 for f, v in step_mean.items()
@@ -307,6 +319,7 @@ def main(argv=None) -> int:
     q = sub.add_parser("predict")
     q.add_argument("files", nargs="+")
     q.add_argument("--out", required=True)
+    q.add_argument("--runs", type=int, default=PRED_RUNS)
     args = p.parse_args(argv)
     if args.cmd == "curve":
         rows = curve(args.files)
@@ -321,7 +334,9 @@ def main(argv=None) -> int:
         print(md)
         print("picks:", json.dumps(picks))
     else:
-        res = score(args.files) if args.cmd == "score" else predict(args.files)
+        res = (
+            score(args.files) if args.cmd == "score" else predict(args.files, args.runs)
+        )
         with open(args.out, "w") as f:
             json.dump(res, f, indent=1)
         print(json.dumps(res, indent=1))
