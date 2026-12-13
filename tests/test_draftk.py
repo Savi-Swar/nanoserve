@@ -405,10 +405,16 @@ def _doc():
         return f.read()
 
 
+# docs/draftk.md as pushed at a6b163d: the tuning pass and the prediction
+PRED_BYTES = 10920
+PRED_SHA256 = "ed85a351a8261a8c3fa0c1acae3f888a7cae489a3bf15ce18654336c25158f9d"
+
+
 def test_the_pre_registration_is_a_byte_prefix():
     import hashlib
 
     assert hashlib.sha256(_doc()[:PREREG_BYTES]).hexdigest() == PREREG_SHA256
+    assert hashlib.sha256(_doc()[:PRED_BYTES]).hexdigest() == PRED_SHA256
 
 
 def test_the_doc_quotes_the_committed_tuning_curve():
@@ -466,3 +472,111 @@ def test_the_tuning_pass_texts_agree_everywhere():
                 for s in r["samples"]:
                     shas.setdefault(s["prompt_id"], set()).add(s["text_sha"])
     assert len(shas) == 32 and all(len(v) == 1 for v in shas.values())
+
+
+def test_behind_needs_both_orders(tmp_path):
+    # vLLM apart above in one order only: level, not behind
+    paths = [
+        _score_file(
+            tmp_path, "c1_vllm_first.json", 1, [90, 91, 92], [99, 100, 101], False
+        ),
+        _score_file(
+            tmp_path, "c1_nanoserve_first.json", 1, [95, 100, 105], [99, 100, 101], True
+        ),
+    ]
+    assert ds.score(paths)["concurrency"]["1"]["verdict"] == "level"
+
+
+# --------------------------------------------------------------------------
+# predict: items 1-4 of the prediction, scored mechanically
+# --------------------------------------------------------------------------
+def _scored_from_tuning(tmp_path, k=12, edit=None):
+    """Score-session-shaped files (one per concurrency and order, vLLM and
+    nanoserve at k) cut from the committed tuning pass: pass a stands in for
+    vllm_first, pass b for nanoserve_first."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for p, order in (("a", "vllm_first"), ("b", "nanoserve_first")):
+        path = os.path.join(
+            ROOT, "results", "draftk", "tune", f"draftk_tune_t4_pass_{p}.json"
+        )
+        with open(path) as f:
+            d = json.load(f)
+        for c in (1, 4):
+            cells = [
+                x
+                for x in d["cells"]
+                if x["concurrency"] == c and ds.draft_k(x["server"]) == k
+            ]
+            assert len(cells) == 2
+            out = {**d, "cells": json.loads(json.dumps(cells))}
+            if edit:
+                edit(out, c, order)
+            q = tmp_path / f"draftk_score_t4_c{c}_{order}.json"
+            q.write_text(json.dumps(out))
+            paths.append(str(q))
+    return paths
+
+
+def test_predict_on_the_tuning_runs_holds_every_item(tmp_path):
+    res = ds.predict(_scored_from_tuning(tmp_path))
+    assert res["complete"]
+    assert {i: v["holds"] for i, v in res["items"].items()} == {
+        "1": True,
+        "2": True,
+        "3": True,
+        "4": True,
+    }
+    tps = res["items"]["3"]["tokens_per_step"]
+    assert len(tps) == 8  # two servers x two concurrencies x two orders
+    assert round(tps["nanoserve_c1_vllm_first"], 3) == 5.447
+    assert round(tps["vllm_c4_nanoserve_first"], 3) == 5.204
+    # item 4 pools both orders' runs at c1: here one run per order
+    step = res["items"]["4"]["step_ms_c1_mean"]
+    assert round(step["nanoserve"], 2) == 21.36 and round(step["vllm"], 2) == 20.25
+
+
+def test_predict_misses(tmp_path):
+    def slow_vllm(d, c, order):
+        for cell in d["cells"]:
+            if cell["server"].startswith("vllm"):
+                for r in cell["runs"]:
+                    r["tokens_per_s"] *= 0.8  # nanoserve ~1.26x, apart
+                    for s in r["samples"]:
+                        s["t_end"] = s["t_first"] + (s["t_end"] - s["t_first"]) * 1.25
+
+    res = ds.predict(_scored_from_tuning(tmp_path / "a", edit=slow_vllm))
+    held = {i: v["holds"] for i, v in res["items"].items()}
+    assert held == {"1": False, "2": False, "3": True, "4": False}
+
+    def fewer_accepted(d, c, order):
+        if c == 4 and order == "nanoserve_first":
+            for cell in d["cells"]:
+                if cell["server"].startswith("nanoserve"):
+                    cell["spec_counters"]["nanoserve_spec_accepted_tokens_total"] -= 300
+
+    res = ds.predict(_scored_from_tuning(tmp_path / "b", edit=fewer_accepted))
+    held = {i: v["holds"] for i, v in res["items"].items()}
+    assert held == {"1": True, "2": True, "3": False, "4": True}
+
+    # one order missing: nothing holds that needs both
+    paths = [
+        p for p in _scored_from_tuning(tmp_path / "c") if "c4_nanoserve_first" not in p
+    ]
+    res = ds.predict(paths)
+    assert not res["complete"]
+    assert not res["items"]["1"]["holds"] and not res["items"]["2"]["holds"]
+    assert not res["items"]["3"]["holds"]
+
+
+def test_predict_bands_are_the_doc_s():
+    flat = " ".join(_doc().decode().split())
+    lo, hi = ds.PRED_RATIO
+    assert f"{lo:.2f} to {hi:.2f} times vLLM's" in flat
+    for fam, v in ds.PRED_TOKENS_PER_STEP.items():
+        assert f"{v:.2f} for {dict(vllm='vLLM').get(fam, fam)}" in flat
+    assert f"within {ds.PRED_TOKENS_PER_STEP_TOL:.2f}" in flat
+    n, v = ds.PRED_STEP_MS_C1["nanoserve"], ds.PRED_STEP_MS_C1["vllm"]
+    assert (
+        f"{n[0]:.1f} to {n[1]:.1f} ms, and vLLM's {v[0]:.1f} to {v[1]:.1f} ms" in flat
+    )

@@ -29,6 +29,7 @@ a request's steps taken as its share of the run's.
 
     python -m bench.draftk_summary curve PASS_A.json PASS_B.json --out OUT.json --md OUT.md
     python -m bench.draftk_summary score C1_VF.json C1_NF.json C4_VF.json C4_NF.json --out OUT.json
+    python -m bench.draftk_summary predict C1_VF.json C1_NF.json C4_VF.json C4_NF.json --out OUT.json
 """
 
 from __future__ import annotations
@@ -206,6 +207,75 @@ def score(paths: list[str]) -> dict[str, Any]:
     return out
 
 
+# the prediction's bands (docs/draftk.md, "Prediction" and its scoring
+# addendum): item 2's ratio, item 3's tokens per step at the frozen k=12,
+# item 4's mean step time at c1
+PRED_RATIO = (0.97, 1.04)
+PRED_TOKENS_PER_STEP = {"nanoserve": 5.45, "vllm": 5.20}
+PRED_TOKENS_PER_STEP_TOL = 0.02
+PRED_STEP_MS_C1 = {"nanoserve": (20.0, 22.5), "vllm": (19.0, 21.5)}
+
+
+def predict(paths: list[str]) -> dict[str, Any]:
+    """Items 1-4 of the prediction over the scored session's files (one per
+    concurrency and order, as score() takes them):
+
+    1. no win at either concurrency: not score()["win"], with every
+       concurrency complete (both orders);
+    2. every per-order ratio of score() within PRED_RATIO;
+    3. tokens per step of each server in each file (each concurrency and
+       order on its own, counted as in cell_row) within
+       PRED_TOKENS_PER_STEP_TOL of PRED_TOKENS_PER_STEP;
+    4. each server's step time at c1, the mean of cell_row's per-run step_ms
+       pooled over both orders' runs, within PRED_STEP_MS_C1."""
+    sc = score(paths)
+    concs = sc["concurrency"]
+    complete = bool(concs) and all(v["complete"] for v in concs.values())
+    ratios = {
+        f"c{c}_{o}": v[o]["ratio"]
+        for c, v in concs.items()
+        for o in ("vllm_first", "nanoserve_first")
+        if o in v
+    }
+    tps: dict[str, float] = {}
+    step_c1: dict[str, list[float]] = {"nanoserve": [], "vllm": []}
+    for p in paths:
+        order = "vllm_first" if "vllm_first" in p else "nanoserve_first"
+        for c in load_cells([p]):
+            r = cell_row(c)
+            tps[f"{r['family']}_c{r['concurrency']}_{order}"] = r["tokens_per_step"]
+            if r["concurrency"] == 1:
+                step_c1[r["family"]].extend(r["step_ms"])
+    lo, hi = PRED_RATIO
+    step_mean = {f: statistics.mean(v) for f, v in step_c1.items() if v}
+    items = {
+        "1": {"holds": complete and not sc["win"], "win": sc["win"]},
+        "2": {
+            "holds": complete and all(lo <= v <= hi for v in ratios.values()),
+            "ratios": ratios,
+        },
+        "3": {
+            "holds": complete
+            and bool(tps)
+            and all(
+                abs(v - PRED_TOKENS_PER_STEP[k.split("_")[0]])
+                <= PRED_TOKENS_PER_STEP_TOL
+                for k, v in tps.items()
+            ),
+            "tokens_per_step": tps,
+        },
+        "4": {
+            "holds": len(step_mean) == 2
+            and all(
+                PRED_STEP_MS_C1[f][0] <= v <= PRED_STEP_MS_C1[f][1]
+                for f, v in step_mean.items()
+            ),
+            "step_ms_c1_mean": step_mean,
+        },
+    }
+    return {"complete": complete, "items": items, "score": sc}
+
+
 def render_curve(rows: list[dict[str, Any]], picks: dict[int, dict[str, int]]) -> str:
     lines = [
         "| Concurrency | Server | k | tok/s (runs) | mean | verify steps/request "
@@ -234,6 +304,9 @@ def main(argv=None) -> int:
     s = sub.add_parser("score")
     s.add_argument("files", nargs="+")
     s.add_argument("--out", required=True)
+    q = sub.add_parser("predict")
+    q.add_argument("files", nargs="+")
+    q.add_argument("--out", required=True)
     args = p.parse_args(argv)
     if args.cmd == "curve":
         rows = curve(args.files)
@@ -248,7 +321,7 @@ def main(argv=None) -> int:
         print(md)
         print("picks:", json.dumps(picks))
     else:
-        res = score(args.files)
+        res = score(args.files) if args.cmd == "score" else predict(args.files)
         with open(args.out, "w") as f:
             json.dump(res, f, indent=1)
         print(json.dumps(res, indent=1))

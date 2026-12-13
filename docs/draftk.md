@@ -215,3 +215,28 @@ runs are fresh: no tuning run is scored.
 If item 1 holds, the result section records 1.11x at shared-prefix c32 as
 the measured win and states the roadmap's 1.15 as not met on the T4 with
 Qwen2.5-1.5B.
+
+### Addendum: how items 2 to 4 are scored (2026-12-13, before the scored session)
+
+The verifier pointed out that items 3 and 4 above did not say how they are
+computed. The items themselves are unchanged; this fixes their scoring
+before any scored run exists. `bench.draftk_summary predict`, run on the
+scored session's four files, returns each item held or missed:
+
+- **Item 1** holds when `score()` finds no win and both orders are present
+  at both concurrencies.
+- **Item 2** uses `score()`'s ratio per concurrency and order: all four must
+  lie within 0.97 to 1.04.
+- **Item 3** takes each server's tokens per step in each file on its own
+  (each concurrency and order), counted as in `cell_row`. All eight must lie
+  within 0.02 of 5.45 (nanoserve) and 5.20 (vLLM).
+- **Item 4** pools each server's step time at c1 over both orders: the mean
+  of `cell_row`'s per-run step times over the 10 runs.
+
+On the tuning runs cut into that shape (pass a as `vllm_first`, pass b as
+`nanoserve_first`), all four items hold. A test pins that, along with cases
+where each one misses.
+
+One clarification for "The run": the Kaggle machine reports two T4s
+(`2x Tesla T4`). Each server ran on one of them: vLLM's command sets no
+tensor parallelism, and nanoserve's sets no `--tp`.
