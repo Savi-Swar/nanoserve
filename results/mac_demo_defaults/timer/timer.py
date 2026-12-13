@@ -1,3 +1,6 @@
+# ruff: noqa
+# fmt: off
+# Kept as run on 2026-12-13 (the record behind timer_20261213.jsonl); only these three lines were added.
 """5 ms sleep wake lateness at this process's priority. Prints one JSON line."""
 import json, os, subprocess, sys, time
 n = int(sys.argv[2]); arm = sys.argv[1]
