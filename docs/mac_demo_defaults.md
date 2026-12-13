@@ -649,6 +649,10 @@ Addendum 5 withdrew, had been scored in place of attempt 15's (the verifier's co
   (step 6, which needs its own go-ahead). This result changes no README or site text. With
   attempt 8's `on_first` the claim would not be allowed.
 
+**Priority mattered more than the rule.** At normal priority the servers ran 2.3 to 2.6 times
+faster than at the background priority of every earlier session (see "Normal priority against
+background priority" below).
+
 ### The runs
 
 TTFT and TPOT are p50s in ms. Each figure is listed per run, runs 0 to 2.

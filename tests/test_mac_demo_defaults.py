@@ -1248,3 +1248,26 @@ def test_off_firsts_extra_time_is_one_cells_quiet_waits(doc):
     assert "timed window ran from 07:34:40Z to 07:57:45Z: 23 min 5 s" in " ".join(
         doc.split()
     )
+
+
+def test_the_summary_gives_the_priority_speedup_from_the_runs(doc):
+    def med(path, server, conc, k):
+        (c,) = [
+            x
+            for x in _j(path)["cells"]
+            if x["server"] == server and x["concurrency"] == conc
+        ]
+        return statistics.median(r[k] for r in c["runs"])
+
+    new, old = os.path.join(AB, "on_first.json"), os.path.join(A8, "on_first.json")
+    srv = "nanoserve/paged"
+    ratios = [
+        med(new, srv, c, "tokens_per_s") / med(old, srv, c, "tokens_per_s")
+        for c in (1, 4)
+    ] + [
+        med(old, srv, c, "tpot_p50_ms") / med(new, srv, c, "tpot_p50_ms")
+        for c in (1, 4)
+    ]
+    lo, hi = min(ratios), max(ratios)
+    summary = doc.split("### Summary")[1].split("### The runs")[0]
+    assert f"ran {lo:.1f} to {hi:.1f} times faster" in " ".join(summary.split())
