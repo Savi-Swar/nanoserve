@@ -1,0 +1,38 @@
+environment: {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "7a8e64a",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-13T03:56:17Z HARD mps A/B attempt12 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+    2.3740234375,
+    2.67578125,
+    2.869140625
+  ],
+  "date": "2026-12-12T22:56-05:00",
+  "swap_used_mb_at_start": 7218.75,
+  "mem_available_mb_at_start": 3544.9375,
+  "foreign_cpu_at_start": [],
+  "foreign_mem_at_start": [],
+  "memory_free_pct_at_start": 44.0
+}
+
+=== nanoserve/paged  concurrency=1  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 1 --num-blocks 49 --max-queue 12 --device mps
+    settle before nanoserve/paged c1: swap-outs +0 in 60s
+    run 0:    26.8 tok/s  TTFT p50     58 ms  p99    337 ms  TPOT p50  39.0 ms  tokens 1024  errors 0  wall 38.3s  load 2.7->2.8  swap 8.0G avail 3.3G  foreign [('top', 50.6)]
+    waiting for a quiet machine before run 1: load 2.8 busy [('spotlightknowledged.updater', 131.1)]

@@ -1,0 +1,246 @@
+{
+ "environment": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "7a8e64a",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-13T03:56:17Z HARD mps A/B attempt12 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+   2.3740234375,
+   2.67578125,
+   2.869140625
+  ],
+  "date": "2026-12-12T22:56-05:00",
+  "swap_used_mb_at_start": 7218.75,
+  "mem_available_mb_at_start": 3544.9375,
+  "foreign_cpu_at_start": [],
+  "foreign_mem_at_start": [],
+  "memory_free_pct_at_start": 44.0
+ },
+ "args": {
+  "servers": [
+   "nanoserve",
+   "nanoserve_default"
+  ],
+  "concurrency": [
+   1,
+   4
+  ],
+  "runs": 3,
+  "requests": null,
+  "max_tokens": 128,
+  "workload": "short",
+  "warmup": 4,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "/Users/savi/Projects/nanoserve-demo/models/qwen2.5-1.5b-instruct-fp16.gguf",
+  "engine": "paged",
+  "device": "mps",
+  "dtype": null,
+  "quant": null,
+  "spec_engine": "spec_cont",
+  "draft_lookup": 0,
+  "draft_k": 0,
+  "spec_lookup": null,
+  "vllm_spec_config": "{\"method\": \"ngram\", \"num_speculative_tokens\": 8, \"prompt_lookup_min\": 2, \"prompt_lookup_max\": 4}",
+  "llama_server": "llama-server",
+  "nanoserve_port": 8711,
+  "llama_port": 8712,
+  "vllm_python": "/Users/savi/Projects/nanoserve-demo/.venv/bin/python",
+  "vllm_port": 8713,
+  "tp": 2,
+  "vllm_gpu_mem": 0.85,
+  "timeout": 600.0,
+  "out": "results/mac_demo_defaults/ab/off_first.json",
+  "md": "results/mac_demo_defaults/ab/off_first.md",
+  "label": null,
+  "max_load": 4.0,
+  "max_foreign_cpu": 50.0,
+  "max_foreign_mem_mb": 1024.0,
+  "max_swap_gb": 0.0,
+  "min_free_pct": 30.0,
+  "max_swap_growth_gb": 1.0,
+  "refuse_foreign_mem_gb": 4.0,
+  "settle_swapouts_s": 60.0,
+  "settle_timeout_s": 600.0,
+  "swap_growth_from": "cell",
+  "wait_quiet": 900.0
+ },
+ "reference": null,
+ "complete": false,
+ "cells": [
+  {
+   "server": "nanoserve/paged",
+   "concurrency": 1,
+   "n_requests": 8,
+   "cmd": [
+    "/Users/savi/Projects/nanoserve-demo/.venv/bin/python",
+    "serve.py",
+    "--engine",
+    "paged",
+    "--model",
+    "Qwen/Qwen2.5-0.5B-Instruct",
+    "--port",
+    "8711",
+    "--max-batch",
+    "1",
+    "--num-blocks",
+    "49",
+    "--max-queue",
+    "12",
+    "--device",
+    "mps"
+   ],
+   "request_extra": {},
+   "server_info": null,
+   "spec_counters": null,
+   "pre_run": {
+    "settle": {
+     "settled": true,
+     "windows": [
+      0
+     ],
+     "waited_s": 60.1
+    },
+    "swap_growth_base_mb": 8192.44
+   },
+   "runs": [
+    {
+     "run": 0,
+     "wall": 38.27366912498837,
+     "load_1m_before": 2.65576171875,
+     "load_1m_after": 2.798828125,
+     "foreign_cpu": [
+      [
+       "top",
+       50.6
+      ]
+     ],
+     "foreign_mem": [],
+     "swap_used_mb": 8192.44,
+     "mem_available_mb": 3404.140625,
+     "requests": 8,
+     "errors": 0,
+     "completion_tokens": 1024,
+     "tokens_per_s": 26.754686012881997,
+     "ttft_p50_ms": 57.93025001185015,
+     "ttft_p99_ms": 337.3322833247948,
+     "tpot_p50_ms": 39.00288746464909,
+     "samples": [
+      {
+       "idx": 0,
+       "prompt_id": 0,
+       "t_send": 516814.912048583,
+       "t_first": 516815.269873833,
+       "t_end": 516820.333049875,
+       "completion_tokens": 128,
+       "prompt_tokens": 23,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ce5ef28455d16553259e174b29a5f60cea512c7c"
+      },
+      {
+       "idx": 1,
+       "prompt_id": 1,
+       "t_send": 516820.333685958,
+       "t_first": 516820.394960291,
+       "t_end": 516825.451458166,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "a5dac6e2952603a61f289ec20b9ae3bd96756eef"
+      },
+      {
+       "idx": 2,
+       "prompt_id": 2,
+       "t_send": 516825.451617375,
+       "t_first": 516825.50827075,
+       "t_end": 516830.581224166,
+       "completion_tokens": 128,
+       "prompt_tokens": 19,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "3dd457f9415f402ce57e0bbdc68afcb6c590000e"
+      },
+      {
+       "idx": 3,
+       "prompt_id": 3,
+       "t_send": 516830.581369583,
+       "t_first": 516830.629423541,
+       "t_end": 516835.154986,
+       "completion_tokens": 128,
+       "prompt_tokens": 20,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "ac626beaabeda8e4f68333bb74640768767392c3"
+      },
+      {
+       "idx": 4,
+       "prompt_id": 4,
+       "t_send": 516835.155097458,
+       "t_first": 516835.199720041,
+       "t_end": 516838.825376916,
+       "completion_tokens": 128,
+       "prompt_tokens": 18,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "c4165596086f1cc350f7e77f2749aadc2f3e39e1"
+      },
+      {
+       "idx": 5,
+       "prompt_id": 5,
+       "t_send": 516838.825452833,
+       "t_first": 516838.87368675,
+       "t_end": 516843.723922291,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "269a868ca3ac4f5d8ccbc0d5dcd091c2d7aa5616"
+      },
+      {
+       "idx": 6,
+       "prompt_id": 6,
+       "t_send": 516843.724125875,
+       "t_first": 516843.783333,
+       "t_end": 516848.954474666,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "146e234379fe076896aeaa247541f3ab7505aadc"
+      },
+      {
+       "idx": 7,
+       "prompt_id": 7,
+       "t_send": 516848.95460825,
+       "t_first": 516849.019676833,
+       "t_end": 516853.18520525,
+       "completion_tokens": 128,
+       "prompt_tokens": 16,
+       "finish_reason": "length",
+       "error": null,
+       "text_sha": "926871406c93b2cdb051513232ef496c0e56cd02"
+      }
+     ],
+     "gpu": null,
+     "gpu_during": null
+    }
+   ]
+  }
+ ]
+}
