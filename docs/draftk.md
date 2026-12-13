@@ -240,3 +240,21 @@ where each one misses.
 One clarification for "The run": the Kaggle machine reports two T4s
 (`2x Tesla T4`). Each server ran on one of them: vLLM's command sets no
 tensor parallelism, and nanoserve's sets no `--tp`.
+
+### Addendum: the first scored push never started (2026-12-13, 18:50Z, before any scored run exists)
+
+The scored session was pushed to Kaggle as kernel version 2 at 10:47:09Z,
+pinned to main `cd8a386` with the frozen settings
+(`NANOSERVE_DRAFTK_PICK=1=12/12,4=12/12`, `NANOSERVE_RUNS=5`, vLLM 0.34.0).
+Kaggle kept it queued. Eight hours later, at 18:47Z, it had still not
+started: all 94 logged status polls, five minutes apart, read `QUEUED`, and the
+account's GPU quota read 04:41 of 30 h at 15:25Z, which is the tuning pass
+alone. No scored file exists and nobody has seen a scored number.
+
+The same script is pushed again as version 3. Nothing in it changes: it is
+`scripts/kaggle_vllm_compare.py` at `cd8a386` with the same five pinned
+defaults (commit, phase, picks, vLLM pin, a 90-minute GPU cap).
+
+The scored session is version 3. If Kaggle also starts version 2, that is
+reported, and its files are scored alongside with the same commands if
+Kaggle still serves them; they do not replace version 3's.

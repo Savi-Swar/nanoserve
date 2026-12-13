@@ -405,6 +405,9 @@ def _doc():
         return f.read()
 
 
+# docs/draftk.md as merged at cd8a386: with the scoring addendum
+SCORING_BYTES = 12190
+SCORING_SHA256 = "c0c4e3d3d2080b632001994d013d02681bd9d4ad052afc332874ecfb285e86ec"
 # docs/draftk.md as pushed at a6b163d: the tuning pass and the prediction
 PRED_BYTES = 10920
 PRED_SHA256 = "ed85a351a8261a8c3fa0c1acae3f888a7cae489a3bf15ce18654336c25158f9d"
@@ -415,6 +418,7 @@ def test_the_pre_registration_is_a_byte_prefix():
 
     assert hashlib.sha256(_doc()[:PREREG_BYTES]).hexdigest() == PREREG_SHA256
     assert hashlib.sha256(_doc()[:PRED_BYTES]).hexdigest() == PRED_SHA256
+    assert hashlib.sha256(_doc()[:SCORING_BYTES]).hexdigest() == SCORING_SHA256
 
 
 def test_the_doc_quotes_the_committed_tuning_curve():
