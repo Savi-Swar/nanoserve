@@ -10,6 +10,7 @@ import os
 import re
 import statistics
 import subprocess
+import time
 
 import pytest
 
@@ -865,8 +866,31 @@ def test_addendum_5_states_what_it_withdraws_and_checks(doc):
         "The pushed prediction stays as written",
         "`OMP_NUM_THREADS=4`",
         "at PRI 20, without",
+        "went against item 2",
+        "verdict that item would have had if attempt 8's `on_first` had been scored",
     ):
         assert s in doc, s
+
+
+def test_addendum_5_quotes_the_withdrawn_session_as_item_2_counts_it(doc):
+    """Verifier's condition 1 on PR 66: the withdrawn on_first's c4 TTFT, by
+    item 2's statistic (the median of the runs' p50s), from its own record."""
+    on = _j(AB, "on_first.json")
+    assert on["environment"]["git"] == "53ad645"
+    c4 = {c["server"]: c for c in on["cells"] if c["concurrency"] == 4}
+    runs = {k: sorted(r["ttft_p50_ms"] for r in c["runs"]) for k, c in c4.items()}
+    rule_on = runs["nanoserve/paged+prefill_first+skip_idle"]
+    rule_off = runs["nanoserve/paged"]
+    assert statistics.median(rule_on) > statistics.median(rule_off)
+    fmt = ", ".join
+    assert (
+        f"was {statistics.median(rule_on):.1f} ms with the rule on (runs "
+        f"{fmt(f'{x:.1f}' for x in rule_on[:-1])} and {rule_on[-1]:.1f} ms)"
+    ) in " ".join(doc.split())
+    assert (
+        f"{statistics.median(rule_off):.1f} ms with it off (runs "
+        f"{fmt(f'{x:.1f}' for x in rule_off[:-1])} and {rule_off[-1]:.1f} ms)"
+    ) in " ".join(doc.split())
 
 
 def test_addendum_5s_records_are_committed(doc):
@@ -960,8 +984,9 @@ def test_the_watch_aborts_a_background_priority_python_and_only_that(tmp_path, b
         # the watch rightly aborts anything above 0
         pytest.skip("the normal-priority case needs this test run at nice 0")
     py = sys.executable
+    # the background job would sleep 30 s: the watch must kill it, not only mark it
     launch = (
-        f"taskpolicy -b {py} -c 'import time; time.sleep(4)'"
+        f"taskpolicy -b {py} -c 'import time; time.sleep(30)'"
         if bg
         else (f"{py} -c 'import time; time.sleep(4)'")
     )
@@ -978,9 +1003,13 @@ def test_the_watch_aborts_a_background_priority_python_and_only_that(tmp_path, b
         + "\nwait $job; r=$?\nkill $qw 2>/dev/null; wait $qw 2>/dev/null\n"
         "[ -e $D/${tag}_qos_abort ] && r=91\necho r=$r\n"
     )
+    t0 = time.monotonic()
     out = subprocess.run(
         ["/bin/zsh", str(script)], capture_output=True, text=True, timeout=60
     )
+    took = time.monotonic() - t0
+    if bg:
+        assert took < 15, took
     assert out.stdout.strip() == ("r=91" if bg else "r=0"), out.stdout + out.stderr
     qos = (tmp_path / "t_qos.log").read_text()
     if bg:

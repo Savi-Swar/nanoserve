@@ -553,6 +553,15 @@ The gate log for attempts 10 to 14 is `unscored/gate_attempt10_to_14.log`; attem
    below applies only to sessions that start after this addendum merges. Its files move to
    `unscored/attempt8_2026-12-12T1905Z/` in the result PR. Its numbers are reported beside the
    scored result, with the counterfactual for each item, as Addendum 1's rule 1 does.
+   - **What is withdrawn, and which way it went.** Attempt 8's `on_first` (53ad645, started
+     2026-12-12T19:08Z) went against item 2. At concurrency 4, the median of its runs' TTFT
+     p50 was 364.7 ms with the rule on (runs 168.6, 364.7 and 512.4 ms) and 237.3 ms with it
+     off (runs 215.4, 237.3 and 258.6 ms). Item 2 predicts the rule on lower, with ranges
+     apart. The means in its table are 348.6 and 237.1 ms. This addendum withdraws a session
+     whose numbers went against the prediction, and says so here, before any new session.
+   - **In the result's summary**, next to the scored verdict for each item, the result gives
+     the verdict that item would have had if attempt 8's `on_first` had been scored in place
+     of the new `on_first`. It does not leave this only to a table further down.
 2. **Both orders run again, scored afresh.** For each order, the first complete session that
    starts after this addendum is merged is scored. Aborted and extra sessions are reported,
    not substituted.
