@@ -405,6 +405,9 @@ def _doc():
         return f.read()
 
 
+# docs/draftk.md as pushed at 5f949d1: every addendum, before the outcome
+FALLBACK_BYTES = 15065
+FALLBACK_SHA256 = "dde912ce227812193663513ef3a3cdf170171127bc37fb5d57e92d478768523a"
 # docs/draftk.md as pushed at 8d3e938: with the "version 2 started" addendum
 STARTED_BYTES = 14177
 STARTED_SHA256 = "1129fa04705b4953fc899cf5f4acec863698c6c99e1ba27b82148f0b5e90c6ed"
@@ -425,6 +428,7 @@ def test_the_pre_registration_is_a_byte_prefix():
     assert hashlib.sha256(_doc()[:PREREG_BYTES]).hexdigest() == PREREG_SHA256
     assert hashlib.sha256(_doc()[:PRED_BYTES]).hexdigest() == PRED_SHA256
     assert hashlib.sha256(_doc()[:SCORING_BYTES]).hexdigest() == SCORING_SHA256
+    assert hashlib.sha256(_doc()[:FALLBACK_BYTES]).hexdigest() == FALLBACK_SHA256
     assert hashlib.sha256(_doc()[:STARTED_BYTES]).hexdigest() == STARTED_SHA256
     assert hashlib.sha256(_doc()[:REPUSH_BYTES]).hexdigest() == REPUSH_SHA256
 
@@ -608,3 +612,306 @@ def test_predict_needs_both_concurrencies_and_every_run(tmp_path):
     # the scored session's shape, as the doc freezes it
     assert ds.PRED_CONCURRENCY == {"1", "4"} and ds.PRED_RUNS == 5
     assert "`NANOSERVE_RUNS=5`" in _doc().decode()
+
+
+# --------------------------------------------------------------------------
+# the outcome: two scored sessions, version 3 scored and version 2 alongside
+# --------------------------------------------------------------------------
+SESSIONS = {
+    "version 3 (scored)": os.path.join(ROOT, "results", "draftk", "score_v3"),
+    "version 2": os.path.join(ROOT, "results", "draftk", "score_v2"),
+}
+
+
+def _committed_outcome():
+    with open(os.path.join(ROOT, "results", "draftk", "outcome.json")) as f:
+        return json.load(f)
+
+
+def _flat_doc():
+    return " ".join(_doc().decode().split())
+
+
+def test_outcome_compares_sessions(tmp_path):
+    def slow_vllm(d, c, order):
+        for cell in d["cells"]:
+            if cell["server"].startswith("vllm"):
+                for r in cell["runs"]:
+                    r["tokens_per_s"] *= 0.8
+
+    a = os.path.dirname(_scored_from_tuning(tmp_path / "a")[0])
+    b = os.path.dirname(_scored_from_tuning(tmp_path / "b")[0])
+    c = os.path.dirname(_scored_from_tuning(tmp_path / "c", edit=slow_vllm)[0])
+    same = ds.outcome({"first": a, "second": b}, runs=1)
+    assert same["scored"] == "first" and same["agree"]
+    diff = ds.outcome({"first": a, "second": c}, runs=1)
+    assert not diff["agree"]
+    assert diff["sessions"]["first"]["items"]["2"]["holds"]
+    assert not diff["sessions"]["second"]["items"]["2"]["holds"]
+    md = ds.render_outcome(diff)
+    assert "| Item | first | second |" in md and "| 2 | held | missed |" in md
+    assert "| 1 | held | missed |" in md  # the slowed session is a win for nanoserve
+    # one row per session, concurrency, order and server in the timing table
+    assert len(diff["sessions"]["first"]["timing"]) == 8
+
+
+def test_the_committed_outcome_is_the_summary_of_the_committed_sessions():
+    out = ds.outcome(SESSIONS)
+    assert json.loads(json.dumps(out)) == _committed_outcome()
+    md = open(os.path.join(ROOT, "results", "draftk", "outcome.md")).read()
+    assert ds.render_outcome(out) == md
+    block = _doc().decode().split("<!-- draftk-outcome:start -->")[1]
+    assert block.split("<!-- draftk-outcome:end -->")[0].strip() == md.strip()
+
+
+def test_the_scored_sessions_ran_what_was_frozen():
+    tune: dict[int, set] = {}
+    for p in ("a", "b"):
+        path = os.path.join(
+            ROOT, "results", "draftk", "tune", f"draftk_tune_t4_pass_{p}.json"
+        )
+        with open(path) as f:
+            for c in json.load(f)["cells"]:
+                for r in c["runs"]:
+                    for s in r["samples"]:
+                        tune.setdefault(s["prompt_id"], set()).add(s["text_sha"])
+    for name, d in SESSIONS.items():
+        shas: dict[int, set] = {}
+        for path in ds.session_files(d):
+            with open(path) as f:
+                j = json.load(f)
+            env = j["environment"]
+            assert j["complete"] and env["git"] == "cd8a386", (name, path)
+            assert env["git_dirty"] is False and env["vllm"] == "0.34.0"
+            assert env["gpu"].startswith("2x Tesla T4")
+            assert j["args"]["runs"] == 5 and j["args"]["workload"] == "grounded-edit"
+            assert sorted(ds.draft_k(c["server"]) for c in j["cells"]) == [12, 12]
+            assert {ds.family(c["server"]) for c in j["cells"]} == {"nanoserve", "vllm"}
+            for c in j["cells"]:
+                cmd = " ".join(c["cmd"])
+                assert "--tp" not in cmd and "tensor-parallel" not in cmd
+                assert len(c["runs"]) == 5
+                for r in c["runs"]:
+                    assert r["errors"] == 0
+                    for s in r["samples"]:
+                        shas.setdefault(s["prompt_id"], set()).add(s["text_sha"])
+        # one text per prompt, and it is the tuning pass's text
+        assert shas == tune and all(len(v) == 1 for v in shas.values())
+        with open(os.path.join(d, "kernel_log.json")) as f:
+            log = "".join(r.get("data", "") for r in json.load(f))
+        assert "git checkout -q cd8a386255bc593076424c46f039d2593fb206ac" in log
+        assert "vllm==0.34.0" in log
+
+
+def test_the_outcome_text_is_the_committed_outcome_s():
+    out, flat = _committed_outcome(), _flat_doc()
+    assert out["scored"] == "version 3 (scored)" and out["agree"]
+    word = {True: "held", False: "missed"}
+    said = {}
+    for name, label in (
+        ("version 3 (scored)", "Scored session (Kaggle version 3)"),
+        ("version 2", "Version 2"),
+    ):
+        it = out["sessions"][name]["items"]
+        said[name] = (
+            f"{label}: item 1 {word[it['1']['holds']]}, item 2 {word[it['2']['holds']]}, "
+            f"item 3 {word[it['3']['holds']]}, item 4 {word[it['4']['holds']]}."
+        )
+    first = f"**{said['version 3 (scored)']} {said['version 2']} The two sessions agree on every item.**"
+    assert first in flat
+    # the first thing under the heading
+    assert flat.split("## Outcome (2026-12-13) ")[1].startswith(first)
+
+    ratios = [
+        v for s in out["sessions"].values() for v in s["items"]["2"]["ratios"].values()
+    ]
+    assert (
+        f"serves {min(ratios):.2f} to {max(ratios):.2f} of vLLM's tokens per second"
+        in flat
+    )
+    v3, v2 = (out["sessions"][n] for n in ("version 3 (scored)", "version 2"))
+    r3, r2 = v3["items"]["2"]["ratios"], v2["items"]["2"]["ratios"]
+    assert (
+        f"Version 3's ratios are {r3['c1_vllm_first']:.3f} and {r3['c1_nanoserve_first']:.3f} at c1"
+        in flat
+    )
+    assert (
+        f"and {r3['c4_vllm_first']:.3f} and {r3['c4_nanoserve_first']:.3f} at c4, below it"
+        in flat
+    )
+    assert (
+        f"{r2['c1_vllm_first']:.3f} ({r2['c1_vllm_first']:.4f}, just under the band)"
+        in flat
+    )
+    assert r2["c1_vllm_first"] < ds.PRED_RATIO[0] <= r3["c1_vllm_first"]
+    assert (
+        f"{r2['c1_nanoserve_first']:.3f} at c1, and {r2['c4_vllm_first']:.3f} in both orders at c4"
+        in flat
+    )
+    assert f"{r2['c4_nanoserve_first']:.3f}" == f"{r2['c4_vllm_first']:.3f}"
+    verdict = {
+        n: {c: v["verdict"] for c, v in s["score"]["concurrency"].items()}
+        for n, s in out["sessions"].items()
+    }
+    assert verdict == {
+        "version 3 (scored)": {"1": "level", "4": "level"},
+        "version 2": {"1": "behind", "4": "level"},
+    }
+    assert (
+        "level at c1 and c4 in version 3, and behind at c1 and level at c4 in version 2"
+        in flat
+    )
+
+    s3, s2 = v3["items"]["4"]["step_ms_c1_mean"], v2["items"]["4"]["step_ms_c1_mean"]
+    assert (
+        f"nanoserve's step takes {s3['nanoserve']:.2f} ms and vLLM's {s3['vllm']:.2f} ms in "
+        f"version 3, and {s2['nanoserve']:.2f} and {s2['vllm']:.2f} ms in version 2"
+        in flat
+    )
+    assert (
+        f"{100 * (s3['nanoserve'] / s3['vllm'] - 1):.1f}% longer than vLLM's at c1 in version 3 "
+        f"and {100 * (s2['nanoserve'] / s2['vllm'] - 1):.1f}% longer in version 2"
+        in flat
+    )
+    tps = {
+        fam: {
+            v
+            for s in out["sessions"].values()
+            for k, v in s["items"]["3"]["tokens_per_step"].items()
+            if k.startswith(fam)
+        }
+        for fam in ("nanoserve", "vllm")
+    }
+    assert all(len(v) == 1 for v in tps.values())
+    n, v = next(iter(tps["nanoserve"])), next(iter(tps["vllm"]))
+    assert f"commits {n:.3f} tokens per verify step against vLLM's {v:.3f}" in flat
+    assert f"which is {100 * (1 - v / n):.1f}% fewer steps" in flat
+
+
+def test_the_first_run_paragraph_is_the_files_():
+    out, flat = _committed_outcome(), _flat_doc()
+    t = [x for s in out["sessions"].values() for x in s["timing"]]
+
+    def rng(vals):
+        return f"{min(vals):.1f} to {max(vals):.1f}"
+
+    def ttft(fam, c, runs):
+        return [
+            x["ttft_p50_ms"][i]
+            for x in t
+            if x["family"] == fam and x["concurrency"] == c
+            for i in runs
+        ]
+
+    rest = range(1, 5)
+    assert (
+        f"first run's median time to first token is {rng(ttft('vllm', 1, [0]))} ms at c1 and "
+        f"{rng(ttft('vllm', 4, [0]))} ms at c4" in flat
+    )
+    assert (
+        f"it is {rng(ttft('vllm', 1, rest))} ms and {rng(ttft('vllm', 4, rest))} ms"
+        in flat
+    )
+    assert (
+        f"nanoserve's stays at {rng(ttft('nanoserve', 1, range(5)))} ms and "
+        f"{rng(ttft('nanoserve', 4, range(5)))} ms on every run" in flat
+    )
+    # every vLLM first run is the slowest to first token of its cell
+    for x in t:
+        if x["family"] == "vllm":
+            assert x["ttft_p50_ms"][0] > 1.3 * max(x["ttft_p50_ms"][1:])
+    first, others = [], []
+    for s in out["sessions"].values():
+        c4 = s["score"]["concurrency"]["4"]
+        for o in ds.ORDERS:
+            ns, vs = c4[o]["nanoserve_tokens_per_s"], c4[o]["vllm_tokens_per_s"]
+            assert min(ns) <= vs[0] <= max(ns)  # inside nanoserve's range
+            first.append(vs[0])
+            others += vs[1:]
+    assert (
+        f"level with nanoserve ({rng(first)} tok/s, inside nanoserve's range in all four cells)"
+        in flat
+    )
+    assert f"its other runs are {rng(others)} tok/s" in flat
+    # the tuning pass's vLLM cells were single, first runs
+    with open(
+        os.path.join(ROOT, "results", "draftk", "tune", "draftk_tune_t4_pass_a.json")
+    ) as f:
+        cells = [
+            c for c in json.load(f)["cells"] if c["server"] == "vllm/cuda+ngram+k12"
+        ]
+    by_c = {c["concurrency"]: c["runs"] for c in cells}
+    assert all(len(r) == 1 for r in by_c.values())
+    assert (
+        f"({by_c[1][0]['ttft_p50_ms']:.1f} and {by_c[4][0]['ttft_p50_ms']:.1f} ms to first token at k=12 in pass a)"
+        in flat
+    )
+
+
+def test_the_sessions_table_is_the_files_():
+    flat = _flat_doc()
+    secs, stamp = {}, {}
+    for v in (3, 2):
+        d = os.path.join(ROOT, "results", "draftk", f"score_v{v}")
+        with open(os.path.join(d, "kernel_log.json")) as f:
+            secs[v] = json.load(f)[-1]["time"]
+        with open(os.path.join(d, "draftk_score_t4_c1_vllm_first.json")) as f:
+            stamp[v] = json.load(f)["environment"]["date"]
+    assert f"| Kernel log | {secs[3]:,.0f} s | {secs[2]:,.0f} s |" in flat
+    assert stamp == {3: "2026-12-13T22:24+00:00", 2: "2026-12-13T18:51+00:00"}
+    assert "| First cell stamped | 22:24Z | 18:51Z |" in flat
+    assert (
+        f"{secs[2] / 3600:.2f} h for version 2 and {secs[3] / 3600:.2f} h for version 3"
+        in flat
+    )
+
+
+def test_the_readme_quotes_the_committed_outcome():
+    out = _committed_outcome()
+    readme = " ".join(open(os.path.join(ROOT, "README.md")).read().split())
+    v3, v2 = (out["sessions"][n] for n in ("version 3 (scored)", "version 2"))
+    r3, r2 = v3["items"]["2"]["ratios"], v2["items"]["2"]["ratios"]
+    assert (
+        f"nanoserve served {r3['c1_vllm_first']:.3f} and {r3['c1_nanoserve_first']:.3f} of vLLM's "
+        f"tokens per second at concurrency 1 and {r3['c4_vllm_first']:.3f} and "
+        f"{r3['c4_nanoserve_first']:.3f} at 4; in the second, {r2['c1_vllm_first']:.3f} and "
+        f"{r2['c1_nanoserve_first']:.3f}, and {r2['c4_vllm_first']:.3f} and "
+        f"{r2['c4_nanoserve_first']:.3f}." in readme
+    )
+    c1 = [r[k] for r in (r3, r2) for k in r if k.startswith("c1")]
+    c4 = [r[k] for r in (r3, r2) for k in r if k.startswith("c4")]
+    assert (
+        f"nanoserve at {min(c1):.3f} to {max(c1):.3f} of vLLM at concurrency 1 and "
+        f"{min(c4):.3f} to {max(c4):.3f} at 4" in readme
+    )
+    # a held item is claimed only where it held in both sessions
+    held = {
+        i: all(s["items"][i]["holds"] for s in out["sessions"].values()) for i in "1234"
+    }
+    assert held == {"1": True, "2": False, "3": True, "4": True}
+    assert (
+        "missed on the low side; its other three items held in both sessions" in readme
+    )
+    assert not any(
+        s["score"]["concurrency"][c]["verdict"] == "win"
+        for s in out["sessions"].values()
+        for c in ("1", "4")
+    )
+    assert "No cell is a win." in readme
+    s3, s2 = v3["items"]["4"]["step_ms_c1_mean"], v2["items"]["4"]["step_ms_c1_mean"]
+    assert (
+        f"its step is {100 * (s3['nanoserve'] / s3['vllm'] - 1):.1f}% and "
+        f"{100 * (s2['nanoserve'] / s2['vllm'] - 1):.1f}% longer" in readme
+    )
+    t = [
+        x
+        for s in out["sessions"].values()
+        for x in s["timing"]
+        if x["family"] == "vllm" and x["concurrency"] == 1
+    ]
+    first = [x["ttft_p50_ms"][0] for x in t]
+    rest = [v for x in t for v in x["ttft_p50_ms"][1:]]
+    assert (
+        f"falls from {min(first):.1f} to {max(first):.1f} ms to {min(rest):.1f} to "
+        f"{max(rest):.1f} ms at concurrency 1" in readme
+    )

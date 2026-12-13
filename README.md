@@ -724,6 +724,24 @@ speed: TPOT p50 at 32 is 24.4 ms against 27.3 and 27.5. Time to first token at
 1.15 is still not met. The card sat at its power cap in every run of both
 servers. Method, tables and limits are in [docs/report.md](docs/report.md).
 
+**Draft length, the last lever on grounded-edit.** A pre-registered sweep
+([docs/draftk.md](docs/draftk.md)) tuned each server's draft length on a
+Kaggle T4 (k = 8, 12 and 16; both peaked at 12), then scored 5 fresh runs
+per cell in both server orders, in two sessions. In the scored session
+nanoserve served 0.971 and 0.980 of vLLM's tokens per second at concurrency
+1 and 0.941 and 0.946 at 4; in the second, 0.970 and 0.974, and 0.943 and
+0.943. No cell is a win. nanoserve's lookup takes 4.5% fewer verify steps
+(5.447 tokens per step against 5.204), and its step is 5.9% and 6.7% longer
+than vLLM's at concurrency 1. From its second run of the same prompts on,
+vLLM's median time to first token falls from 84.5 to 92.1 ms to 46.1 to
+48.6 ms at concurrency 1. The tuning pass ran each cell once and did not
+see that, so the prediction's ratio band (0.97 to 1.04) missed on the low
+side; its other three items held in both sessions. Grounded-edit is closed
+as the 1.15 candidate on this card and model. The measured win stays 1.11x
+at shared-prefix serving, concurrency 32, and the roadmap's 1.15 is not met
+([outcome](docs/draftk.md#outcome-2026-12-13),
+[tables](results/draftk/outcome.md)).
+
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
 concurrency 8 and 0.79x at concurrency 32, though TTFT p50 at 32 is lower
@@ -1140,7 +1158,10 @@ generated or mapped to a committed result.
   decoding plain greedy, the best cell is shared-prefix serving at
   concurrency 32, at 1.11 times with the fused attention launch on (1.05
   with it off), and grounded-edit at concurrency 1 is level, its sign set
-  by the server order.
+  by the server order. With each server's draft length tuned (k=12 for
+  both), two later sessions put nanoserve at 0.970 to 0.980 of vLLM at
+  concurrency 1 and 0.941 to 0.946 at 4, so grounded-edit is closed as the
+  candidate ([docs/draftk.md](docs/draftk.md#outcome-2026-12-13)).
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x
