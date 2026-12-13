@@ -950,6 +950,10 @@ def test_the_watch_aborts_a_background_priority_python_and_only_that(tmp_path, b
     priority passes; one under taskpolicy -b is aborted (91) and killed."""
     import sys
 
+    if not bg and os.getpriority(os.PRIO_PROCESS, 0) != 0:
+        # the job inherits this process's nice (guarded runs tests at 10), and
+        # the watch rightly aborts anything above 0
+        pytest.skip("the normal-priority case needs this test run at nice 0")
     py = sys.executable
     launch = (
         f"taskpolicy -b {py} -c 'import time; time.sleep(4)'"
