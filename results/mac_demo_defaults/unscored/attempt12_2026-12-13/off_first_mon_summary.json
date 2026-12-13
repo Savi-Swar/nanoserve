@@ -1,0 +1,45 @@
+{
+ "aborted": "lid closed at 04:03:21",
+ "first": {
+  "perf": 516676.657649083,
+  "utc": "03:56:17",
+  "swap_mb": 7218.75,
+  "swapins": 103530500,
+  "swapouts": 114753796,
+  "ac": true,
+  "lid_closed": false
+ },
+ "last": {
+  "perf": 517106.40229,
+  "utc": "04:03:27",
+  "swap_mb": 8230.0,
+  "swapins": 103545034,
+  "swapouts": 114832856,
+  "ac": true,
+  "lid_closed": true
+ },
+ "ac_throughout": true,
+ "lid_open_throughout": false,
+ "cells": [
+  {
+   "cell": "nanoserve/paged c1",
+   "startup": {
+    "from_utc": "03:56:17",
+    "to_utc": "03:58:35",
+    "swap_mb_at_start": 7218.75,
+    "swap_mb_delta": 973.7,
+    "swapouts_delta": 68464,
+    "swapins_delta": 6628
+   },
+   "timed": {
+    "from_utc": "03:58:35",
+    "to_utc": "04:03:27",
+    "swap_mb_at_start": 8192.44,
+    "swap_mb_delta": 37.6,
+    "swapouts_delta": 10596,
+    "swapins_delta": 7906,
+    "ac_throughout": true
+   }
+  }
+ ]
+}

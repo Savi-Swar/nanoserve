@@ -1,0 +1,47 @@
+environment: {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "chip": "Apple M4",
+  "cores": "10",
+  "memory_gb": 16.0,
+  "gpu": null,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "1baf642",
+  "torch": "2.15.0",
+  "transformers": "5.25.1",
+  "llama_cpp": "version: 1.1.0 (build 12774, commit 171527522)",
+  "vllm": null,
+  "git_dirty": false,
+  "bench_lock": "nanoserve-demo 2026-12-13T06:06:41Z HARD mps A/B attempt14 (~25 min)",
+  "bg_work": false,
+  "nanoserve_env": {},
+  "load_avg_at_start": [
+    2.55419921875,
+    3.6064453125,
+    3.72119140625
+  ],
+  "date": "2026-12-13T01:06-05:00",
+  "swap_used_mb_at_start": 5803.62,
+  "mem_available_mb_at_start": 6145.453125,
+  "foreign_cpu_at_start": [],
+  "foreign_mem_at_start": [
+    [
+      "Claude Helper (Renderer)",
+      1159
+    ]
+  ],
+  "memory_free_pct_at_start": 75.0
+}
+
+=== nanoserve/paged  concurrency=1  requests/run=8  runs=3
+    /Users/savi/Projects/nanoserve-demo/.venv/bin/python serve.py --engine paged --model Qwen/Qwen2.5-0.5B-Instruct --port 8711 --max-batch 1 --num-blocks 49 --max-queue 12 --device mps
+    waiting for a quiet machine before run 0: load 2.2 busy [('Claude Helper (Renderer)', 1159)]
+    settle before nanoserve/paged c1: swap-outs +0 in 60s
+    run 0:    23.0 tok/s  TTFT p50     69 ms  p99    711 ms  TPOT p50  42.2 ms  tokens 1024  errors 0  wall 44.6s  load 2.3->3.0  swap 5.6G avail 4.9G  foreign [('logd', 92.9), ('XProtectRemediatorAdload', 91.9), ('top', 37.8)]
+    waiting for a quiet machine before run 1: load 3.0 busy [('XProtectRemediatorAdload', 100.0), ('Claude Helper (Renderer)', 1124)]
+    gave up waiting after 900s; running anyway (will be flagged)
+    run 1:    24.0 tok/s  TTFT p50     62 ms  p99    548 ms  TPOT p50  41.1 ms  tokens 1024  errors 0  wall 42.7s  load 1.6->1.7  swap 5.6G avail 5.3G  foreign [('launchd', 27.4)]  resident [('Claude Helper (Renderer)', 1152)]
+    waiting for a quiet machine before run 2: load 1.7 busy [('Claude Helper (Renderer)', 1153)]

@@ -1,0 +1,65 @@
+{
+ "aborted": "AC lost at 04:25:03",
+ "first": {
+  "perf": 517690.589331916,
+  "utc": "04:13:11",
+  "swap_mb": 8102.0,
+  "swapins": 103553779,
+  "swapouts": 114832856,
+  "ac": true,
+  "lid_closed": false
+ },
+ "last": {
+  "perf": 518407.676630208,
+  "utc": "04:25:08",
+  "swap_mb": 8141.81,
+  "swapins": 103560962,
+  "swapouts": 114842572,
+  "ac": false,
+  "lid_closed": false
+ },
+ "ac_throughout": false,
+ "lid_open_throughout": true,
+ "cells": [
+  {
+   "cell": "nanoserve/paged c1",
+   "startup": {
+    "from_utc": "04:13:11",
+    "to_utc": "04:15:19",
+    "swap_mb_at_start": 8102.0,
+    "swap_mb_delta": 135.8,
+    "swapouts_delta": 9716,
+    "swapins_delta": 1009
+   },
+   "timed": {
+    "from_utc": "04:15:19",
+    "to_utc": "04:19:02",
+    "swap_mb_at_start": 8237.81,
+    "swap_mb_delta": -40.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 1873,
+    "ac_throughout": true
+   }
+  },
+  {
+   "cell": "nanoserve/paged c4",
+   "startup": {
+    "from_utc": "04:19:02",
+    "to_utc": "04:21:04",
+    "swap_mb_at_start": 8197.81,
+    "swap_mb_delta": 0.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 732
+   },
+   "timed": {
+    "from_utc": "04:21:04",
+    "to_utc": "04:22:14",
+    "swap_mb_at_start": 8197.81,
+    "swap_mb_delta": -16.0,
+    "swapouts_delta": 0,
+    "swapins_delta": 529,
+    "ac_throughout": true
+   }
+  }
+ ]
+}

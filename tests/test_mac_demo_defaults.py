@@ -663,38 +663,53 @@ def test_the_scored_on_first_is_attempt_8s_and_passes_either_growth_count(doc):
     assert "(201 MB by the monitor's)" in doc
 
 
-def test_the_pairing_conditions_hold_for_the_code_so_far():
+ADDENDUM_5_BASE = "1baf642"  # main when addendum 5 was written (PR 65's merge)
+
+
+def _addendum5_commit(path: str) -> str | None:
+    """A scored order's recorded commit, if that commit holds addendum 5."""
+    if not os.path.exists(path):
+        return None
+    at = _j(path)["environment"]["git"]
+    doc = git("show", f"{at}:docs/mac_demo_defaults.md").stdout
+    return at if "### Addendum 5 (2026-12-13" in doc else None
+
+
+def test_the_scored_orders_run_the_same_measured_code():
+    """Addendum 5 withdrew attempt 8's on_first and with it the pairing this
+    test used to check (ruling (a) on addendum 4). Both orders now score
+    afresh: between their recorded commits, and from 1baf642, nothing the A/B
+    runs may differ (its import closure, plus the monitor). Until a scored
+    addendum-5 order exists, HEAD is what the next session would run."""
     if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
         pytest.skip("needs the full history")
-    # until the scored off_first exists, the code here is what it would run;
-    # once it does, its recorded commit is what must match the on_first's
-    off = os.path.join(AB, "off_first.json")
-    at = _j(off)["environment"]["git"] if os.path.exists(off) else "HEAD"
-    changed = git("diff", "--name-only", "53ad645", at, "--").stdout.split()
-    # the servers run server/ and serve.py; neither may differ from the on_first's
-    assert not [p for p in changed if p.startswith("server/") or p == "serve.py"]
-    code = [
-        p
-        for p in changed
-        if not p.startswith(("docs/", "results/", "tests/"))
-        and p != "bench/compare.py"
-        and p not in OUTSIDE_THE_AB
-    ]
-    assert code == [], code
-    # the monitor decides what a clean window is: unchanged since the on_first
-    assert "results/mac_demo_defaults/driver/abmon.py" not in changed
-    # compare.py differs from the on_first's only by addendum 4's settle and
-    # baseline: pinned to that commit's blob, so any later edit comes back here
-    # and to the verifier (ruling on PR 64)
-    blob = git("rev-parse", f"{at}:bench/compare.py").stdout.strip()
-    pinned = git("rev-parse", f"{ADDENDUM_4_COMPARE}:bench/compare.py").stdout
-    assert blob and blob == pinned.strip()
+    commits = [
+        c
+        for c in (
+            _addendum5_commit(os.path.join(AB, f"{o}.json"))
+            for o in ("off_first", "on_first")
+        )
+        if c
+    ] or ["HEAD"]
+    measured = sorted(_ab_closure() | {"results/mac_demo_defaults/driver/abmon.py"})
+    assert "bench/compare.py" in measured and "server/engine.py" in measured
+    for at in commits:
+        changed = git(
+            "diff", "--name-only", ADDENDUM_5_BASE, at, "--", *measured
+        ).stdout.split()
+        assert changed == [], (at, changed)
+    # compare.py is still addendum 4's blob (ruling (a) on addendum 4, item 2)
+    for at in commits:
+        blob = git("rev-parse", f"{at}:bench/compare.py").stdout.strip()
+        pinned = git("rev-parse", f"{ADDENDUM_4_COMPARE}:bench/compare.py").stdout
+        assert blob and blob == pinned.strip()
 
 
-# Files the pairing test lets change between the arms (verifier's ruling on
+# Files the old pairing test let change between the arms (verifier's ruling on
 # the uptime PR, a condition-2 change): none is code the A/B runs, which the
-# next test checks. An explicit list, never a pattern; the test's purpose, no
-# measured code changing between the arms, is unchanged.
+# next test checks. An explicit list, never a pattern. Since addendum 5 the
+# measured-code test diffs only the A/B's import closure, which by that check
+# holds none of these.
 OUTSIDE_THE_AB = (
     "README.md",
     ".github/workflows/uptime.yml",
@@ -750,7 +765,9 @@ def _import_closure(entries: list[str]) -> set[str]:
     return seen
 
 
-def test_nothing_outside_the_ab_is_run_by_the_ab():
+def _ab_closure() -> set[str]:
+    """What the A/B runs: serve.py, server/, bench/compare.py and the monitor,
+    and every repo module they import."""
     server = [
         os.path.relpath(os.path.join(d, f), ROOT)
         for d, _, fs in os.walk(os.path.join(ROOT, "server"))
@@ -762,7 +779,11 @@ def test_nothing_outside_the_ab_is_run_by_the_ab():
         "bench/compare.py",
         "results/mac_demo_defaults/driver/abmon.py",
     ]
-    closure = _import_closure(entries + server)
+    return _import_closure(entries + server)
+
+
+def test_nothing_outside_the_ab_is_run_by_the_ab():
+    closure = _ab_closure()
     # the closure is real: it reaches the engine and compare's own imports
     assert {"serve.py", "bench/compare.py", "server/engine.py"} <= closure
     assert not closure & set(OUTSIDE_THE_AB), closure & set(OUTSIDE_THE_AB)
@@ -811,3 +832,150 @@ def test_the_rulings_follow_the_pushed_addendum_4(doc):
         "each `off_first` cell's `pre_run.settle.waited_s`",
     ):
         assert s in doc, s
+
+
+ADDENDUM_4_MERGED = "1baf642"  # main with addendum 4 and its rulings, before addendum 5
+
+
+def test_addendum_5_follows_the_merged_text():
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        pytest.skip("needs the full history")
+    merged = git("show", f"{ADDENDUM_4_MERGED}:docs/mac_demo_defaults.md").stdout
+    assert merged and "### Addendum 5" not in merged
+    with open(DOC) as f:
+        text = f.read()
+    assert text.startswith(merged)
+    assert (
+        text[len(merged) :]
+        .lstrip()
+        .startswith(
+            "### Addendum 5 (2026-12-13, written and pushed before any further session): "
+            "the timed processes ran at background priority"
+        )
+    )
+
+
+def test_addendum_5_states_what_it_withdraws_and_checks(doc):
+    for s in (
+        "Attempt 8's `on_first` is withdrawn from scoring",
+        "Both orders run again, scored afresh",
+        "PRI 31 and nice 0",
+        "(exit 8), and there is no session",
+        "aborts the session (exit 91)",
+        "The pushed prediction stays as written",
+        "`OMP_NUM_THREADS=4`",
+        "at PRI 20, without",
+    ):
+        assert s in doc, s
+
+
+def test_addendum_5s_records_are_committed(doc):
+    u = os.path.join(ROOT, "results", "mac_demo_defaults", "unscored")
+    for d, files in (
+        (
+            "attempt12_2026-12-13",
+            ("off_first.json", "off_first_mon_summary.json", "NOTES.md"),
+        ),
+        (
+            "attempt13_2026-12-13",
+            ("off_first.json", "off_first_mon_summary.json", "NOTES.md"),
+        ),
+        ("attempt14_2026-12-13", ("off_first.log", "NOTES.md")),
+    ):
+        for f in files:
+            assert os.path.exists(os.path.join(u, d, f)), (d, f)
+    assert _j(u, "attempt12_2026-12-13", "off_first_mon_summary.json")["aborted"] == (
+        "lid closed at 04:03:21"
+    )
+    s13 = _j(u, "attempt13_2026-12-13", "off_first_mon_summary.json")
+    assert s13["aborted"] == "AC lost at 04:25:03"
+    assert [c["timed"]["swapouts_delta"] for c in s13["cells"]] == [0, 0]
+    with open(os.path.join(u, "gate_attempt10_to_14.log")) as f:
+        log = f.read()
+    for line in (
+        "03:56:17 HARD taken: nanoserve-demo 2026-12-13T03:56:17Z HARD mps A/B attempt12",
+        "04:13:11 HARD taken: nanoserve-demo 2026-12-13T04:13:11Z HARD mps A/B attempt13",
+        "06:06:41 HARD taken: nanoserve-demo 2026-12-13T06:06:41Z HARD mps A/B attempt14",
+        "attempt14 STOPPED by hand",
+        "attempt11 GAVE UP",
+    ):
+        assert line in log, line
+    with open(os.path.join(u, "attempt14_2026-12-13", "off_first.log")) as f:
+        assert "gave up waiting after 900s; running anyway" in f.read()
+
+
+def test_the_driver_runs_the_timed_work_at_normal_priority():
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        driver = f.read()
+    assert "\nsetopt NO_BG_NICE" in driver
+    assert "grep -c '^### Addendum 5 (2026-12-13' >/dev/null" in driver
+    # the probe starts the way compare does, and must read PRI 31 / nice 0
+    probe = "GUARDED_OWNER=nanoserve-demo ~/Projects/bin/guarded zsh -c 'ps -o pri=,nice= -p $$'"
+    assert probe in driver
+    assert (
+        "GUARDED_OWNER=nanoserve-demo ~/Projects/bin/guarded $PY -m bench.compare"
+        in driver
+    )
+    assert '[ "$ppri" -ge 31 ] && [ "$pnice" -le 0 ]' in driver
+    assert "QOS GATE FAILED" in driver and "\n  exit 8\n" in driver
+    # the probe runs after HARD and before any order
+    assert (
+        driver.index("HARD taken")
+        < driver.index(probe)
+        < driver.index("for tag in $tags")
+    )
+    # the watch: compare itself and everything under it, every 10 s
+    assert "for p in $job $(desc $job); do" in driver
+    assert 'if [ "$1" -lt 31 ] || [ "$2" -gt 0 ]; then' in driver
+    assert "[ -e $D/${tag}_qos_abort ] && r=91" in driver
+    assert "[ $r = 91 ] && break" in driver
+
+
+def _watch_block() -> str:
+    with open(os.path.join(DRIVER, "ab3.sh")) as f:
+        lines = f.read().splitlines()
+    i = next(n for n, l in enumerate(lines) if l.startswith("  ( while kill -0 $job"))
+    j = next(n for n, l in enumerate(lines) if l.strip() == "qw=$!")
+    fns = [l for l in lines if l.startswith(("desc() ", "killtree() "))]
+    return "\n".join(fns + lines[i : j + 1])
+
+
+@pytest.mark.skipif(
+    not (os.path.exists("/usr/sbin/taskpolicy") and os.path.exists("/bin/zsh")),
+    reason="macOS taskpolicy and zsh",
+)
+@pytest.mark.parametrize("bg", [False, True])
+def test_the_watch_aborts_a_background_priority_python_and_only_that(tmp_path, bg):
+    """The driver's watch block, run as written: a python job at normal
+    priority passes; one under taskpolicy -b is aborted (91) and killed."""
+    import sys
+
+    py = sys.executable
+    launch = (
+        f"taskpolicy -b {py} -c 'import time; time.sleep(4)'"
+        if bg
+        else (f"{py} -c 'import time; time.sleep(4)'")
+    )
+    script = tmp_path / "w.sh"
+    script.write_text(
+        "#!/bin/zsh\nsetopt NO_BG_NICE\n"
+        f"D={tmp_path}; LOG=$D/gate.log; tag=t\n"
+        f'zsh -c "{launch}; true" &\njob=$!\n'
+        # in the driver a session runs for minutes; here, let python exist
+        # before the first 10 s check so the job cannot end between checks
+        "for i in {1..100}; do ps -o comm= -p $(pgrep -P $job | tr '\\n' ,)0 "
+        "2>/dev/null | grep -qi python && break; sleep 0.05; done\n"
+        + _watch_block()
+        + "\nwait $job; r=$?\nkill $qw 2>/dev/null; wait $qw 2>/dev/null\n"
+        "[ -e $D/${tag}_qos_abort ] && r=91\necho r=$r\n"
+    )
+    out = subprocess.run(
+        ["/bin/zsh", str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert out.stdout.strip() == ("r=91" if bg else "r=0"), out.stdout + out.stderr
+    qos = (tmp_path / "t_qos.log").read_text()
+    if bg:
+        assert qos.splitlines()[-1].split()[2] == "4", qos
+        assert "QOS ABORT t:" in (tmp_path / "gate.log").read_text()
+    else:
+        assert all(l.split()[2:4] == ["31", "0"] for l in qos.splitlines()), qos

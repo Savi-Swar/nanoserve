@@ -494,3 +494,113 @@ The pairing is valid because the frozen text and rule 1 define the result as the
 complete session of each order, and nothing requires both orders under one HARD hold. Each
 order is scored within its own session. The swap in use and the time between the two orders
 are a stated limit.
+
+### Addendum 5 (2026-12-13, written and pushed before any further session): the timed processes ran at background priority
+
+**What was found.**
+- At 06:45Z on 2026-12-13, control found attempt 14's `bench.compare` (pid 80436) and its
+  server (pid 81110) at PRI 4 and nice 10, while the driver and the monitor read PRI 31.
+  PRI 4 is macOS's background band (`taskpolicy -b`): E-cores only, with timers coalesced.
+  On this Mac a 5 ms sleep under it wakes at a median of about 73 ms.
+- **Cause 1.** Every driver of this A/B starts `bench.compare` through `~/Projects/bin/guarded`
+  with `GUARDED_OWNER=nanoserve-demo`, under its own HARD lock. Since 2026-12-08, `guarded`
+  put any command under `taskpolicy -b` while a lock file existed. `GUARDED_OWNER` kept the
+  holder's lock from blocking or stopping its own command. It did not exempt that command
+  from `-b`.
+- **Cause 2.** zsh's `BG_NICE` option, which is on in scripts too, adds nice +5 to each
+  `cmd &`. The driver's `&` and `guarded`'s own `&` together gave compare and its servers
+  nice 10.
+- **What it covers.** The same driver line appears in `ab.sh`, `ab2.sh`, and `driver/ab3.sh`
+  at every commit the driver ran from: 3b58e46, 995403f, 53ad645, 7a8e64a and 1baf642. The
+  calibration script ran `bench.admitprof` the same way under its own HARD lock. So all of
+  these were measured at background priority:
+  - the pilot (`pilot/admitprof_mps.json`, 2026-12-11 02:50Z);
+  - the unscored session of 2026-12-11;
+  - attempts 4 to 14;
+  - attempt 8's scored `on_first`.
+- **How it is known.** It was observed directly only in attempt 14. No record kept a process's
+  priority, so for the other sessions it follows from the driver line and `guarded`'s rule.
+  Attempt 8's rule-off cells at concurrency 1 had TPOT p50 of 41.2, 41.2 and 41.3 ms. Attempt
+  13's, which ran the same way, had 40.9, 41.2 and 41.3 ms.
+- **What it means.** Both arms of every session ran at the same priority, so each comparison
+  within a session was even. But this is not the A/B the rest of this document describes,
+  whose timed window is the machine's foreground work. Scheduling on E-cores only, with
+  coalesced timers, changes decode step times and the timing of admission, which is what
+  the rule acts on.
+
+**Attempt 14** took HARD at 06:06:41Z on 1baf642. After control's report, it was stopped by
+hand at 06:49Z by its own process ids, and the lock was released with `rm -f`. It had run 42
+minutes against about 25. Most of that was `bench.compare` waiting for a quiet machine: before
+its concurrency-1 cell's second run it waited the full 900 s, then ran anyway with the run
+flagged. Meanwhile "Claude Helper (Renderer)" used about 1,150% CPU. Compare was waiting
+again before the third run when the session was stopped. It is unscored. Its records, with
+those of attempts 12 and 13, are in `unscored/`:
+- **Attempt 12** (03:56:17Z, 7a8e64a) was aborted when the lid closed at 04:03:21Z. Another
+  session's unguarded test runs overlapped its HARD hold.
+- **Attempt 13** (04:13:11Z, 7a8e64a) was aborted when AC was lost at 04:25:03Z. Its two
+  finished cells had no swap-outs in their timed windows.
+- **Attempts 9, 10 and 11** never took HARD. 9 was stopped for Addendum 4. 10 could not move
+  the deploy checkout because two untracked files were in the way. 11 gave up in its settle
+  before HARD.
+
+The gate log for attempts 10 to 14 is `unscored/gate_attempt10_to_14.log`; attempt 9 is in `unscored/gate_attempt7_to_9.log`.
+
+**What changes.**
+1. **Attempt 8's `on_first` is withdrawn from scoring.** The verifier's ruling (b) on Addendum
+   4 let it stand under the rules then in force, and those rules did not know that the timed
+   processes ran at background priority. This is not a session chosen after seeing a result.
+   Every session so far had the same defect, in both orders and both arms, and the rule
+   below applies only to sessions that start after this addendum merges. Its files move to
+   `unscored/attempt8_2026-12-12T1905Z/` in the result PR. Its numbers are reported beside the
+   scored result, with the counterfactual for each item, as Addendum 1's rule 1 does.
+2. **Both orders run again, scored afresh.** For each order, the first complete session that
+   starts after this addendum is merged is scored. Aborted and extra sessions are reported,
+   not substituted.
+   - The driver runs both orders in one HARD hold, `off_first` then `on_first`. If a session
+     aborts after one order has completed, that order stands as its first complete session,
+     and the other order runs in the next session.
+   - The two scored orders must have run the same measured code. Between their recorded
+     commits, and from 1baf642, nothing in the A/B's import closure may differ. That closure
+     is `serve.py`, `server/`, `bench/compare.py` and everything they import, plus
+     `driver/abmon.py`. The test that checked attempt 8's pairing is replaced by one that
+     checks this.
+   - The flags and conditions listed under "Pairing" in Addendum 4 must also match between
+     the two orders, and the result checks them.
+3. **Normal priority, checked, not assumed.** Normal priority here means PRI 31 and nice 0. A
+   busy process reads PRI 31 and nice 0 normally, PRI 4 under `taskpolicy -b`, and nice 10
+   under `nice -n 10`.
+   - The driver turns off zsh's background nice (`setopt NO_BG_NICE`).
+   - After HARD and before any timed work, a probe started through `guarded` exactly as
+     compare is started must read PRI 31 and nice 0. Otherwise the driver releases the lock
+     and stops (exit 8), and there is no session.
+   - During each order, the driver reads compare and every python process under it every 10
+     s, into `<order>_qos.log`. Any other reading aborts the session (exit 91), and no further
+     order runs.
+   - Control changed `guarded` on 2026-12-13 so that a lock holder's own steps (`GUARDED_OWNER`
+     matching the lock) run without `-b`. They also have to run without background nice, and
+     the probe checks both.
+   - The driver also requires this addendum on `main`.
+4. **The pilot and the prediction.** The pushed prediction stays as written. The pilot that
+   sized its bands was measured at background priority, and the result says so beside each
+   item. The pilot is not re-run before the scored sessions: re-sizing the bands now would
+   happen after attempt 8's `on_first` had been seen.
+
+**What stays the same.** The gates and aborts of Addenda 1 to 4:
+- AC and the lid;
+- the settle before HARD and the settle before each cell;
+- the growth abort counted from each cell's settle;
+- the monitor's aborts inside each timed window;
+- startup reported per server and order.
+
+Also unchanged: `OMP_NUM_THREADS=4`, which `guarded` sets when it is unset, in both arms, as
+in every session so far. The result records it as a condition.
+
+**Limits.**
+- The live demo on :8790 runs under launchd, as a daemon, at PRI 20, without
+  `OMP_NUM_THREADS`. The A/B measures the rule at normal priority. It does not reproduce the
+  deployment's scheduling class.
+- Whether background priority changed the rule's effect is not known until the new sessions
+  run. Attempt 8's `on_first` is reported beside them.
+- Other work on the Mac can still slow a session down. `bench.compare` waits for a quiet
+  machine before each run, and flags a run that it starts without one; the result reports
+  any flagged run.
