@@ -289,9 +289,7 @@ launch-bound: admitting one 23-token prompt takes 48.8 ms and eight short
 prompts 51.5 ms (`bench.gprefill_check`,
 [results](results/gprefill_check_t4.json)). Behind
 `NANOSERVE_GRAPH_PREFILL=1` (the graphed engines' default since
-[docs/gprefill_default_2.md](docs/gprefill_default_2.md), off before it;
-with it on, output is not token-identical to the eager path: padding to a
-bucket changes fp16 rounding enough to tip near ties, see that doc),
+[docs/gprefill_default_2.md](docs/gprefill_default_2.md), off before it),
 `server/kernels/graph_prefill.py` captures the batched prefill in CUDA
 graphs, one per batch and length bucket, and left-pads each batch to its
 length bucket. The one prompt is admitted in 25.1 ms and the eight in 41.0.
@@ -314,6 +312,22 @@ vLLM in both orders and off twice, one session), TTFT p50 falls from 47 and
 against 1,304.8 and 1,299.9). What is left is the decode step: TPOT p50 is
 18.0 against 16.4 and 16.5 ms at concurrency 8 and 24.9 against 23.4 and
 23.5 at 32.
+
+**The captured prefill is not token-identical to the eager path**, at any
+concurrency, max batch 1 included. It pads each prompt to a length bucket
+and each batch to a batch bucket; the padded GEMMs and attention add the
+same numbers in a different order, so some fp16 logits round differently,
+and greedy decoding can take the other token where two are nearly tied.
+On the T4 (Qwen2.5-1.5B, 128 tokens) 9 of 164 rows took another token
+than the unpadded eager path, each at a margin of 0 to 2 units in the last
+place of the top logit (4 of them exact ties), against an 8-ulp threshold
+stated before the run. It is deterministic and token-exact against the
+same padded forward run eagerly: the same tokens in all six cells
+([diagnostic](results/gprefill_default/diag_run2/),
+[docs/gprefill_default_2.md](docs/gprefill_default_2.md)).
+`NANOSERVE_GRAPH_PREFILL=0` pads to the batch's longest prompt, as before.
+Every first-token time measured with the default is measured with this
+padded prefill; it is not a claim of identical output to the old path.
 
 **Fusing rotary, the KV write and attention.** With
 `NANOSERVE_FUSED_ATTN=1` (the paged fused engines' default on CUDA since

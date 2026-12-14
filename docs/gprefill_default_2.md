@@ -42,8 +42,15 @@ some fp16 logits round differently. Where two candidate tokens are within
 a unit or two of each other, greedy decoding can take the other one, and
 the rest of that row follows from it. This happens at max batch 1 too:
 one 18-token prompt padded to 24 took the other token at step 72.
-With `NANOSERVE_GRAPH_PREFILL=0` the engine pads to the batch's longest
-prompt, as before.
+So it holds at every concurrency. With `NANOSERVE_GRAPH_PREFILL=0` the
+engine pads to the batch's longest prompt, as before.
+
+How far it goes, from the diagnostic's second run: 9 of 164 rows took
+another token than the unpadded eager path, each at a margin of 0 to 2
+units in the last place of eager's top logit (4 of them exact ties in
+fp16), against the 8-ulp threshold stated before the run. The default is
+deterministic, and token-exact against the same padded forward run
+eagerly in all six cells.
 
 ## The change
 
@@ -153,8 +160,10 @@ Written before the run:
   each order.
 - A roadmap row is called met only when it is met in each order by the
   default server. The README's short-prompt rows then move to this
-  session's figures, with the note that the default is not
-  token-identical to the eager path.
+  session's figures. Any time to first token gain the README states says
+  it was measured with this default, the padded and captured prefill,
+  and points to the note that its output is not token-identical to the
+  eager path; it is not a claim of identical output to the old path.
 - A failed or capped part is reported as such. One rerun of the whole
   session is allowed if a part fails for a reason outside the code (the
   host, the network, a cap); both runs are then reported.

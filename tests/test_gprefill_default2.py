@@ -462,10 +462,53 @@ def test_the_doc_quotes_the_failed_gate_and_the_diagnostic():
     assert (b1["prompt_tokens"][r["row"]], r["step"]) == (18, 72)
 
 
+def _run2_numbers():
+    from bench.gprefill_diag import SMALL_MARGIN_ULPS
+
+    g = json.loads(
+        (ROOT / "results/gprefill_default/diag_run2/gp_diag.json").read_text()
+    )
+    m = g["verdict"]["flip_margins_ulps"]
+    rows = sum(c["requests"] for c in g["cells"])
+    assert all(c["pairs"]["captured_vs_padded"]["rows_differ"] == 0 for c in g["cells"])
+    return (
+        f"{len(m)} of {rows} rows took another token than the unpadded eager path",
+        f"0 to {max(m):.0f} units in the last place",
+        f"({sum(x == 0 for x in m)} of them exact ties",
+        f"{SMALL_MARGIN_ULPS}-ulp threshold stated before the run",
+    )
+
+
 def test_the_readme_says_the_default_is_not_token_identical():
     r = " ".join((ROOT / "README.md").read_text().split())
-    assert "not token-identical to the eager path" in r
+    assert (
+        "**The captured prefill is not token-identical to the eager path**, at any concurrency, max batch 1 included."
+        in r
+    )
+    for s in _run2_numbers():
+        assert s in r
+    assert (
+        "deterministic and token-exact against the same padded forward run eagerly" in r
+    )
+    assert "it is not a claim of identical output to the old path" in r
     assert "[docs/gprefill_default_2.md](docs/gprefill_default_2.md)" in r
+    assert "[diagnostic](results/gprefill_default/diag_run2/)" in r
+
+
+def test_the_doc_gives_the_same_figures_and_the_readme_rule():
+    d = _doc()
+    for s in _run2_numbers():
+        assert s in d
+    assert "So it holds at every concurrency." in d
+    assert (
+        "deterministic, and token-exact against the same padded forward run eagerly in all six cells"
+        in d
+    )
+    assert "it is not a claim of identical output to the old path" in d
+    assert (
+        "Item 8 replaces its item 8" in d
+        and "(../results/gprefill_default/diag_run2/)" in d
+    )
 
 
 def test_the_old_prediction_is_left_as_it_was():
