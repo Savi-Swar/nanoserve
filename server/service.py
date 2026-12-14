@@ -26,6 +26,7 @@ Request lifecycle over raw throughput:
 from __future__ import annotations
 
 import json
+import os
 import queue
 import threading
 import time
@@ -220,6 +221,10 @@ class InferenceService:
         self.stream_buffer = stream_buffer
         self.metrics = _Metrics()
         self.telemetry = Telemetry(trace_file)
+        # one JSON line per streamed request with its time-to-first-token
+        # clock reads (bench/ttft_spans.py); off unless the variable is set
+        self.spans_path = os.environ.get("NANOSERVE_TTFT_SPANS") or None
+        self._spans_lock = threading.Lock()
         self._events: dict[int, threading.Event] = {}
         self._streams: dict[int, _Stream] = {}
         self._tracks: dict[int, _Track] = {}
@@ -401,6 +406,8 @@ class InferenceService:
     def _push(self, req: Request, tr: _Track, delta: str):
         if tr.stream is None:
             return
+        if req.push_time is None:
+            req.push_time = time.perf_counter()
         try:
             tr.stream.q.put_nowait(delta)
         except queue.Full:
@@ -562,6 +569,35 @@ class InferenceService:
             self._streams[req.id] = st
         self.engine.submit(req)
         return req.id, st
+
+    SPAN_FIELDS = (
+        "recv_time",
+        "arrival_time",
+        "schedule_time",
+        "added_time",
+        "first_token_time",
+        "push_time",
+        "write_time",
+        "finish_time",
+    )
+
+    def write_span(self, req: Request, trace_id: str | None) -> None:
+        """Append one streamed request's clock reads (time.perf_counter, the
+        system's monotonic clock on Linux, so a client on the same host can
+        set its own reads beside them) to NANOSERVE_TTFT_SPANS. No-op when
+        the variable is unset."""
+        if not self.spans_path:
+            return
+        row = {
+            "trace_id": trace_id,
+            "id": req.id,
+            "prompt_len": req.prompt_len,
+            "output_tokens": req.num_output,
+            "status": req.status,
+            **{k: getattr(req, k) for k in self.SPAN_FIELDS},
+        }
+        with self._spans_lock, open(self.spans_path, "a") as f:
+            f.write(json.dumps(row) + "\n")
 
     def chat_prompt(self, messages: list[dict]) -> str:
         """Render OpenAI-style messages through the model's chat template."""
@@ -844,6 +880,7 @@ def make_handler(service: InferenceService, limits=None):
             return False
 
         def do_POST(self):
+            self._t_recv = time.perf_counter()
             try:
                 n = int(self.headers.get("Content-Length", 0))
             except ValueError:
@@ -1114,6 +1151,7 @@ def make_handler(service: InferenceService, limits=None):
             )
             if rid is None:
                 return self._error(503, "overloaded; retry later", "server_error")
+            st.req.recv_time = getattr(self, "_t_recv", None)
             obj = "chat.completion.chunk" if chat else "text_completion"
 
             def chunk(piece=None, finish=None):
@@ -1142,6 +1180,8 @@ def make_handler(service: InferenceService, limits=None):
             try:
                 for piece in service.stream_tokens(rid, st):
                     self._sse(chunk(piece))
+                    if st.req.write_time is None:
+                        st.req.write_time = time.perf_counter()
                 req = st.req
                 last = chunk(None, finish_reason(req) or "stop")
                 if include_usage:
@@ -1154,6 +1194,9 @@ def make_handler(service: InferenceService, limits=None):
                 self._sse(last)
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
+                spans = getattr(service, "write_span", None)  # stubs have none
+                if spans is not None:
+                    spans(st.req, getattr(self, "_trace", (None,))[0])
             except (BrokenPipeError, ConnectionResetError):
                 service.cancel(rid)
 

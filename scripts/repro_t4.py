@@ -131,6 +131,16 @@ cap is recorded and the rest still run:
             workloads with the prefill-first rule off and on, the split of
             one batched admission (miss and hit paths, batch 1, 7, 31) and
             the batch-1 decode step
+  ttft_prof (not in the default parts) where time to first token goes at
+            concurrency 1 on short prompts (docs/ttft_profile.md):
+            bench.ttft_spans in two orders (TTFT_ARMS, then reversed), each
+            arm a fresh server with client and server clock reads per
+            request; bench.stepprof at batch 1 and 8, context 80, with the
+            fused launch off, on, on, off; scripts/vllm_stepprof.py at batch
+            1 and 8, contexts 20 and 80, prefix cache on and off (the engine's
+            own first-token time and its decode step); bench.admitprof's
+            batch-1 admission split and batch-1 decode step with the prefill
+            eager and captured
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -205,6 +215,11 @@ PROFILE = f"--batches 8 32 --ctx {PROFILE_CTX}"
 ATTN_SWEEP = (
     "ph_L256_w8 ph_L256_w16 ph_L128_w4 ph_L128_w8 ph_L64_w4 "
     "tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8"
+)
+# bench.ttft_spans arms, first order; the second runs them reversed
+TTFT_ARMS = (
+    "nanoserve_default nanoserve_default_gprefill nanoserve_prefix_default "
+    "vllm vllm_nopc"
 )
 ABLATIONS = {
     "full": ("nanoserve_prefix", COMPILED, PLAIN),
@@ -315,11 +330,13 @@ def compare(name: str, servers: str, engine: str, extra: str, env=None) -> int:
     return rc
 
 
-def profile(name: str, cmd: str, env=None) -> int:
+def profile(name: str, cmd: str, env=None, cap_s: float | None = None) -> int:
     """One profiling command, capped; its JSON lands in OUT, its log next to it."""
     log = os.path.join(OUT, f"{name}.log")
     rc = sh(
-        f"{cmd} 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}", CAP_S["profile"], env=env
+        f"{cmd} 2>&1 | tee {log}; exit ${{PIPESTATUS[0]}}",
+        cap_s or CAP_S["profile"],
+        env=env,
     )
     cleanup()
     emit(name, {"rc": rc, "minutes": minutes(), "cmd": cmd, "env": env or {}})
@@ -362,7 +379,12 @@ def setup() -> dict:
             "nvidia-smi --query-gpu=name,memory.total,driver_version,clocks.max.sm,power.limit "
             "--format=csv,noheader"
         ),
+        # os.cpu_count(): every CPU the kernel reports. nproc_cmd: what the
+        # nproc command prints, the CPUs this process may run on, the number
+        # scripts/t4_vllm_plain.py recorded (docs/fused_default.md, the
+        # correction of 2026-12-14). Both, so either session compares.
         "nproc": os.cpu_count(),
+        "nproc_cmd": out("nproc"),
         "minutes": minutes(),
     }
     emit("setup", info)
@@ -490,6 +512,44 @@ def main() -> int:
             f"--engine {COMPILED} --out {OUT}/admitprof.json",
             TC,
         )
+    if "ttft_prof" in PARTS:
+        arms = TTFT_ARMS.split()
+        for order, these in (("a", arms), ("b", arms[::-1])):
+            name = f"ttft_spans_{order}"
+            rc[name] = profile(
+                name,
+                f".venv/bin/python -m bench.ttft_spans run --arms {' '.join(these)} "
+                f"--vllm-python {VLLM}/bin/python --engine {COMPILED} "
+                f"--model {MODEL} --out-dir {OUT}/{name}",
+                cap_s=2700,
+            )
+        sh(
+            f".venv/bin/python -m bench.ttft_spans summary {OUT}/ttft_spans_a "
+            f"{OUT}/ttft_spans_b --out {OUT}/ttft_spans_summary.json"
+        )
+        for i, flag in enumerate(("0", "1", "1", "0")):
+            name = f"stepprof_b1_f{flag}_{'ab'[i // 2]}"
+            rc[name] = profile(
+                name,
+                f".venv/bin/python -m bench.stepprof --model {MODEL} --device cuda "
+                f"--engines {COMPILED} --batches 1 8 --ctx 80 --out {OUT}/{name}.json",
+                {"NANOSERVE_FUSED_ATTN": flag},
+            )
+        for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
+            name = f"vllm_b1_cache_{cache}"
+            rc[name] = profile(
+                name,
+                f"{VLLM}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
+                f"--batches 1 8 --ctx 20 80{flag} --out {OUT}/{name}.json",
+            )
+        for name, env in (("admitprof_b1", {}), ("admitprof_b1_gprefill", GPREFILL)):
+            rc[name] = profile(
+                name,
+                f".venv/bin/python -m bench.admitprof --model {MODEL} --device cuda "
+                f"--engine {COMPILED} --max-batch 8 --concurrency 8 --burst-reps 1 "
+                f"--batches 1 --out {OUT}/{name}.json",
+                env,
+            )
     if "vllm_stepprof" in PARTS:
         for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
             name = f"stepprof_vllm_cache_{cache}"

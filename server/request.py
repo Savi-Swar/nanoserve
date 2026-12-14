@@ -47,6 +47,12 @@ class Request:
     schedule_time: float | None = None  # when an engine first touched it
     first_token_time: float | None = None  # TTFT anchor
     finish_time: float | None = None
+    # where its time to first token went, read by the opt-in span log
+    # (NANOSERVE_TTFT_SPANS, bench/ttft_spans.py); one clock read each
+    recv_time: float | None = None  # the HTTP handler began reading it
+    added_time: float | None = None  # the admission that prefilled it returned
+    push_time: float | None = None  # its first text piece went to the stream
+    write_time: float | None = None  # that piece was written to the socket
     prompt_len: int = 0
     cached_tokens: int = 0  # prompt tokens whose KV came from the prefix cache
     output_tokens: list[int] = field(default_factory=list)

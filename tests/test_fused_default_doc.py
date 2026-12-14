@@ -1556,7 +1556,9 @@ def test_the_two_cpu_counts_are_different_measures():
     # the 4 is the nproc command, the 20 is os.cpu_count()
     plain = (ROOT / "scripts" / "t4_vllm_plain.py").read_text()
     assert "status --short | wc -l; nproc; " in plain and "cpu_count" not in plain
-    repro = (ROOT / "scripts" / "repro_t4.py").read_text()
+    # the session's own script, at the commit it ran (later commits record
+    # the nproc command too)
+    repro = git("show", f"{_load().REF}:scripts/repro_t4.py").stdout
     assert '"nproc": os.cpu_count(),' in repro
     assert not re.search(r"(?m)[\"; ]nproc[;\" ]", repro.replace('"nproc":', ""))
     then = j("results/plain_t4_session.json")
