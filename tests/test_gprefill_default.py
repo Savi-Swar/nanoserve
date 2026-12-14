@@ -457,3 +457,22 @@ def test_the_why_quotes_the_profile_and_the_last_session():
         - t["nanoserve_default"]["ttft_spans_b"]["ttft_ms_p50"]
     )
     assert round(abs(shift_b), 1) == round(abs(shift), 1)
+
+
+def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
+    w = _wrapper()
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+
+    assert len(w.REF) == 12
+    assert git("merge-base", "--is-ancestor", w.REF, "HEAD").returncode == 0
+    ran = ("bench/", "server/", "scripts/repro_t4.py")
+    assert git("diff", "--quiet", w.REF, "HEAD", "--", *ran).returncode == 0
+    # the pin has the gate, the parts and the default
+    assert (
+        'if "short_gp" in PARTS:' in git("show", f"{w.REF}:scripts/repro_t4.py").stdout
+    )
+    assert (
+        "graph_prefill_default=True" in git("show", f"{w.REF}:server/engine.py").stdout
+    )
