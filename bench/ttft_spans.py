@@ -5,7 +5,10 @@ token p50 at 40.2 and 39.0 ms against vLLM's 27.1 and 26.1
 (docs/fused_default.md, the outcome). This bench splits that time.
 
 Each arm is one server started as bench.compare starts it at concurrency 1
-(the same ServerSpec), warmed up, then sent the short prompts one at a time.
+(the same ServerSpec) and sent the prompts the scored cell sends: the first
+8 short prompts, once each to warm up, then --passes times over, one request
+at a time. So every measured prompt has been served before, as in the scored
+cell, and a server with a prefix cache can answer part of it from there.
 Per request the client takes clock reads (time.perf_counter): send (before
 connect), connected, sent (request written), headers (status line and headers
 read), first (first piece of text, the point bench.compare's TTFT ends at)
@@ -286,12 +289,12 @@ def run_arm(arm: str, args, cargs, position: int) -> dict:
         if os.path.exists(spans):
             os.remove(spans)
     spec = dataclasses.replace(spec, env=env)
-    prompts = compare.WORKLOADS["short"]
+    prompts = compare.WORKLOADS["short"][: args.prompts]
     log = os.path.join(args.out_dir, "logs", f"{arm}.log")
     t0 = time.perf_counter()
     with compare.Server(spec, log) as srv:
         ready_s = time.perf_counter() - t0
-        for i in range(args.warmup):
+        for i in range(len(prompts)):
             one(
                 spec.port,
                 args.model,
@@ -356,7 +359,7 @@ def cmd_run(args) -> int:
             "--servers", *{ARMS[a][0] for a in args.arms},
             "--vllm-python", args.vllm_python,
             "--engine", args.engine,
-            "--device", "cuda",
+            "--device", args.device,
             "--model", args.model,
             "--max-tokens", str(args.max_tokens),
             "--workload", "short",
@@ -446,10 +449,12 @@ def parse_args(argv=None):
     r.add_argument("--arms", nargs="+", choices=list(ARMS), required=True)
     r.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
     r.add_argument("--engine", default="paged_fused_graph_compiled")
+    r.add_argument("--device", default="cuda")
     r.add_argument("--vllm-python", default=sys.executable)
     r.add_argument("--max-tokens", type=int, default=128)
-    r.add_argument("--warmup", type=int, default=8)
-    r.add_argument("--passes", type=int, default=1)
+    # bench.compare at concurrency 1: 8 requests a run, prompt i % 32
+    r.add_argument("--prompts", type=int, default=8)
+    r.add_argument("--passes", type=int, default=4)
     r.add_argument("--floor", type=int, default=20)
     r.add_argument("--out-dir", required=True)
     s = sub.add_parser("summary")

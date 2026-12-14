@@ -202,3 +202,14 @@ def test_each_arm_builds_the_server_it_names(tmp_path):
     assert ts.ARMS["nanoserve_default_gprefill"][1] == {"NANOSERVE_GRAPH_PREFILL": "1"}
     # the scored servers carry nothing extra
     assert ts.ARMS["nanoserve_default"][1] == ts.ARMS["vllm"][1] == {}
+
+
+def test_the_prompts_are_the_scored_cells():
+    """bench.compare at concurrency 1 sends 8 requests a run, prompt i % 32,
+    after 8 warm-up requests: prompts 0 to 7, each served before."""
+    from bench import compare
+
+    a = ts.parse_args(["run", "--arms", "vllm", "--out-dir", "x"])
+    assert (a.prompts, a.passes) == (8, 4)
+    assert compare.default_requests(1) == a.prompts
+    assert compare.parse_args(["--servers", "vllm"]).warmup <= a.prompts

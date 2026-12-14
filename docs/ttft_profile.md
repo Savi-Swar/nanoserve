@@ -15,8 +15,9 @@ T4C4 (free credits, $0 spend limit), Qwen2.5-1.5B-Instruct in fp16, vLLM
 0.34.0 decoding plain greedy, the short prompts.
 
 1. `bench.ttft_spans`: each arm a fresh server started as `bench.compare`
-   starts it at concurrency 1, 8 warm-up requests, then the 32 short
-   prompts one at a time, 128 tokens each. Two orders, the second the first
+   starts it at concurrency 1, sent the prompts the scored cell sends (the
+   first 8 short prompts, once each to warm up, then 4 times over, one
+   request at a time, 128 tokens each: 32 measured requests). Two orders, the second the first
    reversed. Per request the client's clock reads; for nanoserve also the
    server's (`NANOSERVE_TTFT_SPANS`), joined by trace id, so its time to
    first token splits into eight legs (request, submit, queue, prefill,
@@ -26,9 +27,9 @@ T4C4 (free credits, $0 spend limit), Qwen2.5-1.5B-Instruct in fp16, vLLM
    - Arms: `nanoserve_default` and `vllm`, the scored servers; and three
      screens, one switch each: the prefill captured in CUDA graphs
      (`NANOSERVE_GRAPH_PREFILL=1`), nanoserve's prefix cache on, and vLLM's
-     prefix cache off. Every prompt repeats across warm-up and pass, and
-     vLLM caches prefixes by default, so the last two say how much of the
-     gap is the cache.
+     prefix cache off. Every measured prompt has been served before, as in
+     the scored cell, and vLLM caches prefixes by default, so the last two
+     say how much of the gap is the cache.
 2. `bench.stepprof` at batch 1 and 8, context 80 (a short prompt plus half
    its output), the fused launch off, on, on, off: the decode step with no
    server, for the 0.19 ms.
