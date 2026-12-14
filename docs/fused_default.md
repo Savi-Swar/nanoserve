@@ -30,7 +30,7 @@ was not interleaved and the gain was not claimed. Since then:
   same card, model and engine, on shared-prefix prompts: 1.071 times the
   launch-off tokens/s at concurrency 8 and 1.038 at 32, ranges apart and
   the same sign in both blocks ([summary](../results/repro_t4/summary.json)).
-  Per row that is 19.06 to 17.80 ms a token at 8 and 28.05 to 27.03 at 32:
+  Per row that is 19.05 to 17.80 ms a token at 8 and 28.05 to 27.03 at 32:
   1.26 and 1.03 ms less.
 - The attention block alone, captured in a CUDA graph at a 128-token
   context, takes 1.19 ms less per step at batch 8 and 1.32 at batch 32
@@ -104,7 +104,7 @@ arm that launched each fail it.
 ## The run
 
 One session, `scripts/t4_fused_default.py` at the commit it pins
-(`0000000`), parts `cuda,fused_gate,short_fd`:
+(`e6986bf67810`), parts `cuda,fused_gate,short_fd`:
 
 - Host: one Modal T4 container with 4 CPU cores and 16 GB of memory (T4C4),
   free credits under a $0 spend limit. This is the shape the 2026-12-08

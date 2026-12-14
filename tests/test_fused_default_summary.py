@@ -304,6 +304,47 @@ def test_a_gain_inside_the_noise_is_not_claimed(good):
     assert not p["items"]["3"]["hit"]
 
 
+def test_a_gain_apart_in_one_order_only_is_not_claimed(good):
+    # at 32 the launch-off server's runs spread into the default's in one order
+    def fn(d):
+        runs = _cell(d, "unfused", 32)["runs"]
+        runs[0]["tokens_per_s"] = 1326.0
+        runs[1]["tokens_per_s"] = 1222.0
+
+    _edit(good, "short_fd_vllm_first.json", fn)
+    s, p, d = _score(good)
+    xs = [s["cells"]["32"][o] for o in fd.ORDERS]
+    assert [x["default_unfused_apart"] for x in xs] == [False, True]
+    assert all(x["default_over_unfused"] > 1 for x in xs)
+    assert d["gain_claimed_at"] == [1, 8] and d["default"] == "stays"
+
+
+def test_a_loss_apart_in_one_order_only_does_not_revert(good):
+    # slower in both orders at 32, but the ranges overlap in one of them
+    for o in fd.ORDERS:
+        _edit(good, f"short_fd_{o}.json", _scale("default", 32, 0.93))
+
+    def fn(d):
+        runs = _cell(d, "unfused", 32)["runs"]
+        runs[0]["tokens_per_s"] = 1230.0
+        runs[1]["tokens_per_s"] = 1318.0
+
+    _edit(good, "short_fd_nanoserve_first.json", fn)
+    s, p, d = _score(good)
+    xs = [s["cells"]["32"][o] for o in fd.ORDERS]
+    assert [x["default_unfused_apart"] for x in xs] == [True, False]
+    assert all(x["default_over_unfused"] < 1 for x in xs)
+    assert d["slower_in_each_order_at"] == [] and d["default"] == "stays"
+
+
+def test_the_ttft_row_needs_each_order(good):
+    for arm in ("default", "unfused"):
+        _edit(good, "short_fd_vllm_first.json", _set(arm, 1, "ttft_p50_ms", 45.0))
+    rows = fd.scoreboard(_score(good)[0])
+    assert rows["ttft"]["measured"][0] < 1.10 < rows["ttft"]["measured"][1]
+    assert rows["ttft"]["met"] is False
+
+
 def test_item_3_needs_the_ranges_apart_at_8_in_each_order(good):
     # inside the band, but one run of the launch-off server reaches the default
     def fn(d):
