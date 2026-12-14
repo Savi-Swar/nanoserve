@@ -240,3 +240,227 @@ where each one misses.
 One clarification for "The run": the Kaggle machine reports two T4s
 (`2x Tesla T4`). Each server ran on one of them: vLLM's command sets no
 tensor parallelism, and nanoserve's sets no `--tp`.
+
+### Addendum: the first scored push never started (2026-12-13, 18:50Z, before any scored run exists)
+
+The scored session was pushed to Kaggle as kernel version 2 at 10:47:09Z,
+pinned to main `cd8a386` with the frozen settings
+(`NANOSERVE_DRAFTK_PICK=1=12/12,4=12/12`, `NANOSERVE_RUNS=5`, vLLM 0.34.0).
+Kaggle kept it queued. Eight hours later, at 18:47Z, it had still not
+started: all 94 logged status polls, five minutes apart, read `QUEUED`, and the
+account's GPU quota read 04:41 of 30 h at 15:25Z, which is the tuning pass
+alone. No scored file exists and nobody has seen a scored number.
+
+The same script is pushed again as version 3. Nothing in it changes: it is
+`scripts/kaggle_vllm_compare.py` at `cd8a386` with the same five pinned
+defaults (commit, phase, picks, vLLM pin, a 90-minute GPU cap).
+
+The scored session is version 3. If Kaggle also starts version 2, that is
+reported, and its files are scored alongside with the same commands if
+Kaggle still serves them; they do not replace version 3's.
+
+### Addendum: version 2 started after all (2026-12-13, 19:37Z, before any scored file was opened)
+
+Version 2 left the queue between 18:47:22Z (a status check read `QUEUED`)
+and 18:52:00Z (the check just before version 3's push read `RUNNING`).
+Version 3 was pushed at 18:52:03Z anyway: the push command printed that
+status and did not stop on it. That was a mistake in the push step, and it
+costs a second session of GPU time.
+
+Version 2 finished between 19:18Z and 19:36Z. A watcher downloaded its
+output at 19:36:47Z. As this is written, nobody has opened those files or
+the kernel log, and version 3 is still queued.
+
+The rule in the addendum above was pushed at 18:51:52Z, before version 2
+was seen running, and it stands: version 3 is the scored session, and
+version 2's files are scored alongside with the same commands and reported
+in full. Both run the same script at `cd8a386`. If the two disagree on any
+item's held or missed, the result says so in its first line.
+
+### Addendum: if version 3 never completes (2026-12-13, 19:42Z, before version 3 has output)
+
+The verifier pointed out that the rule above does not say what happens if
+version 3 never finishes. This closes that:
+
+- If version 3 has not started by 00:52Z on 2026-12-14 (six hours after its
+  push), or it ends in an error or without all four score files, version 2
+  is the scored session. It is the original push of the same script.
+- If version 3 has started by then, it is left to finish and stays the
+  scored session.
+- There is no version 4, and no run on another host stands in for this
+  prediction.
+
+This was written with version 2's numbers already seen. They were opened
+after the previous addendum was pushed at 19:40:23Z, and `predict --runs 5`
+on them returns item 1 held, item 2 missed, items 3 and 4 held, with no
+win. Version 3 was still queued and had produced nothing.
+
+## Outcome (2026-12-13)
+
+**Scored session (Kaggle version 3): item 1 held, item 2 missed, item 3
+held, item 4 held. Version 2: item 1 held, item 2 missed, item 3 held,
+item 4 held. The two sessions agree on every item.**
+
+There is no win. In every cell of both sessions nanoserve serves 0.94 to
+0.98 of vLLM's tokens per second, so the closing rule applies:
+grounded-edit is closed as the 1.15 candidate on this card and model.
+
+<!-- draftk-outcome:start -->
+| Item | version 3 (scored) | version 2 |
+|---|---|---|
+| 1 | held | held |
+| 2 | missed | missed |
+| 3 | held | held |
+| 4 | held | held |
+
+| Session | Concurrency | Order | nanoserve tok/s (runs) | mean | vLLM tok/s (runs) | mean | nanoserve / vLLM | verdict |
+|---|---|---|---|---|---|---|---|---|
+| version 3 (scored) | 1 | vllm first | 240.0, 240.9, 240.0, 240.1, 240.0 | 240.2 | 247.8, 250.0, 244.8, 248.1, 246.0 | 247.3 | 0.971 | level |
+| version 3 (scored) | 1 | nanoserve first | 239.3, 241.2, 240.2, 240.2, 240.3 | 240.3 | 238.1, 247.0, 247.3, 246.4, 247.1 | 245.2 | 0.980 | level |
+| version 3 (scored) | 4 | vllm first | 535.0, 530.6, 538.2, 537.6, 532.2 | 534.7 | 535.9, 575.3, 573.3, 578.7, 577.1 | 568.0 | 0.941 | level |
+| version 3 (scored) | 4 | nanoserve first | 536.0, 529.3, 538.3, 541.0, 530.1 | 534.9 | 531.1, 571.2, 573.6, 579.5, 573.6 | 565.8 | 0.946 | level |
+| version 2 | 1 | vllm first | 251.3, 247.6, 246.0, 246.2, 245.4 | 247.3 | 253.2, 259.4, 254.8, 254.2, 253.3 | 255.0 | 0.970 | behind |
+| version 2 | 1 | nanoserve first | 247.1, 246.7, 244.6, 245.9, 244.5 | 245.8 | 248.1, 254.1, 253.9, 252.5, 252.4 | 252.2 | 0.974 | behind |
+| version 2 | 4 | vllm first | 560.4, 562.0, 557.5, 558.8, 555.6 | 558.8 | 556.8, 603.5, 603.2, 599.4, 599.7 | 592.5 | 0.943 | level |
+| version 2 | 4 | nanoserve first | 562.3, 558.5, 553.3, 558.5, 553.1 | 557.1 | 558.0, 602.5, 597.9, 601.0, 595.6 | 591.0 | 0.943 | level |
+
+| Session | Server | tokens/step (all four files) | step ms at c1 (10 runs) |
+|---|---|---|---|
+| version 3 (scored) | nanoserve | 5.447 | 21.34 |
+| version 3 (scored) | vllm | 5.204 | 20.16 |
+| version 2 | nanoserve | 5.447 | 20.85 |
+| version 2 | vllm | 5.204 | 19.55 |
+
+| Session | Concurrency | Order | Server | TTFT p50 ms by run | TPOT p50 ms by run |
+|---|---|---|---|---|---|
+| version 3 (scored) | 1 | vllm first | vllm | 85.7, 47.6, 48.0, 48.5, 47.5 | 3.34, 3.43, 3.52, 3.45, 3.50 |
+| version 3 (scored) | 1 | vllm first | nanoserve | 66.3, 66.0, 65.3, 65.7, 66.2 | 3.46, 3.43, 3.43, 3.43, 3.44 |
+| version 3 (scored) | 1 | nanoserve first | nanoserve | 65.9, 65.6, 66.1, 65.4, 65.4 | 3.45, 3.42, 3.43, 3.43, 3.43 |
+| version 3 (scored) | 1 | nanoserve first | vllm | 92.1, 48.6, 48.1, 48.1, 48.6 | 3.46, 3.49, 3.46, 3.49, 3.47 |
+| version 3 (scored) | 4 | vllm first | vllm | 148.9, 101.5, 101.3, 101.0, 100.7 | 5.97, 5.75, 5.79, 5.77, 5.76 |
+| version 3 (scored) | 4 | vllm first | nanoserve | 93.9, 96.1, 94.6, 94.9, 96.0 | 6.05, 6.05, 5.97, 6.00, 6.04 |
+| version 3 (scored) | 4 | nanoserve first | nanoserve | 93.3, 96.1, 92.1, 93.3, 96.7 | 6.01, 6.07, 5.99, 5.94, 6.07 |
+| version 3 (scored) | 4 | nanoserve first | vllm | 146.9, 102.5, 102.2, 101.2, 101.5 | 6.04, 5.80, 5.90, 5.74, 5.82 |
+| version 2 | 1 | vllm first | vllm | 84.5, 46.1, 47.6, 47.3, 48.1 | 3.28, 3.31, 3.37, 3.38, 3.42 |
+| version 2 | 1 | vllm first | nanoserve | 58.7, 60.5, 61.8, 61.7, 62.3 | 3.32, 3.34, 3.37, 3.35, 3.38 |
+| version 2 | 1 | nanoserve first | nanoserve | 60.7, 61.0, 61.9, 61.5, 62.2 | 3.37, 3.35, 3.38, 3.36, 3.37 |
+| version 2 | 1 | nanoserve first | vllm | 87.1, 47.7, 47.6, 47.3, 47.6 | 3.35, 3.38, 3.39, 3.41, 3.39 |
+| version 2 | 4 | vllm first | vllm | 139.1, 96.6, 96.0, 96.9, 97.1 | 5.79, 5.52, 5.53, 5.55, 5.58 |
+| version 2 | 4 | vllm first | nanoserve | 88.4, 87.6, 88.7, 87.5, 89.9 | 5.74, 5.73, 5.77, 5.79, 5.77 |
+| version 2 | 4 | nanoserve first | nanoserve | 86.5, 87.5, 89.9, 88.4, 88.5 | 5.76, 5.77, 5.81, 5.79, 5.85 |
+| version 2 | 4 | nanoserve first | vllm | 136.1, 96.9, 98.2, 96.9, 98.0 | 5.82, 5.54, 5.63, 5.54, 5.59 |
+
+| Session | Concurrency | Server | SM clock MHz during runs, mean (range over 10 runs) | nanoserve / vLLM | power W | throttle (share of samples) |
+|---|---|---|---|---|---|---|
+| version 3 (scored) | 1 | nanoserve | 1,015 (990 to 1,029) | 0.903 | 65.6 | sw_power_cap (0.98) |
+| version 3 (scored) | 1 | vllm | 1,124 (1,090 to 1,231) |  | 66.2 | sw_power_cap (0.98) |
+| version 3 (scored) | 4 | nanoserve | 1,079 (1,051 to 1,132) | 0.927 | 65.2 | sw_power_cap (0.96) |
+| version 3 (scored) | 4 | vllm | 1,164 (1,145 to 1,186) |  | 65.4 | sw_power_cap (0.96) |
+| version 2 | 1 | nanoserve | 1,128 (1,094 to 1,181) | 0.916 | 66.6 | sw_power_cap (0.98) |
+| version 2 | 1 | vllm | 1,232 (1,188 to 1,316) |  | 67.3 | sw_power_cap (0.98) |
+| version 2 | 4 | nanoserve | 1,204 (1,182 to 1,226) | 0.944 | 66.4 | sw_power_cap (0.96) |
+| version 2 | 4 | vllm | 1,275 (1,251 to 1,291) |  | 66.8 | sw_power_cap (0.96) |
+<!-- draftk-outcome:end -->
+
+`python -m bench.draftk_summary outcome` writes these tables
+([json](../results/draftk/outcome.json),
+[md](../results/draftk/outcome.md)) from the two sessions' files
+([version 3](../results/draftk/score_v3/),
+[version 2](../results/draftk/score_v2/)). Each folder holds the four
+score files and the kernel log.
+
+### The sessions
+
+Both ran the same script on a Kaggle `2x Tesla T4` machine, one GPU per
+server, at commit `cd8a386` with a clean tree, vLLM 0.34.0, k=12 for both
+servers and 5 runs per cell. Neither had an error. Every run of every
+server in both sessions returned the same text for each of the 32 prompts,
+and it is the tuning pass's text.
+
+| | Version 3 (scored) | Version 2 |
+|---|---|---|
+| Pushed | 18:52:03Z | 10:47:09Z |
+| First cell stamped | 22:24Z | 18:51Z |
+| Kernel log | 2,286 s | 2,322 s |
+
+Version 3 started before the 00:52Z limit of the last addendum, so it is
+the scored session. The script that ran is
+`scripts/kaggle_vllm_compare.py` at `cd8a386` with five defaults replaced
+(commit, `draftk_score`, `1=12/12,4=12/12`, vLLM `0.34.0`, a 90-minute GPU
+cap); its sha256 is
+`dae1538d07c4d4db62070fff08b0e65230ea6da2c672d5d4955619c6e08e22db`.
+
+### Item by item
+
+1. **Held in both.** No cell reaches 1.15, and nanoserve's range is above
+   vLLM's in none. The verdicts are level at c1 and c4 in version 3, and
+   behind at c1 and level at c4 in version 2.
+2. **Missed in both, on the low side.** Version 3's ratios are 0.971 and
+   0.980 at c1, inside the predicted 0.97 to 1.04, and 0.941 and 0.946 at
+   c4, below it. Version 2's are 0.970 (0.9698, just under the band) and
+   0.974 at c1, and 0.943 in both orders at c4.
+3. **Held in both.** Tokens per step are 5.447 for nanoserve and 5.204 for
+   vLLM in all eight files of each session, the tuning pass's values.
+4. **Held in both.** At c1 nanoserve's step takes 21.34 ms and vLLM's
+   20.16 ms in version 3, and 20.85 and 19.55 ms in version 2.
+
+### What it shows
+
+**Drafting helps nanoserve and its step takes that back.** nanoserve's
+lookup commits 5.447 tokens per verify step against vLLM's 5.204, which is
+4.5% fewer steps for the same text. Its step is 5.9% longer than vLLM's at
+c1 in version 3 and 6.7% longer in version 2. Both servers peak at k=12
+(the tuning curve), so a longer draft does not change this.
+
+**The card clocked lower during nanoserve's runs.** Every run of both
+servers in both sessions had the card at its software power cap
+(`sw_power_cap` in 96% to 98% of the samples taken during a run, at 65 to
+67 W for either server). Under that cap the mean SM clock during
+nanoserve's runs was 0.903 to 0.944 of the clock during vLLM's, and the two
+servers' ten-run ranges are apart at both concurrencies in both sessions
+(the last table above). So the 5.9% and 6.7% longer step was measured with
+the card clocking nanoserve 6% to 10% lower. This run does not say why the
+clock differs, or how much of the step it accounts for. The tuning
+section's limit said the reading under load is not recorded. That was
+wrong: each run's `gpu_during` holds it, in the tuning files too.
+
+**vLLM's first run of a cell is its slowest, and the tuning pass measured
+only first runs.** In every vLLM cell the first run's median time to first
+token is 84.5 to 92.1 ms at c1 and 136.1 to 148.9 ms at c4. On runs 2 to 5,
+which send the same 32 prompts again, it is 46.1 to 48.6 ms and 96.0 to
+102.5 ms. nanoserve's stays at 58.7 to 66.3 ms and 86.5 to 96.7 ms on every
+run. At c4 vLLM's first run is level with nanoserve (531.1 to 558.0 tok/s,
+inside nanoserve's range in all four cells) and its other runs are 571.2 to
+603.5 tok/s. That one run is why the c4 verdict reads level and not behind.
+The tuning pass ran each cell once, so each of its vLLM numbers was a first
+run (91.9 and 143.7 ms to first token at k=12 in pass a). That is why the
+tuning pass read parity and why item 2's band sat too high.
+
+A prompt seen before is what vLLM's prefix cache serves, and the
+pre-registration left that cache on as vLLM's default. This run does not
+isolate it: the launch without the cache (`vllm_ngram_nopc`) was not run.
+nanoserve's launch here sets no prefix cache.
+
+### What is closed
+
+Grounded-edit is closed as the 1.15 candidate on the T4 with
+Qwen2.5-1.5B. The measured win against vLLM stays 1.11x at shared-prefix
+serving, concurrency 32. The roadmap's 1.15 is not met on this card and
+model.
+
+### Limits
+
+- One card and one model, two sessions on the same day. Cell by cell,
+  version 2's tokens per second were 2.3% to 4.5% above version 3's for
+  both servers, and its clocks were higher too.
+- The step-time comparison is not at equal clocks: the card ran nanoserve
+  6% to 10% slower than vLLM under its power cap, as above.
+- The picks came from a tuning pass with one run per cell and pass. For
+  vLLM those were first runs, so the pass did not see the speed vLLM
+  reaches on repeated prompts. The picks may still be right (k=12 led for
+  both servers), but the pass could not tell.
+- Each concurrency has 5 runs per order. A cell's verdict can turn on one
+  run, as at c4.
+- The GPU time was three sessions: 0.79 h for the tuning pass, 0.65 h for
+  version 2 and 0.63 h for version 3. Version 2 and version 3 both ran
+  because of the push mistake recorded above.

@@ -12,6 +12,11 @@ Three steps, each from committed bench.compare JSON:
   runs.
 - ``score``: the fresh runs at the frozen picks, both server orders, against
   the prediction's verdict rule.
+- ``predict``: items 1-4 of the prediction, held or missed, from one scored
+  session's four files.
+- ``outcome``: ``predict`` for each scored session (the first named is the
+  scored one), whether they agree, and each run's first-token and per-token
+  times.
 
 Verify steps come from the speculation counters. nanoserve cuts every draft
 to the tokens a request may still emit, so a step commits its accepted
@@ -30,12 +35,14 @@ a request's steps taken as its share of the run's.
     python -m bench.draftk_summary curve PASS_A.json PASS_B.json --out OUT.json --md OUT.md
     python -m bench.draftk_summary score C1_VF.json C1_NF.json C4_VF.json C4_NF.json --out OUT.json
     python -m bench.draftk_summary predict C1_VF.json C1_NF.json C4_VF.json C4_NF.json --out OUT.json
+    python -m bench.draftk_summary outcome --session "NAME=DIR" [--session ...] --out OUT.json --md OUT.md
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 from typing import Any
@@ -306,6 +313,170 @@ def render_curve(rows: list[dict[str, Any]], picks: dict[int, dict[str, int]]) -
     return "\n".join(lines) + "\n"
 
 
+ORDERS = ("vllm_first", "nanoserve_first")
+
+
+def session_files(directory: str) -> list[str]:
+    """The four score files of one scored session, in a fixed order."""
+    return [
+        os.path.join(directory, f"draftk_score_t4_c{c}_{o}.json")
+        for c in sorted(PRED_CONCURRENCY)
+        for o in ORDERS
+    ]
+
+
+def card(paths: list[str]) -> list[dict[str, Any]]:
+    """What the harness sampled from the GPU while each server's runs were
+    in flight (each run's gpu_during), pooled per concurrency and server
+    over both orders: the SM clock, the power draw and the throttle reasons.
+    `clock_ratio` is nanoserve's mean clock over vLLM's at that concurrency,
+    and `clock_apart` says whether the two servers' per-run ranges are
+    disjoint."""
+    pooled: dict[tuple[int, str], list[dict[str, Any]]] = {}
+    for c in load_cells(paths):
+        key = (c["concurrency"], family(c["server"]))
+        pooled.setdefault(key, []).extend(r["gpu_during"] for r in c["runs"])
+    rows = []
+    for (conc, fam), g in sorted(pooled.items()):
+        mhz = [x["sm_mhz_mean"] for x in g]
+        rows.append(
+            {
+                "concurrency": conc,
+                "family": fam,
+                "runs": len(g),
+                "sm_mhz_mean": statistics.fmean(mhz),
+                "sm_mhz_min": min(mhz),
+                "sm_mhz_max": max(mhz),
+                "power_w_mean": statistics.fmean(x["power_w_mean"] for x in g),
+                "throttle_seen": sorted({t for x in g for t in x["throttle_seen"]}),
+                "throttle_share_min": min(x["throttle_share"] for x in g),
+                "throttle_share_max": max(x["throttle_share"] for x in g),
+            }
+        )
+    by = {(r["concurrency"], r["family"]): r for r in rows}
+    for r in rows:
+        n, v = (
+            by.get((r["concurrency"], "nanoserve")),
+            by.get((r["concurrency"], "vllm")),
+        )
+        if n and v:
+            r["clock_ratio"] = n["sm_mhz_mean"] / v["sm_mhz_mean"]
+            r["clock_apart"] = (
+                n["sm_mhz_max"] < v["sm_mhz_min"] or v["sm_mhz_max"] < n["sm_mhz_min"]
+            )
+    return rows
+
+
+def outcome(sessions: dict[str, str], runs: int = PRED_RUNS) -> dict[str, Any]:
+    """predict() for each named session directory. The first name is the
+    scored session; `agree` says whether every session returns the same
+    held/missed for every item."""
+    res = {name: predict(session_files(d), runs) for name, d in sessions.items()}
+    for name, d in sessions.items():
+        # per-run first-token and per-token times: where a ratio comes from
+        timing = []
+        for path in session_files(d):
+            order = next(o for o in ORDERS if o in os.path.basename(path))
+            for c in load_cells([path]):
+                timing.append(
+                    {
+                        "concurrency": c["concurrency"],
+                        "order": order,
+                        "family": family(c["server"]),
+                        "ttft_p50_ms": [r["ttft_p50_ms"] for r in c["runs"]],
+                        "tpot_p50_ms": [r["tpot_p50_ms"] for r in c["runs"]],
+                    }
+                )
+        res[name]["timing"] = timing
+        res[name]["card"] = card(session_files(d))
+    held = [{i: v["holds"] for i, v in r["items"].items()} for r in res.values()]
+    return {
+        "scored": next(iter(sessions)),
+        "sessions": res,
+        "agree": all(h == held[0] for h in held),
+    }
+
+
+def render_outcome(out: dict[str, Any]) -> str:
+    names = list(out["sessions"])
+    word = {True: "held", False: "missed"}
+    lines = [
+        "| Item | " + " | ".join(names) + " |",
+        "|---|" + "---|" * len(names),
+    ]
+    for i in ("1", "2", "3", "4"):
+        cells = " | ".join(word[out["sessions"][n]["items"][i]["holds"]] for n in names)
+        lines.append(f"| {i} | {cells} |")
+    lines += [
+        "",
+        "| Session | Concurrency | Order | nanoserve tok/s (runs) | mean "
+        "| vLLM tok/s (runs) | mean | nanoserve / vLLM | verdict |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for n in names:
+        for c, v in sorted(out["sessions"][n]["score"]["concurrency"].items()):
+            for o in ORDERS:
+                if o not in v:
+                    continue
+                ns, vs = v[o]["nanoserve_tokens_per_s"], v[o]["vllm_tokens_per_s"]
+                lines.append(
+                    f"| {n} | {c} | {o.replace('_', ' ')} | "
+                    f"{', '.join(f'{x:.1f}' for x in ns)} | {sum(ns) / len(ns):.1f} | "
+                    f"{', '.join(f'{x:.1f}' for x in vs)} | {sum(vs) / len(vs):.1f} | "
+                    f"{v[o]['ratio']:.3f} | {v['verdict']} |"
+                )
+    lines += [
+        "",
+        "| Session | Server | tokens/step (all four files) | step ms at c1 (10 runs) |",
+        "|---|---|---|---|",
+    ]
+    for n in names:
+        it = out["sessions"][n]["items"]
+        for fam in ("nanoserve", "vllm"):
+            tps = sorted(
+                {
+                    f"{v:.3f}"
+                    for k, v in it["3"]["tokens_per_step"].items()
+                    if k.startswith(fam)
+                }
+            )
+            step = it["4"]["step_ms_c1_mean"].get(fam)
+            lines.append(
+                f"| {n} | {fam} | {', '.join(tps)} | "
+                f"{'' if step is None else format(step, '.2f')} |"
+            )
+    lines += [
+        "",
+        "| Session | Concurrency | Order | Server | TTFT p50 ms by run | TPOT p50 ms by run |",
+        "|---|---|---|---|---|---|",
+    ]
+    for n in names:
+        for t in out["sessions"][n]["timing"]:
+            lines.append(
+                f"| {n} | {t['concurrency']} | {t['order'].replace('_', ' ')} | "
+                f"{t['family']} | {', '.join(f'{x:.1f}' for x in t['ttft_p50_ms'])} | "
+                f"{', '.join(f'{x:.2f}' for x in t['tpot_p50_ms'])} |"
+            )
+    lines += [
+        "",
+        "| Session | Concurrency | Server | SM clock MHz during runs, mean (range over 10 runs) "
+        "| nanoserve / vLLM | power W | throttle (share of samples) |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for n in names:
+        for r in out["sessions"][n]["card"]:
+            ratio = f"{r['clock_ratio']:.3f}" if r["family"] == "nanoserve" else ""
+            lo, hi = f"{r['throttle_share_min']:.2f}", f"{r['throttle_share_max']:.2f}"
+            share = lo if lo == hi else f"{lo} to {hi}"
+            lines.append(
+                f"| {n} | {r['concurrency']} | {r['family']} | {r['sm_mhz_mean']:,.0f} "
+                f"({r['sm_mhz_min']:,.0f} to {r['sm_mhz_max']:,.0f}) | {ratio} | "
+                f"{r['power_w_mean']:.1f} | {', '.join(r['throttle_seen'])} "
+                f"({share}) |"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -320,8 +491,22 @@ def main(argv=None) -> int:
     q.add_argument("files", nargs="+")
     q.add_argument("--out", required=True)
     q.add_argument("--runs", type=int, default=PRED_RUNS)
+    o = sub.add_parser("outcome")
+    o.add_argument("--session", action="append", required=True, metavar="NAME=DIR")
+    o.add_argument("--out", required=True)
+    o.add_argument("--md", default=None)
+    o.add_argument("--runs", type=int, default=PRED_RUNS)
     args = p.parse_args(argv)
-    if args.cmd == "curve":
+    if args.cmd == "outcome":
+        res = outcome(dict(s.split("=", 1) for s in args.session), args.runs)
+        with open(args.out, "w") as f:
+            json.dump(res, f, indent=1)
+        md = render_outcome(res)
+        if args.md:
+            with open(args.md, "w") as f:
+                f.write(md)
+        print(md)
+    elif args.cmd == "curve":
         rows = curve(args.files)
         picks = pick(rows)
         res = {"files": args.files, "rows": rows, "picks": picks}
