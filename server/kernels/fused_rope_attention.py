@@ -43,11 +43,20 @@ kernel: two launches. Chunk bounds come from the lens tensor on the device,
 so a fixed split count is CUDA-graph safe; the graph engine still pins it to
 1 (FORCE_NUM_SPLITS), matching the unfused path.
 
-Behind NANOSERVE_FUSED_ATTN=1, 2 or 3 (default off) for A/B runs: use_triton_attention
-installs fused_attention_forward on each eligible attention module, and
+NANOSERVE_FUSED_ATTN=1, 2 or 3 turns it on for every caller of
+use_triton_attention, and 0 turns it off: use_triton_attention installs
+fused_attention_forward on each eligible attention module, and
 restore_attention removes it. Without Triton (CPU tests) the same forward
 runs a torch path with the unfused math, so the plumbing is tested in CI;
 on MPS the module's own forward runs (the Metal kernel path).
+
+With the variable unset, the single-device paged fused engines
+(paged_fused, paged_fused_cpp, paged_fused_graph,
+paged_fused_graph_compiled) turn the per-head kernel on for themselves when
+the model is on CUDA and Triton is installed (engine_default,
+docs/fused_default.md). Nothing else does: spec_graph, the tensor-parallel
+and two-GPU pipeline engines and the benches that swap attention directly
+stay unfused unless the variable asks.
 """
 
 from __future__ import annotations
@@ -70,6 +79,8 @@ if HAS_TRITON:
 # "3": the grouped one on tensor cores for GQA models, per-head otherwise
 _FLAG = os.environ.get("NANOSERVE_FUSED_ATTN", "0")
 FUSED_ATTN = _FLAG in ("1", "2", "3")
+# the variable is unset: the paged fused engines decide (engine_default)
+FUSED_UNSET = "NANOSERVE_FUSED_ATTN" not in os.environ
 FUSED_GROUPED = _FLAG == "2"
 FUSED_TC = _FLAG == "3"
 # the tensor-core configuration the L4 sweep chose (tc_L32_w4, split 1)
@@ -763,6 +774,56 @@ def _attention_modules(model):
             yield mod
 
 
+def _device_type(model) -> str | None:
+    try:
+        return next(model.parameters()).device.type
+    except (AttributeError, StopIteration):
+        return None
+
+
+def engine_default(runner) -> bool:
+    """Whether a paged fused engine turns the launch on for this ModelRunner
+    when NANOSERVE_FUSED_ATTN is unset: one device, CUDA, Triton installed;
+    the per-head kernel (bit-exact against the unfused path). Off the GPU
+    the forward would only run the same math by another route, so it stays
+    out. A tensor-parallel runner stays out too: its other ranks swap
+    attention by the variable alone (tensor_parallel.worker_loop), and every
+    rank has to run the same step."""
+    return bool(
+        FUSED_UNSET
+        and HAS_TRITON
+        and getattr(runner, "tp", None) is None
+        and _device_type(getattr(runner, "model", None)) == "cuda"
+    )
+
+
+def engine_flag(runner) -> str:
+    """The NANOSERVE_FUSED_ATTN value a paged fused engine runs this
+    ModelRunner with: the variable when it is set, else the engine's own
+    default."""
+    if FUSED_UNSET:
+        return "1" if engine_default(runner) else "0"
+    return _FLAG
+
+
+def _is_fused(mod) -> bool:
+    fwd = mod.__dict__.get("forward")
+    return getattr(fwd, "__func__", None) is fused_attention_forward
+
+
+def installed(model) -> bool:
+    """Whether any attention module of the model runs the fused forward."""
+    return any(_is_fused(mod) for mod in _attention_modules(model))
+
+
+def served_flag(model) -> str:
+    """The NANOSERVE_FUSED_ATTN value the model is serving with: "0" when no
+    module runs the fused forward, else the kernel in use."""
+    if not installed(model):
+        return "0"
+    return "3" if FUSED_TC else "2" if FUSED_GROUPED else "1"
+
+
 def install_fused_attention(model) -> int:
     """Swap fused_attention_forward onto every eligible attention module.
     Returns how many were swapped."""
@@ -775,7 +836,7 @@ def install_fused_attention(model) -> int:
 
 def uninstall_fused_attention(model) -> None:
     for mod in _attention_modules(model):
-        if "forward" in mod.__dict__:
+        if _is_fused(mod):
             del mod.__dict__["forward"]
 
 

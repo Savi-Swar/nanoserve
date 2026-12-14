@@ -1,0 +1,492 @@
+"""The fused rotary + KV write + attention launch as the paged fused engines'
+default on CUDA (docs/fused_default.md).
+
+With NANOSERVE_FUSED_ATTN unset, paged_fused, paged_fused_graph and
+paged_fused_graph_compiled install the per-head kernel's forward when the
+model is on CUDA and Triton is there; set, the variable decides as before.
+No other caller of use_triton_attention takes the default. CI has no GPU, so
+these tests stand a CUDA device in for the tiny model's and run the forward's
+torch path, which pins the choice, the swap and the exactness gate's logic;
+the kernel itself is checked on a GPU by bench.fused_attn_bench gate.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+
+import pytest
+
+from server.kernels import fused_rope_attention as fra
+from tests.tiny import tiny_runner
+
+ENGINES = ("paged_fused", "paged_fused_graph", "paged_fused_graph_compiled")
+
+
+@pytest.fixture
+def m():
+    return tiny_runner()
+
+
+@pytest.fixture
+def unset(monkeypatch):
+    """The module as it imports with the variable unset."""
+    monkeypatch.setattr(fra, "FUSED_UNSET", True)
+    monkeypatch.setattr(fra, "FUSED_ATTN", False)
+    monkeypatch.setattr(fra, "FUSED_GROUPED", False)
+    monkeypatch.setattr(fra, "FUSED_TC", False)
+
+
+@pytest.fixture
+def on_gpu(monkeypatch, unset):
+    """A CUDA model with Triton, as far as engine_default can tell."""
+    monkeypatch.setattr(fra, "HAS_TRITON", True)
+    monkeypatch.setattr(fra, "_device_type", lambda model: "cuda")
+
+
+def _engine(m, name, **kw):
+    from server.engine import ENGINES as table
+
+    return table[name](m, max_batch=4, num_blocks=64, **kw)
+
+
+@pytest.mark.parametrize(
+    "value, want",
+    [
+        (None, ["False", "True"]),
+        ("0", ["False", "False"]),
+        ("1", ["True", "False"]),
+        ("3", ["True", "False"]),
+    ],
+)
+def test_the_variable_reads_as_set_or_unset(value, want):
+    setup = (
+        "os.environ.pop('NANOSERVE_FUSED_ATTN', None)"
+        if value is None
+        else f"os.environ['NANOSERVE_FUSED_ATTN'] = {value!r}"
+    )
+    code = (
+        f"import os; {setup}\n"
+        "from server.kernels import fused_rope_attention as f\n"
+        "print(f.FUSED_ATTN, f.FUSED_UNSET)"
+    )
+    got = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert got.stdout.split() == want
+
+
+@pytest.mark.parametrize(
+    "is_unset, triton, device, tp, want",
+    [
+        (True, True, "cuda", None, True),
+        (False, True, "cuda", None, False),
+        (True, False, "cuda", None, False),
+        (True, True, "cpu", None, False),
+        (True, True, "mps", None, False),
+        (True, True, None, None, False),
+        (True, True, "cuda", object(), False),
+    ],
+)
+def test_engine_default_needs_unset_one_cuda_device_and_triton(
+    monkeypatch, is_unset, triton, device, tp, want
+):
+    import types
+
+    monkeypatch.setattr(fra, "FUSED_UNSET", is_unset)
+    monkeypatch.setattr(fra, "HAS_TRITON", triton)
+    monkeypatch.setattr(fra, "_device_type", lambda model: device)
+    runner = types.SimpleNamespace(model=object(), tp=tp)
+    assert fra.engine_default(runner) is want
+    assert fra.engine_flag(runner) == ("1" if want else "0" if is_unset else fra._FLAG)
+
+
+def test_a_runner_without_a_tp_attribute_counts_as_one_device(monkeypatch, unset):
+    import types
+
+    monkeypatch.setattr(fra, "HAS_TRITON", True)
+    monkeypatch.setattr(fra, "_device_type", lambda model: "cuda")
+    assert fra.engine_default(types.SimpleNamespace(model=object())) is True
+    assert fra.engine_default(object()) is True
+
+
+def test_device_type_reads_the_model(m):
+    assert fra._device_type(m.model) == "cpu"
+    assert fra._device_type(object()) is None
+    assert fra._device_type(None) is None
+
+
+def test_a_tensor_parallel_runner_stays_unfused(m, on_gpu, monkeypatch):
+    """Rank 0 runs the ordinary engine; the other ranks swap attention by
+    the variable alone, so rank 0 must not take the default."""
+    import types
+
+    # world 1: the batch state broadcasts nothing, so the engine runs here
+    tp = types.SimpleNamespace(rank=0, world=1)
+    monkeypatch.setattr(m, "tp", tp, raising=False)
+    eng = _engine(m, "paged_fused")
+    try:
+        assert not fra.installed(m.model)
+        assert fra.engine_flag(m) == "0"
+    finally:
+        eng.stop()
+
+
+@pytest.mark.parametrize("name", ENGINES)
+def test_off_the_gpu_the_engines_stay_unfused(m, unset, name):
+    eng = _engine(m, name)
+    try:
+        assert not fra.installed(m.model)
+        assert fra.served_flag(m.model) == "0"
+        assert fra.engine_flag(m) == "0"
+    finally:
+        eng.stop()
+
+
+@pytest.mark.parametrize("name", ENGINES)
+def test_on_a_gpu_the_engines_turn_it_on(m, on_gpu, name):
+    eng = _engine(m, name)
+    try:
+        assert fra.installed(m.model)
+        assert fra.served_flag(m.model) == "1"
+        assert fra.engine_flag(m) == "1"
+    finally:
+        eng.stop()
+    assert not fra.installed(m.model)
+
+
+@pytest.mark.parametrize("name", ENGINES)
+def test_the_variable_at_0_keeps_it_off_on_a_gpu(m, on_gpu, monkeypatch, name):
+    monkeypatch.setattr(fra, "FUSED_UNSET", False)
+    monkeypatch.setattr(fra, "_FLAG", "0")
+    eng = _engine(m, name)
+    try:
+        assert fra.served_flag(m.model) == "0"
+        assert fra.engine_flag(m) == "0"
+    finally:
+        eng.stop()
+
+
+@pytest.mark.parametrize(
+    "grouped, tc, want", [(False, False, "1"), (True, False, "2"), (False, True, "3")]
+)
+def test_the_variable_set_still_picks_the_kernel(m, monkeypatch, grouped, tc, want):
+    monkeypatch.setattr(fra, "FUSED_UNSET", False)
+    monkeypatch.setattr(fra, "FUSED_ATTN", True)
+    monkeypatch.setattr(fra, "FUSED_GROUPED", grouped)
+    monkeypatch.setattr(fra, "FUSED_TC", tc)
+    monkeypatch.setattr(fra, "_FLAG", want)
+    eng = _engine(m, "paged_fused")
+    try:
+        assert fra.served_flag(m.model) == want == fra.engine_flag(m)
+    finally:
+        eng.stop()
+
+
+def test_the_plain_paged_engine_never_swaps(m, on_gpu):
+    eng = _engine(m, "paged")
+    try:
+        assert fra.served_flag(m.model) == "0"
+    finally:
+        eng.stop()
+
+
+@pytest.mark.parametrize("name", ["paged_fused_pp2", "continuous_fused"])
+def test_other_engines_do_not_take_the_default(m, on_gpu, name):
+    from server.engine import ENGINES as table
+
+    eng = table[name](m, max_batch=4)
+    try:
+        assert not fra.installed(m.model)
+    finally:
+        eng.stop()
+
+
+def test_a_direct_swap_follows_the_variable_only(m, on_gpu, monkeypatch):
+    from server.kernels import paged_attention_triton as pat
+
+    prev = pat.use_triton_attention(m.model)
+    assert not fra.installed(m.model)
+    pat.restore_attention(m.model, prev)
+    monkeypatch.setattr(fra, "FUSED_ATTN", True)
+    prev = pat.use_triton_attention(m.model)
+    assert fra.installed(m.model)
+    pat.restore_attention(m.model, prev)
+
+
+def test_a_swap_without_it_takes_a_leftover_forward_off(m, unset):
+    from server.kernels import paged_attention_triton as pat
+
+    prev = pat.use_triton_attention(m.model, fused_rope=True)
+    assert fra.installed(m.model)
+    pat.use_triton_attention(m.model)
+    assert not fra.installed(m.model)
+    pat.use_triton_attention(m.model, fused_rope=True)
+    pat.use_triton_attention(m.model, fused_rope=False)
+    assert not fra.installed(m.model)
+    pat.restore_attention(m.model, prev)
+
+
+def test_spec_graph_runs_unfused_under_the_default(m, on_gpu):
+    """Unset, spec_graph builds, serves without the fused forward even on a
+    model an engine left it on, and commits the plain greedy tokens."""
+    from server.engine import ENGINES as table
+    from server.kernels import paged_attention_triton as pat
+    from server.model import sample
+    from server.request import Request, SamplingParams
+
+    sp = SamplingParams(max_tokens=12, temperature=0.0, ignore_eos=True)
+    prompts = ["hello world", "abc"]
+    ref = []
+    for p in prompts:
+        logits, kv, cur = m.prefill(m.encode(p))
+        toks = [sample(logits, sp)]
+        while len(toks) < 12:
+            logits, kv, cur = m.decode(toks[-1], kv, cur)
+            toks.append(sample(logits, sp))
+        ref.append(toks)
+
+    pat.use_triton_attention(m.model, fused_rope=True)
+    assert fra.installed(m.model)
+    eng = table["spec_graph"](m, max_batch=2, num_blocks=64)
+    try:
+        assert not fra.installed(m.model)
+        assert fra.served_flag(m.model) == "0"
+        calls = fra.FALLBACK_CALLS + fra.FUSED_CALLS
+        reqs = [Request(i, p, sp) for i, p in enumerate(prompts)]
+        import threading
+
+        done = threading.Semaphore(0)
+        eng.on_finish = lambda r: done.release()
+        for r in reqs:
+            eng.submit(r)
+        eng.start()
+        for _ in reqs:
+            assert done.acquire(timeout=60)
+        assert [list(r.output_tokens) for r in reqs] == ref
+        assert fra.FALLBACK_CALLS + fra.FUSED_CALLS == calls
+    finally:
+        eng.stop()
+
+
+def test_spec_graph_still_refuses_the_variable(m, on_gpu, monkeypatch):
+    from server.spec_graph import SpecGraphState
+
+    monkeypatch.setattr(fra, "FUSED_UNSET", False)
+    monkeypatch.setattr(fra, "FUSED_ATTN", True)
+    with pytest.raises(ValueError, match="NANOSERVE_FUSED_ATTN"):
+        SpecGraphState(m, num_blocks=64, block_size=8, max_batch=2)
+
+
+@pytest.mark.parametrize("gpu, want", [(False, "0"), (True, "1")])
+def test_info_reports_what_is_serving(m, unset, monkeypatch, gpu, want):
+    from server.service import InferenceService
+
+    if gpu:
+        monkeypatch.setattr(fra, "HAS_TRITON", True)
+        monkeypatch.setattr(fra, "_device_type", lambda model: "cuda")
+    s = InferenceService(m, engine="paged_fused", max_batch=2, num_blocks=32)
+    try:
+        assert s.info()["fused_attn"] == want
+    finally:
+        s.stop()
+
+
+def test_info_is_none_without_a_torch_model():
+    from server.service import _fused_flag
+
+    assert _fused_flag(object()) is None
+
+
+# --- the exactness gate (bench.fused_attn_bench gate) -----------------------
+
+
+def test_gate_lengths_stagger_the_rows():
+    from bench.fused_attn_bench import gate_lengths
+
+    assert gate_lengths(6, 64) == [64, 56, 48, 40, 64, 56]
+    assert gate_lengths(2, 4) == [4, 3]
+
+
+def _prompts(m, n):
+    words = ["hello world", "abc", "The quick brown fox jumps", "x", "paged kv"]
+    return [m.encode(words[i % len(words)] + str(i)) for i in range(n)]
+
+
+@pytest.mark.parametrize("name", ENGINES)
+@pytest.mark.parametrize("batch", [1, 3, 8])
+def test_the_gate_passes_on_the_engines(m, on_gpu, name, batch):
+    from bench.fused_attn_bench import gate_cell
+    from server.engine import ENGINES as table
+
+    cell = gate_cell(m, table[name], _prompts(m, 2 * batch), batch, 16)
+    assert cell["pass"], cell
+    assert cell["requests"] == 2 * batch == cell["rows_token_exact"]
+    assert cell["rows_full_length"] == 2 * batch
+    assert (cell["flag_off"], cell["flag_default"]) == ("0", "1")
+    assert cell["launches_off"] == 0 and cell["first_divergence"] is None
+    # off the GPU the forward's torch path stands in for the kernel
+    assert cell["fallback_launches_default"] > 0
+    assert cell["kernel_launches_default"] == 0
+    # the module is left as the test set it
+    assert fra.FUSED_UNSET and not fra.FUSED_ATTN and not fra.installed(m.model)
+
+
+def test_the_gate_fails_when_the_default_is_not_on(m, unset):
+    from bench.fused_attn_bench import gate_cell
+    from server.engine import ENGINES as table
+
+    cell = gate_cell(m, table["paged_fused"], _prompts(m, 4), 2, 8)
+    assert cell["rows_token_exact"] == 4 and cell["flag_default"] == "0"
+    assert not cell["pass"]
+
+
+def test_the_gate_fails_on_one_wrong_token(m, on_gpu, monkeypatch):
+    from bench.fused_attn_bench import gate_cell
+    from server.engine import ENGINES as table
+
+    real = fra._paged_block
+    n = {"calls": 0}
+
+    def off_by_a_little(mod, q, k, v, cos, sin, cache):
+        out = real(mod, q, k, v, cos, sin, cache)
+        n["calls"] += 1
+        return out + 0.5 if n["calls"] > 20 else out
+
+    monkeypatch.setattr(fra, "_paged_block", off_by_a_little)
+    cell = gate_cell(m, table["paged_fused"], _prompts(m, 4), 2, 16)
+    assert cell["rows_token_exact"] < 4 and cell["first_divergence"] is not None
+    assert not cell["pass"]
+
+
+def test_the_gate_fails_when_the_off_arm_launches(m, on_gpu, monkeypatch):
+    """An off arm that ran the fused forward would compare the launch with
+    itself."""
+    from bench import fused_attn_bench as fab
+    from server.engine import ENGINES as table
+
+    real = fab.gate_once
+
+    def always_default(runner, cls, prompts, max_batch, max_tokens):
+        fra.FUSED_UNSET = True
+        return real(runner, cls, prompts, max_batch, max_tokens)
+
+    monkeypatch.setattr(fab, "gate_once", always_default)
+    cell = fab.gate_cell(m, table["paged_fused"], _prompts(m, 4), 2, 8)
+    assert cell["rows_token_exact"] == 4 and cell["flag_off"] == "1"
+    assert not cell["pass"]
+
+
+# --- bench.compare -----------------------------------------------------------
+
+
+def _args(engine="paged_fused_graph_compiled"):
+    from bench import compare
+
+    return compare.parse_args(
+        ["--servers", "nanoserve", "--engine", engine, "--workload", "short"]
+    )
+
+
+def test_the_unfused_server_is_the_default_with_the_variable_at_0():
+    from bench import compare
+
+    a = _args()
+    d = compare.server_spec("nanoserve_default", a, 8)
+    u = compare.server_spec("nanoserve_default_unfused", a, 8)
+    assert u.cmd == d.cmd
+    assert u.env == d.env | {"NANOSERVE_FUSED_ATTN": "0"}
+    assert "NANOSERVE_FUSED_ATTN" not in d.env
+    assert u.name == d.name + "+unfused"
+    assert "nanoserve_default_unfused" in compare.SERVERS
+
+
+def test_no_other_server_sets_the_variable():
+    from bench import compare
+
+    a = _args()
+    for s in compare.SERVERS:
+        if s.startswith("nanoserve") and s not in (
+            "nanoserve_default_unfused",
+            "nanoserve_tp",
+        ):
+            assert "NANOSERVE_FUSED_ATTN" not in compare.server_spec(s, a, 8).env, s
+
+
+# --- scripts/repro_t4.py -----------------------------------------------------
+
+
+def _repro(parts, tmp_path):
+    import json
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    code = f"""
+import importlib.util, json
+s = importlib.util.spec_from_file_location('r', {str(root / "scripts" / "repro_t4.py")!r})
+m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+compares, profiles = [], []
+m.shutil.which = lambda name: "/usr/bin/" + name
+m.sh = lambda cmd, *a, **k: 0
+m.compare = lambda *a: compares.append(list(a)) or 0
+m.profile = lambda *a: profiles.append(list(a)) or 0
+m.cleanup = lambda: None
+assert m.main() == 0
+print(json.dumps({{"compares": compares, "profiles": profiles}}))
+"""
+    env = {
+        "NANOSERVE_PARTS": parts,
+        "NANOSERVE_OUT": str(tmp_path / "out"),
+        "PATH": "/usr/bin:/bin",
+    }
+    got = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True
+    )
+    assert got.returncode == 0, got.stderr
+    return json.loads(got.stdout.strip().splitlines()[-1])
+
+
+def test_repro_runs_the_gate_and_the_three_servers_in_two_orders(tmp_path):
+    res = _repro("fused_gate,short_fd", tmp_path)
+    ((name, cmd),) = res["profiles"]
+    assert name == "fused_gate"
+    assert "-m bench.fused_attn_bench gate " in cmd and "--max-tokens 64" in cmd
+    assert cmd.endswith("/fused_gate.json")
+    short = "--workload short --concurrency 1 8 32 --runs 3"
+    engine = "paged_fused_graph_compiled"
+    # no environment: the engine's default is what the part measures
+    assert res["compares"] == [
+        [
+            "short_fd_vllm_first",
+            "vllm nanoserve_default nanoserve_default_unfused",
+            engine,
+            short,
+        ],
+        [
+            "short_fd_nanoserve_first",
+            "nanoserve_default_unfused nanoserve_default vllm",
+            engine,
+            short,
+        ],
+    ]
+
+
+def test_reprod_parts_measured_without_the_launch_still_run_without_it(tmp_path):
+    res = _repro("headline,short,ablate", tmp_path)
+    off = {"NANOSERVE_FUSED_ATTN": "0"}
+    plain = off | {"NANOSERVE_GRAPH_PREFILL": "1"}
+    by_name = {c[0]: c[-1] for c in res["compares"]}
+    assert by_name["headline_vllm_first"] == plain
+    assert by_name["headline_nanoserve_first"] == plain
+    assert by_name["short_vllm_first"] == off == by_name["short_nanoserve_first"]
+    for block in "ab":
+        assert by_name[f"ablate_full_{block}"] == plain
+        assert by_name[f"ablate_no_prefix_{block}"] == plain
+        assert by_name[f"ablate_no_compile_{block}"] == plain
+        assert by_name[f"ablate_no_gprefill_{block}"] == off | {
+            "NANOSERVE_GRAPH_PREFILL": "0"
+        }
+        assert by_name[f"ablate_fused_attn_{block}"] == {
+            "NANOSERVE_GRAPH_PREFILL": "1",
+            "NANOSERVE_FUSED_ATTN": "1",
+        }

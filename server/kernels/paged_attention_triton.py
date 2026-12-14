@@ -1009,9 +1009,13 @@ def _attention_forward(
     return out[:, None, :, :], None  # [B, q_len=1, H, D], matching sdpa's layout
 
 
-def use_triton_attention(model) -> str:
+def use_triton_attention(model, fused_rope: bool | None = None) -> str:
     """Register the kernel as attention implementation ATTN_NAME and switch
-    `model` to it. Returns the previous implementation name (for restore)."""
+    `model` to it. Returns the previous implementation name (for restore).
+
+    fused_rope: whether the decode block runs as one launch per layer
+    (kernels/fused_rope_attention.py). None follows NANOSERVE_FUSED_ATTN,
+    off when it is unset; the paged fused engines pass their own default."""
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
     try:
@@ -1038,12 +1042,15 @@ def use_triton_attention(model) -> str:
         pass
     prev = model.config._attn_implementation
     model.config._attn_implementation = ATTN_NAME
-    # NANOSERVE_FUSED_ATTN=1: rotary + KV write + attention in one launch per
-    # layer on the paged decode path (kernels/fused_rope_attention.py)
+    # rotary + KV write + attention in one launch per layer on the paged
+    # decode path (kernels/fused_rope_attention.py). A caller that does not
+    # want it also drops a forward an earlier engine left on the model.
     from . import fused_rope_attention as fra
 
-    if fra.FUSED_ATTN:
+    if fra.FUSED_ATTN if fused_rope is None else fused_rope:
         fra.install_fused_attention(model)
+    else:
+        fra.uninstall_fused_attention(model)
     return prev
 
 
@@ -1095,5 +1102,5 @@ def warm_decode_kernels(model, block_size: int = 16) -> None:
     torch.cuda.synchronize()
     from . import fused_rope_attention as fra
 
-    if fra.FUSED_ATTN:
+    if fra.installed(model):
         fra.warm_fused_kernels(model, block_size=block_size)

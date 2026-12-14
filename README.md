@@ -311,8 +311,10 @@ against 1,304.8 and 1,299.9). What is left is the decode step: TPOT p50 is
 18.0 against 16.4 and 16.5 ms at concurrency 8 and 24.9 against 23.4 and
 23.5 at 32.
 
-**Fusing rotary, the KV write and attention.** Behind
-`NANOSERVE_FUSED_ATTN=1` (off by default), one Triton launch per layer
+**Fusing rotary, the KV write and attention.** With
+`NANOSERVE_FUSED_ATTN=1` (the paged fused engines' default on CUDA since
+[docs/fused_default.md](docs/fused_default.md); off by default before it),
+one Triton launch per layer
 applies rotary to q and k, writes k and v into the paged pool and runs paged
 decode attention, in place of about thirteen small kernels per layer on the
 graphed engine and fifteen on the compiled one ([DESIGN.md](DESIGN.md)
@@ -335,7 +337,9 @@ runs per setting in one session with every flag-off run before the flag-on
 ones: 1,038.2 against 1,071.1 tok/s on the graphed engine, ranges apart, and
 1,125.7 against 1,133.1 on the compiled engine, ranges overlapping. The runs
 were neither interleaved nor order-swapped and the gain is a few percent,
-so it is not claimed, and the flag stays off by default.
+so it was not claimed, and the flag stayed off by default until the
+interleaved ablation in [docs/report.md](docs/report.md) and the exactness
+gate in [docs/fused_default.md](docs/fused_default.md).
 The first version lost exactness: Triton fused the rotary into an fp16
 multiply-add one ulp off, and on the graphed engine 26 of 32 rows matched
 ([v1 serving check](results/fused_attn_serve_t4_v1.json)).

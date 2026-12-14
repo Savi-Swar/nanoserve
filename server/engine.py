@@ -379,12 +379,19 @@ class PagedContinuousEngine(Engine):
             # decode attention reads the paged pool directly (Triton kernel on
             # CUDA); switches the model's attention implementation over and
             # compiles every split variant now, not inside a request's ITL
+            from .kernels import fused_rope_attention as fra
             from .kernels.paged_attention_triton import (
                 use_triton_attention,
                 warm_decode_kernels,
             )
 
-            self._prev_attn_impl = use_triton_attention(model.model)
+            # rotary, the KV write and attention in one launch per layer:
+            # as NANOSERVE_FUSED_ATTN says, and on when it is unset and the
+            # model is on CUDA (docs/fused_default.md)
+            self._prev_attn_impl = use_triton_attention(
+                model.model,
+                fused_rope=fra.FUSED_ATTN or fra.engine_default(model),
+            )
             warm_decode_kernels(model.model, block_size=block_size)
         # merged q/k/v and gate/up, and the skinny-GEMM dispatch table
         # (server/decode_gemm.py); both off unless asked for, by kwarg or by

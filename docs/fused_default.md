@@ -1,0 +1,212 @@
+# The fused attention launch as the default, and short prompts against vLLM
+
+Pre-registration. Everything down to the first dated section below was
+pushed before the session it predicts was spawned and is not edited
+afterwards; corrections and results are appended under their dates.
+
+## Why
+
+On short prompts against vLLM decoding plain greedy, nanoserve is behind on
+the T4. The last measurement (2026-12-08, commit `6ce6717`, Qwen2.5-1.5B,
+[summary](../results/plain_t4_summary.json)):
+
+| Concurrency | nanoserve/vLLM tokens/s (vLLM first, nanoserve first)          | Time per token p50, ms | Time to first token p50, ms           |
+| ----------- | -------------------------------------------------------------- | ---------------------- | ------------------------------------- |
+| 1           | 0.946, 0.965                                                   | 15.33 against 14.59    | 57.9 and 55.5 against 42.6 and 41.6   |
+| 8           | 0.883, 0.885                                                   | 17.15 against 15.49    | 133.4 and 136.4 against 74.9 and 80.4 |
+| 32          | 0.902 (nanoserve first only; the other order hit its time cap) | 23.34 against 21.40    | 221.8 against 165.5                   |
+
+The roadmap asks for 0.90 at concurrency 8 and 1.00 at concurrency 1 on
+this workload, in the configuration the engine starts with. The gap at 8 is
+mostly the decode step: 17.15 ms a token against 15.49.
+
+That session ran the engine without the fused attention launch
+(`NANOSERVE_FUSED_ATTN`, one Triton launch per layer for rotary, the KV
+write and attention, `server/kernels/fused_rope_attention.py`). The launch
+has been off unless asked for since 2026-12-04, when its first serving check
+was not interleaved and the gain was not claimed. Since then:
+
+- The ablation in [docs/report.md](report.md) ran it interleaved, on the
+  same card, model and engine, on shared-prefix prompts: 1.071 times the
+  launch-off tokens/s at concurrency 8 and 1.038 at 32, ranges apart and
+  the same sign in both blocks ([summary](../results/repro_t4/summary.json)).
+  Per row that is 19.06 to 17.80 ms a token at 8 and 28.05 to 27.03 at 32:
+  1.26 and 1.03 ms less.
+- The attention block alone, captured in a CUDA graph at a 128-token
+  context, takes 1.19 ms less per step at batch 8 and 1.32 at batch 32
+  ([micro](../results/fused_attn_micro_t4_short.json)). The saving is
+  launches, about a dozen small kernels per layer replaced by one, so it
+  barely moves with the batch.
+- The kernel is bit-exact against the unfused path
+  ([kernel checks](../results/fused_attn_correct.json)) and served 32 of 32
+  rows token-exact on both graphed engines
+  ([serving check](../results/fused_attn_serve_t4.json)).
+
+No T4 run has had the launch on with short prompts. This one does, with the
+launch as the default.
+
+## The change
+
+With `NANOSERVE_FUSED_ATTN` unset, the single-device paged fused engines
+(`paged_fused`, `paged_fused_cpp`, `paged_fused_graph`,
+`paged_fused_graph_compiled`) now turn the per-head kernel on for themselves
+when the model is on CUDA and Triton is installed
+(`fused_rope_attention.engine_default`). Setting the variable works as
+before: `0` turns it off, `1`, `2` or `3` pick a kernel, for every engine
+that swaps attention.
+
+Nothing else takes the default:
+
+- `spec_graph` stays unfused. Its virtual rows could read a KV slot before
+  the row before them wrote it, so it still refuses the variable when set,
+  and its attention swap now takes the fused forward off a model an earlier
+  engine left it on.
+- The tensor-parallel and two-GPU pipeline engines and the benches that swap
+  attention directly (`stepprof`, `spec_check`, `gprefill_check`) follow the
+  variable only. No GPU run has checked the launch there.
+- Off CUDA nothing changes: on the CPU the forward would run the same math
+  by another route, and on MPS the module's own forward runs.
+
+`GET /info` and every `bench.compare` cell now report `fused_attn`, the
+flag the model is actually serving with. `scripts/repro_t4.py`'s older parts
+that were measured without the launch now set `NANOSERVE_FUSED_ATTN=0`, so
+they still run what their results ran.
+
+The public demo on the Mac serves from MPS, where the launch does not run.
+It does not pick this commit up until a planned deploy.
+
+## The gate
+
+Exactness is checked on the card, apart from the timing, by
+`python -m bench.fused_attn_bench gate`:
+
+- three engines (`paged_fused`, `paged_fused_graph`,
+  `paged_fused_graph_compiled`) at max batch 1, 8 and 32, nine cells;
+- each cell serves twice the batch in greedy requests of 64, 56, 48 and 40
+  tokens by request index, all queued before the worker starts, so the
+  second half joins as rows leave at four different steps;
+- once with the launch off and once as the engine starts with the variable
+  unset;
+- a cell passes when every request's tokens match, every request ran its
+  full length, the default engine reports flag 1 and the off engine 0, the
+  kernel launched in the default arm and not in the off arm.
+
+The gate records no timing. It runs twice: on this pull request's code
+before it merges (appended below when it has run), and again as the first
+part of the scored session. `tests/test_fused_rope_attention.py` runs on the
+card before it each time, and a skipped test fails that part.
+
+In CI, which has no GPU, `tests/test_fused_default.py` runs the same gate on
+the tiny model with a CUDA device stood in, through the forward's torch
+path, and checks that one wrong token, a default that is not on, or an off
+arm that launched each fail it.
+
+## The run
+
+One session, `scripts/t4_fused_default.py` at the commit it pins
+(`0000000`), parts `cuda,fused_gate,short_fd`:
+
+- Host: one Modal T4 container with 4 CPU cores and 16 GB of memory (T4C4),
+  free credits under a $0 spend limit. This is the shape the 2026-12-08
+  session ran on. If Modal cannot start it within 3 hours of the spawn, or
+  the credits run out, a dated addendum here names the fallback (a Kaggle
+  T4) before anything is pushed there.
+- Qwen2.5-1.5B-Instruct, fp16, `paged_fused_graph_compiled`, vLLM 0.34.0 in
+  its own venv decoding plain greedy.
+- Short prompts, 128 tokens, concurrency 1, 8 and 32, 3 runs per cell after
+  8 warm-up requests.
+- Three servers per session: `vllm`; `nanoserve_default`, the engine as it
+  starts (prefill-first, the idle-step skip, and now the launch; nothing
+  sets `NANOSERVE_FUSED_ATTN`); `nanoserve_default_unfused`, the same with
+  `NANOSERVE_FUSED_ATTN=0`.
+- Two orders: vLLM, default, launch off; then launch off, default, vLLM. The
+  default is in the middle both times.
+- No prefix cache and no captured prefill on nanoserve, as on 2026-12-08.
+
+About 70 minutes. Each order is capped at 40 minutes. Scored by
+`python -m bench.fused_default_summary`, whose bands are the ones below.
+
+## Prediction
+
+A ratio or difference is given per order; an item is hit only when it holds
+in each order.
+
+1. The run is what this section says: one commit with a clean tree, a T4,
+   vLLM 0.34.0, every part rc 0, three runs and no failed request in every
+   cell, the variable in no environment, `fused_attn` reported as 1 by the
+   default server and 0 by the launch-off server in every cell.
+2. The kernel tests pass on the card with none skipped, and all nine gate
+   cells pass.
+3. Tokens/s, default over launch off: 1.04 to 1.11 at concurrency 1, 1.03 to
+   1.10 at 8, 1.02 to 1.07 at 32. At 8 the ranges are apart in each order.
+4. Tokens/s, launch off over vLLM: 0.93 to 0.98 at 1, 0.87 to 0.92 at 8,
+   0.88 to 0.94 at 32.
+5. Tokens/s, default over vLLM: 0.98 to 1.07 at 1, 0.91 to 0.98 at 8, 0.91
+   to 0.97 at 32.
+6. Time per output token p50, default minus launch off: −1.5 to −0.7 ms at
+   each concurrency.
+7. Time to first token p50 at concurrency 1: the default within 3 ms of
+   launch off, and 1.20 to 1.45 times vLLM's.
+8. At concurrency 1 the default and launch-off servers return the same text
+   for every prompt.
+9. The roadmap row for concurrency 8 (0.90) is met in each order. The row
+   for time to first token (within 1.10 times vLLM's at concurrency 1) is
+   not met.
+10. vLLM's tokens/s is within 4% of its 2026-12-08 mean at each concurrency
+    and order.
+
+Where the bands come from:
+
+- Item 6 takes the saving per step as 0.7 to 1.5 ms at every batch: around
+  the 1.03 to 1.32 ms the ablation and the micro bench measured, wider on
+  both sides because neither was at batch 1 or on short prompts.
+- Item 3 is that saving over the 2026-12-08 request: 127 steps after a first
+  token at 57, 133 and 222 ms, at 15.33, 17.15 and 23.34 ms a step.
+- Item 4 is the 2026-12-08 ratios with room on both sides. Prefill-first and
+  the idle-step skip became defaults after that session; they move time to
+  first token, which is a few percent of a request at most.
+- Item 5 is the product of the two, narrowed toward the middle.
+- Item 7: the launch runs in decode steps only, and the first token comes
+  out of prefill.
+- Item 8: the kernel is bit-exact, and at concurrency 1 the batch never
+  changes. At 8 and 32 a server's own text varies from run to run with the
+  batch each prompt lands in, so no agreement is predicted there; the
+  share is reported next to each server's agreement with itself.
+
+No call on the concurrency 1 row (1.00). Item 5's band straddles it. Its
+middle is above 1.00, so met is the likelier outcome, but the saving has
+never been measured at batch 1.
+
+Not predicted, reported: time to first token at 8 and 32, which
+prefill-first and the idle-step skip should have moved since 2026-12-08;
+the card's clock and power during each arm.
+
+## What follows
+
+Written before the run:
+
+- If item 2 fails in the scored session, the default goes back to off in
+  the pull request that reports it, whatever the timings say.
+- If at some concurrency the default is slower than launch off with the
+  ranges apart in each order, the same.
+- Otherwise the default stays. A gain is claimed at a concurrency only where
+  the default is faster with the ranges apart in each order.
+- A roadmap row is called met only when it is met in each order by the
+  default server: 0.90 at concurrency 8, 1.00 at concurrency 1, time to
+  first token within 1.10 times vLLM's at concurrency 1. The README's short
+  prompt rows then move to this session's figures.
+- A failed or capped part is reported as such. One rerun of the whole
+  session is allowed if a part fails for a reason outside the code (the
+  host, the network, a cap); both runs are then reported.
+
+## Limits
+
+- One card, one model, one session. The 1.5B shape on a T4 is where launch
+  count matters most; nothing here says what the default is worth at 7B.
+- The comparison is against vLLM 0.34.0's defaults with plain greedy
+  decoding. Neither server is tuned for the other's strengths.
+- The gate covers three engines at three batch sizes on short prompts with
+  no prefix cache. `paged_fused_cpp` takes the default and is not in it; it
+  differs from `paged_fused` in its block allocator only.
+- The default is on only where a GPU run has checked the launch. The other
+  engines stay opt-in until one has.

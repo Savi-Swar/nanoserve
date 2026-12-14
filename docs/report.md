@@ -326,10 +326,11 @@ here).
 
 ## What is next
 
-Fused attention is still off by default. This comparison and the kernel's
-correctness tests are the case for turning it on, which is a separate
-change. The other gap is time to first token at 32, where vLLM admits
-faster.
+Fused attention was off by default when this was written. This comparison
+and the kernel's correctness tests are the case for turning it on, and
+[fused_default.md](fused_default.md) is that separate change: the paged
+fused engines now start with it on CUDA. The other gap is time to first
+token at 32, where vLLM admits faster.
 
 ## Reproduce
 

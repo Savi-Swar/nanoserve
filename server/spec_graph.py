@@ -25,7 +25,10 @@ decoded for real.
 
 The fused rotary + KV write + attention launch (NANOSERVE_FUSED_ATTN) writes
 and reads the pool inside one launch, so a virtual row could read a slot
-before the row before it has written it; this engine refuses that flag.
+before the row before it has written it; this engine refuses that flag. It
+is not one of the engines that turn the launch on when the variable is unset
+(kernels/fused_rope_attention.engine_default), and its attention swap takes
+the fused forward off a model an earlier engine left it on.
 """
 
 from __future__ import annotations
