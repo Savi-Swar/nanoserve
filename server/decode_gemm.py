@@ -296,6 +296,12 @@ class DecodeGemm:
         }
 
 
+def _fused_attention(model) -> bool:
+    from .kernels import fused_rope_attention as fra
+
+    return fra.installed(model)
+
+
 def apply(runner, merge: bool | None = None, gemv: str | dict | None = None):
     """Turn merging and/or the skinny-GEMM table on for runner.model.
 
@@ -317,6 +323,14 @@ def apply(runner, merge: bool | None = None, gemv: str | dict | None = None):
             h.merged = merge_projections(model)
             if not h.merged:
                 h.notes.append("merge: no plain nn.Linear q/k/v or gate/up groups")
+            elif _fused_attention(model):
+                # _mergeable leaves a module whose forward something else
+                # owns; the fused launch's forward is one (the paged fused
+                # engines install it before this runs, by default on CUDA)
+                h.notes.append(
+                    "merge: gate/up only; the fused attention launch owns the "
+                    "attention forward (NANOSERVE_FUSED_ATTN=0 merges q/k/v too)"
+                )
     if gemv:
         dev = getattr(runner, "device", "cpu")
         if not str(dev).startswith("cuda") or not skinny_gemm.HAS_TRITON:

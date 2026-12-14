@@ -58,6 +58,9 @@ def _engine(m, name, **kw):
         ("0", ["False", "False"]),
         ("1", ["True", "False"]),
         ("3", ["True", "False"]),
+        # set to nothing is still set: off, and no engine default
+        ("", ["False", "False"]),
+        ("on", ["False", "False"]),
     ],
 )
 def test_the_variable_reads_as_set_or_unset(value, want):
@@ -99,6 +102,124 @@ def test_engine_default_needs_unset_one_cuda_device_and_triton(
     runner = types.SimpleNamespace(model=object(), tp=tp)
     assert fra.engine_default(runner) is want
     assert fra.engine_flag(runner) == ("1" if want else "0" if is_unset else fra._FLAG)
+
+
+@pytest.mark.parametrize(
+    "extra, want",
+    [
+        ({}, True),
+        ({"pipeline": False, "lora": None}, True),
+        # sharded over several cards behind accelerate's hooks
+        ({"pipeline": True}, False),
+        # adapters wrap the projections
+        ({"lora": object()}, False),
+        ({"pipeline": True, "lora": object()}, False),
+    ],
+)
+def test_engine_default_refuses_what_no_gpu_run_has_served(on_gpu, extra, want):
+    runner = types.SimpleNamespace(model=object(), tp=None, **extra)
+    assert fra.engine_default(runner) is want
+    assert fra.engine_flag(runner) == ("1" if want else "0")
+
+
+@pytest.mark.parametrize("name", ENGINES)
+def test_a_pipeline_runner_builds_without_the_launch(m, on_gpu, name):
+    """ModelRunner(device="pipeline") shards the model over every card and
+    the paged fused engines accept that runner."""
+    m.pipeline = True
+    eng = _engine(m, name)
+    try:
+        assert not fra.engine_default(m)
+        assert not fra.installed(m.model) and fra.served_flag(m.model) == "0"
+    finally:
+        eng.stop()
+    m.pipeline = False
+    eng = _engine(m, name)
+    try:
+        assert fra.installed(m.model)
+    finally:
+        eng.stop()
+
+
+def test_a_runner_with_adapters_builds_without_the_launch(m, on_gpu):
+    from server.lora import LoRABank
+
+    m.lora = LoRABank(m.model, 2, 4)
+    eng = _engine(m, "paged_fused")
+    try:
+        assert not fra.engine_default(m) and not fra.installed(m.model)
+    finally:
+        eng.stop()
+
+
+def test_the_variable_still_turns_it_on_for_those_runners(m, on_gpu, monkeypatch):
+    monkeypatch.setattr(fra, "FUSED_UNSET", False)
+    monkeypatch.setattr(fra, "FUSED_ATTN", True)
+    m.pipeline = True
+    eng = _engine(m, "paged_fused")
+    try:
+        assert fra.installed(m.model)
+    finally:
+        eng.stop()
+
+
+def test_merging_says_when_the_launch_keeps_the_attention_half(m, on_gpu, capsys):
+    """decode_gemm leaves a module whose forward something else owns, and
+    the engine installs the launch's forward first: with the default on,
+    merge_proj merges gate/up only. It has to say so."""
+    eng = _engine(m, "paged_fused", merge_proj=True)
+    try:
+        layers = m.model.config.num_hidden_layers
+        assert fra.installed(m.model)
+        assert eng.decode_gemm.merged == layers
+        assert all(
+            "qkv_proj" not in dict(layer.self_attn.named_children())
+            and "gate_up_proj" in dict(layer.mlp.named_children())
+            for layer in m.model.model.layers
+        )
+        notes = eng.decode_gemm.notes
+        assert len(notes) == 1 and notes[0].startswith("merge: gate/up only")
+        assert "NANOSERVE_FUSED_ATTN=0" in notes[0]
+        assert "[decode_gemm] merge: gate/up only" in capsys.readouterr().out
+    finally:
+        eng.stop()
+
+
+def test_merging_is_whole_and_silent_without_the_launch(m, unset):
+    eng = _engine(m, "paged_fused", merge_proj=True)
+    try:
+        layers = m.model.config.num_hidden_layers
+        assert not fra.installed(m.model)
+        assert eng.decode_gemm.merged == 2 * layers and eng.decode_gemm.notes == []
+    finally:
+        eng.stop()
+
+
+def test_a_swap_without_it_leaves_another_owner_of_forward_alone(m, unset):
+    """use_triton_attention takes the fused forward off on every swap that
+    does not ask for it. It must take off nothing else: an accelerate hook
+    on a sharded model is an instance-level forward too."""
+    from server.kernels import paged_attention_triton as pat
+
+    mods = list(fra._attention_modules(m.model))
+    assert mods
+    owned = mods[0]
+    cls_forward = type(owned).forward
+
+    def hook(self, *a, **kw):
+        return cls_forward(self, *a, **kw)
+
+    owned.forward = types.MethodType(hook, owned)
+    try:
+        prev = pat.use_triton_attention(m.model)
+        assert owned.__dict__["forward"].__func__ is hook
+        pat.restore_attention(m.model, prev)
+        assert owned.__dict__["forward"].__func__ is hook
+        fra.uninstall_fused_attention(m.model)
+        assert owned.__dict__["forward"].__func__ is hook
+        assert not fra.installed(m.model) and not fra._is_fused(owned)
+    finally:
+        del owned.__dict__["forward"]
 
 
 def test_a_runner_without_a_tp_attribute_counts_as_one_device(monkeypatch, unset):

@@ -789,13 +789,22 @@ def engine_default(runner) -> bool:
     when NANOSERVE_FUSED_ATTN is unset: one device, CUDA, Triton installed;
     the per-head kernel (bit-exact against the unfused path). Off the GPU
     the forward would only run the same math by another route, so it stays
-    out. A tensor-parallel runner stays out too: its other ranks swap
-    attention by the variable alone (tensor_parallel.worker_loop), and every
-    rank has to run the same step."""
+    out. So does every runner no GPU run has served the launch on:
+
+    - tensor parallel: the other ranks swap attention by the variable alone
+      (tensor_parallel.worker_loop), and every rank has to run the same step;
+    - a pipeline-sharded model (device="pipeline"): the layers sit on
+      several cards, behind accelerate's hooks;
+    - LoRA adapters loaded (runner.lora, set before the engine is built).
+
+    The variable set to anything, the empty string included, is not unset:
+    it then decides, and only 1, 2 and 3 turn the launch on."""
     return bool(
         FUSED_UNSET
         and HAS_TRITON
         and getattr(runner, "tp", None) is None
+        and not getattr(runner, "pipeline", False)
+        and getattr(runner, "lora", None) is None
         and _device_type(getattr(runner, "model", None)) == "cuda"
     )
 
