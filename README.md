@@ -17,6 +17,7 @@ HTTP API.
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
 | Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.11x vLLM's tok/s** in both orders with the fused attention launch on, ranges apart; level with vLLM at concurrency 8 | vLLM `0.34.0`, same session; with fused attention off, 1.05x in two sessions and 794.8 and 790.7 tok/s without nanoserve's cache; 1.08x in an earlier session where vLLM ran a repetition penalty | [report](docs/report.md#fused-attention-against-vllm), [fused, vLLM first](results/repro_t4_fused/headline_fused_vllm_first.md), [fused, nanoserve first](results/repro_t4_fused/headline_fused_nanoserve_first.md), [off, vLLM first](results/plain_t4_shared_vllm_first.md), [off, nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
+| Short prompts vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults, vLLM decoding plain greedy) | **97% of vLLM's tok/s at concurrency 8** in both orders, which meets the roadmap's 90%; 97% at 1 and 95% to 96% at 32; vLLM ahead with ranges apart in every cell | vLLM `0.34.0`, same session; the same engine with the fused attention launch off, 0.895 and 0.899 of vLLM at 8; time to first token at concurrency 1 is 1.48 and 1.50 times vLLM's | [prediction and outcome](docs/fused_default.md#2026-12-14-the-outcome), [summary](results/fused_default/summary.md) |
 | 7B on one GPU vs vLLM (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, both servers caching prefixes, tensor-core attention kernel, the engine's defaults) | **1.01x vLLM's tok/s on short prompts and on shared prefix**, ranges apart in each order (1.01x to 1.02x); with the per-head kernel it was 0.97x and 0.92x, vLLM ahead | vLLM `0.34.0`, same session; at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order | [report](docs/l4_pack_attn.md#result), [short, vLLM first](results/l4_pack_attn/short_pp_vllm_first.md), [shared, vLLM first](results/l4_pack_attn/headline_pp_vllm_first.md), [per-head run](docs/one_gpu_7b.md#result) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
@@ -671,12 +672,14 @@ Because the penalty slowed vLLM, it flattered nanoserve in the earlier
 short-prompt rows, by a few percent at most; it is not what kept nanoserve
 behind there. Shared-prefix and grounded-edit ran no penalised launch, so
 its cost on them is not measured. Against plain vLLM on short prompts,
-nanoserve serves 95% and 96% of its tokens per
+nanoserve in that session, before the fused attention launch was a
+default, served 95% and 96% of its tokens per
 second at concurrency 1 (63.7 and 63.6 against 67.3 and 65.9), 88% and 89%
 at 8 (441.2 and 440.1 against 499.7 and 497.2), and at 32, with nanoserve
 first only, 1,275.5 against 1,413.5; ranges apart in every cell. TTFT p50
-at concurrency 1 is 58 and 56 ms against 43 and 42, and TPOT p50 at 32 is
-23.3 against 21.4 ms. The short and grounded-edit runs used nanoserve's
+at concurrency 1 was 58 and 56 ms against 43 and 42, and TPOT p50 at 32 was
+23.3 against 21.4 ms. The paragraph "The fused launch as the default"
+below has the short prompts as the engine serves them now. The short and grounded-edit runs used nanoserve's
 defaults, captured prefill off; the shared-prefix runs turned it on, as the
 session behind the earlier 1.08x row did
 ([vLLM first](results/plain_t4_short_vllm_first.json),
@@ -747,6 +750,32 @@ as the 1.15 candidate on this card and model. The measured win stays 1.11x
 at shared-prefix serving, concurrency 32, and the roadmap's 1.15 is not met
 ([outcome](docs/draftk.md#outcome-2026-12-13),
 [tables](results/draftk/outcome.md)).
+
+**The fused launch as the default, on short prompts.** A pre-registered
+session ([docs/fused_default.md](docs/fused_default.md)) on a Modal T4
+(commit `fed90fd`, vLLM `0.34.0`) served the short prompts with the engine's
+defaults, the fused attention launch now one of them, beside the same engine
+with the launch off and plain vLLM: three runs per cell, both orders, the
+kernel tests and a token-for-token gate first in the same session. Nanoserve
+serves 0.971 and 0.973 of vLLM's tokens per second at concurrency 1 (66.2
+and 66.3 against 68.2 and 68.2), 0.969 and 0.974 at 8 (490.6 and 491.7
+against 506.1 and 504.7) and 0.963 and 0.952 at 32 (1,389.0 and 1,374.1
+against 1,442.3 and 1,443.0). vLLM is ahead with the ranges apart in every
+cell. With the launch off the engine serves 0.959 and 0.959 at 1, 0.895 and
+0.899 at 8, and 0.908 and 0.909 at 32, so the launch is worth 1.3% and 1.4%
+at concurrency 1, 8.3% and 8.4% at 8, and 6.1% and 4.7% at 32, ranges apart
+in each order. The roadmap's 90% of vLLM at concurrency 8 is met in both
+orders, and only with the launch. Its parity row at concurrency 1 is not
+met. TTFT p50 at concurrency 1 is 40.2 and 39.0 ms against 27.1 and 26.1,
+which is 1.48 and 1.50 times vLLM's against a target of 1.10, so
+that row is not met either. The prediction hit six of its ten items. It
+expected the launch to save 0.7 to 1.5 ms a token at every concurrency; it
+saved 0.19 ms at concurrency 1 and 1.34 to 1.46 at 8 and 32. It expected the
+TTFT ratio between 1.20 and 1.45. The exactness check it merged on failed
+its first run and passed only after the check's launch count and one test
+were changed. The card sat at its power cap in every run of every server
+([outcome](docs/fused_default.md#2026-12-14-the-outcome),
+[tables](results/fused_default/summary.md)).
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
@@ -1148,8 +1177,9 @@ generated or mapped to a committed result.
   session has since rerun the short, shared-prefix and grounded-edit
   comparisons with plain greedy. On short prompts the penalty cost vLLM at
   most 6.5% of its tokens per second; on the other workloads its cost was not
-  measured. Nanoserve trails plain vLLM on short prompts (88% to
-  96% of its tokens per second) and leads only on shared-prefix serving at
+  measured. Nanoserve trails plain vLLM on short prompts (95% to
+  97% of its tokens per second with the engine's defaults; 88% to 96%
+  before the fused attention launch was one of them) and leads only on shared-prefix serving at
   concurrency 32 (1.05x, or 1.11x with the fused attention launch on). The earlier rows stay as measured. The "vLLM's
   decoding in these comparisons" paragraph under
   [Results on a T4 GPU](#results-on-a-t4-gpu) has the check, and the

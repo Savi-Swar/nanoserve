@@ -1,0 +1,366 @@
+W1214 13:05:52.264000 1018 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1214 13:05:52.265000 1018 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1214 13:05:52.266000 1018 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+/content/venv-vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py:24: DeprecationWarning: `vllm.entrypoints.openai.api_server` is deprecated and will likely be unsupported in a future version. Use the corresponding function from `vllm.entrypoints.launchers` instead.
+  warnings.warn(
+/content/venv-vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py:51: DeprecationWarning: The `python -m vllm.entrypoints.openai.api_server` command is deprecated and may be removed in a future release. Please use `vllm serve` instead.
+  warnings.warn(
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:38] 
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:38]        █     █     █▄   ▄█
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:38]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.34.0
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:38]   █▄█▀ █     █     █     █  model   Qwen/Qwen2.5-1.5B-Instruct
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:38]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:38] 
+(APIServer pid=1018) INFO 12-14 13:06:02 [startup.py:96] non-default args: {'host': '127.0.0.1', 'port': 8713, 'model': 'Qwen/Qwen2.5-1.5B-Instruct', 'dtype': 'float16', 'max_model_len': 2048, 'generation_config': 'vllm', 'gpu_memory_utilization': 0.85, 'max_num_seqs': 8}
+(APIServer pid=1018) INFO 12-14 13:06:02 [model.py:761] Resolved architecture: Qwen2ForCausalLM
+(APIServer pid=1018) WARNING 12-14 13:06:02 [model.py:2560] Casting torch.bfloat16 to torch.float16.
+(APIServer pid=1018) INFO 12-14 13:06:02 [model.py:2214] Using max model len 2048
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+(APIServer pid=1018) INFO 12-14 13:06:03 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=1018) WARNING 12-14 13:06:03 [flashinfer.py:107] FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 1057.15it/s]
+(APIServer pid=1018) INFO 12-14 13:06:06 [numa_utils.py:575] Automatic NUMA binding unavailable on this host; starting unbound. Enable debug logging for the skip reason.
+W1214 13:06:08.947000 1042 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1214 13:06:08.948000 1042 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1214 13:06:08.949000 1042 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+(EngineCore pid=1042) INFO 12-14 13:06:23 [core.py:153] Initializing a V1 LLM engine (v0.34.0) with config: model='Qwen/Qwen2.5-1.5B-Instruct', speculative_config=None, tokenizer='Qwen/Qwen2.5-1.5B-Instruct', skip_tokenizer_init=False, tokenizer_mode=auto, revision=main, tokenizer_revision=main, trust_remote_code=False, dtype=torch.float16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=Qwen/Qwen2.5-1.5B-Instruct, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::zaya_cca', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::step5_csa_attention', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_token_budget': 5120, 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'use_breakable_cudagraph': False, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16], 'prefill_cudagraph_capture_token_sizes': [1, 2, 4, 8, 16], 'max_prefill_cudagraph_capture_tokens': 16, 'decode_cudagraph_capture_request_sizes': [1, 2, 4, 8], 'max_decode_cudagraph_capture_requests': 8, 'max_decode_cudagraph_capture_tokens': None, 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 16, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_rocm_aiter_gemm_warmup=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None, rdna_hybrid_w4a16_prefill_dequant='disable')
+(EngineCore pid=1042) WARNING 12-14 13:06:23 [flashinfer.py:107] FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+(EngineCore pid=1042) INFO 12-14 13:06:24 [parallel_state.py:1935] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_fdf8990d696b4310958d546e2d3ffcc8 backend=nccl
+(EngineCore pid=1042) INFO 12-14 13:06:25 [parallel_state.py:2394] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=1042) INFO 12-14 13:06:25 [cuda.py:239] NVIDIA Confidential Computing not detected via NVML
+(EngineCore pid=1042) INFO 12-14 13:06:26 [model_runner.py:412] Loading model from scratch...
+(EngineCore pid=1042) ERROR 12-14 13:06:26 [fa_utils.py:212] Cannot use FA version 2 is not supported due to FA2 is only supported on devices with compute capability >= 8
+(EngineCore pid=1042) INFO 12-14 13:06:27 [cuda.py:549] Using TRITON_ATTN attention backend out of potential backends: ['TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=1042) INFO 12-14 13:06:27 [base_loader.py:95] Initializing model took 1.441856 seconds
+(EngineCore pid=1042) INFO 12-14 13:06:28 [weight_utils.py:1154] Filesystem type for checkpoints: OVERLAY. Checkpoint size: 2.88 GiB. Available RAM: 333.45 GiB.
+(EngineCore pid=1042) INFO 12-14 13:06:28 [weight_utils.py:1177] Auto-prefetch is disabled because the filesystem (OVERLAY) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight embed_tokens.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.0.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.0.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.0.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.0.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.1.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.1.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.1.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.1.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.10.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.10.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.10.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.10.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.11.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.11.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.11.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.11.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.12.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.12.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.12.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.12.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.13.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.13.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.13.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.13.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.14.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.14.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.14.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.14.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.15.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.15.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.15.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.15.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.16.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.16.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.16.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.16.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.17.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.17.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.17.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.17.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.18.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.18.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.18.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.18.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.19.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.19.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.19.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.19.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.2.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.2.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.2.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.2.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.20.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:28 [utils.py:345] Attempted to load weight layers.20.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.20.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.20.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.21.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.21.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.21.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.21.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.22.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.22.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.22.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.22.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.23.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.23.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.23.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.23.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.24.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.24.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.24.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.24.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.25.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.25.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.25.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.25.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.26.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.26.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.26.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.26.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.27.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.27.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.27.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.27.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.3.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.3.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.3.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.3.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.4.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.4.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.4.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.4.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.5.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.5.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.5.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.5.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.6.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.6.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.6.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.6.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.7.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.7.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.7.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.7.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.8.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.8.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.8.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.8.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.9.input_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.9.mlp.down_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.9.post_attention_layernorm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight layers.9.self_attn.o_proj.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+(EngineCore pid=1042) WARNING 12-14 13:06:29 [utils.py:345] Attempted to load weight norm.weight with dtype torch.bfloat16 into parameter with dtype torch.float16
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:01<00:00,  1.66s/it]
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:01<00:00,  1.67s/it]
+
+(EngineCore pid=1042) INFO 12-14 13:06:29 [default_loader.py:543] Loading weights took 1.67 seconds
+(EngineCore pid=1042) INFO 12-14 13:06:31 [model_runner.py:441] Model loading took 2.98 GiB memory and 5.778340 seconds
+(EngineCore pid=1042) WARNING 12-14 13:06:31 [topk_topp_sampler.py:126] FlashInfer top-p/top-k sampling unavailable: FlashInfer kernels are disabled; falling back. Set VLLM_USE_FLASHINFER_SAMPLER=0 to silence.
+(EngineCore pid=1042) WARNING 12-14 13:06:31 [torch_utils.py:289] OMP_NUM_THREADS=4 is set; leaving Torch threads at 4 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=1042) INFO 12-14 13:06:31 [utils.py:419] Using LBNHC KV cache layout.
+(EngineCore pid=1042) INFO 12-14 13:06:34 [monitor.py:40] [backbone] Starting torch.compile
+(EngineCore pid=1042) INFO 12-14 13:06:40 [backends.py:1110] [backbone] Using cache directory: /root/.cache/vllm/torch_compile_cache/26f450b2e8/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=1042) INFO 12-14 13:06:40 [backends.py:1167] [backbone] Dynamo bytecode transform time: 6.10 s
+[rank0]:W1214 13:06:44.738000 1042 torch/_inductor/utils.py:1806] Not enough SMs to use max_autotune_gemm mode
+(EngineCore pid=1042) INFO 12-14 13:06:47 [backends.py:421] [backbone] Compiling a graph for compile range (1, 2048) takes 6.40 s
+(EngineCore pid=1042) INFO 12-14 13:06:52 [backends.py:952] collected artifacts: 29 entries, 3 artifacts, 3744830 bytes total
+(EngineCore pid=1042) INFO 12-14 13:06:52 [decorators.py:752] [backbone] saved AOT compiled function to /root/.cache/vllm/torch_compile_cache/torch_aot_compile/59b9f48a1475d4de877656999c018eb0f1f9574252c626041ebaf8db2b754576/rank_0_0/model
+(EngineCore pid=1042) INFO 12-14 13:06:52 [monitor.py:62] [backbone] torch.compile took 18.16 s in total
+(EngineCore pid=1042) INFO 12-14 13:06:52 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.10 s
+(EngineCore pid=1042) INFO 12-14 13:07:01 [gpu_worker.py:795] Available KV cache memory: 8.9 GiB
+(EngineCore pid=1042) INFO 12-14 13:07:01 [kernel_warmup.py:294] JIT kernel warmup starting.
+(EngineCore pid=1042) INFO 12-14 13:07:01 [kernel_warmup.py:304] JIT kernel warmup finished in 0.00s.
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/5 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):  40%|████      | 2/5 [00:00<00:00, 14.21it/s]Capturing CUDA graphs (PIECEWISE):  80%|████████  | 4/5 [00:00<00:00, 15.33it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 5/5 [00:00<00:00, 14.83it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/4 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):  50%|█████     | 2/4 [00:00<00:00, 17.83it/s]Capturing CUDA graphs (FULL): 100%|██████████| 4/4 [00:00<00:00, 17.44it/s]Capturing CUDA graphs (FULL): 100%|██████████| 4/4 [00:00<00:00, 17.49it/s]
+(EngineCore pid=1042) INFO 12-14 13:07:15 [model_runner.py:1216] Graph capturing finished in 2 secs, took 0.06 GiB
+(EngineCore pid=1042) INFO 12-14 13:07:15 [gpu_worker.py:1175] Free memory on device (14.43/14.58 GiB) on startup. Desired GPU memory utilization is (0.85, 12.39 GiB). Actual usage is 3.05 GiB for consumed memory (weights + non-torch), 0.44 GiB for peak activation, and 0.06 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=9334414746` (8.69 GiB) to fit into requested memory, or `--kv-cache-memory=11521819648` (10.73 GiB) to fully utilize gpu memory. Current kv cache memory in use is 8.9 GiB.
+(EngineCore pid=1042) INFO 12-14 13:07:15 [jit_monitor.py:87] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=1042) WARNING 12-14 13:07:16 [extensible_kv_cache.py:662] gpu_memory_utilization=0.85 caps this instance at 12.39 GiB, keeping 1.04 GiB of free device memory out of the KV cache. The extensible KV cache is sized from the memory measured after warmup and CUDA graph capture, so vLLM's own use needs no headroom below 1.0. Leave gpu_memory_utilization unset unless it leaves room for memory vLLM does not measure: other processes sharing the GPU (including ones that allocate on it later), the CPU on a unified-memory device, weight transfer buffers for weight updates, or a KV connector's own device buffers.
+(EngineCore pid=1042) INFO 12-14 13:07:16 [extensible_kv_cache.py:693] Memory after warmup: 11.26 GiB free, 0.05 GiB committed to the KV cache, 0.45 GiB kept for transient activations (0.44 GiB allocated at peak, 0.45 GiB of torch reservation growth); 5152 KV cache blocks (8.8 GiB) fit within the requested 12.39 GiB. Torch may reserve up to 5.08 GiB.
+(EngineCore pid=1042) INFO 12-14 13:07:16 [kv_cache_utils.py:1168] GPU KV cache size: 329,728 tokens, Maximum concurrency for 2,048 tokens per request: 161.00x
+(EngineCore pid=1042) INFO 12-14 13:07:16 [extensible_kv_cache.py:536] Extended KV cache to 5152 blocks (8.80 GiB).
+(EngineCore pid=1042) INFO 12-14 13:07:16 [core.py:451] init engine (profile, create kv cache, warmup model) took 44.72 s (compilation: 18.16 s)
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 1309.90it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+(EngineCore pid=1042) INFO 12-14 13:07:17 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=1018) INFO 12-14 13:07:17 [entry.py:135] Supported tasks: ['generate']
+(APIServer pid=1018) INFO 12-14 13:07:17 [factories.py:105] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+(APIServer pid=1018) INFO 12-14 13:07:17 [hf.py:743] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=1018) INFO 12-14 13:07:17 [entry.py:139] Starting vLLM server on http://127.0.0.1:8713
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:188] Available routes are:
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /openapi.json, Methods: GET, HEAD
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /docs, Methods: GET, HEAD
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /docs/oauth2-redirect, Methods: GET, HEAD
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /redoc, Methods: GET, HEAD
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /load, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /version, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /kv_event_sources, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /health, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /metrics, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /tokenize, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /detokenize, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/models, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/systemone, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/decisions, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /ping, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /ping, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /invocations, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/responses, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/completions, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/messages, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /generative_scoring, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/messages/render, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/completions/render, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/responses/render, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=1018) INFO 12-14 13:07:17 [launcher.py:197] Route: /inference/v1/abort_requests, Methods: POST
+INFO:     Started server process [1018]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:33138 - "GET /v1/models HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35417 - "GET /info HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55580 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=1042) WARNING 12-14 13:07:19 [jit_monitor.py:143] Triton kernel JIT compilation during inference: kernel_unified_attention. This causes a latency spike; consider extending warmup to cover this shape/config.
+INFO:     127.0.0.1:50455 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55806 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:19442 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61173 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:07:28 [loggers.py:335] Engine 000: Avg prompt throughput: 8.7 tokens/s, Avg generation throughput: 53.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:40552 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41065 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53010 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:30554 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:07:38 [loggers.py:335] Engine 000: Avg prompt throughput: 4.8 tokens/s, Avg generation throughput: 42.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:23787 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56267 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40176 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59242 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51880 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:24276 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:28695 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:17466 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:26101 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62288 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61668 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33391 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36954 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:30492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:27531 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:21732 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:07:48 [loggers.py:335] Engine 000: Avg prompt throughput: 27.7 tokens/s, Avg generation throughput: 183.3 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.3%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:37553 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63123 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39098 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58288 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:29825 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51246 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:24871 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:27361 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:19989 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53555 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48943 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57694 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:22605 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56675 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36249 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50758 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:07:58 [loggers.py:335] Engine 000: Avg prompt throughput: 25.3 tokens/s, Avg generation throughput: 226.3 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:40661 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:29943 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52395 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33299 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39405 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63325 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42375 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32883 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53707 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45152 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:31923 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58665 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52270 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53921 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:21552 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37112 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61522 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:20941 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41711 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56273 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:19782 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35055 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:08:08 [loggers.py:335] Engine 000: Avg prompt throughput: 40.3 tokens/s, Avg generation throughput: 275.3 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.3%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:51656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37396 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46679 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58999 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51305 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44097 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:27615 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:31850 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:08:18 [loggers.py:335] Engine 000: Avg prompt throughput: 12.7 tokens/s, Avg generation throughput: 134.3 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:34958 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53408 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44945 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48151 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57962 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51873 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:23209 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50987 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46482 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38047 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48112 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54740 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:16004 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40486 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:19363 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64236 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64599 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:17617 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58009 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:27901 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:29766 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65365 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32053 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52066 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:22298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32307 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:20214 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:21329 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42226 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:08:28 [loggers.py:335] Engine 000: Avg prompt throughput: 53.0 tokens/s, Avg generation throughput: 360.9 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.3%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:44951 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1018) INFO 12-14 13:08:29 [launcher.py:256] [shutdown] API server: shutdown triggered
+(APIServer pid=1018) INFO 12-14 13:08:29 [launcher.py:269] [shutdown] API server: stopping engine client mode=abort timeout=0s
+(APIServer pid=1018) INFO 12-14 13:08:29 [core_client.py:822] [shutdown] MPClient: start timeout=0s
+(APIServer pid=1018) INFO 12-14 13:08:29 [core_client.py:824] [shutdown] MPClient: stopping engine manager
+(APIServer pid=1018) INFO 12-14 13:08:29 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=1018) WARNING 12-14 13:08:29 [utils.py:648] [shutdown] Process manager: force killing remaining processes count=1
+(APIServer pid=1018) WARNING 12-14 13:08:29 [utils.py:653] [shutdown] Process manager: force killing remaining process EngineCore pid 1042
+(EngineCore pid=1042) INFO 12-14 13:08:29 [core.py:1698] [shutdown] EngineCore: trigger received signal=SIGTERM
+(EngineCore pid=1042) INFO 12-14 13:08:29 [core.py:1889] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=1042) INFO 12-14 13:08:29 [core.py:1920] [shutdown] EngineCore: request processing complete; starting resource teardown
+(EngineCore pid=1042) INFO 12-14 13:08:29 [core.py:1746] [shutdown] EngineCore: exiting busy loop
+(APIServer pid=1018) INFO 12-14 13:08:29 [core_client.py:826] [shutdown] MPClient: engine manager stopped
+(APIServer pid=1018) INFO 12-14 13:08:29 [core_client.py:827] [shutdown] MPClient: cleaning up background resources
+(APIServer pid=1018) INFO 12-14 13:08:29 [core_client.py:829] [shutdown] MPClient: complete
+(APIServer pid=1018) INFO 12-14 13:08:29 [launcher.py:278] [shutdown] API server: engine client stopped
+(APIServer pid=1018) INFO 12-14 13:08:29 [launcher.py:281] [shutdown] API server: signalling HTTP server shutdown
+(APIServer pid=1018) INFO 12-14 13:08:29 [launcher.py:304] [shutdown] API server: shutting down FastAPI HTTP server
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+/usr/local/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
