@@ -254,7 +254,8 @@ def _wrapper():
 
 def test_the_wrapper_unsets_both_switches_and_runs_the_parts():
     w = _wrapper()
-    assert w.PARTS == "gp_gate,short_gp" and w.GATE == "gp_gate"
+    # the session runs the second prediction's gate (docs/gprefill_default_2.md)
+    assert w.PARTS == "gp_gate2,short_gp" and w.GATE == "gp_gate2"
     assert set(w.UNSET) == {VAR, "NANOSERVE_FUSED_ATTN"}
     assert w.ENV["NANOSERVE_COMPARE_CAP_S"] == "2400"
     assert w.MODEL == "Qwen/Qwen2.5-1.5B-Instruct"

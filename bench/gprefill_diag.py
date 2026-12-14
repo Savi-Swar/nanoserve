@@ -19,6 +19,8 @@ worker starts, as bench.gprefill_gate.
     python -m bench.gprefill_diag --max-tokens 128 --out OUT/gp_diag.json
 
 It exits 0 when it ran, whatever it found; the reading is in "verdict".
+With --gate it is the captured prefill's gate (docs/gprefill_default_2.md):
+"gate" holds each cell's checks, and it exits 1 unless every cell passes.
 """
 
 from __future__ import annotations
@@ -177,8 +179,9 @@ def diag_cell(runner, eng_cls, prompts, max_batch, max_tokens) -> dict:
         rec.full = {}
         toks[name], recs[name] = out["tokens"], rec
         aligned = aligned_steps(rec, out["tokens"])
-        info[name] = {"graph_prefill": out["graph_prefill"], "replays": out["replays"],
-                      "admissions": rec.admissions, "aligned": aligned}  # fmt: skip
+        info[name] = {"graph_prefill": out["graph_prefill"], "capture": out["capture"],
+                      "replays": out["replays"], "admissions": rec.admissions,
+                      "aligned": aligned}  # fmt: skip
     del ref
     gc.collect()
     pairs = {
@@ -241,6 +244,67 @@ def verdict(cells: list[dict]) -> dict:
     }
 
 
+# which builds must have the bucketed prefill, and how: (built, captured)
+BUILDS = {
+    "eager": (False, None),
+    "eager_repeat": (False, None),
+    "captured": (True, True),
+    "padded": (True, False),
+}
+GATE_CELLS = len(ENGINES) * len(BATCHES)
+
+
+def gate_cell(c: dict) -> dict:
+    """The new gate (docs/gprefill_default_2.md) on one cell. Hard checks:
+    captured equals padded eager token for token with the same admissions;
+    every build ran every request to its full length and its records line
+    up with its tokens; eager repeats; each build has (or lacks) the
+    bucketed prefill as it should, and the two that have it replayed it.
+    The flips against unpadded eager are not checked here: they are
+    reported, with their margins."""
+    want = c["tokens_per_request"]
+    checks = {
+        "captured_equals_padded": c["pairs"]["captured_vs_padded"]["rows_differ"] == 0,
+        "same_admissions": c["same_admissions"] is True,
+        "eager_repeats": c["pairs"]["eager_repeat"]["rows_differ"] == 0,
+        "full_length": all([len(t) for t in c["tokens"][n]] == want for n, _ in ARMS),
+        "aligned": all(
+            a["aligned"]["mismatched"] == 0 and a["aligned"]["steps"] == sum(want)
+            for a in c["arms"].values()
+        ),
+        "builds": all(
+            (c["arms"][n]["graph_prefill"], c["arms"][n]["capture"]) == BUILDS[n]
+            for n in BUILDS
+        ),
+        "replayed": all(c["arms"][n]["replays"] > 0 for n in ("captured", "padded")),
+    }
+    return checks | {"pass": all(checks.values())}
+
+
+def gate(cells: list[dict], variable_unset: bool) -> dict:
+    per = [
+        {"engine": c["engine"], "max_batch": c["max_batch"]} | gate_cell(c)
+        for c in cells
+    ]
+    return {
+        "variable_unset": variable_unset,
+        "cells": per,
+        "all_pass": bool(
+            variable_unset and len(per) == GATE_CELLS and all(c["pass"] for c in per)
+        ),
+        # reported, not gated
+        "flips_vs_eager": [
+            {"engine": c["engine"], "max_batch": c["max_batch"]}
+            | {
+                k: r.get(k)
+                for k in ("row", "step", "ref_margin_ulps", "eager_diff_max_before")
+            }
+            for c in cells
+            for r in c["pairs"]["captured"]["rows"]
+        ],
+    }
+
+
 def diag(model: str, max_tokens: int, device: str = "cuda", dtype=None) -> dict:
     import torch
 
@@ -249,6 +313,7 @@ def diag(model: str, max_tokens: int, device: str = "cuda", dtype=None) -> dict:
     from server.model import ModelRunner
 
     runner = ModelRunner(model, device=device, dtype=dtype or torch.float16)
+    unset = os.environ.get(VAR, "") == ""
     short = WORKLOADS["short"]
     cells = []
     for name in ENGINES:
@@ -261,7 +326,7 @@ def diag(model: str, max_tokens: int, device: str = "cuda", dtype=None) -> dict:
                               "differ": {k: v["rows_differ"] for k, v in cell["pairs"].items()},
                               "eager_diff_max": cell["eager_diff_max"]}), flush=True)  # fmt: skip
             cells.append(cell)
-    return {"cells": cells, "verdict": verdict(cells)}
+    return {"cells": cells, "verdict": verdict(cells), "gate": gate(cells, unset)}
 
 
 def main(argv=None) -> int:
@@ -269,6 +334,11 @@ def main(argv=None) -> int:
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
     p.add_argument("--max-tokens", type=int, default=128)
     p.add_argument("--out", required=True)
+    p.add_argument(
+        "--gate",
+        action="store_true",
+        help="exit 1 unless the new gate passes (docs/gprefill_default_2.md)",
+    )
     a = p.parse_args(argv)
     from bench.provenance import git_state
 
@@ -278,7 +348,8 @@ def main(argv=None) -> int:
     with open(a.out, "w") as f:
         json.dump(out, f)
     print(json.dumps(out["verdict"]), flush=True)
-    return 0
+    print(f"gate all_pass={out['gate']['all_pass']}", flush=True)
+    return 0 if not a.gate or out["gate"]["all_pass"] else 1
 
 
 if __name__ == "__main__":

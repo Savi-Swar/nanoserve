@@ -301,7 +301,7 @@ def graph_prefill_enabled(default: bool = False) -> bool:
     single-device graphed state (kernels/graph_prefill.py).
     NANOSERVE_GRAPH_PREFILL=1 turns it on, 0 turns it off; unset (or empty),
     the engine's default: on for paged_fused_graph and
-    paged_fused_graph_compiled (docs/gprefill_default.md), off for the rest
+    paged_fused_graph_compiled (docs/gprefill_default_2.md), off for the rest
     (spec_graph)."""
     return graph_prefill_mode(default) is not None
 

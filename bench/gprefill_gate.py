@@ -71,6 +71,9 @@ def gate_once(runner, eng_cls, prompts, max_batch: int, max_tokens: int) -> dict
     return {
         "tokens": [list(q.output_tokens) for q in reqs],
         "graph_prefill": gp is not None,
+        # True: replayed from CUDA graphs; False: the padded forward run
+        # eagerly (NANOSERVE_GRAPH_PREFILL=padded); None: no bucketed prefill
+        "capture": bool(gp.capture) if gp is not None else None,
         "replays": (gp.replays - r0) if gp is not None else 0,
     }
 

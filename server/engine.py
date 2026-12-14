@@ -719,7 +719,7 @@ class GraphPagedEngine(FusedPagedEngine):
             merge_proj=merge_proj,
             gemv=gemv,
             # the prefill captured in CUDA graphs unless
-            # NANOSERVE_GRAPH_PREFILL=0 (docs/gprefill_default.md)
+            # NANOSERVE_GRAPH_PREFILL=0 (docs/gprefill_default_2.md)
             graph_prefill_default=True,
         )
 

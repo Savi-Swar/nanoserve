@@ -1,5 +1,5 @@
 """CUDA-graph capture of the batched prefill. On by default for
-paged_fused_graph and paged_fused_graph_compiled (docs/gprefill_default.md);
+paged_fused_graph and paged_fused_graph_compiled (docs/gprefill_default_2.md);
 NANOSERVE_GRAPH_PREFILL=0 turns it off, =1 turns it on for spec_graph too.
 
 On a T4 the eager prefill of Qwen2.5-1.5B spends 36.6 to 38.9 ms issuing

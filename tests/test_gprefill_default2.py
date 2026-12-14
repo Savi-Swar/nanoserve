@@ -1,0 +1,489 @@
+"""The second prediction for the captured-prefill default
+(docs/gprefill_default_2.md): the new gate's rules, its exit code, the
+part and wrapper, the scorer (one failing case per rule), and the doc's
+ties to both."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+REF = "abc123def456"
+
+# --- the gate -----------------------------------------------------------------
+
+
+def _gcell(**broken):
+    """One diagnostic cell that passes the new gate, with one rule broken by
+    name."""
+    want = [4, 3]
+    toks = {
+        n: [[1] * 4, [2] * 3] for n in ("eager", "eager_repeat", "captured", "padded")
+    }
+    arms = {
+        "eager": {"graph_prefill": False, "capture": None, "replays": 0},
+        "eager_repeat": {"graph_prefill": False, "capture": None, "replays": 0},
+        "captured": {"graph_prefill": True, "capture": True, "replays": 2},
+        "padded": {"graph_prefill": True, "capture": False, "replays": 2},
+    }
+    for a in arms.values():
+        a["aligned"] = {"steps": 7, "mismatched": 0}
+    pairs = {
+        k: {"rows_differ": 0, "rows": []}
+        for k in ("eager_repeat", "captured", "padded", "captured_vs_padded")
+    }
+    c = {"engine": "paged_fused_graph", "max_batch": 1, "tokens_per_request": want,
+         "tokens": toks, "arms": arms, "pairs": pairs, "same_admissions": True}  # fmt: skip
+    for k in broken:
+        if k == "captured_vs_padded":
+            pairs[k]["rows_differ"] = 1
+        elif k == "admissions":
+            c["same_admissions"] = False
+        elif k == "eager_repeat":
+            pairs[k]["rows_differ"] = 1
+        elif k == "short_row":
+            toks["padded"][1] = [2, 2]
+        elif k == "misaligned":
+            arms["captured"]["aligned"]["mismatched"] = 1
+        elif k == "steps":
+            arms["eager"]["aligned"]["steps"] = 6
+        elif k == "eager_built":
+            arms["eager"]["graph_prefill"] = True
+        elif k == "padded_captured":
+            arms["padded"]["capture"] = True
+        elif k == "captured_not_captured":
+            arms["captured"]["capture"] = False
+        elif k == "no_replay":
+            arms["padded"]["replays"] = 0
+        else:
+            raise KeyError(k)
+    return c
+
+
+def test_a_clean_cell_passes_and_flips_against_eager_do_not_fail_it():
+    from bench.gprefill_diag import gate_cell
+
+    c = _gcell()
+    c["pairs"]["captured"] = {"rows_differ": 1, "rows": [{"row": 0, "step": 2}]}
+    assert gate_cell(c)["pass"] is True
+
+
+@pytest.mark.parametrize(
+    "rule",
+    ["captured_vs_padded", "admissions", "eager_repeat", "short_row", "misaligned",
+     "steps", "eager_built", "padded_captured", "captured_not_captured", "no_replay"],
+)  # fmt: skip
+def test_each_rule_fails_the_cell(rule):
+    from bench.gprefill_diag import gate_cell
+
+    assert gate_cell(_gcell(**{rule: True}))["pass"] is False
+
+
+def test_the_gate_needs_six_passing_cells_and_the_variable_unset():
+    from bench.gprefill_diag import GATE_CELLS, gate
+
+    six = [_gcell() for _ in range(GATE_CELLS)]
+    assert GATE_CELLS == 6
+    assert gate(six, True)["all_pass"] is True
+    assert gate(six, False)["all_pass"] is False
+    assert gate(six[:5], True)["all_pass"] is False
+    assert gate(six[:5] + [_gcell(captured_vs_padded=True)], True)["all_pass"] is False
+    c = _gcell()
+    c["pairs"]["captured"] = {
+        "rows_differ": 1,
+        "rows": [
+            {"row": 1, "step": 2, "ref_margin_ulps": 1.0, "eager_diff_max_before": 0.03}
+        ],
+    }
+    g = gate(six[:5] + [c], True)
+    assert g["all_pass"] is True
+    assert g["flips_vs_eager"] == [
+        {"engine": "paged_fused_graph", "max_batch": 1, "row": 1, "step": 2,
+         "ref_margin_ulps": 1.0, "eager_diff_max_before": 0.03}
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(("passes", "flag", "rc"), [(True, True, 0), (False, True, 1),
+                                                     (False, False, 0)])  # fmt: skip
+def test_the_gate_flag_sets_the_exit_code(monkeypatch, tmp_path, passes, flag, rc):
+    from bench import gprefill_diag as d
+
+    monkeypatch.setattr(
+        d,
+        "diag",
+        lambda m, t: {"cells": [], "verdict": {}, "gate": {"all_pass": passes}},
+    )
+    out = tmp_path / "g.json"
+    args = ["--out", str(out)] + (["--gate"] if flag else [])
+    assert d.main(args) == rc
+    assert json.loads(out.read_text())["gate"]["all_pass"] is passes
+
+
+def test_lora_never_builds_the_bucketed_prefill():
+    src = (ROOT / "server" / "paged_exec.py").read_text()
+    assert "if gp_mode is not None and self.lora is None:" in src
+
+
+# --- the part and the wrapper -------------------------------------------------
+
+
+def test_the_part_runs_the_new_gate(tmp_path):
+    from tests.test_gprefill_default import _repro
+
+    res = _repro("gp_gate2,short_gp", tmp_path)
+    ((name, cmd),) = res["profiles"]
+    assert name == "gp_gate2"
+    assert "-m bench.gprefill_diag --gate " in cmd and "--max-tokens 128" in cmd
+    assert cmd.endswith("/gp_gate2.json")
+    assert [c[0] for c in res["compares"]] == [
+        "short_gp_vllm_first",
+        "short_gp_nanoserve_first",
+    ]
+
+
+def test_the_wrapper_runs_the_new_gate_then_the_session():
+    from tests.test_gprefill_default import _wrapper
+
+    w = _wrapper()
+    assert w.GATE == "gp_gate2" and w.PARTS == "gp_gate2,short_gp"
+
+
+# --- the scorer ---------------------------------------------------------------
+
+BASE = {
+    "vllm": (26.5, 68.2, 14.5),
+    "default": (26.0, 66.6, 14.85),
+    "eager": (39.5, 66.2, 14.86),
+}
+SCALE = {1: 1, 8: 7.4, 32: 21}
+
+
+def _session(tmp_path, over=None, *, gate=None, gate_rc=0, setup=None, env=None,
+             info=None, errors=0, git=None):  # fmt: skip
+    """A session directory. over(c, order, arm) returns overrides for
+    (ttft, tokens/s, tpot, spread) of that arm's cell."""
+    from bench import gprefill_default2_summary as s2
+    from bench.gprefill_diag import GATE_CELLS
+
+    d = tmp_path / "s"
+    d.mkdir(parents=True)
+    su = {
+        "sha": REF + "7890",
+        "dirty": "",
+        "rc_checkout": 0,
+        "rc_sync": 0,
+        "rc_vllm": 0,
+    }
+    (d / "setup.result.json").write_text(json.dumps(su | (setup or {})))
+    g = gate or {
+        "variable_unset": True,
+        "all_pass": True,
+        "cells": [{"pass": True}] * GATE_CELLS,
+        "flips_vs_eager": [{"ref_margin_ulps": 1.0}, {"ref_margin_ulps": 0.0}],
+    }
+    (d / "gp_gate2.json").write_text(json.dumps({"gate": g}))
+    (d / "gp_gate2.result.json").write_text(json.dumps({"rc": gate_rc}))
+    for o in s2.ORDERS:
+        out = []
+        for c in s2.CONCURRENCY:
+            for n, server in s2.ARMS.items():
+                t, s, p = BASE[n]
+                spread = 0.001
+                if over:
+                    t, s, p, spread = over(c, o, n, (t, s, p, spread))
+                i = {"fused_attn": "1" if n != "vllm" else None,
+                     "graph_prefill": [[1, 24]] if n == "default" else None}  # fmt: skip
+                if info:
+                    i = i | (info(c, o, n) or {})
+                runs = [
+                    {
+                        "tokens_per_s": s * SCALE[c] * (1 + k * spread),
+                        "ttft_p50_ms": t,
+                        "tpot_p50_ms": p,
+                        "errors": errors if (n, k) == ("eager", 0) else 0,
+                        "samples": [
+                            {"prompt_id": j, "text_sha": f"t{j}"} for j in range(8)
+                        ],
+                    }  # fmt: skip
+                    for k in range(3)
+                ]
+                out.append(
+                    {"server": server, "concurrency": c, "runs": runs, "server_info": i}
+                )
+        e = {"git": (git or {}).get(o, REF[:7]), "git_dirty": False, "vllm": "0.34.0",
+             "gpu": "Tesla T4", "nanoserve_env": (env or {}).get(o, {})}  # fmt: skip
+        (d / f"short_gp_{o}.json").write_text(
+            json.dumps({"cells": out, "environment": e, "complete": True})
+        )
+        (d / f"short_gp_{o}.result.json").write_text(json.dumps({"rc": 0}))
+    return d
+
+
+def _score(d, ref=REF, base=None):
+    from bench import gprefill_default2_summary as s2
+
+    return s2.summarize(str(d), ref, vllm_1214_path=base)
+
+
+def _baseline(tmp_path, ratio=1.0):
+    cells = {
+        str(c): {o: {"vllm": {"mean": BASE["vllm"][1] * SCALE[c] * 1.001 / ratio}}
+                 for o in ("vllm_first", "nanoserve_first")}
+        for c in (1, 8, 32)
+    }  # fmt: skip
+    p = tmp_path / "base.json"
+    p.write_text(json.dumps({"session": {"cells": cells}}))
+    return str(p)
+
+
+def test_a_session_that_hits_every_item(tmp_path):
+    s = _score(_session(tmp_path), base=_baseline(tmp_path))
+    assert {k: v["hit"] for k, v in s["items"].items()} == {
+        str(i): True for i in range(1, 11)
+    }
+    assert s["decision"] == {"default": "stays", "why": None}
+    assert s["reported"]["1"][0]["same"] == 8
+
+
+def test_item_10_needs_its_baseline(tmp_path):
+    d = _session(tmp_path)
+    assert _score(d)["items"]["10"] == {"got": None, "hit": False}
+    assert not _score(d, base=_baseline(tmp_path, ratio=1.05))["items"]["10"]["hit"]
+
+
+def _only(c0, o0, n0, fn):
+    def over(c, o, n, v):
+        return fn(v) if (c, o, n) == (c0, o0, n0) else v
+
+    return over
+
+
+def test_a_band_met_in_one_order_only_is_missed(tmp_path):
+    # default's first token 2 ms later in one order: delta -11.5 there, inside
+    # item 3's band; 25 ms later: -0.5, outside it, in that order only
+    d = _session(
+        tmp_path, _only(1, "nanoserve_first", "default", lambda v: (v[0] + 13, *v[1:]))
+    )
+    s = _score(d)
+    assert s["items"]["3"]["got"]["1"] == [pytest.approx(-13.5), pytest.approx(-0.5)]
+    assert not s["items"]["3"]["hit"]
+
+
+def test_item_5_reads_concurrency_8(tmp_path):
+    d = _session(
+        tmp_path, _only(8, "vllm_first", "default", lambda v: (v[0] + 12, *v[1:]))
+    )
+    s = _score(d)
+    assert s["items"]["3"]["hit"] and not s["items"]["5"]["hit"]
+
+
+def test_a_later_first_token_in_one_order_keeps_the_default(tmp_path):
+    later = lambda v: (45.0, *v[1:])  # noqa: E731
+    one = _score(_session(tmp_path / "a", _only(1, "vllm_first", "default", later)))
+    assert one["decision"]["default"] == "stays"
+
+    def both(c, o, n, v):
+        return later(v) if (c, n) == (1, "default") else v
+
+    two = _score(_session(tmp_path / "b", both))
+    assert two["decision"] == {
+        "default": "off",
+        "why": "slower first token at concurrency 1",
+    }
+
+
+def test_slower_tokens_per_s_turns_it_off_only_when_apart_in_each_order(tmp_path):
+    def slow(spread):
+        def over(c, o, n, v):
+            if (c, n) == (8, "default"):
+                return (v[0], v[1] * 0.97, v[2], spread)
+            return v
+
+        return over
+
+    apart = _score(_session(tmp_path / "a", slow(0.001)))
+    assert apart["decision"] == {"default": "off", "why": "slower at concurrency 8"}
+    overlap = _score(_session(tmp_path / "b", slow(0.05)))
+    assert overlap["decision"]["default"] == "stays"
+
+    def one_order(c, o, n, v):
+        return slow(0.001)(c, o, n, v) if o == "vllm_first" else v
+
+    assert _score(_session(tmp_path / "c", one_order))["decision"]["default"] == "stays"
+
+
+def test_item_9_misses_when_the_c1_row_is_met(tmp_path):
+    def fast(c, o, n, v):
+        return (v[0], 70.0, *v[2:]) if (c, n) == (1, "default") else v
+
+    s = _score(_session(tmp_path, fast))
+    assert s["scoreboard"]["c1"]["met"] and not s["items"]["9"]["hit"]
+
+
+@pytest.mark.parametrize(
+    ("flips", "hit"),
+    [([], True), ([{"ref_margin_ulps": 8.0}], True), ([{"ref_margin_ulps": 8.5}], False),
+     ([{"ref_margin_ulps": None}], False), (None, False)],
+)  # fmt: skip
+def test_item_8_is_the_gates_flip_margins(tmp_path, flips, hit):
+    from bench.gprefill_diag import GATE_CELLS
+
+    g = {
+        "variable_unset": True,
+        "all_pass": True,
+        "cells": [{"pass": True}] * GATE_CELLS,
+    }
+    if flips is not None:
+        g["flips_vs_eager"] = flips
+    assert _score(_session(tmp_path, gate=g))["items"]["8"]["hit"] is hit
+
+
+@pytest.mark.parametrize(
+    "gate",
+    [{"variable_unset": True, "all_pass": True, "cells": [{"pass": True}] * 5},
+     {"variable_unset": False, "all_pass": True, "cells": [{"pass": True}] * 6},
+     {"variable_unset": True, "all_pass": False, "cells": [{"pass": True}] * 6},
+     {"variable_unset": True, "all_pass": True, "cells": [{"pass": True}] * 5 + [{"pass": False}]}],
+)  # fmt: skip
+def test_the_gate_item_and_the_decision_need_the_whole_gate(tmp_path, gate):
+    s = _score(_session(tmp_path, gate=gate))
+    assert not s["items"]["2"]["hit"]
+    assert s["decision"] == {"default": "off", "why": "the gate did not pass"}
+
+
+def test_a_gate_rc_other_than_0_fails_it(tmp_path):
+    assert not _score(_session(tmp_path, gate_rc=1))["items"]["2"]["hit"]
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"setup": {"rc_vllm": 1}},
+        {"setup": {"dirty": "M x"}},
+        {"env": {"vllm_first": {"NANOSERVE_GRAPH_PREFILL": "1"}}},
+        {"env": {"nanoserve_first": {"NANOSERVE_FUSED_ATTN": "1"}}},
+        {"errors": 1},
+        {"git": {"vllm_first": "abc123d", "nanoserve_first": "fff0000"}},
+        {
+            "info": lambda c, o, n: (
+                {"graph_prefill": [[1, 16]]} if n == "eager" else None
+            )
+        },
+        {"info": lambda c, o, n: {"graph_prefill": None} if n == "default" else None},
+        {
+            "info": lambda c, o, n: (
+                {"fused_attn": "0"} if (n, c) == ("eager", 32) else None
+            )
+        },
+    ],
+)
+def test_each_validity_rule(tmp_path, kw):
+    assert _score(_session(tmp_path))["items"]["1"]["hit"]
+    assert not _score(_session(tmp_path / "x", **kw))["items"]["1"]["hit"]
+
+
+def test_validity_needs_the_pinned_commit(tmp_path):
+    d = _session(tmp_path)
+    assert _score(d)["items"]["1"]["hit"]
+    assert not _score(d, ref="0123456789ab")["items"]["1"]["hit"]
+    assert not _score(d, ref="")["items"]["1"]["hit"]
+
+
+# --- the doc -------------------------------------------------------------------
+
+
+def _doc():
+    return " ".join((ROOT / "docs" / "gprefill_default_2.md").read_text().split())
+
+
+def test_the_doc_quotes_the_scorers_bands_and_rules():
+    from bench import gprefill_default2_summary as s2
+    from bench.gprefill_diag import GATE_CELLS, SMALL_MARGIN_ULPS
+    from tests.test_gprefill_default import _rng
+
+    d = _doc()
+    lo, hi = _rng(s2.PRED_TTFT_DELTA_C1_MS)
+    assert f"concurrency 1, default minus eager: {lo} to {hi.lstrip('+')} ms" in d
+    lo, hi = _rng(s2.PRED_TTFT_DELTA_C8_MS)
+    assert f"concurrency 8, default minus eager: {lo} to {hi.lstrip('+')} ms" in d
+    assert (
+        "default over vLLM: {:.2f} to {:.2f}.".format(*s2.PRED_TTFT_C1_OVER_VLLM) in d
+    )
+    t = s2.PRED_TPOT_DELTA_MS
+    assert (
+        "default minus eager: {} to {} ms at concurrency 1, {} to {} ms at 8 and at 32".format(
+            *_rng(t[1], "{:.1f}"), *_rng(t[8], "{:.1f}")
+        )
+        in d
+    )
+    e = s2.PRED_DEFAULT_OVER_EAGER
+    assert (
+        "default over eager: {:.3f} to {:.3f} at concurrency 1, {:.3f} to {:.3f} at 8, "
+        "{:.3f} to {:.3f} at 32".format(*e[1], *e[8], *e[32])
+    ) in d
+    assert "within 4% of its mean in the 2026-12-14 session" in d
+    assert f"at most {SMALL_MARGIN_ULPS} fp16 ulps of its top logit" in d
+    assert GATE_CELLS == 6 and "all six cells, rc 0" in d
+    assert (
+        "`python -m bench.gprefill_diag --gate --max-tokens 128` (part `gp_gate2`)" in d
+    )
+    assert "parts `gp_gate2,short_gp`" in d
+    assert "neither `NANOSERVE_GRAPH_PREFILL` nor `NANOSERVE_FUSED_ATTN`" in d
+    assert set(s2.VARS) == {"NANOSERVE_GRAPH_PREFILL", "NANOSERVE_FUSED_ATTN"}
+
+
+def test_the_doc_quotes_the_failed_gate_and_the_diagnostic():
+    d = _doc()
+    gate = json.loads(
+        (ROOT / "results/gprefill_default/premerge_gate/gp_gate.json").read_text()
+    )
+    exact = sum(c["pass"] for c in gate["cells"])
+    assert f"{exact} of {len(gate['cells'])} cells exact" in d
+    run2 = json.loads(
+        (ROOT / "results/gprefill_default/diag_run2/gp_diag.json").read_text()
+    )
+    v = run2["verdict"]
+    assert v["reading"] == "capture exact; flips are padding's rounding"
+    m = v["flip_margins_ulps"]
+    assert f"{v['flips_vs_eager']} rows in five cells" in d
+    assert f"margin {min(m):.0f} to {max(m):.0f} units in the last place" in d
+    assert f"{sum(x == 0 for x in m)} of them exact ties" in d
+    assert "one 18-token prompt padded to 24 took the other token at step 72" in d
+    b1 = next(
+        c for c in run2["cells"]
+        if (c["engine"], c["max_batch"]) == ("paged_fused_graph_compiled", 1)
+    )  # fmt: skip
+    (r,) = b1["pairs"]["captured"]["rows"]
+    assert (b1["prompt_tokens"][r["row"]], r["step"]) == (18, 72)
+
+
+def test_the_readme_says_the_default_is_not_token_identical():
+    r = " ".join((ROOT / "README.md").read_text().split())
+    assert "not token-identical to the eager path" in r
+    assert "[docs/gprefill_default_2.md](docs/gprefill_default_2.md)" in r
+
+
+def test_the_old_prediction_is_left_as_it_was():
+    raw = (ROOT / "docs" / "gprefill_default.md").read_bytes()
+    pushed = subprocess.run(
+        ["git", "show", "88b21d34424f99a9db8047eb4f8fe6d59e128cbf:docs/gprefill_default.md"],
+        cwd=ROOT, capture_output=True,
+    ).stdout  # fmt: skip
+    assert pushed and raw == pushed
+
+
+def test_scorer_runs_from_the_command_line(tmp_path):
+    d = _session(tmp_path)
+    out = tmp_path / "o.json"
+    got = subprocess.run(
+        [sys.executable, "-m", "bench.gprefill_default2_summary", str(d), "--ref", REF,
+         "--out", str(out)],
+        cwd=ROOT, capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    assert json.loads(out.read_text())["decision"]["default"] == "stays"

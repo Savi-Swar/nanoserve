@@ -120,6 +120,10 @@ cap is recorded and the rest still run:
             cells, four builds each (eager, eager again, captured, and the
             padded prefill run eagerly with NANOSERVE_GRAPH_PREFILL=padded),
             tokens and logits at every step (docs/gprefill_default.md)
+  gp_gate2  (not in the default parts) bench.gprefill_diag --gate: the new
+            gate after the first failed (docs/gprefill_default_2.md):
+            captured against the padded prefill run eagerly, token for
+            token, in the six cells; flips against eager reported
   short_gp  (not in the default parts) short prompts, c 1/8/32, 3 runs: vLLM,
             nanoserve_default (the engine's defaults, the captured prefill on
             because nothing sets the variable) and nanoserve_default_eager
@@ -714,6 +718,14 @@ def main() -> int:
             "gp_diag",
             f".venv/bin/python -m bench.gprefill_diag --model {MODEL} "
             f"--max-tokens 128 --out {OUT}/gp_diag.json",
+        )
+    if "gp_gate2" in PARTS:
+        # the gate docs/gprefill_default_2.md pre-registers: exits 1 unless
+        # captured equals padded eager in every cell
+        rc["gp_gate2"] = profile(
+            "gp_gate2",
+            f".venv/bin/python -m bench.gprefill_diag --gate --model {MODEL} "
+            f"--max-tokens 128 --out {OUT}/gp_gate2.json",
         )
     if "short_gp" in PARTS:
         # the engine's defaults with the captured prefill on (nothing sets

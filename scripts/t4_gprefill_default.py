@@ -1,5 +1,6 @@
 """The captured prefill as the graphed engines' default, on short prompts
-against vLLM on a T4 (docs/gprefill_default.md).
+against vLLM on a T4 (docs/gprefill_default_2.md; the first prediction,
+docs/gprefill_default.md, failed its gate).
 
     python3 scripts/t4_gprefill_default.py                 # at REF below
     NANOSERVE_SHA=<commit> python3 scripts/t4_gprefill_default.py
@@ -10,23 +11,23 @@ text to a GPU host and run from any directory: it clones the repo at a
 pinned commit into /content and runs scripts/repro_t4.py from that clone:
 
   1. setup: the checkout, uv sync, vLLM 0.34.0 in its own venv, versions
-  2. gp_gate: bench.gprefill_gate, paged_fused_graph and
-     paged_fused_graph_compiled as they start with NANOSERVE_GRAPH_PREFILL
-     unset against the same engines with it 0, max batch 1, 8 and 32,
-     128 tokens, token for token
+  2. gp_gate2: bench.gprefill_diag --gate, paged_fused_graph and
+     paged_fused_graph_compiled at max batch 1, 8 and 32, 128 tokens: as
+     they start (the captured prefill) against the same padded prefill run
+     eagerly, token for token; flips against eager reported
   3. short_gp: vLLM, nanoserve_default and nanoserve_default_eager on short
      prompts, concurrency 1, 8 and 32, 3 runs, two orders
 
 NANOSERVE_GP_MODE=gate stops after step 2: the check the pull request that
 changes the default runs on its own head before it merges.
 NANOSERVE_GP_MODE=diag runs setup and bench.gprefill_diag only (the
-diagnostic after the failed gate; about 15 minutes).
+diagnostic after the first gate failed; about 6 minutes).
 
 This script sets neither NANOSERVE_GRAPH_PREFILL nor NANOSERVE_FUSED_ATTN:
 the engine's defaults are what it measures.
 
 Needs an NVIDIA T4 (16 GB), 4 CPU cores, 16 GB of host memory and network.
-About 75 minutes; the gate alone about 15. Each compare session is capped at
+About 70 minutes; the gate alone about 6. Each compare session is capped at
 40 minutes; the bundle is rewritten after every part. No secrets.
 
 Output: /content/t4_gprefill_default_out and its .tar.gz
@@ -44,7 +45,9 @@ REF = "0ec0307834fc"
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 BASE = "/content"
 MODE = os.environ.get("NANOSERVE_GP_MODE", "session")
-GATE = "gp_gate"
+# the gate docs/gprefill_default_2.md pre-registers (gp_gate, the first
+# one, failed: docs/gprefill_default.md)
+GATE = "gp_gate2"
 PARTS = {"gate": GATE, "diag": "gp_diag", "session": GATE + ",short_gp"}[MODE]
 STEM = {
     "gate": "t4_gprefill_gate",
