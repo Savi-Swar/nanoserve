@@ -1,7 +1,7 @@
 """The fused rotary + KV write + paged decode attention kernel
 (server/kernels/fused_rope_attention.py) against the unfused path.
 
-Three modes, all CUDA (the case builder is shared with the CPU tests):
+Four modes, all CUDA (the case builder is shared with the CPU tests):
 
 correct   the fused Triton launch vs the unfused Triton path (torch rotary,
           index_copy_ into the pool, paged_decode_attention) at the same
@@ -22,11 +22,20 @@ serve     the paged_fused_graph and paged_fused_graph_compiled engines with
           worker loop: per-request token exactness off vs on, and end-to-end
           tok/s (includes prefill) over repeated runs.
 
+gate      the paged fused engines as they start with NANOSERVE_FUSED_ATTN
+          unset (the launch on, their default on CUDA) against the same
+          engines with it off, at max batch 1, 8 and 32: twice the batch in
+          greedy requests of staggered lengths, all queued before the worker
+          starts, so the second half joins as rows leave. Passes when every
+          request's tokens match, the default engine reports flag 1 and the
+          off engine 0, and the kernel launched. No timing is recorded.
+
     python -m bench.fused_attn_bench correct
     python -m bench.fused_attn_bench micro --ctx 128 --batches 8 32 --label short
     python -m bench.fused_attn_bench micro --ctx 512 2048 8192 --batches 1 8 \\
         --splits 1 2 4 8 16 --label longctx
     python -m bench.fused_attn_bench serve --batch 32
+    python -m bench.fused_attn_bench gate --max-tokens 64
 """
 
 from __future__ import annotations
@@ -558,6 +567,9 @@ def serve(a) -> dict:
         ("paged_fused_graph_compiled", CompiledGraphPagedEngine),
     ):
         per = {}
+        # the engines turn the launch on themselves when the variable is
+        # unset; here each arm says what it runs
+        fra.FUSED_UNSET = False
         for flag in ("off", "on", "gqa"):
             fra.FUSED_ATTN = flag != "off"
             fra.FUSED_GROUPED = flag == "gqa"
@@ -589,9 +601,144 @@ def serve(a) -> dict:
     return {"engines": res, "batch": a.batch, "max_tokens": a.max_tokens}
 
 
+# ---------------------------------------------------------------------------
+# gate
+# ---------------------------------------------------------------------------
+GATE_ENGINES = ("paged_fused", "paged_fused_graph", "paged_fused_graph_compiled")
+GATE_BATCHES = (1, 8, 32)
+
+
+def gate_lengths(n: int, max_tokens: int) -> list[int]:
+    """Tokens per request: max_tokens down in steps of an eighth, by request
+    index mod 4, so rows of one batch leave at four different steps."""
+    step = max(1, max_tokens // 8)
+    return [max_tokens - step * (i % 4) for i in range(n)]
+
+
+def gate_once(runner, eng_cls, prompts, max_batch: int, max_tokens: int) -> dict:
+    """One engine build and one pass over the requests, all queued before
+    the worker starts: the tokens, the flag the model served with and how
+    often a forward of the model ran the launch.
+
+    The count starts before the engine is built. A graphed engine records
+    its decode step into CUDA graphs in its constructor, and a replay runs
+    the recorded launch without passing the counter, so a count taken from
+    after the build reads zero there (the first run of this gate on a T4
+    did). warm_fused_kernels' own launches are compiles and are counted
+    apart."""
+    from server.kernels import fused_rope_attention as fra
+    from server.request import Request, SamplingParams
+
+    per = (max(map(len, prompts)) + max_tokens) // 16 + 2
+    kernel, warm, fallback = fra.FUSED_CALLS, fra.WARM_CALLS, fra.FALLBACK_CALLS
+    eng = eng_cls(runner, max_batch=max_batch, num_blocks=per * max_batch + 32)
+    flag = fra.served_flag(runner.model)
+    built = fra.FUSED_CALLS - kernel - (fra.WARM_CALLS - warm)
+    done = threading.Semaphore(0)
+    eng.on_finish = lambda req: done.release()
+    reqs = [
+        Request(
+            i,
+            "",
+            SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True),
+            prompt_ids=list(p),
+        )
+        for i, (p, n) in enumerate(zip(prompts, gate_lengths(len(prompts), max_tokens)))
+    ]
+    for q in reqs:
+        eng.submit(q)
+    eng.start()
+    try:
+        for _ in reqs:
+            if not done.acquire(timeout=600):
+                raise RuntimeError("engine stalled")
+    finally:
+        eng.stop()
+    warmed = fra.WARM_CALLS - warm
+    return {
+        "tokens": [list(q.output_tokens) for q in reqs],
+        "flag": flag,
+        "kernel_launches": fra.FUSED_CALLS - kernel - warmed,
+        "kernel_launches_build": built,
+        "warm_launches": warmed,
+        "fallback_launches": fra.FALLBACK_CALLS - fallback,
+    }
+
+
+def gate_cell(runner, eng_cls, prompts, max_batch: int, max_tokens: int) -> dict:
+    """The engine with the launch off, then as it starts with the variable
+    unset. The module's own flags are put back afterwards."""
+    from bench.graph_compile_check import _first_divergence
+    from server.kernels import fused_rope_attention as fra
+
+    saved = (fra.FUSED_ATTN, fra.FUSED_UNSET, fra.FUSED_GROUPED, fra.FUSED_TC)
+    try:
+        fra.FUSED_ATTN = fra.FUSED_GROUPED = fra.FUSED_TC = False
+        fra.FUSED_UNSET = False
+        off = gate_once(runner, eng_cls, prompts, max_batch, max_tokens)
+        fra.FUSED_UNSET = True
+        on = gate_once(runner, eng_cls, prompts, max_batch, max_tokens)
+    finally:
+        fra.FUSED_ATTN, fra.FUSED_UNSET, fra.FUSED_GROUPED, fra.FUSED_TC = saved
+    lengths = gate_lengths(len(prompts), max_tokens)
+    exact = sum(x == y for x, y in zip(off["tokens"], on["tokens"]))
+    on_gpu = getattr(runner.device, "type", str(runner.device)) == "cuda"
+    launched = on["kernel_launches"] if on_gpu else on["fallback_launches"]
+    cell = {
+        "max_batch": max_batch,
+        "requests": len(prompts),
+        "tokens_per_request": lengths,
+        "rows_token_exact": exact,
+        "first_divergence": _first_divergence(off["tokens"], on["tokens"]),
+        "rows_full_length": sum(len(t) == n for t, n in zip(on["tokens"], lengths)),
+        "flag_off": off["flag"],
+        "flag_default": on["flag"],
+        "kernel_launches_default": on["kernel_launches"],
+        "kernel_launches_build_default": on["kernel_launches_build"],
+        "warm_launches_default": on["warm_launches"],
+        "fallback_launches_default": on["fallback_launches"],
+        "launches_off": off["kernel_launches"]
+        + off["warm_launches"]
+        + off["fallback_launches"],
+    }
+    cell["pass"] = (
+        exact == len(prompts)
+        and cell["rows_full_length"] == len(prompts)
+        and cell["flag_off"] == "0"
+        and cell["flag_default"] == "1"
+        and launched > 0
+        and cell["launches_off"] == 0
+    )
+    return cell
+
+
+def gate(a) -> dict:
+    from bench.graph_compile_check import _prompts
+    from server.engine import ENGINES
+    from server.kernels import fused_rope_attention as fra
+    from server.model import ModelRunner
+
+    runner = ModelRunner(a.model, device="cuda", dtype=torch.float16)
+    cells = []
+    for name in GATE_ENGINES:
+        for B in GATE_BATCHES:
+            prompts = _prompts(runner.tokenizer, 2 * B)
+            cell = {"engine": name} | gate_cell(
+                runner, ENGINES[name], prompts, B, a.max_tokens
+            )
+            print(json.dumps(cell), flush=True)
+            cells.append(cell)
+    return {
+        "variable_unset": fra.FUSED_UNSET,
+        "engine_default": fra.engine_default(runner),
+        "cells": cells,
+        "all_pass": fra.FUSED_UNSET and all(c["pass"] for c in cells),
+    }
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("mode", choices=["correct", "micro", "serve"])
+    p.add_argument("mode", choices=["correct", "micro", "serve", "gate"])
     p.add_argument("--ctx", type=int, nargs="+", default=[128])
     p.add_argument("--batches", type=int, nargs="+", default=[8, 32])
     p.add_argument("--splits", type=int, nargs="+", default=[1])
@@ -632,7 +779,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     if not torch.cuda.is_available():
         raise SystemExit("CUDA only")
-    body = {"correct": correct, "micro": micro, "serve": serve}[a.mode](a)
+    body = {"correct": correct, "micro": micro, "serve": serve, "gate": gate}[a.mode](a)
     from bench.provenance import git_state
 
     rec = {

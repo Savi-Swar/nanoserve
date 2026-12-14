@@ -588,7 +588,9 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
 17. **Fused rotary + KV write + paged decode attention** (2026-12-04,
     `server/kernels/fused_rope_attention.py`; roadmap row "custom attention
     kernel", the CUDA half; item 10 is the Metal half). Behind
-    `NANOSERVE_FUSED_ATTN` (default 0). With 1, each eligible attention
+    `NANOSERVE_FUSED_ATTN` (unset: on for the single-device paged fused
+    engines on CUDA, off elsewhere, docs/fused_default.md; it was default 0
+    until then). With 1, each eligible attention
     module (Qwen2/Llama/Mistral) takes q/k/v straight from the projections
     and one Triton launch per layer (two with split-K) does rotary on q and
     k, writes k and v into the paged pool, and runs paged decode attention,
@@ -664,6 +666,10 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
       it took 0.207 to 0.434 of the per-head kernel's time in the attention
       bench (`docs/l4_attn_sweep.md`); served end to end it is measured in
       `docs/l4_tc_serve.md`. Not bit-exact against the per-head kernel.
+      Below compute capability 8.0 (a T4 is 7.5) Triton 3.9.0 has no
+      tensor-core dot: it falls back to FMA and promotes the operands to
+      fp32, so on a T4 flag 3 is the grouped kernel with fp32 dots
+      (`docs/fused_default.md`, 2026-12-14).
 18. **Decode GEMMs: merged projections and a skinny GEMM** (2026-12-04,
     `server/decode_gemm.py`, `server/kernels/skinny_gemm.py`; T4 runs in
     one Kaggle session, `scripts/kaggle_gemv.py`). At batch 8 a graphed

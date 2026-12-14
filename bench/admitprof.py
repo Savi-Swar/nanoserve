@@ -438,6 +438,7 @@ def step_b1(model, state, prompt: str, reps: int) -> dict:
 
 def environment(args, model) -> dict:
     from bench.provenance import git_state
+    from server.kernels import fused_rope_attention as fra
 
     env = {
         "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
@@ -446,7 +447,8 @@ def environment(args, model) -> dict:
         "device": str(model.device),
         "dtype": str(model.dtype),
         "torch": torch.__version__,
-        "fused_attn": os.environ.get("NANOSERVE_FUSED_ATTN", "0"),
+        # the variable, or the engine's own default when it is unset
+        "fused_attn": fra.engine_flag(model),
         "graph_prefill": os.environ.get("NANOSERVE_GRAPH_PREFILL", "0"),
         **git_state(),
     }

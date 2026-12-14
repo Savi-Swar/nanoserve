@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 5.2,
+ "cmd": ".venv/bin/python -m bench.fused_attn_bench gate --model Qwen/Qwen2.5-1.5B-Instruct --max-tokens 64 --out /content/t4_fused_gate_out/fused_gate.json",
+ "env": {}
+}

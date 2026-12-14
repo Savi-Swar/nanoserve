@@ -101,6 +101,16 @@ cap is recorded and the rest still run:
             engine's defaults) and nanoserve_prefix_pp (the defaults with
             packing, attention per prompt) in one session, in two orders:
             vLLM first, and the per-prompt server first (docs/l4_pack_attn.md)
+  fused_gate
+            (not in the default parts) bench.fused_attn_bench gate: the paged
+            fused engines as they start with NANOSERVE_FUSED_ATTN unset
+            against the same engines with the launch off, max batch 1, 8 and
+            32, token for token (docs/fused_default.md)
+  short_fd  (not in the default parts) short prompts, c 1/8/32, 3 runs: vLLM,
+            nanoserve_default (the engine's defaults, the fused launch on
+            because nothing sets the variable) and nanoserve_default_unfused
+            (the same with NANOSERVE_FUSED_ATTN=0) in one session, in two
+            orders, the default in the middle both times
   headline_gqa
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
@@ -173,6 +183,11 @@ PARITY = (
     "--max-tokens 256 --spec-engine spec_graph --spec-lookup earliest2-6"
 )
 GPREFILL = {"NANOSERVE_GRAPH_PREFILL": "1"}
+# The paged fused engines turn the fused attention launch on when nothing
+# sets NANOSERVE_FUSED_ATTN (docs/fused_default.md). The parts measured
+# without it say so, so they still run what their results ran.
+UNFUSED = {"NANOSERVE_FUSED_ATTN": "0"}
+PLAIN = {**GPREFILL, **UNFUSED}
 COMPILED = "paged_fused_graph_compiled"
 # name: (bench.compare servers, engine, environment)
 FUSED = {**GPREFILL, "NANOSERVE_FUSED_ATTN": "1"}
@@ -192,10 +207,14 @@ ATTN_SWEEP = (
     "tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8"
 )
 ABLATIONS = {
-    "full": ("nanoserve_prefix", COMPILED, GPREFILL),
-    "no_gprefill": ("nanoserve_prefix", COMPILED, {"NANOSERVE_GRAPH_PREFILL": "0"}),
-    "no_prefix": ("nanoserve", COMPILED, GPREFILL),
-    "no_compile": ("nanoserve_prefix", "paged_fused_graph", GPREFILL),
+    "full": ("nanoserve_prefix", COMPILED, PLAIN),
+    "no_gprefill": (
+        "nanoserve_prefix",
+        COMPILED,
+        {**UNFUSED, "NANOSERVE_GRAPH_PREFILL": "0"},
+    ),
+    "no_prefix": ("nanoserve", COMPILED, PLAIN),
+    "no_compile": ("nanoserve_prefix", "paged_fused_graph", PLAIN),
     "fused_attn": ("nanoserve_prefix", COMPILED, FUSED),
 }
 CAP_S = {
@@ -397,7 +416,7 @@ def main() -> int:
             ("nanoserve_first", "nanoserve_prefix vllm"),
         ):
             name = f"headline_{order}"
-            rc[name] = compare(name, servers, COMPILED, SHARED, GPREFILL)
+            rc[name] = compare(name, servers, COMPILED, SHARED, PLAIN)
     if "headline_fused" in PARTS:
         for order, servers in (
             ("vllm_first", "vllm nanoserve_prefix"),
@@ -424,7 +443,9 @@ def main() -> int:
             ("vllm_first", "vllm nanoserve"),
             ("nanoserve_first", "nanoserve vllm"),
         ):
-            rc[f"short_{order}"] = compare(f"short_{order}", servers, COMPILED, SHORT)
+            rc[f"short_{order}"] = compare(
+                f"short_{order}", servers, COMPILED, SHORT, UNFUSED
+            )
     if "parity" in PARTS:
         for order, servers in (
             ("vllm_first", "vllm_ngram nanoserve_spec"),
@@ -550,6 +571,21 @@ def main() -> int:
         ):
             name = f"{part}_{order}"
             rc[name] = compare(name, servers, COMPILED, extra, TC)
+    if "fused_gate" in PARTS:
+        rc["fused_gate"] = profile(
+            "fused_gate",
+            f".venv/bin/python -m bench.fused_attn_bench gate --model {MODEL} "
+            f"--max-tokens 64 --out {OUT}/fused_gate.json",
+        )
+    if "short_fd" in PARTS:
+        # the engine's defaults with the fused launch on (nothing sets the
+        # variable) and off, next to vLLM (docs/fused_default.md)
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_default nanoserve_default_unfused"),
+            ("nanoserve_first", "nanoserve_default_unfused nanoserve_default vllm"),
+        ):
+            name = f"short_fd_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHORT)
     if "headline_gqa" in PARTS:
         name = "headline_gqa_vllm_first"
         rc[name] = compare(name, "vllm nanoserve_prefix", COMPILED, SHARED, GQA)

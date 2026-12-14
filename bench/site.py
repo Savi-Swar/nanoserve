@@ -1264,7 +1264,8 @@ def sec_attn(ctx: Ctx) -> str:
     v1 = ctx.j(sv1)["engines"]["paged_fused_graph"]
     ctx.j("results/fused_attn_correct.json")  # linked below, so copied with the page
     return (
-        "<p>Behind <code>NANOSERVE_FUSED_ATTN=1</code>, off by default: one Triton "
+        "<p>With <code>NANOSERVE_FUSED_ATTN=1</code>, the paged fused engines' "
+        "default on CUDA: one Triton "
         "launch per layer applies rotary to q and k, writes k and v into the paged "
         "pool and runs paged decode attention, in place of about thirteen small "
         "kernels per layer on the graphed engine and fifteen on the compiled one. "

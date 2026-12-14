@@ -179,6 +179,17 @@ def _prefill_buckets(state):
     return [list(b) for b in gp.buckets] if gp is not None else None
 
 
+def _fused_flag(m):
+    """kernels/fused_rope_attention.served_flag for the runner's model; None
+    when the runner holds no torch module (nothing could have swapped)."""
+    model = getattr(m, "model", None)
+    if not hasattr(model, "modules"):
+        return None
+    from .kernels import fused_rope_attention as fra
+
+    return fra.served_flag(model)
+
+
 class InferenceService:
     def __init__(
         self,
@@ -630,6 +641,9 @@ class InferenceService:
                 getattr(self.engine, "state", None), "packed_attn", None
             ),
             "skip_idle_step": getattr(self.engine, "skip_idle_step", None),
+            # the fused rotary + KV write + attention launch the model is
+            # serving with: "0" off, else the NANOSERVE_FUSED_ATTN kernel
+            "fused_attn": _fused_flag(m),
         }
 
     def _spec_rows(self) -> list:

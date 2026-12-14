@@ -176,6 +176,7 @@ def nanoserve_spec(
     packed: bool = False,
     skip_idle: bool | None = None,
     packed_attn: str = "mask",
+    fused_attn: str | None = None,
 ) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
@@ -256,6 +257,12 @@ def nanoserve_spec(
         "NANOSERVE_SKIP_IDLE_STEP": "1" if skip_idle else "0",
         "NANOSERVE_PACKED_ATTN": packed_attn,
     }
+    if fused_attn is not None:
+        # NANOSERVE_FUSED_ATTN for this server alone; unset, the server
+        # takes the variable from this process, or the engine's own default
+        # (on for the paged fused engines on CUDA, docs/fused_default.md)
+        env["NANOSERVE_FUSED_ATTN"] = fused_attn
+        name += "+unfused" if fused_attn == "0" else f"+fused{fused_attn}"
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
 
@@ -1476,7 +1483,9 @@ def parse_args(argv=None):
         "defaults; nanoserve_prefix_pp: nanoserve_prefix_ps with "
         "NANOSERVE_PACKED_ATTN=per_prompt (packed GEMMs, attention per prompt); "
         "nanoserve_default: nanoserve with the engine's defaults (the rule and the "
-        "skip on, packing off) and no prefix cache, as the Mac demo serves",
+        "skip on, packing off) and no prefix cache, as the Mac demo serves; "
+        "nanoserve_default_unfused: nanoserve_default with NANOSERVE_FUSED_ATTN=0 "
+        "(the default before docs/fused_default.md)",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1640,6 +1649,7 @@ def parse_args(argv=None):
 SERVERS = (
     "nanoserve",
     "nanoserve_default",
+    "nanoserve_default_unfused",
     "nanoserve_prefix",
     "nanoserve_prefix_pf",
     "nanoserve_prefix_ps",
@@ -1733,6 +1743,9 @@ def server_spec(which: str, args, C: int):
         "nanoserve": nanoserve_spec,
         "nanoserve_default": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True
+        ),
+        "nanoserve_default_unfused": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True, fused_attn="0"
         ),
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
         "nanoserve_prefix_pf": lambda a, c: nanoserve_spec(

@@ -1,0 +1,35 @@
+........................................F.                               [100%]
+=================================== FAILURES ===================================
+____________ test_tensor_core_serving_warms_and_compiles_fp16_dots _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x2b369b6494c0>
+
+    @pytest.mark.skipif(
+        not (HAS_TRITON and torch.cuda.is_available()), reason="needs CUDA + Triton"
+    )
+    def test_tensor_core_serving_warms_and_compiles_fp16_dots(monkeypatch):
+        from bench.fused_attn_bench import _compiled_dots
+        from tests.tiny import tiny_runner
+    
+        monkeypatch.setattr(fra, "FUSED_TC", True)
+        model = tiny_runner().model.to("cuda", torch.float16)
+        fra.warm_fused_kernels(model)
+>       assert _compiled_dots() == [("f16", "f16"), ("f16", "f16")]
+E       AssertionError: assert [('f32', 'f32...'f32', 'f32')] == [('f16', 'f16...'f16', 'f16')]
+E         
+E         At index 0 diff: ('f32', 'f32') != ('f16', 'f16')
+E         Use -v to get more diff
+
+tests/test_fused_rope_attention.py:275: AssertionError
+=============================== warnings summary ===============================
+tests/test_fused_rope_attention.py::test_tiny_model_token_exact_with_flag
+tests/test_fused_rope_attention.py::test_the_decode_step_launches_with_the_served_args
+  /content/nanoserve-tc-main/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+tests/test_fused_rope_attention.py::test_fused_kernel_bitexact_vs_unfused[B4H14kv2D64-1]
+  /content/nanoserve-tc-main/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+    warn_once(FP_FUSION_DEFAULT_WARNING)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 failed, 41 passed, 3 warnings in 85.08s (0:01:25)
