@@ -19,6 +19,8 @@ pinned commit into /content and runs scripts/repro_t4.py from that clone:
 
 NANOSERVE_GP_MODE=gate stops after step 2: the check the pull request that
 changes the default runs on its own head before it merges.
+NANOSERVE_GP_MODE=diag runs setup and bench.gprefill_diag only (the
+diagnostic after the failed gate; about 15 minutes).
 
 This script sets neither NANOSERVE_GRAPH_PREFILL nor NANOSERVE_FUSED_ATTN:
 the engine's defaults are what it measures.
@@ -43,8 +45,12 @@ MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 BASE = "/content"
 MODE = os.environ.get("NANOSERVE_GP_MODE", "session")
 GATE = "gp_gate"
-PARTS = {"gate": GATE, "session": GATE + ",short_gp"}[MODE]
-STEM = {"gate": "t4_gprefill_gate", "session": "t4_gprefill_default"}[MODE]
+PARTS = {"gate": GATE, "diag": "gp_diag", "session": GATE + ",short_gp"}[MODE]
+STEM = {
+    "gate": "t4_gprefill_gate",
+    "diag": "t4_gprefill_diag",
+    "session": "t4_gprefill_default",
+}[MODE]
 REPO = os.path.join(BASE, "nanoserve-gprefill-default")
 OUT = os.path.join(BASE, STEM + "_out")
 

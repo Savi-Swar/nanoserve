@@ -89,7 +89,8 @@ def test_spec_graph_and_the_pipeline_keep_it_opt_in():
 
 def test_the_state_asks_with_its_default_where_it_builds_the_capture():
     src = (ROOT / "server" / "paged_exec.py").read_text()
-    assert "graph_prefill_enabled(graph_prefill_default)" in src
+    assert "graph_prefill_mode(graph_prefill_default)" in src
+    assert 'capture=gp_mode == "capture"' in src
     assert "graph_prefill_enabled()" not in src
 
 

@@ -231,3 +231,65 @@ margin, so this record cannot tell a near tie from a wrong token.
 
 By the gate's own rule the default does not merge as it stands. No scored
 session has been spawned, and none will be at this commit.
+
+## 2026-12-14: the diagnostic, planned before it runs
+
+Decided with control after the failed gate: the failed comparison is not
+loosened after the fact. One diagnostic run asks whether the capture is
+wrong or the reference was. Pushed before the run is spawned.
+
+`python -m bench.gprefill_diag --max-tokens 128` (part `gp_diag`,
+`NANOSERVE_GP_MODE=diag`), on a Modal T4C4 on free credits, at this pull
+request's head, about 0.1 GPU-hours. The gate's six cells, the same
+requests, four builds each:
+
+- **eager**: the variable at 0, the reference the gate used. The prefill
+  is padded to the batch's longest prompt.
+- **eager_repeat**: the same build again. Is the reference repeatable?
+- **captured**: the variable unset, the default: the prefill padded to its
+  (batch, length) bucket and replayed from a CUDA graph.
+- **padded**: `NANOSERVE_GRAPH_PREFILL=padded`, a diagnostic value added
+  here: the same bucketed, padded forward from the same buffers
+  (`GraphedPrefill(capture=False)`), run eagerly with no graph.
+
+Every sampled token's logits are read at the sampler. For each row whose
+tokens differ from another build's, it records the step, both builds' top
+two logits there, and the build's max abs logit difference from eager at
+every step before it. It also records every build's admissions, so the
+captured and padded builds can be checked to have admitted the same
+batches.
+
+The margin threshold, set from fp16 and not from any data: a flip is
+small when eager's top-two margin there is at most 8 units in the last
+place of its top logit in fp16 (`SMALL_MARGIN_ULPS`; at a top logit of 16
+to 32 that is 0.125). A logit is an fp16 number; two forwards that add the
+same terms in a different order (a padded GEMM, a different attention
+length) round each partial sum differently. Over the final norm and the
+head, a difference of a few ulps between two logits is that rounding and
+nothing else. Eight gives room for the drift the K/V carry into later
+steps; anything wider is not rounding. The logit differences before each
+flip are reported against the same scale, but they decide nothing.
+
+Reading, written before the run (`bench.gprefill_diag.verdict`):
+
+1. If eager and eager_repeat differ anywhere, the reference is not
+   repeatable and the run cannot separate the causes: no new gate; it is
+   reported and goes back to control.
+2. If the captured and padded builds differ in any token of any cell, or
+   admitted different batches: a capture bug. Then (c): the default goes
+   back off in this pull request, which merges as a recorded negative
+   result with the gate and tooling kept. The time to first token row
+   stays unmet, and the bug gets its own follow-up.
+3. If some flip against eager is above the threshold: also (c).
+4. Otherwise (captured equals padded eager token for token in all six
+   cells, and every flip against eager is at most 8 ulps): the capture is
+   correct and the flips are padding's rounding. A new pull request then
+   pre-registers a new gate. Its hard check is captured against padded
+   eager, token for token; flips against eager are reported with their
+   margins, not gated. The README and this doc say plainly that the
+   default is not token-identical to the unpadded eager path and why. The
+   new gate is recorded as changed after a failure, with a link here.
+
+No scored session runs until a gate passes on the exact head it scores.
+Making the capture exact against the unpadded path is set aside; it comes
+back only if the padded arm shows the gain survives an exact reference.
