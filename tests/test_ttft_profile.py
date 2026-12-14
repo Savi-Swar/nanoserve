@@ -369,3 +369,25 @@ def test_the_corrections_are_the_raw_files():
         f"{e['cache_on_B8_ctx80']['first_token_ms']:.2f} against "
         f"{e['cache_off_B8_ctx80']['first_token_ms']:.2f} at batch 8"
     ) in c
+
+
+# --- 2026-12-14: a correction to the corrections -------------------------------
+
+CORRECTIONS_BYTES = 6615
+CORRECTIONS_SHA256 = "eaa03528843649e769c4e2790bf2105b09bac97624816f0997463e23ca880b5a"
+
+
+def test_the_prompt_lengths_are_the_arm_files():
+    raw = (ROOT / "docs" / "ttft_profile.md").read_bytes()
+    assert hashlib.sha256(raw[:CORRECTIONS_BYTES]).hexdigest() == CORRECTIONS_SHA256
+    tail = " ".join(raw[CORRECTIONS_BYTES:].decode().split())
+    assert tail.startswith("## 2026-12-14: a correction to the corrections")
+    files = sorted(SESSION.glob("ttft_spans_*/*.json"))
+    assert len(files) == 10
+    lengths = {
+        r["client"]["prompt_tokens"]
+        for f in files
+        for r in json.loads(f.read_text())["rows"]
+    }
+    words = ", ".join(str(n) for n in sorted(lengths)[:-1]) + f" and {max(lengths)}"
+    assert f"In all ten arm files they are {words} tokens" in tail

@@ -307,7 +307,7 @@ def graph_prefill_enabled(default: bool = False) -> bool:
 
 
 def graph_prefill_mode(default: bool = False) -> str | None:
-    """"capture", "padded" or None (off). NANOSERVE_GRAPH_PREFILL=padded is
+    """ "capture", "padded" or None (off). NANOSERVE_GRAPH_PREFILL=padded is
     a diagnostic (bench.gprefill_diag): the same bucketed, padded prefill
     forward run eagerly from the same buffers, with no CUDA graph."""
     v = os.environ.get("NANOSERVE_GRAPH_PREFILL", "")

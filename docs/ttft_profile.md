@@ -110,3 +110,9 @@ the session files. No verdict changes.
   admission 21.44, not 21.45; the six small legs 1.67 ms, not 1.68. The
   six are a sum of medians, so with the prefill leg and the KV write they
   come to 39.98, not the 39.89 total.
+
+## 2026-12-14: a correction to the corrections
+
+The note above calls the served short prompts 14 to 23 tokens long. In all
+ten arm files they are 16, 18, 19, 20 and 23 tokens (the verifier's read of
+the corrections).
