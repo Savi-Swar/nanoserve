@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import re
 import subprocess
 import types
 
@@ -153,10 +154,14 @@ def test_the_pin_has_the_change_and_the_parts(monkeypatch):
         or f in ("scripts/t4_fused_default.py", "README.md")
         for f in files
     ), files
+
     # and the wrapper differs from the pinned one in its pin alone
-    old = at("scripts/t4_fused_default.py").replace('REF = "0000000"', "")
+    def no_pin(src):
+        return re.sub(r'^REF = "[0-9a-f]+"$', "", src, flags=re.M)
+
+    old = at("scripts/t4_fused_default.py")
     new = (ROOT / "scripts" / "t4_fused_default.py").read_text()
-    assert old == new.replace(f'REF = "{w.REF}"', "")
+    assert no_pin(old) == no_pin(new) and no_pin(new) != new
 
 
 # --- the figures the doc quotes ---------------------------------------------

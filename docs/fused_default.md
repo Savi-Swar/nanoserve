@@ -104,7 +104,7 @@ arm that launched each fail it.
 ## The run
 
 One session, `scripts/t4_fused_default.py` at the commit it pins
-(`e6986bf67810`), parts `cuda,fused_gate,short_fd`:
+(`45d4066e8696`), parts `cuda,fused_gate,short_fd`:
 
 - Host: one Modal T4 container with 4 CPU cores and 16 GB of memory (T4C4),
   free credits under a $0 spend limit. This is the shape the 2026-12-08
