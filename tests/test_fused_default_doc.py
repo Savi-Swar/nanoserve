@@ -990,7 +990,8 @@ def test_the_item_figures_are_the_summary():
     lo, hi = fd.PRED_TPOT_DELTA_MS
     two = {"fmt": "{:.2f}"}
     assert (
-        f"default minus launch off: {r(c1, 'tpot_delta_ms', **two)} ms at "
+        "6. Miss. Time per output token p50, default minus launch off: "
+        f"{r(c1, 'tpot_delta_ms', **two)} ms at "
         f"concurrency 1, against {MINUS}{-lo} to {MINUS}{-hi}. In band at 8 "
         f"({r(c8, 'tpot_delta_ms', **two)}) and at 32 "
         f"({r(c32, 'tpot_delta_ms', **two)})."
@@ -1003,6 +1004,7 @@ def test_the_item_figures_are_the_summary():
     t = {n: [x[n]["ttft_p50_ms"] for x in c1] for n in fd.ARMS}
     lo, hi = fd.PRED_TTFT_C1_OVER_VLLM
     assert (
+        "7. Miss. At concurrency 1 the default's time to first token p50 was "
         f"within 3 ms of launch off ({d[0]:.1f} ms above it and {-d[1]:.1f} ms "
         f"below: {t['default'][0]:.1f} against {t['unfused'][0]:.1f}, "
         f"{t['default'][1]:.1f} against {t['unfused'][1]:.1f}). It was "
@@ -1015,7 +1017,10 @@ def test_the_item_figures_are_the_summary():
     assert [x["default_unfused_text"] for x in c1] == [
         {"prompts": 8, "same": 8, "overlap": 8}
     ] * 2
-    assert "the same text for 8 of 8 prompts in each order" in f
+    assert (
+        "8. Hit. At concurrency 1 the default and launch-off servers returned "
+        "the same text for 8 of 8 prompts in each order."
+    ) in f
     # item 9
     assert (
         f"9. Hit. The concurrency 8 row is met in each order "
