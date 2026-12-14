@@ -549,6 +549,9 @@ class PagedContinuousEngine(Engine):
             pending = still
             if newly:
                 self.state.add(newly)
+                t_added = time.perf_counter()
+                for r in newly:
+                    r.added_time = t_added
             for r in newly:
                 self._emit("first_token", r)
                 if self.on_token:

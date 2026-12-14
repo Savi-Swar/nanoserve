@@ -49,6 +49,24 @@ def kernel_times(prof) -> dict[str, tuple[float, int]]:
     return {k: (v[0], v[1]) for k, v in out.items()}
 
 
+def first_token_fields(short: list[float], ks: dict, rows: int) -> dict:
+    """generate(max_tokens=1): the prefill and the first token, the engine's
+    own time to first token with no server (at batch B, until all B rows
+    have one). short: its wall times in seconds; ks: its profile's kernels,
+    name -> (GPU us, calls)."""
+    return {
+        "first_token_ms": statistics.median(short) * 1e3,
+        "first_token_ms_min": min(short) * 1e3,
+        "first_token_ms_max": max(short) * 1e3,
+        "first_token_gpu_busy_ms": sum(us for us, _ in ks.values()) / 1e3,
+        "first_token_kernel_calls": sum(n for _, n in ks.values()),
+        "first_token_top_kernels": [
+            {"kernel": k[:120], "gpu_ms": round(us / 1e3, 3), "calls": n}
+            for k, (us, n) in sorted(ks.items(), key=lambda kv: -kv[1][0])[:rows]
+        ],
+    }
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
@@ -207,6 +225,7 @@ def main(argv=None) -> int:
                 "step_ms_max": max(per_step),
                 "tok_s": B * (S / R) / (step_ms / 1e3),
                 "gpu_busy_ms_per_step": busy,
+                **first_token_fields(short, ks, args.rows),
                 "top_kernels": [
                     {
                         "kernel": k[:120],
@@ -218,7 +237,8 @@ def main(argv=None) -> int:
             }
             results.append(row)
             print(
-                f"ctx={ctx} B={B} step {step_ms:.2f} ms ({min(per_step):.2f}-{max(per_step):.2f}) "
+                f"ctx={ctx} B={B} first token {row['first_token_ms']:.2f} ms, "
+                f"step {step_ms:.2f} ms ({min(per_step):.2f}-{max(per_step):.2f}) "
                 f"GPU busy {busy:.2f} ms",
                 flush=True,
             )

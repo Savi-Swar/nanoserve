@@ -233,7 +233,8 @@ def test_the_pin_has_the_change_and_the_parts(monkeypatch):
         "scripts/kaggle_vllm_compare.py",
         "scripts/t4_fused_default.py",
     ], other
-    files = git("diff", "--name-only", w.REF, "HEAD").stdout.split()
+    # up to the outcome's merge; later work changes code again
+    files = git("diff", "--name-only", w.REF, OUTCOME_MERGED).stdout.split()
     assert all(
         f.startswith(("docs/", "tests/", "results/fused_default/"))
         or f in ("scripts/t4_fused_default.py", "README.md")
@@ -875,11 +876,17 @@ def test_the_committed_summary_is_the_scorer_on_the_session_files():
     out = fd.summarize(str(ROOT / SESSION), vllm_1208_path=str(ROOT / fd.VLLM_1208))
     assert json.loads(json.dumps(out)) == _summary()
     assert fd.render(out) == (ROOT / "results/fused_default/summary.md").read_text()
-    # the scorer is the one that was pinned before the session ran
+    # the scorer is the one that was pinned before the session ran: no code
+    # changed up to the outcome's merge, and the scorer's files not since
     w = _load()
     assert (
-        git("diff", "--quiet", w.REF, "HEAD", "--", "bench/", "server/").returncode == 0
+        git(
+            "diff", "--quiet", w.REF, OUTCOME_MERGED, "--", "bench/", "server/"
+        ).returncode
+        == 0
     )
+    scorer = ("bench/fused_default_summary.py", "bench/repro_summary.py")
+    assert git("diff", "--quiet", w.REF, "HEAD", "--", *scorer).returncode == 0
     assert "`python -m bench.fused_default_summary` as it was at the pin" in outcome()
 
 
@@ -1556,7 +1563,9 @@ def test_the_two_cpu_counts_are_different_measures():
     # the 4 is the nproc command, the 20 is os.cpu_count()
     plain = (ROOT / "scripts" / "t4_vllm_plain.py").read_text()
     assert "status --short | wc -l; nproc; " in plain and "cpu_count" not in plain
-    repro = (ROOT / "scripts" / "repro_t4.py").read_text()
+    # the session's own script, at the commit it ran (later commits record
+    # the nproc command too)
+    repro = git("show", f"{_load().REF}:scripts/repro_t4.py").stdout
     assert '"nproc": os.cpu_count(),' in repro
     assert not re.search(r"(?m)[\"; ]nproc[;\" ]", repro.replace('"nproc":', ""))
     then = j("results/plain_t4_session.json")
@@ -1615,4 +1624,53 @@ def test_the_two_cpu_counts_are_different_measures():
         "The CPU count is withdrawn as something the files point at. Why both "
         "servers' first token came sooner than on 2026-12-08 is still not "
         "measured."
+    ) in f
+
+
+# --- 2026-12-14: two labels in the correction ---------------------------------
+
+CORRECTION_BYTES = 30244
+CORRECTION_SHA256 = "93a8265cee880b259c3cf09a7a07eae1451d56480e49a740a891a278a914d3fc"
+CORRECTION_MERGED = "181ae375ba87e97dfeaf1af0bc0453974ae2bf86"
+
+
+def test_the_correction_is_a_byte_prefix_too():
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:CORRECTION_BYTES]).hexdigest() == CORRECTION_SHA256
+    assert raw[CORRECTION_BYTES:].startswith(
+        b"\n## 2026-12-14: two labels in the correction, and what is recorded now\n"
+    )
+    merged = subprocess.run(
+        ["git", "show", f"{CORRECTION_MERGED}:docs/fused_default.md"],
+        cwd=ROOT,
+        capture_output=True,
+    )
+    assert merged.returncode == 0, merged.stderr
+    assert merged.stdout == raw[:CORRECTION_BYTES]
+
+
+def test_the_two_labels_are_what_the_files_hold():
+    f = flat(DOC.read_bytes()[CORRECTION_BYTES:].decode())
+    corr = flat(DOC.read_bytes()[OUTCOME_BYTES:CORRECTION_BYTES].decode())
+    assert f"Written after the correction merged (`{CORRECTION_MERGED[:7]}`)" in f
+    assert "No figure, verdict or row changes." in f
+    then = j("results/plain_t4_session.json")
+    assert "4 CPUs (T4C4)" in then["platform"]
+    assert "16" not in json.dumps(then.get("platform"))
+    assert '"The 2026-12-08 session file names it"' in f
+    assert "The 2026-12-08 session file names it." in corr
+    assert (
+        'That file says "4 CPUs (T4C4)"; the 16 GB is in this doc\'s run section, '
+        "not in that file."
+    ) in f
+    assert "4 CPU cores and 16 GB of memory (T4C4)" in flat(prediction())
+    assert '"They ran on different machines" is inference' in f
+    assert "They ran on different machines." in corr
+    assert "No file records a machine." in f
+    repro = (ROOT / "scripts" / "repro_t4.py").read_text()
+    assert '"nproc": os.cpu_count(),' in repro
+    assert '"nproc_cmd": out("nproc"),' in repro
+    assert (
+        "records what the `nproc` command prints (`nproc_cmd`) next to "
+        "`os.cpu_count()` (`nproc`)"
     ) in f
