@@ -3,7 +3,10 @@ the code at its pin, and only the profile."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -39,7 +42,9 @@ def test_the_code_the_session_runs_is_the_code_at_the_pin():
     session's wrapper pins something newer)."""
     w = _load()
     ran = ("bench/", "server/", "scripts/repro_t4.py", "scripts/vllm_stepprof.py")
-    assert git("diff", "--quiet", w.REF, "HEAD", "--", *ran).returncode == 0
+    changed = git("diff", "--name-only", w.REF, "HEAD", "--", *ran).stdout.split()
+    # added after the session ran, to read its files; it runs nothing on the GPU
+    assert changed in ([], ["bench/ttft_profile_summary.py"]), changed
 
 
 def test_the_wrapper_runs_setup_then_the_profile_only():
@@ -131,3 +136,128 @@ def test_vllms_first_token_is_the_short_generates_median_and_its_kernels():
     assert [k["kernel"] for k in f["first_token_top_kernels"]] == ["gemm", "attn"]
     src = (ROOT / "scripts" / "vllm_stepprof.py").read_text()
     assert "**first_token_fields(short, ks, args.rows)," in src
+
+
+# --- 2026-12-14: the session's files and what the doc says of them -------------
+
+METHOD_BYTES = 2821
+METHOD_SHA256 = "81abd7bf4a508d116860a69c2535ab7a178ff2f24d60e9195a3ad4f6387b6886"
+SESSION = ROOT / "results" / "ttft_profile" / "session"
+BREAKDOWN = ROOT / "results" / "ttft_profile" / "breakdown.json"
+
+
+def _bd():
+    return json.loads(BREAKDOWN.read_text())
+
+
+def _found():
+    raw = (ROOT / "docs" / "ttft_profile.md").read_bytes()
+    return " ".join(raw[METHOD_BYTES:].decode().split())
+
+
+def test_the_method_is_a_byte_prefix_of_the_doc():
+    raw = (ROOT / "docs" / "ttft_profile.md").read_bytes()
+    assert hashlib.sha256(raw[:METHOD_BYTES]).hexdigest() == METHOD_SHA256
+    main = git("show", "799d1b4707434b9f8c54cc6953875e47d3043507:docs/ttft_profile.md")
+    assert main.returncode == 0 and main.stdout.encode() == raw[:METHOD_BYTES]
+    assert raw[METHOD_BYTES:].startswith(b"\n## 2026-12-14: what the session found\n")
+
+
+def test_the_breakdown_is_the_summary_of_the_session_files():
+    from bench import ttft_profile_summary as tps
+
+    assert tps.summarize(str(SESSION)) == _bd()
+
+
+def test_the_session_ran_the_pin_and_every_part_returned_0():
+    s = _bd()["session"]
+    assert s["sha"].startswith(_load_pin_at_main())
+    assert set(s["rc"].values()) == {0} and len(s["rc"]) == 10
+    assert (s["nproc_cmd"], s["nproc"]) == ("4", 20)
+    assert s["gpu"].startswith("Tesla T4, 15360 MiB")
+    t = _bd()["ttft_c1_short"]
+    for arm, by in t.items():
+        for row in by.values():
+            assert row["requests"] == 32 and row["errors"] == 0
+            if arm.startswith("nanoserve"):
+                assert (row["joined"], row["out_of_order"]) == (32, 0)
+            else:
+                assert row["engine_n"]["ttft"] == 32
+
+
+def _load_pin_at_main():
+    src = git(
+        "show", "799d1b4707434b9f8c54cc6953875e47d3043507:scripts/t4_ttft_profile.py"
+    )
+    return re.search(r'^REF = "([0-9a-f]+)"$', src.stdout, re.M).group(1)
+
+
+def test_every_figure_in_the_findings_is_the_breakdowns():
+    d, f = _bd(), _found()
+    t, a = d["ttft_c1_short"], d["admission_b1_23_tokens"]
+    A, B = "ttft_spans_a", "ttft_spans_b"
+
+    def two(arm, key="ttft_ms_p50"):
+        return f"{t[arm][A][key]:.2f} and {t[arm][B][key]:.2f}"
+
+    assert f"`nanoserve_default` {two('nanoserve_default')} ms, vLLM {two('vllm')}" in f
+    r = t["nanoserve_default"]
+    assert (
+        f"{r[A]['ratio_to_vllm_p50']:.2f} and {r[B]['ratio_to_vllm_p50']:.2f} times"
+        in f
+    )
+    legs = r[A]["legs_ms_p50"]
+    assert f"is {legs['prefill']:.2f} of {legs['total']:.2f} ms" in f
+    assert f"waits for, is {legs['kv_write']:.2f}." in f
+    rest = sum(
+        legs[k]
+        for k in ("request", "submit", "queue", "deliver", "handler", "response")
+    )
+    assert f"come to {rest:.2f} ms together" in f
+    e, g = a["admitprof_b1"], a["admitprof_b1_gprefill"]
+    assert (
+        f"takes {e['admit_ms_median']:.2f} ms, of which the GPU is busy {e['gpu_busy_ms']:.2f}"
+        in f
+    )
+    assert f"({int(e['kernels_per_admit']):,} kernels, GEMMs {e['gemm_ms']:.2f})" in f
+    assert (
+        f"graphs: {g['admit_ms_median']:.2f} ms, the GPU busy {g['gpu_busy_ms']:.2f}"
+        in f
+    )
+    v = t["vllm"]
+    for k in ("ttft", "prefill", "queue"):
+        assert (
+            f"{v[A]['engine_means_ms'][k]:.2f} and {v[B]['engine_means_ms'][k]:.2f}"
+            in f
+        )
+    assert (
+        f"{v[A]['outside_frontend_ms_mean']:.2f} and {v[B]['outside_frontend_ms_mean']:.2f} ms"
+        in f
+    )
+    eng = d["vllm_engine_first_token"]["cache_on_B1_ctx20"]["first_token_ms"]
+    assert f"its first token takes {eng:.2f} ms" in f
+    assert f"nanoserve's on, {two('nanoserve_prefix_default')} ms" in f
+    assert f"vLLM's off, {two('vllm_nopc')}." in f
+    gp = t["nanoserve_default_gprefill"]
+    assert f"took {two('nanoserve_default_gprefill')} ms" in f
+    assert (
+        f"{gp[A]['ratio_to_vllm_p50']:.2f} and {gp[B]['ratio_to_vllm_p50']:.2f} times vLLM's in the same order"
+        in f
+    )
+    assert (
+        f"prefill leg was {gp[A]['legs_ms_p50']['prefill']:.2f} and "
+        f"{gp[B]['legs_ms_p50']['prefill']:.2f} ms, its KV write "
+        f"{gp[A]['legs_ms_p50']['kv_write']:.2f} and {gp[B]['legs_ms_p50']['kv_write']:.2f}"
+    ) in f
+    s = d["decode_step_ctx80"]
+    assert (
+        f"is {s['B1']['fused_0']['gpu_busy_ms_per_step']:.2f} ms with the fused launch off"
+        in f
+    )
+    assert f"{s['B1']['gemm_share_unfused'] * 100:.0f}% of it GEMMs" in f
+    assert f"takes {s['B1']['fused_saves_gpu_ms_per_step']:.2f} ms off it" in f
+    assert (
+        f"it takes {s['B8']['fused_saves_gpu_ms_per_step']:.2f} ms off "
+        f"{s['B8']['fused_0']['gpu_busy_ms_per_step']:.2f}"
+    ) in f
+    assert "It is not a result" in f

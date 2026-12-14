@@ -45,3 +45,48 @@ T4C4 (free credits, $0 spend limit), Qwen2.5-1.5B-Instruct in fp16, vLLM
 The per-phase breakdown is committed as JSON beside the raw files, and what
 it shows is appended here with the date. A prediction for one change is
 written from it and pushed before any scored run.
+
+## 2026-12-14: what the session found
+
+One session, `scripts/t4_ttft_profile.py` at main `799d1b4` (pin `0091631`),
+spawned 19:25Z on a Modal T4C4: 1.3 min of setup and 27.1 min of parts,
+every part rc 0. `nproc` printed 4; `os.cpu_count()` read 20. In every
+nanoserve arm all 32 measured requests joined their server reads, none out
+of order; in every vLLM arm its own count was the 32. Files:
+`results/ttft_profile/session`; the per-phase breakdown:
+`results/ttft_profile/breakdown.json` (`python -m bench.ttft_profile_summary`).
+Figures below are order A, then order B.
+
+1. Time to first token at concurrency 1, short prompts, p50:
+   `nanoserve_default` 39.89 and 39.70 ms, vLLM 26.82 and
+   25.81: 1.49 and 1.54 times vLLM's, as in the scored session.
+2. Where nanoserve's goes (order A): the prefill leg (admitted to first
+   token sampled: the forward and the sampling) is 36.12 of 39.89 ms.
+   The KV write after it, which the first token waits for, is 2.19. The
+   other six legs (request, submit, queue, deliver, handler, response)
+   come to 1.68 ms together. Tokenizing, queueing and the HTTP stream are
+   not where the gap is.
+3. The prefill forward waits on the host. `bench.admitprof`'s batch-1
+   admission of a 23-token prompt takes 40.31 ms, of which the GPU is
+   busy 20.75 (1,558 kernels, GEMMs 17.17). With the forward
+   captured in CUDA graphs: 24.10 ms, the GPU busy 21.45.
+4. vLLM, from its own metrics: frontend time to first token
+   25.61 and 24.77 ms (means), the engine's prefill (scheduled to first
+   token) 22.79 and 22.04, queue 0.02 and 0.01; outside the frontend
+   1.86 and 1.65 ms. With no server (`generate`, one token, batch 1,
+   20 tokens of context) its first token takes 22.84 ms.
+5. The prefix caches change nothing here: nanoserve's on, 39.96 and
+   39.23 ms; vLLM's off, 25.99 and 25.84.
+6. The screen: `nanoserve_default` with the prefill captured
+   (`NANOSERVE_GRAPH_PREFILL=1`) took 26.50 and 26.34 ms, 0.99 and 1.02
+   times vLLM's in the same order. Its prefill leg was 22.79 and
+   22.80 ms, its KV write 2.18 and 2.15.
+7. The 0.19 ms a token: at batch 1, context 80, a decode step's GPU time
+   is 14.54 ms with the fused launch off, 92% of it GEMMs (reading the
+   weights). The launch takes 0.18 ms off it. At batch 8 it takes 1.27 ms off
+   16.80. The launch shortens attention and the work around it, a small
+   part of a batch-1 step that the weights fill.
+
+What this points at is the captured prefill, for one change. It is not a
+result: the screen is one run per order of a profile. The prediction for
+that change is written in its own doc and pushed before any scored run.

@@ -1,0 +1,8 @@
+{
+ "rc": 0,
+ "minutes": 21.5,
+ "cmd": ".venv/bin/python -m bench.stepprof --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engines paged_fused_graph_compiled --batches 1 8 --ctx 80 --out /content/t4_ttft_profile_out/stepprof_b1_f0_a.json",
+ "env": {
+  "NANOSERVE_FUSED_ATTN": "0"
+ }
+}

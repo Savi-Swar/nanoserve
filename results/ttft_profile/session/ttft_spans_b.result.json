@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 20.1,
+ "cmd": ".venv/bin/python -m bench.ttft_spans run --arms vllm_nopc vllm nanoserve_prefix_default nanoserve_default_gprefill nanoserve_default --vllm-python /content/venv-vllm/bin/python --engine paged_fused_graph_compiled --model Qwen/Qwen2.5-1.5B-Instruct --out-dir /content/t4_ttft_profile_out/ttft_spans_b",
+ "env": {}
+}

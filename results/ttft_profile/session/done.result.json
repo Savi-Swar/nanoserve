@@ -1,0 +1,18 @@
+{
+ "parts": [
+  "ttft_prof"
+ ],
+ "rc": {
+  "ttft_spans_a": 0,
+  "ttft_spans_b": 0,
+  "stepprof_b1_f0_a": 0,
+  "stepprof_b1_f1_a": 0,
+  "stepprof_b1_f1_b": 0,
+  "stepprof_b1_f0_b": 0,
+  "vllm_b1_cache_on": 0,
+  "vllm_b1_cache_off": 0,
+  "admitprof_b1": 0,
+  "admitprof_b1_gprefill": 0
+ },
+ "minutes": 27.1
+}

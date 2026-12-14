@@ -1,0 +1,608 @@
+{
+  "environment": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "vllm": "0.34.0",
+    "torch": "2.14.0+cu130",
+    "gpu": "Tesla T4",
+    "ctx_tokens": [
+      20,
+      80
+    ],
+    "prefix_caching": false,
+    "steps": 20,
+    "reps": 7,
+    "max_num_seqs": 8,
+    "method": "difference of generate(max_tokens=1+steps) and generate(max_tokens=1)",
+    "speculative_config": null,
+    "prompt": "fox"
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "batches": [
+      1,
+      8
+    ],
+    "ctx": [
+      20,
+      80
+    ],
+    "steps": 20,
+    "reps": 7,
+    "rows": 12,
+    "no_prefix_caching": true,
+    "gpu_mem": 0.85,
+    "out": "/content/t4_ttft_profile_out/vllm_b1_cache_off.json",
+    "spec_config": null,
+    "prompt": "fox"
+  },
+  "results": [
+    {
+      "engine": "vllm",
+      "B": 1,
+      "ctx_tokens": 20,
+      "steps": 20,
+      "verify_rounds": 20.0,
+      "tokens_per_round": 1.0,
+      "step_ms": 14.238970700000664,
+      "step_ms_min": 14.21751164999705,
+      "step_ms_max": 14.253072250005516,
+      "tok_s": 70.22979547250233,
+      "gpu_busy_ms_per_step": 14.180913899999974,
+      "first_token_ms": 22.54979600002116,
+      "first_token_ms_min": 22.365530999877592,
+      "first_token_ms_max": 22.98832900009984,
+      "first_token_gpu_busy_ms": 17.387237000000002,
+      "first_token_kernel_calls": 362,
+      "first_token_top_kernels": [
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+          "gpu_ms": 12.333,
+          "calls": 56
+        },
+        {
+          "kernel": "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, fals",
+          "gpu_ms": 2.24,
+          "calls": 1
+        },
+        {
+          "kernel": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_32x32_128x2_tn_align8>(cutlass_75_wmma_tensorop_f16_s",
+          "gpu_ms": 0.886,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_f2f_tn",
+          "gpu_ms": 0.88,
+          "calls": 28
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms": 0.507,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms": 0.112,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms": 0.097,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms": 0.081,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms": 0.067,
+          "calls": 27
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms": 0.054,
+          "calls": 27
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms": 0.046,
+          "calls": 28
+        },
+        {
+          "kernel": "_apply_write_kernel",
+          "gpu_ms": 0.015,
+          "calls": 4
+        }
+      ],
+      "top_kernels": [
+        {
+          "kernel": "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cub",
+          "gpu_ms_per_step": 6.986,
+          "calls_per_step": 56.0
+        },
+        {
+          "kernel": "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true,",
+          "gpu_ms_per_step": 3.164,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, fals",
+          "gpu_ms_per_step": 2.245,
+          "calls_per_step": 1.0
+        },
+        {
+          "kernel": "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cubl",
+          "gpu_ms_per_step": 0.884,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms_per_step": 0.268,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms_per_step": 0.103,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms_per_step": 0.094,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "reduce_segments",
+          "gpu_ms_per_step": 0.078,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms_per_step": 0.075,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms_per_step": 0.074,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms_per_step": 0.071,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms_per_step": 0.071,
+          "calls_per_step": 28.0
+        }
+      ]
+    },
+    {
+      "engine": "vllm",
+      "B": 8,
+      "ctx_tokens": 20,
+      "steps": 20,
+      "verify_rounds": 20.0,
+      "tokens_per_round": 1.0,
+      "step_ms": 15.024383750005654,
+      "step_ms_min": 14.9872776000052,
+      "step_ms_max": 15.078215400001227,
+      "tok_s": 532.4677626126921,
+      "gpu_busy_ms_per_step": 14.895114299999964,
+      "first_token_ms": 31.48666099991715,
+      "first_token_ms_min": 30.986626999947475,
+      "first_token_ms_max": 31.853038000008382,
+      "first_token_gpu_busy_ms": 25.009966999999996,
+      "first_token_kernel_calls": 334,
+      "first_token_top_kernels": [
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_256x64_sliced1x2_ldg8_f2f_tn",
+          "gpu_ms": 11.288,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+          "gpu_ms": 6.902,
+          "calls": 56
+        },
+        {
+          "kernel": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tensorop_f16_s",
+          "gpu_ms": 1.963,
+          "calls": 1
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms": 1.881,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+          "gpu_ms": 1.484,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms": 0.792,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms": 0.211,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms": 0.156,
+          "calls": 28
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms": 0.084,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms": 0.083,
+          "calls": 27
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms": 0.073,
+          "calls": 27
+        },
+        {
+          "kernel": "_apply_write_kernel",
+          "gpu_ms": 0.019,
+          "calls": 4
+        }
+      ],
+      "top_kernels": [
+        {
+          "kernel": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tensorop_f16_s",
+          "gpu_ms_per_step": 13.661,
+          "calls_per_step": 113.0
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms_per_step": 0.52,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "reduce_segments",
+          "gpu_ms_per_step": 0.116,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms_per_step": 0.109,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms_per_step": 0.1,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms_per_step": 0.093,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms_per_step": 0.08,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms_per_step": 0.075,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms_per_step": 0.064,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "_gumbel_sample_kernel",
+          "gpu_ms_per_step": 0.014,
+          "calls_per_step": 1.0
+        },
+        {
+          "kernel": "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<at::native:",
+          "gpu_ms_per_step": 0.005,
+          "calls_per_step": 1.0
+        },
+        {
+          "kernel": "_gather_block_tables_kernel",
+          "gpu_ms_per_step": 0.004,
+          "calls_per_step": 1.0
+        }
+      ]
+    },
+    {
+      "engine": "vllm",
+      "B": 1,
+      "ctx_tokens": 80,
+      "steps": 20,
+      "verify_rounds": 20.0,
+      "tokens_per_round": 1.0,
+      "step_ms": 14.264205399990715,
+      "step_ms_min": 14.246291699998892,
+      "step_ms_max": 14.282641049999256,
+      "tok_s": 70.10555246215475,
+      "gpu_busy_ms_per_step": 14.216375799999932,
+      "first_token_ms": 25.96438700015824,
+      "first_token_ms_min": 25.55093399996622,
+      "first_token_ms_max": 27.68690500010962,
+      "first_token_gpu_busy_ms": 21.304026,
+      "first_token_kernel_calls": 418,
+      "first_token_top_kernels": [
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+          "gpu_ms": 8.568,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+          "gpu_ms": 6.015,
+          "calls": 56
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms": 2.277,
+          "calls": 28
+        },
+        {
+          "kernel": "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, fals",
+          "gpu_ms": 2.259,
+          "calls": 1
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+          "gpu_ms": 1.348,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms": 0.296,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms": 0.136,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms": 0.107,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms": 0.069,
+          "calls": 27
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms": 0.066,
+          "calls": 27
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms": 0.054,
+          "calls": 28
+        },
+        {
+          "kernel": "Memset (Device)",
+          "gpu_ms": 0.033,
+          "calls": 84
+        }
+      ],
+      "top_kernels": [
+        {
+          "kernel": "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cub",
+          "gpu_ms_per_step": 6.999,
+          "calls_per_step": 56.0
+        },
+        {
+          "kernel": "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true,",
+          "gpu_ms_per_step": 3.167,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, fals",
+          "gpu_ms_per_step": 2.246,
+          "calls_per_step": 1.0
+        },
+        {
+          "kernel": "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cubl",
+          "gpu_ms_per_step": 0.886,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms_per_step": 0.271,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms_per_step": 0.103,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms_per_step": 0.095,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "reduce_segments",
+          "gpu_ms_per_step": 0.089,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms_per_step": 0.075,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms_per_step": 0.075,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms_per_step": 0.071,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms_per_step": 0.071,
+          "calls_per_step": 28.0
+        }
+      ]
+    },
+    {
+      "engine": "vllm",
+      "B": 8,
+      "ctx_tokens": 80,
+      "steps": 20,
+      "verify_rounds": 20.0,
+      "tokens_per_round": 1.0,
+      "step_ms": 15.7335567500013,
+      "step_ms_min": 15.667444600012459,
+      "step_ms_max": 15.80062990000215,
+      "tok_s": 508.46735592696416,
+      "gpu_busy_ms_per_step": 15.536314800000024,
+      "first_token_ms": 82.9398170001241,
+      "first_token_ms_min": 82.41248600006656,
+      "first_token_ms_max": 83.90381000003799,
+      "first_token_gpu_busy_ms": 76.02402599999994,
+      "first_token_kernel_calls": 362,
+      "first_token_top_kernels": [
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+          "gpu_ms": 29.379,
+          "calls": 28
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms": 16.498,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+          "gpu_ms": 15.17,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms": 3.939,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+          "gpu_ms": 3.256,
+          "calls": 28
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_stages_32x1_tn",
+          "gpu_ms": 3.064,
+          "calls": 28
+        },
+        {
+          "kernel": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tensorop_f16_s",
+          "gpu_ms": 1.968,
+          "calls": 1
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms": 1.121,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms": 0.623,
+          "calls": 28
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms": 0.395,
+          "calls": 28
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms": 0.361,
+          "calls": 27
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms": 0.106,
+          "calls": 27
+        }
+      ],
+      "top_kernels": [
+        {
+          "kernel": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tensorop_f16_s",
+          "gpu_ms_per_step": 13.729,
+          "calls_per_step": 113.0
+        },
+        {
+          "kernel": "kernel_unified_attention",
+          "gpu_ms_per_step": 0.996,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "reduce_segments",
+          "gpu_ms_per_step": 0.126,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_2",
+          "gpu_ms_per_step": 0.114,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_red_fused_fused_add_rms_norm_0",
+          "gpu_ms_per_step": 0.104,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_mul_silu_slice_1",
+          "gpu_ms_per_step": 0.095,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_3",
+          "gpu_ms_per_step": 0.082,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "reshape_and_cache_kernel_flash",
+          "gpu_ms_per_step": 0.079,
+          "calls_per_step": 28.0
+        },
+        {
+          "kernel": "triton_poi_fused_add_cat_index_select_mul_split_split_with_sizes_sub_unsqueeze_view_4",
+          "gpu_ms_per_step": 0.067,
+          "calls_per_step": 27.0
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+          "gpu_ms_per_step": 0.042,
+          "calls_per_step": 0.0
+        },
+        {
+          "kernel": "_gumbel_sample_kernel",
+          "gpu_ms_per_step": 0.015,
+          "calls_per_step": 1.0
+        },
+        {
+          "kernel": "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+          "gpu_ms_per_step": 0.013,
+          "calls_per_step": 0.0
+        }
+      ]
+    }
+  ]
+}
