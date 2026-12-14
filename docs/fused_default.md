@@ -210,3 +210,66 @@ Written before the run:
   differs from `paged_fused` in its block allocator only.
 - The default is on only where a GPU run has checked the launch. The other
   engines stay opt-in until one has.
+
+## 2026-12-14: the gate's first run before the merge, and the pin moves
+
+Written after the pre-merge gate ran and before the scored session was
+spawned. No timing has been taken.
+
+The gate ran on this pull request's code at `45d4066e8696` on a Modal T4C4
+(spawned 02:40:13Z, `scripts/t4_fused_default.py` with
+`NANOSERVE_FD_MODE=gate`;
+[files](../results/fused_default/gate_pr/run1/fused_gate.json)). Every
+request in all nine cells came back token for token and at full length (2,
+16 and 64 requests per engine), with flag 0 reported by the launch-off
+engine and 1 by the default. Both parts still ended rc 1, for two reasons
+that are not in the tokens:
+
+1. Six cells failed "the kernel launched in the default arm": both graphed
+   engines counted 0 launches. The gate started its count after the engine
+   was built. `paged_fused_graph` and `paged_fused_graph_compiled` record
+   their decode step into CUDA graphs in the constructor, and a replay runs
+   the recorded launch without passing the Python counter, so the count
+   could only read 0 there. `paged_fused`, which launches from Python at
+   every step, counted 3,304, 3,332 and 3,556. CI could not see this: off
+   the GPU the graphed engines run the plain step.
+2. 41 of the 42 kernel tests passed. The one that failed is flag 3's
+   (`test_tensor_core_serving_warms_and_compiles_fp16_dots`): it expects
+   the grouped tensor-core kernel to compile fp16 dots and found fp32. The
+   same file fails the same way at main (`c21bff7`) on a T4, where this
+   pull request's change is absent
+   ([run](../results/fused_default/gate_pr/main_t4/result.json), spawned
+   02:50:50Z). Triton 3.9.0 lowers a dot to tensor cores from compute
+   capability 8.0 up; below it (a T4 is 7.5) the dot falls back to FMA and
+   its operands are promoted to the fp32 result
+   (`lib/Dialect/TritonGPU/Transforms/AccelerateMatmul.cpp`). The test had
+   only run on an L4. The default is flag 1, the per-head kernel, which has
+   no dot.
+
+What changed before the scored session, in two commits after
+`45d4066e8696`:
+
+- `bench.fused_attn_bench gate` starts its count before the engine is
+  built, so a launch recorded into a graph counts.
+  `warm_fused_kernels`' own four launches are compiles, not a forward of
+  the model; they are counted apart (`WARM_CALLS`) and left out, so a
+  default arm that only compiled the kernel still fails. The off arm fails
+  on any launch, a warm-up included. Each cell now also reports the
+  launches made while the engine was built.
+- Flag 3's test states what each card compiles: fp16 dots from compute
+  capability 8.0 up, fp32 below. A new test on the card checks the warm-up
+  counts its own launches. DESIGN.md says flag 3 is not a tensor-core
+  kernel on a T4.
+- No engine runs anything different: the only change under `server/` is
+  the warm-up counter.
+
+The pin moves to `d5e5d8a2d8f7`. The scored session runs
+`scripts/t4_fused_default.py` at that commit. The ten items, their bands
+and the rule under "What follows" stand as written; item 2 is read against
+the gate and the test file at the new pin.
+
+This is a change to the gate's pass condition and to one test, made after
+seeing a run. What the run showed is in the files above; the tokens matched
+in every cell before either change.
+
+The gate's second run, at the new pin, is appended below when it has run.

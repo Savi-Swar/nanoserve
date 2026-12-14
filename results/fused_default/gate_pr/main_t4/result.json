@@ -1,0 +1,19 @@
+{
+ "sha": "c21bff73ce5387514ac23d7df9f7048e2b9139ed",
+ "rc": {
+  "clone": 0,
+  "checkout": 0,
+  "uv": 0,
+  "sync": 0,
+  "pytest": 1
+ },
+ "info": {
+  "torch": "2.15.0+cu132",
+  "triton": "3.9.0",
+  "gpu": "Tesla T4",
+  "capability": [
+   7,
+   5
+  ]
+ }
+}

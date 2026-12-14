@@ -4,7 +4,9 @@ bands held equal to the ones bench.fused_default_summary scores."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import inspect
 import json
 import pathlib
 import re
@@ -42,12 +44,34 @@ def prediction() -> str:
     return text if cut < 0 else text[:cut]
 
 
+def addenda() -> str:
+    text = DOC.read_text()
+    cut = text.find("\n## 2026-")
+    return "" if cut < 0 else text[cut:]
+
+
+def test_the_pushed_prediction_is_a_byte_prefix_of_the_doc():
+    """What was pushed at d232caa (2026-12-14 02:40:05Z), before any GPU
+    run of this pull request, is still the head of the file."""
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED_BYTES]).hexdigest() == PUSHED_SHA256
+    assert raw[PUSHED_BYTES:].startswith(b"\n## 2026-12-14: ")
+    assert prediction().encode() == raw[:PUSHED_BYTES]
+
+
 def git(*a):
     return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
 
 
 def j(path: str):
     return json.loads((ROOT / path).read_text())
+
+
+# the pre-registration as first pushed, and the commit it pinned then
+PUSHED_BYTES = 11119
+PUSHED_SHA256 = "6c0b703df6c3e23d768a7e82002a38cfc9483922c4a483b5406eb73f6389fe73"
+FIRST_PIN = "45d4066e8696"
+GATE_PR = "results/fused_default/gate_pr"
 
 
 def full_history():
@@ -121,7 +145,11 @@ def test_the_wrapper_needs_no_future_import():
 def test_the_doc_names_the_wrapper_the_pin_and_the_host(monkeypatch):
     w = _load(monkeypatch=monkeypatch)
     f = flat(prediction())
-    assert f"`scripts/t4_fused_default.py` at the commit it pins (`{w.REF}`)" in f
+    assert f"`scripts/t4_fused_default.py` at the commit it pins (`{FIRST_PIN}`)" in f
+    # the pin moved once, in a dated addendum written before the session
+    assert w.REF != FIRST_PIN
+    assert f"The pin moves to `{w.REF}`." in flat(addenda())
+    assert flat(addenda()).count("The pin moves to") == 1
     assert f"parts `{w.PARTS}`" in f
     assert "Host: one Modal T4 container with 4 CPU cores and 16 GB of memory" in f
     assert "free credits under a $0 spend limit" in f
@@ -148,6 +176,25 @@ def test_the_pin_has_the_change_and_the_parts(monkeypatch):
     assert '"fused_attn": _fused_flag(m)' in at("server/service.py")
     # after the pin only the prediction, its tests, the results and the
     # wrapper's pin change, so the run executes the code the doc describes
+    assert git("merge-base", "--is-ancestor", FIRST_PIN, w.REF).returncode == 0
+    # from the first pin to this one no engine changed: under server/ only
+    # the warm-up counter
+    moved = git("diff", "--name-only", FIRST_PIN, w.REF).stdout.split()
+    assert [f for f in moved if f.startswith("server/")] == [
+        "server/kernels/fused_rope_attention.py"
+    ]
+    diff = git(
+        "diff", "-U0", FIRST_PIN, w.REF, "--", "server/kernels/fused_rope_attention.py"
+    ).stdout
+    changed = [
+        ln[1:].strip()
+        for ln in diff.splitlines()
+        if ln[:1] in "+-" and not ln.startswith(("+++", "---"))
+    ]
+    assert all(
+        "WARM_CALLS" in ln or ln.startswith("#") or ln == "before = FUSED_CALLS"
+        for ln in changed
+    ), changed
     files = git("diff", "--name-only", w.REF, "HEAD").stdout.split()
     assert all(
         f.startswith(("docs/", "tests/", "results/fused_default/"))
@@ -398,3 +445,90 @@ def test_readme_and_design_point_at_the_doc():
     assert "[docs/fused_default.md](docs/fused_default.md)" in readme
     design = " ".join((ROOT / "DESIGN.md").read_text().split())
     assert "unset: on for the single-device paged fused engines on CUDA" in design
+
+
+# --- 2026-12-14: the gate's first run before the merge -----------------------
+
+
+def test_the_first_gate_run_is_what_the_addendum_says(monkeypatch):
+    w = _load(monkeypatch=monkeypatch)
+    f = flat(addenda())
+    setup = j(f"{GATE_PR}/run1/setup.result.json")
+    assert setup["sha"].startswith(FIRST_PIN) and setup["dirty"] == ""
+    assert "Tesla T4" in setup["nvidia_smi"]
+    assert f"on this pull request's code at `{FIRST_PIN}` on a Modal T4C4" in f
+    done = j(f"{GATE_PR}/run1/done.result.json")
+    assert done["rc"] == {"cuda": 1, "fused_gate": 1}
+    assert "Both parts still ended rc 1" in f
+    g = j(f"{GATE_PR}/run1/fused_gate.json")
+    cells = g["cells"]
+    assert len(cells) == fd.GATE_CELLS and g["variable_unset"] and not g["all_pass"]
+    # the tokens: every request, every cell
+    assert all(
+        c["rows_token_exact"] == c["requests"] == c["rows_full_length"]
+        and c["first_divergence"] is None
+        and (c["flag_off"], c["flag_default"]) == ("0", "1")
+        and c["launches_off"] == 0
+        for c in cells
+    )
+    assert sorted({c["requests"] for c in cells}) == [2, 16, 64]
+    assert "(2, 16 and 64 requests per engine)" in f
+    # what failed: the count on both graphed engines, and nothing else
+    failed = [c for c in cells if not c["pass"]]
+    assert len(failed) == 6 and "Six cells failed" in f
+    assert {c["engine"] for c in failed} == {
+        "paged_fused_graph",
+        "paged_fused_graph_compiled",
+    }
+    assert all(c["kernel_launches_default"] == 0 for c in failed)
+    eager = [c["kernel_launches_default"] for c in cells if c["pass"]]
+    assert eager == [3304, 3332, 3556]
+    assert "counted 3,304, 3,332 and 3,556" in f
+    cuda = j(f"{GATE_PR}/run1/cuda.result.json")
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        42,
+        1,
+        0,
+        0,
+    )
+    assert "41 of the 42 kernel tests passed" in f
+    name = "test_tensor_core_serving_warms_and_compiles_fp16_dots"
+    log = (ROOT / GATE_PR / "run1" / "cuda_tests.txt").read_text()
+    assert f"`{name}`" in f and name in log
+    assert "At index 0 diff: ('f32', 'f32') != ('f16', 'f16')" in log
+    assert w.REF in f
+
+
+def test_the_same_test_fails_at_main_on_a_t4():
+    f = flat(addenda())
+    r = j(f"{GATE_PR}/main_t4/result.json")
+    assert r["sha"].startswith("c21bff7") and "main (`c21bff7`) on a T4" in f
+    assert r["info"] == {
+        "torch": "2.15.0+cu132",
+        "triton": "3.9.0",
+        "gpu": "Tesla T4",
+        "capability": [7, 5],
+    }
+    assert "Triton 3.9.0" in f and "(a T4 is 7.5)" in f
+    assert r["rc"]["pytest"] == 1
+    log = (ROOT / GATE_PR / "main_t4" / "cuda_tests.txt").read_text()
+    assert "1 failed, 41 passed" in log
+    assert "At index 0 diff: ('f32', 'f32') != ('f16', 'f16')" in log
+    # main is where this pull request's change is absent
+    full_history()
+    src = git("show", f"{r['sha']}:server/kernels/fused_rope_attention.py").stdout
+    assert src and "def engine_default" not in src
+
+
+def test_the_addendum_describes_the_gate_at_the_new_pin():
+    from bench import fused_attn_bench as fab
+    from server.kernels import fused_rope_attention as fra
+
+    f = flat(addenda())
+    assert "starts its count before the engine is built" in f
+    assert "(`WARM_CALLS`)" in f and fra.WARM_CALLS == 0
+    src = inspect.getsource(fab.gate_once)
+    assert src.index("fra.WARM_CALLS, fra.FALLBACK_CALLS") < src.index("eng_cls(")
+    assert "The ten items, their bands and the rule" in f
+    design = flat((ROOT / "DESIGN.md").read_text())
+    assert "on a T4 flag 3 is the grouped kernel with fp32 dots" in design
