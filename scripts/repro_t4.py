@@ -111,6 +111,28 @@ cap is recorded and the rest still run:
             because nothing sets the variable) and nanoserve_default_unfused
             (the same with NANOSERVE_FUSED_ATTN=0) in one session, in two
             orders, the default in the middle both times
+  gp_gate   (not in the default parts) bench.gprefill_gate: paged_fused_graph
+            and paged_fused_graph_compiled as they start with
+            NANOSERVE_GRAPH_PREFILL unset (the captured prefill on) against
+            the same engines with it 0, max batch 1, 8 and 32, 128 tokens,
+            token for token (docs/gprefill_default.md)
+  gp_diag   (not in the default parts) bench.gprefill_diag: the gate's six
+            cells, four builds each (eager, eager again, captured, and the
+            padded prefill run eagerly with NANOSERVE_GRAPH_PREFILL=padded),
+            tokens and logits at every step (docs/gprefill_default.md)
+  gp_gate2  (not in the default parts) bench.gprefill_diag --gate: the new
+            gate after the first failed (docs/gprefill_default_2.md):
+            captured against the padded prefill run eagerly, token for
+            token, in the six cells; flips against eager reported
+  short_gp  (not in the default parts) short prompts, c 1/8/32, 3 runs: vLLM,
+            nanoserve_default (the engine's defaults, the captured prefill on
+            because nothing sets the variable) and nanoserve_default_eager
+            (the same with NANOSERVE_GRAPH_PREFILL=0) in one session, in two
+            orders, the default in the middle both times
+
+  The parts measured before docs/gprefill_default.md set
+  NANOSERVE_GRAPH_PREFILL=0 where they ran without it (short, fused_gate,
+  short_fd, ttft_prof's eager arms), so they still run what they ran.
   headline_gqa
             (not in the default parts) the headline_fused comparison with
             the grouped kernel (NANOSERVE_FUSED_ATTN=2), vLLM first only:
@@ -193,6 +215,10 @@ PARITY = (
     "--max-tokens 256 --spec-engine spec_graph --spec-lookup earliest2-6"
 )
 GPREFILL = {"NANOSERVE_GRAPH_PREFILL": "1"}
+# the captured prefill off: the graphed engines' default before
+# docs/gprefill_default.md, set by the parts measured before it so they run
+# what their results ran
+EAGER = {"NANOSERVE_GRAPH_PREFILL": "0"}
 # The paged fused engines turn the fused attention launch on when nothing
 # sets NANOSERVE_FUSED_ATTN (docs/fused_default.md). The parts measured
 # without it say so, so they still run what their results ran.
@@ -437,7 +463,7 @@ def ttft_prof_steps() -> list[tuple[str | None, str, dict | None, float | None]]
                 name,
                 f".venv/bin/python -m bench.stepprof --model {MODEL} --device cuda "
                 f"--engines {COMPILED} --batches 1 8 --ctx 80 --out {OUT}/{name}.json",
-                {"NANOSERVE_FUSED_ATTN": flag},
+                {**EAGER, "NANOSERVE_FUSED_ATTN": flag},
                 None,
             )
         )
@@ -452,7 +478,7 @@ def ttft_prof_steps() -> list[tuple[str | None, str, dict | None, float | None]]
                 None,
             )
         )
-    for name, env in (("admitprof_b1", {}), ("admitprof_b1_gprefill", GPREFILL)):
+    for name, env in (("admitprof_b1", EAGER), ("admitprof_b1_gprefill", GPREFILL)):
         steps.append(
             (
                 name,
@@ -528,7 +554,7 @@ def main() -> int:
             ("nanoserve_first", "nanoserve vllm"),
         ):
             rc[f"short_{order}"] = compare(
-                f"short_{order}", servers, COMPILED, SHORT, UNFUSED
+                f"short_{order}", servers, COMPILED, SHORT, {**UNFUSED, **EAGER}
             )
     if "parity" in PARTS:
         for order, servers in (
@@ -666,6 +692,7 @@ def main() -> int:
             "fused_gate",
             f".venv/bin/python -m bench.fused_attn_bench gate --model {MODEL} "
             f"--max-tokens 64 --out {OUT}/fused_gate.json",
+            EAGER,
         )
     if "short_fd" in PARTS:
         # the engine's defaults with the fused launch on (nothing sets the
@@ -675,6 +702,39 @@ def main() -> int:
             ("nanoserve_first", "nanoserve_default_unfused nanoserve_default vllm"),
         ):
             name = f"short_fd_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHORT, EAGER)
+    if "gp_gate" in PARTS:
+        # the captured prefill as the graphed engines start (the variable
+        # unset) against it off, token for token (docs/gprefill_default.md)
+        rc["gp_gate"] = profile(
+            "gp_gate",
+            f".venv/bin/python -m bench.gprefill_gate --model {MODEL} "
+            f"--max-tokens 128 --out {OUT}/gp_gate.json",
+        )
+    if "gp_diag" in PARTS:
+        # why the gate failed: captured against the padded prefill run
+        # eagerly and against eager, with the logit margins at each flip
+        rc["gp_diag"] = profile(
+            "gp_diag",
+            f".venv/bin/python -m bench.gprefill_diag --model {MODEL} "
+            f"--max-tokens 128 --out {OUT}/gp_diag.json",
+        )
+    if "gp_gate2" in PARTS:
+        # the gate docs/gprefill_default_2.md pre-registers: exits 1 unless
+        # captured equals padded eager in every cell
+        rc["gp_gate2"] = profile(
+            "gp_gate2",
+            f".venv/bin/python -m bench.gprefill_diag --gate --model {MODEL} "
+            f"--max-tokens 128 --out {OUT}/gp_gate2.json",
+        )
+    if "short_gp" in PARTS:
+        # the engine's defaults with the captured prefill on (nothing sets
+        # the variable) and off, next to vLLM (docs/gprefill_default.md)
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_default nanoserve_default_eager"),
+            ("nanoserve_first", "nanoserve_default_eager nanoserve_default vllm"),
+        ):
+            name = f"short_gp_{order}"
             rc[name] = compare(name, servers, COMPILED, SHORT)
     if "headline_gqa" in PARTS:
         name = "headline_gqa_vllm_first"

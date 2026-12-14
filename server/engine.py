@@ -363,6 +363,7 @@ class PagedContinuousEngine(Engine):
         graph_compile: bool = False,
         merge_proj: bool | None = None,
         gemv: str | dict | None = None,
+        graph_prefill_default: bool = False,
     ):
         super().__init__(model, on_finish, on_token, on_event)
         from . import decode_gemm
@@ -408,6 +409,7 @@ class PagedContinuousEngine(Engine):
             graph_buckets=graph_buckets_for(max_batch),
             prefix_cache=prefix_cache,
             graph_compile=graph_compile,
+            graph_prefill_default=graph_prefill_default,
         )
         from .loopprof import LoopProf
 
@@ -651,6 +653,7 @@ class FusedPagedEngine(PagedContinuousEngine):
         merge_proj: bool | None = None,
         gemv: str | dict | None = None,
         prefix_cache: bool = False,
+        graph_prefill_default: bool = False,
     ):
         super().__init__(
             model,
@@ -668,6 +671,7 @@ class FusedPagedEngine(PagedContinuousEngine):
             graph_compile=graph_compile,
             merge_proj=merge_proj,
             gemv=gemv,
+            graph_prefill_default=graph_prefill_default,
         )
         self._attn_model = model.model
 
@@ -714,6 +718,9 @@ class GraphPagedEngine(FusedPagedEngine):
             graph_compile=graph_compile,
             merge_proj=merge_proj,
             gemv=gemv,
+            # the prefill captured in CUDA graphs unless
+            # NANOSERVE_GRAPH_PREFILL=0 (docs/gprefill_default_2.md)
+            graph_prefill_default=True,
         )
 
 

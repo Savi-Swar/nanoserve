@@ -177,6 +177,7 @@ def nanoserve_spec(
     skip_idle: bool | None = None,
     packed_attn: str = "mask",
     fused_attn: str | None = None,
+    graph_prefill: str | None = None,
 ) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
@@ -263,6 +264,13 @@ def nanoserve_spec(
         # (on for the paged fused engines on CUDA, docs/fused_default.md)
         env["NANOSERVE_FUSED_ATTN"] = fused_attn
         name += "+unfused" if fused_attn == "0" else f"+fused{fused_attn}"
+    if graph_prefill is not None:
+        # NANOSERVE_GRAPH_PREFILL for this server alone; unset, the server
+        # takes the variable from this process, or the engine's own default
+        # (on for paged_fused_graph and paged_fused_graph_compiled,
+        # docs/gprefill_default.md)
+        env["NANOSERVE_GRAPH_PREFILL"] = graph_prefill
+        name += "+eagerprefill" if graph_prefill == "0" else "+gprefill"
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
 
@@ -1485,7 +1493,9 @@ def parse_args(argv=None):
         "nanoserve_default: nanoserve with the engine's defaults (the rule and the "
         "skip on, packing off) and no prefix cache, as the Mac demo serves; "
         "nanoserve_default_unfused: nanoserve_default with NANOSERVE_FUSED_ATTN=0 "
-        "(the default before docs/fused_default.md)",
+        "(the default before docs/fused_default.md); nanoserve_default_eager: "
+        "nanoserve_default with NANOSERVE_GRAPH_PREFILL=0 (the default before "
+        "docs/gprefill_default.md)",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1650,6 +1660,7 @@ SERVERS = (
     "nanoserve",
     "nanoserve_default",
     "nanoserve_default_unfused",
+    "nanoserve_default_eager",
     "nanoserve_prefix",
     "nanoserve_prefix_pf",
     "nanoserve_prefix_ps",
@@ -1743,6 +1754,9 @@ def server_spec(which: str, args, C: int):
         "nanoserve": nanoserve_spec,
         "nanoserve_default": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True
+        ),
+        "nanoserve_default_eager": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True, graph_prefill="0"
         ),
         "nanoserve_default_unfused": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True, fused_attn="0"

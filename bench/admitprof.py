@@ -449,7 +449,9 @@ def environment(args, model) -> dict:
         "torch": torch.__version__,
         # the variable, or the engine's own default when it is unset
         "fused_attn": fra.engine_flag(model),
-        "graph_prefill": os.environ.get("NANOSERVE_GRAPH_PREFILL", "0"),
+        # the variable as set ("" unset: the engine's default,
+        # docs/gprefill_default.md); split/state say whether it was built
+        "graph_prefill": os.environ.get("NANOSERVE_GRAPH_PREFILL", ""),
         **git_state(),
     }
     if torch.cuda.is_available():

@@ -90,3 +90,29 @@ Figures below are order A, then order B.
 What this points at is the captured prefill, for one change. It is not a
 result: the screen is one run per order of a profile. The prediction for
 that change is written in its own doc and pushed before any scored run.
+
+## 2026-12-14: two corrections to the findings
+
+Written after the findings merged (`053c248`), from the verifier's read of
+the session files. No verdict changes.
+
+- Item 5 says the prefix caches change nothing here. That holds for these
+  served short prompts (14 to 23 tokens) and only to about a millisecond:
+  nanoserve's cache on moved its p50 by +0.07 and −0.47 ms, vLLM's cache
+  off by −0.83 and +0.03 ms, inside the 1.01 ms between the two orders of
+  one arm. vLLM's cache does act at a longer context in the same session's
+  no-server rows: at 80 tokens its first token took 19.93 ms with the cache
+  on against 25.96 off at batch 1, and 31.05 against 82.94 at batch 8.
+- Four figures were rounded twice (the breakdown keeps three places, the
+  findings then took two). From the raw files: vLLM's frontend time to
+  first token in order B is 24.78 ms, not 24.77; its time outside the
+  frontend in order A 1.87, not 1.86; the GPU busy time of the captured
+  admission 21.44, not 21.45; the six small legs 1.67 ms, not 1.68. The
+  six are a sum of medians, so with the prefill leg and the KV write they
+  come to 39.98, not the 39.89 total.
+
+## 2026-12-14: a correction to the corrections
+
+The note above calls the served short prompts 14 to 23 tokens long. In all
+ten arm files they are 16, 18, 19, 20 and 23 tokens (the verifier's read of
+the corrections).

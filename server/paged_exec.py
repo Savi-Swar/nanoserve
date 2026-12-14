@@ -296,10 +296,24 @@ def packed_mask(segs: list[int], past: list[int], past_of: list[int], dtype, dev
     return torch.where(allow, 0.0, neg).to(dtype)[None, None]
 
 
-def graph_prefill_enabled() -> bool:
-    """NANOSERVE_GRAPH_PREFILL=1: capture the batched prefill in CUDA graphs
-    on the single-device graphed engines (kernels/graph_prefill.py)."""
-    return os.environ.get("NANOSERVE_GRAPH_PREFILL", "0") == "1"
+def graph_prefill_enabled(default: bool = False) -> bool:
+    """Whether to capture the batched prefill in CUDA graphs on a
+    single-device graphed state (kernels/graph_prefill.py).
+    NANOSERVE_GRAPH_PREFILL=1 turns it on, 0 turns it off; unset (or empty),
+    the engine's default: on for paged_fused_graph and
+    paged_fused_graph_compiled (docs/gprefill_default_2.md), off for the rest
+    (spec_graph)."""
+    return graph_prefill_mode(default) is not None
+
+
+def graph_prefill_mode(default: bool = False) -> str | None:
+    """ "capture", "padded" or None (off). NANOSERVE_GRAPH_PREFILL=padded is
+    a diagnostic (bench.gprefill_diag): the same bucketed, padded prefill
+    forward run eagerly from the same buffers, with no CUDA graph."""
+    v = os.environ.get("NANOSERVE_GRAPH_PREFILL", "")
+    if v == "padded":
+        return "padded"
+    return "capture" if (default if v == "" else v == "1") else None
 
 
 class PagedBatchState:
@@ -320,6 +334,7 @@ class PagedBatchState:
         prefix_min_tokens: int | None = None,
         graph_compile: bool = False,
         verify_attn: bool = False,
+        graph_prefill_default: bool = False,
     ):
         self.m = model
         # tensor parallel (server/tensor_parallel.py): rank 0 broadcasts each
@@ -411,13 +426,15 @@ class PagedBatchState:
                     compile_layers=graph_compile,
                     verify_attn=verify_attn,
                 )
-                if graph_prefill_enabled() and self.lora is None:
+                gp_mode = graph_prefill_mode(graph_prefill_default)
+                if gp_mode is not None and self.lora is None:
                     from .kernels.graph_prefill import GraphedPrefill
 
                     self._graph_prefill = GraphedPrefill(
                         model.model,
                         list(graph_buckets),
                         pad_id=model.tokenizer.pad_token_id or model.eos_id or 0,
+                        capture=gp_mode == "capture",
                     )
         self.block_size = block_size
         # fused: decode attention reads the pool directly (Triton kernel on

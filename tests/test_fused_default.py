@@ -749,25 +749,32 @@ print(json.dumps({{"compares": compares, "profiles": profiles}}))
 
 def test_repro_runs_the_gate_and_the_three_servers_in_two_orders(tmp_path):
     res = _repro("fused_gate,short_fd", tmp_path)
-    ((name, cmd),) = res["profiles"]
+    ((name, cmd, env),) = res["profiles"]
     assert name == "fused_gate"
+    # the captured prefill off, as when the session ran (before
+    # docs/gprefill_default.md made it the graphed engines' default)
+    assert env == {"NANOSERVE_GRAPH_PREFILL": "0"}
     assert "-m bench.fused_attn_bench gate " in cmd and "--max-tokens 64" in cmd
     assert cmd.endswith("/fused_gate.json")
     short = "--workload short --concurrency 1 8 32 --runs 3"
     engine = "paged_fused_graph_compiled"
-    # no environment: the engine's default is what the part measures
+    # no NANOSERVE_FUSED_ATTN: the engine's default is what the part
+    # measures; the captured prefill off, as when it ran
+    eager = {"NANOSERVE_GRAPH_PREFILL": "0"}
     assert res["compares"] == [
         [
             "short_fd_vllm_first",
             "vllm nanoserve_default nanoserve_default_unfused",
             engine,
             short,
+            eager,
         ],
         [
             "short_fd_nanoserve_first",
             "nanoserve_default_unfused nanoserve_default vllm",
             engine,
             short,
+            eager,
         ],
     ]
 
@@ -779,7 +786,8 @@ def test_reprod_parts_measured_without_the_launch_still_run_without_it(tmp_path)
     by_name = {c[0]: c[-1] for c in res["compares"]}
     assert by_name["headline_vllm_first"] == plain
     assert by_name["headline_nanoserve_first"] == plain
-    assert by_name["short_vllm_first"] == off == by_name["short_nanoserve_first"]
+    short = off | {"NANOSERVE_GRAPH_PREFILL": "0"}
+    assert by_name["short_vllm_first"] == short == by_name["short_nanoserve_first"]
     for block in "ab":
         assert by_name[f"ablate_full_{block}"] == plain
         assert by_name[f"ablate_no_prefix_{block}"] == plain

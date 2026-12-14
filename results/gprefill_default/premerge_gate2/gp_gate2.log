@@ -1,0 +1,60 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  29%|██▉       | 99/338 [00:00<00:00, 944.65it/s]Loading weights:  65%|██████▍   | 219/338 [00:00<00:00, 1077.87it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 1105.11it/s]
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"engine": "paged_fused_graph", "max_batch": 1, "differ": {"eager_repeat": 0, "captured": 0, "padded": 0, "captured_vs_padded": 0}, "eager_diff_max": {"eager_repeat": 0.0, "captured": 0.0546875, "padded": 0.0546875}}
+{"engine": "paged_fused_graph", "max_batch": 8, "differ": {"eager_repeat": 0, "captured": 1, "padded": 1, "captured_vs_padded": 0}, "eager_diff_max": {"eager_repeat": 0.0, "captured": 33.9560546875, "padded": 33.9560546875}}
+{"engine": "paged_fused_graph", "max_batch": 32, "differ": {"eager_repeat": 0, "captured": 3, "padded": 3, "captured_vs_padded": 0}, "eager_diff_max": {"eager_repeat": 0.0, "captured": 34.708984375, "padded": 34.708984375}}
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"engine": "paged_fused_graph_compiled", "max_batch": 1, "differ": {"eager_repeat": 0, "captured": 1, "padded": 1, "captured_vs_padded": 0}, "eager_diff_max": {"eager_repeat": 0.0, "captured": 27.576171875, "padded": 27.576171875}}
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"engine": "paged_fused_graph_compiled", "max_batch": 8, "differ": {"eager_repeat": 0, "captured": 1, "padded": 1, "captured_vs_padded": 0}, "eager_diff_max": {"eager_repeat": 0.0, "captured": 29.2406005859375, "padded": 29.2406005859375}}
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-gprefill-default/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"engine": "paged_fused_graph_compiled", "max_batch": 32, "differ": {"eager_repeat": 0, "captured": 3, "padded": 3, "captured_vs_padded": 0}, "eager_diff_max": {"eager_repeat": 0.0, "captured": 37.2109375, "padded": 37.2109375}}
+{"eager_repeatable": true, "recorder_aligned": true, "captured_equals_padded": true, "flips_vs_eager": 9, "flip_margins_ulps": [2.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0], "all_flips_small": true, "threshold_ulps": 8, "reading": "capture exact; flips are padding's rounding"}
+gate all_pass=True

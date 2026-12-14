@@ -1,0 +1,9 @@
+{
+ "parts": [
+  "gp_diag"
+ ],
+ "rc": {
+  "gp_diag": 0
+ },
+ "minutes": 4.4
+}

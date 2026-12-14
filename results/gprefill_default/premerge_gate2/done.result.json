@@ -1,0 +1,9 @@
+{
+ "parts": [
+  "gp_gate2"
+ ],
+ "rc": {
+  "gp_gate2": 0
+ },
+ "minutes": 4.1
+}
