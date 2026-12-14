@@ -10,6 +10,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -272,3 +274,98 @@ def test_every_figure_in_the_findings_is_the_breakdowns():
         f"{s['B8']['fused_0']['gpu_busy_ms_per_step']:.2f}"
     ) in f
     assert "It is not a result" in f
+
+
+# --- 2026-12-14: two corrections to the findings -------------------------------
+
+FINDINGS_BYTES = 5460
+FINDINGS_SHA256 = "b5c206c3d56d11cbb25347d678d01b1d87c6632eebaa033c43d5e9cabf6c844d"
+
+
+def test_the_findings_are_a_byte_prefix_of_the_corrected_doc():
+    raw = (ROOT / "docs" / "ttft_profile.md").read_bytes()
+    assert hashlib.sha256(raw[:FINDINGS_BYTES]).hexdigest() == FINDINGS_SHA256
+    main = git("show", "053c248b3d6e8038221e84eb966967642e391ea2:docs/ttft_profile.md")
+    assert main.returncode == 0 and main.stdout.encode() == raw[:FINDINGS_BYTES]
+    assert raw[FINDINGS_BYTES:].startswith(
+        b"\n## 2026-12-14: two corrections to the findings\n"
+    )
+
+
+def _raw(*p):
+    return json.loads(SESSION.joinpath(*p).read_text())
+
+
+def test_each_nanoserve_arms_summary_is_its_rows():
+    import statistics
+
+    for order in ("ttft_spans_a", "ttft_spans_b"):
+        for arm in (
+            "nanoserve_default",
+            "nanoserve_default_gprefill",
+            "nanoserve_prefix_default",
+        ):
+            r = _raw(order, f"{arm}.json")
+            ttft = [
+                (x["client"]["first"] - x["client"]["send"]) * 1e3 for x in r["rows"]
+            ]
+            assert r["summary"]["ttft_ms_p50"] == pytest.approx(statistics.median(ttft))
+            legs = [x["legs"] for x in r["rows"]]
+            for k, v in r["summary"]["legs_ms_p50"].items():
+                assert v == pytest.approx(statistics.median(x[k] for x in legs))
+
+
+def test_the_corrections_are_the_raw_files():
+    import statistics
+
+    c = " ".join(
+        (ROOT / "docs" / "ttft_profile.md")
+        .read_bytes()[FINDINGS_BYTES:]
+        .decode()
+        .split()
+    )
+    vb, va = _raw("ttft_spans_b", "vllm.json"), _raw("ttft_spans_a", "vllm.json")
+    assert f"order B is {vb['vllm_means']['ttft']['mean_ms']:.2f} ms, not 24.77" in c
+    t = [(x["client"]["first"] - x["client"]["send"]) * 1e3 for x in va["rows"]]
+    out = statistics.fmean(t) - va["vllm_means"]["ttft"]["mean_ms"]
+    assert f"frontend in order A {out:.2f}, not 1.86" in c
+    g = _raw("admitprof_b1_gprefill.json")
+    miss = next(s for s in g["split"] if s["path"] == "miss" and s["B"] == 1)
+    assert f"captured admission {miss['gpu_busy_ms']:.2f}, not 21.45" in c
+    legs = _raw("ttft_spans_a", "nanoserve_default.json")["summary"]["legs_ms_p50"]
+    rest = sum(
+        legs[k]
+        for k in ("request", "submit", "queue", "deliver", "handler", "response")
+    )
+    assert f"the six small legs {rest:.2f} ms, not 1.68" in c
+    assert (
+        f"come to {rest + legs['prefill'] + legs['kv_write']:.2f}, not the {legs['total']:.2f} total"
+        in c
+    )
+    bd = _bd()["ttft_c1_short"]
+    p = [
+        bd["nanoserve_prefix_default"][o]["ttft_ms_p50"]
+        - bd["nanoserve_default"][o]["ttft_ms_p50"]
+        for o in ("ttft_spans_a", "ttft_spans_b")
+    ]
+    v = [
+        bd["vllm_nopc"][o]["ttft_ms_p50"] - bd["vllm"][o]["ttft_ms_p50"]
+        for o in ("ttft_spans_a", "ttft_spans_b")
+    ]
+    assert (
+        "cache on moved its p50 by {:+.2f} and {:+.2f} ms".format(*p).replace("-", "−")
+        in c
+    )
+    assert "off by {:+.2f} and {:+.2f} ms".format(*v).replace("-", "−") in c
+    spread = max(
+        abs(r["ttft_spans_a"]["ttft_ms_p50"] - r["ttft_spans_b"]["ttft_ms_p50"])
+        for r in bd.values()
+    )
+    assert f"inside the {spread:.2f} ms between the two orders" in c
+    e = _bd()["vllm_engine_first_token"]
+    assert (
+        f"{e['cache_on_B1_ctx80']['first_token_ms']:.2f} ms with the cache on against "
+        f"{e['cache_off_B1_ctx80']['first_token_ms']:.2f} off at batch 1, and "
+        f"{e['cache_on_B8_ctx80']['first_token_ms']:.2f} against "
+        f"{e['cache_off_B8_ctx80']['first_token_ms']:.2f} at batch 8"
+    ) in c
