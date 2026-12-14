@@ -311,6 +311,17 @@ def test_slower_tokens_per_s_turns_it_off_only_when_apart_in_each_order(tmp_path
     overlap = _score(_session(tmp_path / "b", slow(0.05)))
     assert overlap["decision"]["default"] == "stays"
 
+    def slower_overlapping(c, o, n, v):
+        # 0.95 x eager with runs +0%, +4%, +8%: lower mean, ranges overlap
+        if (c, n) == (8, "default"):
+            return (v[0], BASE["eager"][1] * 0.95, v[2], 0.04)
+        return v
+
+    s = _score(_session(tmp_path / "d", slower_overlapping))
+    for x in s["session"]["cells"]["8"].values():
+        assert x["default_over_eager"] < 1 and not x["default_eager_apart"]
+    assert s["decision"]["default"] == "stays"
+
     def one_order(c, o, n, v):
         return slow(0.001)(c, o, n, v) if o == "vllm_first" else v
 
@@ -368,7 +379,9 @@ def test_a_gate_rc_other_than_0_fails_it(tmp_path):
         {"env": {"vllm_first": {"NANOSERVE_GRAPH_PREFILL": "1"}}},
         {"env": {"nanoserve_first": {"NANOSERVE_FUSED_ATTN": "1"}}},
         {"errors": 1},
-        {"git": {"vllm_first": "abc123d", "nanoserve_first": "fff0000"}},
+        # two commits, both prefixes of the pinned setup sha: only the
+        # one-commit rule fails it
+        {"git": {"vllm_first": "abc123d", "nanoserve_first": "abc123de"}},
         {
             "info": lambda c, o, n: (
                 {"graph_prefill": [[1, 16]]} if n == "eager" else None
@@ -583,3 +596,94 @@ def test_the_gate_addendum_is_the_gate_files():
     m = [f["ref_margin_ulps"] for f in g["gate"]["flips_vs_eager"]]
     assert "the same 9 rows as in the diagnostic's second run" in d
     assert f"at 0 to {max(m):.0f} ulps of eager's top logit" in d and min(m) == 0
+
+
+# --- the verifier's read of 6fe3959: item 1's remaining rules ------------------
+
+
+def _compare_file(d, order, fn):
+    p = d / f"short_gp_{order}.json"
+    x = json.loads(p.read_text())
+    fn(x)
+    p.write_text(json.dumps(x))
+
+
+@pytest.mark.parametrize(
+    "breakage",
+    ["incomplete", "compare_rc", "vllm_version", "not_t4", "dirty_compare", "two_runs"],
+)
+def test_item_1_rules_on_the_compare_files(tmp_path, breakage):
+    d = _session(tmp_path)
+    assert _score(d)["items"]["1"]["hit"]
+    o = "nanoserve_first"
+    if breakage == "incomplete":
+        _compare_file(d, o, lambda x: x.update(complete=False))
+    elif breakage == "compare_rc":
+        (d / f"short_gp_{o}.result.json").write_text(json.dumps({"rc": 1}))
+    elif breakage == "vllm_version":
+        _compare_file(d, o, lambda x: x["environment"].update(vllm="0.33.0"))
+    elif breakage == "not_t4":
+        _compare_file(d, o, lambda x: x["environment"].update(gpu="NVIDIA L4"))
+    elif breakage == "dirty_compare":
+        _compare_file(d, o, lambda x: x["environment"].update(git_dirty=True))
+    else:
+
+        def drop(x):
+            for c in x["cells"]:
+                c["runs"] = c["runs"][:2]
+
+        _compare_file(d, o, drop)
+    assert not _score(d)["items"]["1"]["hit"]
+
+
+def test_the_gate_and_the_diagnostic_build_captured_as_the_default():
+    from bench.gprefill_diag import ARMS
+
+    assert dict(ARMS) == {"eager": "0", "eager_repeat": "0", "captured": None,
+                          "padded": "padded"}  # fmt: skip
+
+
+# --- 2026-12-14: two corrections ------------------------------------------------
+
+GATE_ADDENDUM_BYTES = 9664
+GATE_ADDENDUM_SHA256 = (
+    "6ea56a515261b4ab37d7edbcd1f4940d925ae93599d0b82ea2ea294e33b8c468"
+)
+
+
+def test_the_corrections_follow_the_gate_addendum_and_hold():
+    import hashlib
+
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    assert hashlib.sha256(raw[:GATE_ADDENDUM_BYTES]).hexdigest() == GATE_ADDENDUM_SHA256
+    d = " ".join(raw[GATE_ADDENDUM_BYTES:].decode().split())
+    assert d.startswith("## 2026-12-14: two corrections")
+    # spec_graph builds a graphed state with no default: opt-in
+    spec = (ROOT / "server" / "spec_graph.py").read_text()
+    assert "graphs=True" in spec and "graph_prefill_default" not in spec
+    assert "unset or `0` it does not capture, `=1` it does" in d
+    # what run 2 compared between captured and padded
+    g = json.loads(
+        (ROOT / "results/gprefill_default/diag_run2/gp_diag.json").read_text()
+    )
+    cells = g["cells"]
+    assert all(
+        c["eager_diff_max"]["captured"] == c["eager_diff_max"]["padded"] for c in cells
+    )
+    pairs = [
+        (a, b)
+        for c in cells
+        for a, b in zip(c["pairs"]["captured"]["rows"], c["pairs"]["padded"]["rows"])
+    ]
+    assert len(pairs) == 9 and all(
+        a["arm_top"][:4] == b["arm_top"][:4] for a, b in pairs
+    )
+    assert "the same top two logits at each of the 9 flips" in d
+    assert "No file compares their logits with each other." in d
+    plain = (ROOT / "scripts" / "t4_vllm_plain.py").read_text()
+    assert (
+        'SHA = "6ce671738fd5297a247f2dac50e14238ed0ee4cf"' in plain
+        and "(`6ce6717`)" in d
+    )
+    kag = (ROOT / "scripts" / "kaggle_vllm_compare.py").read_text()
+    assert 'SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")' in kag

@@ -194,3 +194,21 @@ steps, at 0 to 2 ulps of eager's top logit.
 
 No timing was recorded. The scored session runs after this pull request
 merges, at the wrapper's pin.
+
+## 2026-12-14: two corrections (the verifier's read of `6fe3959`)
+
+- "The change" says `spec_graph` never builds the capture. It builds a
+  graphed state of its own with no default (`server/spec_graph.py`), so it
+  stays opt-in: unset or `0` it does not capture, `=1` it does, as the
+  first doc and the kernel's docstring say. Tensor parallel, LoRA, the
+  two-GPU pipeline and engines off CUDA never build it.
+- "Why a second one" says captured and padded gave "the same logits". No
+  file compares their logits with each other. What the diagnostic's second
+  run shows is the same tokens in all six cells, the same admissions, the
+  same max logit difference from eager in every cell, and the same top two
+  logits at each of the 9 flips.
+
+And a note on scope: `scripts/kaggle_vllm_compare.py` runs whatever
+commit it is given (`NANOSERVE_SHA`); given main after this merges, it
+measures with the new default. `scripts/t4_vllm_plain.py` pins a commit
+from before it (`6ce6717`).
