@@ -1544,6 +1544,15 @@ def test_the_two_cpu_counts_are_different_measures():
         "the container's CPU count differed",
     ):
         assert said in old and f'"{said}"' in f
+    assert (
+        "The two numbers are different measures, and they do not show a "
+        "different container:"
+    ) in f
+    assert "What the files do show as different between the two sessions:" in f
+    assert (
+        "The run section names 4 CPU cores and 16 GB, and no file of this "
+        "session records how many cores the container was limited to."
+    ) in f
     # the 4 is the nproc command, the 20 is os.cpu_count()
     plain = (ROOT / "scripts" / "t4_vllm_plain.py").read_text()
     assert "status --short | wc -l; nproc; " in plain and "cpu_count" not in plain
