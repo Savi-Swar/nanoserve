@@ -296,3 +296,69 @@ def test_the_first_runs_addendum_is_its_files():
     m = g["verdict"]["flip_margins_ulps"]
     assert f"({min(m):.0f} to {max(m):.0f} ulps)" in d
     assert g["verdict"]["reading"] == "large-margin flip" and '"large-margin flip"' in d
+
+
+# --- 2026-12-14: the second run -----------------------------------------------
+
+RUN1_BYTES = 16876
+RUN1_SHA256 = "379f1dc95be34d4a4efa8a7a5a1a3a2f91c0cc75b32a30de6b6ae788962fc1fd"
+
+
+def test_the_second_runs_addendum_is_its_files():
+    import hashlib
+    import json
+
+    from bench.gprefill_diag import SMALL_MARGIN_ULPS, verdict
+    from tests.test_gprefill_default import ROOT
+
+    raw = (ROOT / "docs" / "gprefill_default.md").read_bytes()
+    assert hashlib.sha256(raw[:RUN1_BYTES]).hexdigest() == RUN1_SHA256
+    d = " ".join(raw[RUN1_BYTES:].decode().split())
+    assert d.startswith("## 2026-12-14: the diagnostic's second run: reading 4")
+    run = ROOT / "results" / "gprefill_default" / "diag_run2"
+    g = json.loads((run / "gp_diag.json").read_text())
+    setup = json.loads((run / "setup.result.json").read_text())
+    rc = json.loads((run / "gp_diag.result.json").read_text())
+    assert setup["sha"].startswith("3891fd8") and not setup["dirty"] and rc["rc"] == 0
+    assert f"{setup['minutes']} minutes of setup and {rc['minutes']} of diagnostic" in d
+    cells = g["cells"]
+    # the verdict recomputes from the cells, and it is reading 4
+    assert verdict(cells) == g["verdict"]
+    assert g["verdict"]["reading"] == "capture exact; flips are padding's rounding"
+    assert all(
+        a["aligned"]["mismatched"] == 0 for c in cells for a in c["arms"].values()
+    )
+    assert all(a["aligned"]["steps"] > 0 for c in cells for a in c["arms"].values())
+    assert all(
+        c["eager_diff_max"]["captured"] == c["eager_diff_max"]["padded"] for c in cells
+    )
+    flips = [r for c in cells for r in c["pairs"]["captured"]["rows"]]
+    pad = [r for c in cells for r in c["pairs"]["padded"]["rows"]]
+    assert [(r["row"], r["step"]) for r in flips] == [
+        (r["row"], r["step"]) for r in pad
+    ]
+    m = [r["ref_margin_ulps"] for r in flips]
+    assert len(flips) == 9 and max(m) <= SMALL_MARGIN_ULPS
+    assert f"is {min(m):.0f} to {max(m):.0f} fp16 ulps" in d
+    ties = sum(r["ref_margin"] == 0 for r in flips)
+    assert f"(0 at {ties} of the 9: an exact tie in fp16)" in d
+    near = max(max(r["eager_diff_max_before"], r["eager_diff_at"]) for r in flips)
+    assert f"at most {near:g} from eager's" in d
+    # every flip's recorded top two are the two tokens the builds chose
+    for c in cells:
+        for r in c["pairs"]["captured"]["rows"]:
+            assert r["ref_top"][4] == r["ref_token"]
+            assert {r["ref_token"], r["token"]} == {r["ref_top"][0], r["ref_top"][2]}
+    big = [
+        c["eager_diff_max"]["captured"]
+        for c in cells
+        if c["pairs"]["captured"]["rows_differ"]
+    ]
+    assert f"reaches {int(min(big))} to {int(max(big))} in the cells" in d
+    b1 = next(
+        c
+        for c in cells
+        if c["engine"] == "paged_fused_graph_compiled" and c["max_batch"] == 1
+    )
+    (r,) = b1["pairs"]["captured"]["rows"]
+    assert f"an {b1['prompt_tokens'][r['row']]}-token prompt padded to 24" in d

@@ -330,3 +330,36 @@ steps are not the tokens'", before the margin rule applies.
 The diagnostic runs once more at the head that carries this fix, with the
 plan and the four readings above unchanged, and the 8-ulp threshold as
 it was. Its result, not this run's, decides.
+
+## 2026-12-14: the diagnostic's second run: reading 4
+
+At `3891fd8`, with the fixed recorder, on a Modal T4C4, spawned 21:13:01Z,
+free credits: 1.7 minutes of setup and 4.4 of diagnostic, rc 0. Files:
+[diag_run2](../results/gprefill_default/diag_run2/).
+
+- Every record's sampled token is the token emitted at its index, in every
+  build of every cell: the margins below are at the flips.
+- Eager and eager_repeat gave the same tokens in all six cells.
+- Captured and padded gave the same tokens in all six cells, admitted the
+  same batches, and had the same max logit difference from eager in every
+  cell.
+- Against eager, the same 9 rows in five cells differ in captured and in
+  padded. Eager's top-two margin at each flip is 0 to 2 fp16 ulps of its
+  top logit (0 at 4 of the 9: an exact tie in fp16). Before and at each
+  flip, the captured logits are at most 0.0625 from eager's.
+
+By the rule written before the run that is reading 4: the capture is
+exact against the same forward run eagerly, and the flips come from
+padding's rounding. Padding the prompt to a bucket changes the sums enough
+to tip near ties, and once a row takes the other token, its later tokens
+follow from a different context. That is why the max logit difference
+reaches 27 to 37 in the cells with a flip. It happens at max batch 1 too
+(`paged_fused_graph_compiled`, an 18-token prompt padded to 24): batch
+padding is not needed for it.
+
+So the gate this doc pre-registered stays failed, as it ran. What follows
+is the decision made before the run: a new pull request pre-registers a
+new gate, captured against padded eager token for token, with the flips
+against eager reported with their margins and not gated, before any scored
+session. This pull request carries the record; the default goes forward,
+if it does, in that one.
