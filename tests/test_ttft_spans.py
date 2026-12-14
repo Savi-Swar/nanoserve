@@ -153,6 +153,38 @@ def test_every_request_of_many_has_its_reads_in_order(served):
     assert bad == []
 
 
+def test_the_write_read_is_taken_before_the_first_piece_is_written(
+    tmp_path, monkeypatch
+):
+    """Deterministic form of the ordering: write_time is read before the
+    handler's first _sse call (the first text piece) begins."""
+    from server.service import InferenceService, make_handler
+    from tests.tiny import tiny_runner
+
+    spans = tmp_path / "spans.jsonl"
+    monkeypatch.setenv("NANOSERVE_TTFT_SPANS", str(spans))
+    svc = InferenceService(tiny_runner(), engine="paged", max_batch=2, num_blocks=64)
+    handler = make_handler(svc)
+    calls = []
+    orig = handler._sse
+
+    def timed(self, obj):
+        calls.append(time.perf_counter())
+        return orig(self, obj)
+
+    monkeypatch.setattr(handler, "_sse", timed)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        c = ts.one(httpd.server_address[1], "tiny", "hello", 3, {}, "cd" * 16)
+        row = _lines(spans, 1)[0]
+    finally:
+        httpd.shutdown()
+        svc.stop()
+    assert c["error"] is None and len(calls) >= 2
+    assert row["push_time"] <= row["write_time"] <= calls[0]
+
+
 def test_an_unwritable_span_path_does_not_raise(tmp_path, monkeypatch, capsys):
     from server.request import Request, SamplingParams
     from server.service import InferenceService
