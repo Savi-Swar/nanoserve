@@ -915,3 +915,160 @@ def test_the_readme_quotes_the_committed_outcome():
         f"falls from {min(first):.1f} to {max(first):.1f} ms to {min(rest):.1f} to "
         f"{max(rest):.1f} ms at concurrency 1" in readme
     )
+
+
+def _edit_tokens(factor, fam="vllm", only=None):
+    """Scale one server's tokens/s (and nothing else) in the files `only`
+    selects (all of them by default)."""
+
+    def edit(d, c, order):
+        if only and not only(c, order):
+            return
+        for cell in d["cells"]:
+            if ds.family(cell["server"]) == fam:
+                for r in cell["runs"]:
+                    r["tokens_per_s"] *= factor
+
+    return edit
+
+
+def _edit_accepted(d, c, order):
+    if c == 4 and order == "nanoserve_first":
+        for cell in d["cells"]:
+            if ds.family(cell["server"]) == "nanoserve":
+                cell["spec_counters"]["nanoserve_spec_accepted_tokens_total"] -= 300
+
+
+def _edit_step_time(d, c, order):
+    # longer decode per request at c1, tokens/s as recorded: step time only
+    if c == 1:
+        for cell in d["cells"]:
+            if ds.family(cell["server"]) == "nanoserve":
+                for r in cell["runs"]:
+                    for s in r["samples"]:
+                        s["t_end"] = s["t_first"] + (s["t_end"] - s["t_first"]) * 1.25
+
+
+@pytest.mark.parametrize(
+    "base, other, item",
+    [
+        # both miss item 2 (1.10 and 1.26 times vLLM); only the second is a win
+        (_edit_tokens(1 / 1.10), _edit_tokens(1 / 1.26), "1"),
+        # in the band against 1.08: no win either way
+        (None, _edit_tokens(1 / 1.08), "2"),
+        (None, _edit_accepted, "3"),
+        (None, _edit_step_time, "4"),
+    ],
+)
+def test_agree_is_false_when_one_item_differs(tmp_path, base, other, item):
+    a = os.path.dirname(_scored_from_tuning(tmp_path / "a", edit=base)[0])
+    b = os.path.dirname(_scored_from_tuning(tmp_path / "b", edit=other)[0])
+    out = ds.outcome({"first": a, "second": b}, runs=1)
+    held = {
+        n: {i: v["holds"] for i, v in s["items"].items()}
+        for n, s in out["sessions"].items()
+    }
+    differing = [i for i in "1234" if held["first"][i] != held["second"][i]]
+    assert differing == [item], held
+    assert not out["agree"]
+    same = ds.outcome({"first": b, "second": b}, runs=1)
+    assert same["agree"]
+
+
+def test_card_pools_the_clock_per_server_and_concurrency(tmp_path):
+    def clocks(d, c, order):
+        for cell in d["cells"]:
+            nano = ds.family(cell["server"]) == "nanoserve"
+            for r in cell["runs"]:
+                g = r["gpu_during"]
+                if c == 1:  # apart: 900 and 910 against 1,000 and 1,020
+                    g["sm_mhz_mean"] = (
+                        (900.0 if order == "vllm_first" else 910.0)
+                        if nano
+                        else (1000.0 if order == "vllm_first" else 1020.0)
+                    )
+                else:  # overlapping: 1,000 and 1,100 against 1,050 and 1,150
+                    g["sm_mhz_mean"] = (
+                        (1000.0 if order == "vllm_first" else 1100.0)
+                        if nano
+                        else (1050.0 if order == "vllm_first" else 1150.0)
+                    )
+                g["power_w_mean"] = 60.0 if nano else 70.0
+                g["throttle_seen"] = ["sw_power_cap"] if order == "vllm_first" else []
+                g["throttle_share"] = 0.5 if order == "vllm_first" else 0.0
+
+    rows = ds.card(_scored_from_tuning(tmp_path, edit=clocks))
+    by = {(r["concurrency"], r["family"]): r for r in rows}
+    assert len(rows) == 4 and all(r["runs"] == 2 for r in rows)
+    n1, v1 = by[(1, "nanoserve")], by[(1, "vllm")]
+    assert (n1["sm_mhz_min"], n1["sm_mhz_mean"], n1["sm_mhz_max"]) == (
+        900.0,
+        905.0,
+        910.0,
+    )
+    assert n1["clock_ratio"] == v1["clock_ratio"] == pytest.approx(905 / 1010)
+    assert n1["clock_apart"] and v1["clock_apart"]
+    n4 = by[(4, "nanoserve")]
+    assert n4["clock_ratio"] == pytest.approx(1050 / 1100) and not n4["clock_apart"]
+    assert n1["power_w_mean"] == 60.0 and v1["power_w_mean"] == 70.0
+    assert n1["throttle_seen"] == ["sw_power_cap"]
+    assert (n1["throttle_share_min"], n1["throttle_share_max"]) == (0.0, 0.5)
+
+
+def test_the_card_paragraph_is_the_files_():
+    out, flat = _committed_outcome(), _flat_doc()
+    rows = [r for s in out["sessions"].values() for r in s["card"]]
+    assert len(rows) == 8 and all(r["runs"] == 10 for r in rows)
+    assert all(r["throttle_seen"] == ["sw_power_cap"] for r in rows)
+    assert all(r["clock_apart"] and r["clock_ratio"] < 1 for r in rows)
+    lo = min(r["throttle_share_min"] for r in rows)
+    hi = max(r["throttle_share_max"] for r in rows)
+    assert (
+        f"`sw_power_cap` in {100 * lo:.0f}% to {100 * hi:.0f}% of the samples" in flat
+    )
+    watts = [r["power_w_mean"] for r in rows]
+    assert f"at {min(watts):.0f} to {max(watts):.0f} W for either server" in flat
+    ratios = [r["clock_ratio"] for r in rows]
+    assert (
+        f"was {min(ratios):.3f} to {max(ratios):.3f} of the clock during vLLM's" in flat
+    )
+    below = f"{100 * (1 - max(ratios)):.0f}% to {100 * (1 - min(ratios)):.0f}%"
+    assert f"the card clocking nanoserve {below} lower" in flat
+    assert (
+        f"the card ran nanoserve {below} slower than vLLM under its power cap" in flat
+    )
+    # the tuning files hold the reading under load too
+    with open(
+        os.path.join(ROOT, "results", "draftk", "tune", "draftk_tune_t4_pass_a.json")
+    ) as f:
+        tune = json.load(f)
+    assert all(
+        r["gpu_during"]["sm_mhz_mean"] > 0 for c in tune["cells"] for r in c["runs"]
+    )
+    # version 2's machine against version 3's, cell by cell and server by server
+    v3, v2 = (
+        out["sessions"][n]["score"]["concurrency"]
+        for n in ("version 3 (scored)", "version 2")
+    )
+    gain = [
+        100 * (sum(v2[c][o][k]) / sum(v3[c][o][k]) - 1)
+        for c in ("1", "4")
+        for o in ds.ORDERS
+        for k in ("nanoserve_tokens_per_s", "vllm_tokens_per_s")
+    ]
+    assert (
+        f"tokens per second were {min(gain):.1f}% to {max(gain):.1f}% above version 3's"
+        in flat
+    )
+    card = {
+        n: {(r["concurrency"], r["family"]): r["sm_mhz_mean"] for r in s["card"]}
+        for n, s in out["sessions"].items()
+    }
+    assert all(
+        card["version 2"][k] > card["version 3 (scored)"][k] for k in card["version 2"]
+    )
+    readme = " ".join(open(os.path.join(ROOT, "README.md")).read().split())
+    assert (
+        f"its clock during nanoserve's runs was {min(ratios):.3f} to {max(ratios):.3f} of its clock "
+        "during vLLM's" in readme
+    )

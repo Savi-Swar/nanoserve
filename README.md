@@ -732,7 +732,9 @@ nanoserve served 0.971 and 0.980 of vLLM's tokens per second at concurrency
 1 and 0.941 and 0.946 at 4; in the second, 0.970 and 0.974, and 0.943 and
 0.943. No cell is a win. nanoserve's lookup takes 4.5% fewer verify steps
 (5.447 tokens per step against 5.204), and its step is 5.9% and 6.7% longer
-than vLLM's at concurrency 1. From its second run of the same prompts on,
+than vLLM's at concurrency 1. The card sat at its power cap in every run,
+and its clock during nanoserve's runs was 0.903 to 0.944 of its clock
+during vLLM's, so that step time was not measured at equal clocks. From its second run of the same prompts on,
 vLLM's median time to first token falls from 84.5 to 92.1 ms to 46.1 to
 48.6 ms at concurrency 1. The tuning pass ran each cell once and did not
 see that, so the prediction's ratio band (0.97 to 1.04) missed on the low

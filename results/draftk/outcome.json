@@ -291,6 +291,72 @@
       5.816579739216561
      ]
     }
+   ],
+   "card": [
+    {
+     "concurrency": 1,
+     "family": "nanoserve",
+     "runs": 10,
+     "sm_mhz_mean": 1015.4,
+     "sm_mhz_min": 990.0,
+     "sm_mhz_max": 1028.75,
+     "power_w_mean": 65.60118333333334,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9833333333333333,
+     "throttle_share_max": 0.9833333333333333,
+     "clock_ratio": 0.9034431229183179,
+     "clock_apart": true
+    },
+    {
+     "concurrency": 1,
+     "family": "vllm",
+     "runs": 10,
+     "sm_mhz_mean": 1123.922440983376,
+     "sm_mhz_min": 1089.8275862068965,
+     "sm_mhz_max": 1231.0526315789473,
+     "power_w_mean": 66.24718926425503,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9821428571428571,
+     "throttle_share_max": 0.9830508474576272,
+     "clock_ratio": 0.9034431229183179,
+     "clock_apart": true
+    },
+    {
+     "concurrency": 4,
+     "family": "nanoserve",
+     "runs": 10,
+     "sm_mhz_mean": 1079.2896825396824,
+     "sm_mhz_min": 1050.5555555555557,
+     "sm_mhz_max": 1132.2222222222222,
+     "power_w_mean": 65.18177513227513,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9629629629629629,
+     "throttle_share_max": 0.9642857142857143,
+     "clock_ratio": 0.9270779107985123,
+     "clock_apart": true
+    },
+    {
+     "concurrency": 4,
+     "family": "vllm",
+     "runs": 10,
+     "sm_mhz_mean": 1164.1844444444446,
+     "sm_mhz_min": 1144.8,
+     "sm_mhz_max": 1186.2,
+     "power_w_mean": 65.44785925925926,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.96,
+     "throttle_share_max": 0.9629629629629629,
+     "clock_ratio": 0.9270779107985123,
+     "clock_apart": true
+    }
    ]
   },
   "version 2": {
@@ -582,6 +648,72 @@
       5.539546347059585,
       5.58524658627439
      ]
+    }
+   ],
+   "card": [
+    {
+     "concurrency": 1,
+     "family": "nanoserve",
+     "runs": 10,
+     "sm_mhz_mean": 1127.6806576640315,
+     "sm_mhz_min": 1094.4915254237287,
+     "sm_mhz_max": 1181.0526315789473,
+     "power_w_mean": 66.57766758948804,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9824561403508771,
+     "throttle_share_max": 0.9830508474576272,
+     "clock_ratio": 0.9156675082132362,
+     "clock_apart": true
+    },
+    {
+     "concurrency": 1,
+     "family": "vllm",
+     "runs": 10,
+     "sm_mhz_mean": 1231.539448051948,
+     "sm_mhz_min": 1188.2142857142858,
+     "sm_mhz_max": 1315.7142857142858,
+     "power_w_mean": 67.33708766233767,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9818181818181818,
+     "throttle_share_max": 0.9821428571428571,
+     "clock_ratio": 0.9156675082132362,
+     "clock_apart": true
+    },
+    {
+     "concurrency": 4,
+     "family": "nanoserve",
+     "runs": 10,
+     "sm_mhz_mean": 1203.923076923077,
+     "sm_mhz_min": 1182.1153846153845,
+     "sm_mhz_max": 1225.9615384615386,
+     "power_w_mean": 66.42211538461538,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9615384615384616,
+     "throttle_share_max": 0.9615384615384616,
+     "clock_ratio": 0.9441791979845927,
+     "clock_apart": true
+    },
+    {
+     "concurrency": 4,
+     "family": "vllm",
+     "runs": 10,
+     "sm_mhz_mean": 1275.1001923076924,
+     "sm_mhz_min": 1250.625,
+     "sm_mhz_max": 1291.25,
+     "power_w_mean": 66.80132512820514,
+     "throttle_seen": [
+      "sw_power_cap"
+     ],
+     "throttle_share_min": 0.9583333333333334,
+     "throttle_share_max": 0.9615384615384616,
+     "clock_ratio": 0.9441791979845927,
+     "clock_apart": true
     }
    ]
   }

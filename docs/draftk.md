@@ -349,6 +349,17 @@ grounded-edit is closed as the 1.15 candidate on this card and model.
 | version 2 | 4 | vllm first | nanoserve | 88.4, 87.6, 88.7, 87.5, 89.9 | 5.74, 5.73, 5.77, 5.79, 5.77 |
 | version 2 | 4 | nanoserve first | nanoserve | 86.5, 87.5, 89.9, 88.4, 88.5 | 5.76, 5.77, 5.81, 5.79, 5.85 |
 | version 2 | 4 | nanoserve first | vllm | 136.1, 96.9, 98.2, 96.9, 98.0 | 5.82, 5.54, 5.63, 5.54, 5.59 |
+
+| Session | Concurrency | Server | SM clock MHz during runs, mean (range over 10 runs) | nanoserve / vLLM | power W | throttle (share of samples) |
+|---|---|---|---|---|---|---|
+| version 3 (scored) | 1 | nanoserve | 1,015 (990 to 1,029) | 0.903 | 65.6 | sw_power_cap (0.98) |
+| version 3 (scored) | 1 | vllm | 1,124 (1,090 to 1,231) |  | 66.2 | sw_power_cap (0.98) |
+| version 3 (scored) | 4 | nanoserve | 1,079 (1,051 to 1,132) | 0.927 | 65.2 | sw_power_cap (0.96) |
+| version 3 (scored) | 4 | vllm | 1,164 (1,145 to 1,186) |  | 65.4 | sw_power_cap (0.96) |
+| version 2 | 1 | nanoserve | 1,128 (1,094 to 1,181) | 0.916 | 66.6 | sw_power_cap (0.98) |
+| version 2 | 1 | vllm | 1,232 (1,188 to 1,316) |  | 67.3 | sw_power_cap (0.98) |
+| version 2 | 4 | nanoserve | 1,204 (1,182 to 1,226) | 0.944 | 66.4 | sw_power_cap (0.96) |
+| version 2 | 4 | vllm | 1,275 (1,251 to 1,291) |  | 66.8 | sw_power_cap (0.96) |
 <!-- draftk-outcome:end -->
 
 `python -m bench.draftk_summary outcome` writes these tables
@@ -401,6 +412,18 @@ lookup commits 5.447 tokens per verify step against vLLM's 5.204, which is
 c1 in version 3 and 6.7% longer in version 2. Both servers peak at k=12
 (the tuning curve), so a longer draft does not change this.
 
+**The card clocked lower during nanoserve's runs.** Every run of both
+servers in both sessions had the card at its software power cap
+(`sw_power_cap` in 96% to 98% of the samples taken during a run, at 65 to
+67 W for either server). Under that cap the mean SM clock during
+nanoserve's runs was 0.903 to 0.944 of the clock during vLLM's, and the two
+servers' ten-run ranges are apart at both concurrencies in both sessions
+(the last table above). So the 5.9% and 6.7% longer step was measured with
+the card clocking nanoserve 6% to 10% lower. This run does not say why the
+clock differs, or how much of the step it accounts for. The tuning
+section's limit said the reading under load is not recorded. That was
+wrong: each run's `gpu_during` holds it, in the tuning files too.
+
 **vLLM's first run of a cell is its slowest, and the tuning pass measured
 only first runs.** In every vLLM cell the first run's median time to first
 token is 84.5 to 92.1 ms at c1 and 136.1 to 148.9 ms at c4. On runs 2 to 5,
@@ -427,8 +450,11 @@ model.
 
 ### Limits
 
-- One card and one model, two sessions on the same day. Version 2's
-  machine was 3% to 4% faster for both servers than version 3's.
+- One card and one model, two sessions on the same day. Cell by cell,
+  version 2's tokens per second were 2.3% to 4.5% above version 3's for
+  both servers, and its clocks were higher too.
+- The step-time comparison is not at equal clocks: the card ran nanoserve
+  6% to 10% slower than vLLM under its power cap, as above.
 - The picks came from a tuning pass with one run per cell and pass. For
   vLLM those were first runs, so the pass did not see the speed vLLM
   reaches on repeated prompts. The picks may still be right (k=12 led for

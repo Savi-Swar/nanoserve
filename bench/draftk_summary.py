@@ -325,6 +325,48 @@ def session_files(directory: str) -> list[str]:
     ]
 
 
+def card(paths: list[str]) -> list[dict[str, Any]]:
+    """What the harness sampled from the GPU while each server's runs were
+    in flight (each run's gpu_during), pooled per concurrency and server
+    over both orders: the SM clock, the power draw and the throttle reasons.
+    `clock_ratio` is nanoserve's mean clock over vLLM's at that concurrency,
+    and `clock_apart` says whether the two servers' per-run ranges are
+    disjoint."""
+    pooled: dict[tuple[int, str], list[dict[str, Any]]] = {}
+    for c in load_cells(paths):
+        key = (c["concurrency"], family(c["server"]))
+        pooled.setdefault(key, []).extend(r["gpu_during"] for r in c["runs"])
+    rows = []
+    for (conc, fam), g in sorted(pooled.items()):
+        mhz = [x["sm_mhz_mean"] for x in g]
+        rows.append(
+            {
+                "concurrency": conc,
+                "family": fam,
+                "runs": len(g),
+                "sm_mhz_mean": statistics.fmean(mhz),
+                "sm_mhz_min": min(mhz),
+                "sm_mhz_max": max(mhz),
+                "power_w_mean": statistics.fmean(x["power_w_mean"] for x in g),
+                "throttle_seen": sorted({t for x in g for t in x["throttle_seen"]}),
+                "throttle_share_min": min(x["throttle_share"] for x in g),
+                "throttle_share_max": max(x["throttle_share"] for x in g),
+            }
+        )
+    by = {(r["concurrency"], r["family"]): r for r in rows}
+    for r in rows:
+        n, v = (
+            by.get((r["concurrency"], "nanoserve")),
+            by.get((r["concurrency"], "vllm")),
+        )
+        if n and v:
+            r["clock_ratio"] = n["sm_mhz_mean"] / v["sm_mhz_mean"]
+            r["clock_apart"] = (
+                n["sm_mhz_max"] < v["sm_mhz_min"] or v["sm_mhz_max"] < n["sm_mhz_min"]
+            )
+    return rows
+
+
 def outcome(sessions: dict[str, str], runs: int = PRED_RUNS) -> dict[str, Any]:
     """predict() for each named session directory. The first name is the
     scored session; `agree` says whether every session returns the same
@@ -346,6 +388,7 @@ def outcome(sessions: dict[str, str], runs: int = PRED_RUNS) -> dict[str, Any]:
                     }
                 )
         res[name]["timing"] = timing
+        res[name]["card"] = card(session_files(d))
     held = [{i: v["holds"] for i, v in r["items"].items()} for r in res.values()]
     return {
         "scored": next(iter(sessions)),
@@ -413,6 +456,23 @@ def render_outcome(out: dict[str, Any]) -> str:
                 f"| {n} | {t['concurrency']} | {t['order'].replace('_', ' ')} | "
                 f"{t['family']} | {', '.join(f'{x:.1f}' for x in t['ttft_p50_ms'])} | "
                 f"{', '.join(f'{x:.2f}' for x in t['tpot_p50_ms'])} |"
+            )
+    lines += [
+        "",
+        "| Session | Concurrency | Server | SM clock MHz during runs, mean (range over 10 runs) "
+        "| nanoserve / vLLM | power W | throttle (share of samples) |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for n in names:
+        for r in out["sessions"][n]["card"]:
+            ratio = f"{r['clock_ratio']:.3f}" if r["family"] == "nanoserve" else ""
+            lo, hi = f"{r['throttle_share_min']:.2f}", f"{r['throttle_share_max']:.2f}"
+            share = lo if lo == hi else f"{lo} to {hi}"
+            lines.append(
+                f"| {n} | {r['concurrency']} | {r['family']} | {r['sm_mhz_mean']:,.0f} "
+                f"({r['sm_mhz_min']:,.0f} to {r['sm_mhz_max']:,.0f}) | {ratio} | "
+                f"{r['power_w_mean']:.1f} | {', '.join(r['throttle_seen'])} "
+                f"({share}) |"
             )
     return "\n".join(lines) + "\n"
 

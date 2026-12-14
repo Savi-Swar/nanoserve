@@ -4221,6 +4221,16 @@
    "text": "48.6",
    "expr": "max([v for s in j('results/draftk/outcome.json')['sessions'].values() for x in s['timing'] if x['family']=='vllm' and x['concurrency']==1 for v in x['ttft_p50_ms'][1:]])",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.903",
+   "expr": "min([r['clock_ratio'] for s in j('results/draftk/outcome.json')['sessions'].values() for r in s['card']])",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.944",
+   "expr": "max([r['clock_ratio'] for s in j('results/draftk/outcome.json')['sessions'].values() for r in s['card']])",
+   "fmt": "{:.3f}"
   }
  ]
 }
