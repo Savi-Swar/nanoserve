@@ -400,18 +400,24 @@ def test_the_gate_fails_when_the_off_arm_launches(m, on_gpu, monkeypatch):
     assert not cell["pass"]
 
 
+def _arm(tokens, flag, kernel, fallback=0, warm=0):
+    return {
+        "tokens": tokens,
+        "flag": flag,
+        "kernel_launches": kernel,
+        "kernel_launches_build": 0,
+        "warm_launches": warm,
+        "fallback_launches": fallback,
+    }
+
+
 def _scripted(monkeypatch, off=None, on=None, tokens=None):
     """gate_cell over made-up arms: a clean off arm and a clean default arm
     on a GPU, each with the given fields changed."""
     from bench import fused_attn_bench as fab
 
     toks = tokens or [[1] * n for n in fab.gate_lengths(4, 8)]
-    arms = [
-        {"tokens": toks, "flag": "0", "kernel_launches": 0, "fallback_launches": 0}
-        | (off or {}),
-        {"tokens": toks, "flag": "1", "kernel_launches": 56, "fallback_launches": 0}
-        | (on or {}),
-    ]
+    arms = [_arm(toks, "0", 0) | (off or {}), _arm(toks, "1", 56) | (on or {})]
     monkeypatch.setattr(fab, "gate_once", lambda *a: arms.pop(0))
     runner = types.SimpleNamespace(device=types.SimpleNamespace(type="cuda"))
     return fab.gate_cell(runner, None, [[0]] * 4, 2, 8)
@@ -436,6 +442,10 @@ def test_the_scripted_gate_passes_when_nothing_is_off(monkeypatch):
         ({"flag": "1"}, None, None),
         ({"kernel_launches": 3}, None, None),
         ({"fallback_launches": 3}, None, None),
+        # the off arm compiled the launch's kernels: something installed it
+        ({"warm_launches": 4}, None, None),
+        # a default arm that only compiled them never ran one in a forward
+        (None, {"kernel_launches": 0, "warm_launches": 4}, None),
         # both arms cut one request short the same way
         (None, None, [[1] * 8, [1] * 7, [1] * 5, [1] * 5]),
     ],
@@ -450,13 +460,57 @@ def test_off_the_gpu_the_gate_counts_the_torch_path(monkeypatch):
     from bench import fused_attn_bench as fab
 
     toks = [[1] * n for n in fab.gate_lengths(4, 8)]
-    arms = [
-        {"tokens": toks, "flag": "0", "kernel_launches": 0, "fallback_launches": 0},
-        {"tokens": toks, "flag": "1", "kernel_launches": 0, "fallback_launches": 9},
-    ]
+    arms = [_arm(toks, "0", 0), _arm(toks, "1", 0, fallback=9)]
     monkeypatch.setattr(fab, "gate_once", lambda *a: arms.pop(0))
     runner = types.SimpleNamespace(device="cpu")
     assert fab.gate_cell(runner, None, [[0]] * 4, 2, 8)["pass"]
+
+
+class _Graphed:
+    """An engine shaped like the graphed ones: the decode step is recorded
+    while the engine is built (launches then), and serving replays it
+    (none then)."""
+
+    warm, recorded, eager = 4, 84, 0
+
+    def __init__(self, runner, max_batch, num_blocks):
+        fra.FUSED_CALLS += self.warm
+        fra.WARM_CALLS += self.warm
+        fra.FUSED_CALLS += self.recorded
+        self.queue = []
+
+    def submit(self, req):
+        self.queue.append(req)
+
+    def start(self):
+        fra.FUSED_CALLS += self.eager
+        for req in self.queue:
+            req.output_tokens = [7] * req.sampling.max_tokens
+            self.on_finish(req)
+
+    def stop(self):
+        pass
+
+
+@pytest.mark.parametrize(
+    "warm, recorded, eager, want, built",
+    [(4, 84, 0, 84, 84), (4, 0, 0, 0, 0), (0, 28, 56, 84, 28), (8, 0, 28, 28, 0)],
+)
+def test_the_gate_counts_from_the_build_and_leaves_the_warm_up_out(
+    m, monkeypatch, warm, recorded, eager, want, built
+):
+    """The first gate run on a T4 counted from after the build and read 0
+    launches on both graphed engines."""
+    from bench import fused_attn_bench as fab
+
+    monkeypatch.setattr(fra, "FUSED_CALLS", 100)
+    monkeypatch.setattr(fra, "WARM_CALLS", 10)
+    eng = type("E", (_Graphed,), {"warm": warm, "recorded": recorded, "eager": eager})
+    out = fab.gate_once(m, eng, [[1, 2]] * 4, 2, 8)
+    assert out["kernel_launches"] == want
+    assert out["kernel_launches_build"] == built
+    assert out["warm_launches"] == warm and out["fallback_launches"] == 0
+    assert [len(t) for t in out["tokens"]] == fab.gate_lengths(4, 8)
 
 
 # --- bench.compare -----------------------------------------------------------

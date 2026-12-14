@@ -272,7 +272,24 @@ def test_tensor_core_serving_warms_and_compiles_fp16_dots(monkeypatch):
     monkeypatch.setattr(fra, "FUSED_TC", True)
     model = tiny_runner().model.to("cuda", torch.float16)
     fra.warm_fused_kernels(model)
-    assert _compiled_dots() == [("f16", "f16"), ("f16", "f16")]
+    # Triton 3.9.0 has tensor-core dots from compute capability 8.0 up. Below
+    # it (a T4 is 7.5) the dot falls back to FMA and its operands are
+    # promoted to the fp32 result (AccelerateMatmul.cpp), so flag 3 compiles
+    # no fp16 dot there.
+    want = "f16" if torch.cuda.get_device_capability() >= (8, 0) else "f32"
+    assert _compiled_dots() == [(want, want), (want, want)]
+
+
+@pytest.mark.skipif(
+    not (HAS_TRITON and torch.cuda.is_available()), reason="needs CUDA + Triton"
+)
+def test_the_warm_up_counts_its_own_launches():
+    from tests.tiny import tiny_runner
+
+    model = tiny_runner().model.to("cuda", torch.float16)
+    calls, warm = fra.FUSED_CALLS, fra.WARM_CALLS
+    fra.warm_fused_kernels(model)
+    assert fra.FUSED_CALLS - calls == 4 == fra.WARM_CALLS - warm
 
 
 def test_last_kernel_is_cleared_before_a_launch(monkeypatch):

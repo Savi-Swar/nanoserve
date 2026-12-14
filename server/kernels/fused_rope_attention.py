@@ -98,6 +98,9 @@ FUSED_CALLS = 0
 LAST_KERNEL = None
 # the no-Triton torch path through the same forward (CPU tests)
 FALLBACK_CALLS = 0
+# the part of FUSED_CALLS that warm_fused_kernels launched: compiles, not a
+# forward of the model
+WARM_CALLS = 0
 
 # attention classes whose forward is: q/k/v Linear, rotate_half rotary with
 # full-width cos/sin, cache.update, attention, o_proj (no q/k norms, no
@@ -865,9 +868,12 @@ def warm_fused_kernels(model, block_size: int = 16) -> None:
     tables = torch.arange(nb, device=dev, dtype=torch.long).unsqueeze(0)
     lens = torch.tensor([T - 1], device=dev, dtype=torch.long)
     slots = torch.tensor([T - 1], device=dev, dtype=torch.long)
+    global WARM_CALLS
+    before = FUSED_CALLS
     for s in (1, 2, 4, 8):
         fused_rope_kv_paged_attention(
             q, k, k, cs, cs, pool, vpool, tables, lens, slots, block_size,
             num_splits=s, max_len=T, **served_kernel_args(H, KV),
         )  # fmt: skip
+    WARM_CALLS += FUSED_CALLS - before
     torch.cuda.synchronize()

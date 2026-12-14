@@ -618,14 +618,22 @@ def gate_lengths(n: int, max_tokens: int) -> list[int]:
 def gate_once(runner, eng_cls, prompts, max_batch: int, max_tokens: int) -> dict:
     """One engine build and one pass over the requests, all queued before
     the worker starts: the tokens, the flag the model served with and how
-    often the launch ran outside a CUDA graph replay."""
+    often a forward of the model ran the launch.
+
+    The count starts before the engine is built. A graphed engine records
+    its decode step into CUDA graphs in its constructor, and a replay runs
+    the recorded launch without passing the counter, so a count taken from
+    after the build reads zero there (the first run of this gate on a T4
+    did). warm_fused_kernels' own launches are compiles and are counted
+    apart."""
     from server.kernels import fused_rope_attention as fra
     from server.request import Request, SamplingParams
 
     per = (max(map(len, prompts)) + max_tokens) // 16 + 2
+    kernel, warm, fallback = fra.FUSED_CALLS, fra.WARM_CALLS, fra.FALLBACK_CALLS
     eng = eng_cls(runner, max_batch=max_batch, num_blocks=per * max_batch + 32)
     flag = fra.served_flag(runner.model)
-    kernel, fallback = fra.FUSED_CALLS, fra.FALLBACK_CALLS
+    built = fra.FUSED_CALLS - kernel - (fra.WARM_CALLS - warm)
     done = threading.Semaphore(0)
     eng.on_finish = lambda req: done.release()
     reqs = [
@@ -646,10 +654,13 @@ def gate_once(runner, eng_cls, prompts, max_batch: int, max_tokens: int) -> dict
                 raise RuntimeError("engine stalled")
     finally:
         eng.stop()
+    warmed = fra.WARM_CALLS - warm
     return {
         "tokens": [list(q.output_tokens) for q in reqs],
         "flag": flag,
-        "kernel_launches": fra.FUSED_CALLS - kernel,
+        "kernel_launches": fra.FUSED_CALLS - kernel - warmed,
+        "kernel_launches_build": built,
+        "warm_launches": warmed,
         "fallback_launches": fra.FALLBACK_CALLS - fallback,
     }
 
@@ -683,8 +694,12 @@ def gate_cell(runner, eng_cls, prompts, max_batch: int, max_tokens: int) -> dict
         "flag_off": off["flag"],
         "flag_default": on["flag"],
         "kernel_launches_default": on["kernel_launches"],
+        "kernel_launches_build_default": on["kernel_launches_build"],
+        "warm_launches_default": on["warm_launches"],
         "fallback_launches_default": on["fallback_launches"],
-        "launches_off": off["kernel_launches"] + off["fallback_launches"],
+        "launches_off": off["kernel_launches"]
+        + off["warm_launches"]
+        + off["fallback_launches"],
     }
     cell["pass"] = (
         exact == len(prompts)
