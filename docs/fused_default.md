@@ -569,3 +569,17 @@ records how many cores the container was limited to.
 
 The CPU count is withdrawn as something the files point at. Why both
 servers' first token came sooner than on 2026-12-08 is still not measured.
+
+## 2026-12-14: two labels in the correction, and what is recorded now
+
+Written after the correction merged (`181ae37`). No figure, verdict or row
+changes.
+
+- "The 2026-12-08 session file names it" is true of the shape's name and
+  its CPUs only. That file says "4 CPUs (T4C4)"; the 16 GB is in this
+  doc's run section, not in that file.
+- "They ran on different machines" is inference, from the host memory and
+  the driver differing. No file records a machine.
+- From this date `scripts/repro_t4.py` records what the `nproc` command
+  prints (`nproc_cmd`) next to `os.cpu_count()` (`nproc`), so a later
+  session can be set beside either earlier one by the same measure.
