@@ -1,0 +1,204 @@
+# The captured prefill as the default, and time to first token against vLLM
+
+Pre-registration. Everything down to the first dated section below was
+pushed before the session it predicts was spawned and is not edited
+afterwards; corrections and results are appended under their dates.
+
+## Why
+
+The roadmap asks for nanoserve's time to first token at concurrency 1 on
+short prompts within 1.10 times vLLM's, in the configuration the engine
+starts with. The last scored session (2026-12-14,
+[fused_default.md](fused_default.md#2026-12-14-the-outcome)) measured 40.2
+and 39.0 ms against vLLM's 27.1 and 26.1: 1.48 and 1.50 times.
+
+The profile that followed ([ttft_profile.md](ttft_profile.md),
+[breakdown](../results/ttft_profile/breakdown.json)) split that time on the
+same shape of host:
+
+- 36.1 of the 39.9 ms is the prefill leg, the forward and the sampling of
+  the first token. Tokenizing, queueing and the HTTP stream come to 1.7 ms
+  together, and vLLM spends about as much outside its own frontend.
+- The eager prefill forward waits on the host: admitting one 23-token
+  prompt takes 40.3 ms with the GPU busy for 20.8 of them (1,558 kernels).
+  Captured in CUDA graphs (`NANOSERVE_GRAPH_PREFILL=1`,
+  `server/kernels/graph_prefill.py`) it takes 24.1 ms.
+- Served with the capture on, the same server's first token came at 26.50
+  and 26.34 ms, 0.99 and 1.02 times vLLM's in the same order. That was a
+  screen: one run per order, inside a profile.
+- An older session (commit `f527d6b`, README "Capturing the prefill") served
+  short prompts with the capture on and off: time to first token p50 fell
+  from 47 and 48 ms to 30 at concurrency 1, from 115 and 113 to 85 and 86
+  at 8, and from 215 and 212 to 182 and 188 at 32; tokens/s rose about 1%
+  at 8. Its 9 checked rows matched the eager path's first 64 greedy tokens.
+
+The capture has been opt-in since it landed. This run makes it the default
+and scores it.
+
+## The change
+
+With `NANOSERVE_GRAPH_PREFILL` unset (or empty), `paged_fused_graph` and
+`paged_fused_graph_compiled` now capture the batched prefill for
+themselves (`GraphPagedEngine` passes `graph_prefill_default=True` to its
+`PagedBatchState`; `paged_exec.graph_prefill_enabled(default)`). Setting
+the variable works as before: `0` turns it off, `1` turns it on, for every
+state that can capture.
+
+Nothing else takes the default:
+
+- `spec_graph` builds its own state and keeps it opt-in.
+- The capture needs the single-device graphed state: tensor parallel,
+  LoRA, the two-GPU pipeline and every engine off CUDA never build it.
+- Buckets and the 192-token cap are unchanged: a batch with no bucket (32
+  short prompts at once, or any prompt over 192 tokens) runs eagerly.
+
+`GET /info` already reports `graph_prefill`, the buckets the server
+captured, or null. `bench.compare` gains `nanoserve_default_eager`, the
+default server with `NANOSERVE_GRAPH_PREFILL=0`. `scripts/repro_t4.py`'s
+parts that were measured without the capture now set
+`NANOSERVE_GRAPH_PREFILL=0` (`short`, `fused_gate`, `short_fd` and
+`ttft_prof`'s eager arms, and `bench.ttft_spans`' arms that ran eager), so
+they still run what their results ran.
+
+The public demo on the Mac serves from MPS, where nothing is captured. It
+does not pick this commit up until a planned deploy.
+
+## The gate
+
+Exactness is checked on the card, apart from the timing, by
+`python -m bench.gprefill_gate --max-tokens 128`:
+
+- two engines (`paged_fused_graph`, `paged_fused_graph_compiled`) at max
+  batch 1, 8 and 32, six cells;
+- each cell serves twice the batch in greedy requests of the short
+  prompts, of 128, 112, 96 and 80 tokens by request index, all queued
+  before the worker starts, so later rows join as earlier ones leave;
+- once with `NANOSERVE_GRAPH_PREFILL=0` and once as the engine starts with
+  the variable unset;
+- a cell passes when every request's tokens match, every request ran its
+  full length, the off build has no captured prefill, the default build has
+  one, and it replayed a capture at least once.
+
+The capture pads a batch to its bucket, so fp16 sums can round differently
+from the eager path's; a row can flip on a near tie. The gate does not
+allow for that: one differing token fails it.
+
+The gate records no timing. It runs on this pull request's code before it
+merges (appended below when it has run), and again as the first part of the
+scored session.
+
+In CI, which has no GPU, `tests/test_gprefill_default.py` checks the
+switch, which engines take the default, each of the gate's rules on a stub,
+the real gate cell on the tiny model (where nothing can be captured, so it
+fails as it should), the comparison server, the parts and the scorer.
+
+## The run
+
+One session, `scripts/t4_gprefill_default.py` at the commit it pins, parts
+`gp_gate,short_gp`:
+
+- Host: one Modal T4 container with 4 CPU cores and 16 GB of memory (T4C4),
+  free credits under a $0 spend limit, the shape of the 2026-12-14
+  sessions. If Modal cannot start it within 3 hours of the spawn, or the
+  credits run out, a dated addendum here names the fallback (a Kaggle T4)
+  before anything is pushed there.
+- Qwen2.5-1.5B-Instruct, fp16, `paged_fused_graph_compiled`, vLLM 0.34.0 in
+  its own venv decoding plain greedy.
+- Short prompts, 128 tokens, concurrency 1, 8 and 32, 3 runs per cell after
+  8 warm-up requests.
+- Three servers per session: `vllm`; `nanoserve_default`, the engine as it
+  starts (prefill-first, the idle-step skip, the fused launch, and now the
+  captured prefill; nothing sets either variable);
+  `nanoserve_default_eager`, the same with `NANOSERVE_GRAPH_PREFILL=0`.
+- Two orders: vLLM, default, eager; then eager, default, vLLM. The default
+  is in the middle both times.
+- No prefix cache on nanoserve.
+
+About 75 minutes. Each order is capped at 40 minutes. Scored by
+`python -m bench.gprefill_default_summary`, whose bands are the ones below.
+
+## Prediction
+
+A ratio or difference is given per order; an item is hit only when it holds
+in each order.
+
+1. The run is what this section says: one commit with a clean tree, a T4,
+   vLLM 0.34.0, every part rc 0, three runs and no failed request in every
+   cell, neither variable in the servers' environment, the default server
+   reporting captured buckets and the eager server none in every cell, both
+   serving the fused launch.
+2. All six gate cells pass.
+3. Time to first token p50 at concurrency 1, default minus eager: −16 to
+   −10 ms.
+4. Time to first token p50 at concurrency 1, default over vLLM: 0.92 to
+   1.08.
+5. Time to first token p50 at concurrency 8, default minus eager: −30 to
+   −5 ms.
+6. Time per output token p50, default minus eager: −0.3 to +0.3 ms at
+   concurrency 1, −0.6 to +0.2 ms at 8 and at 32.
+7. Tokens/s, default over eager: 1.000 to 1.015 at concurrency 1, 0.995 to
+   1.030 at 8, 0.990 to 1.030 at 32.
+8. At concurrency 1 the default and eager servers return the same text for
+   every prompt.
+9. The roadmap row for time to first token (within 1.10 times vLLM's at
+   concurrency 1) is met in each order, and so is the row for concurrency 8
+   (0.90 of vLLM's tokens/s). The row for concurrency 1 (1.00) is not met.
+10. vLLM's tokens/s is within 4% of its mean in the 2026-12-14 session at
+    each concurrency and order.
+
+Where the bands come from:
+
+- Item 3: the screen's 13.4 ms in each order, and the older session's 17
+  and 18 on an older engine, with room on both sides.
+- Item 4: the screen's 0.99 and 1.02 with room on both sides; vLLM's own
+  first token differed by a millisecond between the two orders of each
+  2026-12-14 session.
+- Item 5: at concurrency 8 most admissions are one to a few short prompts,
+  each inside a bucket. The older session saved 30 and 27 ms there. No
+  current measurement; the band is wide.
+- Item 6: the capture runs in admissions only. At 8 and 32 a shorter
+  admission holds the decode steps of the other rows for less time, so a
+  small fall is allowed for; at 1 nothing else is decoding.
+- Item 7: at concurrency 1 a request is about 1,920 ms, so 10 to 16 ms
+  less is 0.5 to 0.8%. At 8 and 32 the older session moved tokens/s by
+  about 1%; the bands allow a small loss for the startup's extra capture,
+  which falls outside the timed runs, and for noise.
+- Item 8: at concurrency 1 the gate's batch-1 cells are the same path.
+- Item 9: items 4 and 7 against the 2026-12-14 session's 0.97 at
+  concurrency 1 and 0.97 at 8.
+- Item 10: vLLM is untouched; the band is the one used before.
+
+Not predicted, reported: time to first token at concurrency 32, where the
+first admissions of 32 prompts have no bucket and run eagerly; the servers'
+startup time (the capture is built at startup); the card's clock and power
+during each arm.
+
+## What follows
+
+Written before the run:
+
+- If item 2 fails in the scored session, the default goes back to off in
+  the pull request that reports it, whatever the timings say.
+- If the default's time to first token p50 at concurrency 1 is higher than
+  eager's in each order, the same.
+- If at some concurrency the default is slower than eager in tokens/s with
+  the ranges apart in each order, the same.
+- Otherwise the default stays. A gain is claimed only where it holds in
+  each order: for time to first token, the default lower than eager in
+  each order; for tokens/s, faster with the ranges apart in each order.
+- A roadmap row is called met only when it is met in each order by the
+  default server. The README's short-prompt rows then move to this
+  session's figures.
+- A failed or capped part is reported as such. One rerun of the whole
+  session is allowed if a part fails for a reason outside the code (the
+  host, the network, a cap); both runs are then reported.
+
+## Limits
+
+- One card, one model, one session. Short prompts only: the shared-prefix
+  workload's prompts are longer than the 192-token cap and still prefill
+  eagerly.
+- The comparison is against vLLM 0.34.0's defaults with plain greedy
+  decoding. Neither server is tuned for the other's strengths.
+- The gate covers the two graphed engines at three batch sizes on short
+  prompts with no prefix cache, at 128 tokens.

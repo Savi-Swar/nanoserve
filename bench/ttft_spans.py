@@ -77,14 +77,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # scored session's two servers are nanoserve_default and vllm; the rest are
 # screens: what one switch moves, not scored arms.
 ARMS = {
-    "nanoserve_default": ("nanoserve_default", {}),
+    # NANOSERVE_GRAPH_PREFILL=0: the profile session (docs/ttft_profile.md)
+    # ran before the captured prefill became the graphed engines' default
+    # (docs/gprefill_default.md); set so the arm still runs what it ran
+    "nanoserve_default": ("nanoserve_default", {"NANOSERVE_GRAPH_PREFILL": "0"}),
     # the prefill captured in CUDA graphs (server/kernels/graph_prefill.py)
     "nanoserve_default_gprefill": (
         "nanoserve_default",
         {"NANOSERVE_GRAPH_PREFILL": "1"},
     ),
     # the defaults with the prefix cache on: every prompt here repeats
-    "nanoserve_prefix_default": ("nanoserve_prefix_default", {}),
+    "nanoserve_prefix_default": (
+        "nanoserve_prefix_default",
+        {"NANOSERVE_GRAPH_PREFILL": "0"},
+    ),
     "vllm": ("vllm", {}),
     # vLLM with its prefix cache off, so no repeated prompt skips prefill
     "vllm_nopc": ("vllm", {}),

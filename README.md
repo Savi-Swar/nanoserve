@@ -288,7 +288,8 @@ with drift between Kaggle sessions
 launch-bound: admitting one 23-token prompt takes 48.8 ms and eight short
 prompts 51.5 ms (`bench.gprefill_check`,
 [results](results/gprefill_check_t4.json)). Behind
-`NANOSERVE_GRAPH_PREFILL=1` (off by default),
+`NANOSERVE_GRAPH_PREFILL=1` (the graphed engines' default since
+[docs/gprefill_default.md](docs/gprefill_default.md), off before it),
 `server/kernels/graph_prefill.py` captures the batched prefill in CUDA
 graphs, one per batch and length bucket, and left-pads each batch to its
 length bucket. The one prompt is admitted in 25.1 ms and the eight in 41.0.

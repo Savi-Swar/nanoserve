@@ -298,9 +298,12 @@ def test_each_arm_builds_the_server_it_names():
         assert ("--prefix-cache" in cmd) == (a == "nanoserve_prefix_default")
         assert cmd[cmd.index("--engine") + 1] == "paged_fused_graph_compiled"
     assert specs["nanoserve_default_gprefill"].env["NANOSERVE_GRAPH_PREFILL"] == "1"
-    assert specs["nanoserve_default"].env.get("NANOSERVE_GRAPH_PREFILL") != "1"
-    # the scored servers carry nothing extra
-    assert ts.ARMS["nanoserve_default"][1] == ts.ARMS["vllm"][1] == {}
+    # as the profile session ran them: the captured prefill off, the
+    # graphed engines' default before docs/gprefill_default.md
+    for a in ("nanoserve_default", "nanoserve_prefix_default"):
+        assert specs[a].env["NANOSERVE_GRAPH_PREFILL"] == "0"
+        assert ts.ARMS[a][1] == {"NANOSERVE_GRAPH_PREFILL": "0"}
+    assert ts.ARMS["vllm"][1] == {}
 
 
 def test_the_schedule_warms_each_prompt_then_sends_all_of_them_passes_times():

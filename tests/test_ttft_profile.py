@@ -42,9 +42,14 @@ def test_the_code_the_session_runs_is_the_code_at_the_pin():
     session's wrapper pins something newer)."""
     w = _load()
     ran = ("bench/", "server/", "scripts/repro_t4.py", "scripts/vllm_stepprof.py")
-    changed = git("diff", "--name-only", w.REF, "HEAD", "--", *ran).stdout.split()
+    # up to the commit that added the session's results; the captured
+    # prefill's default (docs/gprefill_default.md) changes code after it
+    changed = git("diff", "--name-only", w.REF, RESULTS, "--", *ran).stdout.split()
     # added after the session ran, to read its files; it runs nothing on the GPU
     assert changed in ([], ["bench/ttft_profile_summary.py"]), changed
+
+
+RESULTS = "24bb370f85726849ff54774ece84c6784809ead0"
 
 
 def test_the_wrapper_runs_setup_then_the_profile_only():
@@ -108,6 +113,12 @@ def test_the_part_runs_both_orders_then_the_step_profiles():
         by[n][2]["NANOSERVE_FUSED_ATTN"] for n in names if n and "stepprof_b1" in n
     ]
     assert flags == ["0", "1", "1", "0"]
+    # the captured prefill off where the session ran it off, now that it is
+    # the graphed engines' default (docs/gprefill_default.md)
+    eager = {"NANOSERVE_GRAPH_PREFILL": "0"}
+    for n in names:
+        if n and n.startswith("stepprof_b1"):
+            assert by[n][2]["NANOSERVE_GRAPH_PREFILL"] == "0" and len(by[n][2]) == 2
     for n in names:
         if n and n.startswith("stepprof_b1"):
             assert f"--engines {r.COMPILED} --batches 1 8 --ctx 80" in by[n][1]
@@ -115,7 +126,7 @@ def test_the_part_runs_both_orders_then_the_step_profiles():
     assert by["vllm_b1_cache_off"][1].endswith(
         f"--no-prefix-caching --out {r.OUT}/vllm_b1_cache_off.json"
     )
-    assert by["admitprof_b1"][2] == {}
+    assert by["admitprof_b1"][2] == eager
     assert by["admitprof_b1_gprefill"][2] == {"NANOSERVE_GRAPH_PREFILL": "1"}
     for n in ("admitprof_b1", "admitprof_b1_gprefill"):
         assert "--batches 1 " in by[n][1] and f"--engine {r.COMPILED} " in by[n][1]

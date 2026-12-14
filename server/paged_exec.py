@@ -296,10 +296,15 @@ def packed_mask(segs: list[int], past: list[int], past_of: list[int], dtype, dev
     return torch.where(allow, 0.0, neg).to(dtype)[None, None]
 
 
-def graph_prefill_enabled() -> bool:
-    """NANOSERVE_GRAPH_PREFILL=1: capture the batched prefill in CUDA graphs
-    on the single-device graphed engines (kernels/graph_prefill.py)."""
-    return os.environ.get("NANOSERVE_GRAPH_PREFILL", "0") == "1"
+def graph_prefill_enabled(default: bool = False) -> bool:
+    """Whether to capture the batched prefill in CUDA graphs on a
+    single-device graphed state (kernels/graph_prefill.py).
+    NANOSERVE_GRAPH_PREFILL=1 turns it on, 0 turns it off; unset (or empty),
+    the engine's default: on for paged_fused_graph and
+    paged_fused_graph_compiled (docs/gprefill_default.md), off for the rest
+    (spec_graph)."""
+    v = os.environ.get("NANOSERVE_GRAPH_PREFILL", "")
+    return default if v == "" else v == "1"
 
 
 class PagedBatchState:
@@ -320,6 +325,7 @@ class PagedBatchState:
         prefix_min_tokens: int | None = None,
         graph_compile: bool = False,
         verify_attn: bool = False,
+        graph_prefill_default: bool = False,
     ):
         self.m = model
         # tensor parallel (server/tensor_parallel.py): rank 0 broadcasts each
@@ -411,7 +417,7 @@ class PagedBatchState:
                     compile_layers=graph_compile,
                     verify_attn=verify_attn,
                 )
-                if graph_prefill_enabled() and self.lora is None:
+                if graph_prefill_enabled(graph_prefill_default) and self.lora is None:
                     from .kernels.graph_prefill import GraphedPrefill
 
                     self._graph_prefill = GraphedPrefill(
