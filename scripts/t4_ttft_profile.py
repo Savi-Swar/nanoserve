@@ -30,7 +30,7 @@ import sys
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run profiles; NANOSERVE_SHA overrides it
 # (the commit after it sets this line and adds tests/test_ttft_profile.py)
-REF = "613d1fdba7fe"
+REF = "009163185db4"
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 BASE = "/content"
 PARTS = "ttft_prof"
