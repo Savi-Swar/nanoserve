@@ -178,3 +178,19 @@ Written before the run:
   reports are at near ties, but they change the text that follows.
 - The comparison is against vLLM 0.34.0's defaults with plain greedy
   decoding.
+
+## 2026-12-14: the gate passed on this pull request's head
+
+At `202dae4` (pushed before the spawn) on a Modal T4C4, spawned 21:33:56Z,
+free credits: 1.4 minutes of setup and 4.1 of gate, rc 0. Files:
+[premerge_gate2](../results/gprefill_default/premerge_gate2/).
+
+All six cells passed every check: captured equals padded eager token for
+token with the same admissions, eager repeats, every request ran its full
+length, every record lines up with its token, and each build has the
+prefill it should and replayed it. Reported, not gated: the same 9 rows
+as in the diagnostic's second run differ from the eager path, at the same
+steps, at 0 to 2 ulps of eager's top logit.
+
+No timing was recorded. The scored session runs after this pull request
+merges, at the wrapper's pin.

@@ -530,3 +530,56 @@ def test_scorer_runs_from_the_command_line(tmp_path):
     )  # fmt: skip
     assert got.returncode == 0, got.stderr
     assert json.loads(out.read_text())["decision"]["default"] == "stays"
+
+
+# --- 2026-12-14: the pre-merge gate --------------------------------------------
+
+PREDICTION_BYTES = 8890
+PREDICTION_SHA256 = "63875d07f27d27dc4f35952b89158949dd6e3b3329a4daa9a715a2530989aec6"
+
+
+def test_the_prediction_as_pushed_is_a_byte_prefix():
+    import hashlib
+
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    assert hashlib.sha256(raw[:PREDICTION_BYTES]).hexdigest() == PREDICTION_SHA256
+    pushed = subprocess.run(
+        ["git", "show", "202dae476ca67cdcc2706e80adcff5fe9b638211:docs/gprefill_default_2.md"],
+        cwd=ROOT, capture_output=True,
+    ).stdout  # fmt: skip
+    assert pushed == raw[:PREDICTION_BYTES]
+    assert raw[PREDICTION_BYTES:].startswith(
+        b"\n## 2026-12-14: the gate passed on this pull request's head\n"
+    )
+
+
+def test_the_gate_addendum_is_the_gate_files():
+    run = ROOT / "results" / "gprefill_default" / "premerge_gate2"
+    g = json.loads((run / "gp_gate2.json").read_text())
+    setup = json.loads((run / "setup.result.json").read_text())
+    rc = json.loads((run / "gp_gate2.result.json").read_text())
+    assert setup["sha"].startswith("202dae4") and not setup["dirty"]
+    assert rc["rc"] == 0 and "--gate" in rc["cmd"]
+    assert g["gate"]["all_pass"] is True and g["gate"]["variable_unset"] is True
+    assert len(g["gate"]["cells"]) == 6 and all(c["pass"] for c in g["gate"]["cells"])
+    d = " ".join(
+        (ROOT / "docs" / "gprefill_default_2.md")
+        .read_bytes()[PREDICTION_BYTES:]
+        .decode()
+        .split()
+    )
+    assert f"{setup['minutes']} minutes of setup and {rc['minutes']} of gate, rc 0" in d
+    assert "All six cells passed every check" in d
+    run2 = json.loads(
+        (ROOT / "results/gprefill_default/diag_run2/gp_diag.json").read_text()
+    )
+    flips = [
+        (f["engine"], f["max_batch"], f["row"], f["step"])
+        for f in g["gate"]["flips_vs_eager"]
+    ]
+    old = [(c["engine"], c["max_batch"], r["row"], r["step"]) for c in run2["cells"]
+           for r in c["pairs"]["captured"]["rows"]]  # fmt: skip
+    assert flips == old and len(flips) == 9
+    m = [f["ref_margin_ulps"] for f in g["gate"]["flips_vs_eager"]]
+    assert "the same 9 rows as in the diagnostic's second run" in d
+    assert f"at 0 to {max(m):.0f} ulps of eager's top logit" in d and min(m) == 0
