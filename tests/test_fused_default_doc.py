@@ -1309,6 +1309,93 @@ def test_the_outcomes_limits_are_the_files():
     assert "`paged_fused_cpp` takes the default and is still in no gate." in f
 
 
+def test_the_outcomes_other_sentences_are_the_files():
+    """Lines a changed digit or word slipped past the tests above."""
+    f = outcome()
+    s = _summary()["session"]
+    cells = [x for c in fd.CONCURRENCY for x in _pairs(c)]
+    # item 1, clause by clause
+    assert fd.valid(s) is True and len(cells) == 6
+    assert all(x[n]["runs"] == fd.RUNS == 3 for x in cells for n in fd.ARMS)
+    assert all(x[n]["errors"] == 0 for x in cells for n in fd.ARMS)
+    assert {x["default"]["fused_attn"] for x in cells} == {"1"}
+    assert {x["unfused"]["fused_attn"] for x in cells} == {"0"}
+    assert set(s["vllm"].values()) == {fd.VLLM_VERSION} == {"0.34.0"}
+    assert (
+        "1. Hit. One commit, clean, on a T4 with vLLM 0.34.0; every part rc 0; "
+        "three runs and no failed request for each server in each of the six "
+        "cells; the variable in no environment; `fused_attn` reported as 1 by "
+        "the default server and 0 by the launch-off server in every cell."
+    ) in f
+    assert "Tokens/s, mean of 3 runs, vLLM first then nanoserve first:" in f
+    assert fd.ORDERS == ("vllm_first", "nanoserve_first")
+    # the opening verdict
+    assert all(x["default_over_unfused"] > 1 for x in cells)
+    assert (
+        "The gate passed in the session, and at no concurrency was the default "
+        "slower than launch off. The four misses are items 3, 5, 6 and 7: the "
+        "launch saved far less at concurrency 1 than predicted, and time to "
+        "first token came out further from vLLM's than predicted."
+    ) in f
+    # items 3, 5 and 6 miss at concurrency 1 only
+    bands = {
+        "default_over_unfused": fd.PRED_DEFAULT_OVER_UNFUSED,
+        "default_over_vllm": fd.PRED_DEFAULT_OVER_VLLM,
+        "tpot_delta_ms": {c: fd.PRED_TPOT_DELTA_MS for c in fd.CONCURRENCY},
+    }
+    for key, band in bands.items():
+        for c in fd.CONCURRENCY:
+            inside = [band[c][0] <= x[key] <= band[c][1] for x in _pairs(c)]
+            assert inside == [c != 1] * 2, (key, c)
+    assert (
+        "**The saving at batch 1.** Items 3, 5 and 6 miss at concurrency 1 only, "
+        "and for one reason"
+    ) in f
+    assert (
+        "The prediction said the saving had never been measured at batch 1 and "
+        "still gave it the band of batch 8 and 32."
+    ) in f
+    assert "No step profile was taken at batch 1" in f
+    # time to first token: both servers' fell since 2026-12-08, at 1 and at 8
+    ref = j(fd.VLLM_1208)["cells"]["short"]
+    for c in (1, 8):
+        for o, x in zip(fd.ORDERS, _pairs(c)):
+            for old, new in (("nanoserve", "default"), ("vllm", "vllm")):
+                assert x[new]["ttft_p50_ms"] < ref[o][old][str(c)]["ttft_p50_ms"]
+    assert (
+        "**Time to first token against vLLM.** The band for the ratio came from "
+        "2026-12-08, when it was"
+    ) in f
+    assert "and the ratio rose because vLLM's own figure fell." in f
+    assert (
+        "Both fell, so the fall is not all prefill-first and the idle-step skip."
+    ) in f
+    assert (
+        "Time to first token is not comparable with 2026-12-08: both servers' "
+        "moved together and the container's CPU count differed."
+    ) in f
+    # the slow run's cell, and the cap in 3 of 3 runs
+    slow = max(
+        (x[n]["spread_pct"], c, o, n)
+        for c in fd.CONCURRENCY
+        for o, x in zip(fd.ORDERS, _pairs(c))
+        for n in fd.ARMS
+    )
+    assert slow[1:] == (32, "nanoserve_first", "default")
+    assert "At concurrency 32 with nanoserve first, the default's first run" in f
+    assert (
+        "The card was at its power cap in every run of every arm (`sw_power_cap` "
+        "in 3 of 3 runs for each server in each cell)."
+    ) in f
+    assert "At 8 and 32 no server repeats its own text on every prompt" in f
+    assert (
+        "The gain is for `paged_fused_graph_compiled` on short prompts at the "
+        "1.5B shape."
+    ) in f
+    assert fd.ENGINE.startswith("nanoserve/paged_fused_graph_compiled")
+    assert "Qwen2.5-1.5B" in j(f"{SESSION}/setup.result.json")["model"]
+
+
 def test_the_readme_rows_moved_to_the_session():
     readme = " ".join((ROOT / "README.md").read_text().split())
     rows = _summary()["scoreboard"]
