@@ -20,6 +20,12 @@ import shutil
 import subprocess
 import sys
 
+# This session's results were measured before the fused attention launch
+# became the paged fused engines' default on CUDA (docs/fused_default.md).
+# A rerun keeps it off, as those results ran, unless the caller sets the
+# variable.
+os.environ.setdefault("NANOSERVE_FUSED_ATTN", "0")
+
 DEV = "cuda"
 PY = sys.executable
 STEP_TIMEOUT = 720  # seconds; hard cap per step so nothing hangs the run

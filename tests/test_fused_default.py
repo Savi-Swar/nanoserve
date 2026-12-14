@@ -12,6 +12,7 @@ the kernel itself is checked on a GPU by bench.fused_attn_bench gate.
 
 from __future__ import annotations
 
+import pathlib
 import subprocess
 import sys
 import types
@@ -634,6 +635,50 @@ def test_the_gate_counts_from_the_build_and_leaves_the_warm_up_out(
     assert [len(t) for t in out["tokens"]] == fab.gate_lengths(4, 8)
 
 
+# --- older session scripts ---------------------------------------------------
+
+# the scripts with no pinned commit that build a paged fused engine on CUDA
+# without setting the variable; docs/fused_default.md lists their results
+UNPINNED = ("kaggle_vllm_compare", "kaggle_gemv", "gpu_run")
+
+
+@pytest.mark.parametrize("name", UNPINNED)
+def test_an_unpinned_session_script_keeps_the_launch_off(name):
+    import ast
+
+    path = pathlib.Path(__file__).resolve().parent.parent / "scripts" / f"{name}.py"
+    tree = ast.parse(path.read_text())
+    want = "os.environ.setdefault('NANOSERVE_FUSED_ATTN', '0')"
+    top = [ast.unparse(n) for n in tree.body if isinstance(n, ast.Expr)]
+    assert want in top, name
+    # before anything the script defines or runs
+    first_def = min(
+        n.lineno for n in tree.body if isinstance(n, (ast.FunctionDef, ast.If))
+    )
+    line = next(n.lineno for n in tree.body if ast.unparse(n) == want)
+    assert line < first_def
+    # and nothing else in it touches the variable
+    assert path.read_text().count("NANOSERVE_FUSED_ATTN") == 1
+
+
+def test_setdefault_leaves_a_callers_choice_alone():
+    code = (
+        "import os, runpy, sys\n"
+        "os.environ['NANOSERVE_FUSED_ATTN'] = '1'\n"
+        "src = open(sys.argv[1]).read().split('\\ndef ', 1)[0]\n"
+        "exec(compile(src, sys.argv[1], 'exec'))\n"
+        "print(os.environ['NANOSERVE_FUSED_ATTN'])"
+    )
+    root = pathlib.Path(__file__).resolve().parent.parent
+    got = subprocess.run(
+        [sys.executable, "-c", code, str(root / "scripts" / "kaggle_gemv.py")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert got.stdout.split()[-1] == "1"
+
+
 # --- bench.compare -----------------------------------------------------------
 
 
@@ -675,7 +720,6 @@ def test_no_other_server_sets_the_variable():
 
 def _repro(parts, tmp_path):
     import json
-    import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1]
     code = f"""
