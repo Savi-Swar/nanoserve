@@ -476,3 +476,45 @@ def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
     assert (
         "graph_prefill_default=True" in git("show", f"{w.REF}:server/engine.py").stdout
     )
+
+
+# --- 2026-12-14: the pre-merge gate --------------------------------------------
+
+PREDICTION_BYTES = 10084
+PREDICTION_SHA256 = "a3b42368c5e4200b743bd8b4fa7fd5dbffefcf1d98e794b580e2b261477b7e4e"
+PREMERGE = ROOT / "results" / "gprefill_default" / "premerge_gate"
+
+
+def test_the_prediction_as_pushed_is_a_byte_prefix():
+    import hashlib
+
+    raw = (ROOT / "docs" / "gprefill_default.md").read_bytes()
+    assert hashlib.sha256(raw[:PREDICTION_BYTES]).hexdigest() == PREDICTION_SHA256
+    assert raw[PREDICTION_BYTES:].startswith(
+        b"\n## 2026-12-14: the pre-merge gate failed\n"
+    )
+
+
+def test_the_gate_addendum_is_the_gate_files():
+    g = json.loads((PREMERGE / "gp_gate.json").read_text())
+    setup = json.loads((PREMERGE / "setup.result.json").read_text())
+    rc = json.loads((PREMERGE / "gp_gate.result.json").read_text())
+    assert setup["sha"].startswith("e6fc6e6") and not setup["dirty"] and rc["rc"] == 1
+    assert g["variable_unset"] is True and g["all_pass"] is False
+    d = (ROOT / "docs" / "gprefill_default.md").read_bytes()[PREDICTION_BYTES:].decode()
+    flat = " ".join(d.split())
+    assert f"{setup['minutes']} minutes of setup and {rc['minutes']} of gate" in flat
+    assert len(g["cells"]) == 6
+    assert (
+        f"{['One', 'Two'][sum(c['pass'] for c in g['cells']) - 1]} cell of six passed"
+        in d
+    )
+    for c in g["cells"]:
+        fd = c["first_divergence"]
+        where = "none" if fd is None else f"row {fd['row']}, token {fd['at']}"
+        row = f"| {c['engine']} | {c['max_batch']} | {c['rows_token_exact']} of {c['requests']} | {where} |"
+        assert row in d
+        assert c["rows_full_length"] == c["requests"]
+        assert c["graph_prefill_off"] is False and c["graph_prefill_default"] is True
+    reps = [c["replays_default"] for c in g["cells"]]
+    assert f"replayed it ({min(reps)} to {max(reps)} admissions)" in flat

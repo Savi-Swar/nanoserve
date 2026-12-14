@@ -202,3 +202,32 @@ Written before the run:
   decoding. Neither server is tuned for the other's strengths.
 - The gate covers the two graphed engines at three batch sizes on short
   prompts with no prefix cache, at 128 tokens.
+
+## 2026-12-14: the pre-merge gate failed
+
+The gate ran on this pull request's head (`e6fc6e6`) on a Modal T4C4,
+spawned 20:46:56Z, free credits: 1.4 minutes of setup and 2.5 of gate, no
+timing. Files: [premerge_gate](../results/gprefill_default/premerge_gate/).
+The part returned rc 1 (`gp_gate.result.json`); the wrapper itself exits 0
+whatever its parts return, so its rc is not the gate's.
+
+One cell of six passed:
+
+| engine | max batch | rows exact | first differing row, token |
+|---|---|---|---|
+| paged_fused_graph | 1 | 2 of 2 | none |
+| paged_fused_graph | 8 | 15 of 16 | row 0, token 11 |
+| paged_fused_graph | 32 | 61 of 64 | row 32, token 11 |
+| paged_fused_graph_compiled | 1 | 1 of 2 | row 1, token 72 |
+| paged_fused_graph_compiled | 8 | 15 of 16 | row 13, token 54 |
+| paged_fused_graph_compiled | 32 | 61 of 64 | row 45, token 54 |
+
+In every cell both builds ran every request to its full length, the off
+build had no captured prefill and the default build had one and replayed
+it (2 to 5 admissions). So the capture ran and its first tokens differ
+from the eager path's for some rows: the case "The gate" names, a row
+flipping where the padded sums round differently. The gate counts no
+margin, so this record cannot tell a near tie from a wrong token.
+
+By the gate's own rule the default does not merge as it stands. No scored
+session has been spawned, and none will be at this commit.
