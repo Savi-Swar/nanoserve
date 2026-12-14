@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import sys
 import threading
 import time
 from collections import deque
@@ -596,8 +597,12 @@ class InferenceService:
             "status": req.status,
             **{k: getattr(req, k) for k in self.SPAN_FIELDS},
         }
-        with self._spans_lock, open(self.spans_path, "a") as f:
-            f.write(json.dumps(row) + "\n")
+        line = json.dumps(row) + "\n"
+        try:
+            with self._spans_lock, open(self.spans_path, "a") as f:
+                f.write(line)
+        except OSError as e:  # the response is already sent
+            print(f"NANOSERVE_TTFT_SPANS: {e}", file=sys.stderr, flush=True)
 
     def chat_prompt(self, messages: list[dict]) -> str:
         """Render OpenAI-style messages through the model's chat template."""
@@ -1179,9 +1184,12 @@ def make_handler(service: InferenceService, limits=None):
             self._sse_headers()
             try:
                 for piece in service.stream_tokens(rid, st):
-                    self._sse(chunk(piece))
+                    data = chunk(piece)
                     if st.req.write_time is None:
+                        # before the write: a client on this host can read the
+                        # piece before this thread would read the clock after it
                         st.req.write_time = time.perf_counter()
+                    self._sse(data)
                 req = st.req
                 last = chunk(None, finish_reason(req) or "stop")
                 if include_usage:

@@ -404,6 +404,68 @@ def judge_junit(path: str, rc: int) -> dict:
     return {"rc": strict, "pytest_rc": rc} | n
 
 
+def ttft_prof_steps() -> list[tuple[str | None, str, dict | None, float | None]]:
+    """The ttft_prof part, in order: (name, command, environment, cap). A
+    step named None is the summary, run with sh() and no result of its own."""
+    steps: list[tuple[str | None, str, dict | None, float | None]] = []
+    arms = TTFT_ARMS.split()
+    for order, these in (("a", arms), ("b", arms[::-1])):
+        name = f"ttft_spans_{order}"
+        steps.append(
+            (
+                name,
+                f".venv/bin/python -m bench.ttft_spans run --arms {' '.join(these)} "
+                f"--vllm-python {VLLM}/bin/python --engine {COMPILED} "
+                f"--model {MODEL} --out-dir {OUT}/{name}",
+                None,
+                2700,
+            )
+        )
+    steps.append(
+        (
+            None,
+            f".venv/bin/python -m bench.ttft_spans summary {OUT}/ttft_spans_a "
+            f"{OUT}/ttft_spans_b --out {OUT}/ttft_spans_summary.json",
+            None,
+            None,
+        )
+    )
+    for i, flag in enumerate(("0", "1", "1", "0")):
+        name = f"stepprof_b1_f{flag}_{'ab'[i // 2]}"
+        steps.append(
+            (
+                name,
+                f".venv/bin/python -m bench.stepprof --model {MODEL} --device cuda "
+                f"--engines {COMPILED} --batches 1 8 --ctx 80 --out {OUT}/{name}.json",
+                {"NANOSERVE_FUSED_ATTN": flag},
+                None,
+            )
+        )
+    for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
+        name = f"vllm_b1_cache_{cache}"
+        steps.append(
+            (
+                name,
+                f"{VLLM}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
+                f"--batches 1 8 --ctx 20 80{flag} --out {OUT}/{name}.json",
+                None,
+                None,
+            )
+        )
+    for name, env in (("admitprof_b1", {}), ("admitprof_b1_gprefill", GPREFILL)):
+        steps.append(
+            (
+                name,
+                f".venv/bin/python -m bench.admitprof --model {MODEL} --device cuda "
+                f"--engine {COMPILED} --max-batch 8 --concurrency 8 --burst-reps 1 "
+                f"--batches 1 --out {OUT}/{name}.json",
+                env,
+                None,
+            )
+        )
+    return steps
+
+
 def main() -> int:
     if not shutil.which("nvidia-smi"):
         # also keeps cleanup()'s pkill off any machine that is not a GPU box
@@ -513,43 +575,11 @@ def main() -> int:
             TC,
         )
     if "ttft_prof" in PARTS:
-        arms = TTFT_ARMS.split()
-        for order, these in (("a", arms), ("b", arms[::-1])):
-            name = f"ttft_spans_{order}"
-            rc[name] = profile(
-                name,
-                f".venv/bin/python -m bench.ttft_spans run --arms {' '.join(these)} "
-                f"--vllm-python {VLLM}/bin/python --engine {COMPILED} "
-                f"--model {MODEL} --out-dir {OUT}/{name}",
-                cap_s=2700,
-            )
-        sh(
-            f".venv/bin/python -m bench.ttft_spans summary {OUT}/ttft_spans_a "
-            f"{OUT}/ttft_spans_b --out {OUT}/ttft_spans_summary.json"
-        )
-        for i, flag in enumerate(("0", "1", "1", "0")):
-            name = f"stepprof_b1_f{flag}_{'ab'[i // 2]}"
-            rc[name] = profile(
-                name,
-                f".venv/bin/python -m bench.stepprof --model {MODEL} --device cuda "
-                f"--engines {COMPILED} --batches 1 8 --ctx 80 --out {OUT}/{name}.json",
-                {"NANOSERVE_FUSED_ATTN": flag},
-            )
-        for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
-            name = f"vllm_b1_cache_{cache}"
-            rc[name] = profile(
-                name,
-                f"{VLLM}/bin/python scripts/vllm_stepprof.py --model {MODEL} "
-                f"--batches 1 8 --ctx 20 80{flag} --out {OUT}/{name}.json",
-            )
-        for name, env in (("admitprof_b1", {}), ("admitprof_b1_gprefill", GPREFILL)):
-            rc[name] = profile(
-                name,
-                f".venv/bin/python -m bench.admitprof --model {MODEL} --device cuda "
-                f"--engine {COMPILED} --max-batch 8 --concurrency 8 --burst-reps 1 "
-                f"--batches 1 --out {OUT}/{name}.json",
-                env,
-            )
+        for name, cmd, env, cap_s in ttft_prof_steps():
+            if name is None:
+                sh(cmd)
+            else:
+                rc[name] = profile(name, cmd, env, cap_s=cap_s)
     if "vllm_stepprof" in PARTS:
         for cache, flag in (("on", ""), ("off", " --no-prefix-caching")):
             name = f"stepprof_vllm_cache_{cache}"

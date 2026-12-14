@@ -22,7 +22,9 @@ T4C4 (free credits, $0 spend limit), Qwen2.5-1.5B-Instruct in fp16, vLLM
    server's (`NANOSERVE_TTFT_SPANS`), joined by trace id, so its time to
    first token splits into eight legs (request, submit, queue, prefill,
    KV write, deliver, handler, response; `bench/ttft_spans.py` defines
-   each). For vLLM the means of its own intervals from `/metrics`: the
+   each; the server reads the clock before it writes the first piece, so
+   the write and flush fall in the response leg). A request whose reads are
+   out of order is counted and left out of the legs. For vLLM the means of its own intervals from `/metrics`: the
    frontend's time to first token, queue and prefill.
    - Arms: `nanoserve_default` and `vllm`, the scored servers; and three
      screens, one switch each: the prefill captured in CUDA graphs

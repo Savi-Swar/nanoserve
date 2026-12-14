@@ -19,8 +19,10 @@ traceparent with a trace id chosen here, so the server's own reads join the
 client's by id (server/service.py write_span): recv (the handler began
 reading the request), arrival (handed to the engine), schedule (admitted),
 first_token (sampled), added (the admission returned: the KV is in the pool),
-push (first text piece queued to the stream), write (that piece written and
-flushed). Both processes read CLOCK_MONOTONIC on Linux, so the reads are on
+push (first text piece queued to the stream), write (the handler has that
+piece's JSON and is about to write it: read before the write, since a client
+on the same host can read the piece before the handler thread reads the clock
+after its write and flush). Both processes read CLOCK_MONOTONIC on Linux, so the reads are on
 one clock; a joined request whose reads are out of order is counted and left
 out.
 
@@ -34,8 +36,9 @@ The legs, each the difference of two adjacent reads:
                                   encode, the prefill forward, sampling
     kv_write  first_token -> added
     deliver   added -> push       first-token callbacks, detokenize
-    handler   push -> write       the stream queue, JSON, write and flush
-    response  write -> first      the client reads and parses the piece
+    handler   push -> write       the stream queue and the piece's JSON
+    response  write -> first      write and flush, the client reads and
+                                  parses the piece
 
 vLLM has no per-request reads. GET /metrics before and after a pass gives
 the means of its own intervals over the pass: vllm:time_to_first_token_seconds
@@ -147,8 +150,11 @@ def parse_histograms(text: str) -> dict[str, tuple[float, float]]:
     return {k: (v[0], v[1]) for k, v in acc.items()}
 
 
-def hist_means(before: dict, after: dict) -> dict:
-    """The mean of each vLLM interval over a pass, in ms, from two scrapes."""
+def hist_means(before: dict | None, after: dict | None) -> dict:
+    """The mean of each vLLM interval over a pass, in ms, from two scrapes;
+    n and the mean are None when either scrape failed."""
+    if before is None or after is None:
+        return {k: {"n": None, "mean_ms": None} for k in VLLM_HIST}
     out = {}
     for key, name in VLLM_HIST.items():
         s0, c0 = before.get(name, (0.0, 0.0))
@@ -193,7 +199,8 @@ def summarize_pass(rows: list[dict]) -> dict:
 # --------------------------------------------------------------------------
 # the client
 # --------------------------------------------------------------------------
-def scrape(port: int) -> dict:
+def scrape(port: int) -> dict | None:
+    """vLLM's histograms, or None when /metrics could not be read."""
     try:
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         c.request("GET", "/metrics")
@@ -201,8 +208,8 @@ def scrape(port: int) -> dict:
         body = r.read().decode(errors="replace")
         c.close()
     except OSError:
-        return {}
-    return parse_histograms(body) if r.status == 200 else {}
+        return None
+    return parse_histograms(body) if r.status == 200 else None
 
 
 def floor_ms(port: int, n: int) -> list[float]:
@@ -273,7 +280,9 @@ def one(port, model, prompt, max_tokens, extra, trace_id, timeout=300.0) -> dict
     return r
 
 
-def run_arm(arm: str, args, cargs, position: int) -> dict:
+def arm_spec(arm: str, cargs, spans: str):
+    """The server an arm starts: bench.compare's at concurrency 1, with the
+    arm's switch, and for nanoserve the span file to write."""
     from bench import compare
 
     server, extra_env = ARMS[arm]
@@ -282,41 +291,51 @@ def run_arm(arm: str, args, cargs, position: int) -> dict:
         spec = dataclasses.replace(spec, name=spec.name + "-nopc")
     else:
         spec = compare.server_spec(server, cargs, 1)
-    spans = os.path.join(os.path.abspath(args.out_dir), f"spans_{arm}.jsonl")
     env = {**spec.env, **extra_env}
     if not server.startswith("vllm"):
         env["NANOSERVE_TTFT_SPANS"] = spans
-        if os.path.exists(spans):
-            os.remove(spans)
-    spec = dataclasses.replace(spec, env=env)
-    prompts = compare.WORKLOADS["short"][: args.prompts]
+    return dataclasses.replace(spec, env=env)
+
+
+def schedule(prompts: int, passes: int) -> tuple[list[int], list[int]]:
+    """Prompt ids: the warm-up (each prompt once), then the measured requests
+    (all of them, passes times over), as the scored concurrency-1 cell."""
+    return list(range(prompts)), [k % prompts for k in range(passes * prompts)]
+
+
+def run_arm(arm: str, args, cargs, position: int) -> dict:
+    from bench import compare
+
+    spans = os.path.join(os.path.abspath(args.out_dir), f"spans_{arm}.jsonl")
+    if os.path.exists(spans):
+        os.remove(spans)
+    spec = arm_spec(arm, cargs, spans)
+    is_vllm = ARMS[arm][0].startswith("vllm")
+    prompts = compare.WORKLOADS["short"]
+    warm, measured = schedule(args.prompts, args.passes)
     log = os.path.join(args.out_dir, "logs", f"{arm}.log")
+
+    def send(pid):
+        return one(
+            spec.port,
+            args.model,
+            prompts[pid],
+            args.max_tokens,
+            spec.request_extra,
+            secrets.token_hex(16),
+        )
+
     t0 = time.perf_counter()
     with compare.Server(spec, log) as srv:
         ready_s = time.perf_counter() - t0
-        for i in range(len(prompts)):
-            one(
-                spec.port,
-                args.model,
-                prompts[i % len(prompts)],
-                args.max_tokens,
-                spec.request_extra,
-                secrets.token_hex(16),
-            )
+        for pid in warm:
+            send(pid)
         floor = floor_ms(spec.port, args.floor)
+        # after the warm-up and the floor: the means cover the measured only
         before = scrape(spec.port)
         rows = []
-        for k in range(args.passes * len(prompts)):
-            pid = k % len(prompts)
-            c = one(
-                spec.port,
-                args.model,
-                prompts[pid],
-                args.max_tokens,
-                spec.request_extra,
-                secrets.token_hex(16),
-            )
-            rows.append({"prompt_id": pid, "pass": k // len(prompts), "client": c})
+        for k, pid in enumerate(measured):
+            rows.append({"prompt_id": pid, "pass": k // len(warm), "client": send(pid)})
         after = scrape(spec.port)
         info = srv.info
     by_id = {}
@@ -336,7 +355,7 @@ def run_arm(arm: str, args, cargs, position: int) -> dict:
     out = {
         "arm": arm,
         "server": spec.name,
-        "server_env": extra_env,
+        "server_env": ARMS[arm][1],
         "position": position,
         "server_info": info,
         "ready_s": ready_s,
@@ -345,8 +364,10 @@ def run_arm(arm: str, args, cargs, position: int) -> dict:
         "summary": summarize_pass(rows),
         "rows": rows,
     }
-    if server.startswith("vllm"):
+    if is_vllm:
         out["vllm_means"] = hist_means(before, after)
+        if before is None or after is None:
+            out["vllm_metrics_error"] = "a /metrics scrape failed"
     return out
 
 
@@ -418,6 +439,9 @@ def summary(dirs: list[str]) -> dict:
         if "vllm_means" in r:
             m = r["vllm_means"]
             row["vllm_means_ms"] = {k: v["mean_ms"] for k, v in m.items()}
+            row["vllm_n"] = {k: v["n"] for k, v in m.items()}
+            # every measured request in the frontend's TTFT, and nothing else
+            row["vllm_n_matches"] = m["ttft"]["n"] == s["requests"]
             # client TTFT this pass, as a mean, next to the server's mean
             ttfts = [
                 (x["client"]["first"] - x["client"]["send"]) * 1e3

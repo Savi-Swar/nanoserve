@@ -8,10 +8,13 @@ import json
 import threading
 import time
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
 from bench import ttft_spans as ts
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def _client(send=0.0, first=1.0):
@@ -102,16 +105,25 @@ def served(tmp_path, monkeypatch):
     svc.stop()
 
 
+def _lines(path, n, timeout=10.0):
+    """The span file's first n whole lines. The handler writes a line after
+    [DONE], which the client may beat, and open(..., "a") makes the file
+    before the line is in it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        text = path.read_text() if path.exists() else ""
+        if text.count("\n") >= n:
+            return [json.loads(x) for x in text.splitlines()[:n]]
+        time.sleep(0.01)
+    raise AssertionError(f"{path}: fewer than {n} lines after {timeout} s")
+
+
 def test_a_streamed_request_leaves_its_reads_in_order_under_its_trace_id(served):
     port, spans = served
     tid = "ab" * 16
     c = ts.one(port, "tiny", "hello there", 6, {}, tid)
     assert c["error"] is None and c["tokens"] > 0
-    # the handler writes the line after [DONE], which the client may beat
-    deadline = time.monotonic() + 10
-    while not spans.exists() and time.monotonic() < deadline:
-        time.sleep(0.01)
-    rows = [json.loads(line) for line in spans.read_text().splitlines()]
+    rows = _lines(spans, 1)
     assert len(rows) == 1 and rows[0]["trace_id"] == tid
     span = {k: rows[0][k] for k in ts.SPAN_READS}
     assert all(isinstance(v, float) for v in span.values()), span
@@ -120,6 +132,39 @@ def test_a_streamed_request_leaves_its_reads_in_order_under_its_trace_id(served)
     assert c["send"] <= c["connected"] <= c["sent"] <= c["headers"] <= c["first"]
     assert rows[0]["finish_time"] >= rows[0]["write_time"]
     assert rows[0]["output_tokens"] == 6 and rows[0]["status"] == "done"
+
+
+def test_every_request_of_many_has_its_reads_in_order(served):
+    """The write read comes before the write, so a client on the same host
+    cannot read the piece before it (the verifier saw 1 in 300 the other way
+    with the read after the flush)."""
+    port, spans = served
+    ids = [f"{i + 1:032x}" for i in range(60)]  # all zeros is not a trace id
+    clients = [
+        ts.one(port, "tiny", f"p{i % 8}", 2, {}, tid) for i, tid in enumerate(ids)
+    ]
+    by_id = {r["trace_id"]: r for r in _lines(spans, len(ids))}
+    bad = []
+    for c in clients:
+        assert c["error"] is None
+        span = {k: by_id[c["trace_id"]][k] for k in ts.SPAN_READS}
+        if ts.legs(c, span) is None:
+            bad.append((c, span))
+    assert bad == []
+
+
+def test_an_unwritable_span_path_does_not_raise(tmp_path, monkeypatch, capsys):
+    from server.request import Request, SamplingParams
+    from server.service import InferenceService
+    from tests.tiny import tiny_runner
+
+    monkeypatch.setenv("NANOSERVE_TTFT_SPANS", str(tmp_path / "no" / "such.jsonl"))
+    svc = InferenceService(tiny_runner(), engine="paged", max_batch=2, num_blocks=64)
+    try:
+        svc.write_span(Request(1, "x", SamplingParams(max_tokens=1)), "t")
+    finally:
+        svc.stop()
+    assert "NANOSERVE_TTFT_SPANS:" in capsys.readouterr().err
 
 
 def test_no_variable_no_file(tmp_path, monkeypatch):
@@ -153,15 +198,20 @@ def test_the_summary_reads_each_order_directory(tmp_path):
             "rows": [good],
         }
         (d / "nanoserve_default.json").write_text(json.dumps(run))
+        # client TTFTs 800, 800, 1400 ms: p50 800, mean 1000
+        vrows = [{"client": {**good["client"], "first": f}} for f in (0.8, 0.8, 1.4)]
         v = {
             "arm": "vllm",
             "position": 1 - pos,
             "floor_ms": [1.0],
             "floor_ms_p50": 1.0,
-            "summary": ts.summarize_pass([{"client": good["client"]}]),
-            "rows": [{"client": good["client"]}],
+            "summary": ts.summarize_pass(vrows),
+            "rows": vrows,
             "vllm_means": {
-                k: {"n": 1, "mean_ms": 600.0 if k == "ttft" else 1.0}
+                k: {
+                    "n": 3 if order == "a" else 2,
+                    "mean_ms": 600.0 if k == "ttft" else 1.0,
+                }
                 for k in ts.VLLM_HIST
             },
         }
@@ -171,13 +221,22 @@ def test_the_summary_reads_each_order_directory(tmp_path):
     assert [(r["order"], r["position"]) for r in n] == [("a", 0), ("b", 1)]
     assert n[0]["legs_ms_p50"]["total"] == pytest.approx(800.0)
     v = out["arms"]["vllm"]["runs"][0]
-    assert v["outside_frontend_ms_mean"] == pytest.approx(200.0)
+    assert v["ttft_ms_mean"] == pytest.approx(1000.0)
+    assert v["outside_frontend_ms_mean"] == pytest.approx(400.0)
+    assert v["vllm_n"]["ttft"] == 3 and v["vllm_n_matches"] is True
+    v_b = out["arms"]["vllm"]["runs"][1]
+    assert v_b["vllm_n"]["ttft"] == 2 and v_b["vllm_n_matches"] is False
 
 
-def test_each_arm_builds_the_server_it_names(tmp_path):
+def test_a_failed_scrape_gives_no_mean_and_no_match():
+    m = ts.hist_means(None, ts.parse_histograms(METRICS % (1, 1, 1, 1, 1, 1)))
+    assert all(v == {"n": None, "mean_ms": None} for v in m.values())
+
+
+def _cargs():
     from bench import compare
 
-    cargs = compare.parse_args(
+    return compare.parse_args(
         [
             "--servers", "nanoserve_default", "nanoserve_prefix_default", "vllm",
             "--vllm-python", "/v/bin/python", "--engine", "paged_fused_graph_compiled",
@@ -185,31 +244,117 @@ def test_each_arm_builds_the_server_it_names(tmp_path):
             "--workload", "short",
         ]
     )  # fmt: skip
-    specs = {}
-    for arm, (server, env) in ts.ARMS.items():
-        if arm == "vllm_nopc":
-            specs[arm] = compare.vllm_spec(cargs, 1, prefix_cache=False)
-        else:
-            specs[arm] = compare.server_spec(server, cargs, 1)
+
+
+def test_each_arm_builds_the_server_it_names():
+    specs = {arm: ts.arm_spec(arm, _cargs(), f"/s/{arm}") for arm in ts.ARMS}
     assert specs["vllm"].cmd.count("--no-enable-prefix-caching") == 0
     assert specs["vllm_nopc"].cmd.count("--no-enable-prefix-caching") == 1
-    assert specs["vllm"].cmd[specs["vllm"].cmd.index("--max-num-seqs") + 1] == "1"
-    for a in ("nanoserve_default", "nanoserve_default_gprefill"):
+    assert specs["vllm_nopc"].name.endswith("-nopc")
+    for a in ("vllm", "vllm_nopc"):
+        cmd = specs[a].cmd
+        assert cmd[cmd.index("--max-num-seqs") + 1] == "1"
+        assert "NANOSERVE_TTFT_SPANS" not in specs[a].env
+    for a in (
+        "nanoserve_default",
+        "nanoserve_default_gprefill",
+        "nanoserve_prefix_default",
+    ):
         cmd = specs[a].cmd
         assert cmd[cmd.index("--max-batch") + 1] == "1"
-        assert "--prefix-cache" not in cmd
-    assert "--prefix-cache" in specs["nanoserve_prefix_default"].cmd
-    assert ts.ARMS["nanoserve_default_gprefill"][1] == {"NANOSERVE_GRAPH_PREFILL": "1"}
+        assert specs[a].env["NANOSERVE_TTFT_SPANS"] == f"/s/{a}"
+        assert ("--prefix-cache" in cmd) == (a == "nanoserve_prefix_default")
+        assert cmd[cmd.index("--engine") + 1] == "paged_fused_graph_compiled"
+    assert specs["nanoserve_default_gprefill"].env["NANOSERVE_GRAPH_PREFILL"] == "1"
+    assert specs["nanoserve_default"].env.get("NANOSERVE_GRAPH_PREFILL") != "1"
     # the scored servers carry nothing extra
     assert ts.ARMS["nanoserve_default"][1] == ts.ARMS["vllm"][1] == {}
 
 
+def test_the_schedule_warms_each_prompt_then_sends_all_of_them_passes_times():
+    warm, measured = ts.schedule(8, 4)
+    assert warm == list(range(8))
+    assert measured == list(range(8)) * 4
+
+
+def test_run_arm_warms_floors_scrapes_then_measures(tmp_path, monkeypatch):
+    """run_arm, the servers and the network stubbed: what it starts, what it
+    sends in what order, and where the two /metrics scrapes fall."""
+    from bench import compare
+
+    events, started = [], []
+
+    class FakeServer:
+        def __init__(self, spec, log):
+            started.append(spec)
+            self.info = {"fake": True}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_one(port, model, prompt, max_tokens, extra, trace_id, timeout=300.0):
+        events.append(("one", compare.WORKLOADS["short"].index(prompt)))
+        t = float(len(events))
+        return {"trace_id": trace_id, "error": None, "send": t, "connected": t,
+                "headers": t, "first": t + 0.5, "tokens": 1}  # fmt: skip
+
+    def fake_scrape(port):
+        events.append(("scrape",))
+        n = sum(e[0] == "one" for e in events)
+        return {"vllm:time_to_first_token_seconds": (n * 0.01, float(n))}
+
+    monkeypatch.setattr(compare, "Server", FakeServer)
+    monkeypatch.setattr(ts, "one", fake_one)
+    monkeypatch.setattr(ts, "scrape", fake_scrape)
+    monkeypatch.setattr(
+        ts, "floor_ms", lambda port, n: events.append(("floor",)) or [1.0]
+    )
+    args = ts.parse_args(["run", "--arms", "vllm_nopc", "--out-dir", str(tmp_path)])
+    out = ts.run_arm("vllm_nopc", args, _cargs(), 3)
+    sent = [e[1] for e in events if e[0] == "one"]
+    assert sent == list(range(8)) + list(range(8)) * 4
+    kinds = [e[0] for e in events]
+    assert kinds == ["one"] * 8 + ["floor", "scrape"] + ["one"] * 32 + ["scrape"]
+    assert "--no-enable-prefix-caching" in started[0].cmd
+    assert out["vllm_means"]["ttft"]["n"] == 32
+    assert out["summary"]["requests"] == 32 and out["position"] == 3
+    assert [r["prompt_id"] for r in out["rows"]] == list(range(8)) * 4
+    assert [r["pass"] for r in out["rows"]] == [k // 8 for k in range(32)]
+
+    # a nanoserve arm: the span file reaches the server and its reads join
+    events.clear()
+    started.clear()
+    args = ts.parse_args(
+        ["run", "--arms", "nanoserve_default_gprefill", "--out-dir", str(tmp_path)]
+    )
+    spans = tmp_path / "spans_nanoserve_default_gprefill.jsonl"
+    spans.write_text("stale\n")  # a file from an earlier run is removed
+    out = ts.run_arm("nanoserve_default_gprefill", args, _cargs(), 0)
+    env = started[0].env
+    assert env["NANOSERVE_TTFT_SPANS"] == str(spans)
+    assert env["NANOSERVE_GRAPH_PREFILL"] == "1"
+    assert not spans.exists() and "vllm_means" not in out
+    assert out["summary"].get("joined") is None
+
+
 def test_the_prompts_are_the_scored_cells():
-    """bench.compare at concurrency 1 sends 8 requests a run, prompt i % 32,
-    after 8 warm-up requests: prompts 0 to 7, each served before."""
+    """The scored concurrency-1 cell (bench.compare from scripts/repro_t4.py)
+    sends 8 requests a run, prompt i % 32, after 8 warm-up requests: prompts
+    0 to 7, each served before. The profile warms the same 8 once each."""
     from bench import compare
 
     a = ts.parse_args(["run", "--arms", "vllm", "--out-dir", "x"])
     assert (a.prompts, a.passes) == (8, 4)
     assert compare.default_requests(1) == a.prompts
-    assert compare.parse_args(["--servers", "vllm"]).warmup <= a.prompts
+    repro = (ROOT / "scripts" / "repro_t4.py").read_text()
+    assert "--warmup 8 " in repro
+    assert len(ts.schedule(a.prompts, a.passes)[0]) == 8
+    doc = (ROOT / "docs" / "ttft_profile.md").read_text()
+    assert (
+        f"first {a.prompts} short prompts, once each to warm up, then {a.passes} "
+        "times over"
+    ) in " ".join(doc.split())
+    assert f"{a.prompts * a.passes} measured requests" in doc
