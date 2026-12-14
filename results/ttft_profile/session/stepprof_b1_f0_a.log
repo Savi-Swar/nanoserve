@@ -1,0 +1,220 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  30%|██▉       | 101/338 [00:00<00:00, 1009.12it/s]Loading weights:  65%|██████▍   | 219/338 [00:00<00:00, 1072.85it/s]Loading weights:  97%|█████████▋| 327/338 [00:00<00:00, 1065.46it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 1093.23it/s]
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+environment: {
+  "date": "2026-12-14T19:46+00:00",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "git": "0091631",
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "fused_attn": "0",
+  "load_avg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0
+}
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-14 19:47:23 2030:2030 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-14 19:47:24 2030:2030 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 13.43 ms in 197 calls; GPU busy 14.6 of 16.5 ms; top kernels: void gemv2T_kernel_val<int, int, __half, 7.05; std::enable_if<!(false), void>::type int 3.49; std::enable_if<true, void>::type interna 2.24; void gemv2T_kernel_val<int, int, __half, 0.65
+paged_fused_graph_compiled B=1: 16.5 ms/step -> 60.5 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 15.0 ms; CPU 15.5 ms, 42 aten calls
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64] torch._dynamo hit config.recompile_limit (64)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]    function: 'forward_with_checkpointing' (/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:89)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]    last reason: 0/63: self._modules['self_attn'].layer_idx == 7                # kf = self._store._flat(self._store.key[layer_idx])  # server/kernels/paged_runtime.py:132 in update (HINT: torch.compile considers integer attributes of the nn.Module to be static. If you are observing recompilation, you might want to make this integer dynamic using torch._dynamo.config.allow_unspec_int_on_nn_module = True, or convert this integer into a tensor.)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64] User stack trace:
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py", line 124, in forward_with_checkpointing
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     return forward(self, *args, **kwargs)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     return func(*args, **kwargs)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py", line 276, in forward
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     hidden_states, _ = self.self_attn(
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/kernels/_internals/layer/layer.py", line 616, in new_forward
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     return orig_forward(self, *args, **kwargs)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     return func(*args, **kwargs)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py", line 207, in forward
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     key_states, value_states = cache.update(key_states, value_states, self.layer_idx, kwargs=kwargs)
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]   File "/content/nanoserve-ttft-profile/server/kernels/paged_runtime.py", line 132, in update
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64]     kf = self._store._flat(self._store.key[layer_idx])
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1214 19:47:57.323000 2030 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:2061] [0/64] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-14 19:48:00 2030:2030 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-14 19:48:00 2030:2030 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 13.87 ms in 197 calls; GPU busy 16.9 of 17.8 ms; top kernels: void cutlass::Kernel2<cutlass_75_wmma_te 13.88; _paged_decode_attn_kernel 1.08; void at::native::elementwise_kernel<128, 0.41; void at::native::(anonymous namespace):: 0.24
+paged_fused_graph_compiled B=8: 17.8 ms/step -> 449.8 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 17.1 ms; CPU 17.7 ms, 42 aten calls
+
+| engine | B | step ms mean (min–max) | tok/s | gather ms | forward ms | scatter ms | other ms | CPU ms/step | aten calls/step (nested) |
+|---|---|---|---|---|---|---|---|---|---|
+| paged_fused_graph_compiled | 1 | 16.5 (15.0–20.1) | 60.5 | 0.0 | 0.0 | 0.0 | 15.0 | 15.5 | 42 |
+| paged_fused_graph_compiled | 8 | 17.8 (17.0–19.5) | 449.8 | 0.0 | 0.0 | 0.0 | 17.1 | 17.7 | 42 |
+
+top ops, paged_fused_graph_compiled B=8 (per step):
+  cudaDeviceSynchronize                    total   15.35 ms  self   15.35 ms  x1
+  cudaGraphLaunch                          total    1.61 ms  self    1.61 ms  x1
+  aten::copy_                              total    0.56 ms  self    0.05 ms  x7
+  aten::to                                 total    0.51 ms  self    0.01 ms  x3
+  aten::_to_copy                           total    0.50 ms  self    0.01 ms  x2
+  Activity Buffer Request                  total    0.41 ms  self    0.41 ms  x0
+  cudaMemcpyAsync                          total    0.07 ms  self    0.07 ms  x5
+  aten::argmax                             total    0.05 ms  self    0.03 ms  x1
+
+wrote /content/t4_ttft_profile_out/stepprof_b1_f0_a.json

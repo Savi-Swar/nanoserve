@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 25.0,
+ "cmd": "/content/venv-vllm/bin/python scripts/vllm_stepprof.py --model Qwen/Qwen2.5-1.5B-Instruct --batches 1 8 --ctx 20 80 --out /content/t4_ttft_profile_out/vllm_b1_cache_on.json",
+ "env": {}
+}

@@ -1,0 +1,246 @@
+{
+ "dirs": [
+  "/content/t4_ttft_profile_out/ttft_spans_a",
+  "/content/t4_ttft_profile_out/ttft_spans_b"
+ ],
+ "arms": {
+  "nanoserve_default": {
+   "runs": [
+    {
+     "order": "ttft_spans_a",
+     "position": 0,
+     "ttft_ms_p50": 39.8899154999981,
+     "floor_ms_p50": 0.747146500003737,
+     "requests": 32,
+     "errors": 0,
+     "legs_ms_p50": {
+      "request": 0.7037235000098008,
+      "submit": 0.0970429999966882,
+      "queue": 0.4173989999856076,
+      "prefill": 36.115166000016075,
+      "kv_write": 2.1878044999965596,
+      "deliver": 0.06152150000104939,
+      "handler": 0.16594150000059926,
+      "response": 0.22901699999522407,
+      "total": 39.8899154999981
+     },
+     "joined": 32,
+     "out_of_order": 0
+    },
+    {
+     "order": "ttft_spans_b",
+     "position": 4,
+     "ttft_ms_p50": 39.70031849996758,
+     "floor_ms_p50": 0.7289065000577466,
+     "requests": 32,
+     "errors": 0,
+     "legs_ms_p50": {
+      "request": 0.6956130000617122,
+      "submit": 0.0925279999819395,
+      "queue": 0.41269050018399867,
+      "prefill": 35.96214399999553,
+      "kv_write": 2.1290139999337043,
+      "deliver": 0.04236450001826597,
+      "handler": 0.1524259998859634,
+      "response": 0.1621274999479283,
+      "total": 39.70031849996758
+     },
+     "joined": 32,
+     "out_of_order": 0
+    }
+   ]
+  },
+  "nanoserve_default_gprefill": {
+   "runs": [
+    {
+     "order": "ttft_spans_a",
+     "position": 1,
+     "ttft_ms_p50": 26.496199000007437,
+     "floor_ms_p50": 0.7347345000141559,
+     "requests": 32,
+     "errors": 0,
+     "legs_ms_p50": {
+      "request": 0.6926889999760988,
+      "submit": 0.09230650002223229,
+      "queue": 0.3945025000007263,
+      "prefill": 22.78698550000513,
+      "kv_write": 2.1764110000219716,
+      "deliver": 0.05481150000719026,
+      "handler": 0.1588530000162791,
+      "response": 0.22372149999227986,
+      "total": 26.496199000007437
+     },
+     "joined": 32,
+     "out_of_order": 0
+    },
+    {
+     "order": "ttft_spans_b",
+     "position": 3,
+     "ttft_ms_p50": 26.33573199989314,
+     "floor_ms_p50": 0.6994904999828577,
+     "requests": 32,
+     "errors": 0,
+     "legs_ms_p50": {
+      "request": 0.6870854999760923,
+      "submit": 0.08900249997623177,
+      "queue": 0.39529100001800543,
+      "prefill": 22.797060500010957,
+      "kv_write": 2.1518764999655104,
+      "deliver": 0.04220099992835458,
+      "handler": 0.1494165001076908,
+      "response": 0.14764100012598647,
+      "total": 26.33573199989314
+     },
+     "joined": 32,
+     "out_of_order": 0
+    }
+   ]
+  },
+  "nanoserve_prefix_default": {
+   "runs": [
+    {
+     "order": "ttft_spans_a",
+     "position": 2,
+     "ttft_ms_p50": 39.95944150000241,
+     "floor_ms_p50": 0.8895135000273058,
+     "requests": 32,
+     "errors": 0,
+     "legs_ms_p50": {
+      "request": 0.7255234999945515,
+      "submit": 0.09799349999184415,
+      "queue": 0.4480259999866121,
+      "prefill": 36.20159850001414,
+      "kv_write": 2.1606845000121666,
+      "deliver": 0.04376100000058614,
+      "handler": 0.1442570000165233,
+      "response": 0.19649600002935586,
+      "total": 39.95944150000241
+     },
+     "joined": 32,
+     "out_of_order": 0
+    },
+    {
+     "order": "ttft_spans_b",
+     "position": 2,
+     "ttft_ms_p50": 39.23387800000455,
+     "floor_ms_p50": 0.6828124999174179,
+     "requests": 32,
+     "errors": 0,
+     "legs_ms_p50": {
+      "request": 0.6825335000257837,
+      "submit": 0.08990499998162704,
+      "queue": 0.40841650002221286,
+      "prefill": 35.51137199997356,
+      "kv_write": 2.1379070001330547,
+      "deliver": 0.03400800005692872,
+      "handler": 0.12630050002826465,
+      "response": 0.16411999990850745,
+      "total": 39.23387800000455
+     },
+     "joined": 32,
+     "out_of_order": 0
+    }
+   ]
+  },
+  "vllm": {
+   "runs": [
+    {
+     "order": "ttft_spans_a",
+     "position": 3,
+     "ttft_ms_p50": 26.81648700001915,
+     "floor_ms_p50": 1.2140564999754133,
+     "requests": 32,
+     "errors": 0,
+     "vllm_means_ms": {
+      "ttft": 25.606706738471985,
+      "queue": 0.01676034375819313,
+      "prefill": 22.791677625001228,
+      "e2e": 1847.087748348713
+     },
+     "vllm_n": {
+      "ttft": 32.0,
+      "queue": 32.0,
+      "prefill": 32.0,
+      "e2e": 32.0
+     },
+     "vllm_n_matches": true,
+     "ttft_ms_mean": 27.471931531248828,
+     "outside_frontend_ms_mean": 1.8652247927768428
+    },
+    {
+     "order": "ttft_spans_b",
+     "position": 1,
+     "ttft_ms_p50": 25.805826500004514,
+     "floor_ms_p50": 0.8773950000318109,
+     "requests": 32,
+     "errors": 0,
+     "vllm_means_ms": {
+      "ttft": 24.77533370256424,
+      "queue": 0.01494568749649261,
+      "prefill": 22.043008281261933,
+      "e2e": 1848.1181412935257
+     },
+     "vllm_n": {
+      "ttft": 32.0,
+      "queue": 32.0,
+      "prefill": 32.0,
+      "e2e": 32.0
+     },
+     "vllm_n_matches": true,
+     "ttft_ms_mean": 26.4225742187314,
+     "outside_frontend_ms_mean": 1.6472405161671588
+    }
+   ]
+  },
+  "vllm_nopc": {
+   "runs": [
+    {
+     "order": "ttft_spans_a",
+     "position": 4,
+     "ttft_ms_p50": 25.990159499940546,
+     "floor_ms_p50": 0.8569304999923588,
+     "requests": 32,
+     "errors": 0,
+     "vllm_means_ms": {
+      "ttft": 24.584099650382996,
+      "queue": 0.015601718747149107,
+      "prefill": 22.003111125002306,
+      "e2e": 1846.4790061116219
+     },
+     "vllm_n": {
+      "ttft": 32.0,
+      "queue": 32.0,
+      "prefill": 32.0,
+      "e2e": 32.0
+     },
+     "vllm_n_matches": true,
+     "ttft_ms_mean": 26.21917459374501,
+     "outside_frontend_ms_mean": 1.6350749433620138
+    },
+    {
+     "order": "ttft_spans_b",
+     "position": 0,
+     "ttft_ms_p50": 25.835511000025235,
+     "floor_ms_p50": 0.8759969999800887,
+     "requests": 32,
+     "errors": 0,
+     "vllm_means_ms": {
+      "ttft": 24.551384150981903,
+      "queue": 0.016291750011276918,
+      "prefill": 21.91368656249537,
+      "e2e": 1846.945159137249
+     },
+     "vllm_n": {
+      "ttft": 32.0,
+      "queue": 32.0,
+      "prefill": 32.0,
+      "e2e": 32.0
+     },
+     "vllm_n_matches": true,
+     "ttft_ms_mean": 26.347599625008655,
+     "outside_frontend_ms_mean": 1.7962154740267522
+    }
+   ]
+  }
+ }
+}

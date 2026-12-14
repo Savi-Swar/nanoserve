@@ -1,0 +1,72 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  19%|█▊        | 63/338 [00:00<00:00, 557.31it/s]Loading weights:  37%|███▋      | 125/338 [00:00<00:00, 584.21it/s]Loading weights:  58%|█████▊    | 195/338 [00:00<00:00, 622.01it/s]Loading weights:  79%|███████▉  | 267/338 [00:00<00:00, 640.46it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 649.69it/s]
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+environment: {
+  "date": "2026-12-14T19:48+00:00",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "git": "0091631",
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "fused_attn": "1",
+  "load_avg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0
+}
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-14 19:48:22 2218:2218 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-14 19:48:22 2218:2218 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 13.41 ms in 197 calls; GPU busy 14.4 of 16.4 ms; top kernels: void gemv2T_kernel_val<int, int, __half, 7.04; std::enable_if<!(false), void>::type int 3.49; std::enable_if<true, void>::type interna 2.24; void gemv2T_kernel_val<int, int, __half, 0.65
+paged_fused_graph_compiled B=1: 16.4 ms/step -> 61.1 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 14.9 ms; CPU 15.2 ms, 42 aten calls
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:647: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/_inductor/async_compile.py:559: UserWarning: CUDA_HOME not set; using Triton's bundled libdevice which may cause minor precision differences in pow operations. To fix: set TRITON_LIBDEVICE_PATH to your CUDA toolkit's libdevice, e.g., export TRITON_LIBDEVICE_PATH=/usr/local/cuda/nvvm/libdevice/libdevice.10.bc
+  _set_triton_libdevice_path()
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+USDT:2026-12-14 19:48:31 2218:2218 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-14 19:48:31 2218:2218 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 13.78 ms in 197 calls; GPU busy 15.5 of 16.0 ms; top kernels: void cutlass::Kernel2<cutlass_75_wmma_te 13.78; _fused_rope_kv_attn_kernel 1.16; void cublasLt::splitKreduce_kernel<32, 1 0.18; triton_red_fused__to_copy_add_mean_mul_p 0.18
+paged_fused_graph_compiled B=8: 16.0 ms/step -> 500.9 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 15.8 ms; CPU 16.3 ms, 42 aten calls
+
+| engine | B | step ms mean (min–max) | tok/s | gather ms | forward ms | scatter ms | other ms | CPU ms/step | aten calls/step (nested) |
+|---|---|---|---|---|---|---|---|---|---|
+| paged_fused_graph_compiled | 1 | 16.4 (14.9–19.9) | 61.1 | 0.0 | 0.0 | 0.0 | 14.9 | 15.2 | 42 |
+| paged_fused_graph_compiled | 8 | 16.0 (15.7–19.2) | 500.9 | 0.0 | 0.0 | 0.0 | 15.8 | 16.3 | 42 |
+
+top ops, paged_fused_graph_compiled B=8 (per step):
+  cudaDeviceSynchronize                    total   14.85 ms  self   14.85 ms  x1
+  cudaGraphLaunch                          total    0.73 ms  self    0.73 ms  x1
+  aten::copy_                              total    0.56 ms  self    0.05 ms  x7
+  aten::to                                 total    0.50 ms  self    0.01 ms  x3
+  aten::_to_copy                           total    0.50 ms  self    0.01 ms  x2
+  Activity Buffer Request                  total    0.42 ms  self    0.42 ms  x0
+  cudaMemcpyAsync                          total    0.07 ms  self    0.07 ms  x5
+  aten::argmax                             total    0.04 ms  self    0.03 ms  x1
+
+wrote /content/t4_ttft_profile_out/stepprof_b1_f1_a.json

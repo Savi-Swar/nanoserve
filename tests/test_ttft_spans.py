@@ -390,3 +390,13 @@ def test_the_prompts_are_the_scored_cells():
         "times over"
     ) in " ".join(doc.split())
     assert f"{a.prompts * a.passes} measured requests" in doc
+
+
+def test_a_scrape_of_a_closed_port_is_none_not_empty():
+    """None, so hist_means reports no mean, not one over the server's life."""
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    assert ts.scrape(port) is None

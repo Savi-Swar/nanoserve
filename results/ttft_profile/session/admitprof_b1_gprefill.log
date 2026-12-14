@@ -1,0 +1,41 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  22%|██▏       | 75/338 [00:00<00:00, 742.68it/s]Loading weights:  46%|████▋     | 157/338 [00:00<00:00, 774.63it/s]Loading weights:  72%|███████▏  | 244/338 [00:00<00:00, 811.87it/s]Loading weights:  97%|█████████▋| 328/338 [00:00<00:00, 821.86it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 828.29it/s]
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+  burst short c8 rep0 prefill_first=0: p50 60.2 ms prefills [1, 7]
+  burst short c8 rep0 prefill_first=1: p50 46.5 ms prefills [1, 7]
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+  burst shared-prefix c8 rep0 prefill_first=0: p50 91.2 ms prefills [1, 7]
+  burst shared-prefix c8 rep0 prefill_first=1: p50 76.4 ms prefills [1, 7]
+USDT:2026-12-14 19:53:37 3081:3081 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-14 19:53:37 3081:3081 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split miss B=1: 24.1 ms phases {'forward_graph': 21.7, 'sample': 0.1, 'kv_write': 1.9, 'rebuild': 0.1}
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-ttft-profile/bench/admitprof.py:65: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  out = self.fn(*a, **k)
+USDT:2026-12-14 19:53:37 3081:3081 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-14 19:53:38 3081:3081 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  split hit B=1: 50.0 ms phases {'gather': 3.2, 'forward_eager': 41.8, 'sample': 0.1, 'kv_write': 2.4, 'rebuild': 0.1}
+{"workload": "shared-prefix", "c": 8, "prefill_first": false, "bursts": 1, "ttft_p50_ms_mean": 91.15, "ttft_p50_ms_min": 91.15, "ttft_p50_ms_max": 91.15, "ttft_mean_ms_mean": 85.825, "prefills": [[1, 7]], "steps_before_full": [1]}
+{"workload": "shared-prefix", "c": 8, "prefill_first": true, "bursts": 1, "ttft_p50_ms_mean": 76.4, "ttft_p50_ms_min": 76.4, "ttft_p50_ms_max": 76.4, "ttft_mean_ms_mean": 72.9125, "prefills": [[1, 7]], "steps_before_full": [0]}
+{"workload": "short", "c": 8, "prefill_first": false, "bursts": 1, "ttft_p50_ms_mean": 60.25, "ttft_p50_ms_min": 60.25, "ttft_p50_ms_max": 60.25, "ttft_mean_ms_mean": 56.3875, "prefills": [[1, 7]], "steps_before_full": [1]}
+{"workload": "short", "c": 8, "prefill_first": true, "bursts": 1, "ttft_p50_ms_mean": 46.55, "ttft_p50_ms_min": 46.55, "ttft_p50_ms_max": 46.55, "ttft_mean_ms_mean": 44.475, "prefills": [[1, 7]], "steps_before_full": [0]}
+{"B": 1, "step_ms_median": 14.67423899998721, "step_ms_min": 14.488320000054955, "step_ms_max": 14.75059900008091}
+wrote /content/t4_ttft_profile_out/admitprof_b1_gprefill.json

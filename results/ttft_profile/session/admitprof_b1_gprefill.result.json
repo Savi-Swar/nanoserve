@@ -1,0 +1,8 @@
+{
+ "rc": 0,
+ "minutes": 27.1,
+ "cmd": ".venv/bin/python -m bench.admitprof --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engine paged_fused_graph_compiled --max-batch 8 --concurrency 8 --burst-reps 1 --batches 1 --out /content/t4_ttft_profile_out/admitprof_b1_gprefill.json",
+ "env": {
+  "NANOSERVE_GRAPH_PREFILL": "1"
+ }
+}
