@@ -323,7 +323,7 @@ than the unpadded eager path, each at a margin of 0 to 2 units in the last
 place of the top logit (4 of them exact ties), against an 8-ulp threshold
 stated before the run. It is deterministic and token-exact against the
 same padded forward run eagerly: the same tokens in all six cells
-([diagnostic](results/gprefill_default/diag_run2/),
+([diagnostic](results/gprefill_default/diag_run2/gp_diag.json),
 [docs/gprefill_default_2.md](docs/gprefill_default_2.md)).
 `NANOSERVE_GRAPH_PREFILL=0` pads to the batch's longest prompt, as before.
 Every first-token time measured with the default is measured with this

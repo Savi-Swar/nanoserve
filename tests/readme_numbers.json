@@ -4438,6 +4438,11 @@
    "text": "1.45",
    "expr": "rx('bench/fused_default_summary.py', r'PRED_TTFT_C1_OVER_VLLM = \\([\\d.]+, ([\\d.]+)\\)')",
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "164",
+   "expr": "sum(c['requests'] for c in j('results/gprefill_default/diag_run2/gp_diag.json')['cells'])",
+   "fmt": "{}"
   }
  ]
 }

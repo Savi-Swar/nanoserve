@@ -492,7 +492,7 @@ def test_the_readme_says_the_default_is_not_token_identical():
     )
     assert "it is not a claim of identical output to the old path" in r
     assert "[docs/gprefill_default_2.md](docs/gprefill_default_2.md)" in r
-    assert "[diagnostic](results/gprefill_default/diag_run2/)" in r
+    assert "[diagnostic](results/gprefill_default/diag_run2/gp_diag.json)" in r
 
 
 def test_the_doc_gives_the_same_figures_and_the_readme_rule():
