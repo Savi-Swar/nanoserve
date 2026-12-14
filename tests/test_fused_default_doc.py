@@ -827,3 +827,510 @@ def test_the_third_gate_run_is_on_the_commit_the_session_runs(monkeypatch):
     assert "with the same counts as the second run" in f
     assert "3,304, 3,332 and 3,556 times" in f and "84, 336 and 504 times" in f
     assert fd.gate_ok(fd.session(str(ROOT / GATE_PR / "run3"))) is True
+
+
+# --- 2026-12-14: the outcome --------------------------------------------------
+
+ADDENDUM_4_BYTES = 20552
+ADDENDUM_4_SHA256 = "ac4b1dde26524ea3584c58e417f87d2e98861f11771083a93d0076e5339d67d9"
+MERGED = "bbe1eb99a51794505dfcfa40c4ed2bac17be4ab4"
+SESSION = "results/fused_default/session"
+SUMMARY = "results/fused_default/summary.json"
+MINUS = "−"
+
+
+def test_the_fourth_addendum_is_a_byte_prefix_too():
+    """Pushed at f197863 (2026-12-14 11:49:38Z) and merged as bbe1eb9,
+    before the scored session was spawned (12:56:33Z): everything the
+    session was held to is the head of the file."""
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:ADDENDUM_4_BYTES]).hexdigest() == ADDENDUM_4_SHA256
+    assert raw[ADDENDUM_4_BYTES:].startswith(b"\n## 2026-12-14: the outcome\n")
+    merged = subprocess.run(
+        ["git", "show", f"{MERGED}:docs/fused_default.md"],
+        cwd=ROOT,
+        capture_output=True,
+    )
+    assert merged.returncode == 0, merged.stderr
+    assert merged.stdout == raw[:ADDENDUM_4_BYTES]
+
+
+def outcome() -> str:
+    return flat(DOC.read_bytes()[ADDENDUM_4_BYTES:].decode())
+
+
+def _summary() -> dict:
+    return j(SUMMARY)
+
+
+def _pairs(c: int) -> list[dict]:
+    return [_summary()["session"]["cells"][str(c)][o] for o in fd.ORDERS]
+
+
+def _two(values, fmt: str = "{:.3f}", sep: str = " and ") -> str:
+    return sep.join(fmt.format(v).replace("-", MINUS) for v in values)
+
+
+def test_the_committed_summary_is_the_scorer_on_the_session_files():
+    out = fd.summarize(str(ROOT / SESSION), vllm_1208_path=str(ROOT / fd.VLLM_1208))
+    assert json.loads(json.dumps(out)) == _summary()
+    assert fd.render(out) == (ROOT / "results/fused_default/summary.md").read_text()
+    # the scorer is the one that was pinned before the session ran
+    w = _load()
+    assert (
+        git("diff", "--quiet", w.REF, "HEAD", "--", "bench/", "server/").returncode == 0
+    )
+    assert "`python -m bench.fused_default_summary` as it was at the pin" in outcome()
+
+
+def test_the_session_is_the_one_the_outcome_describes(monkeypatch):
+    w = _load(monkeypatch=monkeypatch)
+    f = outcome()
+    setup = j(f"{SESSION}/setup.result.json")
+    done = j(f"{SESSION}/done.result.json")
+    assert setup["sha"].startswith(w.REF) and setup["dirty"] == ""
+    assert setup["nvidia_smi"].startswith("Tesla T4, 15360 MiB, 620.70.10")
+    assert setup["vllm"].startswith("0.34.0")
+    assert (
+        f"ran once, on a Modal T4C4 at `{w.REF}` (spawned 12:56:33Z; the wrapper "
+        f"as it is on main at `{MERGED[:7]}`, unmodified; GPU `Tesla T4, 15360 "
+        "MiB, 620.70.10`, vLLM `0.34.0`, clean tree)"
+    ) in f
+    # main's wrapper is the working tree's: the session ran what is here
+    at_main = git("show", f"{MERGED}:scripts/t4_fused_default.py").stdout
+    assert at_main == (ROOT / "scripts" / "t4_fused_default.py").read_text()
+    assert done["parts"] == ["cuda", "fused_gate", "short_fd"]
+    assert set(done["rc"].values()) == {0} and len(done["rc"]) == 4
+    caps = [j(f"{SESSION}/short_fd_{o}.result.json")["minutes"] for o in fd.ORDERS]
+    start = j(f"{SESSION}/fused_gate.result.json")["minutes"]
+    cap_min = int(w.ENV["NANOSERVE_COMPARE_CAP_S"]) / 60
+    assert caps[0] - start < cap_min and caps[1] - caps[0] < cap_min
+    assert "Every part ended rc 0 and neither order reached its cap" in f
+    assert (
+        f"the parts took {done['minutes']} minutes after a {setup['minutes']} "
+        "minute setup. No rerun was taken."
+    ) in f
+    s = _summary()["session"]
+    assert set(s["git"].values()) == {w.REF[:7]}
+    assert not any(s["variable_in_env"].values())
+
+
+def test_the_outcome_table_is_the_summary():
+    f = outcome()
+    for c in fd.CONCURRENCY:
+        x = _pairs(c)
+        row = " | ".join(
+            [
+                str(c),
+                _two([a["vllm"]["mean"] for a in x], "{:,.1f}", ", "),
+                _two([a["default"]["mean"] for a in x], "{:,.1f}", ", "),
+                _two([a["unfused"]["mean"] for a in x], "{:,.1f}", ", "),
+                _two([a["default_over_unfused"] for a in x], sep=", "),
+                _two([a["default_over_vllm"] for a in x], sep=", "),
+                _two([a["unfused_over_vllm"] for a in x], sep=", "),
+            ]
+        )
+        assert f"| {row} |" in f, row
+        for a in x:
+            assert a["default_unfused_apart"] and a["default_vllm_apart"]
+            assert a["default"]["min"] > a["unfused"]["max"]
+            assert a["default"]["max"] < a["vllm"]["min"]
+    assert (
+        "In all six cells the default's runs are apart from launch off's and "
+        "from vLLM's: faster than launch off, slower than vLLM."
+    ) in f
+
+
+def test_each_item_line_is_the_scorers_verdict():
+    text = DOC.read_bytes()[ADDENDUM_4_BYTES:].decode()
+    part = text[text.index("### Item by item") : text.index("### What follows")]
+    lines = dict(re.findall(r"(?m)^(\d+)\. (Hit|Miss)\b", part))
+    p = _summary()["predict"]
+    assert p["complete"] is True and sorted(p["items"], key=int) == [
+        str(i) for i in range(1, 11)
+    ]
+    assert lines == {k: "Hit" if v["hit"] else "Miss" for k, v in p["items"].items()}
+    misses = [k for k, v in p["items"].items() if not v["hit"]]
+    assert p["hits"] == 6 and misses == ["3", "5", "6", "7"]
+    f = outcome()
+    assert "**The default stays, and six of the ten items hit.**" in f
+    assert "The four misses are items 3, 5, 6 and 7" in f
+
+
+def test_the_item_figures_are_the_summary():
+    f = outcome()
+    c1, c8, c32 = (_pairs(c) for c in fd.CONCURRENCY)
+
+    def r(cells, key, **kw):
+        return _two([x[key] for x in cells], **kw)
+
+    # item 3
+    lo, hi = fd.PRED_DEFAULT_OVER_UNFUSED[1]
+    assert (
+        f"3. Miss. Default over launch off was {r(c1, 'default_over_unfused')} at "
+        f"concurrency 1, below the band ({lo:.2f} to {hi:.2f}). It was in band at "
+        f"8 ({r(c8, 'default_over_unfused')}, ranges apart in each order) and at "
+        f"32 ({r(c32, 'default_over_unfused')})."
+    ) in f
+    assert all(x["default_over_unfused"] < lo for x in c1)
+    # item 4
+    assert (
+        f"4. Hit. Launch off over vLLM: {r(c1, 'unfused_over_vllm')} at 1, "
+        f"{r(c8, 'unfused_over_vllm')} at 8, {r(c32, 'unfused_over_vllm')} at 32."
+    ) in f
+    # item 5
+    lo, hi = fd.PRED_DEFAULT_OVER_VLLM[1]
+    assert (
+        f"5. Miss. Default over vLLM was {r(c1, 'default_over_vllm')} at "
+        f"concurrency 1, below the band ({lo:.2f} to {hi:.2f}). In band at 8 "
+        f"({r(c8, 'default_over_vllm')}) and at 32 ({r(c32, 'default_over_vllm')})."
+    ) in f
+    assert all(x["default_over_vllm"] < lo for x in c1)
+    # item 6
+    lo, hi = fd.PRED_TPOT_DELTA_MS
+    two = {"fmt": "{:.2f}"}
+    assert (
+        f"default minus launch off: {r(c1, 'tpot_delta_ms', **two)} ms at "
+        f"concurrency 1, against {MINUS}{-lo} to {MINUS}{-hi}. In band at 8 "
+        f"({r(c8, 'tpot_delta_ms', **two)}) and at 32 "
+        f"({r(c32, 'tpot_delta_ms', **two)})."
+    ) in f
+    assert all(x["tpot_delta_ms"] > hi for x in c1)
+    # item 7
+    d = [x["ttft_delta_ms"] for x in c1]
+    assert d[0] > 0 > d[1]
+    one = {"fmt": "{:.1f}"}
+    t = {n: [x[n]["ttft_p50_ms"] for x in c1] for n in fd.ARMS}
+    lo, hi = fd.PRED_TTFT_C1_OVER_VLLM
+    assert (
+        f"within 3 ms of launch off ({d[0]:.1f} ms above it and {-d[1]:.1f} ms "
+        f"below: {t['default'][0]:.1f} against {t['unfused'][0]:.1f}, "
+        f"{t['default'][1]:.1f} against {t['unfused'][1]:.1f}). It was "
+        f"{r(c1, 'ttft_default_over_vllm', **two)} times vLLM's "
+        f"({_two(t['vllm'], **one)} ms), above the band ({lo:.2f} to {hi:.2f})."
+    ) in f
+    assert fd.PRED_TTFT_C1_DELTA_MS == (-3.0, 3.0)
+    assert all(x["ttft_default_over_vllm"] > hi for x in c1)
+    # item 8
+    assert [x["default_unfused_text"] for x in c1] == [
+        {"prompts": 8, "same": 8, "overlap": 8}
+    ] * 2
+    assert "the same text for 8 of 8 prompts in each order" in f
+    # item 9
+    assert (
+        f"9. Hit. The concurrency 8 row is met in each order "
+        f"({r(c8, 'default_over_vllm')} against {fd.TARGET_C8:.2f}). The time to "
+        f"first token row is not ({r(c1, 'ttft_default_over_vllm', **two)} "
+        f"against {fd.TARGET_TTFT:.2f})."
+    ) in f
+    # item 10
+    got = _summary()["predict"]["items"]["10"]["measured"]
+    assert (
+        f"10. Hit. vLLM's tokens/s over its 2026-12-08 mean: {_two(got['1'])} at "
+        f"1, {_two(got['8'])} at 8, {_two(got['32'])} at 32."
+    ) in f
+
+
+def test_item_two_says_how_it_came_to_hold(monkeypatch):
+    """The gate's history is in the item's own line: it failed at the first
+    pin and held only after the gate and one test changed on seeing that
+    run. Each clause is checked against the run it names."""
+    from bench import fused_attn_bench as fab
+
+    w = _load(monkeypatch=monkeypatch)
+    text = DOC.read_bytes()[ADDENDUM_4_BYTES:].decode()
+    line = flat(text[text.index("\n2. Hit in the session") : text.index("\n3. Miss")])
+    assert line.startswith("2. Hit in the session, and not as first pre-registered.")
+    # the session
+    s = _summary()["session"]
+    cuda, cells = s["cuda"], s["gate"]["cells"]
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        43,
+        0,
+        0,
+        0,
+    )
+    assert fd.gate_ok(s) is True and len(cells) == fd.GATE_CELLS == 9
+    assert (
+        "In the session all 43 kernel tests passed with none skipped and all "
+        "nine gate cells passed, with the third run's counts."
+    ) in line
+    keys = (
+        "engine",
+        "max_batch",
+        "requests",
+        "rows_token_exact",
+        "rows_full_length",
+        "flag_off",
+        "flag_default",
+        "launches_off",
+        "kernel_launches_default",
+        "kernel_launches_build_default",
+        "warm_launches_default",
+        "fallback_launches_default",
+        "pass",
+    )
+    third = j(f"{GATE_PR}/run3/fused_gate.json")["cells"]
+    assert [[c[k] for k in keys] for c in cells] == [
+        [c[k] for k in keys] for c in third
+    ]
+    # the first pin
+    first = j(f"{GATE_PR}/run1/fused_gate.json")
+    assert j(f"{GATE_PR}/run1/setup.result.json")["sha"].startswith(FIRST_PIN)
+    cuda1 = j(f"{GATE_PR}/run1/cuda.result.json")
+    assert (cuda1["tests"], cuda1["failures"] + cuda1["errors"]) == (42, 1)
+    assert sum(1 for c in first["cells"] if not c["pass"]) == 6
+    assert len(first["cells"]) == 9 and first["all_pass"] is False
+    assert (
+        f"At the first pin (`{FIRST_PIN}`) this item failed: 41 of 42 kernel "
+        "tests passed and six of nine gate cells failed."
+    ) in line
+    assert (
+        "It held only after the gate's launch count and one test were changed "
+        f"on seeing that run, and the pin moved twice, to `{SECOND_PIN}` and "
+        f"then to `{w.REF}`, before the session ran."
+    ) in line
+    # the tokens matched in every cell of every run
+    for run in ("run1", "run2", "run3"):
+        for c in j(f"{GATE_PR}/{run}/fused_gate.json")["cells"]:
+            assert c["rows_token_exact"] == c["requests"] == c["rows_full_length"]
+    assert all(c["rows_token_exact"] == c["requests"] for c in cells)
+    assert "The tokens matched in every cell of every run, the first included." in line
+    # launches at capture and none after; the replay is inference
+    graphed = [c for c in cells if c["engine"] != fab.GATE_ENGINES[0]]
+    assert len(graphed) == 6
+    assert [c["kernel_launches_default"] for c in graphed] == [84, 336, 504] * 2
+    assert all(
+        c["kernel_launches_default"] == c["kernel_launches_build_default"]
+        for c in graphed
+    )
+    assert (
+        "Both graphed engines again counted 84, 336 and 504 launches, all while "
+        "the engine was built and none after. That a replay executes the "
+        "recorded launch is inference, from the tokens and from the timings "
+        "below; no file counts a launch inside a replay."
+    ) in line
+
+
+def test_what_follows_is_the_rule_on_the_summary():
+    f = outcome()
+    out = _summary()
+    assert out["decide"] == {
+        "complete": True,
+        "gate": True,
+        "slower_in_each_order_at": [],
+        "gain_claimed_at": [1, 8, 32],
+        "default": "stays",
+    }
+    assert out["decide"] == fd.decide(out["session"])
+    assert (
+        "The default stays: item 2 held in the scored session and the default "
+        "was slower than launch off nowhere."
+    ) in f
+    gain = {
+        c: _two([100 * (x["default_over_unfused"] - 1) for x in _pairs(c)], "{:.1f}%")
+        for c in fd.CONCURRENCY
+    }
+    assert (
+        "A gain is claimed at all three concurrencies, each with the ranges "
+        f"apart in each order: {gain[1]} at 1, {gain[8]} at 8, {gain[32]} at 32."
+    ) in f
+    rows = out["scoreboard"]
+    assert [rows[k]["met"] for k in ("c8", "c1", "ttft")] == [True, False, False]
+    c8, c1 = _pairs(8), _pairs(1)
+    off8 = [x["unfused_over_vllm"] for x in c8]
+    assert max(off8) < fd.TARGET_C8
+    assert (
+        f"The roadmap row for concurrency 8 ({fd.TARGET_C8:.2f} of vLLM) is met, "
+        f"at {_two(rows['c8']['measured'])}. With the launch off it is not, at "
+        f"{_two(off8)}: the launch is what meets it."
+    ) in f
+    assert all(x["default_vllm_apart"] for x in c1)
+    assert (
+        f"The row for concurrency 1 ({fd.TARGET_C1:.2f}) is not met: "
+        f"{_two(rows['c1']['measured'])}, vLLM ahead with the ranges apart in "
+        "each order. The prediction made no call here and said met was the "
+        "likelier outcome; it was not."
+    ) in f
+    assert "No call on the concurrency 1 row (1.00)" in flat(prediction())
+    assert "so met is the likelier outcome" in flat(prediction())
+    assert (
+        f"(within {fd.TARGET_TTFT:.2f} times vLLM's at concurrency 1) is not met: "
+        f"{_two(rows['ttft']['measured'], '{:.2f}')}."
+    ) in f
+    assert "The README's short prompt rows move to this session's figures." in f
+
+
+def test_what_the_prediction_got_wrong_is_in_the_files():
+    f = outcome()
+    c1 = _pairs(1)
+    save1 = {f"{-x['tpot_delta_ms']:.2f}" for x in c1}
+    rest = [-x["tpot_delta_ms"] for c in (8, 32) for x in _pairs(c)]
+    lo, hi = fd.PRED_TPOT_DELTA_MS
+    assert save1 == {"0.19"}
+    assert (
+        f"the launch saved 0.19 ms a token there, where the band took {-hi} to "
+        f"{-lo} ms at every batch"
+    ) in f
+    assert f"At 8 and 32 it saved {min(rest):.2f} to {max(rest):.2f} ms" in f
+    assert all(-hi <= v <= -lo for v in rest)
+    assert "the saving has never been measured at batch 1" in flat(prediction())
+    # time to first token against 2026-12-08
+    ref = j(fd.VLLM_1208)["cells"]["short"]
+    old_n = [ref[o]["nanoserve"]["1"]["ttft_p50_ms"] for o in fd.ORDERS]
+    old_v = [ref[o]["vllm"]["1"]["ttft_p50_ms"] for o in fd.ORDERS]
+    new_n = [x["default"]["ttft_p50_ms"] for x in c1]
+    new_v = [x["vllm"]["ttft_p50_ms"] for x in c1]
+    one = {"fmt": "{:.1f}"}
+    assert (f"when it was {_two([n / v for n, v in zip(old_n, old_v)], '{:.2f}')}") in f
+    assert (
+        f"nanoserve's fell from {_two(old_n, **one)} ms to {_two(new_n, **one)}, "
+        f"vLLM's from {_two(old_v, **one)} to {_two(new_v, **one)}. The gap went "
+        f"from {_two([n - v for n, v in zip(old_n, old_v)], **one)} ms to "
+        f"{_two([n - v for n, v in zip(new_n, new_v)], **one)}"
+    ) in f
+    then = j("results/plain_t4_session.json")
+    now = j(f"{SESSION}/setup.result.json")
+    assert then["vllm_and_its_torch"].split()[0] == now["vllm"].split()[0] == "0.34.0"
+    assert then["gpu"].endswith("620.70.06") and "620.70.10" in now["nvidia_smi"]
+    assert (then["nproc"], now["nproc"]) == (4, 20)
+    assert (
+        "The driver did (`620.70.06` then, `620.70.10` now), and the container "
+        "reported 20 CPUs here and 4 on 2026-12-08; whether either is the cause "
+        "is not measured."
+    ) in f
+
+
+def test_the_reported_figures_are_the_files():
+    f = outcome()
+    one = {"fmt": "{:.1f}"}
+    c8, c32 = _pairs(8), _pairs(32)
+
+    def t(cells, n):
+        return _two([x[n]["ttft_p50_ms"] for x in cells], **one)
+
+    assert (
+        f"Time to first token p50 at 8: {t(c8, 'default')} ms for the default, "
+        f"{t(c8, 'unfused')} with the launch off, {t(c8, 'vllm')} for vLLM. At "
+        f"32: {t(c32, 'default')}, {t(c32, 'unfused')}, {t(c32, 'vllm')}."
+    ) in f
+    ref = j(fd.VLLM_1208)["cells"]["short"]
+    old = {
+        n: _two([ref[o][n]["8"]["ttft_p50_ms"] for o in fd.ORDERS], **one)
+        for n in ("nanoserve", "vllm")
+    }
+    assert (
+        f"On 2026-12-08 nanoserve's was {old['nanoserve']} ms at 8, and vLLM's "
+        f"{old['vllm']}."
+    ) in f
+    # the one slow run
+    d = j(f"{SESSION}/short_fd_nanoserve_first.json")
+    runs = {c["server"]: c["runs"] for c in d["cells"] if c["concurrency"] == 32}
+    dflt, off = runs[fd.ARMS["default"]], runs[fd.ARMS["unfused"]]
+    tps = [r["tokens_per_s"] for r in dflt]
+    assert tps[0] == min(tps)
+    spread = c32[1]["default"]["spread_pct"]
+    assert (
+        f"the default's first run was slow: {tps[0]:,.1f} tokens/s with a time to "
+        f"first token of {dflt[0]['ttft_p50_ms']:.1f} ms, against {tps[1]:,.1f} "
+        f"and {tps[2]:,.1f} in its other two runs. That is the {spread:.1f}% "
+        "spread in that cell"
+    ) in f
+    top_off = max(r["tokens_per_s"] for r in off)
+    assert min(tps) > top_off
+    assert f"still above launch off's fastest ({top_off:,.1f})" in f
+    # power cap and clock
+    arms = [x[n] for c in fd.CONCURRENCY for x in _pairs(c) for n in fd.ARMS]
+    assert len(arms) == 18
+    assert all(
+        a["gpu"]["throttle_seen"] == ["sw_power_cap"]
+        and a["gpu"]["runs_slowed"] == a["gpu"]["runs_sampled"] == 3
+        for a in arms
+    )
+    mhz = [a["gpu"]["sm_mhz_mean"] for a in arms]
+    watts = [a["gpu"]["power_w_mean"] for a in arms]
+    assert "1590 MHz" in j(f"{SESSION}/setup.result.json")["nvidia_smi"]
+    assert (
+        f"The mean clock per arm was {min(mhz):,.0f} to {max(mhz):,.0f} MHz "
+        f"against the card's 1,590, at {min(watts):.1f} to {max(watts):.1f} W and "
+        f"at most {max(a['gpu']['temp_c_max'] for a in arms):.1f} °C."
+    ) in f
+    for c in fd.CONCURRENCY:
+        for x in _pairs(c):
+            clock = {n: x[n]["gpu"]["sm_mhz_mean"] for n in fd.ARMS}
+            assert clock["vllm"] < clock["default"] < clock["unfused"]
+    assert (
+        "In every cell the launch-off arm ran at the highest mean clock and vLLM "
+        "at the lowest"
+    ) in f
+    # text agreement at 8 and 32
+    own = [
+        x[n]["self_text"]["same"] for cells in (c8, c32) for x in cells for n in fd.ARMS
+    ]
+    assert all(x[n]["self_text"]["prompts"] == 32 for x in c8 + c32 for n in fd.ARMS)
+    assert f"({min(own)} to {max(own)} of 32 prompts the same across" in f
+    assert max(own) < 32
+    both = {
+        c: _two([x["default_unfused_text"]["same"] for x in cells], "{}")
+        for c, cells in ((8, c8), (32, c32))
+    }
+    assert f"agree on {both[8]} of 32 at 8 and on {both[32]} at 32" in f
+
+
+def test_the_outcomes_limits_are_the_files():
+    f = outcome()
+    arms = [
+        (c, o, n, _summary()["session"]["cells"][str(c)][o][n])
+        for c in fd.CONCURRENCY
+        for o in fd.ORDERS
+        for n in fd.ARMS
+    ]
+    others = [
+        a["spread_pct"]
+        for c, o, n, a in arms
+        if (c, o, n) != (32, "nanoserve_first", "default")
+    ]
+    assert len(others) == 17
+    assert f"at most {max(others):.2f}% except the one cell above" in f
+    c1 = _pairs(1)
+    two = {"fmt": "{:.2f}"}
+
+    def gap(n):
+        return _two([x[n]["tpot_p50_ms"] - x["vllm"]["tpot_p50_ms"] for x in c1], **two)
+
+    def tpot(n):
+        return _two([x[n]["tpot_p50_ms"] for x in c1], **two)
+
+    assert (
+        f"At concurrency 1 the engine is {gap('default')} ms a token behind vLLM "
+        f"with the launch on ({tpot('default')} ms against {tpot('vllm')}), and "
+        f"{gap('unfused')} with it off."
+    ) in f
+    assert "`paged_fused_cpp` takes the default and is still in no gate." in f
+
+
+def test_the_readme_rows_moved_to_the_session():
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    rows = _summary()["scoreboard"]
+    assert [rows[k]["met"] for k in ("c8", "c1", "ttft")] == [True, False, False]
+    assert "**The fused launch as the default, on short prompts.**" in readme
+    assert (
+        "The roadmap's 90% of vLLM at concurrency 8 is met in both orders, and "
+        "only with the launch. Its parity row at concurrency 1 is not met."
+    ) in readme
+    assert "against a target of 1.10, so that row is not met either" in readme
+    assert "vLLM is ahead with the ranges apart in every cell." in readme
+    assert "The prediction hit six of its ten items." in readme
+    assert _summary()["predict"]["hits"] == 6
+    assert (
+        "The exactness check it merged on failed its first run and passed only "
+        "after the check's launch count and one test were changed."
+    ) in readme
+    # the 2026-12-08 figures are that session's, not the engine's now
+    assert (
+        "nanoserve in that session, before the fused attention launch was a "
+        "default, served 95% and 96%"
+    ) in readme
+    assert "[summary](results/fused_default/summary.md)" in readme
+    assert "(docs/fused_default.md#2026-12-14-the-outcome)" in readme
+    assert "\n## 2026-12-14: the outcome\n" in DOC.read_text()

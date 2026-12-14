@@ -393,3 +393,145 @@ parts ended rc 0, with the same counts as the second run:
   was built. The warm-up launched 4 times in each default arm.
 
 This run is on the commit the scored session runs.
+
+## 2026-12-14: the outcome
+
+The scored session ran once, on a Modal T4C4 at `fed90fd8bb57` (spawned
+12:56:33Z; the wrapper as it is on main at `bbe1eb9`, unmodified; GPU
+`Tesla T4, 15360 MiB, 620.70.10`, vLLM `0.34.0`, clean tree). Every part
+ended rc 0 and neither order reached its cap: the parts took 42.3 minutes
+after a 1.4 minute setup. No rerun was taken.
+[Files](../results/fused_default/session/done.result.json),
+[summary](../results/fused_default/summary.md),
+[vLLM first](../results/fused_default/session/short_fd_vllm_first.md),
+[nanoserve first](../results/fused_default/session/short_fd_nanoserve_first.md).
+The summary is `python -m bench.fused_default_summary` as it was at the
+pin.
+
+**The default stays, and six of the ten items hit.** The gate passed in the
+session, and at no concurrency was the default slower than launch off. The
+four misses are items 3, 5, 6 and 7: the launch saved far less at
+concurrency 1 than predicted, and time to first token came out further
+from vLLM's than predicted.
+
+Tokens/s, mean of 3 runs, vLLM first then nanoserve first:
+
+| Concurrency | vLLM | default | launch off | default / off | default / vLLM | off / vLLM |
+|---|---|---|---|---|---|---|
+| 1 | 68.2, 68.2 | 66.2, 66.3 | 65.4, 65.4 | 1.013, 1.014 | 0.971, 0.973 | 0.959, 0.959 |
+| 8 | 506.1, 504.7 | 490.6, 491.7 | 452.8, 453.5 | 1.083, 1.084 | 0.969, 0.974 | 0.895, 0.899 |
+| 32 | 1,442.3, 1,443.0 | 1,389.0, 1,374.1 | 1,309.5, 1,312.2 | 1.061, 1.047 | 0.963, 0.952 | 0.908, 0.909 |
+
+In all six cells the default's runs are apart from launch off's and from
+vLLM's: faster than launch off, slower than vLLM.
+
+### Item by item
+
+1. Hit. One commit, clean, on a T4 with vLLM 0.34.0; every part rc 0; three
+   runs and no failed request for each server in each of the six cells; the
+   variable in no environment; `fused_attn` reported as 1 by the default
+   server and 0 by the launch-off server in every cell.
+2. Hit in the session, and not as first pre-registered. In the session all
+   43 kernel tests passed with none skipped and all nine gate cells passed,
+   with the third run's counts. At the first pin (`45d4066e8696`) this item
+   failed: 41 of 42 kernel tests passed and six of nine gate cells failed.
+   It held only after the gate's launch count and one test were changed on
+   seeing that run, and the pin moved twice, to `d5e5d8a2d8f7` and then to
+   `fed90fd8bb57`, before the session ran. The tokens matched in every cell
+   of every run, the first included. Both graphed engines again counted 84,
+   336 and 504 launches, all while the engine was built and none after.
+   That a replay executes the recorded launch is inference, from the tokens
+   and from the timings below; no file counts a launch inside a replay.
+3. Miss. Default over launch off was 1.013 and 1.014 at concurrency 1,
+   below the band (1.04 to 1.11). It was in band at 8 (1.083 and 1.084,
+   ranges apart in each order) and at 32 (1.061 and 1.047).
+4. Hit. Launch off over vLLM: 0.959 and 0.959 at 1, 0.895 and 0.899 at 8,
+   0.908 and 0.909 at 32.
+5. Miss. Default over vLLM was 0.971 and 0.973 at concurrency 1, below the
+   band (0.98 to 1.07). In band at 8 (0.969 and 0.974) and at 32 (0.963 and
+   0.952).
+6. Miss. Time per output token p50, default minus launch off: −0.19 and
+   −0.19 ms at concurrency 1, against −1.5 to −0.7. In band at 8 (−1.34 and
+   −1.35) and at 32 (−1.46 and −1.38).
+7. Miss. At concurrency 1 the default's time to first token p50 was within
+   3 ms of launch off (0.6 ms above it and 0.1 ms below: 40.2 against 39.6,
+   39.0 against 39.1). It was 1.48 and 1.50 times vLLM's (27.1 and 26.1
+   ms), above the band (1.20 to 1.45).
+8. Hit. At concurrency 1 the default and launch-off servers returned the
+   same text for 8 of 8 prompts in each order.
+9. Hit. The concurrency 8 row is met in each order (0.969 and 0.974 against
+   0.90). The time to first token row is not (1.48 and 1.50 against 1.10).
+10. Hit. vLLM's tokens/s over its 2026-12-08 mean: 1.013 and 1.034 at 1,
+    1.013 and 1.015 at 8, 1.017 and 1.021 at 32.
+
+### What follows, by the rule
+
+- The default stays: item 2 held in the scored session and the default was
+  slower than launch off nowhere.
+- A gain is claimed at all three concurrencies, each with the ranges apart
+  in each order: 1.3% and 1.4% at 1, 8.3% and 8.4% at 8, 6.1% and 4.7% at
+  32.
+- The roadmap row for concurrency 8 (0.90 of vLLM) is met, at 0.969 and
+  0.974. With the launch off it is not, at 0.895 and 0.899: the launch is
+  what meets it.
+- The row for concurrency 1 (1.00) is not met: 0.971 and 0.973, vLLM ahead
+  with the ranges apart in each order. The prediction made no call here and
+  said met was the likelier outcome; it was not.
+- The time to first token row (within 1.10 times vLLM's at concurrency 1)
+  is not met: 1.48 and 1.50.
+- The README's short prompt rows move to this session's figures.
+
+### What the prediction got wrong
+
+- **The saving at batch 1.** Items 3, 5 and 6 miss at concurrency 1 only,
+  and for one reason: the launch saved 0.19 ms a token there, where the
+  band took 0.7 to 1.5 ms at every batch. The prediction said the saving
+  had never been measured at batch 1 and still gave it the band of batch 8
+  and 32. At 8 and 32 it saved 1.34 to 1.46 ms, inside the band. No step
+  profile was taken at batch 1, so these files do not say where the rest of
+  the predicted saving went.
+- **Time to first token against vLLM.** The band for the ratio came from
+  2026-12-08, when it was 1.36 and 1.34. Here both servers' first token
+  came sooner, by about the same number of milliseconds: nanoserve's fell
+  from 57.9 and 55.5 ms to 40.2 and 39.0, vLLM's from 42.6 and 41.6 to 27.1
+  and 26.1. The gap went from 15.2 and 13.9 ms to 13.1 and 12.9, and the
+  ratio rose because vLLM's own figure fell. vLLM's version did not change
+  between the sessions. The driver did (`620.70.06` then, `620.70.10`
+  now), and the container reported 20 CPUs here and 4 on 2026-12-08;
+  whether either is the cause is not measured.
+
+### Reported, not predicted
+
+- Time to first token p50 at 8: 80.9 and 79.8 ms for the default, 82.8 and
+  81.1 with the launch off, 49.9 and 54.1 for vLLM. At 32: 159.6 and 176.2,
+  161.7 and 159.6, 112.8 and 126.4. On 2026-12-08 nanoserve's was 133.4 and
+  136.4 ms at 8, and vLLM's 74.9 and 80.4. Both fell, so the fall is not
+  all prefill-first and the idle-step skip.
+- At concurrency 32 with nanoserve first, the default's first run was slow:
+  1,344.3 tokens/s with a time to first token of 209.4 ms, against 1,389.6
+  and 1,388.4 in its other two runs. That is the 3.3% spread in that cell
+  and the reason its ratios are lower than the other order's. Its slowest
+  run is still above launch off's fastest (1,315.2).
+- The card was at its power cap in every run of every arm (`sw_power_cap`
+  in 3 of 3 runs for each server in each cell). The mean clock per arm was
+  1,096 to 1,330 MHz against the card's 1,590, at 65.6 to 68.4 W and at
+  most 40.0 °C. In every cell the launch-off arm ran at the highest mean
+  clock and vLLM at the lowest, so the clock did not favour the default
+  over launch off.
+- At 8 and 32 no server repeats its own text on every prompt (23 to 30 of
+  32 prompts the same across a server's own runs), as expected; the default
+  and launch off agree on 25 and 27 of 32 at 8 and on 22 and 22 at 32.
+
+### Limits of this outcome
+
+- One session on one card, three runs per cell. The noise basis is each
+  cell's spread across its runs: at most 0.43% except the one cell above.
+- The card was power-capped throughout. Nothing here says how the three
+  servers compare with power headroom.
+- Time to first token is not comparable with 2026-12-08: both servers'
+  moved together and the container's CPU count differed.
+- The gain is for `paged_fused_graph_compiled` on short prompts at the 1.5B
+  shape. `paged_fused_cpp` takes the default and is still in no gate.
+- At concurrency 1 the engine is 0.35 and 0.33 ms a token behind vLLM with
+  the launch on (14.87 and 14.86 ms against 14.52 and 14.53), and 0.54 and
+  0.52 with it off.
