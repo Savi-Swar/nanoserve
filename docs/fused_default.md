@@ -273,3 +273,28 @@ seeing a run. What the run showed is in the files above; the tokens matched
 in every cell before either change.
 
 The gate's second run, at the new pin, is appended below when it has run.
+
+## 2026-12-14: the gate's second run, at the new pin
+
+Still before the scored session; no timing has been taken.
+
+The gate ran again on a Modal T4C4 at `d5e5d8a2d8f7` (spawned 04:28:06Z,
+the same wrapper in gate mode;
+[files](../results/fused_default/gate_pr/run2/fused_gate.json)). Both
+parts ended rc 0:
+
+- All 43 kernel tests passed, none skipped.
+- All nine cells passed. Every request came back token for token and at
+  full length, the launch-off engine reported flag 0 and launched nothing,
+  and the default reported flag 1.
+- `paged_fused` ran the launch from Python 3,304, 3,332 and 3,556 times at
+  max batch 1, 8 and 32, none of them while the engine was built.
+- Both graphed engines ran it 84, 336 and 504 times, all while the engine
+  was built and none after: three forwards of the 28 layers for each of the
+  1, 4 and 6 batch sizes they record a graph for. Every decode step they
+  served was a replay.
+- The warm-up launched 4 times in each default arm and is in none of those
+  counts.
+
+This is the exactness check the pull request merges on. The scored session
+runs the same two parts first, and item 2 is read from that run.

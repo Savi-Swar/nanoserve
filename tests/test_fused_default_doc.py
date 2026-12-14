@@ -532,3 +532,77 @@ def test_the_addendum_describes_the_gate_at_the_new_pin():
     assert "The ten items, their bands and the rule" in f
     design = flat((ROOT / "DESIGN.md").read_text())
     assert "on a T4 flag 3 is the grouped kernel with fp32 dots" in design
+
+
+# --- 2026-12-14: the gate's second run, at the new pin -----------------------
+
+ADDENDUM_1_BYTES = 14468
+ADDENDUM_1_SHA256 = "7aa939c26f5185729f588cd7a5c8cd9d6a9ab032edba90c5c6c30f14f294efd5"
+
+
+def test_the_first_addendum_is_a_byte_prefix_too():
+    """Pushed at 33e1e2c (2026-12-14 04:28:05Z), before the second run."""
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:ADDENDUM_1_BYTES]).hexdigest() == ADDENDUM_1_SHA256
+    assert raw[ADDENDUM_1_BYTES:].startswith(b"\n## 2026-12-14: the gate's second run")
+
+
+def test_the_second_gate_run_is_what_the_addendum_says(monkeypatch):
+    from bench import fused_attn_bench as fab
+
+    w = _load(monkeypatch=monkeypatch)
+    f = flat(DOC.read_bytes()[ADDENDUM_1_BYTES:].decode())
+    setup = j(f"{GATE_PR}/run2/setup.result.json")
+    assert setup["sha"].startswith(w.REF) and setup["dirty"] == ""
+    assert "Tesla T4" in setup["nvidia_smi"] and setup["vllm"].startswith("0.34.0")
+    assert f"on a Modal T4C4 at `{w.REF}`" in f
+    done = j(f"{GATE_PR}/run2/done.result.json")
+    assert done["parts"] == ["cuda", "fused_gate"]
+    assert done["rc"] == {"cuda": 0, "fused_gate": 0}
+    cuda = j(f"{GATE_PR}/run2/cuda.result.json")
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        43,
+        0,
+        0,
+        0,
+    )
+    assert "All 43 kernel tests passed, none skipped." in f
+    g = j(f"{GATE_PR}/run2/fused_gate.json")
+    cells = g["cells"]
+    assert g["all_pass"] and g["variable_unset"] and g["engine_default"]
+    assert g["env"]["git"] == w.REF[:7] and g["env"]["git_dirty"] is False
+    assert [(c["engine"], c["max_batch"]) for c in cells] == [
+        (e, b) for e in fab.GATE_ENGINES for b in fab.GATE_BATCHES
+    ]
+    assert len(cells) == fd.GATE_CELLS and "All nine cells passed." in f
+    assert all(
+        c["pass"]
+        and c["rows_token_exact"] == c["requests"] == c["rows_full_length"]
+        and c["requests"] == 2 * c["max_batch"]
+        and c["first_divergence"] is None
+        and (c["flag_off"], c["flag_default"]) == ("0", "1")
+        and c["launches_off"] == 0
+        and c["fallback_launches_default"] == 0
+        and c["warm_launches_default"] == 4
+        for c in cells
+    )
+    by = {
+        e: [
+            (c["kernel_launches_default"], c["kernel_launches_build_default"])
+            for c in cells
+            if c["engine"] == e
+        ]
+        for e in fab.GATE_ENGINES
+    }
+    assert by["paged_fused"] == [(3304, 0), (3332, 0), (3556, 0)]
+    assert "3,304, 3,332 and 3,556 times" in f and "none of them while" in f
+    layers = 28
+    graphed = [(3 * layers * n, 3 * layers * n) for n in (1, 4, 6)]
+    assert by["paged_fused_graph"] == graphed == by["paged_fused_graph_compiled"]
+    assert [n for n, _ in graphed] == [84, 336, 504]
+    assert "ran it 84, 336 and 504 times, all while the engine was built" in f
+    assert "three forwards of the 28 layers for each of the 1, 4 and 6 batch sizes" in f
+    assert "The warm-up launched 4 times in each default arm" in f
+    # the scorer reads the same files the same way
+    assert fd.gate_ok(fd.session(str(ROOT / GATE_PR / "run2"))) is True
+    assert fd.gate_ok(fd.session(str(ROOT / GATE_PR / "run1"))) is False
