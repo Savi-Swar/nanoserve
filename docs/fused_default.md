@@ -375,3 +375,21 @@ this change, run with the launch on. Its committed results ran with it off.
 
 The ten items, their bands and the rule under "What follows" still stand
 as written.
+
+## 2026-12-14: the gate's third run, at the third pin
+
+Still before the scored session; no timing has been taken.
+
+The gate ran on a Modal T4C4 at `fed90fd8bb57` (spawned 10:07:45Z, the same
+wrapper in gate mode;
+[files](../results/fused_default/gate_pr/run3/fused_gate.json)). Both
+parts ended rc 0, with the same counts as the second run:
+
+- All 43 kernel tests passed, none skipped.
+- All nine cells passed, every request token for token and at full length,
+  flag 0 and no launch with the launch off, flag 1 by default.
+- `paged_fused` ran the launch 3,304, 3,332 and 3,556 times from Python.
+  Both graphed engines ran it 84, 336 and 504 times, all while the engine
+  was built. The warm-up launched 4 times in each default arm.
+
+This run is on the commit the scored session runs.

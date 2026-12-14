@@ -653,7 +653,7 @@ ADDENDUM_2_SHA256 = "8fc97425dd4cf83ef1f5557be058efd42ffc04f7d7df148bce3f10337fc
 
 
 def third() -> str:
-    return flat(DOC.read_bytes()[ADDENDUM_2_BYTES:].decode())
+    return flat(DOC.read_bytes()[ADDENDUM_2_BYTES:ADDENDUM_3_BYTES].decode())
 
 
 def test_the_second_addendum_is_a_byte_prefix_too():
@@ -758,3 +758,72 @@ def test_the_older_scripts_and_their_results_are_the_ones_named():
     assert g["env"]["git"] == "37871ae"
     full_history()
     assert git("merge-base", "--is-ancestor", "37871ae", FIRST_PIN).returncode == 0
+
+
+# --- 2026-12-14: the gate's third run, at the third pin ----------------------
+
+ADDENDUM_3_BYTES = 19765
+ADDENDUM_3_SHA256 = "75f7c79985ffc3e295412ff1b42d1aaa091c80b3d55c10fbd8cf0dfb20e8c6fd"
+
+
+def test_the_third_addendum_is_a_byte_prefix_too():
+    """Pushed at 9ab7953 (2026-12-14 10:07:44Z), before the third run."""
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:ADDENDUM_3_BYTES]).hexdigest() == ADDENDUM_3_SHA256
+    assert raw[ADDENDUM_3_BYTES:].startswith(b"\n## 2026-12-14: the gate's third run")
+
+
+def test_the_third_gate_run_is_on_the_commit_the_session_runs(monkeypatch):
+    from bench import fused_attn_bench as fab
+
+    w = _load(monkeypatch=monkeypatch)
+    f = flat(DOC.read_bytes()[ADDENDUM_3_BYTES:].decode())
+    setup = j(f"{GATE_PR}/run3/setup.result.json")
+    assert setup["sha"].startswith(w.REF) and setup["dirty"] == ""
+    assert "Tesla T4" in setup["nvidia_smi"] and setup["vllm"].startswith("0.34.0")
+    assert f"on a Modal T4C4 at `{w.REF}`" in f
+    assert "This run is on the commit the scored session runs." in f
+    done = j(f"{GATE_PR}/run3/done.result.json")
+    assert done["parts"] == ["cuda", "fused_gate"]
+    assert done["rc"] == {"cuda": 0, "fused_gate": 0}
+    cuda = j(f"{GATE_PR}/run3/cuda.result.json")
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        43,
+        0,
+        0,
+        0,
+    )
+    assert "All 43 kernel tests passed, none skipped." in f
+    g = j(f"{GATE_PR}/run3/fused_gate.json")
+    cells = g["cells"]
+    assert g["all_pass"] and g["variable_unset"] and g["engine_default"]
+    assert g["env"]["git"] == w.REF[:7] and g["env"]["git_dirty"] is False
+    assert [(c["engine"], c["max_batch"]) for c in cells] == [
+        (e, b) for e in fab.GATE_ENGINES for b in fab.GATE_BATCHES
+    ]
+    assert len(cells) == fd.GATE_CELLS and "All nine cells passed" in f
+    assert all(
+        c["pass"]
+        and c["rows_token_exact"] == c["requests"] == c["rows_full_length"]
+        and c["requests"] == 2 * c["max_batch"]
+        and c["first_divergence"] is None
+        and (c["flag_off"], c["flag_default"]) == ("0", "1")
+        and c["launches_off"] == 0
+        and c["fallback_launches_default"] == 0
+        and c["warm_launches_default"] == 4
+        for c in cells
+    )
+    # the same counts as the second run, cell for cell
+    keys = (
+        "engine",
+        "max_batch",
+        "kernel_launches_default",
+        "kernel_launches_build_default",
+    )
+    second = j(f"{GATE_PR}/run2/fused_gate.json")["cells"]
+    assert [[c[k] for k in keys] for c in cells] == [
+        [c[k] for k in keys] for c in second
+    ]
+    assert "with the same counts as the second run" in f
+    assert "3,304, 3,332 and 3,556 times" in f and "84, 336 and 504 times" in f
+    assert fd.gate_ok(fd.session(str(ROOT / GATE_PR / "run3"))) is True

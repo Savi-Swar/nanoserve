@@ -1,0 +1,10 @@
+{
+ "rc": 0,
+ "pytest_rc": 0,
+ "tests": 43,
+ "failures": 0,
+ "errors": 0,
+ "skipped": 0,
+ "tail": "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n43 passed, 3 warnings in 80.20s (0:01:20)",
+ "minutes": 1.4
+}

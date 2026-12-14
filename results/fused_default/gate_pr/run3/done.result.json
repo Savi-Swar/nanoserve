@@ -1,0 +1,11 @@
+{
+ "parts": [
+  "cuda",
+  "fused_gate"
+ ],
+ "rc": {
+  "cuda": 0,
+  "fused_gate": 0
+ },
+ "minutes": 5.2
+}
