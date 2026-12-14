@@ -71,6 +71,7 @@ def j(path: str):
 PUSHED_BYTES = 11119
 PUSHED_SHA256 = "6c0b703df6c3e23d768a7e82002a38cfc9483922c4a483b5406eb73f6389fe73"
 FIRST_PIN = "45d4066e8696"
+SECOND_PIN = "d5e5d8a2d8f7"
 GATE_PR = "results/fused_default/gate_pr"
 
 
@@ -146,10 +147,15 @@ def test_the_doc_names_the_wrapper_the_pin_and_the_host(monkeypatch):
     w = _load(monkeypatch=monkeypatch)
     f = flat(prediction())
     assert f"`scripts/t4_fused_default.py` at the commit it pins (`{FIRST_PIN}`)" in f
-    # the pin moved once, in a dated addendum written before the session
-    assert w.REF != FIRST_PIN
-    assert f"The pin moves to `{w.REF}`." in flat(addenda())
-    assert flat(addenda()).count("The pin moves to") == 1
+    # the pin moved twice, each time in a dated addendum written before the
+    # session; the last move names the commit the wrapper runs
+    a = flat(addenda())
+    assert w.REF not in (FIRST_PIN, SECOND_PIN)
+    assert f"The pin moves to `{SECOND_PIN}`." in a
+    assert f"The pin moves again, to `{w.REF}`." in a
+    assert a.index(f"The pin moves to `{SECOND_PIN}`.") < a.index("The pin moves again")
+    assert len(re.findall(r"The pin moves\b", a)) == 2
+    assert "The scored session runs `scripts/t4_fused_default.py` at that commit" in a
     assert f"parts `{w.PARTS}`" in f
     assert "Host: one Modal T4 container with 4 CPU cores and 16 GB of memory" in f
     assert "free credits under a $0 spend limit" in f
@@ -176,25 +182,57 @@ def test_the_pin_has_the_change_and_the_parts(monkeypatch):
     assert '"fused_attn": _fused_flag(m)' in at("server/service.py")
     # after the pin only the prediction, its tests, the results and the
     # wrapper's pin change, so the run executes the code the doc describes
-    assert git("merge-base", "--is-ancestor", FIRST_PIN, w.REF).returncode == 0
-    # from the first pin to this one no engine changed: under server/ only
-    # the warm-up counter
-    moved = git("diff", "--name-only", FIRST_PIN, w.REF).stdout.split()
-    assert [f for f in moved if f.startswith("server/")] == [
-        "server/kernels/fused_rope_attention.py"
-    ]
-    diff = git(
-        "diff", "-U0", FIRST_PIN, w.REF, "--", "server/kernels/fused_rope_attention.py"
-    ).stdout
-    changed = [
-        ln[1:].strip()
-        for ln in diff.splitlines()
-        if ln[:1] in "+-" and not ln.startswith(("+++", "---"))
-    ]
+    assert git("merge-base", "--is-ancestor", FIRST_PIN, SECOND_PIN).returncode == 0
+    assert git("merge-base", "--is-ancestor", SECOND_PIN, w.REF).returncode == 0
+
+    def server_files(a, b):
+        names = git("diff", "--name-only", a, b).stdout.split()
+        return sorted(f for f in names if f.startswith("server/"))
+
+    def changed_lines(a, b, path):
+        diff = git("diff", "-U0", a, b, "--", path).stdout
+        return [
+            ln[1:].strip()
+            for ln in diff.splitlines()
+            if ln[:1] in "+-" and not ln.startswith(("+++", "---"))
+        ]
+
+    # first pin to second: no engine changed; under server/ only the
+    # warm-up counter
+    fra_py = "server/kernels/fused_rope_attention.py"
+    assert server_files(FIRST_PIN, SECOND_PIN) == [fra_py]
+    warm = changed_lines(FIRST_PIN, SECOND_PIN, fra_py)
     assert all(
         "WARM_CALLS" in ln or ln.startswith("#") or ln == "before = FUSED_CALLS"
-        for ln in changed
-    ), changed
+        for ln in warm
+    ), warm
+    # second pin to this one: engine_default's two refusals and
+    # decode_gemm's note, and nothing else under server/
+    assert server_files(SECOND_PIN, w.REF) == ["server/decode_gemm.py", fra_py]
+    code = [
+        ln
+        for ln in changed_lines(SECOND_PIN, w.REF, fra_py)
+        if ln.startswith(("and ", "FUSED", "return", "def ", "if ", "import "))
+    ]
+    assert code == [
+        'and not getattr(runner, "pipeline", False)',
+        'and getattr(runner, "lora", None) is None',
+    ], code
+    gemm = changed_lines(SECOND_PIN, w.REF, "server/decode_gemm.py")
+    assert not any(ln.startswith("-") for ln in gemm)
+    assert "elif _fused_attention(model):" in gemm
+    assert "def _fused_attention(model) -> bool:" in gemm
+    other = [
+        f
+        for f in git("diff", "--name-only", SECOND_PIN, w.REF).stdout.split()
+        if not f.startswith(("server/", "tests/", "docs/", "results/"))
+    ]
+    assert sorted(other) == [
+        "scripts/gpu_run.py",
+        "scripts/kaggle_gemv.py",
+        "scripts/kaggle_vllm_compare.py",
+        "scripts/t4_fused_default.py",
+    ], other
     files = git("diff", "--name-only", w.REF, "HEAD").stdout.split()
     assert all(
         f.startswith(("docs/", "tests/", "results/fused_default/"))
@@ -551,11 +589,11 @@ def test_the_second_gate_run_is_what_the_addendum_says(monkeypatch):
     from bench import fused_attn_bench as fab
 
     w = _load(monkeypatch=monkeypatch)
-    f = flat(DOC.read_bytes()[ADDENDUM_1_BYTES:].decode())
+    f = flat(DOC.read_bytes()[ADDENDUM_1_BYTES:ADDENDUM_2_BYTES].decode())
     setup = j(f"{GATE_PR}/run2/setup.result.json")
-    assert setup["sha"].startswith(w.REF) and setup["dirty"] == ""
+    assert setup["sha"].startswith(SECOND_PIN) and setup["dirty"] == ""
     assert "Tesla T4" in setup["nvidia_smi"] and setup["vllm"].startswith("0.34.0")
-    assert f"on a Modal T4C4 at `{w.REF}`" in f
+    assert w.REF != SECOND_PIN and f"on a Modal T4C4 at `{SECOND_PIN}`" in f
     done = j(f"{GATE_PR}/run2/done.result.json")
     assert done["parts"] == ["cuda", "fused_gate"]
     assert done["rc"] == {"cuda": 0, "fused_gate": 0}
@@ -570,7 +608,7 @@ def test_the_second_gate_run_is_what_the_addendum_says(monkeypatch):
     g = j(f"{GATE_PR}/run2/fused_gate.json")
     cells = g["cells"]
     assert g["all_pass"] and g["variable_unset"] and g["engine_default"]
-    assert g["env"]["git"] == w.REF[:7] and g["env"]["git_dirty"] is False
+    assert g["env"]["git"] == SECOND_PIN[:7] and g["env"]["git_dirty"] is False
     assert [(c["engine"], c["max_batch"]) for c in cells] == [
         (e, b) for e in fab.GATE_ENGINES for b in fab.GATE_BATCHES
     ]
@@ -606,3 +644,117 @@ def test_the_second_gate_run_is_what_the_addendum_says(monkeypatch):
     # the scorer reads the same files the same way
     assert fd.gate_ok(fd.session(str(ROOT / GATE_PR / "run2"))) is True
     assert fd.gate_ok(fd.session(str(ROOT / GATE_PR / "run1"))) is False
+
+
+# --- 2026-12-14: the verifier's first read, the pin moves again --------------
+
+ADDENDUM_2_BYTES = 15615
+ADDENDUM_2_SHA256 = "8fc97425dd4cf83ef1f5557be058efd42ffc04f7d7df148bce3f10337fc43bfe"
+
+
+def third() -> str:
+    return flat(DOC.read_bytes()[ADDENDUM_2_BYTES:].decode())
+
+
+def test_the_second_addendum_is_a_byte_prefix_too():
+    """Pushed at 34a9909 (2026-12-14 06:14:35Z)."""
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:ADDENDUM_2_BYTES]).hexdigest() == ADDENDUM_2_SHA256
+    assert raw[ADDENDUM_2_BYTES:].startswith(
+        b"\n## 2026-12-14: the verifier's first read, and the pin moves again"
+    )
+
+
+def test_the_third_addendum_says_what_the_code_does(monkeypatch):
+    from server import decode_gemm
+    from server.kernels import fused_rope_attention as fra
+
+    w = _load(monkeypatch=monkeypatch)
+    f = third()
+    assert "It now refuses a runner with `pipeline` set" in f
+    assert "It also refuses a runner with LoRA adapters loaded" in f
+    src = inspect.getsource(fra.engine_default)
+    assert 'not getattr(runner, "pipeline", False)' in src
+    assert 'getattr(runner, "lora", None) is None' in src
+    assert "merging covers gate/up only and q/k/v stay apart" in f
+    assert "`decode_gemm.apply` now says so in a note" in f
+    assert "merge: gate/up only" in inspect.getsource(decode_gemm.apply)
+    assert "The variable set to anything counts as set, the empty string included" in f
+    assert f"- Run 1 ran `{FIRST_PIN}`, the first pin." in f
+    assert f"- Run 2 ran `{SECOND_PIN}`, the second." in f
+    assert f"- Run 3 runs `{w.REF}`" in f
+    assert "The ten items, their bands and the rule" in f
+
+
+def test_the_older_scripts_and_their_results_are_the_ones_named():
+    f = third()
+    scripts = ROOT / "scripts"
+    # pinned: named, and each does carry a pinned commit
+    pinned = ["t4_vllm_plain", "colab_ttft", "one_gpu_7b"] + sorted(
+        p.stem for p in scripts.glob("l4_*.py")
+    )
+    assert len(pinned) == 10 and "the seven `scripts/l4_*.py`" in f
+    for name in pinned:
+        src = (scripts / f"{name}.py").read_text()
+        assert re.search(
+            r'^(REF|SHA|FIX_SHA) = "[0-9a-f]{12,40}"(  #.*)?$', src, re.M
+        ), name
+        if not name.startswith("l4_"):
+            assert f"`scripts/{name}.py`" in f
+    # unpinned and changed: named, set the variable, and their results exist
+    named = {
+        "kaggle_vllm_compare": [
+            "compare_t4_vllm_first*.json",
+            "compare_t4_nanoserve_first*.json",
+            "compare_t4_tp*.json",
+            "compare_t4_fuse_*",
+            "fusedpc_t4_short_*",
+            "gprefill_t4_*",
+            "beat_screen_t4_*",
+            "beat_graph_t4_*",
+            "loopprof_t4/",
+        ],
+        "kaggle_gemv": [
+            "gemv_check_t4.json",
+            "gemv_check_t4_gemv_small.json",
+            "gemv_check_t4_v1.json",
+        ],
+        "gpu_run": [
+            "repeat.json",
+            "match.json",
+            "sweep_0.5B.json",
+            "sweep_1.5B.json",
+            "sweep_3B.json",
+            "scale_serve.json",
+            "storm.json",
+            "storm_cpp.json",
+            "latency_graph.json",
+            "latency.json",
+            "summary.txt",
+        ],
+    }
+    for name, files in named.items():
+        src = (scripts / f"{name}.py").read_text()
+        assert f"`scripts/{name}.py`" in f
+        assert 'os.environ.setdefault("NANOSERVE_FUSED_ATTN", "0")' in src
+        for pat in files:
+            assert f"`{pat}`" in f or f"`results/{pat}`" in f, pat
+            hits = list((ROOT / "results").glob(pat.rstrip("/")))
+            assert hits, pat
+    # and no other script that names one of the four engines lacks both a
+    # pin and the variable (the pipeline diagnostic builds on a runner the
+    # default refuses)
+    for path in sorted(scripts.glob("*.py")):
+        src = path.read_text()
+        if path.stem in pinned or path.stem in named or "paged_fused" not in src:
+            continue
+        assert "NANOSERVE_FUSED_ATTN" in src or path.stem in (
+            "pp_serve_diag",
+            "kaggle_attn",
+            "kaggle_specprof",
+        ), path.name
+    # the gemv results ran with the launch off: recorded before it could be on
+    g = j("results/gemv_check_t4.json")
+    assert g["env"]["git"] == "37871ae"
+    full_history()
+    assert git("merge-base", "--is-ancestor", "37871ae", FIRST_PIN).returncode == 0

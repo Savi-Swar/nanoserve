@@ -298,3 +298,80 @@ parts ended rc 0:
 
 This is the exactness check the pull request merges on. The scored session
 runs the same two parts first, and item 2 is read from that run.
+
+## 2026-12-14: the verifier's first read, and the pin moves again
+
+Still before the scored session; no timing has been taken.
+
+An independent read of the first push found three things in the code. All
+three are changed in the two commits after `d5e5d8a2d8f7`:
+
+1. A pipeline-sharded model took the default. `engine_default` refused a
+   tensor-parallel runner but not `ModelRunner(device="pipeline")`, which
+   spreads the layers over every card and which the paged fused engines
+   accept. That contradicted "Nothing else takes the default" above. It
+   now refuses a runner with `pipeline` set. It also refuses a runner with
+   LoRA adapters loaded: the forward would apply them, but no GPU run has
+   served that pair. Both still follow the variable when it is set.
+2. Merging the decode projections (`merge_proj`, `NANOSERVE_MERGE_PROJ=1`)
+   leaves a module whose forward something else owns, and the engine
+   installs the launch's forward first. So with the launch on, merging
+   covers gate/up only and q/k/v stay apart. That was already so with the
+   variable at 1; the default now makes it the case for anyone who only
+   asks for merging on CUDA. `decode_gemm.apply` now says so in a note, and
+   `NANOSERVE_FUSED_ATTN=0` gives the whole merge back. Which of the two is
+   faster together has not been measured.
+3. Taking the launch's forward off now leaves any other instance-level
+   forward on an attention module alone. A test holds that.
+
+The variable set to anything counts as set, the empty string included:
+only `1`, `2` and `3` turn the launch on, and no engine default applies.
+
+### Older session scripts
+
+A session script that runs at the current checkout, builds one of the four
+engines on CUDA and never sets the variable would, rerun at a commit with
+this change, run with the launch on. Its committed results ran with it off.
+
+- Scripts that pin their commit run the code of that commit and need
+  nothing: `scripts/t4_vllm_plain.py` (`results/plain_t4_*`),
+  `scripts/colab_ttft.py`, `scripts/one_gpu_7b.py` and the seven
+  `scripts/l4_*.py`.
+- `scripts/repro_t4.py`: its older parts set the variable to 0, as said
+  under "The change".
+- Three scripts had neither a pin nor the variable. Each now sets
+  `NANOSERVE_FUSED_ATTN=0` unless the caller set it:
+  - `scripts/kaggle_vllm_compare.py`, whose served phases produced
+    `results/compare_t4_vllm_first*.json`,
+    `compare_t4_nanoserve_first*.json`, `compare_t4_tp*.json`,
+    `compare_t4_fuse_*`, `fusedpc_t4_short_*`, `gprefill_t4_*`,
+    `beat_screen_t4_*`, `beat_graph_t4_*` and `loopprof_t4/`. In its
+    tensor-parallel phase the one-GPU server would have taken the default
+    and the two-GPU one not.
+  - `scripts/kaggle_gemv.py`, whose `bench.gemv_check` builds the graphed
+    engine with merging on and off: `results/gemv_check_t4.json`,
+    `gemv_check_t4_gemv_small.json` and `gemv_check_t4_v1.json`. This is
+    the one published result that uses merging on CUDA.
+  - `scripts/gpu_run.py`. Its result files carry no commit; by the names
+    the script writes, they are `results/repeat.json`, `match.json`,
+    `sweep_0.5B.json`, `sweep_1.5B.json`, `sweep_3B.json`,
+    `scale_serve.json`, `storm.json`, `storm_cpp.json`,
+    `latency_graph.json`, `latency.json` and `summary.txt`.
+- The other scripts swap attention directly, serve `spec_graph` only, run
+  on a pipeline runner or are vLLM's, and follow the variable as before.
+
+### Which gate run covers which commit
+
+- Run 1 ran `45d4066e8696`, the first pin.
+- Run 2 ran `d5e5d8a2d8f7`, the second. From the first pin to it nothing
+  an engine runs changed.
+- The pin moves again, to `fed90fd8bb57`. From `d5e5d8a2d8f7` to it the
+  changes under `server/` are `engine_default`'s two refusals and
+  `decode_gemm`'s note. Neither is on the path of a gate cell: one model on
+  one card, no adapters, no merging. The three scripts above are the only
+  other code that changed.
+- Run 3 runs `fed90fd8bb57` and is appended below when it has run. The
+  scored session runs `scripts/t4_fused_default.py` at that commit.
+
+The ten items, their bands and the rule under "What follows" still stand
+as written.
