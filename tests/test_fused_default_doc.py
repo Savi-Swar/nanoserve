@@ -1423,6 +1423,187 @@ def test_the_readme_rows_moved_to_the_session():
         "nanoserve in that session, before the fused attention launch was a "
         "default, served 95% and 96%"
     ) in readme
+    # each figure in its place, built from the summary
+    pct = {
+        c: ["{:.0f}%".format(100 * x["default_over_vllm"]) for x in _pairs(c)]
+        for c in fd.CONCURRENCY
+    }
+    assert pct[8] == pct[1] == ["97%", "97%"] and sorted(pct[32]) == ["95%", "96%"]
+    c1, c8, c32 = (_pairs(c) for c in fd.CONCURRENCY)
+
+    def r(cells, key, fmt="{:.3f}"):
+        return _two([x[key] for x in cells], fmt)
+
+    def tps(cells, n):
+        return _two([x[n]["mean"] for x in cells], "{:,.1f}")
+
+    ttft = r(c1, "ttft_default_over_vllm", "{:.2f}")
+    assert (
+        f"| **{pct[8][0]} of vLLM's tok/s at concurrency 8** in both orders, "
+        f"which meets the roadmap's 90%; {pct[1][0]} at 1 and "
+        f"{min(pct[32])} to {max(pct[32])} at 32; vLLM ahead with ranges apart in "
+        "every cell | vLLM `0.34.0`, same session; the same engine with the "
+        f"fused attention launch off, {r(c8, 'unfused_over_vllm')} of vLLM at 8; "
+        f"time to first token at concurrency 1 is {ttft} times vLLM's |"
+    ) in readme
+    assert (
+        f"Nanoserve serves {r(c1, 'default_over_vllm')} of vLLM's tokens per "
+        f"second at concurrency 1 ({tps(c1, 'default')} against "
+        f"{tps(c1, 'vllm')}), {r(c8, 'default_over_vllm')} at 8 "
+        f"({tps(c8, 'default')} against {tps(c8, 'vllm')}) and "
+        f"{r(c32, 'default_over_vllm')} at 32 ({tps(c32, 'default')} against "
+        f"{tps(c32, 'vllm')})."
+    ) in readme
+
+    def gain(cells):
+        return _two([100 * (x["default_over_unfused"] - 1) for x in cells], "{:.1f}%")
+
+    assert (
+        f"With the launch off the engine serves {r(c1, 'unfused_over_vllm')} at "
+        f"1, {r(c8, 'unfused_over_vllm')} at 8, and {r(c32, 'unfused_over_vllm')} "
+        f"at 32, so the launch is worth {gain(c1)} at concurrency 1, {gain(c8)} "
+        f"at 8, and {gain(c32)} at 32, ranges apart in each order."
+    ) in readme
+    assert all(x["default_unfused_apart"] for x in c1 + c8 + c32)
+
+    def ms(n):
+        return _two([x[n]["ttft_p50_ms"] for x in c1], "{:.1f}")
+
+    assert (
+        f"TTFT p50 at concurrency 1 is {ms('default')} ms against {ms('vllm')}, "
+        f"which is {ttft} times vLLM's against a target of {fd.TARGET_TTFT:.2f}"
+    ) in readme
+    save1 = {f"{-x['tpot_delta_ms']:.2f}" for x in c1}
+    rest = [-x["tpot_delta_ms"] for x in c8 + c32]
+    lo, hi = fd.PRED_TPOT_DELTA_MS
+    band = fd.PRED_TTFT_C1_OVER_VLLM
+    assert len(save1) == 1
+    assert (
+        f"It expected the launch to save {-hi} to {-lo} ms a token at every "
+        f"concurrency; it saved {min(save1)} ms at concurrency 1 and "
+        f"{min(rest):.2f} to {max(rest):.2f} at 8 and 32. It expected the TTFT "
+        f"ratio between {band[0]:.2f} and {band[1]:.2f}."
+    ) in readme
+    arms = [x[n] for x in c1 + c8 + c32 for n in fd.ARMS]
+    assert all(
+        a["gpu"]["throttle_seen"] == ["sw_power_cap"]
+        and a["gpu"]["runs_slowed"] == a["gpu"]["runs_sampled"] == fd.RUNS
+        for a in arms
+    )
+    assert "The card sat at its power cap in every run of every server" in readme
+    s = _summary()["session"]
+    assert set(s["git"].values()) == {"fed90fd"} and set(s["vllm"].values()) == {
+        "0.34.0"
+    }
+    assert (
+        "on a Modal T4 (commit `fed90fd`, vLLM `0.34.0`) served the short prompts "
+        "with the engine's defaults"
+    ) in readme
+    every = sorted(p for c in fd.CONCURRENCY for p in pct[c])
+    assert (
+        f"Nanoserve trails plain vLLM on short prompts ({every[0]} to "
+        f"{every[-1][:-1]}% of its tokens per second with the engine's defaults; "
+        "88% to 96% before the fused attention launch was one of them)"
+    ) in readme
     assert "[summary](results/fused_default/summary.md)" in readme
     assert "(docs/fused_default.md#2026-12-14-the-outcome)" in readme
     assert "\n## 2026-12-14: the outcome\n" in DOC.read_text()
+
+
+# --- 2026-12-14: a correction to the outcome ----------------------------------
+
+OUTCOME_BYTES = 28646
+OUTCOME_SHA256 = "69686f5312d07cdc613f368c323237dd9c6eadfb3eaff668be78e4d168f867fb"
+OUTCOME_MERGED = "74897bc4ae94dcabc6c8e001bf6f27f0b67cf161"
+
+
+def test_the_outcome_is_a_byte_prefix_too():
+    """Merged as 74897bc (2026-12-14 14:12:57Z). The correction is appended;
+    the outcome's own text is not edited."""
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:OUTCOME_BYTES]).hexdigest() == OUTCOME_SHA256
+    assert raw[OUTCOME_BYTES:].startswith(
+        b"\n## 2026-12-14: a correction to the outcome, the CPU counts\n"
+    )
+    merged = subprocess.run(
+        ["git", "show", f"{OUTCOME_MERGED}:docs/fused_default.md"],
+        cwd=ROOT,
+        capture_output=True,
+    )
+    assert merged.returncode == 0, merged.stderr
+    assert merged.stdout == raw[:OUTCOME_BYTES]
+
+
+def test_the_two_cpu_counts_are_different_measures():
+    f = flat(DOC.read_bytes()[OUTCOME_BYTES:].decode())
+    old = flat(DOC.read_bytes()[ADDENDUM_4_BYTES:OUTCOME_BYTES].decode())
+    assert f"Written after the outcome merged (`{OUTCOME_MERGED[:7]}`)" in f
+    # what the outcome said, quoted as it stands
+    for said in (
+        "reported 20 CPUs here and 4 on 2026-12-08",
+        "the container's CPU count differed",
+    ):
+        assert said in old and f'"{said}"' in f
+    # the 4 is the nproc command, the 20 is os.cpu_count()
+    plain = (ROOT / "scripts" / "t4_vllm_plain.py").read_text()
+    assert "status --short | wc -l; nproc; " in plain and "cpu_count" not in plain
+    repro = (ROOT / "scripts" / "repro_t4.py").read_text()
+    assert '"nproc": os.cpu_count(),' in repro
+    assert not re.search(r"(?m)[\"; ]nproc[;\" ]", repro.replace('"nproc":', ""))
+    then = j("results/plain_t4_session.json")
+    now = j(f"{SESSION}/setup.result.json")
+    assert (then["nproc"], now["nproc"]) == (4, 20)
+    assert then["script"].startswith("scripts/t4_vllm_plain.py")
+    assert (
+        "The 4 is the `nproc` command, which `scripts/t4_vllm_plain.py` ran on "
+        "2026-12-08."
+    ) in f
+    assert (
+        "The 20 is `os.cpu_count()`, which `scripts/repro_t4.py` records in its "
+        "setup file. This session did not run `nproc`."
+    ) in f
+    # by one measure both sessions report 20
+    compare = (ROOT / "bench" / "compare.py").read_text()
+    assert '"cores": _sysctl("hw.ncpu") or os.cpu_count(),' in compare
+    old_env = [
+        j(f"results/plain_t4_{w}_{o}.json")["environment"]
+        for w in ("short", "shared", "parity")
+        for o in fd.ORDERS
+    ]
+    new_env = [j(f"{SESSION}/short_fd_{o}.json")["environment"] for o in fd.ORDERS]
+    assert len(old_env) == 6 and len(new_env) == 2
+    assert {e["cores"] for e in old_env} == {e["cores"] for e in new_env} == {20}
+    assert {e["date"][:10] for e in old_env} == {"2026-12-08"}
+    assert (
+        "both sessions report 20, in all six compare files of 2026-12-08 and in "
+        "both of this session's"
+    ) in f
+    # the shape asked for, and where that is recorded
+    assert "4 CPUs (T4C4)" in then["platform"]
+    assert "4 CPU cores and 16 GB of memory (T4C4)" in flat(prediction())
+    assert (
+        "Both sessions were asked of Modal as the same shape, 4 CPU cores and 16 "
+        "GB (T4C4). The 2026-12-08 session file names it. This session's request "
+        "is in the spawn tool and the GPU ledger, both outside this repository, "
+        "so no file here records it."
+    ) in f
+    assert not any("T4C4" in json.dumps(e) for e in new_env) and "T4C4" not in str(now)
+    # what does differ
+    mem = [{round(e["memory_gb"], 1) for e in es} for es in (old_env, new_env)]
+    assert [len(m) for m in mem] == [1, 1]
+    assert (
+        f"the host's memory ({min(mem[0])} GB then, {min(mem[1])} GB now) and the "
+        "driver (`620.70.06`, `620.70.10`). They ran on different machines."
+    ) in f
+    assert then["gpu"].endswith("620.70.06") and "620.70.10" in now["nvidia_smi"]
+    # item 1 stands, and no verdict moves
+    assert "No figure, verdict or row changes." in f
+    assert "Item 1 stays a hit." in f and _summary()["predict"]["items"]["1"]["hit"]
+    item1 = inspect.getsource(fd.valid)
+    assert "cores" not in item1 and "nproc" not in item1 and "memory" not in item1
+    assert "the host's shape is not in it" in f
+    assert (
+        "The CPU count is withdrawn as something the files point at. Why both "
+        "servers' first token came sooner than on 2026-12-08 is still not "
+        "measured."
+    ) in f

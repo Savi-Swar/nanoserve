@@ -535,3 +535,37 @@ vLLM's: faster than launch off, slower than vLLM.
 - At concurrency 1 the engine is 0.35 and 0.33 ms a token behind vLLM with
   the launch on (14.87 and 14.86 ms against 14.52 and 14.53), and 0.54 and
   0.52 with it off.
+
+## 2026-12-14: a correction to the outcome, the CPU counts
+
+Written after the outcome merged (`74897bc`). No figure, verdict or row
+changes.
+
+The outcome says the container "reported 20 CPUs here and 4 on
+2026-12-08", and its limits say "the container's CPU count differed". The
+two numbers are different measures, and they do not show a different
+container:
+
+- The 4 is the `nproc` command, which `scripts/t4_vllm_plain.py` ran on
+  2026-12-08.
+- The 20 is `os.cpu_count()`, which `scripts/repro_t4.py` records in its
+  setup file. This session did not run `nproc`.
+- By one measure, the `cores` field `bench.compare` writes
+  (`os.cpu_count()`), both sessions report 20, in all six compare files of
+  2026-12-08 and in both of this session's.
+- Both sessions were asked of Modal as the same shape, 4 CPU cores and 16
+  GB (T4C4). The 2026-12-08 session file names it. This session's request
+  is in the spawn tool and the GPU ledger, both outside this repository, so
+  no file here records it.
+
+What the files do show as different between the two sessions: the host's
+memory (211.9 GB then, 335.9 GB now) and the driver (`620.70.06`,
+`620.70.10`). They ran on different machines.
+
+Item 1 stays a hit. Its list is the commit, the card, vLLM's version, the
+return codes, the runs and the flags; the host's shape is not in it. The
+run section names 4 CPU cores and 16 GB, and no file of this session
+records how many cores the container was limited to.
+
+The CPU count is withdrawn as something the files point at. Why both
+servers' first token came sooner than on 2026-12-08 is still not measured.
