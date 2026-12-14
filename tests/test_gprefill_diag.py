@@ -49,7 +49,13 @@ def test_the_recorder_reads_top_two_admissions_and_diffs():
     s(lg, [_R(0, 0), _R(1, 0)])
     s(lg[:1], [_R(0, 1)])
     assert ref.admissions == [2]
-    assert ref.top[(0, 0)] == (1, 3.0, 2, 2.0) and ref.top[(1, 0)] == (0, 5.0, 1, 4.0)
+    assert ref.top[(0, 0)] == (1, 3.0, 2, 2.0, 1) and ref.top[(1, 0)] == (
+        0,
+        5.0,
+        1,
+        4.0,
+        0,
+    )
     assert set(ref.full) == {(0, 0), (1, 0), (0, 1)}
     other = Recorder(store=False, ref=ref.full)
     s2 = other.wrap(lambda lg, rs: lg.argmax(-1))
@@ -84,12 +90,16 @@ def test_compare_reports_the_flip_margin_in_ulps_and_the_drift_before_it():
     assert row["eager_diff_max_before"] == 0.0078125 and row["eager_diff_at"] == 0.0625
 
 
-def _cell(repeat=0, cvp=0, margins=(2.0,), same=True):
+def _cell(repeat=0, cvp=0, margins=(2.0,), same=True, mismatched=0):
     def pair(n, rows=()):
         return {"rows_differ": n, "rows": list(rows)}
 
     return {
         "same_admissions": same,
+        "arms": {
+            "eager": {"aligned": {"steps": 9, "mismatched": 0}},
+            "captured": {"aligned": {"steps": 9, "mismatched": mismatched}},
+        },  # fmt: skip
         "pairs": {
             "eager_repeat": pair(repeat),
             "captured_vs_padded": pair(cvp),
@@ -110,6 +120,14 @@ def _cell(repeat=0, cvp=0, margins=(2.0,), same=True):
         ([_cell(margins=(8.01,))], "large-margin flip"),
         ([_cell(margins=(None,))], "large-margin flip"),
         ([_cell(repeat=1)], "inconclusive: eager is not repeatable"),
+        (
+            [_cell(mismatched=1)],
+            "inconclusive: the recorder's steps are not the tokens'",
+        ),
+        (
+            [_cell(mismatched=1, margins=(99.0,))],
+            "inconclusive: the recorder's steps are not the tokens'",
+        ),
     ],
 )
 def test_the_verdict_rules(cells, reading):
@@ -136,6 +154,10 @@ def test_a_cell_on_the_tiny_model_runs_every_arm():
         "padded": 0.0,
     }
     assert cell["arms"]["eager"]["admissions"] and cell["same_admissions"]
+    # the real engine's samples line up with its tokens in every build
+    for arm in cell["arms"].values():
+        assert arm["aligned"]["steps"] == sum(map(len, cell["tokens"]["eager"]))
+        assert arm["aligned"]["mismatched"] == 0
     import os
 
     assert VAR not in os.environ or os.environ[VAR] != "padded"
@@ -197,3 +219,80 @@ def test_the_plan_states_the_diagnostics_constants():
     assert f"every flip against eager is at most {SMALL_MARGIN_ULPS} ulps" in plan
     assert f"16 to 32 that is {SMALL_MARGIN_ULPS * ulp16(16.0):.3f}" in plan
     assert "`python -m bench.gprefill_diag --max-tokens 128` (part `gp_diag`" in plan
+
+
+def test_the_step_is_the_requests_sample_count_not_its_token_list():
+    """The overlapped step samples before the previous token is appended:
+    output_tokens lags by one. The record must follow the samples."""
+    from bench.gprefill_diag import Recorder, aligned_steps
+
+    rec = Recorder(store=False, ref=None)
+    s = rec.wrap(lambda lg, rs: lg.argmax(-1))
+    seq = [torch.tensor([[0.0, 1.0, 0.0]]), torch.tensor([[2.0, 0.0, 0.0]]),
+           torch.tensor([[0.0, 0.0, 3.0]])]  # fmt: skip
+    lagging = _R(0, 0)
+    for k, lg in enumerate(seq):
+        lagging.output_tokens = [0] * max(0, k - 1)  # 0, 0, 1: one behind
+        s(lg, [lagging])
+    assert [rec.top[(0, k)][4] for k in range(3)] == [1, 0, 2]
+    assert rec.admissions == [1]
+    assert aligned_steps(rec, [[1, 0, 2]]) == {"steps": 3, "mismatched": 0}
+    assert aligned_steps(rec, [[0, 2, 9]]) == {"steps": 3, "mismatched": 3}
+
+
+# --- 2026-12-14: the first run ------------------------------------------------
+
+PLAN_BYTES = 15031
+PLAN_SHA256 = "f62529e77efbe519586332280eb5db476c31f472c5e31a79417f25f3543b1b50"
+
+
+def test_the_first_runs_addendum_is_its_files():
+    import hashlib
+    import json
+
+    from tests.test_gprefill_default import ROOT
+
+    raw = (ROOT / "docs" / "gprefill_default.md").read_bytes()
+    assert hashlib.sha256(raw[:PLAN_BYTES]).hexdigest() == PLAN_SHA256
+    d = " ".join(raw[PLAN_BYTES:].decode().split())
+    assert d.startswith("## 2026-12-14: the diagnostic's first run")
+    run = ROOT / "results" / "gprefill_default" / "diag_run1"
+    g = json.loads((run / "gp_diag.json").read_text())
+    setup = json.loads((run / "setup.result.json").read_text())
+    rc = json.loads((run / "gp_diag.result.json").read_text())
+    assert setup["sha"].startswith("c81d255") and rc["rc"] == 0
+    assert f"{setup['minutes']} minutes of setup and {rc['minutes']} of diagnostic" in d
+    cells = g["cells"]
+    assert len(cells) == 6
+    assert all(c["pairs"]["eager_repeat"]["rows_differ"] == 0 for c in cells)
+    assert all(c["pairs"]["captured_vs_padded"]["rows_differ"] == 0 for c in cells)
+    assert all(c["same_admissions"] for c in cells)
+    assert all(
+        c["eager_diff_max"]["captured"] == c["eager_diff_max"]["padded"] for c in cells
+    )
+    adm = {c["max_batch"]: c["arms"]["captured"]["admissions"] for c in cells}
+    assert adm == {1: [1, 1], 8: [8, 2, 2, 2, 2], 32: [32, 8, 8, 8, 8]}
+    flips = [
+        (c["engine"], c["max_batch"], r)
+        for c in cells
+        for r in c["pairs"]["captured"]["rows"]
+    ]
+    pad = [
+        (c["engine"], c["max_batch"], r)
+        for c in cells
+        for r in c["pairs"]["padded"]["rows"]
+    ]
+    assert [(e, b, r["row"], r["step"]) for e, b, r in flips] == [
+        (e, b, r["row"], r["step"]) for e, b, r in pad
+    ]
+    assert len(flips) == 9 and len({(e, b) for e, b, _ in flips}) == 5
+    assert ("paged_fused_graph", 1) not in {(e, b) for e, b, _ in flips}
+    assert "9 rows in five cells, none at `paged_fused_graph` max batch 1" in d
+    # the recorded eager top token at each flip is the one emitted after it
+    for e, b, r in flips:
+        cell = next(c for c in cells if c["engine"] == e and c["max_batch"] == b)
+        eager = cell["tokens"]["eager"][r["row"]]
+        assert r["ref_top"][0] == eager[r["step"] + 1] != eager[r["step"]]
+    m = g["verdict"]["flip_margins_ulps"]
+    assert f"({min(m):.0f} to {max(m):.0f} ulps)" in d
+    assert g["verdict"]["reading"] == "large-margin flip" and '"large-margin flip"' in d

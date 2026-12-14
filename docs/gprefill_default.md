@@ -293,3 +293,40 @@ Reading, written before the run (`bench.gprefill_diag.verdict`):
 No scored session runs until a gate passes on the exact head it scores.
 Making the capture exact against the unpadded path is set aside; it comes
 back only if the padded arm shows the gain survives an exact reference.
+
+## 2026-12-14: the diagnostic's first run, and why its margins are not read
+
+The diagnostic ran at `c81d255` (pushed before the spawn) on a Modal
+T4C4, spawned 21:00:06Z, free credits: 1.5 minutes of setup and 4.1 of
+diagnostic, rc 0. Files:
+[diag_run1](../results/gprefill_default/diag_run1/).
+
+What it shows, from the tokens and admissions alone:
+
+- Eager and eager_repeat gave the same tokens in all six cells: the
+  reference repeats.
+- Captured and padded gave the same tokens in all six cells and admitted
+  the same batches (1 and 1 at max batch 1; 8, 2, 2, 2, 2 at 8; 32, 8, 8,
+  8, 8 at 32). Their max logit difference from eager was the same in every
+  cell.
+- Against eager, the same rows differ in captured and padded: 9 rows in
+  five cells, none at `paged_fused_graph` max batch 1.
+
+Its margins cannot be read. The recorder keyed each step by the length of
+the request's token list at sampling time. The overlapped step samples
+before the previous token is appended, so the list is one behind. At all
+9 flips the top token it recorded for eager is the token eager emitted
+after the flip, not at it. So the margins in its `verdict` (14 to 270
+ulps) are the next step's, and its reading, "large-margin flip", is not
+this run's result. The token comparisons above do not use the recorder's
+steps.
+
+The fix (`bench.gprefill_diag.Recorder`): the step is the number of times
+the sampler has seen that request. Each record also keeps the token
+sampled, and the run checks every record against the token emitted at
+that index. If any differ, the reading is "inconclusive: the recorder's
+steps are not the tokens'", before the margin rule applies.
+
+The diagnostic runs once more at the head that carries this fix, with the
+plan and the four readings above unchanged, and the 8-ulp threshold as
+it was. Its result, not this run's, decides.

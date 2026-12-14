@@ -47,8 +47,13 @@ def ulp16(x: float) -> float:
 
 
 class Recorder:
-    """Wraps the sampler: per (request id, step) the top two logits, and
-    with a reference, the max abs difference from it."""
+    """Wraps the sampler: per (request id, step) the top two logits, the
+    token sampled, and with a reference, the max abs difference from it.
+
+    The step is the number of times the sampler has seen that request
+    before, not len(output_tokens): the overlapped step samples before the
+    previous token is appended, so the list lags by one (the first
+    diagnostic run keyed by it and read each margin one token late)."""
 
     def __init__(self, store: bool, ref: dict | None):
         self.store = store
@@ -57,22 +62,27 @@ class Recorder:
         self.top: dict = {}
         self.diff: dict = {}
         self.admissions: list[int] = []
+        self.count: dict = {}
 
     def wrap(self, orig):
         def sample(logits, reqs):
             toks = orig(logits, reqs)
-            if reqs and all(len(r.output_tokens) == 0 for r in reqs):
+            if reqs and all(r.id not in self.count for r in reqs):
                 self.admissions.append(len(reqs))
+            sampled = toks.tolist()
             raw = logits.detach().cpu()  # the model's own dtype (fp16 on the T4)
             lc = raw.float()
             v, i = lc.topk(2, dim=-1)
             for j, r in enumerate(reqs):
-                key = (r.id, len(r.output_tokens))
+                step = self.count.get(r.id, 0)
+                self.count[r.id] = step + 1
+                key = (r.id, step)
                 self.top[key] = (
                     int(i[j, 0]),
                     float(v[j, 0]),
                     int(i[j, 1]),
                     float(v[j, 1]),
+                    int(sampled[j]),
                 )
                 if self.store:
                     self.full[key] = raw[j].clone()
@@ -108,6 +118,18 @@ def run_arm(runner, eng_cls, prompts, max_batch, max_tokens, value, rec) -> dict
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     return out
+
+
+def aligned_steps(rec: Recorder, tokens: list[list[int]]) -> dict:
+    """Recorded steps whose sampled token is the token the request emitted
+    at that index; every one must be for the margins to be read."""
+    n = bad = 0
+    for rid, row in enumerate(tokens):
+        for s, tok in enumerate(row):
+            top = rec.top.get((rid, s))
+            n += 1
+            bad += top is None or top[4] != tok
+    return {"steps": n, "mismatched": bad}
 
 
 def first_diff(a: list[int], b: list[int]) -> int | None:
@@ -154,8 +176,9 @@ def diag_cell(runner, eng_cls, prompts, max_batch, max_tokens) -> dict:
             ref = rec.full
         rec.full = {}
         toks[name], recs[name] = out["tokens"], rec
+        aligned = aligned_steps(rec, out["tokens"])
         info[name] = {"graph_prefill": out["graph_prefill"], "replays": out["replays"],
-                      "admissions": rec.admissions}  # fmt: skip
+                      "admissions": rec.admissions, "aligned": aligned}  # fmt: skip
     del ref
     gc.collect()
     pairs = {
@@ -190,6 +213,9 @@ def verdict(cells: list[dict]) -> dict:
         c["pairs"]["captured_vs_padded"]["rows_differ"] == 0 and c["same_admissions"]
         for c in cells
     )
+    aligned = all(
+        a["aligned"]["mismatched"] == 0 for c in cells for a in c["arms"].values()
+    )
     flips = [r for c in cells for r in c["pairs"]["captured"]["rows"]]
     margins = [r.get("ref_margin_ulps") for r in flips]
     small = all(m is not None and m <= SMALL_MARGIN_ULPS for m in margins)
@@ -197,12 +223,15 @@ def verdict(cells: list[dict]) -> dict:
         reading = "inconclusive: eager is not repeatable"
     elif not padded_exact:
         reading = "capture bug: captured differs from padded eager"
+    elif not aligned:
+        reading = "inconclusive: the recorder's steps are not the tokens'"
     elif not small:
         reading = "large-margin flip"
     else:
         reading = "capture exact; flips are padding's rounding"
     return {
         "eager_repeatable": repeat_ok,
+        "recorder_aligned": aligned,
         "captured_equals_padded": padded_exact,
         "flips_vs_eager": len(flips),
         "flip_margins_ulps": margins,

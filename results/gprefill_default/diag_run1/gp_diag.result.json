@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 4.1,
+ "cmd": ".venv/bin/python -m bench.gprefill_diag --model Qwen/Qwen2.5-1.5B-Instruct --max-tokens 128 --out /content/t4_gprefill_diag_out/gp_diag.json",
+ "env": {}
+}
