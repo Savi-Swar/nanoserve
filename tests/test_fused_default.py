@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import types
 
 import pytest
 
@@ -91,7 +92,6 @@ def test_the_variable_reads_as_set_or_unset(value, want):
 def test_engine_default_needs_unset_one_cuda_device_and_triton(
     monkeypatch, is_unset, triton, device, tp, want
 ):
-    import types
 
     monkeypatch.setattr(fra, "FUSED_UNSET", is_unset)
     monkeypatch.setattr(fra, "HAS_TRITON", triton)
@@ -102,8 +102,6 @@ def test_engine_default_needs_unset_one_cuda_device_and_triton(
 
 
 def test_a_runner_without_a_tp_attribute_counts_as_one_device(monkeypatch, unset):
-    import types
-
     monkeypatch.setattr(fra, "HAS_TRITON", True)
     monkeypatch.setattr(fra, "_device_type", lambda model: "cuda")
     assert fra.engine_default(types.SimpleNamespace(model=object())) is True
@@ -119,8 +117,6 @@ def test_device_type_reads_the_model(m):
 def test_a_tensor_parallel_runner_stays_unfused(m, on_gpu, monkeypatch):
     """Rank 0 runs the ordinary engine; the other ranks swap attention by
     the variable alone, so rank 0 must not take the default."""
-    import types
-
     # world 1: the batch state broadcasts nothing, so the engine runs here
     tp = types.SimpleNamespace(rank=0, world=1)
     monkeypatch.setattr(m, "tp", tp, raising=False)
@@ -225,6 +221,33 @@ def test_a_swap_without_it_takes_a_leftover_forward_off(m, unset):
     pat.use_triton_attention(m.model, fused_rope=False)
     assert not fra.installed(m.model)
     pat.restore_attention(m.model, prev)
+
+
+@pytest.mark.parametrize("name", ENGINES)
+def test_the_engines_warm_the_launch_they_installed(m, on_gpu, monkeypatch, name):
+    """The default leaves FUSED_ATTN off, so the warm-up goes by what is on
+    the model, not by the variable."""
+    seen = []
+    monkeypatch.setattr(
+        fra, "warm_fused_kernels", lambda model, block_size=16: seen.append(block_size)
+    )
+    eng = _engine(m, name)
+    try:
+        assert not fra.FUSED_ATTN and seen == [16]
+    finally:
+        eng.stop()
+
+
+def test_nothing_warms_the_launch_when_it_is_off(m, unset, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        fra, "warm_fused_kernels", lambda model, block_size=16: seen.append(block_size)
+    )
+    eng = _engine(m, "paged_fused")
+    try:
+        assert seen == []
+    finally:
+        eng.stop()
 
 
 def test_spec_graph_runs_unfused_under_the_default(m, on_gpu):
@@ -375,6 +398,65 @@ def test_the_gate_fails_when_the_off_arm_launches(m, on_gpu, monkeypatch):
     cell = fab.gate_cell(m, table["paged_fused"], _prompts(m, 4), 2, 8)
     assert cell["rows_token_exact"] == 4 and cell["flag_off"] == "1"
     assert not cell["pass"]
+
+
+def _scripted(monkeypatch, off=None, on=None, tokens=None):
+    """gate_cell over made-up arms: a clean off arm and a clean default arm
+    on a GPU, each with the given fields changed."""
+    from bench import fused_attn_bench as fab
+
+    toks = tokens or [[1] * n for n in fab.gate_lengths(4, 8)]
+    arms = [
+        {"tokens": toks, "flag": "0", "kernel_launches": 0, "fallback_launches": 0}
+        | (off or {}),
+        {"tokens": toks, "flag": "1", "kernel_launches": 56, "fallback_launches": 0}
+        | (on or {}),
+    ]
+    monkeypatch.setattr(fab, "gate_once", lambda *a: arms.pop(0))
+    runner = types.SimpleNamespace(device=types.SimpleNamespace(type="cuda"))
+    return fab.gate_cell(runner, None, [[0]] * 4, 2, 8)
+
+
+def test_the_scripted_gate_passes_when_nothing_is_off(monkeypatch):
+    cell = _scripted(monkeypatch)
+    assert cell["pass"] and cell["rows_token_exact"] == 4 == cell["rows_full_length"]
+
+
+@pytest.mark.parametrize(
+    "off, on, tokens",
+    [
+        # the default arm's server did not report the launch
+        (None, {"flag": "0"}, None),
+        # a grouped kernel is not the bit-exact default
+        (None, {"flag": "2"}, None),
+        # on a GPU the torch path does not count as the kernel
+        (None, {"kernel_launches": 0, "fallback_launches": 56}, None),
+        (None, {"kernel_launches": 0}, None),
+        # the off arm reported the launch, or ran it
+        ({"flag": "1"}, None, None),
+        ({"kernel_launches": 3}, None, None),
+        ({"fallback_launches": 3}, None, None),
+        # both arms cut one request short the same way
+        (None, None, [[1] * 8, [1] * 7, [1] * 5, [1] * 5]),
+    ],
+)
+def test_the_scripted_gate_fails_on_each_condition_alone(monkeypatch, off, on, tokens):
+    cell = _scripted(monkeypatch, off, on, tokens)
+    assert cell["rows_token_exact"] == 4
+    assert not cell["pass"], cell
+
+
+def test_off_the_gpu_the_gate_counts_the_torch_path(monkeypatch):
+    from bench import fused_attn_bench as fab
+
+    toks = [[1] * n for n in fab.gate_lengths(4, 8)]
+    arms = [
+        {"tokens": toks, "flag": "0", "kernel_launches": 0, "fallback_launches": 0},
+        {"tokens": toks, "flag": "1", "kernel_launches": 0, "fallback_launches": 9},
+    ]
+    monkeypatch.setattr(fab, "gate_once", lambda *a: arms.pop(0))
+    runner = types.SimpleNamespace(device="cpu")
+    assert fab.gate_cell(runner, None, [[0]] * 4, 2, 8)["pass"]
 
 
 # --- bench.compare -----------------------------------------------------------

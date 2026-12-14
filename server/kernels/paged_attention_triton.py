@@ -1070,6 +1070,12 @@ def warm_decode_kernels(model, block_size: int = 16) -> None:
     1.4-2.0s max ITL on an otherwise sub-100ms p99.9 tail. Batch size is not a
     constexpr, so a handful of tiny launches here (one per split count, plus
     the merge kernel they pull in) covers everything the engine can hit."""
+    # the fused launch's specializations, when a module runs it (the call
+    # returns by itself off CUDA)
+    from . import fused_rope_attention as fra
+
+    if fra.installed(model):
+        fra.warm_fused_kernels(model, block_size=block_size)
     try:
         dev = next(model.parameters()).device
         dt = next(model.parameters()).dtype
@@ -1100,7 +1106,3 @@ def warm_decode_kernels(model, block_size: int = 16) -> None:
         decode_attention(q, k, v, mask_add=None, num_splits=s)
         decode_attention(q, k, v, mask_add=mask, num_splits=s)
     torch.cuda.synchronize()
-    from . import fused_rope_attention as fra
-
-    if fra.installed(model):
-        fra.warm_fused_kernels(model, block_size=block_size)
