@@ -288,3 +288,36 @@ default's. So the README states this session's first-token ratio with
 both facts beside it. It does not mark the row met against the 12-14
 figures. A repeat session on a card at its usual clock is the check that
 would settle it.
+
+## 2026-12-14: corrections to the outcome (the verifier's read of `d656093`)
+
+- **Default against eager, tokens per second.** "1.3% to 1.4% higher at
+  8 and 2.9% higher at 32" leaves out two facts. First, the ranges are
+  apart in only one order at each: eager first at 8, vLLM first at 32.
+  Second, the clocks differed between these arms as well. At 32 the
+  default's mean loaded clock was 2.9% and 3.4% above eager's, about the
+  size of the gain, so the 32 figure is not called a gain. At 8 eager's
+  clock was 7.8% and 8.5% above the default's, so that gain came against
+  the clock. At 1 eager's was 4.4% above in one order and 3.0% below in
+  the other.
+- **"About half the 12-14 session's clock"** holds at concurrency 1, at
+  0.48 to 0.51 of it. At 8 and 32 it was 0.71 to 0.79.
+- **"Every ratio to vLLM below therefore favours nanoserve"** is an
+  inference, and too strong. On 12-14 vLLM's clock was also below the
+  default's, by 0.3% to 3.1%. At the power cap (`sw_power_cap`, the only
+  throttle reason in both sessions) the clock partly follows each
+  server's own load. So the ratios here may favour nanoserve, by an amount
+  this session cannot separate out.
+- **The direct evidence on the first-token row.** vLLM's first token at
+  concurrency 1 was 39.5 and 39.8 ms here, against 27.1 and 26.1 ms on
+  12-14: 1.46 and 1.53 times slower. The same nanoserve configuration
+  with the eager prefill went from 40.2 and 39.0 ms to 52.0 and 51.6 ms,
+  1.29 and 1.32 times. So vLLM slowed more than nanoserve did. Against
+  vLLM's 12-14 first token, the default's 32.9 and 33.1 ms would be 1.21
+  and 1.27 times, over the 1.10. How far the 33 ms shrinks on a card at
+  its usual clock is what a repeat would show. Item 9 stays a hit by the
+  rule as written; the rule says a row is met "only when", and declining
+  to call it met here does not break it.
+- `logs/short_gp_vllm_first/vllm_c1.log` contains an `EngineDeadError`
+  traceback. It comes at shutdown, after the server was stopped; every
+  request in that cell completed.

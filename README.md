@@ -801,15 +801,18 @@ with the prefill captured (the default), with it eager, and with plain
 vLLM, both orders, after the gate passed in the same session. The first
 token at concurrency 1 comes 18.5 to 19.2 ms earlier than with the
 eager prefill, and 37.1 to 38.5 ms earlier at concurrency 8, in each
-order. Tokens per second is 1.3% to 1.4% higher at 8 and 2.9% higher at
-32; at 1 the two orders disagree in sign. Against vLLM the first token
-at concurrency 1 comes at 0.83 times vLLM's in both orders (32.9 and 33.1
-ms against 39.5 and 39.8), under the roadmap's 1.10. That figure is not
-called met, for two reasons. The card ran at 79 to 84 °C and about half
-the 12-14 session's clock, and vLLM served 0.69 and 0.73 of its 12-14
-tokens per second at concurrency 1. And vLLM's arms ran at a lower clock
-than nanoserve's in every cell. A repeat on a card at its usual clock is
-the open check. The prediction hit four of its ten items: the gains were
+order. Tokens per second against eager is not called a gain: the ranges
+are apart in one order only at 8 and at 32, and the arms' clocks differed
+by about as much. Against vLLM the first token at concurrency 1 comes at
+0.83 times vLLM's in both orders (32.9 and 33.1 ms against 39.5 and
+39.8), under the roadmap's 1.10. That figure is not called met. The card
+ran at 79 to 84 °C, at about half the 12-14 session's clock at
+concurrency 1, and vLLM slowed more than nanoserve did: its first token
+went from 27.1 and 26.1 ms on 12-14 to 39.5 and 39.8. Against vLLM's
+12-14 figures the default's would be 1.21 and 1.27 times. vLLM's arms
+also ran at a lower clock than nanoserve's in every cell, which may
+favour nanoserve. A repeat on a card at its usual clock is the open
+check. The prediction hit four of its ten items: the gains were
 larger than its bands, and its check on the card failed. These times are
 measured with the padded and captured prefill, whose output is not
 token-identical to the eager path (see above); this is not a claim of

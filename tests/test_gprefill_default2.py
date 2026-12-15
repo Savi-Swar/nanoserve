@@ -783,3 +783,103 @@ def test_the_outcome_states_what_the_files_show():
     assert f"{t['1'][0]['same']} of {t['1'][0]['prompts']} prompts" in d
     assert f"{t['8'][1]['same']} and {t['8'][0]['same']} of 32 at 8" in d
     assert f"{t['32'][1]['same']} and {t['32'][0]['same']} of 32 at 32" in d
+
+
+# --- 2026-12-14: corrections to the outcome -------------------------------------
+
+OUTCOME_BYTES = 14966
+OUTCOME_SHA256 = "30b29e4545888e5d686f78077f695488fe1f2ae73c52345a06506e36ddb395c2"
+
+
+def _corrections() -> str:
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    import hashlib
+
+    assert hashlib.sha256(raw[:OUTCOME_BYTES]).hexdigest() == OUTCOME_SHA256
+    return " ".join(raw[OUTCOME_BYTES:].decode().split())
+
+
+def _cells():
+    s = json.loads(SUMMARY.read_text())
+    ref = json.loads((ROOT / "results/fused_default/summary.json").read_text())
+    return s, s["session"]["cells"], (ref.get("session") or ref)["cells"]
+
+
+def test_the_outcome_table_hit_column_and_the_row_call():
+    s, _, _ = _cells()
+    d = _outcome()
+    table = (
+        (ROOT / "docs" / "gprefill_default_2.md")
+        .read_text()
+        .split("## 2026-12-14: the outcome")[1]
+    )
+    seen = []
+    for line in table.splitlines():
+        if line.startswith("| ") and line[2:4].strip().isdigit():
+            k = line[2:4].strip()
+            hit = line.rstrip(" |").rsplit("| ", 1)[1]
+            assert hit.startswith("yes") == s["items"][k]["hit"], line
+            seen.append(k)
+    assert seen == [str(i) for i in range(1, 11)]
+    assert "It does not mark the row met against the 12-14 figures." in d
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert "That figure is not called met." in readme
+    assert "so that row is not called met" in readme
+    assert "The prediction hit four of its ten items" in readme
+    assert sum(v["hit"] for v in s["items"].values()) == 4
+
+
+def test_the_corrections_hold():
+    s, cells, ref = _cells()
+    d = _corrections()
+    assert d.startswith("## 2026-12-14: corrections to the outcome")
+    O, k = ("vllm_first", "nanoserve_first"), "sm_mhz_mean_loaded"
+
+    def clk(c, o, a, src=cells):
+        return src[c][o][a]["gpu"][k]
+
+    assert [cells["8"][o]["default_eager_apart"] for o in O] == [False, True]
+    assert [cells["32"][o]["default_eager_apart"] for o in O] == [True, False]
+    up32 = [100 * (clk("32", o, "default") / clk("32", o, "eager") - 1) for o in O]
+    up8 = [100 * (clk("8", o, "eager") / clk("8", o, "default") - 1) for o in O]
+    up1 = [100 * (clk("1", o, "eager") / clk("1", o, "default") - 1) for o in O]
+    assert f"{up32[0]:.1f}% and {up32[1]:.1f}% above eager's" in d
+    assert f"{up8[0]:.1f}% and {up8[1]:.1f}% above the default's" in d
+    assert f"{up1[0]:.1f}% above in one order and {-up1[1]:.1f}% below" in d
+    for cs, lo, hi in ((("1",), "0.48", "0.51"), (("8", "32"), "0.71", "0.79")):
+        r = [
+            clk(c, o, a) / clk(c, o, b, ref)
+            for c in cs for o in O
+            for a, b in (("vllm", "vllm"), ("default", "default"), ("eager", "unfused"))
+        ]  # fmt: skip
+        assert (f"{min(r):.2f}", f"{max(r):.2f}") == (lo, hi)
+        assert f"{lo} to {hi}" in d
+    below = [
+        100 * (1 - clk(c, o, "vllm", ref) / clk(c, o, "default", ref))
+        for c in ref
+        for o in O
+    ]
+    assert min(below) > 0 and f"by {min(below):.1f}% to {max(below):.1f}%" in d
+    t = {o: cells["1"][o] for o in O}
+    r1 = {o: ref["1"][o] for o in O}
+    for o in O:
+        assert (
+            f"{r1[o]['vllm']['ttft_p50_ms']:.1f}" in d
+            and f"{t[o]['eager']['ttft_p50_ms']:.1f}" in d
+        )
+    v = [t[o]["vllm"]["ttft_p50_ms"] / r1[o]["vllm"]["ttft_p50_ms"] for o in O]
+    n = [t[o]["eager"]["ttft_p50_ms"] / r1[o]["default"]["ttft_p50_ms"] for o in O]
+    x = [t[o]["default"]["ttft_p50_ms"] / r1[o]["vllm"]["ttft_p50_ms"] for o in O]
+    assert f"{v[0]:.2f} and {v[1]:.2f} times slower" in d
+    assert f"{n[0]:.2f} and {n[1]:.2f} times" in d and min(v) > max(n)
+    assert (
+        f"would be {x[0]:.2f} and {x[1]:.2f} times, over the 1.10" in d
+        and min(x) > 1.10
+    )
+    log = (SESSION / "logs/short_gp_vllm_first/vllm_c1.log").read_text()
+    assert "EngineDeadError" in log
+    assert all(
+        r["errors"] == 0
+        for c in s["session"]["cells"]["1"].values()
+        for r in [c["vllm"]]
+    )
