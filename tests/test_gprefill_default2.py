@@ -687,3 +687,99 @@ def test_the_corrections_follow_the_gate_addendum_and_hold():
     )
     kag = (ROOT / "scripts" / "kaggle_vllm_compare.py").read_text()
     assert 'SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")' in kag
+
+
+# --- 2026-12-14: the outcome ----------------------------------------------------
+
+CORRECTIONS_BYTES = 10646
+MERGED_COMMIT = "47fecd1b34f2a26b5bbc361d40dc50e3531bfe40"
+SESSION = ROOT / "results" / "gprefill_default" / "session"
+SUMMARY = ROOT / "results" / "gprefill_default" / "summary.json"
+
+
+def _outcome() -> str:
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    return " ".join(raw[CORRECTIONS_BYTES:].decode().split())
+
+
+def test_the_doc_as_merged_is_a_byte_prefix():
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    merged = subprocess.run(
+        ["git", "show", f"{MERGED_COMMIT}:docs/gprefill_default_2.md"],
+        cwd=ROOT, capture_output=True,
+    ).stdout  # fmt: skip
+    assert len(merged) == CORRECTIONS_BYTES and raw[:CORRECTIONS_BYTES] == merged
+    assert _outcome().startswith("## 2026-12-14: the outcome")
+
+
+def test_the_summary_is_the_scorer_on_the_session_at_the_pin():
+    from bench.gprefill_default2_summary import summarize
+
+    pin = None
+    for line in (ROOT / "scripts" / "t4_gprefill_default.py").read_text().splitlines():
+        if line.startswith("REF = "):
+            pin = line.split('"')[1]
+    rx_pin = json.loads((SESSION / "setup.result.json").read_text())["sha"]
+    assert pin == "8852c74a0920" and rx_pin.startswith(pin)
+    got = json.loads(json.dumps(summarize(str(SESSION), pin)))
+    assert got == json.loads(SUMMARY.read_text())
+    hits = sorted(k for k, v in got["items"].items() if v["hit"])
+    assert hits == ["1", "2", "8", "9"] and got["decision"]["default"] == "stays"
+
+
+def test_each_gate_block_is_its_cells():
+    from bench.gprefill_diag import gate
+
+    for run in ("session", "premerge_gate2"):
+        g = json.loads(
+            (ROOT / "results/gprefill_default" / run / "gp_gate2.json").read_text()
+        )
+        assert (
+            json.loads(json.dumps(gate(g["cells"], g["gate"]["variable_unset"])))
+            == g["gate"]
+        )
+        assert g["gate"]["all_pass"] is True
+
+
+def test_the_outcome_states_what_the_files_show():
+    s = json.loads(SUMMARY.read_text())
+    cells, items, d = s["session"]["cells"], s["items"], _outcome()
+    orders = ("vllm_first", "nanoserve_first")
+    arms = ("vllm", "default", "eager")
+    temps = [
+        cells[c][o][a]["gpu"]["temp_c_max"] for c in cells for o in orders for a in arms
+    ]
+    assert f"reached {min(temps):.0f} to {max(temps):.0f} °C" in d
+    ref = json.loads((ROOT / "results/fused_default/summary.json").read_text())
+    rcells = (ref.get("session") or ref)["cells"]
+    assert all(v["gpu"]["temp_c_max"] < 40 for c in rcells.values() for x in c.values()
+               for v in x.values() if isinstance(v, dict) and "gpu" in v)  # fmt: skip
+    clk = [cells["1"][o][a]["gpu"]["sm_mhz_mean_loaded"] for o in orders for a in arms]
+    assert f"{min(clk):.0f} to {max(clk):.0f} MHz" in d
+    slower = [
+        1 - cells[c][o]["vllm"]["gpu"]["sm_mhz_mean_loaded"]
+        / cells[c][o]["default"]["gpu"]["sm_mhz_mean_loaded"]
+        for c in cells for o in orders
+    ]  # fmt: skip
+    assert (
+        min(slower) > 0
+        and f"(by {100 * min(slower):.0f}% to {100 * max(slower):.0f}%)" in d
+    )
+    i10 = items["10"]["got"]
+    assert f"vLLM served {i10['1'][1]:.2f} and {i10['1'][0]:.2f}" in d
+    assert f"{i10['8'][0]:.2f} at 8 and {i10['32'][0]:.2f} at 32" in d
+    for c, o in (("1", "vllm_first"), ("1", "nanoserve_first")):
+        x = cells[c][o]
+        assert (
+            f"{x['default']['ttft_p50_ms']:.1f}" in d
+            and f"{x['vllm']['ttft_p50_ms']:.1f}" in d
+        )
+    assert "Four of ten." in d and "the default stays" in d
+    assert (
+        f"| 4 | TTFT p50 c1, default / vLLM: 0.92 to 1.08 | {items['4']['got']['1'][0]:.3f} | {items['4']['got']['1'][1]:.3f} | no |"
+        in d
+    )
+    t = s["reported"]
+    assert f"{t['1'][0]['same']} of {t['1'][0]['prompts']} prompts" in d
+    assert f"{t['8'][1]['same']} and {t['8'][0]['same']} of 32 at 8" in d
+    assert f"{t['32'][1]['same']} and {t['32'][0]['same']} of 32 at 32" in d
