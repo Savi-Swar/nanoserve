@@ -95,6 +95,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          # full history, as in tests: the doc tests read main's pushed bytes
+          # (git show) and check each session's pin is an ancestor of HEAD
+          fetch-depth: 0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
