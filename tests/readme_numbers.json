@@ -1050,7 +1050,10 @@
   },
   {
    "text": "1.27",
-   "expr": "j('results/spec_draft.json')['results']['rewrite']['speedup']['mean']",
+   "expr": [
+    "j('results/spec_draft.json')['results']['rewrite']['speedup']['mean']",
+    "j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['default']['ttft_p50_ms']/(j('results/fused_default/summary.json').get('session') or j('results/fused_default/summary.json'))['cells']['1']['nanoserve_first']['vllm']['ttft_p50_ms']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -1968,7 +1971,10 @@
   },
   {
    "text": "79",
-   "expr": "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v8.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v8.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
+   "expr": [
+    "100*(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v8.json')['cells'] if c['server']=='nanoserve/paged_fused_graph' and c['concurrency']==32 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_vllm_first_v8.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
+    "min([j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['vllm_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['vllm_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['vllm_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['nanoserve_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['nanoserve_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['nanoserve_first']['eager']['gpu']['temp_c_max']])"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -2035,7 +2041,10 @@
   },
   {
    "text": "38.5",
-   "expr": "100*(j('results/lora_study_t4_b541bef_r0.json')['conditions']['hotswap']['cost_vs_base']+j('results/lora_study_t4_b541bef_r1.json')['conditions']['hotswap']['cost_vs_base'])/2",
+   "expr": [
+    "100*(j('results/lora_study_t4_b541bef_r0.json')['conditions']['hotswap']['cost_vs_base']+j('results/lora_study_t4_b541bef_r1.json')['conditions']['hotswap']['cost_vs_base'])/2",
+    "(j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['eager']['ttft_p50_ms']-j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['default']['ttft_p50_ms'])"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -2530,7 +2539,9 @@
    "text": "0.83",
    "expr": [
     "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs']]))",
-    "j('results/attnv2_t4_summary.json')['served']['c1']['on_over_off']"
+    "j('results/attnv2_t4_summary.json')['served']['c1']['on_over_off']",
+    "j('results/gprefill_default/summary.json')['items']['4']['got']['1'][0]",
+    "j('results/gprefill_default/summary.json')['items']['4']['got']['1'][1]"
    ],
    "fmt": "{:.2f}"
   },
@@ -2676,37 +2687,27 @@
   },
   {
    "text": "4.8",
-   "expr": [
-    "j('results/step_breakdown_t4.json')['breakdown']['c1']['gap_ms']"
-   ],
+   "expr": "j('results/step_breakdown_t4.json')['breakdown']['c1']['gap_ms']",
    "fmt": "{:.1f}"
   },
   {
    "text": "5.0",
-   "expr": [
-    "j('results/step_breakdown_t4.json')['breakdown']['c1']['split_of_the_recent3_control_ms']['serving (served minus offline step)']"
-   ],
+   "expr": "j('results/step_breakdown_t4.json')['breakdown']['c1']['split_of_the_recent3_control_ms']['serving (served minus offline step)']",
    "fmt": "{:.1f}"
   },
   {
    "text": "250",
-   "expr": [
-    "1000*rx('server/service.py', r'POLL = ([\\d.]+)')"
-   ],
+   "expr": "1000*rx('server/service.py', r'POLL = ([\\d.]+)')",
    "fmt": "{:.0f}"
   },
   {
    "text": "224.5",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s']['vllm_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s']['vllm_first']",
    "fmt": "{:.1f}"
   },
   {
    "text": "224.3",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s']['nanoserve_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s']['nanoserve_first']",
    "fmt": "{:.1f}"
   },
   {
@@ -2719,22 +2720,19 @@
   },
   {
    "text": "218.6",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s']['vllm_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s']['vllm_first']",
    "fmt": "{:.1f}"
   },
   {
    "text": "218.8",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s']['nanoserve_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s']['nanoserve_first']",
    "fmt": "{:.1f}"
   },
   {
    "text": "1.21",
    "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_base']"
+    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix_over_base']",
+    "j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['default']['ttft_p50_ms']/(j('results/fused_default/summary.json').get('session') or j('results/fused_default/summary.json'))['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2748,58 +2746,42 @@
   },
   {
    "text": "223.1",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_max']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_max']",
    "fmt": "{:.1f}"
   },
   {
    "text": "223.0",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s_min']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tok_s_min']",
    "fmt": "{:.1f}"
   },
   {
    "text": "507.6",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['tok_s']['vllm_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['tok_s']['vllm_first']",
    "fmt": "{:.1f}"
   },
   {
    "text": "507.1",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['tok_s']['nanoserve_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['tok_s']['nanoserve_first']",
    "fmt": "{:.1f}"
   },
   {
    "text": "465.6",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['base']['tok_s']['base_1']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['base']['tok_s']['base_1']",
    "fmt": "{:.1f}"
   },
   {
    "text": "463.0",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['base']['tok_s']['base_2']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['base']['tok_s']['base_2']",
    "fmt": "{:.1f}"
   },
   {
    "text": "515.3",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['tok_s']['vllm_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['tok_s']['vllm_first']",
    "fmt": "{:.1f}"
   },
   {
    "text": "514.5",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['tok_s']['nanoserve_first']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['tok_s']['nanoserve_first']",
    "fmt": "{:.1f}"
   },
   {
@@ -2818,9 +2800,7 @@
   },
   {
    "text": "54.3",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['steps_per_request']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['steps_per_request']",
    "fmt": "{:.1f}"
   },
   {
@@ -2833,37 +2813,27 @@
   },
   {
    "text": "62.1",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['base']['ttft_ms']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['base']['ttft_ms']",
    "fmt": "{:.1f}"
   },
   {
    "text": "69.9",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms']",
    "fmt": "{:.1f}"
   },
   {
    "text": "5.1",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']",
    "fmt": "{:.1f}"
   },
   {
    "text": "35.8",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['loop_ms']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['loop_ms']",
    "fmt": "{:.1f}"
   },
   {
    "text": "0.24",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['request_s_saved']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['request_s_saved']",
    "fmt": "{:.2f}"
   },
   {
@@ -2892,58 +2862,42 @@
   },
   {
    "text": "69.0",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_by_run'][1]"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_by_run'][1]",
    "fmt": "{:.1f}"
   },
   {
    "text": "44.7",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_by_run'][1]"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_by_run'][1]",
    "fmt": "{:.1f}"
   },
   {
    "text": "1,582",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['passes']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['passes']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "30.2",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['step_ms']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['step_ms']",
    "fmt": "{:.1f}"
   },
   {
    "text": "90.9",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_first_sight']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_first_sight']",
    "fmt": "{:.1f}"
   },
   {
    "text": "70.2",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_first_sight']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_first_sight']",
    "fmt": "{:.1f}"
   },
   {
    "text": "104.6",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['ttft_ms_first_sight']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['fix']['ttft_ms_first_sight']",
    "fmt": "{:.1f}"
   },
   {
    "text": "142.8",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['ttft_ms_first_sight']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c4']['vllm_ngram']['ttft_ms_first_sight']",
    "fmt": "{:.1f}"
   },
   {
@@ -2958,16 +2912,12 @@
   },
   {
    "text": "46.3",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_warmup_prompts_run0']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['vllm_ngram']['ttft_ms_warmup_prompts_run0']",
    "fmt": "{:.1f}"
   },
   {
    "text": "72.3",
-   "expr": [
-    "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_warmup_prompts_run0']"
-   ],
+   "expr": "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['ttft_ms_warmup_prompts_run0']",
    "fmt": "{:.1f}"
   },
   {
@@ -2980,9 +2930,7 @@
   },
   {
    "text": "1,500",
-   "expr": [
-    "rx('tests/test_cancel.py', r'cycles=(\\d+), seed')"
-   ],
+   "expr": "rx('tests/test_cancel.py', r'cycles=(\\d+), seed')",
    "fmt": "{:,.0f}"
   },
   {
@@ -2996,79 +2944,57 @@
   },
   {
    "text": "72.5",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve_base']['ttft_ms_warm_mean']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve_base']['ttft_ms_warm_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "93.5",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "27.0",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['ttft_warm_gap_ms_vllm_nopc_minus_fix']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['ttft_warm_gap_ms_vllm_nopc_minus_fix']",
    "fmt": "{:.1f}"
   },
   {
    "text": "44.6",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_pc']['ttft_ms_warm_mean']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_pc']['ttft_ms_warm_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "90.5",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_pc']['ttft_ms_first_sight_run0']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_pc']['ttft_ms_first_sight_run0']",
    "fmt": "{:.1f}"
   },
   {
    "text": "123.5",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['nanoserve']['ttft_ms_warm_mean']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['nanoserve']['ttft_ms_warm_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "169.7",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['vllm_nopc']['ttft_ms_warm_mean']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['vllm_nopc']['ttft_ms_warm_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "94.0",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['vllm_pc']['ttft_ms_warm_mean']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['served']['c4']['vllm_pc']['ttft_ms_warm_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "55",
-   "expr": [
-    "rx('results/ttft_prediction_t4.md', r'from 69 to about (\\d+) to')"
-   ],
+   "expr": "rx('results/ttft_prediction_t4.md', r'from 69 to about (\\d+) to')",
    "fmt": "{:.0f}"
   },
   {
    "text": "62",
-   "expr": [
-    "rx('results/ttft_prediction_t4.md', r'from 69 to about \\d+ to (\\d+)')"
-   ],
+   "expr": "rx('results/ttft_prediction_t4.md', r'from 69 to about \\d+ to (\\d+)')",
    "fmt": "{:.0f}"
   },
   {
    "text": "69.8",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['base']['admit_ms_workload']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['split_digest']['base']['admit_ms_workload']",
    "fmt": "{:.1f}"
   },
   {
@@ -3085,16 +3011,12 @@
   },
   {
    "text": "36.6",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_min']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_min']",
    "fmt": "{:.1f}"
   },
   {
    "text": "38.9",
-   "expr": [
-    "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_max']"
-   ],
+   "expr": "j('results/ttft_t4_kaggle_summary.json')['split_digest']['fix']['forward_issue_ms_max']",
    "fmt": "{:.1f}"
   },
   {
@@ -3107,44 +3029,32 @@
   },
   {
    "text": "78",
-   "expr": [
-    "min(m['sdpa_us'] for m in j('results/attnv2_t4_summary.json')['microbench'])"
-   ],
+   "expr": "min(m['sdpa_us'] for m in j('results/attnv2_t4_summary.json')['microbench'])",
    "fmt": "{:.0f}"
   },
   {
    "text": "21.6",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['offline_step_ms']['on']['B1']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['offline_step_ms']['on']['B1']",
    "fmt": "{:.1f}"
   },
   {
    "text": "25.9",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['offline_step_ms']['off']['B4']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['offline_step_ms']['off']['B4']",
    "fmt": "{:.1f}"
   },
   {
    "text": "32.3",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['offline_step_ms']['on']['B4']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['offline_step_ms']['on']['B4']",
    "fmt": "{:.1f}"
   },
   {
    "text": "224.9",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['served']['c1']['off']['tok_s_mean']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['served']['c1']['off']['tok_s_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "219.8",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_mean']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_mean']",
    "fmt": "{:.1f}"
   },
   {
@@ -3153,170 +3063,122 @@
   },
   {
    "text": "3.7",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']",
    "fmt": "{:.1f}"
   },
   {
    "text": "120",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['microbench_noisy_cells'][0]['verify_min_us']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['microbench_noisy_cells'][0]['verify_min_us']",
    "fmt": "{:.0f}"
   },
   {
    "text": "296",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['microbench_noisy_cells'][0]['verify_max_us']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['microbench_noisy_cells'][0]['verify_max_us']",
    "fmt": "{:.0f}"
   },
   {
    "text": "226.2",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['served']['c1']['off']['tok_s_second_runs_mean']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['served']['c1']['off']['tok_s_second_runs_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "221.9",
-   "expr": [
-    "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_second_runs_mean']"
-   ],
+   "expr": "j('results/attnv2_t4_summary.json')['served']['c1']['vllm_ngram']['tok_s_second_runs_mean']",
    "fmt": "{:.1f}"
   },
   {
    "text": "74.17",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['span_h']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['span_h']",
    "fmt": "{:.2f}"
   },
   {
    "text": "75.7",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['availability_pct']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['availability_pct']",
    "fmt": "{:.1f}"
   },
   {
    "text": "72.7",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['health']['availability_pct']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['health']['availability_pct']",
    "fmt": "{:.1f}"
   },
   {
    "text": "28",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['excluded_windows'][0]['failures']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['excluded_windows'][0]['failures']",
    "fmt": "{:.0f}"
   },
   {
    "text": "30.18",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h']",
    "fmt": "{:.2f}"
   },
   {
    "text": "3,056",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['n']-j('results/soak_causes_20261204T1834Z.json')['chat']['ok']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['n']-j('results/soak_causes_20261204T1834Z.json')['chat']['ok']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "3,055",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['failures_asleep_by_pad']['90']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['failures_asleep_by_pad']['90']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "1,175",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['health']['failures_asleep_by_pad']['90']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['health']['failures_asleep_by_pad']['90']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "7,568",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_ok']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_ok']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "7,569",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_n']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_n']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "2,496",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['health']['awake_ok']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['health']['awake_ok']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "8.73",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['AC']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['AC']",
    "fmt": "{:.2f}"
   },
   {
    "text": "21.45",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['battery']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['mac_asleep_h_by_power']['battery']",
    "fmt": "{:.2f}"
   },
   {
    "text": "7,928",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['ok']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['ok']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "8,036",
-   "expr": [
-    "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['n']"
-   ],
+   "expr": "j('results/soak_causes_20261204T1834Z.json')['chat']['awake_by_pad']['0']['n']",
    "fmt": "{:,.0f}"
   },
   {
    "text": "48.8",
-   "expr": [
-    "[c['eager_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]"
-   ],
+   "expr": "[c['eager_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
    "fmt": "{:.1f}"
   },
   {
    "text": "25.1",
-   "expr": [
-    "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]"
-   ],
+   "expr": "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
    "fmt": "{:.1f}"
   },
   {
    "text": "51.5",
-   "expr": [
-    "[c['eager_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==8 and c['workload']=='short'][0]"
-   ],
+   "expr": "[c['eager_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==8 and c['workload']=='short'][0]",
    "fmt": "{:.1f}"
   },
   {
    "text": "41.0",
-   "expr": [
-    "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==8 and c['workload']=='short'][0]"
-   ],
+   "expr": "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==8 and c['workload']=='short'][0]",
    "fmt": "{:.1f}"
   },
   {
@@ -3329,30 +3191,22 @@
   },
   {
    "text": "47",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==1 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==1 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "115",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "86",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "215",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
@@ -3365,65 +3219,47 @@
   },
   {
    "text": "182",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "188",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "63",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "137",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "140",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "429.6",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "429.5",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "425.1",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_1.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "425.2",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_off_2.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
@@ -3444,30 +3280,22 @@
   },
   {
    "text": "1,221.8",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.1f}"
   },
   {
    "text": "1,218.8",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.1f}"
   },
   {
    "text": "1,304.8",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.1f}"
   },
   {
    "text": "1,299.9",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.1f}"
   },
   {
@@ -3480,9 +3308,7 @@
   },
   {
    "text": "16.5",
-   "expr": [
-    "(sum(r['tpot_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tpot_p50_ms'] for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_on_vllm.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
@@ -3495,58 +3321,42 @@
   },
   {
    "text": "1,659",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.0f}"
   },
   {
    "text": "1,651",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.0f}"
   },
   {
    "text": "190",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "191",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_s1_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "1,053.0",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.1f}"
   },
   {
    "text": "1,052.5",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:,.1f}"
   },
   {
    "text": "976.6",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "973.2",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
@@ -3560,30 +3370,22 @@
   },
   {
    "text": "394.8",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "395.9",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "413.6",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "413.8",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
@@ -3598,58 +3400,42 @@
   },
   {
    "text": "716.6",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "716.1",
-   "expr": [
-    "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.1f}"
   },
   {
    "text": "252",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "251",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "178",
-   "expr": [
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
-   ],
+   "expr": "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
    "fmt": "{:.0f}"
   },
   {
    "text": "192",
-   "expr": [
-    "rx('server/kernels/graph_prefill.py', r'DEFAULT_MAX_TOKENS = (\\d+)')"
-   ],
+   "expr": "rx('server/kernels/graph_prefill.py', r'DEFAULT_MAX_TOKENS = (\\d+)')",
    "fmt": "{:.0f}"
   },
   {
    "text": "512",
-   "expr": [
-    "max(c['bucket'][1] for c in j('results/gprefill_check_t4_s1.json')['cells'] if c['bucket'])"
-   ],
+   "expr": "max(c['bucket'][1] for c in j('results/gprefill_check_t4_s1.json')['cells'] if c['bucket'])",
    "fmt": "{:.0f}"
   },
   {
    "text": "23",
-   "expr": [
-    "[c['prompt_tokens'][0] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]"
-   ],
+   "expr": "[c['prompt_tokens'][0] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
    "fmt": "{:.0f}"
   },
   {
@@ -4398,12 +4184,18 @@
   },
   {
    "text": "27.1",
-   "expr": "j('results/fused_default/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']",
+   "expr": [
+    "j('results/fused_default/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']",
+    "(j('results/fused_default/summary.json').get('session') or j('results/fused_default/summary.json'))['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']"
+   ],
    "fmt": "{:.1f}"
   },
   {
    "text": "26.1",
-   "expr": "j('results/fused_default/summary.json')['session']['cells']['1']['nanoserve_first']['vllm']['ttft_p50_ms']",
+   "expr": [
+    "j('results/fused_default/summary.json')['session']['cells']['1']['nanoserve_first']['vllm']['ttft_p50_ms']",
+    "(j('results/fused_default/summary.json').get('session') or j('results/fused_default/summary.json'))['cells']['1']['nanoserve_first']['vllm']['ttft_p50_ms']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -4443,6 +4235,46 @@
    "text": "164",
    "expr": "sum(c['requests'] for c in j('results/gprefill_default/diag_run2/gp_diag.json')['cells'])",
    "fmt": "{}"
+  },
+  {
+   "text": "18.5",
+   "expr": "(j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['eager']['ttft_p50_ms']-j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['default']['ttft_p50_ms'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "19.2",
+   "expr": "(j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['eager']['ttft_p50_ms']-j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['default']['ttft_p50_ms'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "37.1",
+   "expr": "(j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['eager']['ttft_p50_ms']-j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['default']['ttft_p50_ms'])",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "32.9",
+   "expr": "j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['default']['ttft_p50_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "33.1",
+   "expr": "j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['default']['ttft_p50_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "39.5",
+   "expr": "j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "39.8",
+   "expr": "j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['vllm']['ttft_p50_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "84",
+   "expr": "max([j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['vllm_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['1']['nanoserve_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['vllm_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['8']['nanoserve_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['vllm_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['vllm_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['vllm_first']['eager']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['nanoserve_first']['vllm']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['nanoserve_first']['default']['gpu']['temp_c_max'],j('results/gprefill_default/summary.json')['session']['cells']['32']['nanoserve_first']['eager']['gpu']['temp_c_max']])",
+   "fmt": "{:.0f}"
   }
  ]
 }

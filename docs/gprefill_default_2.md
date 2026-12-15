@@ -212,3 +212,112 @@ And a note on scope: `scripts/kaggle_vllm_compare.py` runs whatever
 commit it is given (`NANOSERVE_SHA`); given main after this merges, it
 measures with the new default. `scripts/t4_vllm_plain.py` pins a commit
 from before it (`6ce6717`).
+
+## 2026-12-14: the outcome
+
+The session ran at main `47fecd1`. Its wrapper was unmodified and checked
+out its pin `8852c74` with a clean tree, on a Modal T4C4 on free credits,
+spawned 22:41:12Z. Setup took 1.7 minutes and the parts 46.9 minutes,
+every part rc 0. Files are in [session](../results/gprefill_default/session/),
+scored by `python -m bench.gprefill_default2_summary
+results/gprefill_default/session --ref 8852c74a0920` into
+[summary.json](../results/gprefill_default/summary.json).
+
+**The gate passed** in the session, before the timed parts: all six cells,
+rc 0. The 9 rows that differ from the eager path are the same rows, at the
+same steps and margins (0 to 2 ulps), as in the pre-merge gate and the
+diagnostic's second run.
+
+**The card ran hot.** Every arm in this session reached 79 to 84 °C. In
+the 2026-12-14 reference session every arm stayed under 40 °C. At
+concurrency 1 the mean loaded SM clock was 530 to 598 MHz, against 1,115
+to 1,173 then. vLLM served 0.69 and 0.73 of its reference tokens per
+second at concurrency 1, 0.94 at 8 and 0.90 at 32, so item 10 missed by
+far. Within the session, vLLM's arms ran at a lower mean loaded clock than
+the default's in every cell and order (by 2% to 12%). Every ratio to vLLM
+below therefore favours nanoserve by some amount this session cannot
+separate out.
+
+| item | prediction | vLLM first | eager first | hit |
+| --- | --- | --- | --- | --- |
+| 1 | the run as written | yes | yes | yes |
+| 2 | the gate passes | yes | yes | yes |
+| 3 | TTFT p50 c1, default − eager: −16 to −10 ms | −19.2 | −18.5 | no |
+| 4 | TTFT p50 c1, default / vLLM: 0.92 to 1.08 | 0.833 | 0.831 | no |
+| 5 | TTFT p50 c8, default − eager: −30 to −5 ms | −38.5 | −37.1 | no |
+| 6 | TPOT p50, default − eager (c1 / c8 / c32) | +0.97 / +0.04 / −0.15 | −0.60 / +0.02 / −0.19 | no (c1) |
+| 7 | tok/s, default / eager (c1 / c8 / c32) | 0.975 / 1.014 / 1.029 | 1.024 / 1.013 / 1.029 | no (c1) |
+| 8 | every flip at most 8 ulps | 0 to 2 | 0 to 2 | yes |
+| 9 | TTFT and c8 rows met, c1 row not | met, met, not | met, met, not | yes |
+| 10 | vLLM within 4% of its reference tok/s | 0.73 / 0.94 / 0.90 | 0.69 / 0.94 / 0.90 | no |
+
+Four of ten. Read in words:
+
+- The first-token gain is larger than predicted, in both orders, at both
+  concurrencies: 18.5 to 19.2 ms at 1 and 37.1 to 38.5 ms at 8, against
+  bands that ended at 16 and 30. The eager prefill it replaces is host-
+  and launch-bound, and it ran slower on this card (52 ms at concurrency
+  1, against the reference default's 39 to 40), so the gain may be smaller
+  on a card at its usual clock. This session cannot say.
+- At concurrency 1 the per-token time and tokens per second, default
+  against eager, disagree in sign between the orders (+0.97 and −0.60 ms;
+  0.975 and 1.024), outside both bands. At 8 and 32 they are inside, and
+  tokens per second is 1.3% to 1.4% higher at 8 and 2.9% higher at 32 in
+  both orders.
+- Against vLLM, the default's first token at concurrency 1 comes at 0.83
+  times vLLM's in both orders (32.9 and 33.1 ms against 39.5 and 39.8).
+  That meets the roadmap's 1.10 by the rule written before the run. At
+  concurrency 8 it is 1.08 in both orders. Tokens per second at 8 is 0.98
+  of vLLM's in both orders, so the 0.90 row holds. At 1 the ratio is 0.999
+  and 1.066, so the parity row is not met. Each of these is measured
+  against a vLLM that ran slower than usual and at a lower clock than the
+  default.
+- Default against eager text, reported and not predicted: 7 of 8 prompts
+  the same at concurrency 1 in each order, 26 and 27 of 32 at 8, and 23 and
+  25 of 32 at 32.
+
+**The decision**, by the rule written before the run: the default stays.
+The gate passed. The default's first token at concurrency 1 is earlier
+than eager's in each order, and no concurrency is slower with the ranges
+apart in each order.
+
+**The roadmap row.** The rule says a row is called met when the default
+meets it in each order, and it did. But the session's own check on the
+card (item 10) failed. The vLLM arms also ran at a lower clock than the
+default's. So the README states this session's first-token ratio with
+both facts beside it. It does not mark the row met against the 12-14
+figures. A repeat session on a card at its usual clock is the check that
+would settle it.
+
+## 2026-12-14: corrections to the outcome (the verifier's read of `d656093`)
+
+- **Default against eager, tokens per second.** "1.3% to 1.4% higher at
+  8 and 2.9% higher at 32" leaves out two facts. First, the ranges are
+  apart in only one order at each: eager first at 8, vLLM first at 32.
+  Second, the clocks differed between these arms as well. At 32 the
+  default's mean loaded clock was 2.9% and 3.4% above eager's, about the
+  size of the gain, so the 32 figure is not called a gain. At 8 eager's
+  clock was 7.8% and 8.5% above the default's, so that gain came against
+  the clock. At 1 eager's was 4.4% above in one order and 3.0% below in
+  the other.
+- **"About half the 12-14 session's clock"** holds at concurrency 1, at
+  0.48 to 0.51 of it. At 8 and 32 it was 0.71 to 0.79.
+- **"Every ratio to vLLM below therefore favours nanoserve"** is an
+  inference, and too strong. On 12-14 vLLM's clock was also below the
+  default's, by 0.3% to 3.1%. At the power cap (`sw_power_cap`, the only
+  throttle reason in both sessions) the clock partly follows each
+  server's own load. So the ratios here may favour nanoserve, by an amount
+  this session cannot separate out.
+- **The direct evidence on the first-token row.** vLLM's first token at
+  concurrency 1 was 39.5 and 39.8 ms here, against 27.1 and 26.1 ms on
+  12-14: 1.46 and 1.53 times slower. The same nanoserve configuration
+  with the eager prefill went from 40.2 and 39.0 ms to 52.0 and 51.6 ms,
+  1.29 and 1.32 times. So vLLM slowed more than nanoserve did. Against
+  vLLM's 12-14 first token, the default's 32.9 and 33.1 ms would be 1.21
+  and 1.27 times, over the 1.10. How far the 33 ms shrinks on a card at
+  its usual clock is what a repeat would show. Item 9 stays a hit by the
+  rule as written; the rule says a row is met "only when", and declining
+  to call it met here does not break it.
+- `logs/short_gp_vllm_first/vllm_c1.log` contains an `EngineDeadError`
+  traceback. It comes at shutdown, after the server was stopped; every
+  request in that cell completed.

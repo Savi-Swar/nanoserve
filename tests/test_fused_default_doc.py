@@ -1451,7 +1451,7 @@ def test_the_readme_rows_moved_to_the_session():
         f"{min(pct[32])} to {max(pct[32])} at 32; vLLM ahead with ranges apart in "
         "every cell | vLLM `0.34.0`, same session; the same engine with the "
         f"fused attention launch off, {r(c8, 'unfused_over_vllm')} of vLLM at 8; "
-        f"time to first token at concurrency 1 is {ttft} times vLLM's |"
+        f"time to first token at concurrency 1 is {ttft} times vLLM's with the prefill eager; "
     ) in readme
     assert (
         f"Nanoserve serves {r(c1, 'default_over_vllm')} of vLLM's tokens per "

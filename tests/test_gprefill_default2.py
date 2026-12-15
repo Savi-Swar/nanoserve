@@ -687,3 +687,199 @@ def test_the_corrections_follow_the_gate_addendum_and_hold():
     )
     kag = (ROOT / "scripts" / "kaggle_vllm_compare.py").read_text()
     assert 'SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")' in kag
+
+
+# --- 2026-12-14: the outcome ----------------------------------------------------
+
+CORRECTIONS_BYTES = 10646
+MERGED_COMMIT = "47fecd1b34f2a26b5bbc361d40dc50e3531bfe40"
+SESSION = ROOT / "results" / "gprefill_default" / "session"
+SUMMARY = ROOT / "results" / "gprefill_default" / "summary.json"
+
+
+def _outcome() -> str:
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    return " ".join(raw[CORRECTIONS_BYTES:].decode().split())
+
+
+def test_the_doc_as_merged_is_a_byte_prefix():
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    merged = subprocess.run(
+        ["git", "show", f"{MERGED_COMMIT}:docs/gprefill_default_2.md"],
+        cwd=ROOT, capture_output=True,
+    ).stdout  # fmt: skip
+    assert len(merged) == CORRECTIONS_BYTES and raw[:CORRECTIONS_BYTES] == merged
+    assert _outcome().startswith("## 2026-12-14: the outcome")
+
+
+def test_the_summary_is_the_scorer_on_the_session_at_the_pin():
+    from bench.gprefill_default2_summary import summarize
+
+    pin = None
+    for line in (ROOT / "scripts" / "t4_gprefill_default.py").read_text().splitlines():
+        if line.startswith("REF = "):
+            pin = line.split('"')[1]
+    rx_pin = json.loads((SESSION / "setup.result.json").read_text())["sha"]
+    assert pin == "8852c74a0920" and rx_pin.startswith(pin)
+    got = json.loads(json.dumps(summarize(str(SESSION), pin)))
+    assert got == json.loads(SUMMARY.read_text())
+    hits = sorted(k for k, v in got["items"].items() if v["hit"])
+    assert hits == ["1", "2", "8", "9"] and got["decision"]["default"] == "stays"
+
+
+def test_each_gate_block_is_its_cells():
+    from bench.gprefill_diag import gate
+
+    for run in ("session", "premerge_gate2"):
+        g = json.loads(
+            (ROOT / "results/gprefill_default" / run / "gp_gate2.json").read_text()
+        )
+        assert (
+            json.loads(json.dumps(gate(g["cells"], g["gate"]["variable_unset"])))
+            == g["gate"]
+        )
+        assert g["gate"]["all_pass"] is True
+
+
+def test_the_outcome_states_what_the_files_show():
+    s = json.loads(SUMMARY.read_text())
+    cells, items, d = s["session"]["cells"], s["items"], _outcome()
+    orders = ("vllm_first", "nanoserve_first")
+    arms = ("vllm", "default", "eager")
+    temps = [
+        cells[c][o][a]["gpu"]["temp_c_max"] for c in cells for o in orders for a in arms
+    ]
+    assert f"reached {min(temps):.0f} to {max(temps):.0f} °C" in d
+    ref = json.loads((ROOT / "results/fused_default/summary.json").read_text())
+    rcells = (ref.get("session") or ref)["cells"]
+    assert all(v["gpu"]["temp_c_max"] < 40 for c in rcells.values() for x in c.values()
+               for v in x.values() if isinstance(v, dict) and "gpu" in v)  # fmt: skip
+    clk = [cells["1"][o][a]["gpu"]["sm_mhz_mean_loaded"] for o in orders for a in arms]
+    assert f"{min(clk):.0f} to {max(clk):.0f} MHz" in d
+    slower = [
+        1 - cells[c][o]["vllm"]["gpu"]["sm_mhz_mean_loaded"]
+        / cells[c][o]["default"]["gpu"]["sm_mhz_mean_loaded"]
+        for c in cells for o in orders
+    ]  # fmt: skip
+    assert (
+        min(slower) > 0
+        and f"(by {100 * min(slower):.0f}% to {100 * max(slower):.0f}%)" in d
+    )
+    i10 = items["10"]["got"]
+    assert f"vLLM served {i10['1'][1]:.2f} and {i10['1'][0]:.2f}" in d
+    assert f"{i10['8'][0]:.2f} at 8 and {i10['32'][0]:.2f} at 32" in d
+    for c, o in (("1", "vllm_first"), ("1", "nanoserve_first")):
+        x = cells[c][o]
+        assert (
+            f"{x['default']['ttft_p50_ms']:.1f}" in d
+            and f"{x['vllm']['ttft_p50_ms']:.1f}" in d
+        )
+    assert "Four of ten." in d and "the default stays" in d
+    assert (
+        f"| 4 | TTFT p50 c1, default / vLLM: 0.92 to 1.08 | {items['4']['got']['1'][0]:.3f} | {items['4']['got']['1'][1]:.3f} | no |"
+        in d
+    )
+    t = s["reported"]
+    assert f"{t['1'][0]['same']} of {t['1'][0]['prompts']} prompts" in d
+    assert f"{t['8'][1]['same']} and {t['8'][0]['same']} of 32 at 8" in d
+    assert f"{t['32'][1]['same']} and {t['32'][0]['same']} of 32 at 32" in d
+
+
+# --- 2026-12-14: corrections to the outcome -------------------------------------
+
+OUTCOME_BYTES = 14966
+OUTCOME_SHA256 = "30b29e4545888e5d686f78077f695488fe1f2ae73c52345a06506e36ddb395c2"
+
+
+def _corrections() -> str:
+    raw = (ROOT / "docs" / "gprefill_default_2.md").read_bytes()
+    import hashlib
+
+    assert hashlib.sha256(raw[:OUTCOME_BYTES]).hexdigest() == OUTCOME_SHA256
+    return " ".join(raw[OUTCOME_BYTES:].decode().split())
+
+
+def _cells():
+    s = json.loads(SUMMARY.read_text())
+    ref = json.loads((ROOT / "results/fused_default/summary.json").read_text())
+    return s, s["session"]["cells"], (ref.get("session") or ref)["cells"]
+
+
+def test_the_outcome_table_hit_column_and_the_row_call():
+    s, _, _ = _cells()
+    d = _outcome()
+    table = (
+        (ROOT / "docs" / "gprefill_default_2.md")
+        .read_text()
+        .split("## 2026-12-14: the outcome")[1]
+    )
+    seen = []
+    for line in table.splitlines():
+        if line.startswith("| ") and line[2:4].strip().isdigit():
+            k = line[2:4].strip()
+            hit = line.rstrip(" |").rsplit("| ", 1)[1]
+            assert hit.startswith("yes") == s["items"][k]["hit"], line
+            seen.append(k)
+    assert seen == [str(i) for i in range(1, 11)]
+    assert "It does not mark the row met against the 12-14 figures." in d
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert "That figure is not called met." in readme
+    assert "so that row is not called met" in readme
+    assert "The prediction hit four of its ten items" in readme
+    assert sum(v["hit"] for v in s["items"].values()) == 4
+
+
+def test_the_corrections_hold():
+    s, cells, ref = _cells()
+    d = _corrections()
+    assert d.startswith("## 2026-12-14: corrections to the outcome")
+    O, k = ("vllm_first", "nanoserve_first"), "sm_mhz_mean_loaded"
+
+    def clk(c, o, a, src=cells):
+        return src[c][o][a]["gpu"][k]
+
+    assert [cells["8"][o]["default_eager_apart"] for o in O] == [False, True]
+    assert [cells["32"][o]["default_eager_apart"] for o in O] == [True, False]
+    up32 = [100 * (clk("32", o, "default") / clk("32", o, "eager") - 1) for o in O]
+    up8 = [100 * (clk("8", o, "eager") / clk("8", o, "default") - 1) for o in O]
+    up1 = [100 * (clk("1", o, "eager") / clk("1", o, "default") - 1) for o in O]
+    assert f"{up32[0]:.1f}% and {up32[1]:.1f}% above eager's" in d
+    assert f"{up8[0]:.1f}% and {up8[1]:.1f}% above the default's" in d
+    assert f"{up1[0]:.1f}% above in one order and {-up1[1]:.1f}% below" in d
+    for cs, lo, hi in ((("1",), "0.48", "0.51"), (("8", "32"), "0.71", "0.79")):
+        r = [
+            clk(c, o, a) / clk(c, o, b, ref)
+            for c in cs for o in O
+            for a, b in (("vllm", "vllm"), ("default", "default"), ("eager", "unfused"))
+        ]  # fmt: skip
+        assert (f"{min(r):.2f}", f"{max(r):.2f}") == (lo, hi)
+        assert f"{lo} to {hi}" in d
+    below = [
+        100 * (1 - clk(c, o, "vllm", ref) / clk(c, o, "default", ref))
+        for c in ref
+        for o in O
+    ]
+    assert min(below) > 0 and f"by {min(below):.1f}% to {max(below):.1f}%" in d
+    t = {o: cells["1"][o] for o in O}
+    r1 = {o: ref["1"][o] for o in O}
+    for o in O:
+        assert (
+            f"{r1[o]['vllm']['ttft_p50_ms']:.1f}" in d
+            and f"{t[o]['eager']['ttft_p50_ms']:.1f}" in d
+        )
+    v = [t[o]["vllm"]["ttft_p50_ms"] / r1[o]["vllm"]["ttft_p50_ms"] for o in O]
+    n = [t[o]["eager"]["ttft_p50_ms"] / r1[o]["default"]["ttft_p50_ms"] for o in O]
+    x = [t[o]["default"]["ttft_p50_ms"] / r1[o]["vllm"]["ttft_p50_ms"] for o in O]
+    assert f"{v[0]:.2f} and {v[1]:.2f} times slower" in d
+    assert f"{n[0]:.2f} and {n[1]:.2f} times" in d and min(v) > max(n)
+    assert (
+        f"would be {x[0]:.2f} and {x[1]:.2f} times, over the 1.10" in d
+        and min(x) > 1.10
+    )
+    log = (SESSION / "logs/short_gp_vllm_first/vllm_c1.log").read_text()
+    assert "EngineDeadError" in log
+    assert all(
+        r["errors"] == 0
+        for c in s["session"]["cells"]["1"].values()
+        for r in [c["vllm"]]
+    )
