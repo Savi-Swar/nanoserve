@@ -28,6 +28,19 @@ the delta in place (server/kernels/lora_delta.py), so neither a row
 changing adapter nor a hot swap rebuilds anything. Prefill (more than one
 position per row) keeps the two-matmul path.
 
+CUDA graphs (engine paged_fused_graph): a captured decode step replays the
+kernels it recorded, at the addresses it recorded, with no Python in
+between. So the graphed engine calls make_static(max bucket): from then on
+set_rows writes the row slots in place into one fixed tensor (rows past the
+batch, a bucket's pad rows, get slot 0), and a decode forward of up to that
+many rows always runs the adapter math, read by slot from that tensor:
+either the delta kernel, or the gather and two matmuls redone every step.
+Neither the all-base shortcut nor the epoch cache can sit inside a
+recording, since both are decided in Python. The packed banks and scale_t
+are only ever written in place, so a replay after a hot swap reads the new
+weights. The same code runs on CPU, where the tests check it against the
+eager path; prefill stays eager.
+
 Hot swap: load() and unload() only queue work; the engine thread applies it
 at the start of its next forward (apply_pending), so the slot tensors never
 change under a running forward. The slot banks of every projection with the
@@ -81,23 +94,42 @@ class LoRALinear(nn.Module):
 
     def forward(self, x):
         y = self.base(x)
-        idx = self.bank.rows
+        bank = self.bank
+        decode = x.dim() == 3 and x.shape[1] == 1
+        st = bank.static_rows
+        if st is not None and decode and x.shape[0] <= st.shape[0]:
+            # graph-capturable decode: the same ops whatever the rows hold
+            # (slot-0 rows add zero), slots read from the fixed tensor
+            idx = st[: x.shape[0]]
+            if bank.kernel:
+                lora_delta_(
+                    y[:, 0], x[:, 0], self.A, self.B, bank.scale_t, idx, bank.cfg
+                )
+                return y
+            aT, bT = self._gather(idx)
+            return torch.baddbmm(y, torch.bmm(x, aT), bT)
+        idx = bank.rows
         if idx is None:
             return y
-        if self.bank.kernel and x.dim() == 3 and x.shape[1] == 1:
+        if bank.kernel and decode:
             # decode: one launch, the bank read by slot, added in place
-            lora_delta_(
-                y[:, 0], x[:, 0], self.A, self.B, self.bank.scale_t, idx, self.bank.cfg
-            )
+            lora_delta_(y[:, 0], x[:, 0], self.A, self.B, bank.scale_t, idx, bank.cfg)
             return y
-        if self._epoch != self.bank.epoch:
+        if self._epoch != bank.epoch:
             # per-row adapter weights gathered by slot, once per epoch
-            s = self.bank.scale_t.index_select(0, idx).to(self.B.dtype)[:, None, None]
-            self._aT = self.A.index_select(0, idx).transpose(1, 2).contiguous()
-            self._bT = (self.B.index_select(0, idx) * s).transpose(1, 2).contiguous()
-            self._epoch = self.bank.epoch
+            self._aT, self._bT = self._gather(idx)
+            self._epoch = bank.epoch
         # x [B, T, in] -> [B, T, R] -> += [B, T, out]
         return torch.baddbmm(y, torch.bmm(x, self._aT), self._bT)
+
+    def _gather(self, idx: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per-row A^T [B, in, R] and scale * B^T [B, R, out] by slot. One
+        function for the cached and the capturable path, so both do the
+        same arithmetic."""
+        s = self.bank.scale_t.index_select(0, idx).to(self.B.dtype)[:, None, None]
+        aT = self.A.index_select(0, idx).transpose(1, 2).contiguous()
+        bT = (self.B.index_select(0, idx) * s).transpose(1, 2).contiguous()
+        return aT, bT
 
 
 class LoRABank:
@@ -150,6 +182,9 @@ class LoRABank:
         self.draining: set[str] = set()
         self.rows: torch.Tensor | None = None
         self._row_slots: list[int] | None = None
+        # graphed decode: the fixed-address slot tensor captured forwards
+        # read (make_static); None on the eager engines
+        self.static_rows: torch.Tensor | None = None
         # bumped whenever rows or slot contents change; LoRALinear caches its
         # gathered weights per epoch
         self.epoch = 0
@@ -341,10 +376,27 @@ class LoRABank:
             return  # same rows as the last forward: keep the cached gathers
         self._row_slots = slots
         self.epoch += 1
-        if not any(slots):
+        st = self.static_rows
+        if st is not None and len(slots) <= st.shape[0]:
+            # in place, so a captured graph reads this step's slots; the rows
+            # past the batch (a bucket's pad rows) on slot 0, the zero adapter
+            pad = [0] * (st.shape[0] - len(slots))
+            st.copy_(torch.tensor(slots + pad, dtype=torch.long))
+            self.rows = st[: len(slots)] if any(slots) else None
+        elif not any(slots):
             self.rows = None
         else:
             self.rows = torch.tensor(slots, device=self.device, dtype=torch.long)
+
+    def make_static(self, max_rows: int) -> None:
+        """Switch decode forwards of up to max_rows rows to the capturable
+        path (module docstring): allocate the fixed slot tensor once, before
+        any capture. Wider batches (and prefill) keep the eager path."""
+        if self.static_rows is None or self.static_rows.shape[0] < max_rows:
+            self.static_rows = torch.zeros(
+                max_rows, dtype=torch.long, device=self.device
+            )
+        self._row_slots = None  # the next set_rows writes the new tensor
 
 
 def read_peft(path) -> dict:

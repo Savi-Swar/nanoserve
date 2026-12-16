@@ -316,6 +316,12 @@ def graph_prefill_mode(default: bool = False) -> str | None:
     return "capture" if (default if v == "" else v == "1") else None
 
 
+def _graphs_on(model: ModelRunner) -> bool:
+    """Whether graphs=True captures anything: CUDA only (a seam the CPU
+    tests patch to run the graphed wiring with an uncaptured stand-in)."""
+    return str(model.device).startswith("cuda")
+
+
 class PagedBatchState:
     """Same public interface as BatchState (add / step / evict / size /
     any_active / reqs), but KV lives in the paged store."""
@@ -371,10 +377,17 @@ class PagedBatchState:
         # multi-LoRA (server/lora.py): one adapter slot per row, 0 = base
         self.lora = getattr(model, "lora", None)
         self.row_slots: list[int] = []
-        if self.lora is not None and (prefix_cache or graphs):
-            # a cached prefix's KV depends on the adapter that wrote it, and a
-            # captured graph would freeze the per-row slot tensor
-            raise ValueError("LoRA adapters need prefix_cache=False and graphs=False")
+        if self.lora is not None and prefix_cache:
+            # a cached prefix's KV depends on the adapter that wrote it
+            raise ValueError("LoRA adapters need prefix_cache=False")
+        if self.lora is not None and graphs and graph_compile:
+            # the compiled layers would trace LoRALinear (and the delta
+            # kernel) through dynamo: not tried yet
+            raise ValueError("LoRA adapters do not run with compiled graph layers yet")
+        if self.lora is not None and graphs and getattr(model, "pipeline", False):
+            # the per-stage graphs (kernels/pp_graphs.py) call the layers
+            # directly and were never captured with the slot bank
+            raise ValueError("LoRA adapters do not run with pipeline CUDA graphs yet")
         if prefix_cache:
             if alloc_backend != "py":
                 raise ValueError("prefix_cache needs the python allocator")
@@ -393,7 +406,7 @@ class PagedBatchState:
         # blocks the state holds for itself (graph mode's scratch block);
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
-        if graphs and fused and str(model.device).startswith("cuda"):
+        if graphs and fused and _graphs_on(model):
             self.alloc.add_seq(-7, 1)  # scratch block for pad rows
             self.reserved_blocks = 1
             scratch = self.alloc.tables[-7][0]
@@ -416,6 +429,10 @@ class PagedBatchState:
             else:
                 from .kernels.graph_step import GraphedDecode
 
+                if self.lora is not None:
+                    # before capture: the graphs record the bank's fixed
+                    # slot tensor and its capturable decode path
+                    self.lora.make_static(max(graph_buckets))
                 self._graphed = GraphedDecode(
                     model.model,
                     self.store,
@@ -838,6 +855,9 @@ class PagedBatchState:
             self._rebuild_fused()
         tables_t, lens_t = self._tables_t, self._lens_t
 
+        if self.lora is not None:
+            # before a replay too: it writes the bank's fixed slot tensor
+            self.lora.set_rows(self.row_slots)
         g = self._graphed
         if (
             g is not None
@@ -857,8 +877,6 @@ class PagedBatchState:
         slots = blk * bs + lens_t % bs
 
         cache = NanoPagedCache(self.store, tables_t, lens_t, slots, bs, max_len=T_max)
-        if self.lora is not None:
-            self.lora.set_rows(self.row_slots)
         last = self._last_to_dev(B, dev) if last is None else last.view(B, 1)
         pos = lens_t.unsqueeze(1)
         out = self.m.model(

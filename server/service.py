@@ -239,12 +239,15 @@ class InferenceService:
 
         # multi-LoRA: a slot bank wrapped around the model's projections before
         # the engine starts (server/lora.py); requests pick an adapter by the
-        # OpenAI "model" field. Paged engines only (per-row slots live there).
+        # OpenAI "model" field. Paged engines only (per-row slots live there);
+        # paged_fused_graph captures the bank's slot tensor in its decode graphs.
         self.lora = None
         self.lora_admin = lora_admin
         if loras or max_loras:
-            if engine not in ("paged", "paged_fused"):
-                raise ValueError("LoRA adapters need --engine paged or paged_fused")
+            if engine not in ("paged", "paged_fused", "paged_fused_graph"):
+                raise ValueError(
+                    "LoRA adapters need --engine paged, paged_fused or paged_fused_graph"
+                )
             if prefix_cache:
                 raise ValueError("LoRA adapters and --prefix-cache are exclusive")
             from .lora import LoRABank
