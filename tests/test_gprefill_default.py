@@ -471,8 +471,15 @@ LATER = {
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": ("5ed7ac19bea798fbe1ec78a0a3b0313be89a2b46", "LoRA only"),
     "server/paged_exec.py": (
-        "0fcbb0a551070a68bade1cdb624fdc1f33ad89a6",
-        "LoRA guards, set_rows before the replay check, under self.lora",
+        "65904998f3ee6ccfb201b2c9250fafba47d9def9",
+        "LoRA guards, set_rows before the replay check, under self.lora; a"
+        " graph_steps counter no step reads",
+    ),
+    # bench.lora_study --graphs, its replay counts, and the refusal of a
+    # captured run that did not replay; the session ran no LoRA study
+    "bench/lora_study.py": (
+        "06f5a581c15aa9a6e3903eecb8bf4932d96e223e",
+        "LoRA study only",
     ),
     "server/service.py": (
         "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
@@ -487,16 +494,35 @@ def pin_violations(changed, added, blob, later=LATER) -> list[str]:
     not listed in `later`, or listed with other content than its blob there;
     an added file that is not a scorer one level under bench/. Parts added
     to scripts/repro_t4.py are checked by line counts in the test."""
+    rest = [f for f in changed if f != "scripts/repro_t4.py"]
+    bad = listed_violations(rest, blob, later)
+    bad += [f"{f}: added, not a scorer" for f in added if not SCORER.fullmatch(f)]
+    return bad
+
+
+def listed_violations(changed, blob, later=LATER) -> list[str]:
+    """Every changed file must be listed in `later` with the blob it has now.
+    No exceptions here: the TP pin (tests/test_tp_l4.py) calls this as is,
+    scripts/repro_t4.py included."""
     bad = []
     for f in changed:
-        if f == "scripts/repro_t4.py":
-            continue
         if f not in later:
             bad.append(f"{f}: changed since the pin and not listed")
         elif blob(f) != later[f][0]:
             bad.append(f"{f}: changed since it was listed")
-    bad += [f"{f}: added, not a scorer" for f in added if not SCORER.fullmatch(f)]
     return bad
+
+
+def test_listed_violations_has_no_exceptions():
+    later = {"server/a.py": ("b1", "why")}
+    assert listed_violations(["server/a.py"], lambda f: "b1", later) == []
+    assert listed_violations(["scripts/repro_t4.py"], lambda f: "b1", later) == [
+        "scripts/repro_t4.py: changed since the pin and not listed"
+    ]
+    assert listed_violations(["server/c.py", "server/a.py"], lambda f: "b9", later) == [
+        "server/c.py: changed since the pin and not listed",
+        "server/a.py: changed since it was listed",
+    ]
 
 
 def test_pin_violations_catches_each_unlisted_change():

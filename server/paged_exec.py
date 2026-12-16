@@ -406,6 +406,10 @@ class PagedBatchState:
         # blocks the state holds for itself (graph mode's scratch block);
         # accounting checks should expect num_free == num_blocks - this
         self.reserved_blocks = 0
+        # decode steps that went through the captured graphs (forward_async
+        # and graph_fill); a bench reads it to show a graphed run replayed
+        # rather than falling back to the eager fused step
+        self.graph_steps = 0
         if graphs and fused and _graphs_on(model):
             self.alloc.add_seq(-7, 1)  # scratch block for pad rows
             self.reserved_blocks = 1
@@ -867,6 +871,7 @@ class PagedBatchState:
         ):
             last = self._last_to_dev(B, dev) if last is None else last.view(B, 1)
             logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t)
+            self.graph_steps += 1
             lens_t += 1
             for i in range(B):
                 self.true_len[i] += 1
@@ -916,6 +921,7 @@ class PagedBatchState:
             return None
         last = self._last_to_dev(B, dev)
         Bp = g.fill(B, last, lens_t.unsqueeze(1), tables_t, lens_t)
+        self.graph_steps += 1
         lens_t += 1
         for i in range(B):
             self.true_len[i] += 1

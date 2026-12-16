@@ -23,12 +23,27 @@ inside one process:
                          kernel; the file records how many forwards took the
                          Triton kernel and how many its torch reference
 
+With --graphs every condition, base included, runs on the state engine
+paged_fused_graph serves with (fused attention, CUDA-graph decode bucketed up
+to --batch), so the cost is graphed-with-adapters against graphed-plain.
+Each run builds a fresh state after its condition has set the model up, so
+each captures its own graphs: base records the plain nn.Linear modules, the
+others the bank's capturable path. Each condition's row counts the decode
+steps that replayed a graph and those that ran the eager fused forward
+instead. Off CUDA nothing is captured and every step is the eager fused one
+(the count says so). On CUDA a condition that replayed no graph, or had any
+timed decode step that did not replay, measured something other than the
+graphed path: the file is still written, with "valid": false and the reason,
+and the study exits 1. Under graphs the delta launch counts are the kernel
+calls Python made (capture, eager steps), not the replays.
+
 Reported: output tokens/s mean and min-max per condition, and each
 condition's cost vs base, marked "within noise" when the ranges overlap.
 
     uv run python -m bench.lora_study --device mps --batch 32 --runs 5
     uv run python -m bench.lora_study --model Qwen/Qwen2.5-0.5B-Instruct \\
         --batch 4 --adapters 6 --runs 1 --max-tokens 16 --label smoke
+    uv run python -m bench.lora_study --device cuda --graphs --label t4_graphs
 """
 
 from __future__ import annotations
@@ -102,7 +117,29 @@ def rotation(conds: tuple[str, ...], run: int) -> tuple[str, ...]:
     return conds[k:] + conds[:k]
 
 
-def run_once(runner, bank, cond, prompts, a, pool) -> float:
+def state_kwargs(a) -> dict:
+    """PagedBatchState arguments past the pool size. Without --graphs, none:
+    the eager gather state. With it, what GraphPagedEngine (server/engine.py)
+    passes: the fused path, graphs bucketed up to the batch, and the graphed
+    prefill on (with adapters the prefill stays eager; at batch 32 the
+    prompts are past its token cap either way)."""
+    if not a.graphs:
+        return {}
+    from server.engine import graph_buckets_for
+
+    return {
+        "fused": True,
+        "graphs": True,
+        "graph_buckets": graph_buckets_for(a.batch),
+        "graph_prefill_default": True,
+    }
+
+
+def run_once(runner, bank, cond, prompts, a, pool):
+    """One condition's batch decoded to the end. Returns tokens/s, hot swaps,
+    and decode steps {"graph": replayed a graph, "eager": ran the eager
+    forward}. The prefill runs in state.add, before the loop, and is in
+    neither count."""
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
@@ -127,14 +164,28 @@ def run_once(runner, bank, cond, prompts, a, pool) -> float:
             r.adapter = names[i % len(names)]
         reqs.append(r)
     per_seq = (max(map(len, prompts)) + a.max_tokens) // 16 + 2
-    state = PagedBatchState(runner, num_blocks=per_seq * len(prompts) + 8)
+    # built after the modules and bank.kernel are set for this condition:
+    # with graphs it captures here, so its recording is this condition's
+    # forward, and it dies with this call, so no other condition replays it.
+    # The bank's slot tensor (make_static) is allocated once at the largest
+    # bucket and only written in place; detach() leaves it alone.
+    state = PagedBatchState(
+        runner, num_blocks=per_seq * len(prompts) + 8, **state_kwargs(a)
+    )
     swaps = 0
     runner.sync()
     t0 = time.perf_counter()
     state.add(reqs)
     step = 0
+    steps = {"graph": 0, "eager": 0}
     while state.size:
+        # each step() is one decode forward: it replayed if it moved the
+        # state's counter, so anything else that moves it is not counted here
+        replayed = state.graph_steps
         done = sorted(state.step())
+        replayed = state.graph_steps - replayed
+        assert replayed in (0, 1), replayed
+        steps["graph" if replayed else "eager"] += 1
         if done:
             state.evict(done)
         step += 1
@@ -159,7 +210,24 @@ def run_once(runner, bank, cond, prompts, a, pool) -> float:
                 bank.load(f"a{k}", pool[k])
         bank.apply_pending()
     toks = sum(len(r.output_tokens) for r in reqs)
-    return toks / wall, swaps
+    return toks / wall, swaps, steps
+
+
+def refusal(steps: dict[str, dict], captured: bool) -> str | None:
+    """Why a --graphs result is not the graphed path, or None. Only when the
+    state captured: off CUDA every step is eager by design. A condition that
+    replayed no graph measured the eager fused step instead, and one with
+    eager decode steps measured a mix, so its cost is not graphed-vs-graphed."""
+    if not captured:
+        return None
+    why = []
+    none = [c for c, v in steps.items() if v["graph"] == 0]
+    if none:
+        why.append("replayed no graph: " + ", ".join(none))
+    some = [f"{c} {v['eager']}" for c, v in steps.items() if v["eager"]]
+    if some:
+        why.append("timed decode steps that did not replay: " + ", ".join(some))
+    return "; ".join(why) or None
 
 
 def parse_args(argv=None):
@@ -177,7 +245,13 @@ def parse_args(argv=None):
         action="store_true",
         help="also run mixed and hotswap with the delta kernel",
     )
+    p.add_argument(
+        "--graphs",
+        action="store_true",
+        help="every condition on the paged_fused_graph state (CUDA graphs)",
+    )
     p.add_argument("--label", default=None)
+    p.add_argument("--out", default=None, help="result path (default results/)")
     return p.parse_args(argv)
 
 
@@ -201,6 +275,25 @@ def main(argv=None) -> int:
     for k in range(a.adapters):
         bank.load(f"a{k}", pool[k])
     bank.apply_pending()
+    from server.kernels import fused_rope_attention as fra
+
+    if a.graphs:
+        # the fused state reads the pool through the nanoserve attention,
+        # switched and warmed as FusedPagedEngine does. The fused rope launch
+        # is the engine's choice with adapters loaded (off unless
+        # NANOSERVE_FUSED_ATTN turns it on; the bank is set on the runner
+        # first, as the service does), and the same for every condition, so
+        # base differs from the others only by the adapters
+        runner.lora = bank
+        from server.kernels.paged_attention_triton import (
+            use_triton_attention,
+            warm_decode_kernels,
+        )
+
+        use_triton_attention(
+            runner.model, fused_rope=fra.FUSED_ATTN or fra.engine_default(runner)
+        )
+        warm_decode_kernels(runner.model, block_size=16)
     tok = runner.tokenizer
     flat = [p for g in PROMPTS.values() for p in g]
     prompts = [render(tok, flat[i % len(flat)]) for i in range(a.batch)]
@@ -213,41 +306,77 @@ def main(argv=None) -> int:
         lora_params_per_adapter=sum(
             A.numel() + B.numel() for A, B in pool[0]["weights"].values()
         ),
+        graphs=a.graphs,
     )
+    if a.graphs:
+        from server.paged_exec import _graphs_on
+
+        env["graph_buckets"] = state_kwargs(a)["graph_buckets"]
+        # False off CUDA: the state captures nothing and steps eagerly
+        env["graphs_captured"] = _graphs_on(runner)
+        env["fused_attn"] = fra.served_flag(runner.model)
 
     small = argparse.Namespace(**{**vars(a), "max_tokens": 4})
     for cond in conds:  # warm every condition (MPS graph caches, Triton JIT)
         run_once(runner, bank, cond, prompts[:2], small, pool)
 
+    from bench.compare import GpuWatch, foreign_processes
     from bench.quiet import gate
     from server.kernels import lora_delta
 
     tps = {c: [] for c in conds}
     launches = {c: {"kernel": 0, "reference": 0} for c in conds}
+    steps = {c: {"graph": 0, "eager": 0} for c in conds}
+    attn = {}
     gates = []
     swaps = 0
     for run in range(a.runs):
         for cond in rotation(conds, run):
             gates.append({"run": run, "cond": cond, **gate(f"run {run} {cond}")})
             before = (lora_delta.KERNEL_CALLS, lora_delta.REFERENCE_CALLS)
-            t, s = run_once(runner, bank, cond, prompts, a, pool)
+            # the GPU's clock while it ran (None without nvidia-smi); the
+            # samples include the state's graph capture before the timed loop
+            with GpuWatch() as watch:
+                t, s, n = run_once(runner, bank, cond, prompts, a, pool)
+            gates[-1]["gpu_during"] = watch.summary()
+            for k in n:
+                steps[cond][k] += n[k]
+            # what the model ran with, read off its attention modules: the
+            # served kernel ("0": none) and whether the fused rope launch is
+            # installed. Set once before the runs, so every run of a condition
+            # reads the same
+            attn[cond] = {
+                "fused_attn": fra.served_flag(runner.model),
+                "fused_rope": fra.installed(runner.model),
+            }
             launches[cond]["kernel"] += lora_delta.KERNEL_CALLS - before[0]
             launches[cond]["reference"] += lora_delta.REFERENCE_CALLS - before[1]
             tps[cond].append(t)
             swaps = max(swaps, s)
         print(f"run {run}: " + "  ".join(f"{c} {tps[c][-1]:.1f}" for c in conds))
 
-    from bench.compare import foreign_processes
-
     env["row_gates"] = gates
     env["load_avg_end"] = os.getloadavg()
     env["foreign_cpu_end"], env["foreign_mem_end"] = foreign_processes()
     rows = condition_rows(tps, launches)
+    for c in rows:
+        rows[c]["decode_steps"] = steps[c]
+        rows[c].update(attn[c])
     ab = {c: r["vs_matmul"] for c, r in rows.items() if "vs_matmul" in r}
     env["lora_kernel_cfg"] = bank.cfg
-    out = {"env": env, "args": vars(a), "swaps_per_run": swaps, "conditions": rows}
+    why = refusal(steps, a.graphs and env["graphs_captured"])
+    out = {
+        "valid": why is None,
+        "invalid_reason": why,
+        "env": env,
+        "args": vars(a),
+        "swaps_per_run": swaps,
+        "conditions": rows,
+    }
     name = "lora_study" + (f"_{a.label}" if a.label else "")
-    path = os.path.join(os.path.dirname(__file__), "..", "results", f"{name}.json")
+    path = a.out or os.path.join(
+        os.path.dirname(__file__), "..", "results", f"{name}.json"
+    )
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
     print()
@@ -264,7 +393,17 @@ def main(argv=None) -> int:
     for c, r in ab.items():
         note = " (within noise)" if r["within_noise"] else ""
         print(f"{c} vs {r['vs']}: {100 * r['change']:+.1f}% tok/s{note}")
+    if a.graphs:
+        print(
+            "decode steps graph/eager: "
+            + "  ".join(f"{c} {v['graph']}/{v['eager']}" for c, v in steps.items())
+        )
+        if not env["graphs_captured"]:
+            print("no step replayed a graph: off CUDA nothing is captured")
     print(f"\nwrote {os.path.normpath(path)}")
+    if why:
+        print(f"INVALID: {why}")
+        return 1
     return 0
 
 
