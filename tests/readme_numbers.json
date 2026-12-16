@@ -1717,7 +1717,10 @@
   },
   {
    "text": "1.92",
-   "expr": "max(r['load_1m_before'] for c in j('results/compare_t4_vllm_first.json')['cells'] for r in c['runs'])",
+   "expr": [
+    "max(r['load_1m_before'] for c in j('results/compare_t4_vllm_first.json')['cells'] for r in c['runs'])",
+    "j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['mean']/j('results/lora_graphs_t4/session/lora_study_t4_eager.json')['conditions']['base']['mean']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -2133,7 +2136,8 @@
    "expr": [
     "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_vllm_first_compiled.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
     "(sum(r['tpot_p50_ms'] for c in j('results/compare_t4_nanoserve_first_compiled.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/5)",
-    "(sum(r['tpot_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
+    "(sum(r['tpot_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))",
+    "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['idle']['cost_vs_base']"
    ],
    "fmt": "{:.1f}"
   },
@@ -2956,7 +2960,8 @@
    "text": "27.0",
    "expr": [
     "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['ttft_warm_gap_ms_vllm_nopc_minus_fix']",
-    "j('results/ttft_repeat/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']"
+    "j('results/ttft_repeat/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']",
+    "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed']['cost_vs_base']"
    ],
    "fmt": "{:.1f}"
   },
@@ -3066,7 +3071,10 @@
   },
   {
    "text": "3.7",
-   "expr": "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']",
+    "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['hotswap_k']['cost_vs_base']-5"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -4395,6 +4403,36 @@
   {
    "text": "492.4",
    "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['best']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1,147.0",
+   "expr": "j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['base']['mean']",
+   "fmt": "{:,.1f}"
+  },
+  {
+   "text": "564.0",
+   "expr": "j('results/lora_graphs_t4/session/lora_study_t4_eager.json')['conditions']['base']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.5",
+   "expr": "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['cost_vs_base']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "8.7",
+   "expr": "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['hotswap_k']['cost_vs_base']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "19.5",
+   "expr": "100*j('results/lora_graphs_t4/session/lora_study_t4_eager.json')['conditions']['mixed_k']['cost_vs_base']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "20.9",
+   "expr": "100*j('results/lora_graphs_t4/session/lora_study_t4_eager.json')['conditions']['hotswap_k']['cost_vs_base']",
    "fmt": "{:.1f}"
   }
  ]

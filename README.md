@@ -1518,7 +1518,21 @@ the load rose to 2.9).
   kernel's per-call gain mostly disappears there. Timed as replayed graphs,
   the kernel's calls would come to 1.80 ms a step against 3.03 ms for the
   matmuls, so
-  the next step is LoRA under CUDA graphs, which the engine refuses today.
+  the next step was LoRA under CUDA graphs. `paged_fused_graph` now serves
+  adapters through a capturable path, and on a Kaggle T4 the same 50
+  adapters with every row on a different one cost 5.5% through the kernel
+  and 8.7% while hot-swapping, against 19.5% and 20.9% on the eager engine
+  in the same session: still a miss against 5%, half a point over with
+  every row on a different adapter and 3.7 points over while hot-swapping.
+  The plain model runs 1,147.0 tokens/s graphed against 564.0 eager, so with
+  adapters
+  the graphed engine serves 1.92 times what the eager one serves without
+  them. Under graphs every row runs the adapter math, so rows on the base
+  model pay too (23.4%, measured on the two-matmul path only), and the
+  two-matmul path, which gathers each row's adapter every step, costs
+  27.0%; the kernel is the path to use there
+  ([prediction and outcome](docs/lora_graphs_t4.md), six of seven;
+  [summary](results/lora_graphs_t4/summary.json)).
 
 ## License
 

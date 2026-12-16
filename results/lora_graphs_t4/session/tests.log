@@ -1,0 +1,19 @@
+...................................................................      [100%]
+=============================== warnings summary ===============================
+tests/test_lora_graphs.py: 6 warnings
+tests/test_lora_study.py: 31 warnings
+tests/test_lora.py: 11 warnings
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+tests/test_lora_graphs.py::test_captured_graphs_with_lora_match_eager_on_cuda[False]
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+    warn_once(FP_FUSION_DEFAULT_WARNING)
+
+tests/test_lora_study.py::test_every_condition_replays_its_graphs_on_cuda
+tests/test_lora_study.py::test_every_condition_replays_its_graphs_on_cuda
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+    return forward(self, *args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+67 passed, 51 warnings in 36.02s

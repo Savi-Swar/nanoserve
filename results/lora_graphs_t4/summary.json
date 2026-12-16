@@ -1,0 +1,214 @@
+{
+ "ref": "87ab77ba75de",
+ "items": {
+  "1": {
+   "hit": true,
+   "checks": {
+    "sha": true,
+    "clean": true,
+    "setup_rc": true,
+    "tests": true,
+    "rc": true,
+    "files": true,
+    "as_written": true,
+    "conditions": true,
+    "replay": true
+   },
+   "replay": {
+    "base": 1.0,
+    "idle": 1.0,
+    "mixed": 1.0,
+    "hotswap": 1.0,
+    "mixed_k": 1.0,
+    "hotswap_k": 1.0
+   }
+  },
+  "2": {
+   "hit": true,
+   "graphs_base_tok_s": 1146.9600118157807,
+   "eager_base_tok_s": 564.0291932441914
+  },
+  "3": {
+   "hit": true,
+   "mixed_k": 0.0551185140384306
+  },
+  "4": {
+   "hit": true,
+   "hotswap_k": 0.08679626000301943
+  },
+  "5": {
+   "hit": false,
+   "mixed": 0.2701266891550197,
+   "mixed_k": 0.0551185140384306
+  },
+  "6": {
+   "hit": true,
+   "idle": 0.23436062388418677
+  },
+  "7": {
+   "hit": true,
+   "row": "missed"
+  }
+ },
+ "row": {
+  "row": "missed",
+  "mixed_k": 0.0551185140384306,
+  "hotswap_k": 0.08679626000301943
+ },
+ "session": {
+  "setup": {
+   "sha": "87ab77ba75de6676ae74f8f6a559c915d892be32",
+   "dirty": "",
+   "rc_uv": 0,
+   "rc_clone": 0,
+   "rc_checkout": 0,
+   "rc_sync": 0,
+   "torch": "2.15.0+cu132",
+   "triton": "3.9.0",
+   "gpu": "Tesla T4",
+   "nproc": "4"
+  },
+  "tests": {
+   "rc": 0,
+   "ok": true,
+   "last": "67 passed, 51 warnings in 36.02s",
+   "failed": []
+  },
+  "rc": {
+   "graphs": 0,
+   "eager": 0
+  },
+  "present": {
+   "graphs": true,
+   "eager": true
+  },
+  "args": {
+   "graphs": {
+    "graphs": true,
+    "kernel_ab": true,
+    "batch": 32,
+    "runs": 5
+   },
+   "eager": {
+    "graphs": false,
+    "kernel_ab": true,
+    "batch": 32,
+    "runs": 3
+   }
+  },
+  "env": {
+   "graphs": {
+    "git": "87ab77b",
+    "git_dirty": false,
+    "graphs_captured": true,
+    "lora_kernel_cfg": {
+     "block_k": 256,
+     "block_n": 256,
+     "n_split": 0,
+     "num_warps": 4
+    }
+   },
+   "eager": {
+    "git": "87ab77b",
+    "git_dirty": false,
+    "graphs_captured": null,
+    "lora_kernel_cfg": {
+     "block_k": 256,
+     "block_n": 256,
+     "n_split": 0,
+     "num_warps": 4
+    }
+   }
+  },
+  "conditions": {
+   "graphs": {
+    "base": {
+     "mean": 1146.9600118157807,
+     "cost": 0.0,
+     "graph": 635.0,
+     "eager": 0.0,
+     "replay": 1.0
+    },
+    "idle": {
+     "mean": 878.1577478764201,
+     "cost": 0.23436062388418677,
+     "graph": 635.0,
+     "eager": 0.0,
+     "replay": 1.0
+    },
+    "mixed": {
+     "mean": 837.1355012307816,
+     "cost": 0.2701266891550197,
+     "graph": 635.0,
+     "eager": 0.0,
+     "replay": 1.0
+    },
+    "hotswap": {
+     "mean": 815.6011976235584,
+     "cost": 0.2889018019622498,
+     "graph": 635.0,
+     "eager": 0.0,
+     "replay": 1.0
+    },
+    "mixed_k": {
+     "mean": 1083.741280302994,
+     "cost": 0.0551185140384306,
+     "graph": 635.0,
+     "eager": 0.0,
+     "replay": 1.0
+    },
+    "hotswap_k": {
+     "mean": 1047.408172417152,
+     "cost": 0.08679626000301943,
+     "graph": 635.0,
+     "eager": 0.0,
+     "replay": 1.0
+    }
+   },
+   "eager": {
+    "base": {
+     "mean": 564.0291932441914,
+     "cost": 0.0,
+     "graph": 0.0,
+     "eager": 381.0,
+     "replay": 0.0
+    },
+    "idle": {
+     "mean": 561.5246130877899,
+     "cost": 0.00444051511233956,
+     "graph": 0.0,
+     "eager": 381.0,
+     "replay": 0.0
+    },
+    "mixed": {
+     "mean": 450.79171952929596,
+     "cost": 0.20076527078957473,
+     "graph": 0.0,
+     "eager": 381.0,
+     "replay": 0.0
+    },
+    "hotswap": {
+     "mean": 426.65234300106255,
+     "cost": 0.2435633685075106,
+     "graph": 0.0,
+     "eager": 381.0,
+     "replay": 0.0
+    },
+    "mixed_k": {
+     "mean": 454.0282096327791,
+     "cost": 0.19502711017262608,
+     "graph": 0.0,
+     "eager": 381.0,
+     "replay": 0.0
+    },
+    "hotswap_k": {
+     "mean": 446.0501780013433,
+     "cost": 0.20917182418210434,
+     "graph": 0.0,
+     "eager": 381.0,
+     "replay": 0.0
+    }
+   }
+  }
+ }
+}
