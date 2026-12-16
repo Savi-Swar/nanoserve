@@ -1,0 +1,908 @@
+[{"stream_name":"stdout","time":2.162183762,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":2.162223165,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":2.16224315,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":2.162247499,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":2.162251492,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":2.164574084,"data":"\n"}
+,{"stream_name":"stdout","time":2.164588903,"data":"$ nvidia-smi  [0.0 min]\n"}
+,{"stream_name":"stdout","time":2.203421225,"data":"Wed Dec 16 21:15:13 2026       \n"}
+,{"stream_name":"stdout","time":2.203443449,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":2.203448875,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":2.203453227,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":2.203457395,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":2.203461641,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":2.203465713,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":2.203470119,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":2.284550074,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":2.284594759,"data":"| N/A   51C    P8              9W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":2.284602284,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":2.284606247,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":2.284609983,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":2.284613638,"data":"| N/A   50C    P8              9W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":2.284617351,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":2.284620904,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":2.285134856,"data":"\n"}
+,{"stream_name":"stdout","time":2.285166128,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":2.285171058,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":2.285175556,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":2.285179933,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":2.285184536,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":2.286703401,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":2.286753354,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":2.632927261,"data":"\n"}
+,{"stream_name":"stdout","time":2.632960677,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":11.018396577,"data":"\n"}
+,{"stream_name":"stdout","time":11.018429354,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":13.038835177,"data":"\n"}
+,{"stream_name":"stdout","time":13.038863466,"data":"$ git checkout -q 87ab77ba75de6676ae74f8f6a559c915d892be32 \u0026\u0026 git log --oneline -1  [0.2 min]\n"}
+,{"stream_name":"stdout","time":13.257819807,"data":"87ab77b lora_graphs_t4: the T4 session, its scorer and tests (prediction in docs/lora_graphs_t4.md)\n"}
+,{"stream_name":"stdout","time":13.30385819,"data":"\n"}
+,{"stream_name":"stdout","time":13.303879891,"data":"$ uv sync -q --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":78.080976258,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":78.081010302,"data":"{\"sha\":\"87ab77ba75de6676ae74f8f6a559c915d892be32\",\"sha_pinned\":\"87ab77ba75de6676ae74f8f6a559c915d892be32\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"nproc\":\"4\",\"minutes\":1.3}\n"}
+,{"stream_name":"stdout","time":78.081026521,"data":"===END===\n"}
+,{"stream_name":"stdout","time":78.083966496,"data":"bundle /kaggle/working/nanoserve_lora_graphs_t4.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":78.083987774,"data":"\n"}
+,{"stream_name":"stdout","time":78.083993149,"data":"$ .venv/bin/python -m pytest -q -rs tests/test_lora_graphs.py tests/test_lora_study.py tests/test_lora_delta.py tests/test_lora.py  [1.3 min]\n"}
+,{"stream_name":"stdout","time":115.346374563,"data":"...................................................................      [100%]\n"}
+,{"stream_name":"stdout","time":115.346417947,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":115.346422385,"data":"tests/test_lora_graphs.py: 6 warnings\n"}
+,{"stream_name":"stdout","time":115.34642582,"data":"tests/test_lora_study.py: 31 warnings\n"}
+,{"stream_name":"stdout","time":115.34642885,"data":"tests/test_lora.py: 11 warnings\n"}
+,{"stream_name":"stdout","time":115.346432162,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":115.346437207,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":115.346440237,"data":"\n"}
+,{"stream_name":"stdout","time":115.346443163,"data":"tests/test_lora_graphs.py::test_captured_graphs_with_lora_match_eager_on_cuda[False]\n"}
+,{"stream_name":"stdout","time":115.34644656,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":115.346450135,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":115.34645313,"data":"\n"}
+,{"stream_name":"stdout","time":115.346473443,"data":"tests/test_lora_study.py::test_every_condition_replays_its_graphs_on_cuda\n"}
+,{"stream_name":"stdout","time":115.346476487,"data":"tests/test_lora_study.py::test_every_condition_replays_its_graphs_on_cuda\n"}
+,{"stream_name":"stdout","time":115.346479388,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":115.34648221,"data":"    return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":115.346484603,"data":"\n"}
+,{"stream_name":"stdout","time":115.346486882,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":115.346489409,"data":"67 passed, 51 warnings in 36.02s\n"}
+,{"stream_name":"stdout","time":116.623943663,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":116.623972369,"data":"{\"rc\":0,\"ok\":true,\"last\":\"67 passed, 51 warnings in 36.02s\",\"failed\":[],\"skipped\":[],\"minutes\":1.9,\"part_minutes\":0.6}\n"}
+,{"stream_name":"stdout","time":116.623977538,"data":"===END===\n"}
+,{"stream_name":"stdout","time":116.625807931,"data":"bundle /kaggle/working/nanoserve_lora_graphs_t4.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":116.625825835,"data":"\n"}
+,{"stream_name":"stdout","time":116.625829931,"data":"$ .venv/bin/python -m bench.lora_study --device cuda --model Qwen/Qwen2.5-1.5B-Instruct --graphs --kernel-ab --batch 32 --runs 5 --label t4_graphs --out /kaggle/working/out/lora_study_t4_graphs.json  [1.9 min]\n"}
+,{"stream_name":"stdout","time":120.025303128,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":121.567820114,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":147.269071374,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:56,  1.91it/s]\rLoading weights:  40%|███▉      | 135/338 [00:00\u003c00:00, 264.80it/s]\rLoading weights:  57%|█████▋    | 191/338 [00:00\u003c00:00, 273.94it/s]\rLoading weights:  70%|██████▉   | 235/338 [00:01\u003c00:00, 265.42it/s]\rLoading weights:  80%|████████  | 272/338 [00:01\u003c00:00, 268.47it/s]\rLoading weights:  91%|█████████ | 306/338 [00:01\u003c00:00, 263.35it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 242.51it/s]\n"}
+,{"stream_name":"stdout","time":152.074873582,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":152.074904744,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":168.202090653,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":168.24762754,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":168.247672134,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":169.104424124,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":169.104471021,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":173.360619058,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":178.683767038,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":178.68379973,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":179.299564926,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":179.29959636,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":179.44832705,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":179.448356567,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":179.829599364,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":179.829632507,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":180.409894046,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":180.409926114,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":181.031385158,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":181.031416314,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":181.611929482,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":181.611957359,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":182.103280472,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":182.103324956,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":185.584877087,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":185.584908351,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":186.229323138,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":186.229352251,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":186.759258186,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":186.759288519,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":191.571770092,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":191.57180278,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":192.212663082,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":192.21269363,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":192.731821614,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":192.731853408,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":197.73527529,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":197.735308842,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":198.374717789,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":198.374755072,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":198.903690069,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":198.903736656,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":204.274811571,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":204.274853009,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":204.870163137,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":204.870196866,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":208.999116722,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":208.999162652,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":209.622156783,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":209.622182813,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":214.053877704,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":214.053913698,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":214.65646414,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":214.65649597,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":215.251534661,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":215.251566749,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":220.078793187,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":220.078830947,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":220.719405053,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":220.7194373,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":221.294912105,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":221.294943333,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":226.446379474,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":226.446412268,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":227.065619357,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":227.065650427,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":227.605960359,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":227.606016824,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":233.046406364,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":233.04643996,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":233.650646152,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":233.6506722,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":237.860394059,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":237.860426992,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":238.497526884,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":238.497556377,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":242.987101211,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":242.987131313,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":243.583857992,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":243.583952212,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":243.707212589,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":243.70724282,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":244.146240305,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":244.146288342,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":244.712358445,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":244.712388592,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":245.295581719,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":245.29562927,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":245.863350435,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":245.863376721,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":246.215323179,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":246.215347987,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":249.98257958599999,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":249.982613761,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":250.622131541,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":250.622168231,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":251.201054471,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":251.20109999,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":256.451883873,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":256.451958655,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":257.048562828,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":257.048589349,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":257.661122869,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":257.661152008,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":263.101993633,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":263.102027362,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":263.705118827,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":263.70516154,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":267.918849071,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":267.918880653,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":268.509390208,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":268.509426395,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":273.012352658,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":273.012386,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":273.623170881,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":273.623198698,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":273.785580892,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":273.785613163,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":274.170621436,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":274.170652536,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":274.741225764,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":274.741256537,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":275.308884786,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":275.308911911,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":275.876669532,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":275.876699055,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":276.244342379,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":276.244373534,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":279.867762149,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":279.867798233,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":280.509608812,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":280.509640605,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":281.065886906,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":281.065913702,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":286.066933859,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":286.066969331,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":286.669658576,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":286.669689764,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":287.285784124,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":287.285814411,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":292.638057082,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":292.638090597,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":293.240655838,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":293.240690693,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":297.421173414,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":297.421208041,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":298.056948265,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":298.056990756,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":302.502873331,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":302.502918228,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":303.120932652,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":303.120964116,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":303.281113585,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":303.281141841,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":303.664889245,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":303.66491768,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":304.237196307,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":304.237225024,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":304.806916399,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":304.806957056,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":305.373585742,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":305.3736128,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":305.725476795,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":305.72550495,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":309.338585411,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":309.33861904,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":309.954535469,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":309.954565659,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":310.501656904,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":310.501702235,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":315.456521675,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":315.456559894,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":316.100411015,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":316.100439905,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":316.614935749,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":316.614969202,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":321.842944223,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":321.84297452,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":322.4854332,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":322.485463511,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":326.671276069,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":326.671310268,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":327.292754698,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":327.292789277,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":331.79443502,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":331.794465558,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":332.408254609,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":332.408288106,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":332.53443662,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":332.534485652,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":332.940643902,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":332.94067628,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":333.5182501,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":333.518274243,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":334.088493247,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":334.08852368,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":334.661497432,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":334.661528001,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":335.016364924,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":335.016392336,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":338.665638642,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":338.665672321,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":339.280622575,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":339.280653376,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":339.820236593,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":339.820267557,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":344.809641581,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":344.809674438,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":345.43144902,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":345.431491569,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":345.999074093,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":345.999103845,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":351.225449599,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":351.225507781,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":351.812300828,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":351.81232933,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":352.426846412,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":352.426874922,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":357.896291309,"data":"run 0: base 1189.9  idle 899.6  mixed 862.1  hotswap 832.6  mixed_k 1101.5  hotswap_k 1061.8\n"}
+,{"stream_name":"stdout","time":357.896321669,"data":"run 1: base 1120.7  idle 881.6  mixed 840.4  hotswap 815.2  mixed_k 1075.4  hotswap_k 1039.8\n"}
+,{"stream_name":"stdout","time":357.896327701,"data":"run 2: base 1142.8  idle 872.3  mixed 819.3  hotswap 802.9  mixed_k 1076.3  hotswap_k 1042.5\n"}
+,{"stream_name":"stdout","time":357.896332731,"data":"run 3: base 1146.7  idle 871.7  mixed 835.2  hotswap 817.4  mixed_k 1086.5  hotswap_k 1052.0\n"}
+,{"stream_name":"stdout","time":357.896337819,"data":"run 4: base 1134.7  idle 865.7  mixed 828.5  hotswap 809.9  mixed_k 1079.0  hotswap_k 1040.9\n"}
+,{"stream_name":"stdout","time":357.896342755,"data":"\n"}
+,{"stream_name":"stdout","time":357.89634749,"data":"B=32, 50 adapters rank 16, 15 hot swaps per run\n"}
+,{"stream_name":"stdout","time":357.896352481,"data":"| condition | tok/s mean (min–max) | cost vs base |\n"}
+,{"stream_name":"stdout","time":357.89635798,"data":"|---|---|---|\n"}
+,{"stream_name":"stdout","time":357.896362879,"data":"| base | 1147.0 (1120.7–1189.9) | baseline |\n"}
+,{"stream_name":"stdout","time":357.8963677,"data":"| idle | 878.2 (865.7–899.6) | 23.4% |\n"}
+,{"stream_name":"stdout","time":357.896372381,"data":"| mixed | 837.1 (819.3–862.1) | 27.0% |\n"}
+,{"stream_name":"stdout","time":357.896377175,"data":"| hotswap | 815.6 (802.9–832.6) | 28.9% |\n"}
+,{"stream_name":"stdout","time":357.8963819,"data":"| mixed_k | 1083.7 (1075.4–1101.5) | 5.5% |\n"}
+,{"stream_name":"stdout","time":357.896386974,"data":"| hotswap_k | 1047.4 (1039.8–1061.8) | 8.7% |\n"}
+,{"stream_name":"stdout","time":357.896391927,"data":"mixed_k vs mixed: +29.5% tok/s\n"}
+,{"stream_name":"stdout","time":357.896396856,"data":"hotswap_k vs hotswap: +28.4% tok/s\n"}
+,{"stream_name":"stdout","time":357.896401159,"data":"decode steps graph/eager: base 635/0  idle 635/0  mixed 635/0  hotswap 635/0  mixed_k 635/0  hotswap_k 635/0\n"}
+,{"stream_name":"stdout","time":357.896406069,"data":"\n"}
+,{"stream_name":"stdout","time":357.896410711,"data":"wrote /kaggle/working/out/lora_study_t4_graphs.json\n"}
+,{"stream_name":"stdout","time":359.294684876,"data":"===RESULT graphs===\n"}
+,{"stream_name":"stdout","time":359.294739276,"data":"{\"rc\":0,\"minutes\":6.0,\"part_minutes\":4.0,\"env\":{\"git\":\"87ab77b\",\"git_dirty\":false,\"device\":\"cuda\",\"torch\":\"2.15.0+cu132\",\"graphs\":true,\"graphs_captured\":true,\"fused_attn\":\"0\",\"lora_kernel_cfg\":{\"block_k\":256,\"block_n\":256,\"n_split\":0,\"num_warps\":4}},\"swaps_per_run\":15,\"cols\":\"mean,min,max,cost_pct,within_noise,graph_steps,eager_steps,kernel_launches\",\"conditions\":{\"base\":[1147.0,1120.7,1189.9,0.0,false,635,0,0],\"idle\":[878.2,865.7,899.6,23.4,false,635,0,0],\"mixed\":[837.1,819.3,862.1,27.0,false,635,0,0],\"hotswap\":[815.6,802.9,832.6,28.9,false,635,0,0],\"mixed_k\":[1083.7,1075.4,1101.5,5.5,false,635,0,10080],\"hotswap_k\":[1047.4,1039.8,1061.8,8.7,false,635,0,10080]}}\n"}
+,{"stream_name":"stdout","time":359.2947504,"data":"===END===\n"}
+,{"stream_name":"stdout","time":359.298863862,"data":"bundle /kaggle/working/nanoserve_lora_graphs_t4.tar.gz: 6 KB\n"}
+,{"stream_name":"stdout","time":359.298881021,"data":"\n"}
+,{"stream_name":"stdout","time":359.298885216,"data":"$ .venv/bin/python -m bench.lora_study --device cuda --model Qwen/Qwen2.5-1.5B-Instruct --kernel-ab --batch 32 --runs 3 --label t4_eager --out /kaggle/working/out/lora_study_t4_eager.json  [6.0 min]\n"}
+,{"stream_name":"stdout","time":363.269820255,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":366.594059463,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:53,  1.94it/s]\rLoading weights:  37%|███▋      | 124/338 [00:00\u003c00:00, 263.81it/s]\rLoading weights:  57%|█████▋    | 191/338 [00:00\u003c00:00, 274.60it/s]\rLoading weights:  71%|███████▏  | 241/338 [00:01\u003c00:00, 276.19it/s]\rLoading weights:  84%|████████▎ | 283/338 [00:01\u003c00:00, 261.60it/s]\rLoading weights:  94%|█████████▍| 318/338 [00:01\u003c00:00, 263.57it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 244.30it/s]\n"}
+,{"stream_name":"stdout","time":371.322804033,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":371.502514712,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":371.502540843,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":371.699495016,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":372.744371961,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":372.7443967,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":374.19906569,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":374.199090989,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":374.558218471,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":374.558276884,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":375.182101838,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":375.18213317,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":375.717297131,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":375.717345343,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":376.312141662,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":376.312175689,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":376.851311164,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":376.851348863,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":377.448763658,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":377.448794294,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":378.046355594,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":378.046387454,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":378.607017637,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":378.60704455,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":379.211228081,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":379.211255781,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":379.75691844,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":379.756947737,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":380.36361261,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":380.363657522,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":380.930009244,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":380.930050781,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":381.516009,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":381.51603641,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":381.845698512,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":381.845749944,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":382.435789575,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":382.435820968,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":383.03639466,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":383.036425969,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":383.575915943,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":383.575947478,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":384.181361445,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":384.181391623,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":384.724040404,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":384.724070667,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":385.274779538,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":385.274816719,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":385.896864823,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":385.896917548,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":386.451312947,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":386.451340966,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":387.011781174,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":387.011812466,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":387.567674533,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":387.567723315,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":388.186970562,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":388.186999204,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":388.74715054,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":388.747180626,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":389.189219738,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":389.189251215,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":389.790198694,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":389.790227652,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":390.396830228,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":390.396858074,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":390.953327412,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":390.95335741,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":391.530888752,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":391.530914631,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":392.074759868,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":392.074788596,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":392.674276966,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":392.674307335,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":393.278947906,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":393.278991999,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":393.826101324,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":393.826134481,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":394.37787299,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":394.377904797,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":394.995880399,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":394.995910414,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":395.549418833,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":395.54944908,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":396.101782955,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":396.101812484,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":396.72140647,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":396.721437413,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":397.277730092,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":397.277760864,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":397.829117158,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":397.829161435,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":398.235117602,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":398.235145754,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":398.838290642,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":398.83832405,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":399.41099836,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":399.411040289,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":399.983465682,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":399.983508146,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":400.576975939,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":400.577003478,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":401.217257133,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":401.217284743,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":401.785264752,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":401.785294197,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":402.36004407,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":402.360078681,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":402.87006175,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":402.870094352,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":403.452267521,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":403.452307684,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":404.03171824,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":404.031752571,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":404.610081494,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":404.610119141,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":405.194452703,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":405.194480611,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":405.717331052,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":405.717362567,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":406.31136555,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":406.311395254,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":406.904688044,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":406.904736057,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":407.427104782,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":407.42713255,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":408.071965703,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":408.071993714,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":408.682856362,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":408.682885527,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":409.224704285,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":409.22476664,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":409.851165292,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":409.851194574,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":410.398346006,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":410.398443282,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":411.032826185,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":411.032854551,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":411.546994156,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":411.547025678,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":412.17679666,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":412.176822142,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":412.722500054,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":412.722534086,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":413.273471742,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":413.273507193,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":413.872848669,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":413.872890033,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":414.477949239,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":414.477994463,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":415.007000033,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":415.007031032,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":415.616110396,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":415.616139489,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":416.16352264,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":416.163558019,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":416.712783055,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":416.712816243,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":417.122884304,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":417.122912815,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":417.712418883,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":417.712450119,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":418.329196796,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":418.329226197,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":418.87034072,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":418.870369993,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":419.477618807,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":419.477649394,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":420.021200167,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":420.021229966,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":420.635289711,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":420.635320389,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":421.236200891,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":421.236239925,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":421.780342157,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":421.780396983,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":422.340223678,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":422.340272834,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":422.972035372,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":422.972060022,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":423.525773333,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":423.525801142,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":424.083023561,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":424.083061214,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":424.64104306,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":424.641070758,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":425.266864559,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":425.266894788,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":425.828969353,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":425.828998806,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":426.452338869,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":426.452371106,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":427.103488367,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":427.103531157,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":427.706874712,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":427.706906297,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":428.303448918,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":428.303481147,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":428.845604867,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":428.845639814,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":429.442462699,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":429.442493044,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":429.982404737,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":429.982433808,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":430.582561671,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":430.582607946,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":431.178488431,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":431.178518641,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":431.72158362,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":431.721610368,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":432.275504733,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":432.275530868,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":432.825676012,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":432.825761793,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":433.437348756,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":433.437378158,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":433.710796261,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":433.710825602,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":434.318115978,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":434.318147588,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":434.928018597,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":434.92804929,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":435.473957983,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":435.473996238,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":436.091191308,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":436.091223097,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":436.634121417,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":436.634151159,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":437.255071445,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":437.255102317,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":437.795523816,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":437.795554096,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":438.346150756,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":438.34620196,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":438.958812701,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":438.958839485,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":439.514469811,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":439.514496007,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":440.143164871,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":440.143196624,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":440.695917581,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":440.695946845,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":441.295769675,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":441.295799624,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":441.858931621,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":441.858963828,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":442.433632509,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":442.433662601,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":442.851921139,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":442.851951485,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":443.443338376,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":443.443368136,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":444.036492671,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":444.036527957,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":444.636562033,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":444.636610915,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":445.220072846,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":445.220097639,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":445.819269975,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":445.819300768,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":446.405895467,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":446.405927032,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":446.985872168,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":446.985903275,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":447.573765875,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":447.573791936,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":448.096115519,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":448.096147604,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":448.684453025,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":448.684482089,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":449.273216465,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":449.273247793,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":449.86405015,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":449.86408248,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":450.457045968,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":450.457114474,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":451.042467469,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":451.042505257,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":451.588481989,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":451.58853587,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":452.186631024,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":452.186664288,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":452.695674526,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":452.69572253,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":453.297820447,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":453.29785025,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":453.844417168,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":453.844447548,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":454.459869699,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":454.459899209,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":455.066046819,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":455.066082447,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":455.603762444,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":455.603795925,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":456.21666777,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":456.216725996,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":456.75524588,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":456.755272558,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":457.377354198,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":457.377385317,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":457.916379099,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":457.916405631,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":458.532411722,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":458.532438948,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":459.078243901,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":459.078275479,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":459.633847999,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":459.633878709,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":460.255329697,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":460.25537544,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":460.814922643,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":460.814948105,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":461.415277594,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":461.415308359,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":461.754274381,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":461.754321677,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":462.334189687,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":462.33422318,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":462.955076846,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":462.955104979,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":463.51036333,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":463.510393881,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":464.119370292,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":464.119399091,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":464.66863172,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":464.668665433,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":465.291266181,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":465.291296335,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":465.858982238,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":465.859009792,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":466.428418459,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":466.42845262,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":466.992807239,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":466.992835181,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":467.566380222,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":467.566410151,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":468.212943346,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":468.213006623,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":468.777308197,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":468.777333559,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":469.336960109,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":469.337024947,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":469.894080241,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":469.894108799,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":470.457275687,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":470.457299056,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":471.149800024,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":471.149823939,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":471.775853876,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":471.775880925,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":472.321065957,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":472.321100019,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":472.920680136,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":472.920730353,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":473.459847637,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":473.459877859,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":474.042388739,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":474.042448184,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":474.630589983,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":474.630621047,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":475.220448421,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":475.220479454,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":475.792399273,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":475.792430351,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":476.345347178,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":476.345377788,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":476.891566332,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":476.891596861,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":477.510165034,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":477.510195368,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":478.073087206,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":478.073120601,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":478.4151556,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":478.415189392,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":479.018320793,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":479.018352815,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":479.567303482,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":479.567352063,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":480.18342087,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":480.183449893,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":480.804050121,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":480.804082644,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":481.338924274,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":481.338953834,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":481.949057975,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":481.949083061,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":482.494198962,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":482.494223507,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":483.107273611,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":483.107299512,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":483.649659642,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":483.649697096,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":484.192731303,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":484.192764877,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":484.81440869,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":484.814453689,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":485.364154279,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":485.364184618,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":485.914653222,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":485.914681455,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":486.533477516,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":486.533507106,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":487.084749866,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":487.084781522,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":487.494590361,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":487.494618992,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":488.091254934,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":488.091281562,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":488.671966789,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":488.671992372,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":489.245697119,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":489.245747831,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":489.811013813,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":489.811044084,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":490.453851072,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":490.453876206,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":490.974156675,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":490.974187653,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":491.578975206,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":491.579007888,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":492.154420286,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":492.154449969,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":492.727076916,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":492.727101766,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":493.301555296,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":493.301587681,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":493.885849027,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":493.885874012,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":494.467674006,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":494.46770056,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":495.053747211,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":495.053775945,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":495.647219303,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":495.647245632,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":496.173808876,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":496.173838692,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":496.752652984,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":496.752681347,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":497.172238182,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":497.172307838,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":497.766294906,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":497.766323586,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":498.388886646,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":498.388911886,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":498.922602531,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":498.92263309,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":499.534980466,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":499.535015578,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":500.079905849,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":500.079938486,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":500.698360997,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":500.698391711,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":501.277353399,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":501.277381697,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":501.874585683,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":501.874618329,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":502.411195733,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":502.411223927,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":503.010342557,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":503.010385779,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":503.612849175,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":503.61287765,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":504.149036628,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":504.149064906,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":504.688868556,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":504.688896845,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":505.298560977,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":505.298598145,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":505.860092826,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":505.860126696,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":506.134746085,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":506.13477726,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":506.723784761,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":506.723817591,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":507.343415473,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":507.343450047,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":507.893209855,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":507.893237608,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":508.460312456,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":508.4603476,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":509.088787085,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":509.088813601,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":509.64672494,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":509.646754507,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":510.203458918,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":510.203486825,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":510.770221321,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":510.770252642,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":511.397497451,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":511.397520458,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":511.947222913,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":511.947253441,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":512.514541874,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":512.51457225,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":513.074115126,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":513.074146437,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":513.707448089,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":513.707491865,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":514.26338189,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":514.263413046,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":514.821176264,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":514.821207833,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":515.54900336,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":515.549068877,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":516.136889585,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":516.136918372,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":516.720574707,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":516.720620396,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":517.315183453,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":517.315213937,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":517.853840003,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":517.853868897,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":518.451264885,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":518.451292361,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":519.043271768,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":519.043298178,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":519.586250241,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":519.586296629,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":520.175947617,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":520.175985275,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":520.717416706,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":520.717457703,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":521.324926738,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":521.32495635,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":521.868752175,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":521.868783498,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":522.47239456,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":522.472431581,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":522.788939888,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":522.78897653,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":523.37735858,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":523.377396813,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":523.971908476,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":523.971938255,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":524.509686477,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":524.509731667,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":525.098806383,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":525.098842704,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":525.704264235,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":525.704308409,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":526.276870913,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":526.276916811,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":526.824049903,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":526.824090231,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":527.428464128,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":527.428496645,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":527.977538749,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":527.977589457,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":528.52946387,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":528.529505369,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":529.081862918,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":529.081895097,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":529.695806166,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":529.695836127,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":530.150238515,"data":"run 0: base 562.3  idle 558.0  mixed 452.9  hotswap 426.6  mixed_k 452.7  hotswap_k 449.7\n"}
+,{"stream_name":"stdout","time":530.150268804,"data":"run 1: base 563.9  idle 564.5  mixed 448.2  hotswap 423.2  mixed_k 452.3  hotswap_k 445.0\n"}
+,{"stream_name":"stdout","time":530.15027242,"data":"run 2: base 565.9  idle 562.1  mixed 451.2  hotswap 430.2  mixed_k 457.1  hotswap_k 443.5\n"}
+,{"stream_name":"stdout","time":530.150275251,"data":"\n"}
+,{"stream_name":"stdout","time":530.150278569,"data":"B=32, 50 adapters rank 16, 15 hot swaps per run\n"}
+,{"stream_name":"stdout","time":530.150294905,"data":"| condition | tok/s mean (min–max) | cost vs base |\n"}
+,{"stream_name":"stdout","time":530.150300324,"data":"|---|---|---|\n"}
+,{"stream_name":"stdout","time":530.150304209,"data":"| base | 564.0 (562.3–565.9) | baseline |\n"}
+,{"stream_name":"stdout","time":530.150307984,"data":"| idle | 561.5 (558.0–564.5) | 0.4% (within noise) |\n"}
+,{"stream_name":"stdout","time":530.150312734,"data":"| mixed | 450.8 (448.2–452.9) | 20.1% |\n"}
+,{"stream_name":"stdout","time":530.150316893,"data":"| hotswap | 426.7 (423.2–430.2) | 24.4% |\n"}
+,{"stream_name":"stdout","time":530.150320397,"data":"| mixed_k | 454.0 (452.3–457.1) | 19.5% |\n"}
+,{"stream_name":"stdout","time":530.150323808,"data":"| hotswap_k | 446.1 (443.5–449.7) | 20.9% |\n"}
+,{"stream_name":"stdout","time":530.150341073,"data":"mixed_k vs mixed: +0.7% tok/s (within noise)\n"}
+,{"stream_name":"stdout","time":530.150344726,"data":"hotswap_k vs hotswap: +4.5% tok/s\n"}
+,{"stream_name":"stdout","time":530.150348118,"data":"\n"}
+,{"stream_name":"stdout","time":530.150351411,"data":"wrote /kaggle/working/out/lora_study_t4_eager.json\n"}
+,{"stream_name":"stdout","time":531.402908056,"data":"===RESULT eager===\n"}
+,{"stream_name":"stdout","time":531.402933374,"data":"{\"rc\":0,\"minutes\":8.8,\"part_minutes\":2.9,\"env\":{\"git\":\"87ab77b\",\"git_dirty\":false,\"device\":\"cuda\",\"torch\":\"2.15.0+cu132\",\"graphs\":false,\"graphs_captured\":null,\"fused_attn\":null,\"lora_kernel_cfg\":{\"block_k\":256,\"block_n\":256,\"n_split\":0,\"num_warps\":4}},\"swaps_per_run\":15,\"cols\":\"mean,min,max,cost_pct,within_noise,graph_steps,eager_steps,kernel_launches\",\"conditions\":{\"base\":[564.0,562.3,565.9,0.0,false,0,381,0],\"idle\":[561.5,558.0,564.5,0.4,true,0,381,0],\"mixed\":[450.8,448.2,452.9,20.1,false,0,381,0],\"hotswap\":[426.7,423.2,430.2,24.4,false,0,381,0],\"mixed_k\":[454.0,452.3,457.1,19.5,false,0,381,42672],\"hotswap_k\":[446.1,443.5,449.7,20.9,false,0,381,42672]}}\n"}
+,{"stream_name":"stdout","time":531.40294273,"data":"===END===\n"}
+,{"stream_name":"stdout","time":531.408819094,"data":"bundle /kaggle/working/nanoserve_lora_graphs_t4.tar.gz: 9 KB\n"}
+,{"stream_name":"stdout","time":531.409084325,"data":"===RESULT summary===\n"}
+,{"stream_name":"stdout","time":531.409103876,"data":"{\"sha\":\"87ab77ba75de6676ae74f8f6a559c915d892be32\",\"rc\":{\"graphs\":0,\"eager\":0},\"minutes\":8.8}\n"}
+,{"stream_name":"stdout","time":531.409109647,"data":"===END===\n"}
+,{"stream_name":"stdout","time":531.415106577,"data":"bundle /kaggle/working/nanoserve_lora_graphs_t4.tar.gz: 9 KB\n"}
+,{"stream_name":"stdout","time":531.415120303,"data":"\n"}
+,{"stream_name":"stdout","time":531.415129323,"data":"ALL DONE in 8.8 min; bundle at /kaggle/working/nanoserve_lora_graphs_t4.tar.gz\n"}
+,{"stream_name":"stderr","time":534.104048825,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":534.10408316,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":534.574315062,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":534.57434376,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":535.82116596,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":537.378269526,"data":"[NbConvertApp] Writing 316419 bytes to __results__.html\n"}
+]

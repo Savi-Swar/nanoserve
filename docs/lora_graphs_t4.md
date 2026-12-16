@@ -71,3 +71,56 @@ A session that fails in setup or in a step for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at
 the same commit; a dated addendum says so before the rerun's results are
 read.
+
+## 2026-12-16: the outcome
+
+Kaggle kernel `saviturswarup1/nanoserve-lora-graphs` version 1, pushed at
+about 21:15Z after this file's commit `87ab77b` was on GitHub: setup at
+that commit with a clean tree, a Tesla T4, 67 CUDA tests passed with none
+skipped, both studies rc 0, 537 s in all. Files are in
+[session](../results/lora_graphs_t4/session/), scored into
+[summary.json](../results/lora_graphs_t4/summary.json).
+
+| item | prediction | result | hit |
+| --- | --- | --- | --- |
+| 1 | the run as written | yes; every timed decode step replayed a graph (635 of 635 in each condition) | yes |
+| 2 | graphed plain model 900 to 2,000 tokens/s, above eager | 1,147.0, against 564.0 eager | yes |
+| 3 | mixed_k: 5% to 15% | 5.5% | yes |
+| 4 | hotswap_k: 5% to 18% | 8.7% | yes |
+| 5 | mixed: 8% to 25%, more than mixed_k | 27.0% | no |
+| 6 | idle: at least 4% | 23.4% | yes |
+| 7 | the row missed | missed | yes |
+
+Six of seven.
+
+**The row is missed, narrowly.** On the graphed engine, 50 adapters with
+every row on a different one cost 5.5% through the delta kernel (1,083.7
+tokens/s, 1,075.4 to 1,101.5, against 1,147.0, 1,120.7 to 1,189.9, for
+the plain model), and 8.7% while hot-swapping (1,047.4). Eager, in the
+same session, they cost 19.5% and 20.9% through the kernel and 20.1% and
+24.4% through the two matmuls, against a plain model at 564.0: close to
+the earlier session's 20.0%, 21.4%, 19.4% and 24.3%. With adapters, the
+graphed engine serves 1.92 times what the eager engine serves without
+them.
+
+Item 5 missed: the two-matmul path under graphs costs 27.0% (837.1
+tokens/s), above the band's 25%; it was more than the kernel's, as
+predicted. Under graphs it gathers every row's adapter weights on every
+step, which the eager path cached; the kernel reads the bank by slot and is
+29.5% faster here (28.4% hot-swapping), where eager the two are within
+noise.
+
+Reported, not predicted:
+
+- Idle costs 23.4% on the graphed engine: the recorded step runs the
+  adapter math for every row, base rows on the zero adapter, and idle ran
+  the two-matmul path. The session has no idle condition through the
+  kernel.
+- The graphed study ran at the T4's power cap: `sw_power_cap` in 67% to
+  89% of each run's clock samples, 59 to 70 W. The kernel arms ran at a
+  lower clock (mean 1,218 to 1,290 MHz per run) than the plain model
+  (1,270 to 1,391); the costs above are as the card ran, that lower clock
+  included. The eager study ran at 1,536 to 1,577 MHz.
+- Hot-swapping replaces one adapter every 8 steps, 15 swaps a run.
+- GPU time: 537 s of kernel log, about 0.15 GPU-hours of the Kaggle week,
+  logged in the ledger.

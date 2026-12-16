@@ -10,6 +10,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import subprocess
 
 import pytest
 
@@ -22,7 +23,7 @@ REF = "0123456789ab"
 SHA = REF + "c" * 28
 # The prediction is frozen once pushed: set to its byte length after the
 # push, with a test that the pushed text is a byte prefix of the doc.
-PREDICTION_BYTES = None
+PREDICTION_BYTES = 5027  # the doc as pushed at 87ab77b, before the session
 
 # a session as predicted: graphed base 1,200 tok/s over an eager 1,000
 COSTS = {
@@ -460,3 +461,101 @@ def test_the_script_refuses_a_sha_that_is_not_40_hex(monkeypatch):
     monkeypatch.setattr(k.os, "makedirs", lambda *a, **kw: pytest.fail("ran"))
     with pytest.raises(SystemExit, match="40-hex"):
         k.main()
+
+
+# --- 2026-12-16: the outcome -------------------------------------------------
+
+RES = ROOT / "results" / "lora_graphs_t4"
+PUSHED = "87ab77ba75de6676ae74f8f6a559c915d892be32"
+
+
+def _session_study(name):
+    return json.loads((RES / "session" / f"lora_study_t4_{name}.json").read_text())
+
+
+def test_the_pushed_prediction_is_a_prefix():
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/lora_graphs_t4.md"],
+        cwd=ROOT,
+        capture_output=True,
+    )
+    if pushed.returncode:
+        pytest.skip("shallow checkout")
+    assert len(pushed.stdout) == PREDICTION_BYTES
+    assert DOC.read_bytes().startswith(pushed.stdout)
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert (
+        setup["sha"] == PUSHED and setup["sha_pinned"] == PUSHED and not setup["dirty"]
+    )
+    got = json.loads(json.dumps(lg.summarize(str(RES / "session"), PUSHED[:12])))
+    assert got == json.loads((RES / "summary.json").read_text())
+    hits = {k: v["hit"] for k, v in got["items"].items()}
+    assert hits == {
+        "1": True,
+        "2": True,
+        "3": True,
+        "4": True,
+        "5": False,
+        "6": True,
+        "7": True,
+    }
+    assert got["row"]["row"] == "missed"
+
+
+def test_the_outcome_states_what_the_files_show():
+    raw = DOC.read_text()
+    d = " ".join(raw[raw.index("## 2026-12-16: the outcome") :].split())
+    g, e = _session_study("graphs")["conditions"], _session_study("eager")["conditions"]
+
+    def pct(c, k):
+        return f"{100 * c[k]['cost_vs_base']:.1f}%"
+
+    assert "Six of seven." in d
+    assert (
+        f"cost {pct(g, 'mixed_k')} through the delta kernel ({g['mixed_k']['mean']:,.1f}"
+        in d
+    )
+    assert f"{g['mixed_k']['min']:,.1f} to {g['mixed_k']['max']:,.1f}" in d
+    assert (
+        f"against {g['base']['mean']:,.1f}, {g['base']['min']:,.1f} to {g['base']['max']:,.1f}"
+        in d
+    )
+    assert (
+        f"{pct(g, 'hotswap_k')} while hot-swapping ({g['hotswap_k']['mean']:,.1f})" in d
+    )
+    assert (
+        f"they cost {pct(e, 'mixed_k')} and {pct(e, 'hotswap_k')} through the kernel"
+        in d
+    )
+    assert f"{pct(e, 'mixed')} and {pct(e, 'hotswap')} through the two matmuls" in d
+    assert f"against a plain model at {e['base']['mean']:.1f}" in d
+    assert f"serves {g['mixed_k']['mean'] / e['base']['mean']:.2f} times" in d
+    assert f"costs {pct(g, 'mixed')} ({g['mixed']['mean']:.1f}" in d
+    assert f"is {100 * g['mixed_k']['vs_matmul']['change']:.1f}% faster here" in d
+    assert f"({100 * g['hotswap_k']['vs_matmul']['change']:.1f}% hot-swapping)" in d
+    assert e["mixed_k"]["vs_matmul"]["within_noise"]
+    assert f"Idle costs {pct(g, 'idle')}" in d
+    # every timed decode step replayed, in every graphed condition
+    n = {c: r["decode_steps"] for c, r in g.items()}
+    assert all(s["eager"] == 0 and s["graph"] == 635 for s in n.values())
+    assert "635 of 635 in each condition" in d
+    # the clocks, per run, from the study's own samples
+    gates = _session_study("graphs")["env"]["row_gates"]
+    mhz = {}
+    for x in gates:
+        mhz.setdefault(x["cond"], []).append(x["gpu_during"]["sm_mhz_mean"])
+    k = mhz["mixed_k"] + mhz["hotswap_k"]
+    assert f"(mean {min(k):,.0f} to {max(k):,.0f} MHz per run)" in d
+    assert f"plain model ({min(mhz['base']):,.0f} to {max(mhz['base']):,.0f})" in d
+    share = [x["gpu_during"]["throttle_share"] for x in gates]
+    assert f"{100 * min(share):.0f}% to {100 * max(share):.0f}% of each run" in d
+    assert all("sw_power_cap" in x["gpu_during"]["throttle_seen"] for x in gates)
+    em = [
+        x["gpu_during"]["sm_mhz_mean"]
+        for x in _session_study("eager")["env"]["row_gates"]
+    ]
+    assert f"ran at {min(em):,.0f} to {max(em):,.0f} MHz" in d
+    assert f"{_session_study('graphs')['swaps_per_run']} swaps a run" in d
