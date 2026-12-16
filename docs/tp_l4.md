@@ -92,3 +92,36 @@ The README states it either way, at 7B on two L4s.
 - The tensor-parallel path has no CUDA graphs and no fused attention launch;
   this measures that path, not a graphed tensor-parallel engine.
 - One session per order, 3 runs per cell: no second host.
+
+## 2026-12-16: an addendum before the results
+
+Written while the session ran (spawned 15:43:06Z) and before any of its
+results were read, after the verifier's read of `98b97e7`.
+
+**The one-GPU arms are not the engine's defaults.** Step 5's compiled arm
+runs the plain `nanoserve` server of `bench/compare.py`, which sets
+`NANOSERVE_PREFILL_FIRST=0` and `NANOSERVE_SKIP_IDLE_STEP=0`; the engine's
+defaults have both on (`nanoserve_default`). Steps 3 and 4 run the same
+plain server on one GPU and on two, so their ratio compares like with like,
+but "the engine's best single-GPU configuration" above overstates step 5:
+it is the compiled engine with the tensor-core kernel and those two
+defaults off. The outcome describes it that way.
+
+**So the row cannot be called met from this session.** Its denominator is
+the highest single-GPU tokens/s the session measured. A configuration it
+did not run (the defaults on) could only raise that highest figure, never
+lower it. Two GPUs under 1.70 times the session's figure are under 1.70
+times any higher one, so **missed** stands. At or over 1.70 the row is
+**not called**: it would need a session with the engine's defaults as a
+further one-GPU arm. Item 6 is read against step 5 as it ran.
+
+Also changed in the scorer before the results, none of it touching a band:
+
+- the TP check must report 16 rows (the batch), or it is not clean;
+- each arm's GPU 0 clock is read with `bench.repro_summary.gpu_during`
+  (the loaded mean leaves out each run's lowest sample); the raw runs have
+  no loaded mean of their own, so the first scorer would have reported none.
+
+The TP check does not record each row's length; its rows are 128 tokens
+by construction (`ignore_eos`, `max_tokens=128`), which this scorer cannot
+check from the file.

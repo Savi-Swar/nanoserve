@@ -472,8 +472,8 @@ def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
     ran = ("bench/", "server/", "scripts/repro_t4.py")
     # no file the pinned session ran has changed since, beyond what later
     # sessions added and this one does not run: new scorers
-    # (bench/<name>_summary.py) and parts appended to scripts/repro_t4.py
-    # (lines added, none removed or changed)
+    # (bench/<name>_summary.py) and parts added to scripts/repro_t4.py
+    # (lines inserted anywhere, none removed or changed)
     changed = git(
         "diff", "--name-only", "--diff-filter=a", w.REF, "HEAD", "--", *ran
     ).stdout.split()

@@ -30,7 +30,17 @@ def _runs(mean, n=3, errors=0, tokens=tl.REQUESTS * tl.MAX_TOKENS):
             "errors": errors,
             "requests": tl.REQUESTS,
             "completion_tokens": tokens,
-            "gpu_during": {"sm_mhz_mean_loaded": 2000.0, "temp_c_max": 60.0},
+            # bench.compare's raw sample: an idle first sample of 300 MHz and
+            # three of 2,000 (loaded mean 2,000, plain mean 1,575)
+            "gpu_during": {
+                "n": 4,
+                "sm_mhz_min": 300.0,
+                "sm_mhz_mean": 1575.0,
+                "sm_mhz_max": 2000.0,
+                "temp_c_max": 60.0,
+                "power_w_mean": 70.0,
+                "throttle_seen": [],
+            },
         }
         for d in (-0.002, 0.0, 0.002)[:n]
     ]
@@ -50,6 +60,7 @@ def _write(
     gpus=(L4.format(i=0), L4.format(i=1)),
     check=None,
     runs=None,
+    best_runs=None,
 ):
     """A session directory: the two-GPU arm at ratio(c, order) times the
     one-GPU arm, the compiled engine at best[c]."""
@@ -88,7 +99,11 @@ def _write(
         "tp_best_one.json",
         _cells(
             [
-                ("nanoserve/paged_fused_graph_compiled", c, _runs(best[c]))
+                (
+                    "nanoserve/paged_fused_graph_compiled",
+                    c,
+                    _runs(best[c], **(best_runs or {})),
+                )
                 for c in tl.CONCURRENCY
             ]
         ),
@@ -129,11 +144,12 @@ def test_a_session_as_predicted_hits_every_item(tmp_path):
     assert s["session"]["stepprof"][0]["cpu_ms_per_step"] == 40.0
 
 
-def test_the_row_is_met_at_1_70_of_the_best_one_gpu_figure_in_each_order(tmp_path):
+def test_at_1_70_of_the_best_one_gpu_figure_the_row_is_not_called(tmp_path):
     # the compiled engine (495) is the higher single-GPU figure at 32
     at = lambda r: lambda c, o: r * 495 / 470  # noqa: E731
     met = _sum(tmp_path / "a", ratio=at(1.70))
-    assert met["row"]["row"] == "met" and not met["items"]["7"]["hit"]
+    assert met["row"]["row"] == "not called" and met["row"]["why"] == tl.NOT_CALLED
+    assert not met["items"]["7"]["hit"]
     assert met["row"]["tp_over_best_one_c32"] == [pytest.approx(1.70)] * 2
     one_short = _sum(
         tmp_path / "b",
@@ -145,7 +161,11 @@ def test_the_row_is_met_at_1_70_of_the_best_one_gpu_figure_in_each_order(tmp_pat
 def test_the_divisor_is_the_higher_single_gpu_figure(tmp_path):
     # the same-engine arm above the compiled engine: it is the divisor
     s = _sum(tmp_path, one={8: 130.0, 32: 520.0}, ratio=lambda c, o: 1.70)
-    assert s["row"] == {"row": "met", "tp_over_best_one_c32": [pytest.approx(1.70)] * 2}
+    assert s["row"] == {
+        "row": "not called",
+        "why": tl.NOT_CALLED,
+        "tp_over_best_one_c32": [pytest.approx(1.70)] * 2,
+    }
     s = _sum(
         tmp_path / "x",
         one={8: 130.0, 32: 520.0},
@@ -168,6 +188,9 @@ def test_the_divisor_is_the_higher_single_gpu_figure(tmp_path):
         {"runs": {(32, "tp_first"): {"tp": {"errors": 1}}}},
         {"runs": {(8, "one_first"): {"one": {"tokens": 4000}}}},
         {"runs": {(8, "one_first"): {"tp": {"n": 2}}}},
+        {"best_runs": {"errors": 1}},
+        {"best_runs": {"n": 2}},
+        {"best_runs": {"tokens": 4000}},
     ],
 )
 def test_a_bad_run_voids_the_row(tmp_path, kw):
@@ -180,6 +203,7 @@ def test_a_bad_run_voids_the_row(tmp_path, kw):
     "check",
     [
         {"control_mismatches": 1},
+        {"rows": 15},
         {"exitcodes": [0, 1]},
         {"first_divergence": 0},
         {"dtype": "torch.float32"},
@@ -286,3 +310,56 @@ def test_apart_reads_the_run_ranges_both_ways(tmp_path, r, apart):
         for c in ("8", "32")
         for o in tl.ORDERS
     )
+
+
+def test_a_cell_is_the_mean_of_its_runs(tmp_path):
+    # one slow run of three: the mean (447) is not the median (470)
+    d = _write(tmp_path / "s")
+    p = d / "tp_one_first.json"
+    f = json.loads(p.read_text())
+    for c in f["cells"]:
+        if c["server"] == "nanoserve/paged_fused" and c["concurrency"] == 32:
+            for r, v in zip(c["runs"], (400.0, 470.0, 471.0)):
+                r["tokens_per_s"] = v
+    p.write_text(json.dumps(f))
+    s = tl.summarize(str(d), REF)["session"]["cells"]["32"]["one_first"]
+    assert s["one"]["mean"] == pytest.approx(447.0)
+    assert s["tp_over_one"] == pytest.approx(470 * 1.2 / 447.0)
+
+
+def test_a_tie_of_ranges_is_not_apart(tmp_path):
+    d = _write(tmp_path / "s")
+    p = d / "tp_one_first.json"
+    f = json.loads(p.read_text())
+    for c in f["cells"]:
+        if c["concurrency"] == 8:
+            vals = (
+                (100.0, 105.0, 110.0) if "+tp2" in c["server"] else (90.0, 95.0, 100.0)
+            )
+            for r, v in zip(c["runs"], vals):
+                r["tokens_per_s"] = v
+    p.write_text(json.dumps(f))
+    x = tl.summarize(str(d), REF)["session"]["cells"]["8"]["one_first"]
+    assert x["tp"]["min"] == x["one"]["max"] == 100.0 and x["apart"] is False
+
+
+def test_the_clock_is_the_loaded_mean_of_gpu_0(tmp_path):
+    x = _sum(tmp_path)["session"]["cells"]["32"]["tp_first"]
+    assert x["tp"]["gpu0_mhz_loaded"] == pytest.approx(2000.0)
+    assert x["one"]["gpu0_temp_c_max"] == 60.0
+
+
+PREDICTION_BYTES = 5712
+PREDICTION_SHA256 = "18a5567bbffd5ba758b9130f66fd728c1eedacb81d51745c2c741461e9dc053d"
+
+
+def test_the_prediction_is_frozen_and_the_addendum_follows_it():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PREDICTION_BYTES]).hexdigest() == PREDICTION_SHA256
+    add = " ".join(raw[PREDICTION_BYTES:].decode().split())
+    assert add.startswith("## 2026-12-16: an addendum before the results")
+    assert "`NANOSERVE_PREFILL_FIRST=0` and `NANOSERVE_SKIP_IDLE_STEP=0`" in add
+    assert "**missed** stands" in add and "the row is **not called**" in add
+    assert "must report 16 rows" in add and tl.CHECK_ROWS == 16

@@ -21,6 +21,8 @@ import json
 import os
 import statistics
 
+from bench.repro_summary import gpu_during
+
 ORDERS = ("one_first", "tp_first")
 CONCURRENCY = (8, 32)
 RUNS = 3
@@ -41,6 +43,16 @@ PRED_CHECK_SPEEDUP = (1.00, 1.45)  # direct engine, batch 16, two GPUs over one
 PRED_TP_OVER_ONE = {8: (0.95, 1.40), 32: (1.00, 1.45)}  # serving, same engine
 PRED_TP_OVER_BEST_C32 = (0.85, 1.30)  # serving, against the compiled engine
 TARGET = 1.70  # the roadmap's two-GPU throughput over one GPU
+CHECK_ROWS = 16  # bench.tp_check --batch 16
+# The addendum of 2026-12-16 (docs/tp_l4.md), before the results: the
+# compiled one-GPU arm runs the plain `nanoserve` server, with the engine's
+# prefill-first and skip-idle defaults off, so the session's best single-GPU
+# figure may be below the engine's. Two GPUs under 1.70x of it are under
+# 1.70x of any higher figure too ("missed" stands); at or over it the row is
+# not called from this session.
+NOT_CALLED = (
+    "the one-GPU arms ran without the engine's prefill-first and skip-idle defaults"
+)
 
 
 def _load(path: str):
@@ -75,9 +87,8 @@ def cells(d: dict | None) -> dict:
             continue
         runs = c.get("runs") or []
         tps = [r["tokens_per_s"] for r in runs]
-        gpu = [r.get("gpu_during") or {} for r in runs]
-        mhz = [g["sm_mhz_mean_loaded"] for g in gpu if g.get("sm_mhz_mean_loaded")]
-        temp = [g["temp_c_max"] for g in gpu if g.get("temp_c_max") is not None]
+        # GPU 0 only: the sampler reads one GPU (rank 0 for the two-GPU arm)
+        gpu = gpu_during(runs) or {}
         out.setdefault(str(c["concurrency"]), {})[a] = {
             "runs": len(runs),
             "mean": statistics.fmean(tps) if tps else None,
@@ -95,8 +106,8 @@ def cells(d: dict | None) -> dict:
                 and r.get("completion_tokens") == REQUESTS * MAX_TOKENS
                 for r in runs
             ),
-            "gpu0_mhz_loaded": statistics.fmean(mhz) if mhz else None,
-            "gpu0_temp_c_max": max(temp) if temp else None,
+            "gpu0_mhz_loaded": gpu.get("sm_mhz_mean_loaded"),
+            "gpu0_temp_c_max": gpu.get("temp_c_max"),
         }
     return out
 
@@ -203,7 +214,8 @@ def check_ok(s: dict) -> bool:
     would)."""
     c = s["check"]
     return (
-        c.get("exitcodes") == [0, 0]
+        c.get("rows") == CHECK_ROWS
+        and c.get("exitcodes") == [0, 0]
         and c.get("control_mismatches") == 0
         and c.get("dtype") == "torch.float16"
         and (c.get("first_divergence") is None or c["first_divergence"] > 0)
@@ -223,10 +235,9 @@ def row(s: dict, ref: str) -> dict:
     if not valid(s, ref) or not check_ok(s):
         return {"row": "void", "why": "the run or the TP check"}
     got = [s["cells"]["32"][o]["tp"]["mean"] / best_one(s, "32", o) for o in ORDERS]
-    return {
-        "row": "met" if all(r >= TARGET for r in got) else "missed",
-        "tp_over_best_one_c32": got,
-    }
+    if all(r >= TARGET for r in got):
+        return {"row": "not called", "why": NOT_CALLED, "tp_over_best_one_c32": got}
+    return {"row": "missed", "tp_over_best_one_c32": got}
 
 
 def predict(s: dict, ref: str) -> dict:
