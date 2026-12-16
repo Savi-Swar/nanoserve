@@ -125,3 +125,35 @@ Also changed in the scorer before the results, none of it touching a band:
 The TP check does not record each row's length; its rows are 128 tokens
 by construction (`ignore_eos`, `max_tokens=128`), which this scorer cannot
 check from the file.
+
+## 2026-12-16: the first session is void; one rerun
+
+Written at 19:05Z, after the first session's bundle came back and before
+any of its figures were read. The decision below rests only on its rc
+values.
+
+The first session (call `fc-01M9ZRB1KC52VRA7KS4EP8KAP3`, pin `a409f2c`, setup
+clean, rc 0/0/0) returned rc 0 for every measured step: the eager step
+profile, the TP check, both same-engine orders and the compiled arm. Its
+topology step returned **255** and left no log. On that Modal host
+`nvidia-smi topo -m` failed, and the step chained its commands with `&&`
+ahead of the pipe into the log, so the failure skipped the `tee` as well:
+a bug in the step, set off by the host. Item 1 needs every rc 0 and the
+log's two L4s, so **the first session is void** under the rule above.
+
+The rule allows one rerun for a host failure, inside the $5 cap. The first
+session cost $1.54 of credit (Modal's metered total went from $16.13 to
+$17.67, $0 billed). A rerun of the same length takes the TP work to about
+$3.1. The rerun:
+
+- pins `82126eff3207`, which changes only the topology step: each command
+  runs in turn in one shell, `topo -m`'s own rc is echoed into the log,
+  and the step's rc is `free`'s; the GPU list in the log is what the
+  scorer checks;
+- runs everything else as the first session did, against the same bands,
+  rule and scorer;
+- is the session the outcome scores. The first session's files are
+  committed beside it and its figures reported, not scored.
+
+If the rerun is void too, the row is not called and no third session runs
+without a new pre-registration.

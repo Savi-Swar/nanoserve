@@ -14,7 +14,8 @@ from bench import tp_l4_summary as tl
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "tp_l4.md"
-REF = "a409f2c1e4b9"
+REF = "82126eff3207"  # the rerun's pin (the first session ran a409f2c)
+FIRST_REF = "a409f2c1e4b9"
 SHA = REF + "0" * 28
 ONE = {8: 130.0, 32: 470.0}  # one GPU, same engine, tokens/s
 BEST = {8: 135.0, 32: 495.0}  # the compiled engine on one GPU
@@ -281,7 +282,8 @@ def test_the_wrapper_pins_the_part():
     from scripts import l4_tp as w
 
     assert w.REF == REF and w.PARTS == "tp_l4" and w.MODEL == "Qwen/Qwen2.5-7B-Instruct"
-    assert f"its pin `{REF}`" in DOC.read_text()
+    doc = DOC.read_text()
+    assert f"its pin `{FIRST_REF}`" in doc and f"pins `{REF}`" in doc
 
     def git(*a):
         return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
@@ -290,6 +292,25 @@ def test_the_wrapper_pins_the_part():
         pytest.skip("shallow checkout")
     assert git("merge-base", "--is-ancestor", REF, "HEAD").returncode == 0
     assert "def tp_l4()" in git("show", f"{REF}:scripts/repro_t4.py").stdout
+    # the rerun's pin changes only the topology step from the first's
+    ran = (
+        "scripts/repro_t4.py",
+        "bench/compare.py",
+        "bench/tp_check.py",
+        "bench/stepprof.py",
+        "server",
+        "serve.py",
+    )
+    d = git("diff", "--numstat", FIRST_REF, REF, "--", *ran).stdout.split()
+    assert d[2:] == ["scripts/repro_t4.py"] and d[1] == "1", d
+    body = git("diff", "-U0", FIRST_REF, REF, "--", "scripts/repro_t4.py").stdout
+    gone = [
+        x for x in body.splitlines() if x.startswith("-") and not x.startswith("---")
+    ]
+    assert gone == [
+        '-        "nvidia-smi -L && nvidia-smi topo -m && nproc && free -g",'
+    ], gone
+    assert git("merge-base", "--is-ancestor", FIRST_REF, REF).returncode == 0
     # nothing the session runs has changed since the pin
     ran = (
         "scripts/repro_t4.py",
@@ -363,3 +384,13 @@ def test_the_prediction_is_frozen_and_the_addendum_follows_it():
     assert "`NANOSERVE_PREFILL_FIRST=0` and `NANOSERVE_SKIP_IDLE_STEP=0`" in add
     assert "**missed** stands" in add and "the row is **not called**" in add
     assert "must report 16 rows" in add and tl.CHECK_ROWS == 16
+
+
+def test_the_rerun_addendum_follows_the_first():
+    raw = DOC.read_text()
+    first = raw.index("## 2026-12-16: an addendum before the results")
+    second = raw.index("## 2026-12-16: the first session is void; one rerun")
+    assert PREDICTION_BYTES <= first < second
+    d = " ".join(raw[second:].split())
+    assert "fc-01M9ZRB1KC52VRA7KS4EP8KAP3" in d and "returned **255**" in d
+    assert f"pins `{REF}`" in d and "$1.54" in d and "about $3.1" in d

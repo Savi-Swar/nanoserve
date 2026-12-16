@@ -35,7 +35,7 @@ import sys
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run measures; NANOSERVE_SHA overrides it
 # (the PR head adds this line, the prediction doc and tests to it)
-REF = "a409f2c1e4b9"
+REF = "82126eff3207"
 MODEL = "Qwen/Qwen2.5-7B-Instruct"
 BASE = "/content"
 REPO = os.path.join(BASE, "nanoserve-tp")
