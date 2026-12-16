@@ -134,3 +134,50 @@ def test_cuda_part_fails_on_a_skip_or_no_tests(repro, tmp_path):
     # no report at all (pytest killed by the cap): never a pass
     assert repro.judge_junit(str(tmp_path / "none.xml"), 0)["rc"] == 1
     assert repro.judge_junit(str(tmp_path / "none.xml"), 124)["rc"] == 124
+
+
+def test_the_tp_part_runs_its_steps_in_order(repro, monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(repro, "OUT", str(tmp_path))
+    monkeypatch.setattr(repro, "PARTS", ["tp_l4"])
+    monkeypatch.setattr(
+        repro, "compare", lambda name, *a: calls.append((name, *a)) or 0
+    )
+    monkeypatch.setattr(
+        repro, "profile", lambda name, cmd, *a, **k: calls.append((name, cmd, *a)) or 0
+    )
+    monkeypatch.setattr(repro, "emit", lambda *a: None)
+    monkeypatch.setattr(repro.shutil, "which", lambda _: "/usr/bin/nvidia-smi")
+    assert repro.main() == 0
+    assert [c[0] for c in calls] == [
+        "tp_topo",
+        "tp_stepprof",
+        "tp_check",
+        "tp_one_first",
+        "tp_tp_first",
+        "tp_best_one",
+    ]
+    # one GPU against two on the same engine, the launch off for both
+    one, two = calls[3], calls[4]
+    assert one[1:] == (
+        "nanoserve nanoserve_tp",
+        "paged_fused",
+        repro.SHORT_8_32 + " --tp 2",
+        repro.UNFUSED,
+    )
+    assert two[1] == "nanoserve_tp nanoserve" and two[2:] == one[2:]
+    assert calls[1][2] == repro.UNFUSED and "--engines paged_fused " in calls[1][1]
+    assert calls[2][2] == repro.UNFUSED and "--tp 2 --batch 16" in calls[2][1]
+    assert calls[5][1:] == ("nanoserve", repro.COMPILED, repro.SHORT_8_32, repro.TC)
+
+
+@pytest.mark.parametrize(
+    "servers", ["nanoserve nanoserve_tp", "nanoserve_tp nanoserve"]
+)
+def test_bench_compare_accepts_the_tp_part(repro, servers):
+    a = compare.parse_args(
+        ["--servers", *servers.split(), "--engine", repro.TP_ENGINE, "--device", "cuda",
+         "--model", repro.MODEL, *f"{repro.SHORT_8_32} --tp 2".split(),
+         "--out", "o.json", "--md", "o.md"]
+    )  # fmt: skip
+    assert a.tp == 2 and a.engine == "paged_fused" and a.concurrency == [8, 32]
