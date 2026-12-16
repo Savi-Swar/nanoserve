@@ -844,6 +844,11 @@ control channel saw no mismatch
 reported a speedup because their single-GPU baseline ran in fp32 (an
 indexed device such as `cuda:0` fell through to the CPU dtype; fixed in
 `server/model.py`); those runs are not committed.
+From the next session on, the roadmap's row is measured on two L4s, not
+the earlier T4 setup: an L4 holds `Qwen/Qwen2.5-7B-Instruct` in fp16 with
+room for a KV cache, so one GPU and two run on the same hardware in one
+session. The prediction, its bands and the rule that calls the row are in
+[docs/tp_l4.md](docs/tp_l4.md), pushed before the run.
 
 **Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
 SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for
