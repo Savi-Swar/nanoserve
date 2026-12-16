@@ -26,7 +26,10 @@ from bench.repro_summary import gpu_during
 ORDERS = ("one_first", "tp_first")
 CONCURRENCY = (8, 32)
 RUNS = 3
-REQUESTS = 32
+# requests per run, bench.compare's default for the short workload: 32, or
+# twice the concurrency when that is more (64 at 32). The first scorer read
+# 32 at both (the addendum "the scorer's request count")
+REQUESTS = {8: 32, 32: 64}
 MAX_TOKENS = 128
 STEPS = (
     "tp_topo",
@@ -102,8 +105,9 @@ def cells(d: dict | None) -> dict:
             else None,
             "errors": sum(r.get("errors", 0) for r in runs),
             "tokens_ok": all(
-                r.get("requests") == REQUESTS
-                and r.get("completion_tokens") == REQUESTS * MAX_TOKENS
+                r.get("requests") == REQUESTS[c["concurrency"]]
+                and r.get("completion_tokens")
+                == REQUESTS[c["concurrency"]] * MAX_TOKENS
                 for r in runs
             ),
             "gpu0_mhz_loaded": gpu.get("sm_mhz_mean_loaded"),

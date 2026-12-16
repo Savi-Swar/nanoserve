@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 0.1,
+ "cmd": "bash -c 'nvidia-smi -L; nvidia-smi topo -m; echo topo_rc=$?; nproc; free -g'",
+ "env": {}
+}

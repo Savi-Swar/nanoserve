@@ -22,14 +22,17 @@ BEST = {8: 135.0, 32: 495.0}  # the compiled engine on one GPU
 L4 = "GPU {i}: NVIDIA L4 (UUID: GPU-{i}aaaaaaa-0000-0000-0000-000000000000)"
 
 
-def _runs(mean, n=3, errors=0, tokens=tl.REQUESTS * tl.MAX_TOKENS):
+def _runs(mean, c, n=3, errors=0, requests=None, tokens=None):
+    # bench.compare's requests per run: 32 at concurrency 8, 64 at 32
+    requests = tl.REQUESTS[c] if requests is None else requests
+    tokens = requests * tl.MAX_TOKENS if tokens is None else tokens
     return [
         {
             "tokens_per_s": mean * (1 + d),
             "ttft_p50_ms": 200.0,
             "tpot_p50_ms": 50.0,
             "errors": errors,
-            "requests": tl.REQUESTS,
+            "requests": requests,
             "completion_tokens": tokens,
             # bench.compare's raw sample: an idle first sample of 300 MHz and
             # three of 2,000 (loaded mean 2,000, plain mean 1,575)
@@ -85,12 +88,14 @@ def _write(
         arms = []
         for c in tl.CONCURRENCY:
             r = (runs or {}).get((c, o), {})
-            arms.append(("nanoserve/paged_fused", c, _runs(one[c], **r.get("one", {}))))
+            arms.append(
+                ("nanoserve/paged_fused", c, _runs(one[c], c, **r.get("one", {})))
+            )
             arms.append(
                 (
                     "nanoserve/paged_fused+tp2",
                     c,
-                    _runs(one[c] * ratio(c, o), **r.get("tp", {})),
+                    _runs(one[c] * ratio(c, o), c, **r.get("tp", {})),
                 )
             )
         if o == "tp_first":
@@ -103,7 +108,7 @@ def _write(
                 (
                     "nanoserve/paged_fused_graph_compiled",
                     c,
-                    _runs(best[c], **(best_runs or {})),
+                    _runs(best[c], c, **(best_runs or {})),
                 )
                 for c in tl.CONCURRENCY
             ]
@@ -192,6 +197,9 @@ def test_the_divisor_is_the_higher_single_gpu_figure(tmp_path):
         {"best_runs": {"errors": 1}},
         {"best_runs": {"n": 2}},
         {"best_runs": {"tokens": 4000}},
+        # the first scorer's error: 32 requests at concurrency 32 is short
+        {"runs": {(32, "tp_first"): {"one": {"requests": 32}}}},
+        {"runs": {(8, "one_first"): {"tp": {"requests": 64}}}},
     ],
 )
 def test_a_bad_run_voids_the_row(tmp_path, kw):
@@ -274,7 +282,9 @@ def test_the_doc_quotes_the_scorer():
         in d
     )
     assert "**about $2.5**" in d and "capped at $5 of free credit in total" in d
-    rows = re.findall(r"^\| (\d) +\|", DOC.read_text(), re.M)
+    rows = re.findall(
+        r"^\| (\d) +\|", DOC.read_bytes()[:PREDICTION_BYTES].decode(), re.M
+    )
     assert rows == [str(i) for i in range(1, 8)]
 
 
@@ -394,3 +404,126 @@ def test_the_rerun_addendum_follows_the_first():
     d = " ".join(raw[second:].split())
     assert "fc-01M9ZRB1KC52VRA7KS4EP8KAP3" in d and "returned **255**" in d
     assert f"pins `{REF}`" in d and "$1.54" in d and "about $3.1" in d
+
+
+def test_the_requests_per_run_are_compares_default():
+    from bench import compare
+
+    a = compare.parse_args(["--workload", "short", "--concurrency", "8", "32"])
+    assert a.requests is None  # the default the session ran
+    assert tl.REQUESTS == {c: compare.default_requests(c) for c in tl.CONCURRENCY}
+    for c in tl.CONCURRENCY:
+        f = json.loads(
+            (ROOT / "results" / "tp_l4" / "session" / "tp_one_first.json").read_text()
+        )
+        n = {x["concurrency"]: x["n_requests"] for x in f["cells"]}
+        assert n[c] == tl.REQUESTS[c]
+
+
+# --- 2026-12-16: the outcome -----------------------------------------------------
+
+RES = ROOT / "results" / "tp_l4"
+RERUN_PUSHED = "62dc7109a5964f83ab11fb436bb23e5c6df41970"
+
+
+def test_the_doc_before_the_results_is_a_prefix():
+    pushed = subprocess.run(
+        ["git", "show", f"{RERUN_PUSHED}:docs/tp_l4.md"], cwd=ROOT, capture_output=True
+    )
+    if pushed.returncode:
+        pytest.skip("shallow checkout")
+    assert DOC.read_bytes().startswith(pushed.stdout) and len(pushed.stdout) > 7484
+
+
+@pytest.mark.parametrize(
+    "sub, ref, out",
+    [
+        ("session", REF, "summary.json"),
+        ("session1", FIRST_REF, "summary_session1.json"),
+    ],
+)
+def test_the_summaries_are_the_scorer_on_the_sessions(sub, ref, out):
+    setup = json.loads((RES / sub / "setup.result.json").read_text())
+    assert setup["sha"].startswith(ref) and not setup["dirty"]
+    got = json.loads(json.dumps(tl.summarize(str(RES / sub), ref)))
+    assert got == json.loads((RES / out).read_text())
+
+
+def test_the_rerun_counts_and_the_first_is_void():
+    s = json.loads((RES / "summary.json").read_text())
+    assert all(v["hit"] for v in s["items"].values()) and len(s["items"]) == 7
+    assert (
+        s["row"]["row"] == "missed"
+        and max(s["row"]["tp_over_best_one_c32"]) < tl.TARGET
+    )
+    s1 = json.loads((RES / "summary_session1.json").read_text())
+    assert s1["row"]["row"] == "void" and not s1["items"]["1"]["hit"]
+    assert s1["session"]["steps"]["tp_topo"] == 255 and s1["session"]["gpus"] == []
+    # the first session's only failure is its topology step
+    assert all(v == 0 for k, v in s1["session"]["steps"].items() if k != "tp_topo")
+    assert "topo_rc=255" in s["session"]["topology"]
+
+
+def test_the_outcome_states_what_the_files_show():
+    s = json.loads((RES / "summary.json").read_text())["session"]
+    s1 = json.loads((RES / "summary_session1.json").read_text())["session"]
+    raw = DOC.read_text()
+    d = " ".join(raw[raw.index("## 2026-12-16: the outcome") :].split())
+    c, O = s["cells"], tl.ORDERS
+    f3 = lambda k, key: [f"{c[k][o][key]:.3f}" for o in O]  # noqa: E731
+    assert "fc-01MA06DMJTK4SSMQ6NGMA77B9D" in d and "Seven of seven." in d
+    a, b = f3("32", "tp_over_best")
+    assert f"{a} and {b} times the session's best single-GPU figure, not 1.70" in d
+    a, b = f3("32", "tp_over_one")
+    assert f"two GPUs are {a} and {b} times" in d
+    a, b = f3("8", "tp_over_one")
+    assert f"at concurrency 8, {a} and {b}" in d
+    tp = [f"{c['32'][o]['tp']['mean']:.1f}" for o in O]
+    assert (
+        f"serve {tp[0]} and {tp[1]} tokens/s, against {c['32']['best']['mean']:.1f}"
+        in d
+    )
+    assert all(c[k][o]["apart"] for k in ("8", "32") for o in O)
+    chk = s["check"]
+    assert f"{chk['tp_tok_s']:.1f} against {chk['single_tok_s']:.1f} tokens/s" in d
+    assert chk["rows_token_exact"] == 16 and "all 16 rows token for token" in d
+    sp = {(r["B"], r["ctx_tokens"]): r for r in s["stepprof"]}
+    assert (
+        f"{sp[(8, 80)]['step_ms_mean']:.1f} ms" in d
+        and f"{sp[(32, 80)]['step_ms_mean']:.1f} ms" in d
+    )
+    assert (
+        f"{sp[(8, 80)]['cpu_ms_per_step']:.1f} and {sp[(32, 80)]['cpu_ms_per_step']:.1f} ms"
+        in d
+    )
+    t = [round(c["32"][o][a]["ttft_p50_ms"]) for o in O for a in ("tp", "one")]
+    assert f"{t[0]} and {t[2]} ms against {t[1]} and {t[3]}" in d
+    one = [c[k][o]["one"]["gpu0_mhz_loaded"] for k in ("8", "32") for o in O]
+    two = [c[k][o]["tp"]["gpu0_mhz_loaded"] for k in ("8", "32") for o in O]
+    assert (
+        f"{min(one):,.0f} to {max(one):,.0f} MHz" in d
+        and f"{min(two):,.0f} to {max(two):,.0f}" in d
+    )
+    c1 = s1["cells"]
+    r1 = [f"{c1[k][o]['tp_over_one']:.3f}" for k in ("8", "32") for o in O]
+    assert f"{r1[0]} and {r1[1]} at 8, {r1[2]} and {r1[3]} at 32" in d
+    b1 = [f"{c1['32'][o]['tp_over_best']:.3f}" for o in O]
+    assert (
+        f"{b1[0]} and {b1[1]}" in d and f"the check {s1['check']['speedup']:.3f}" in d
+    )
+    # the first session lands on the same side of every band and of 1.70
+    p1 = tl.predict(s1, FIRST_REF)
+    assert all(p1[k]["hit"] for k in ("2", "3", "4", "5", "6"))
+    assert (
+        max(c1["32"][o]["tp"]["mean"] / tl.best_one(s1, "32", o) for o in O) < tl.TARGET
+    )
+    assert "$1.54 and $1.78" in d and "$3.32 of the $5 cap" in d
+
+
+def test_the_readme_calls_the_row_missed():
+    r = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        "**Tensor parallel at 7B on two L4s.** From here on the roadmap's row is measured on two L4s, not the earlier T4 setup"
+        in r
+    )
+    assert "**The row is missed:**" in r and "hit seven of seven" in r

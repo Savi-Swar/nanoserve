@@ -859,11 +859,27 @@ control channel saw no mismatch
 reported a speedup because their single-GPU baseline ran in fp32 (an
 indexed device such as `cuda:0` fell through to the CPU dtype; fixed in
 `server/model.py`); those runs are not committed.
-From the next session on, the roadmap's row is measured on two L4s, not
-the earlier T4 setup: an L4 holds `Qwen/Qwen2.5-7B-Instruct` in fp16 with
-room for a KV cache, so one GPU and two run on the same hardware in one
-session. The prediction, its bands and the rule that calls the row are in
-[docs/tp_l4.md](docs/tp_l4.md), pushed before the run.
+
+**Tensor parallel at 7B on two L4s.** From here on the roadmap's row is
+measured on two L4s, not the earlier T4 setup: an L4 holds
+`Qwen/Qwen2.5-7B-Instruct` in fp16 with room for a KV cache, so one GPU and
+two run on the same hardware in one session (Qwen2.5 has no 8B). The
+prediction, pushed before the run, hit seven of seven
+([docs/tp_l4.md](docs/tp_l4.md)). **The row is missed:** at concurrency
+32 two L4s serve 475.0 and 485.2 tokens/s in the two orders, against
+492.4 for the compiled engine on one L4, 0.965 and 0.985 times, not 1.7.
+Against the same eager engine on one GPU (435.6 and 436.2) two GPUs are
+1.090 and 1.112 times, and 1.049 and 1.050 at concurrency 8. Both paths
+give the same 16 rows token for token in the direct-engine check. The
+eager engine's host is busy for about 53 ms of its 64 to 71 ms decode
+step, and the tensor-parallel path has no CUDA graphs, which most likely
+caps the gain. The one-GPU arms ran without the engine's prefill-first and
+skip-idle defaults, which could only widen the miss. How the two GPUs are
+joined is unknown: `nvidia-smi topo -m` failed on the host. The first
+session was void (that same command broke its topology step) and is
+reported beside the rerun, on the same side of every band
+([outcome](docs/tp_l4.md#2026-12-16-the-outcome),
+[summary](results/tp_l4/summary.json)).
 
 **Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
 SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for

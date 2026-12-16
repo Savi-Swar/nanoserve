@@ -157,3 +157,88 @@ $3.1. The rerun:
 
 If the rerun is void too, the row is not called and no third session runs
 without a new pre-registration.
+
+## 2026-12-16: the scorer's request count, found after the results
+
+Written after the rerun's results were read, so this is a fix made in
+sight of them, stated as such. Scored as first written, both sessions came
+out void on item 1 while every step returned rc 0. The scorer checked each
+run for 32 requests of 128 tokens at both concurrencies. `bench.compare`
+sends its default of 32 requests at concurrency 8 and 64 at 32
+(`default_requests`), and every run of every cell in both sessions has
+exactly that many requests and 128 tokens each. Item 1's words ("every
+cell with 3 runs, no errors and all 128 tokens per request") are met. The
+scorer's constant was wrong, and the tests' fixtures repeated the error.
+
+The scorer now takes the count per concurrency from `bench.compare`'s rule
+(32 at 8, 64 at 32; a test holds the two together and checks the
+session's files), and still requires every request's 128 tokens. Nothing
+else changed: no band, no rule, no other check. Under the fixed scorer the
+first session is still void (its topology step), and the rerun is scored
+below. The fix cannot favour the prediction's row: it decides only
+whether the rerun counts, and the row it then reads is the one the rule
+above computes.
+
+## 2026-12-16: the outcome
+
+The rerun: call `fc-01MA06DMJTK4SSMQ6NGMA77B9D`, spawned at 19:49:11Z after
+the push of its pin `82126ef`, setup at that commit with a clean tree and
+rc 0/0/0, and every step rc 0. Files are in
+[session](../results/tp_l4/session/), scored into
+[summary.json](../results/tp_l4/summary.json). The log lists two L4s. On
+that host `nvidia-smi topo -m` failed again (`topo_rc=255`, "Failed to
+run topology matrix"), so the first session's 255 was most likely the
+same command, and **how the two GPUs are joined is unknown**: PCIe is
+likely, but nothing in the run shows it.
+
+| item | prediction | one GPU first | two GPUs first | hit |
+| --- | --- | --- | --- | --- |
+| 1 | the run as written | yes | yes | yes |
+| 2 | the TP check is clean | 16 of 16 rows token-exact | (one check) | yes |
+| 3 | TP check speedup: 1.00 to 1.45 | 1.120 | (one check) | yes |
+| 4 | two GPUs over one, c8: 0.95 to 1.40 | 1.049 | 1.050 | yes |
+| 5 | two GPUs over one, c32: 1.00 to 1.45 | 1.090 | 1.112 | yes |
+| 6 | two GPUs over the compiled arm, c32: 0.85 to 1.30 | 0.965 | 0.985 | yes |
+| 7 | the 1.7x row missed | missed | missed | yes |
+
+Seven of seven.
+
+**The row is missed.** At concurrency 32 two L4s serve 475.0 and 485.2
+tokens/s, against 492.4 for the compiled engine on one L4: 0.965 and 0.985
+times the session's best single-GPU figure, not 1.70. Against the same
+eager engine on one GPU (435.6 and 436.2) two GPUs are 1.090 and 1.112
+times; at concurrency 8, 1.049 and 1.050 (129.0 against 123.0 and 122.9;
+the compiled arm 134.4). Every two-GPU range is apart from the one-GPU
+range of its order. By the addendum above, the compiled arm ran without
+the engine's prefill-first and skip-idle defaults; a higher one-GPU figure
+could only widen the miss.
+
+Reported, not predicted:
+
+- The direct-engine check: 266.7 against 238.1 tokens/s at batch 16, and
+  all 16 rows token for token the same on two GPUs as on one. The check
+  reports the batch it ran (16 rows); it does not record each output's
+  length, so a short two-GPU output would show only as fewer exact rows,
+  and there were none.
+- Why so little, most likely: the eager engine on one L4 takes 63.8 ms a
+  decode step at batch 8 and 71.2 ms at 32 (context 80), and the host is
+  busy for 53.1 and 52.6 ms of it. Two GPUs halve the weights each reads,
+  but each rank still issues every kernel from Python, so the step cannot
+  fall far below that host time. Not measured per rank. The compiled
+  engine on one GPU replays CUDA graphs and is faster than both eager
+  arms; the tensor-parallel path has no graphs.
+- Time to first token at concurrency 32 is lower on two GPUs: 296 and 292
+  ms against 372 and 374.
+- GPU 0's loaded clock: 1,479 to 1,663 MHz on the one-GPU arm, 2,025 to
+  2,039 on the two-GPU arm's rank 0, which does half the work per step.
+  The sampler reads GPU 0 only.
+- The first session (void, files in [session1](../results/tp_l4/session1/),
+  scored into [summary_session1.json](../results/tp_l4/summary_session1.json)):
+  every measured step returned rc 0, and every figure lands on the same
+  side of every band and of 1.70 as the rerun's: two GPUs over one 1.073
+  and 1.057 at 8, 1.101 and 1.108 at 32; over the compiled arm at 32,
+  0.979 and 0.985; the check 1.134 with 16 of 16 rows exact. Its rerun was
+  allowed as a host failure; it was a bug in the step that the host set
+  off.
+- Cost: $1.54 and $1.78 of free credit for the two sessions, $3.32 of the
+  $5 cap, $0 billed.

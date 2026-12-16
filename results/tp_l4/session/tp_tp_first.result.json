@@ -1,0 +1,9 @@
+{
+ "rc": 0,
+ "minutes": 31.9,
+ "servers": "nanoserve_tp nanoserve",
+ "engine": "paged_fused",
+ "env": {
+  "NANOSERVE_FUSED_ATTN": "0"
+ }
+}

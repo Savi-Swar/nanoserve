@@ -1,0 +1,6 @@
+{
+ "rc": 255,
+ "minutes": 0.1,
+ "cmd": "nvidia-smi -L && nvidia-smi topo -m && nproc && free -g",
+ "env": {}
+}
