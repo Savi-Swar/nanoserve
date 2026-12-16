@@ -17,7 +17,7 @@ import pytest
 import torch
 
 from server.kernels.graph_step import GraphedDecode
-from server.lora import LoRABank, random_adapter
+from server.lora import LoRABank, LoRALinear, random_adapter
 from server.request import Request, SamplingParams
 from tests.tiny import tiny_runner
 
@@ -36,8 +36,10 @@ def _req(i, prompt, adapter, n):
 def adapters():
     base = tiny_runner()
     return {
-        name: random_adapter(base.model, r=r, alpha=2.0 * r, seed=s, std=0.3)
-        for name, r, s in (("x", 4, 1), ("y", 2, 2), ("z", 4, 3))
+        # alpha/r differs per adapter (2, 3, 0.5), so a slot mix-up in the
+        # scale lookup changes the output
+        name: random_adapter(base.model, r=r, alpha=k * r, seed=s, std=0.3)
+        for name, r, s, k in (("x", 4, 1, 2.0), ("y", 2, 2, 3.0), ("z", 4, 3, 0.5))
     }
 
 
@@ -68,6 +70,16 @@ class _Uncaptured(GraphedDecode):
     from the static buffers, as a replay of the recording would."""
 
     def _capture(self, Bp):
+        # a recording made before the bank's static slot tensor exists would
+        # bake in a per-step tensor; the executor must call make_static first.
+        # The graphs get the bare model: its adapted layers lead to the bank
+        banks = {
+            id(x.bank): x.bank for x in self.m.modules() if isinstance(x, LoRALinear)
+        }
+        assert all(b.static_rows is not None for b in banks.values()), (
+            "captured before make_static"
+        )
+        self.captured_with_lora = bool(banks)
         self.replays = getattr(self, "replays", [])
         self.graphs[Bp] = _Replay(self, Bp)
         self.out[Bp] = self._forward(Bp)  # what the capture's warmup runs
@@ -305,3 +317,39 @@ def test_captured_graphs_with_lora_match_eager_on_cuda(adapters, kernel):
     if kernel and lora_delta.HAS_TRITON:
         assert lora_delta.KERNEL_CALLS > calls  # captured, not the reference
     assert got == want
+
+
+def test_make_static_after_eager_rows_writes_them_on_the_next_set_rows(adapters):
+    # the same rows before and after make_static: the early return for
+    # unchanged rows must not leave the new static tensor on slot 0 (base)
+    _, bank = _runner(adapters, False)
+    rows = [bank.slots["x"], 0, bank.slots["y"]]
+    bank.set_rows(rows)
+    bank.make_static(4)
+    bank.set_rows(rows)
+    assert bank.static_rows.tolist() == rows + [0]
+    assert bank.rows.data_ptr() == bank.static_rows.data_ptr()
+
+
+def test_the_executor_captures_after_make_static(adapters, monkeypatch):
+    from server import paged_exec
+    from server.kernels import graph_step
+    from server.kernels import paged_attention_triton as pat
+
+    m, bank = _runner(adapters, False)
+    monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+    prev = pat.use_triton_attention(m.model)
+    try:
+        st = paged_exec.PagedBatchState(
+            m,
+            num_blocks=64,
+            block_size=4,
+            fused=True,
+            graphs=True,
+            graph_buckets=BUCKETS,
+        )
+        g = st._graphed
+    finally:
+        pat.restore_attention(m.model, prev)
+    assert g.captured_with_lora and bank.static_rows is not None

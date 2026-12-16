@@ -4348,6 +4348,61 @@
    "fmt": "{:.1f}"
   },
   {
+   "text": "0.965",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['tp_over_best']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.985",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['tp_first']['tp_over_best']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.049",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['8']['one_first']['tp_over_one']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.050",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['8']['tp_first']['tp_over_one']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.090",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['tp_over_one']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.112",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['tp_first']['tp_over_one']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "435.6",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['one']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "436.2",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['tp_first']['one']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "475.0",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['tp']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "485.2",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['tp_first']['tp']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "492.4",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['best']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
    "text": "1,147.0",
    "expr": "j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['base']['mean']",
    "fmt": "{:,.1f}"

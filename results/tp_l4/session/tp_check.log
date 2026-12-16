@@ -1,0 +1,65 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<00:57,  5.86it/s]Loading weights:  15%|█▌        | 52/339 [00:00<00:01, 198.50it/s]Loading weights:  26%|██▌       | 88/339 [00:00<00:01, 234.99it/s]Loading weights:  33%|███▎      | 113/339 [00:00<00:00, 238.06it/s]Loading weights:  41%|████      | 138/339 [00:00<00:00, 230.14it/s]Loading weights:  50%|████▉     | 168/339 [00:00<00:00, 246.66it/s]Loading weights:  58%|█████▊    | 196/339 [00:00<00:00, 253.12it/s]Loading weights:  67%|██████▋   | 226/339 [00:00<00:00, 246.99it/s]Loading weights:  76%|███████▌  | 256/339 [00:01<00:00, 234.23it/s]Loading weights:  86%|████████▌ | 292/339 [00:01<00:00, 250.71it/s]Loading weights:  95%|█████████▍| 322/339 [00:01<00:00, 260.55it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 241.41it/s]
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<00:58,  5.81it/s]Loading weights:  14%|█▍        | 48/339 [00:00<00:01, 208.54it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 228.58it/s]Loading weights:  33%|███▎      | 112/339 [00:00<00:00, 259.20it/s]Loading weights:  42%|████▏     | 142/339 [00:00<00:00, 264.00it/s]Loading weights:  51%|█████     | 172/339 [00:00<00:00, 268.98it/s]Loading weights:  60%|██████    | 204/339 [00:00<00:00, 277.61it/s]Loading weights:  69%|██████▉   | 234/339 [00:00<00:00, 278.24it/s]Loading weights:  79%|███████▉  | 268/339 [00:01<00:00, 282.02it/s]Loading weights:  90%|████████▉ | 304/339 [00:01<00:00, 287.27it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 268.01it/s]
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<00:52,  6.50it/s]Loading weights:  12%|█▏        | 40/339 [00:00<00:01, 174.51it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 230.43it/s]Loading weights:  32%|███▏      | 109/339 [00:00<00:00, 264.27it/s]Loading weights:  40%|████      | 137/339 [00:00<00:00, 238.75it/s]Loading weights:  50%|████▉     | 168/339 [00:00<00:00, 254.89it/s]Loading weights:  58%|█████▊    | 196/339 [00:00<00:00, 250.45it/s]Loading weights:  68%|██████▊   | 232/339 [00:00<00:00, 265.27it/s]Loading weights:  76%|███████▋  | 259/339 [00:01<00:00, 261.88it/s]Loading weights:  86%|████████▌ | 292/339 [00:01<00:00, 270.27it/s]Loading weights:  96%|█████████▌| 324/339 [00:01<00:00, 278.80it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 253.98it/s]
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+{
+ "args": {
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "device": "cuda",
+  "tp": 2,
+  "batch": 16,
+  "max_tokens": 128,
+  "runs": 3,
+  "label": "l4"
+ },
+ "rows": 16,
+ "rows_token_exact": 16,
+ "first_divergence": null,
+ "control_mismatches": 0,
+ "cpu_count": 24,
+ "dtype": "torch.float16",
+ "single_tok_s": {
+  "mean": 238.14821659764164,
+  "min": 237.831509174523,
+  "max": 238.5139749221917,
+  "runs": [
+   238.5139749221917,
+   238.0991656962102,
+   237.831509174523
+  ]
+ },
+ "tp_tok_s": {
+  "mean": 266.67054277712924,
+  "min": 266.28858230141714,
+  "max": 266.870232361018,
+  "runs": [
+   266.870232361018,
+   266.28858230141714,
+   266.85281366895254
+  ]
+ },
+ "speedup": 1.119767120606563,
+ "ranges_overlap": false,
+ "exitcodes": [
+  0,
+  0
+ ]
+}

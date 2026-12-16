@@ -203,7 +203,7 @@ def test_with_graphs_each_condition_captures_and_replays_its_own(monkeypatch):
     assert bank.static_rows is not None and bank.static_rows.shape[0] == 3
 
 
-def _run_main(monkeypatch, tmp_path, device="cpu", *extra):
+def _run_main(monkeypatch, tmp_path, device="cpu", *extra, rc=0, runs=1):
     import server.model
 
     m = tiny_runner()
@@ -212,20 +212,65 @@ def _run_main(monkeypatch, tmp_path, device="cpu", *extra):
         m.device = device
     monkeypatch.setattr(server.model, "ModelRunner", lambda *a, **k: m)
     out = tmp_path / "study.json"
-    args = ["--batch", "3", "--adapters", "3", "--rank", "4", "--runs", "1"]
+    args = ["--batch", "3", "--adapters", "3", "--rank", "4", "--runs", str(runs)]
     args += ["--max-tokens", "6", "--swap-every", "2", "--kernel-ab"]
-    assert ls.main([*args, "--out", str(out), *extra]) == 0
+    assert ls.main([*args, "--out", str(out), *extra]) == rc
     return json.loads(out.read_text())
 
 
+def _fall_back(monkeypatch, pick, steps):
+    """Decode steps `steps` (counted per state from 0) of the states pick()
+    selects take the eager fused forward: that call sees a graph cap of 0,
+    as a context grown past graph_max_ctx would."""
+    from server import paged_exec
+
+    orig = paged_exec.PagedBatchState.forward_async
+
+    def forward_async(self, last=None):
+        k = self._test_fwd = getattr(self, "_test_fwd", -1) + 1
+        g = self._graphed
+        if g is None or k not in steps or not pick(self):
+            return orig(self, last)
+        cap, g.cap = g.cap, 0
+        try:
+            return orig(self, last)
+        finally:
+            g.cap = cap
+
+    monkeypatch.setattr(paged_exec.PagedBatchState, "forward_async", forward_async)
+
+
+def _timed_steps(monkeypatch):
+    """Each timed run_once call's (condition, decode steps), in call order;
+    the warmup calls (max_tokens 4) are left out."""
+    calls = []
+    orig = ls.run_once
+
+    def run_once(runner, bank, cond, prompts, a, pool):
+        t, s, n = orig(runner, bank, cond, prompts, a, pool)
+        if a.max_tokens != 4:
+            calls.append((cond, dict(n)))
+        return t, s, n
+
+    monkeypatch.setattr(ls, "run_once", run_once)
+    return calls
+
+
 @pytest.mark.parametrize("stand_in", [False, True])
-def test_the_study_runs_end_to_end_with_graphs_on_cpu(monkeypatch, tmp_path, stand_in):
+def test_the_study_runs_end_to_end_with_graphs_on_cpu(
+    monkeypatch, tmp_path, capsys, stand_in
+):
     """Off CUDA the graphed state captures nothing: the study still runs, on
-    the fused eager step, and the file says no step replayed. With the
-    stand-in every decode step of every condition is counted as a replay."""
+    the fused eager step, the file says no step replayed, and the run is
+    valid (nothing was captured that could fail to replay). With the
+    stand-in every decode step of every condition is counted as a replay,
+    and the run is valid."""
     if stand_in:
         _stand_in(monkeypatch)
     res = _run_main(monkeypatch, tmp_path, "cpu", "--graphs")
+    assert res["valid"] is True and res["invalid_reason"] is None
+    note = "off CUDA nothing is captured" in capsys.readouterr().out
+    assert note == (not stand_in)
     assert res["args"]["graphs"] and res["env"]["graphs"]
     assert res["env"]["graphs_captured"] == stand_in
     assert res["env"]["graph_buckets"] == [1, 2, 3]
@@ -234,13 +279,145 @@ def test_the_study_runs_end_to_end_with_graphs_on_cpu(monkeypatch, tmp_path, sta
         n = row["decode_steps"]
         assert n["graph"] + n["eager"] == 5, c  # one run, max_tokens - 1 steps
         assert (n["graph"] == 5) == stand_in, c
+        # the tiny model's attention takes no fused launch off CUDA
+        assert (row["fused_attn"], row["fused_rope"]) == ("0", False), c
     assert all("gpu_during" in g for g in res["env"]["row_gates"])
+
+
+@pytest.mark.parametrize(
+    "steps, reason",
+    [
+        # every step of base eager: it measured the fused eager step
+        (
+            range(99),
+            "replayed no graph: base; timed decode steps that did not replay: base 5",
+        ),
+        # one step of base eager: a mix of graphed and eager
+        ({2}, "timed decode steps that did not replay: base 1"),
+    ],
+)
+def test_a_captured_run_that_did_not_replay_every_step_is_refused(
+    monkeypatch, tmp_path, capsys, steps, reason
+):
+    """graphs_captured true (the stand-in) and base falling back to the eager
+    forward: the file is written, marked invalid with the reason, and the
+    study exits 1; it never says off CUDA."""
+    _stand_in(monkeypatch)
+    _fall_back(monkeypatch, lambda st: st.lora is None, steps)
+    res = _run_main(monkeypatch, tmp_path, "cpu", "--graphs", rc=1)
+    assert res["env"]["graphs_captured"]
+    assert res["valid"] is False and res["invalid_reason"] == reason
+    out = capsys.readouterr().out
+    assert "off CUDA" not in out and f"INVALID: {reason}" in out
+    assert ls.refusal({"base": {"graph": 0, "eager": 5}}, False) is None
+
+
+def test_each_condition_sums_its_own_decode_steps_over_runs(monkeypatch, tmp_path):
+    """Two runs; base falls back on two of its five steps, the others replay
+    all five, so a row with only one run's counts, or base's counts, fails."""
+    _stand_in(monkeypatch)
+    _fall_back(monkeypatch, lambda st: st.lora is None, {0, 2})
+    calls = _timed_steps(monkeypatch)
+    res = _run_main(monkeypatch, tmp_path, "cpu", "--graphs", rc=1, runs=2)
+    conds = ls.conditions(True)
+    assert len(calls) == 2 * len(conds)
+    for c in conds:
+        own = [n for cond, n in calls if cond == c]
+        assert len(own) == 2, c
+        total = {k: sum(n[k] for n in own) for k in ("graph", "eager")}
+        assert res["conditions"][c]["decode_steps"] == total, c
+        want = {"graph": 6, "eager": 4} if c == "base" else {"graph": 10, "eager": 0}
+        assert total == want, c
+
+
+def test_every_timed_run_records_clock_samples_taken_inside_it(monkeypatch, tmp_path):
+    """A fake GPU reader returns the number of the run_once call in flight (0
+    outside one). Each call made under a watch waits until the reader has
+    sampled it, so a watch that covers the call holds its number; every timed
+    run's gpu_during then tops out at its own call's number."""
+    import threading
+
+    from bench import compare
+
+    live = {"call": 0, "calls": 0, "watching": False}
+    sampled = threading.Event()
+
+    def fake_read():
+        if live["call"]:
+            sampled.set()
+        return {"sm_mhz": float(live["call"]), "temp_c": 50.0, "power_w": 30.0}
+
+    class Watch(compare.GpuWatch):
+        def __init__(self, interval=0.5, read=None):
+            super().__init__(interval=0.002, read=fake_read)
+
+        def __enter__(self):
+            live["watching"] = True
+            return super().__enter__()
+
+        def __exit__(self, *exc):
+            live["watching"] = False
+            return super().__exit__(*exc)
+
+    monkeypatch.setattr(compare, "GpuWatch", Watch)
+    orig = ls.run_once
+    timed = []
+
+    def run_once(runner, bank, cond, prompts, a, pool):
+        live["calls"] += 1
+        if a.max_tokens != 4:  # not a warmup
+            timed.append(live["calls"])
+        sampled.clear()
+        live["call"] = live["calls"]
+        if live["watching"]:
+            assert sampled.wait(2.0), "the reader never ran during the call"
+        try:
+            return orig(runner, bank, cond, prompts, a, pool)
+        finally:
+            live["call"] = 0
+
+    monkeypatch.setattr(ls, "run_once", run_once)
+    res = _run_main(monkeypatch, tmp_path, "cpu", runs=2)
+    gates = res["env"]["row_gates"]
+    assert len(gates) == len(timed) == 2 * len(ls.conditions(True))
+    for g, k in zip(gates, timed):
+        d = g["gpu_during"]
+        assert d is not None and d["n"] >= 1, g
+        assert d["sm_mhz_max"] == k, (g, k)
+
+
+def test_graph_fill_counts_a_graph_step(monkeypatch):
+    """graph_fill (the interleaved engine's phase one) moves graph_steps,
+    once per fill, and not when the graphed path does not apply."""
+    from server.kernels import paged_attention_triton as pat
+    from server.paged_exec import PagedBatchState
+    from server.request import Request, SamplingParams
+
+    _stand_in(monkeypatch)
+    m = tiny_runner()
+    prev = pat.use_triton_attention(m.model)
+    try:
+        st = PagedBatchState(
+            m, num_blocks=32, fused=True, graphs=True, graph_buckets=[1, 2]
+        )
+        sp = SamplingParams(max_tokens=4, temperature=0.0, ignore_eos=True)
+        st.add([Request(0, "", sp, prompt_ids=m.encode("hello there"))])
+        g = st._graphed
+        assert st.graph_fill() is None and st.graph_steps == 0  # no fill()
+        g.fill = lambda B, *a: g.bucket_for(B)
+        assert st.graph_fill() == (g, 1, 1) and st.graph_steps == 1
+        assert st.graph_fill() == (g, 1, 1) and st.graph_steps == 2
+        g.cap = 0  # past the graphs' context: the caller steps eagerly
+        assert st.graph_fill() is None and st.graph_steps == 2
+    finally:
+        pat.restore_attention(m.model, prev)
 
 
 def test_the_study_without_graphs_records_it_off(monkeypatch, tmp_path):
     res = _run_main(monkeypatch, tmp_path)
     assert res["args"]["graphs"] is False and res["env"]["graphs"] is False
     assert "graphs_captured" not in res["env"]
+    assert res["valid"] is True and res["invalid_reason"] is None
     for row in res["conditions"].values():
         assert row["decode_steps"] == {"graph": 0, "eager": 5}
 
@@ -249,6 +426,7 @@ def test_the_study_without_graphs_records_it_off(monkeypatch, tmp_path):
 def test_every_condition_replays_its_graphs_on_cuda(monkeypatch, tmp_path):
     res = _run_main(monkeypatch, tmp_path, "cuda", "--graphs")
     assert res["env"]["graphs_captured"]
+    assert res["valid"] is True and res["invalid_reason"] is None
     for c, row in res["conditions"].items():
         assert row["decode_steps"]["graph"] > 0, c
         assert row["decode_steps"]["eager"] == 0, c

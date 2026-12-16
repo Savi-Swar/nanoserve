@@ -1,0 +1,8 @@
+{
+ "rc": 0,
+ "minutes": 3.8,
+ "cmd": "bash -c '.venv/bin/python -m bench.tp_check --model Qwen/Qwen2.5-7B-Instruct --tp 2 --batch 16 --max-tokens 128 --runs 3 --label l4 && mv results/tp_check_l4.json /content/l4_tp_out/tp_check.json'",
+ "env": {
+  "NANOSERVE_FUSED_ATTN": "0"
+ }
+}
