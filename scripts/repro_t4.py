@@ -380,7 +380,12 @@ def tp_l4() -> dict:
     rc = {}
     rc["tp_topo"] = profile(
         "tp_topo",
-        "nvidia-smi -L && nvidia-smi topo -m && nproc && free -g",
+        # one command at a time, in one shell, so the log holds them all:
+        # chained with && before profile()'s pipe, a failing `topo -m` (the
+        # first session's Modal host, rc 255) skipped the rest and the tee,
+        # and left no log. The step's rc is free's; the GPU list in the log
+        # is what the scorer checks, and topo's own rc is in the log.
+        "bash -c 'nvidia-smi -L; nvidia-smi topo -m; echo topo_rc=$?; nproc; free -g'",
         cap_s=60,
     )
     rc["tp_stepprof"] = profile(
