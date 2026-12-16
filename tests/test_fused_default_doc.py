@@ -694,7 +694,9 @@ def test_the_older_scripts_and_their_results_are_the_ones_named():
     pinned = ["t4_vllm_plain", "colab_ttft", "one_gpu_7b"] + sorted(
         p.stem for p in scripts.glob("l4_*.py")
     )
-    assert len(pinned) == 10 and "the seven `scripts/l4_*.py`" in f
+    # scripts added after this doc carry their own pins and tests
+    later = {"l4_tp"}
+    assert len(set(pinned) - later) == 10 and "the seven `scripts/l4_*.py`" in f
     for name in pinned:
         src = (scripts / f"{name}.py").read_text()
         assert re.search(

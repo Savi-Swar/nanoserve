@@ -163,6 +163,16 @@ cap is recorded and the rest still run:
             own first-token time and its decode step); bench.admitprof's
             batch-1 admission split and batch-1 decode step with the prefill
             eager and captured
+  tp_l4     (not in the default parts) tensor parallel on two GPUs
+            (docs/tp_l4.md), with the fused attention launch off everywhere
+            but the last step, since a tensor-parallel runner stays unfused:
+            the GPUs' list and topology (tp_topo.log); bench.stepprof of the
+            eager paged_fused engine on one GPU at batch 8 and 32;
+            bench.tp_check (one GPU against two, batch 16, 128 tokens, token
+            for token); short prompts at 8 and 32, 3 runs, nanoserve against
+            nanoserve_tp on paged_fused in two orders; and the compiled engine
+            with the tensor-core kernel on one GPU (the engine's best single
+            GPU), same workload
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -353,6 +363,49 @@ def compare(name: str, servers: str, engine: str, extra: str, env=None) -> int:
             "env": env or {},
         },
     )
+    return rc
+
+
+# the tp_l4 part: (bench.compare servers) per order, nanoserve with one GPU
+# first, then the two-GPU server first
+TP_ORDERS = {
+    "one_first": "nanoserve nanoserve_tp",
+    "tp_first": "nanoserve_tp nanoserve",
+}
+TP_ENGINE = "paged_fused"
+
+
+def tp_l4() -> dict:
+    """The tp_l4 part (docs/tp_l4.md); the part's rc per step."""
+    rc = {}
+    rc["tp_topo"] = profile(
+        "tp_topo",
+        # one command at a time, in one shell, so the log holds them all:
+        # chained with && before profile()'s pipe, a failing `topo -m` (the
+        # first session's Modal host, rc 255) skipped the rest and the tee,
+        # and left no log. The step's rc is free's; the GPU list in the log
+        # is what the scorer checks, and topo's own rc is in the log.
+        "bash -c 'nvidia-smi -L; nvidia-smi topo -m; echo topo_rc=$?; nproc; free -g'",
+        cap_s=60,
+    )
+    rc["tp_stepprof"] = profile(
+        "tp_stepprof",
+        f".venv/bin/python -m bench.stepprof --model {MODEL} --device cuda "
+        f"--engines {TP_ENGINE} {PROFILE} --out {OUT}/tp_stepprof.json",
+        UNFUSED,
+    )
+    rc["tp_check"] = profile(
+        "tp_check",
+        f"bash -c '.venv/bin/python -m bench.tp_check --model {MODEL} --tp 2 "
+        "--batch 16 --max-tokens 128 --runs 3 --label l4 && "
+        f"mv results/tp_check_l4.json {OUT}/tp_check.json'",
+        UNFUSED,
+        cap_s=2400,
+    )
+    for order, servers in TP_ORDERS.items():
+        name = f"tp_{order}"
+        rc[name] = compare(name, servers, TP_ENGINE, f"{SHORT_8_32} --tp 2", UNFUSED)
+    rc["tp_best_one"] = compare("tp_best_one", "nanoserve", COMPILED, SHORT_8_32, TC)
     return rc
 
 
@@ -593,6 +646,8 @@ def main() -> int:
                 f"--engines {COMPILED} {PROFILE} --out {OUT}/{name}.json",
                 {**GPREFILL, "NANOSERVE_FUSED_ATTN": flag},
             )
+    if "tp_l4" in PARTS:
+        rc.update(tp_l4())
     if "admitprof" in PARTS:
         rc["admitprof"] = profile(
             "admitprof",

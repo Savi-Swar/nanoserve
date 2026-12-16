@@ -1,0 +1,260 @@
+{
+ "session": {
+  "setup": {
+   "sha": "a409f2c1e4b9a6b55509db977de1d4128d11e55c",
+   "dirty": "",
+   "rc_checkout": 0,
+   "rc_sync": 0,
+   "rc_vllm": 0,
+   "nanoserve": "2.15.0+cu132 5.25.1 NVIDIA L4"
+  },
+  "steps": {
+   "tp_topo": 255,
+   "tp_stepprof": 0,
+   "tp_check": 0,
+   "tp_one_first": 0,
+   "tp_tp_first": 0,
+   "tp_best_one": 0
+  },
+  "gpus": [],
+  "topology": "",
+  "check": {
+   "rows": 16,
+   "rows_token_exact": 16,
+   "first_divergence": null,
+   "control_mismatches": 0,
+   "speedup": 1.13375793651308,
+   "ranges_overlap": false,
+   "exitcodes": [
+    0,
+    0
+   ],
+   "dtype": "torch.float16",
+   "cpu_count": 24,
+   "single_tok_s": 238.80749545310937,
+   "tp_tok_s": 270.74989326877403
+  },
+  "cells": {
+   "8": {
+    "one_first": {
+     "one": {
+      "runs": 3,
+      "mean": 123.43798964395273,
+      "min": 123.41229628875199,
+      "max": 123.46531174038648,
+      "ttft_p50_ms": 223.43062400000235,
+      "tpot_p50_ms": 63.553626606299204,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 1642.8448275862067,
+      "gpu0_temp_c_max": 80.56
+     },
+     "tp": {
+      "runs": 3,
+      "mean": 132.47256753957495,
+      "min": 131.16356996391065,
+      "max": 133.5432171870391,
+      "ttft_p50_ms": 189.40658949998124,
+      "tpot_p50_ms": 59.22940332283491,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 2039.4461279461277,
+      "gpu0_temp_c_max": 81.12
+     },
+     "tp_over_one": 1.0731912267988304,
+     "tp_over_best": 0.9850935686299582,
+     "apart": true
+    },
+    "tp_first": {
+     "one": {
+      "runs": 3,
+      "mean": 122.88259698708441,
+      "min": 122.33377719898375,
+      "max": 123.1632530083203,
+      "ttft_p50_ms": 222.96494099998654,
+      "tpot_p50_ms": 63.684236228346336,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 1646.896551724138,
+      "gpu0_temp_c_max": 79.34
+     },
+     "tp": {
+      "runs": 3,
+      "mean": 129.83661428554345,
+      "min": 128.7672587333363,
+      "max": 130.7089653226024,
+      "ttft_p50_ms": 194.6330119999402,
+      "tpot_p50_ms": 60.57285253543223,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 2039.6412337662339,
+      "gpu0_temp_c_max": 79.75
+     },
+     "tp_over_one": 1.0565907416425284,
+     "tp_over_best": 0.9654920719126857,
+     "apart": true
+    },
+    "best": {
+     "runs": 3,
+     "mean": 134.47714182502912,
+     "min": 134.37074851472445,
+     "max": 134.5592166757088,
+     "ttft_p50_ms": 221.48877049994553,
+     "tpot_p50_ms": 58.19906331889725,
+     "errors": 0,
+     "tokens_ok": true,
+     "gpu0_mhz_loaded": 1527.117198838897,
+     "gpu0_temp_c_max": 80.09
+    }
+   },
+   "32": {
+    "one_first": {
+     "one": {
+      "runs": 3,
+      "mean": 437.6613780351172,
+      "min": 437.2340398825379,
+      "max": 438.062342763705,
+      "ttft_p50_ms": 382.579170500037,
+      "tpot_p50_ms": 70.60506419685005,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 1496.6666666666667,
+      "gpu0_temp_c_max": 80.56
+     },
+     "tp": {
+      "runs": 3,
+      "mean": 481.8490028624382,
+      "min": 479.06006838923776,
+      "max": 484.2699611805578,
+      "ttft_p50_ms": 290.8193974999449,
+      "tpot_p50_ms": 64.58832011810948,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 2018.1666666666667,
+      "gpu0_temp_c_max": 81.88
+     },
+     "tp_over_one": 1.1009630436793432,
+     "tp_over_best": 0.9786627072776786,
+     "apart": true
+    },
+    "tp_first": {
+     "one": {
+      "runs": 3,
+      "mean": 437.5480766834067,
+      "min": 437.0709152825459,
+      "max": 438.12778146239964,
+      "ttft_p50_ms": 374.16562600003545,
+      "tpot_p50_ms": 70.66745139763684,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 1509.0909090909092,
+      "gpu0_temp_c_max": 81.5
+     },
+     "tp": {
+      "runs": 3,
+      "mean": 484.9041127817316,
+      "min": 461.58618310728434,
+      "max": 500.2346231058908,
+      "ttft_p50_ms": 286.9798905001062,
+      "tpot_p50_ms": 63.32714489369968,
+      "errors": 0,
+      "tokens_ok": true,
+      "gpu0_mhz_loaded": 2019.8009031198687,
+      "gpu0_temp_c_max": 81.81
+     },
+     "tp_over_one": 1.1082304748252612,
+     "tp_over_best": 0.9848678091392261,
+     "apart": true
+    },
+    "best": {
+     "runs": 3,
+     "mean": 492.3545152780834,
+     "min": 491.7334897924308,
+     "max": 492.8673699526236,
+     "ttft_p50_ms": 364.66404449993206,
+     "tpot_p50_ms": 62.58969993307005,
+     "errors": 0,
+     "tokens_ok": true,
+     "gpu0_mhz_loaded": 1356.3793103448277,
+     "gpu0_temp_c_max": 80.5
+    }
+   }
+  },
+  "stepprof": [
+   {
+    "B": 8,
+    "ctx_tokens": 80,
+    "step_ms_mean": 63.44182894999903,
+    "cpu_ms_per_step": 50.61441440000038,
+    "tok_s": 126.09976938566999
+   },
+   {
+    "B": 32,
+    "ctx_tokens": 80,
+    "step_ms_mean": 71.11749175000028,
+    "cpu_ms_per_step": 50.88308960000027,
+    "tok_s": 449.9596261421842
+   },
+   {
+    "B": 8,
+    "ctx_tokens": 396,
+    "step_ms_mean": 65.39080769999828,
+    "cpu_ms_per_step": 52.362953000000765,
+    "tok_s": 122.34135471613406
+   },
+   {
+    "B": 32,
+    "ctx_tokens": 396,
+    "step_ms_mean": 76.3562580499979,
+    "cpu_ms_per_step": 54.38418399999964,
+    "tok_s": 419.088111665274
+   }
+  ]
+ },
+ "items": {
+  "1": {
+   "hit": false
+  },
+  "2": {
+   "hit": true,
+   "got": {
+    "rows_token_exact": 16,
+    "first_divergence": null,
+    "control_mismatches": 0
+   }
+  },
+  "3": {
+   "hit": true,
+   "got": 1.13375793651308
+  },
+  "4": {
+   "hit": true,
+   "got": [
+    1.0731912267988304,
+    1.0565907416425284
+   ]
+  },
+  "5": {
+   "hit": true,
+   "got": [
+    1.1009630436793432,
+    1.1082304748252612
+   ]
+  },
+  "6": {
+   "hit": true,
+   "got": [
+    0.9786627072776786,
+    0.9848678091392261
+   ]
+  },
+  "7": {
+   "hit": false,
+   "got": "void"
+  }
+ },
+ "row": {
+  "row": "void",
+  "why": "the run or the TP check"
+ }
+}

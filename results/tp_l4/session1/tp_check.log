@@ -1,0 +1,65 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:42,  1.20it/s]Loading weights:   5%|▌         | 18/339 [00:00<00:13, 24.32it/s]Loading weights:   9%|▊         | 29/339 [00:01<00:09, 31.69it/s]Loading weights:  12%|█▏        | 42/339 [00:01<00:06, 46.88it/s]Loading weights:  16%|█▌        | 53/339 [00:01<00:05, 56.98it/s]Loading weights:  19%|█▉        | 64/339 [00:01<00:04, 66.47it/s]Loading weights:  22%|██▏       | 76/339 [00:01<00:03, 77.97it/s]Loading weights:  26%|██▌       | 87/339 [00:01<00:03, 79.82it/s]Loading weights:  29%|██▉       | 100/339 [00:01<00:02, 83.83it/s]Loading weights:  33%|███▎      | 112/339 [00:02<00:02, 87.44it/s]Loading weights:  37%|███▋      | 124/339 [00:02<00:02, 90.76it/s]Loading weights:  43%|████▎     | 146/339 [00:02<00:01, 120.51it/s]Loading weights:  47%|████▋     | 159/339 [00:02<00:01, 119.99it/s]Loading weights:  51%|█████     | 172/339 [00:02<00:01, 116.74it/s]Loading weights:  55%|█████▍    | 185/339 [00:02<00:01, 106.22it/s]Loading weights:  58%|█████▊    | 197/339 [00:02<00:01, 107.71it/s]Loading weights:  62%|██████▏   | 210/339 [00:02<00:01, 106.81it/s]Loading weights:  68%|██████▊   | 231/339 [00:02<00:00, 133.42it/s]Loading weights:  72%|███████▏  | 245/339 [00:03<00:00, 111.89it/s]Loading weights:  79%|███████▉  | 268/339 [00:03<00:00, 113.68it/s]Loading weights:  85%|████████▍ | 288/339 [00:03<00:00, 131.21it/s]Loading weights:  90%|█████████ | 306/339 [00:03<00:00, 115.47it/s]Loading weights:  94%|█████████▍| 319/339 [00:03<00:00, 117.52it/s]Loading weights: 100%|██████████| 339/339 [00:03<00:00, 88.39it/s] 
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<01:35,  3.55it/s]Loading weights:  12%|█▏        | 40/339 [00:00<00:02, 114.97it/s]Loading weights:  19%|█▉        | 64/339 [00:00<00:01, 144.82it/s]Loading weights:  26%|██▌       | 88/339 [00:00<00:01, 158.40it/s]Loading weights:  32%|███▏      | 107/339 [00:00<00:01, 164.37it/s]Loading weights:  37%|███▋      | 126/339 [00:00<00:01, 160.95it/s]Loading weights:  44%|████▍     | 149/339 [00:01<00:01, 179.17it/s]Loading weights:  50%|████▉     | 168/339 [00:01<00:00, 182.14it/s]Loading weights:  58%|█████▊    | 196/339 [00:01<00:00, 188.07it/s]Loading weights:  65%|██████▍   | 220/339 [00:01<00:00, 166.23it/s]Loading weights:  74%|███████▍  | 252/339 [00:01<00:00, 198.87it/s]Loading weights:  81%|████████  | 274/339 [00:01<00:00, 190.44it/s]Loading weights:  87%|████████▋ | 294/339 [00:01<00:00, 171.15it/s]Loading weights:  94%|█████████▍| 318/339 [00:01<00:00, 187.67it/s]Loading weights: 100%|█████████▉| 338/339 [00:02<00:00, 190.45it/s]Loading weights: 100%|██████████| 339/339 [00:02<00:00, 168.05it/s]
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<01:01,  5.46it/s]Loading weights:  11%|█         | 38/339 [00:00<00:01, 165.08it/s]Loading weights:  19%|█▉        | 64/339 [00:00<00:01, 178.83it/s]Loading weights:  27%|██▋       | 90/339 [00:00<00:01, 203.90it/s]Loading weights:  33%|███▎      | 113/339 [00:00<00:01, 204.35it/s]Loading weights:  40%|████      | 137/339 [00:00<00:00, 207.50it/s]Loading weights:  47%|████▋     | 161/339 [00:00<00:00, 212.70it/s]Loading weights:  54%|█████▍    | 184/339 [00:00<00:00, 213.43it/s]Loading weights:  61%|██████▏   | 208/339 [00:01<00:00, 220.84it/s]Loading weights:  69%|██████▊   | 233/339 [00:01<00:00, 224.78it/s]Loading weights:  76%|███████▌  | 256/339 [00:01<00:00, 223.73it/s]Loading weights:  83%|████████▎ | 280/339 [00:01<00:00, 221.51it/s]Loading weights:  90%|████████▉ | 304/339 [00:01<00:00, 224.41it/s]Loading weights:  97%|█████████▋| 329/339 [00:01<00:00, 229.22it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 212.43it/s]
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/content/nanoserve-tp/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+{
+ "args": {
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "device": "cuda",
+  "tp": 2,
+  "batch": 16,
+  "max_tokens": 128,
+  "runs": 3,
+  "label": "l4"
+ },
+ "rows": 16,
+ "rows_token_exact": 16,
+ "first_divergence": null,
+ "control_mismatches": 0,
+ "cpu_count": 24,
+ "dtype": "torch.float16",
+ "single_tok_s": {
+  "mean": 238.80749545310937,
+  "min": 237.99979391356115,
+  "max": 239.41553877738366,
+  "runs": [
+   239.41553877738366,
+   239.00715366838332,
+   237.99979391356115
+  ]
+ },
+ "tp_tok_s": {
+  "mean": 270.74989326877403,
+  "min": 269.27290614722466,
+  "max": 272.2637439690481,
+  "runs": [
+   269.27290614722466,
+   272.2637439690481,
+   270.71302969004927
+  ]
+ },
+ "speedup": 1.13375793651308,
+ "ranges_overlap": false,
+ "exitcodes": [
+  0,
+  0
+ ]
+}
