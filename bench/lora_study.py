@@ -29,10 +29,13 @@ to --batch), so the cost is graphed-with-adapters against graphed-plain.
 Each run builds a fresh state after its condition has set the model up, so
 each captures its own graphs: base records the plain nn.Linear modules, the
 others the bank's capturable path. Each condition's row counts the decode
-steps that replayed a graph and those that ran eagerly. Off CUDA nothing is
-captured and every step is the eager fused one (the count says so). Under
-graphs the delta launch counts are the kernel calls Python made (capture,
-eager steps), not the replays.
+steps that replayed a graph and those that ran the eager fused forward
+instead. Off CUDA nothing is captured and every step is the eager fused one
+(the count says so). On CUDA a condition that replayed no graph, or had any
+timed decode step that did not replay, measured something other than the
+graphed path: the file is still written, with "valid": false and the reason,
+and the study exits 1. Under graphs the delta launch counts are the kernel
+calls Python made (capture, eager steps), not the replays.
 
 Reported: output tokens/s mean and min-max per condition, and each
 condition's cost vs base, marked "within noise" when the ranges overlap.
@@ -134,7 +137,9 @@ def state_kwargs(a) -> dict:
 
 def run_once(runner, bank, cond, prompts, a, pool):
     """One condition's batch decoded to the end. Returns tokens/s, hot swaps,
-    and decode steps {"graph": replayed, "eager": not}."""
+    and decode steps {"graph": replayed a graph, "eager": ran the eager
+    forward}. The prefill runs in state.add, before the loop, and is in
+    neither count."""
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
@@ -172,8 +177,15 @@ def run_once(runner, bank, cond, prompts, a, pool):
     t0 = time.perf_counter()
     state.add(reqs)
     step = 0
+    steps = {"graph": 0, "eager": 0}
     while state.size:
+        # each step() is one decode forward: it replayed if it moved the
+        # state's counter, so anything else that moves it is not counted here
+        replayed = state.graph_steps
         done = sorted(state.step())
+        replayed = state.graph_steps - replayed
+        assert replayed in (0, 1), replayed
+        steps["graph" if replayed else "eager"] += 1
         if done:
             state.evict(done)
         step += 1
@@ -198,8 +210,24 @@ def run_once(runner, bank, cond, prompts, a, pool):
                 bank.load(f"a{k}", pool[k])
         bank.apply_pending()
     toks = sum(len(r.output_tokens) for r in reqs)
-    steps = {"graph": state.graph_steps, "eager": step - state.graph_steps}
     return toks / wall, swaps, steps
+
+
+def refusal(steps: dict[str, dict], captured: bool) -> str | None:
+    """Why a --graphs result is not the graphed path, or None. Only when the
+    state captured: off CUDA every step is eager by design. A condition that
+    replayed no graph measured the eager fused step instead, and one with
+    eager decode steps measured a mix, so its cost is not graphed-vs-graphed."""
+    if not captured:
+        return None
+    why = []
+    none = [c for c, v in steps.items() if v["graph"] == 0]
+    if none:
+        why.append("replayed no graph: " + ", ".join(none))
+    some = [f"{c} {v['eager']}" for c, v in steps.items() if v["eager"]]
+    if some:
+        why.append("timed decode steps that did not replay: " + ", ".join(some))
+    return "; ".join(why) or None
 
 
 def parse_args(argv=None):
@@ -247,6 +275,8 @@ def main(argv=None) -> int:
     for k in range(a.adapters):
         bank.load(f"a{k}", pool[k])
     bank.apply_pending()
+    from server.kernels import fused_rope_attention as fra
+
     if a.graphs:
         # the fused state reads the pool through the nanoserve attention,
         # switched and warmed as FusedPagedEngine does. The fused rope launch
@@ -255,7 +285,6 @@ def main(argv=None) -> int:
         # first, as the service does), and the same for every condition, so
         # base differs from the others only by the adapters
         runner.lora = bank
-        from server.kernels import fused_rope_attention as fra
         from server.kernels.paged_attention_triton import (
             use_triton_attention,
             warm_decode_kernels,
@@ -298,6 +327,7 @@ def main(argv=None) -> int:
     tps = {c: [] for c in conds}
     launches = {c: {"kernel": 0, "reference": 0} for c in conds}
     steps = {c: {"graph": 0, "eager": 0} for c in conds}
+    attn = {}
     gates = []
     swaps = 0
     for run in range(a.runs):
@@ -311,6 +341,14 @@ def main(argv=None) -> int:
             gates[-1]["gpu_during"] = watch.summary()
             for k in n:
                 steps[cond][k] += n[k]
+            # what the model ran with, read off its attention modules: the
+            # served kernel ("0": none) and whether the fused rope launch is
+            # installed. Set once before the runs, so every run of a condition
+            # reads the same
+            attn[cond] = {
+                "fused_attn": fra.served_flag(runner.model),
+                "fused_rope": fra.installed(runner.model),
+            }
             launches[cond]["kernel"] += lora_delta.KERNEL_CALLS - before[0]
             launches[cond]["reference"] += lora_delta.REFERENCE_CALLS - before[1]
             tps[cond].append(t)
@@ -323,9 +361,18 @@ def main(argv=None) -> int:
     rows = condition_rows(tps, launches)
     for c in rows:
         rows[c]["decode_steps"] = steps[c]
+        rows[c].update(attn[c])
     ab = {c: r["vs_matmul"] for c, r in rows.items() if "vs_matmul" in r}
     env["lora_kernel_cfg"] = bank.cfg
-    out = {"env": env, "args": vars(a), "swaps_per_run": swaps, "conditions": rows}
+    why = refusal(steps, a.graphs and env["graphs_captured"])
+    out = {
+        "valid": why is None,
+        "invalid_reason": why,
+        "env": env,
+        "args": vars(a),
+        "swaps_per_run": swaps,
+        "conditions": rows,
+    }
     name = "lora_study" + (f"_{a.label}" if a.label else "")
     path = a.out or os.path.join(
         os.path.dirname(__file__), "..", "results", f"{name}.json"
@@ -351,9 +398,12 @@ def main(argv=None) -> int:
             "decode steps graph/eager: "
             + "  ".join(f"{c} {v['graph']}/{v['eager']}" for c, v in steps.items())
         )
-        if not any(v["graph"] for v in steps.values()):
+        if not env["graphs_captured"]:
             print("no step replayed a graph: off CUDA nothing is captured")
     print(f"\nwrote {os.path.normpath(path)}")
+    if why:
+        print(f"INVALID: {why}")
+        return 1
     return 0
 
 

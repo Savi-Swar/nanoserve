@@ -475,10 +475,10 @@ LATER = {
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads",
     ),
-    # bench.lora_study --graphs and its replay counts; the session ran no
-    # LoRA study
+    # bench.lora_study --graphs, its replay counts, and the refusal of a
+    # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "177561b277acba01e634cf1e2fa71a56c6588e9d",
+        "06f5a581c15aa9a6e3903eecb8bf4932d96e223e",
         "LoRA study only",
     ),
     "server/service.py": (
