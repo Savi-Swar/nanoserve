@@ -1,0 +1,12 @@
+{
+ "parts": [
+  "gp_gate2",
+  "short_gp"
+ ],
+ "rc": {
+  "gp_gate2": 0,
+  "short_gp_vllm_first": 0,
+  "short_gp_nanoserve_first": 0
+ },
+ "minutes": 38.5
+}
