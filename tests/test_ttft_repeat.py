@@ -15,15 +15,19 @@ from tests.test_gprefill_default2 import REF, _baseline, _session
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _clock(d, mhz):
-    """Give every run of every arm a card sample at mhz(c, order, arm)."""
+def _clock(d, mhz, sample=None):
+    """Give every run of every arm a card sample at mhz(c, order, arm), or
+    sample(c, order, arm) as the whole gpu_during block when given."""
     for o in ("vllm_first", "nanoserve_first"):
         p = d / f"short_gp_{o}.json"
         x = json.loads(p.read_text())
         for cell in x["cells"]:
             arm = next(n for n, s in ARMS.items() if s == cell["server"])
-            m = mhz(cell["concurrency"], o, arm)
+            m = None if sample else mhz(cell["concurrency"], o, arm)
             for r in cell["runs"]:
+                if sample:
+                    r["gpu_during"] = sample(cell["concurrency"], o, arm)
+                    continue
                 r["gpu_during"] = {"n": 2, "sm_mhz_min": m, "sm_mhz_mean": m,
                                    "sm_mhz_max": m, "temp_c_max": 40.0,
                                    "power_w_mean": 60.0, "throttle_seen": []}  # fmt: skip
@@ -143,3 +147,92 @@ def test_the_wrapper_is_the_hot_sessions():
 
     w = _wrapper()
     assert w.REF == "8852c74a0920" and w.PARTS == "gp_gate2,short_gp"
+
+
+# --- the verifier's read of f15635b: the card check and "in each order" --------
+
+
+def _base(tmp_path, ratio):
+    """A reference whose vLLM mean is the session's over ratio(c, order)."""
+    from tests.test_gprefill_default2 import BASE, SCALE
+
+    cells = {
+        str(c): {o: {"vllm": {"mean": BASE["vllm"][1] * SCALE[c] * 1.001 / ratio(c, o)}}
+                 for o in ("vllm_first", "nanoserve_first")}
+        for c in (1, 8, 32)
+    }  # fmt: skip
+    p = tmp_path / "base.json"
+    p.write_text(json.dumps({"session": {"cells": cells}}))
+    return str(p)
+
+
+@pytest.mark.parametrize("cell", [(1, "vllm_first"), (8, "vllm_first"), (32, "vllm_first"),
+                                  (8, "nanoserve_first"), (32, "nanoserve_first")])  # fmt: skip
+def test_vllm_off_its_band_in_one_cell_and_order_voids_it(tmp_path, cell):
+    d = _clock(_session(tmp_path), lambda c, o, n: 1150.0)
+    ok = tr.summarize(str(d), REF, _base(tmp_path, lambda c, o: 1.0))
+    assert ok["row"]["row"] == "met"
+    s = tr.summarize(
+        str(d), REF, _base(tmp_path, lambda c, o: 0.95 if (c, o) == cell else 1.0)
+    )
+    assert s["row"] == {"row": "void", "why": "the card check"}
+
+
+def test_each_order_is_read_against_its_own_reference(tmp_path):
+    d = _clock(_session(tmp_path), lambda c, o, n: 1150.0)
+    # the second order's reference is 6% faster than the first's: the session
+    # is in band against the first and out of it against the second
+    s = tr.summarize(
+        str(d), REF, _base(tmp_path, lambda c, o: 1.0 if o == "vllm_first" else 0.94)
+    )
+    assert s["row"] == {"row": "void", "why": "the card check"}
+    got = s["items"]["3"]["got"]["vllm_vs_reference"]
+    assert all(
+        v[0] == pytest.approx(1.0) and v[1] == pytest.approx(0.94) for v in got.values()
+    )
+
+
+def test_the_check_reads_the_loaded_clock_not_the_plain_mean(tmp_path):
+    # an idle first sample of 300 MHz and three of 1,100: the plain mean is
+    # 900, the loaded mean (lowest sample left out) 1,100
+    def sample(c, o, n):
+        return {"n": 4, "sm_mhz_min": 300.0, "sm_mhz_mean": 900.0, "sm_mhz_max": 1100.0,
+                "temp_c_max": 40.0, "power_w_mean": 60.0, "throttle_seen": []}  # fmt: skip
+
+    d = _clock(_session(tmp_path), None, sample)
+    s = tr.summarize(str(d), REF, _baseline(tmp_path))
+    assert s["items"]["3"]["got"]["c1_mhz"] == [pytest.approx(1100.0)] * 6
+    assert s["row"]["row"] == "met"
+
+
+def _one_order(c0, n0, f):
+    def over(c, o, n, v):
+        return f(v) if (c, o, n) == (c0, "nanoserve_first", n0) else v
+
+    return over
+
+
+def test_item_5_needs_each_order(tmp_path):
+    # eager's first token at 1 is 39.5 ms: 44 ms in one order puts that
+    # order's delta at -17.5, outside -16 to -10
+    s = _run(tmp_path, _one_order(1, "eager", lambda v: (44.0, *v[1:])))
+    assert s["items"]["5"]["got"][0] == pytest.approx(26.0 - 39.5)
+    assert s["items"]["5"]["got"][1] == pytest.approx(26.0 - 44.0)
+    assert not s["items"]["5"]["hit"]
+
+
+def test_item_6_needs_each_order(tmp_path):
+    # the default at 8 at 0.93 of vLLM in one order only
+    s = _run(tmp_path, _one_order(8, "default", lambda v: (v[0], 68.2 * 0.93, *v[2:])))
+    assert s["items"]["6"]["got"][0] == pytest.approx(66.6 / 68.2)
+    assert s["items"]["6"]["got"][1] == pytest.approx(0.93)
+    assert not s["items"]["6"]["hit"]
+
+
+def test_items_1_and_2_read_the_run_and_the_gate(tmp_path):
+    good = _run(tmp_path)
+    assert good["items"]["1"]["hit"] and good["items"]["2"]["hit"]
+    bad_run = _run(tmp_path / "b", setup={"dirty": " M x"})
+    assert not bad_run["items"]["1"]["hit"] and bad_run["items"]["2"]["hit"]
+    bad_gate = _run(tmp_path / "c", gate_rc=1)
+    assert bad_gate["items"]["1"]["hit"] and not bad_gate["items"]["2"]["hit"]
