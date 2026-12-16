@@ -242,3 +242,12 @@ Reported, not predicted:
   off.
 - Cost: $1.54 and $1.78 of free credit for the two sessions, $3.32 of the
   $5 cap, $0 billed.
+
+## 2026-12-16: a correction to the scorer addendum
+
+The scorer addendum says the fix "cannot favour the prediction's row". That
+holds for the row, but the fix changes the score: the scorer as pushed at
+`62dc710` scores the rerun void, with items 1 and 7 missed, five of seven.
+Under the fix it scores seven of seven. Two of the seven hits, item 1 (the
+run as written) and item 7 (the row missed, which can only hit if the run
+counts), rest on that fix, made after the results were read.
