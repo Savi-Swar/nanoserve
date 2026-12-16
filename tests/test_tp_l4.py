@@ -325,7 +325,7 @@ def test_the_wrapper_pins_the_part():
     # changes the 12-14 pin lists, each at its blob with its reason (the
     # multi-LoRA graph path, all under self.lora; the TP session served no
     # adapters)
-    from tests.test_gprefill_default import LATER
+    from tests.test_gprefill_default import listed_violations
 
     ran = (
         "scripts/repro_t4.py",
@@ -336,10 +336,11 @@ def test_the_wrapper_pins_the_part():
         "serve.py",
     )
     changed = git("diff", "--name-only", REF, "HEAD", "--", *ran).stdout.split()
-    for f in changed:
-        assert f in LATER, f"{f}: changed since the pin and not listed"
-        blob = git("rev-parse", f"HEAD:{f}").stdout.strip()
-        assert blob == LATER[f][0], f"{f}: changed since it was listed"
+
+    def blob(f):
+        return git("rev-parse", f"HEAD:{f}").stdout.strip()
+
+    assert listed_violations(changed, blob) == []
 
 
 @pytest.mark.parametrize("r, apart", [(0.9, True), (1.0, False), (1.1, True)])
