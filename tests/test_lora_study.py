@@ -284,31 +284,69 @@ def test_the_study_runs_end_to_end_with_graphs_on_cpu(
     assert all("gpu_during" in g for g in res["env"]["row_gates"])
 
 
+def test_the_study_records_the_fused_attention_it_served(monkeypatch, tmp_path):
+    """NANOSERVE_FUSED_ATTN on (fra.FUSED_ATTN): main's use_triton_attention
+    installs the fused rope forward, and the tiny Qwen2 takes it (the no-Triton
+    torch path on CPU). Every condition's row and the env then carry the
+    served flag "1" and fused_rope true, not the off values."""
+    from server.kernels import fused_rope_attention as fra
+
+    monkeypatch.setattr(fra, "FUSED_ATTN", True)
+    before = fra.FALLBACK_CALLS
+    res = _run_main(monkeypatch, tmp_path, "cpu", "--graphs")
+    assert fra.FALLBACK_CALLS > before  # the fused forward ran
+    assert res["valid"] is True
+    assert res["env"]["fused_attn"] == "1"
+    assert set(res["conditions"]) == set(ls.conditions(True))
+    for c, row in res["conditions"].items():
+        assert row["fused_attn"] == res["env"]["fused_attn"], c
+        assert row["fused_rope"] is True, c
+
+
+_ALL = ls.conditions(True)
+
+
 @pytest.mark.parametrize(
-    "steps, reason",
+    "every, steps, reason",
     [
         # every step of base eager: it measured the fused eager step
         (
+            False,
             range(99),
             "replayed no graph: base; timed decode steps that did not replay: base 5",
         ),
         # one step of base eager: a mix of graphed and eager
-        ({2}, "timed decode steps that did not replay: base 1"),
+        (False, {2}, "timed decode steps that did not replay: base 1"),
+        # every step of every condition eager: still captured, so no off-CUDA
+        # note, though no condition replayed
+        (
+            True,
+            range(99),
+            "replayed no graph: "
+            + ", ".join(_ALL)
+            + "; timed decode steps that did not replay: "
+            + ", ".join(f"{c} 5" for c in _ALL),
+        ),
     ],
 )
 def test_a_captured_run_that_did_not_replay_every_step_is_refused(
-    monkeypatch, tmp_path, capsys, steps, reason
+    monkeypatch, tmp_path, capsys, every, steps, reason
 ):
-    """graphs_captured true (the stand-in) and base falling back to the eager
-    forward: the file is written, marked invalid with the reason, and the
-    study exits 1; it never says off CUDA."""
+    """graphs_captured true (the stand-in) and base, or every condition,
+    falling back to the eager forward: the file is written, marked invalid
+    with the reason, and the study exits 1; it never says off CUDA."""
     _stand_in(monkeypatch)
-    _fall_back(monkeypatch, lambda st: st.lora is None, steps)
+    _fall_back(monkeypatch, lambda st: every or st.lora is None, steps)
     res = _run_main(monkeypatch, tmp_path, "cpu", "--graphs", rc=1)
     assert res["env"]["graphs_captured"]
     assert res["valid"] is False and res["invalid_reason"] == reason
     out = capsys.readouterr().out
     assert "off CUDA" not in out and f"INVALID: {reason}" in out
+    if every:
+        named = reason.split(";")[0].removeprefix("replayed no graph: ").split(", ")
+        assert named == list(_ALL)
+        for c, row in res["conditions"].items():
+            assert row["decode_steps"] == {"graph": 0, "eager": 5}, c
     assert ls.refusal({"base": {"graph": 0, "eager": 5}}, False) is None
 
 
@@ -331,10 +369,12 @@ def test_each_condition_sums_its_own_decode_steps_over_runs(monkeypatch, tmp_pat
 
 
 def test_every_timed_run_records_clock_samples_taken_inside_it(monkeypatch, tmp_path):
-    """A fake GPU reader returns the number of the run_once call in flight (0
-    outside one). Each call made under a watch waits until the reader has
-    sampled it, so a watch that covers the call holds its number; every timed
-    run's gpu_during then tops out at its own call's number."""
+    """A fake GPU reader returns 1000 minus the number of the run_once call in
+    flight, and no sample outside one. Each call made under a watch waits
+    until the reader has sampled it, so a watch that covers the call holds its
+    value; every timed run's gpu_during then has only its own call's value as
+    min and max. A watch spanning several runs fails: its samples fall with
+    the run number, so its min or max is another run's."""
     import threading
 
     from bench import compare
@@ -343,9 +383,11 @@ def test_every_timed_run_records_clock_samples_taken_inside_it(monkeypatch, tmp_
     sampled = threading.Event()
 
     def fake_read():
-        if live["call"]:
-            sampled.set()
-        return {"sm_mhz": float(live["call"]), "temp_c": 50.0, "power_w": 30.0}
+        k = live["call"]
+        if not k:
+            return None  # between calls: no sample
+        sampled.set()
+        return {"sm_mhz": float(1000 - k), "temp_c": 50.0, "power_w": 30.0}
 
     class Watch(compare.GpuWatch):
         def __init__(self, interval=0.5, read=None):
@@ -383,7 +425,7 @@ def test_every_timed_run_records_clock_samples_taken_inside_it(monkeypatch, tmp_
     for g, k in zip(gates, timed):
         d = g["gpu_during"]
         assert d is not None and d["n"] >= 1, g
-        assert d["sm_mhz_max"] == k, (g, k)
+        assert d["sm_mhz_min"] == d["sm_mhz_max"] == 1000 - k, (g, k)
 
 
 def test_graph_fill_counts_a_graph_step(monkeypatch):
