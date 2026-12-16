@@ -484,7 +484,13 @@ def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
         # `self.lora is not None` or in the LoRA engine list; the session
         # served no adapters
         "server/lora.py": "LoRA only",
-        "server/paged_exec.py": "LoRA guards and set_rows, under self.lora",
+        "server/paged_exec.py": (
+            "LoRA guards and set_rows, under self.lora; a graph_steps counter"
+            " no step reads"
+        ),
+        # bench.lora_study --graphs and its replay counts; the session ran no
+        # LoRA study
+        "bench/lora_study.py": "LoRA study only",
         "server/service.py": "the engines that accept LoRA adapters",
     }
     assert set(changed) - {"scripts/repro_t4.py"} <= set(later), changed
