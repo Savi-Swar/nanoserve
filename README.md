@@ -17,7 +17,7 @@ HTTP API.
 | Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.2 ms** | vLLM: 90.9 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.6 ms | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
 | Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.11x vLLM's tok/s** in both orders with the fused attention launch on, ranges apart; level with vLLM at concurrency 8 | vLLM `0.34.0`, same session; with fused attention off, 1.05x in two sessions and 794.8 and 790.7 tok/s without nanoserve's cache; 1.08x in an earlier session where vLLM ran a repetition penalty | [report](docs/report.md#fused-attention-against-vllm), [fused, vLLM first](results/repro_t4_fused/headline_fused_vllm_first.md), [fused, nanoserve first](results/repro_t4_fused/headline_fused_nanoserve_first.md), [off, vLLM first](results/plain_t4_shared_vllm_first.md), [off, nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
-| Short prompts vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults, vLLM decoding plain greedy) | **97% of vLLM's tok/s at concurrency 8** in both orders, which meets the roadmap's 90%; 97% at 1 and 95% to 96% at 32; vLLM ahead with ranges apart in every cell | vLLM `0.34.0`, same session; the same engine with the fused attention launch off, 0.895 and 0.899 of vLLM at 8; time to first token at concurrency 1 is 1.48 and 1.50 times vLLM's with the prefill eager; with the captured prefill, the default since, it is 0.83 times vLLM's in both orders of a later session, on a card that ran hot and slowed vLLM, so that row is not called met ([outcome](docs/gprefill_default_2.md#2026-12-14-the-outcome)) | [prediction and outcome](docs/fused_default.md#2026-12-14-the-outcome), [summary](results/fused_default/summary.md) |
+| Short prompts vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults, vLLM decoding plain greedy) | **97% of vLLM's tok/s at concurrency 8** in both orders, which meets the roadmap's 90%; 97% at 1 and 95% to 96% at 32; vLLM ahead with ranges apart in every cell | vLLM `0.34.0`, same session; the same engine with the fused attention launch off, 0.895 and 0.899 of vLLM at 8; time to first token at concurrency 1 is 1.48 and 1.50 times vLLM's with the prefill eager; with the captured prefill, the default since, it is 0.83 times vLLM's in both orders of a later session, on a card that ran hot and slowed vLLM, so that session did not decide the row ([outcome](docs/gprefill_default_2.md#2026-12-14-the-outcome)); **run again on a card at its usual clock it is 0.98 and 0.97 times vLLM's, which meets the roadmap's 1.10** ([repeat](docs/ttft_repeat.md#2026-12-16-the-outcome)) | [prediction and outcome](docs/fused_default.md#2026-12-14-the-outcome), [summary](results/fused_default/summary.md) |
 | 7B on one GPU vs vLLM (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, both servers caching prefixes, tensor-core attention kernel, the engine's defaults) | **1.01x vLLM's tok/s on short prompts and on shared prefix**, ranges apart in each order (1.01x to 1.02x); with the per-head kernel it was 0.97x and 0.92x, vLLM ahead | vLLM `0.34.0`, same session; at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order | [report](docs/l4_pack_attn.md#result), [short, vLLM first](results/l4_pack_attn/short_pp_vllm_first.md), [shared, vLLM first](results/l4_pack_attn/headline_pp_vllm_first.md), [per-head run](docs/one_gpu_7b.md#result) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
@@ -811,13 +811,28 @@ concurrency 1, and vLLM slowed more than nanoserve did: its first token
 went from 27.1 and 26.1 ms on 12-14 to 39.5 and 39.8. Against vLLM's
 12-14 figures the default's would be 1.21 and 1.27 times. vLLM's arms
 also ran at a lower clock than nanoserve's in every cell, which may
-favour nanoserve. A repeat on a card at its usual clock is the open
-check. The prediction hit four of its ten items: the gains were
+favour nanoserve. A repeat on a card at its usual clock decided the row
+(next paragraph). The prediction hit four of its ten items: the gains were
 larger than its bands, and its check on the card failed. These times are
 measured with the padded and captured prefill, whose output is not
 token-identical to the eager path (see above); this is not a claim of
 identical output to the old path ([outcome](docs/gprefill_default_2.md#2026-12-14-the-outcome),
 [summary](results/gprefill_default/summary.json)).
+
+**The first-token row, run again.** The same session, pre-registered
+again with a check on the card stated first
+([docs/ttft_repeat.md](docs/ttft_repeat.md)), ran on a Modal T4 that
+passed it: vLLM served 1.009 to 1.014 of its 12-14 tokens per second in
+every cell, and every arm at concurrency 1 ran at 1,224 to 1,249 MHz.
+The captured prefill's first token at concurrency 1 is 26.3 and 26.5 ms
+against vLLM's 27.0 and 27.2, 0.976 and 0.974 times, so the roadmap's row
+(within 1.10 times vLLM's) is met in each order. The eager prefill's was
+39.5 and 40.2 ms. The prediction hit seven of seven. At concurrency 8 the
+first token is still 1.36 and 1.22 times vLLM's; the row is at
+concurrency 1 only. These are measured with the padded and captured
+prefill, whose output is not token-identical to the eager path
+([outcome](docs/ttft_repeat.md#2026-12-16-the-outcome),
+[summary](results/ttft_repeat/summary.json)).
 
 **Tensor parallel on two T4s.** `Qwen/Qwen2.5-3B-Instruct` served with
 `--tp 2` is slower than on one T4: 0.74x the single-GPU tokens/s at
