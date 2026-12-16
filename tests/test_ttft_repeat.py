@@ -236,3 +236,95 @@ def test_items_1_and_2_read_the_run_and_the_gate(tmp_path):
     assert not bad_run["items"]["1"]["hit"] and bad_run["items"]["2"]["hit"]
     bad_gate = _run(tmp_path / "c", gate_rc=1)
     assert bad_gate["items"]["1"]["hit"] and not bad_gate["items"]["2"]["hit"]
+
+
+# --- 2026-12-16: the outcome ----------------------------------------------------
+
+PREDICTION_BYTES = 3735
+PUSHED = "f15635b12df5c56d349028efd3428e2ef78e082b"
+RSESSION = ROOT / "results" / "ttft_repeat" / "session"
+RSUMMARY = ROOT / "results" / "ttft_repeat" / "summary.json"
+
+
+def _outcome() -> str:
+    import subprocess
+
+    raw = (ROOT / "docs" / "ttft_repeat.md").read_bytes()
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/ttft_repeat.md"], cwd=ROOT, capture_output=True
+    ).stdout
+    assert len(pushed) == PREDICTION_BYTES and raw[:PREDICTION_BYTES] == pushed
+    return " ".join(raw[PREDICTION_BYTES:].decode().split())
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    setup = json.loads((RSESSION / "setup.result.json").read_text())
+    assert setup["sha"].startswith("8852c74a0920") and not setup["dirty"]
+    done = json.loads((RSESSION / "done.result.json").read_text())
+    assert set(done["rc"].values()) == {0} and len(done["rc"]) == 3
+    got = json.loads(json.dumps(tr.summarize(str(RSESSION), "8852c74a0920")))
+    assert got == json.loads(RSUMMARY.read_text())
+    assert all(v["hit"] for v in got["items"].values()) and len(got["items"]) == 7
+    assert got["row"] == {"row": "met", "why": None}
+
+
+def test_the_outcome_states_what_the_files_show():
+    s = json.loads(RSUMMARY.read_text())
+    c, d = s["session"]["cells"], _outcome()
+    O = ("vllm_first", "nanoserve_first")
+    assert d.startswith("## 2026-12-16: the outcome") and "pushed at 14:41:52Z" in d
+    assert "fc-01M9ZMTZ709RVTD88BTVB13WDQ" in d and "Seven of seven." in d
+    card = s["items"]["3"]["got"]
+    vs = [v for g in card["vllm_vs_reference"].values() for v in g]
+    assert f"{min(vs):.3f} to {max(vs):.3f} of its reference" in d
+    assert f"{min(card['c1_mhz']):,.0f} to {max(card['c1_mhz']):,.0f} MHz" in d
+    temps = [
+        c[k][o][a]["gpu"]["temp_c_max"]
+        for k in c
+        for o in O
+        for a in ("vllm", "default", "eager")
+    ]
+    assert f"at {min(temps):.0f} to {max(temps):.0f} °C" in d
+    one = {o: c["1"][o] for o in O}
+    for k in ("default", "vllm", "eager"):
+        a, b = (f"{one[o][k]['ttft_p50_ms']:.1f}" for o in O)
+        assert f"{a} and {b}" in d, k
+    r = [one[o]["ttft_default_over_vllm"] for o in O]
+    assert (
+        f"{r[0]:.3f} and {r[1]:.3f} times, under the roadmap's 1.10" in d
+        and max(r) <= 1.10
+    )
+    r8 = [
+        c["8"][o]["default"]["ttft_p50_ms"] / c["8"][o]["vllm"]["ttft_p50_ms"]
+        for o in O
+    ]
+    assert f"{r8[0]:.2f} and {r8[1]:.2f} times vLLM's" in d
+    table = (
+        (ROOT / "docs" / "ttft_repeat.md")
+        .read_text()
+        .split("## 2026-12-16: the outcome")[1]
+    )
+    seen = []
+    for line in table.splitlines():
+        if line.startswith("| ") and line[2:4].strip().isdigit():
+            k = line[2:4].strip()
+            assert (
+                line.rstrip(" |").rsplit("| ", 1)[1].startswith("yes")
+                == s["items"][k]["hit"]
+            )
+            seen.append(k)
+    assert seen == [str(i) for i in range(1, 8)]
+    t = [c[k][o]["default_eager_text"]["same"] for k in ("1", "8", "32") for o in O]
+    assert t == [7, 7, 27, 25, 23, 23] and "25 and 27 of 32 at 8, 23 of 32 at 32" in d
+
+
+def test_the_readme_calls_the_row_met():
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        "which meets the roadmap's 1.10** ([repeat](docs/ttft_repeat.md#2026-12-16-the-outcome))"
+        in readme
+    )
+    assert (
+        "is met in each order" in readme
+        and "The prediction hit seven of seven." in readme
+    )

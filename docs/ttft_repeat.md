@@ -80,3 +80,47 @@ Written before the run:
   3B row; this is the 1.5B model.
 - The card check reads the clock and vLLM's speed; it cannot show the card
   matches the reference in every respect.
+
+## 2026-12-16: the outcome
+
+The prediction was pushed at 14:41:52Z (the branch's creation time in the
+activity API). The session was spawned after it, on a Modal T4C4 on free
+credits: call `fc-01M9ZMTZ709RVTD88BTVB13WDQ`, main `162a9e0`'s wrapper
+unmodified, checked out at its pin `8852c74` with a clean tree. Setup took
+1.4 minutes and the parts 38.5, every part rc 0. Files are in
+[session](../results/ttft_repeat/session/), scored into
+[summary.json](../results/ttft_repeat/summary.json).
+
+**The card passed its check.** vLLM served 1.009 to 1.014 of its reference
+tokens per second in every cell and order. Every arm at concurrency 1 ran
+at a mean loaded clock of 1,224 to 1,249 MHz, and every arm stayed at 37
+to 42 °C. The gate passed again (six of six, the same 9 flips at 0 to 2
+ulps).
+
+| item | prediction | vLLM first | eager first | hit |
+| --- | --- | --- | --- | --- |
+| 1 | the run as written | yes | yes | yes |
+| 2 | the gate passes | yes | yes | yes |
+| 3 | the card passes its check | yes | yes | yes |
+| 4 | TTFT p50 c1, default / vLLM: 0.92 to 1.08 | 0.976 | 0.974 | yes |
+| 5 | TTFT p50 c1, default − eager: −16 to −10 ms | −13.2 | −13.8 | yes |
+| 6 | tok/s c8, default / vLLM: 0.95 to 1.00 | 0.974 | 0.977 | yes |
+| 7 | the c1 parity row not met | 0.981 | 0.979 | yes |
+
+Seven of seven.
+
+**The row is met.** The default's first token at concurrency 1 is 26.3 and
+26.5 ms, against vLLM's 27.0 and 27.2: 0.976 and 0.974 times, under the
+roadmap's 1.10 in each order, on a card that passed the check stated
+before the run. With the eager prefill it is 39.5 and 40.2 ms.
+
+Reported, not predicted:
+
+- At concurrency 8 the default's first token is 1.36 and 1.22 times
+  vLLM's (63.6 and 62.2 ms against 46.8 and 50.9), and at 32 it is 1.13
+  and 1.31 times. The roadmap's row is at concurrency 1 only.
+- Tokens per second, default over eager: 1.007 at 1 in each order, 1.005 and
+  1.007 at 8, 1.019 and 1.023 at 32. Time per output token is the same to
+  0.02 ms.
+- Text, default against eager: 7 of 8 prompts the same at concurrency 1,
+  25 and 27 of 32 at 8, 23 of 32 at 32, in each order.

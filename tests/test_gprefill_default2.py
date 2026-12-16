@@ -824,7 +824,7 @@ def test_the_outcome_table_hit_column_and_the_row_call():
     assert "It does not mark the row met against the 12-14 figures." in d
     readme = " ".join((ROOT / "README.md").read_text().split())
     assert "That figure is not called met." in readme
-    assert "so that row is not called met" in readme
+    assert "so that session did not decide the row" in readme
     assert "The prediction hit four of its ten items" in readme
     assert sum(v["hit"] for v in s["items"].values()) == 4
 
