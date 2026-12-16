@@ -93,7 +93,8 @@ skipped, both studies rc 0, 537 s in all. Files are in
 
 Six of seven.
 
-**The row is missed, narrowly.** On the graphed engine, 50 adapters with
+**The row is missed: half a point over 5% with every row on a different
+adapter, 3.7 points over while hot-swapping.** On the graphed engine, 50 adapters with
 every row on a different one cost 5.5% through the delta kernel (1,083.7
 tokens/s, 1,075.4 to 1,101.5, against 1,147.0, 1,120.7 to 1,189.9, for
 the plain model), and 8.7% while hot-swapping (1,047.4). Eager, in the
@@ -107,8 +108,10 @@ Item 5 missed: the two-matmul path under graphs costs 27.0% (837.1
 tokens/s), above the band's 25%; it was more than the kernel's, as
 predicted. Under graphs it gathers every row's adapter weights on every
 step, which the eager path cached; the kernel reads the bank by slot and is
-29.5% faster here (28.4% hot-swapping), where eager the two are within
-noise.
+29.5% faster here (28.4% hot-swapping). Eager, the two are within noise
+with every row on a different adapter (0.7%); while hot-swapping the
+kernel is 4.5% faster there, outside noise (446.1, 443.5 to 449.7,
+against 426.7, 423.2 to 430.2).
 
 Reported, not predicted:
 
@@ -117,10 +120,12 @@ Reported, not predicted:
   the two-matmul path. The session has no idle condition through the
   kernel.
 - The graphed study ran at the T4's power cap: `sw_power_cap` in 67% to
-  89% of each run's clock samples, 59 to 70 W. The kernel arms ran at a
+  89% of each run's clock samples, at a mean of 59 to 70 W per run. The kernel arms ran at a
   lower clock (mean 1,218 to 1,290 MHz per run) than the plain model
   (1,270 to 1,391); the costs above are as the card ran, that lower clock
-  included. The eager study ran at 1,536 to 1,577 MHz.
+  included. The two-matmul arms ran at about the plain model's clock or
+  above (1,268 to 1,452 MHz per run), so the gap can only have raised the
+  kernel arms' costs, not theirs. The eager study ran at 1,536 to 1,577 MHz.
 - Hot-swapping replaces one adapter every 8 steps, 15 swaps a run.
 - GPU time: 537 s of kernel log, about 0.15 GPU-hours of the Kaggle week,
   logged in the ledger.

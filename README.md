@@ -1522,8 +1522,10 @@ the load rose to 2.9).
   adapters through a capturable path, and on a Kaggle T4 the same 50
   adapters with every row on a different one cost 5.5% through the kernel
   and 8.7% while hot-swapping, against 19.5% and 20.9% on the eager engine
-  in the same session: still a miss against 5%, by half a point. The plain
-  model runs 1,147.0 tokens/s graphed against 564.0 eager, so with adapters
+  in the same session: still a miss against 5%, half a point over with
+  every row on a different adapter and 3.7 points over while hot-swapping.
+  The plain model runs 1,147.0 tokens/s graphed against 564.0 eager, so with
+  adapters
   the graphed engine serves 1.92 times what the eager one serves without
   them. Under graphs every row runs the adapter math, so rows on the base
   model pay too (23.4%, measured on the two-matmul path only), and the

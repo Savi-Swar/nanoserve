@@ -536,7 +536,21 @@ def test_the_outcome_states_what_the_files_show():
     assert f"costs {pct(g, 'mixed')} ({g['mixed']['mean']:.1f}" in d
     assert f"is {100 * g['mixed_k']['vs_matmul']['change']:.1f}% faster here" in d
     assert f"({100 * g['hotswap_k']['vs_matmul']['change']:.1f}% hot-swapping)" in d
+    # eager, the kernel and the two matmuls are within noise with every row
+    # on a different adapter, not while hot-swapping
     assert e["mixed_k"]["vs_matmul"]["within_noise"]
+    assert not e["hotswap_k"]["vs_matmul"]["within_noise"]
+    assert f"different adapter ({100 * e['mixed_k']['vs_matmul']['change']:.1f}%)" in d
+    hk, hm = e["hotswap_k"], e["hotswap"]
+    assert (
+        f"kernel is {100 * hk['vs_matmul']['change']:.1f}% faster there, outside noise "
+        f"({hk['mean']:.1f}, {hk['min']:.1f} to {hk['max']:.1f}, against "
+        f"{hm['mean']:.1f}, {hm['min']:.1f} to {hm['max']:.1f})"
+    ) in d
+    # the row misses on both kernel arms, by these margins
+    over = [100 * g[k]["cost_vs_base"] - 5 for k in ("mixed_k", "hotswap_k")]
+    assert round(over[0], 1) == 0.5 and "half a point over 5%" in d
+    assert f"{over[1]:.1f} points over while hot-swapping" in d
     assert f"Idle costs {pct(g, 'idle')}" in d
     # every timed decode step replayed, in every graphed condition
     n = {c: r["decode_steps"] for c, r in g.items()}
@@ -550,6 +564,13 @@ def test_the_outcome_states_what_the_files_show():
     k = mhz["mixed_k"] + mhz["hotswap_k"]
     assert f"(mean {min(k):,.0f} to {max(k):,.0f} MHz per run)" in d
     assert f"plain model ({min(mhz['base']):,.0f} to {max(mhz['base']):,.0f})" in d
+    mm = mhz["idle"] + mhz["mixed"] + mhz["hotswap"]
+    assert (
+        min(mm) >= min(mhz["base"]) - 5
+        and f"({min(mm):,.0f} to {max(mm):,.0f} MHz per run)" in d
+    )
+    pw = [x["gpu_during"]["power_w_mean"] for x in gates]
+    assert f"a mean of {min(pw):.0f} to {max(pw):.0f} W per run" in d
     share = [x["gpu_during"]["throttle_share"] for x in gates]
     assert f"{100 * min(share):.0f}% to {100 * max(share):.0f}% of each run" in d
     assert all("sw_power_cap" in x["gpu_during"]["throttle_seen"] for x in gates)

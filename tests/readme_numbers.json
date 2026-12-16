@@ -3071,7 +3071,10 @@
   },
   {
    "text": "3.7",
-   "expr": "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']",
+   "expr": [
+    "j('results/attnv2_t4_summary.json')['verify_over_per_row_quiet_max']",
+    "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['hotswap_k']['cost_vs_base']-5"
+   ],
    "fmt": "{:.1f}"
   },
   {
