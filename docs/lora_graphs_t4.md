@@ -124,7 +124,7 @@ Reported, not predicted:
   lower clock (mean 1,218 to 1,290 MHz per run) than the plain model
   (1,270 to 1,391); the costs above are as the card ran, that lower clock
   included. The two-matmul arms ran at about the plain model's clock or
-  above (1,268 to 1,452 MHz per run), so the gap can only have raised the
+  above (1,268 to 1,452 MHz per run), so the gap most likely raised the
   kernel arms' costs, not theirs. The eager study ran at 1,536 to 1,577 MHz.
 - Hot-swapping replaces one adapter every 8 steps, 15 swaps a run.
 - GPU time: 537 s of kernel log, about 0.15 GPU-hours of the Kaggle week,
