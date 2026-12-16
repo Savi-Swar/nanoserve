@@ -494,16 +494,35 @@ def pin_violations(changed, added, blob, later=LATER) -> list[str]:
     not listed in `later`, or listed with other content than its blob there;
     an added file that is not a scorer one level under bench/. Parts added
     to scripts/repro_t4.py are checked by line counts in the test."""
+    rest = [f for f in changed if f != "scripts/repro_t4.py"]
+    bad = listed_violations(rest, blob, later)
+    bad += [f"{f}: added, not a scorer" for f in added if not SCORER.fullmatch(f)]
+    return bad
+
+
+def listed_violations(changed, blob, later=LATER) -> list[str]:
+    """Every changed file must be listed in `later` with the blob it has now.
+    No exceptions here: the TP pin (tests/test_tp_l4.py) calls this as is,
+    scripts/repro_t4.py included."""
     bad = []
     for f in changed:
-        if f == "scripts/repro_t4.py":
-            continue
         if f not in later:
             bad.append(f"{f}: changed since the pin and not listed")
         elif blob(f) != later[f][0]:
             bad.append(f"{f}: changed since it was listed")
-    bad += [f"{f}: added, not a scorer" for f in added if not SCORER.fullmatch(f)]
     return bad
+
+
+def test_listed_violations_has_no_exceptions():
+    later = {"server/a.py": ("b1", "why")}
+    assert listed_violations(["server/a.py"], lambda f: "b1", later) == []
+    assert listed_violations(["scripts/repro_t4.py"], lambda f: "b1", later) == [
+        "scripts/repro_t4.py: changed since the pin and not listed"
+    ]
+    assert listed_violations(["server/c.py", "server/a.py"], lambda f: "b9", later) == [
+        "server/c.py: changed since the pin and not listed",
+        "server/a.py: changed since it was listed",
+    ]
 
 
 def test_pin_violations_catches_each_unlisted_change():
