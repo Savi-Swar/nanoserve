@@ -470,7 +470,18 @@ def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
     assert len(w.REF) == 12
     assert git("merge-base", "--is-ancestor", w.REF, "HEAD").returncode == 0
     ran = ("bench/", "server/", "scripts/repro_t4.py")
-    assert git("diff", "--quiet", w.REF, "HEAD", "--", *ran).returncode == 0
+    # no file the pinned session ran has changed since; files added after it
+    # (later scorers, such as bench/ttft_repeat_summary.py) are not run there
+    assert (
+        git("diff", "--quiet", "--diff-filter=a", w.REF, "HEAD", "--", *ran).returncode
+        == 0
+    )
+    added = git(
+        "diff", "--name-only", "--diff-filter=A", w.REF, "HEAD", "--", *ran
+    ).stdout.split()
+    assert all(f.startswith("bench/") and f.endswith("_summary.py") for f in added), (
+        added
+    )
     # the pin has the gate, the parts and the default
     assert (
         'if "short_gp" in PARTS:' in git("show", f"{w.REF}:scripts/repro_t4.py").stdout
