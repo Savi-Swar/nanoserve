@@ -321,7 +321,12 @@ def test_the_wrapper_pins_the_part():
         '-        "nvidia-smi -L && nvidia-smi topo -m && nproc && free -g",'
     ], gone
     assert git("merge-base", "--is-ancestor", FIRST_REF, REF).returncode == 0
-    # nothing the session runs has changed since the pin
+    # nothing the session runs has changed since the pin, beyond the later
+    # changes the 12-14 pin lists, each at its blob with its reason (the
+    # multi-LoRA graph path, all under self.lora; the TP session served no
+    # adapters)
+    from tests.test_gprefill_default import LATER
+
     ran = (
         "scripts/repro_t4.py",
         "bench/compare.py",
@@ -330,7 +335,11 @@ def test_the_wrapper_pins_the_part():
         "server",
         "serve.py",
     )
-    assert git("diff", "--quiet", REF, "HEAD", "--", *ran).returncode == 0
+    changed = git("diff", "--name-only", REF, "HEAD", "--", *ran).stdout.split()
+    for f in changed:
+        assert f in LATER, f"{f}: changed since the pin and not listed"
+        blob = git("rev-parse", f"HEAD:{f}").stdout.strip()
+        assert blob == LATER[f][0], f"{f}: changed since it was listed"
 
 
 @pytest.mark.parametrize("r, apart", [(0.9, True), (1.0, False), (1.1, True)])

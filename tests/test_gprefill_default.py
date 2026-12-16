@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -461,6 +462,65 @@ def test_the_why_quotes_the_profile_and_the_last_session():
     assert round(abs(shift_b), 1) == round(abs(shift), 1)
 
 
+# Files changed since the 12-14 pin for work its session does not run: each
+# pinned to its exact content (git blob) with the reason. A later change to
+# one of them fails the pin test until it is listed again here with its new
+# blob and reason; an unlisted change fails it outright.
+LATER = {
+    # the multi-LoRA graph path: every change is under `self.lora is not
+    # None` or in the LoRA engine list; the session served no adapters
+    "server/lora.py": ("5ed7ac19bea798fbe1ec78a0a3b0313be89a2b46", "LoRA only"),
+    "server/paged_exec.py": (
+        "0fcbb0a551070a68bade1cdb624fdc1f33ad89a6",
+        "LoRA guards, set_rows before the replay check, under self.lora",
+    ),
+    "server/service.py": (
+        "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
+        "the engines that accept LoRA adapters",
+    ),
+}
+SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
+
+
+def pin_violations(changed, added, blob, later=LATER) -> list[str]:
+    """What breaks the pin: a file the pinned session runs changed since and
+    not listed in `later`, or listed with other content than its blob there;
+    an added file that is not a scorer one level under bench/. Parts added
+    to scripts/repro_t4.py are checked by line counts in the test."""
+    bad = []
+    for f in changed:
+        if f == "scripts/repro_t4.py":
+            continue
+        if f not in later:
+            bad.append(f"{f}: changed since the pin and not listed")
+        elif blob(f) != later[f][0]:
+            bad.append(f"{f}: changed since it was listed")
+    bad += [f"{f}: added, not a scorer" for f in added if not SCORER.fullmatch(f)]
+    return bad
+
+
+def test_pin_violations_catches_each_unlisted_change():
+    later = {"server/a.py": ("b1", "why")}
+
+    def blob(f):
+        return {"server/a.py": "b1", "server/c.py": "b3"}.get(f, "b2")
+
+    ok = pin_violations(["server/a.py", "scripts/repro_t4.py"], [], blob, later)
+    assert ok == []
+    assert pin_violations(["server/c.py"], [], blob, later)  # unlisted
+    assert pin_violations(["server/a.py"], [], lambda f: "b9", later)  # new content
+    assert pin_violations(["server/a.py.bak"], [], blob, later)  # not a prefix match
+    assert pin_violations(["bench/x.py"], [], blob, later)  # bench is run too
+    assert pin_violations([], ["bench/x_summary.py"], blob, later) == []
+    for f in (
+        "bench/sub/x_summary.py",
+        "bench/x.py",
+        "server/x_summary.py",
+        "bench/x_summary.py.orig",
+    ):
+        assert pin_violations([], [f], blob, later) == [f"{f}: added, not a scorer"]
+
+
 def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
     w = _wrapper()
 
@@ -477,16 +537,16 @@ def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():
     changed = git(
         "diff", "--name-only", "--diff-filter=a", w.REF, "HEAD", "--", *ran
     ).stdout.split()
-    assert changed in ([], ["scripts/repro_t4.py"]), changed
     num = git("diff", "--numstat", w.REF, "HEAD", "--", "scripts/repro_t4.py")
     assert all(line.split()[1] == "0" for line in num.stdout.splitlines()), num.stdout
     added = git(
         "diff", "--name-only", "--diff-filter=A", w.REF, "HEAD", "--", *ran
     ).stdout.split()
-    assert all(
-        f.startswith("bench/") and f.count("/") == 1 and f.endswith("_summary.py")
-        for f in added
-    ), added
+
+    def blob(f):
+        return git("rev-parse", f"HEAD:{f}").stdout.strip()
+
+    assert pin_violations(changed, added, blob) == []
     pinned_parts = w.PARTS.split(",")
     assert "tp_l4" not in pinned_parts
     # the pin has the gate, the parts and the default
