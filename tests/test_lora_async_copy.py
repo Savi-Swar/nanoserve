@@ -231,3 +231,22 @@ def test_async_and_sync_banks_hold_the_same_weights(fake_cuda, adapters, monkeyp
     for g in a._packs:
         assert torch.equal(a._packs[g][0], s._packs[g][0])
     assert a.slots == s.slots and a.scale == s.scale
+
+
+def test_drain_lands_every_copy_and_its_held_unloads(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.load("y", adapters["y"])
+    bank.apply_pending()
+    bank.unload("y")
+    bank.drain()
+    assert not bank._inflight and not bank._pending
+    assert set(bank.slots) == {"x"}
+    assert all(ev.syncs == 1 for ev in fake_cuda.made)
+
+
+def test_drain_on_a_sync_bank_is_apply_pending(adapters):
+    bank = LoRABank(tiny_runner().model, max_adapters=3, max_rank=8)
+    bank.load("x", adapters["x"])
+    bank.drain()
+    assert set(bank.slots) == {"x"} and not bank._pending

@@ -423,3 +423,20 @@ def test_the_bank_reads_the_kernel_flag_from_the_environment(monkeypatch):
     assert on.kernel is False  # an explicit argument wins
     monkeypatch.setenv("NANOSERVE_LORA_KERNEL", "0")
     assert LoRABank(tiny_runner().model, max_adapters=2, max_rank=4).kernel is False
+
+
+def test_an_unload_of_a_queued_load_lands_it_then_removes_it(adapters):
+    """names() lists a queued load, so unload() accepts it (a server's admin
+    thread, or the study's load thread, can get there before the engine has
+    applied the load); applied in order, the load lands and is removed."""
+    m = tiny_runner()
+    bank = LoRABank(m.model, max_adapters=4, max_rank=8)
+    bank.load("x", adapters["x"])
+    assert bank.names() == ["x"]
+    bank.unload("x")
+    bank.apply_pending()
+    assert "x" not in bank.slots and bank.names() == []
+    with pytest.raises(KeyError):
+        bank.unload("x")
+    with pytest.raises(KeyError):
+        bank.unload("never")

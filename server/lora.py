@@ -354,8 +354,16 @@ class LoRABank:
             self._pending.append(("load", name, free[0], staged, scale))
 
     def unload(self, name: str) -> None:
+        """Queue `name`'s removal. Any name names() lists is accepted: loaded,
+        still copying, or a load still queued (applied in order, so the load
+        lands and is then removed)."""
         with self._lock:
-            if name not in self.slots and all(p[0] != name for p in self._inflight):
+            known = (
+                name in self.slots
+                or any(p[0] == name for p in self._inflight)
+                or any(p[0] == "load" and p[1] == name for p in self._pending)
+            )
+            if not known:
                 raise KeyError(name)
             self._pending.append(("unload", name))
 
@@ -406,6 +414,18 @@ class LoRABank:
             self.epoch += 1
             if wait is not None and any(p[0] == wait for p in self._inflight):
                 self._land(wait)  # a request names it: wait for its copy
+
+    def drain(self) -> None:
+        """Engine thread: apply every queued change and wait for every copy
+        in flight, so slots, names and the pinned pool are settled."""
+        self.apply_pending()
+        if self._inflight:
+            with self._lock:
+                for item in self._inflight:
+                    item[3].synchronize()
+                if self._land():
+                    self.epoch += 1
+        self.apply_pending()  # unloads held for loads that have now landed
 
     def _set_scale(self, slot: int, value: float) -> None:
         self.scale[slot] = value

@@ -27,6 +27,21 @@ path inside one process:
                          adapter math, so idle_k is the base rows' cost on the
                          graphed engine's default path
 
+With --swap-ab (needs --kernel-ab) three more hot-swap arms on the kernel
+path run in the same rotation, a 2x2 over where a swap's work happens:
+
+    hotswap_k    (above) load() inline on the decode loop's thread; the
+                 bank copies each adapter from pageable memory, blocking
+    hotswap_kt   load() on a worker thread, as a server's HTTP thread calls
+                 it; the copy as hotswap_k
+    hotswap_ka   load() inline; the bank stages into pinned buffers and
+                 copies on a side stream (LoRABank(async_copy=True)),
+                 committing the slot when the copy's event has completed
+    hotswap_kat  both: load() on the worker thread, the copy async
+
+Every timed run records the host time spent in the bank's load() (staging)
+and apply_pending() (where the copies are issued) inside its timed window.
+
 With --graphs every condition, base included, runs on the state engine
 paged_fused_graph serves with (fused attention, CUDA-graph decode bucketed up
 to --batch), so the cost is graphed-with-adapters against graphed-plain.
@@ -57,6 +72,7 @@ import json
 import os
 import statistics
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import torch
 
@@ -66,8 +82,32 @@ CONDITIONS = ("base", "idle", "mixed", "hotswap")
 KERNEL_CONDITIONS = ("idle_k", "mixed_k", "hotswap_k")
 
 
-def conditions(kernel_ab: bool) -> tuple[str, ...]:
-    return CONDITIONS + (KERNEL_CONDITIONS if kernel_ab else ())
+SWAP_CONDITIONS = ("hotswap_kt", "hotswap_ka", "hotswap_kat")
+
+
+def conditions(kernel_ab: bool, swap_ab: bool = False) -> tuple[str, ...]:
+    out = CONDITIONS + (KERNEL_CONDITIONS if kernel_ab else ())
+    return out + (SWAP_CONDITIONS if swap_ab else ())
+
+
+def arm(cond: str) -> tuple[str, bool, bool, bool]:
+    """(condition, kernel path, async copy, load() on a worker thread)."""
+    name, _, suf = cond.partition("_")
+    return name, "k" in suf, "a" in suf, "t" in suf
+
+
+# host seconds inside the bank's load() and apply_pending() during the last
+# run_once's timed window (load() on the worker thread too, for a _t arm)
+LAST_HOST: dict = {}
+
+
+def _swap(bank, k: int, pool) -> None:
+    """Hot swap number k: out with a loaded adapter, in with a fresh one.
+    The victim is picked here, so on a worker thread the swaps keep the
+    inline order."""
+    live = bank.names()
+    bank.unload(live[k % len(live)])
+    bank.load(f"hot{k}", pool[k % len(pool)])
 
 
 # each kernel condition against the condition it replaces
@@ -147,8 +187,7 @@ def run_once(runner, bank, cond, prompts, a, pool):
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
-    bank.kernel = cond.endswith("_k")
-    cond = cond.removesuffix("_k")
+    cond, bank.kernel, bank.async_copy, thread = arm(cond)
     if cond == "base":
         bank.detach()
         runner.lora = None
@@ -177,6 +216,26 @@ def run_once(runner, bank, cond, prompts, a, pool):
         runner, num_blocks=per_seq * len(prompts) + 8, **state_kwargs(a)
     )
     swaps = 0
+    host = {"load_s": 0.0, "loads": 0, "apply_s": 0.0, "applies": 0}
+    real_load, real_apply = bank.load, bank.apply_pending
+
+    def timed(fn, key, count):
+        def call(*x, **k):
+            t = time.perf_counter()
+            try:
+                return fn(*x, **k)
+            finally:
+                host[key] += time.perf_counter() - t
+                host[count] += 1
+
+        return call
+
+    bank.load, bank.apply_pending = (
+        timed(real_load, "load_s", "loads"),
+        timed(real_apply, "apply_s", "applies"),
+    )
+    worker = ThreadPoolExecutor(1) if thread else None
+    jobs = []
     runner.sync()
     t0 = time.perf_counter()
     state.add(reqs)
@@ -194,25 +253,32 @@ def run_once(runner, bank, cond, prompts, a, pool):
             state.evict(done)
         step += 1
         if cond == "hotswap" and step % a.swap_every == 0:
-            # out with the oldest-loaded adapter, in with a fresh one
-            live = bank.names()
-            victim = live[swaps % len(live)]
-            bank.unload(victim)
-            bank.load(f"hot{swaps}", pool[swaps % len(pool)])
+            if worker is not None:
+                jobs.append(worker.submit(_swap, bank, swaps, pool))
+            else:
+                _swap(bank, swaps, pool)
             swaps += 1
+    for j in jobs:  # every load the run asked for is done inside the window
+        j.result()
     runner.sync()
     wall = time.perf_counter() - t0
+    bank.load, bank.apply_pending = real_load, real_apply
+    LAST_HOST.clear()
+    LAST_HOST.update(host, load_thread=thread, async_copy=bank.async_copy)
+    if worker is not None:
+        worker.shutdown()
     if cond == "hotswap":
         # put the original 50 back for the next run
-        bank.apply_pending()
+        bank.drain()
         for n in list(bank.slots):
             if n.startswith("hot"):
                 bank.unload(n)
-        bank.apply_pending()
+        bank.drain()
         for k in range(a.adapters):
             if f"a{k}" not in bank.slots:
                 bank.load(f"a{k}", pool[k])
-        bank.apply_pending()
+        bank.drain()
+    bank.async_copy = False
     toks = sum(len(r.output_tokens) for r in reqs)
     return toks / wall, swaps, steps
 
@@ -250,13 +316,21 @@ def parse_args(argv=None):
         help="also run idle, mixed and hotswap with the delta kernel",
     )
     p.add_argument(
+        "--swap-ab",
+        action="store_true",
+        help="also run the hot-swap arms hotswap_kt, hotswap_ka, hotswap_kat",
+    )
+    p.add_argument(
         "--graphs",
         action="store_true",
         help="every condition on the paged_fused_graph state (CUDA graphs)",
     )
     p.add_argument("--label", default=None)
     p.add_argument("--out", default=None, help="result path (default results/)")
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    if a.swap_ab and not a.kernel_ab:
+        p.error("--swap-ab compares against hotswap_k: it needs --kernel-ab")
+    return a
 
 
 def main(argv=None) -> int:
@@ -271,7 +345,7 @@ def main(argv=None) -> int:
     bank = LoRABank(
         runner.model, max_adapters=a.adapters + spare, max_rank=a.rank, kernel=False
     )
-    conds = conditions(a.kernel_ab)
+    conds = conditions(a.kernel_ab, a.swap_ab)
     pool = [
         random_adapter(runner.model, r=a.rank, alpha=2.0 * a.rank, seed=k, std=0.02)
         for k in range(a.adapters)
@@ -323,6 +397,15 @@ def main(argv=None) -> int:
     small = argparse.Namespace(**{**vars(a), "max_tokens": 4})
     for cond in conds:  # warm every condition (MPS graph caches, Triton JIT)
         run_once(runner, bank, cond, prompts[:2], small, pool)
+    if a.swap_ab:
+        # the warmups swap nothing (4 tokens < --swap-every): fill the bank's
+        # pinned pool once here, so no timed run pays for pinned allocation
+        bank.async_copy = True
+        bank.load("warm", pool[0])
+        bank.drain()
+        bank.unload("warm")
+        bank.drain()
+        bank.async_copy = False
 
     from bench.compare import GpuWatch, foreign_processes
     from bench.quiet import gate
@@ -343,6 +426,7 @@ def main(argv=None) -> int:
             with GpuWatch() as watch:
                 t, s, n = run_once(runner, bank, cond, prompts, a, pool)
             gates[-1]["gpu_during"] = watch.summary()
+            gates[-1]["swap_host"] = dict(LAST_HOST)
             for k in n:
                 steps[cond][k] += n[k]
             # what the model ran with, read off its attention modules: the
