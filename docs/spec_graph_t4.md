@@ -137,6 +137,12 @@ What it shows:
   rewrites (0.85x) and prose (0.63x). The verify forward is still the
   eager one and now costs more than the drafting: 42.2 of the 80.5 ms. That is
   the next lever, not this one.
+- That baseline is the strongest plain decode here: a bare loop of graph
+  replays with one host sync per request, while the speculative figure is
+  the served engine, which syncs every round. Against the served graphed
+  engine's 45.9 to 48.3 tokens/s at concurrency 1 in earlier sessions on
+  this card (other sessions, so only a reading), the code figure would be
+  about 1.22x to 1.28x: the row is missed either way.
 - The best fixed draft length against eager plain was 8 on code (2.16x),
   6 on rewrites (1.96x) and 3 on prose (1.42x); the served policy is within
   2% of the best on code.

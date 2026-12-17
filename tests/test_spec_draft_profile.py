@@ -1020,6 +1020,79 @@ def test_the_runners_main_on_tiny_models(m, d, sp, tmp_path, monkeypatch, capsys
     assert list(s["groups"]["code"]["model_error"]) == ["2", "4"]
 
 
+def test_graph_plain_times_the_tokens_after_the_first(sp, monkeypatch):
+    """Seconds per token after each request's first, as run_engine counts
+    them: the first token comes from the prefill, not the timed loop."""
+
+    class _G:
+        feeds = 0
+
+        def __init__(self):
+            self.st = type("St", (), {"reqs": []})()
+            self.held = []
+
+        def acquire(self):
+            self.held.append("acquire")
+
+        def release(self):
+            self.held.append("release")
+
+        def start(self, ids):
+            r = type("R", (), {"output_tokens": [7]})()
+            self.st.reqs = [r]
+
+        def propose(self, context, k):
+            self.feeds += k
+            return [1] * k
+
+    clock = iter(float(i) for i in range(100))
+    monkeypatch.setattr(sp.time, "perf_counter", lambda: next(clock))
+    g = _G()
+    got = sp.graph_plain(g, [[3, 4], [5]], 5, lambda: None)
+    # one clock second around each request's 4 timed tokens
+    assert got["step_s"] == 2 / 8
+    assert got["outs"] == [[7, 1, 1, 1, 1]] * 2
+    assert got["feeds"] == 8 and g.budget == 5 + 8
+    assert g.held == ["acquire", "release"]
+
+
+@pytest.mark.parametrize("graphs", [False, True])
+def test_main_reports_the_graphed_states_own_replay_counts(
+    m, d, sp, tmp_path, monkeypatch, capsys, graphs
+):
+    """--draft-graph and --plain-graph: the drafter's and the graphed plain
+    decode's replays are the states' own counters, not the forwards asked
+    for (with the graphs off they differ)."""
+    if graphs:
+        from server import paged_exec
+        from server.kernels import graph_step
+        from tests.test_lora_graphs import _Uncaptured
+
+        monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+        monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 1 --k 4 --max-tokens 10"
+    argv += " --fixed 2 --reps 1 --groups code rewrite --draft-graph --plain-graph"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    prof = json.loads((out / "spec_draft_profile.json").read_text())
+    dr = prof["drafter"]
+    assert dr["feeds"] > 0
+    assert dr["graph_steps"] == (dr["feeds"] if graphs else 0)
+    seen = []
+    for g in ("code", "rewrite"):
+        pg = prof["groups"][g]["plain_graph"]
+        assert pg["rows_exact"] == 3 and pg["step_s"] > 0
+        # three requests of 9 timed tokens a group, counted so far
+        seen.append(pg["feeds"])
+        assert pg["graph_steps"] == (pg["feeds"] if graphs else 0)
+    assert seen[1] - seen[0] == seen[0] == 3 * 9
+
+
 # --------------------------------------------------------------------------
 # the Kaggle script, read without running it
 # --------------------------------------------------------------------------

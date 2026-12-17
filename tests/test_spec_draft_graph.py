@@ -219,3 +219,22 @@ def test_on_cuda_every_draft_forward_replays_a_graph(monkeypatch):
     want = _script(e, ids, ROUNDS)
     assert e.graph_steps == 0 and e.feeds == g.feeds
     assert got == want
+
+
+def test_commit_resets_every_length_the_state_keeps():
+    """The rollback is both lengths: _lens_t places the writes, true_len
+    is what the step's guard (T_max) and the eager path's max_len read. Both
+    stay at the drafter's own length through rounds of rejections."""
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=256)
+    ids = list(b"hello, world")
+    g.start(ids)
+    context = list(ids) + [5]
+    for i, (k, acc) in enumerate(ROUNDS):
+        d = g.propose(context, k)
+        acc = min(acc, len(d))
+        n = len(context) + min(acc, len(d) - 1)
+        g.commit(n)
+        assert g.st.true_len[0] == int(g.st._lens_t[0]) == g.cur == n, i
+        context += d[:acc] + [7 + i]
+    # never longer than the tokens kept, whatever was fed and dropped
+    assert g.feeds > g.cur - len(ids)

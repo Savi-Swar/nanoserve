@@ -1583,6 +1583,12 @@ def test_the_outcome_figures():
         f" and prose ({vs['prose']:.2f}x)"
     ) in o
     assert vs["rewrite"] < 1 and vs["prose"] < 1
+    # against the served graphed engine's range from earlier sessions
+    spec_ms = 1000 / tok / vs["code"]
+    lo, hi = 1000 / 48.3 / spec_ms, 1000 / 45.9 / spec_ms
+    assert "engine's 45.9 to 48.3 tokens/s at concurrency 1" in o
+    assert f"about {lo:.2f}x to {hi:.2f}x: the row is missed either way" in o
+    assert hi < 1.8
     best = {
         k: max(g[k]["fixed"].items(), key=lambda kv: kv[1]["speedup"])
         for k in ("code", "rewrite", "prose")
