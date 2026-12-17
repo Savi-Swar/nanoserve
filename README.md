@@ -1278,6 +1278,18 @@ generated or mapped to a committed result.
   both), two later sessions put nanoserve at 0.970 to 0.980 of vLLM at
   concurrency 1 and 0.941 to 0.946 at 4, so grounded-edit is closed as the
   candidate ([docs/draftk.md](docs/draftk.md#outcome-2026-12-13)).
+- **Speculative decoding's 1.8x is closed as missed on a T4 with these
+  models.** The roadmap asks for 1.8x or better on greedy generation. With
+  Qwen2.5-0.5B drafting for Qwen2.5-1.5B on one T4, the best measured
+  result is 1.53x on code against a compiled graphed plain decode timed in
+  the same run (1.38x on rewrites, 1.10x on prose;
+  [docs/spec_compile_t4.md](docs/spec_compile_t4.md#2026-12-17-the-outcome)).
+  The reason is measured: a code token costs 10.35 ms, and 1.8x of a 15.74
+  ms plain step needs 8.75. Each 48.4 ms code round spends 30.7 ms drafting.
+  The served draft length already matches the best fixed length, and the
+  0.5B is the smallest model that shares the tokenizer. Even a free
+  catch-up step would not reach 1.8x. Reopening the row needs a draft that
+  agrees with the target more often, or a cheaper target step.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x

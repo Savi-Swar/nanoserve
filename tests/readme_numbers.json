@@ -4499,6 +4499,31 @@
    "text": "1.53",
    "expr": "j('results/spec_compile_t4/summary.json')['items']['3']['code']",
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "10.35",
+   "expr": "(1e3*sum(r['spec_step_s'] for r in j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['groups']['code']['served']['runs'])/len(j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['groups']['code']['served']['runs']))",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "15.74",
+   "expr": "(1e3*sum(r['gplain_step_s'] for g in j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['groups'].values() for r in g['served']['runs'])/sum(1 for g in j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['groups'].values() for r in g['served']['runs']))",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "8.75",
+   "expr": "(1e3*sum(r['gplain_step_s'] for g in j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['groups'].values() for r in g['served']['runs'])/sum(1 for g in j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['groups'].values() for r in g['served']['runs']))/1.8",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "48.4",
+   "expr": "sum(j('results/spec_compile_t4/summary.json')['report']['parts']['cc']['groups']['code']['ms_per_round'].values())",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "30.7",
+   "expr": "j('results/spec_compile_t4/summary.json')['report']['parts']['cc']['groups']['code']['ms_per_round']['draft']",
+   "fmt": "{:.1f}"
   }
  ]
 }
