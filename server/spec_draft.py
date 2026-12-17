@@ -122,6 +122,11 @@ class GreedyDrafter:
         self.m = model
         self.cache = None
         self.cur = 0  # tokens of the committed context held in the cache
+        # profiling (DraftSpecEngine(profile=True)): one entry per propose,
+        # (tokens fed to catch up, seconds of that forward, seconds of each
+        # further one-token forward). int(argmax) waits for the device, so
+        # the clock reads are per forward.
+        self.times: list | None = None
 
     def start(self, ids: list[int]):
         """Prefill all but the last prompt token; propose() feeds the rest."""
@@ -135,6 +140,8 @@ class GreedyDrafter:
     def propose(self, context: list[int], k: int, limit=None) -> list[int]:
         m = self.m
         pending = context[self.cur :]
+        timed = self.times is not None
+        t0 = time.perf_counter() if timed else 0.0
         if self.cache is None:
             logits, self.cache, self.cur = m.prefill(pending)
             last = logits
@@ -142,9 +149,18 @@ class GreedyDrafter:
             logits, self.cache, self.cur = m.decode_many(pending, self.cache, self.cur)
             last = logits[-1:]
         out = [int(last.argmax(-1))]
+        steps = []
+        prev = time.perf_counter() if timed else 0.0
+        t1 = prev
         while len(out) < k:
             logits, self.cache, self.cur = m.decode(out[-1], self.cache, self.cur)
             out.append(int(logits.argmax(-1)))
+            if timed:
+                now = time.perf_counter()
+                steps.append(now - prev)
+                prev = now
+        if timed:
+            self.times.append((len(pending), t1 - t0, steps))
         return out
 
     def commit(self, n: int):
@@ -169,6 +185,8 @@ class DraftSpecEngine(Engine):
         drafter_factory=None,
         lookup: int = 0,
         lookup_max: int = 10,
+        adapt: bool = True,
+        profile: bool = False,
         **_ignored,
     ):
         super().__init__(model, on_finish, on_token, on_event)
@@ -189,6 +207,13 @@ class DraftSpecEngine(Engine):
         self.drafter_factory = drafter_factory
         self.max_k = max_k
         self.start_k = min(start_k, max_k)
+        # adapt=False keeps every draft at start_k (a fixed-length policy,
+        # for bench/spec_draft_profile_summary.py); profile=True records one
+        # entry per round in self.rounds and times the drafter's forwards
+        self.adapt = adapt
+        self.profile = profile
+        self.rounds: list[dict] = []
+        self.start_s = 0.0  # profile: the drafter's own prefill of each prompt
         # instrumentation
         self.forwards = 0
         self.committed = 0
@@ -271,7 +296,17 @@ class DraftSpecEngine(Engine):
             return self._finish(req)
 
         drafter = self.drafter_factory()
+        prof = self.profile
+        first_round = len(self.rounds)
+        if prof:
+            inner = getattr(drafter, "inner", drafter)
+            if hasattr(inner, "times"):
+                inner.times = []
+        t_start = time.perf_counter() if prof else 0.0
         drafter.start(ids)
+        if prof:
+            getattr(self.draft_model, "sync", lambda: None)()
+            self.start_s += time.perf_counter() - t_start
         context = ids + [tok]  # context[cur] = tok: committed, not in the target cache
         k = self.start_k
         while req.num_output < max_new:
@@ -280,16 +315,19 @@ class DraftSpecEngine(Engine):
             if self._dead(req):
                 break
             remaining = max_new - req.num_output - 1  # -1: the target's own token
+            t0 = time.perf_counter() if prof else 0.0
             draft = (
                 drafter.propose(context, min(k, remaining), limit=remaining)
                 if remaining > 0
                 else []
             )
             src = getattr(drafter, "last_source", "model")
+            t1 = time.perf_counter() if prof else 0.0
             logits, cache, _ = m.decode_many([context[cur]] + draft, cache, cur)
             self.forwards += 1
             self.proposed += len(draft)
-            preds = logits.argmax(-1).tolist()
+            preds = logits.argmax(-1).tolist()  # waits for the device
+            t2 = time.perf_counter() if prof else 0.0
             acc = 0
             while acc < len(draft) and draft[acc] == preds[acc]:
                 acc += 1
@@ -303,7 +341,7 @@ class DraftSpecEngine(Engine):
             m.crop_cache(cache, cur)
             # the drafter holds context + draft[:-1]; draft[:acc] is committed
             drafter.commit(len(context) + min(acc, max(0, len(draft) - 1)))
-            if draft and src == "model":
+            if draft and src == "model" and self.adapt:
                 if acc == len(draft):
                     k = min(self.max_k, k + 1)
                 elif acc == 0:
@@ -316,6 +354,30 @@ class DraftSpecEngine(Engine):
                 tok = t
                 if not sp.ignore_eos and t == eos:
                     break
+            if prof:
+                self.rounds.append(
+                    {
+                        "req": req.id,
+                        "drafted": len(draft),
+                        "accepted": acc,
+                        "src": src,
+                        "draft_s": t1 - t0,
+                        "verify_s": t2 - t1,
+                        "round_s": time.perf_counter() - t0,
+                    }
+                )
+        if prof:
+            inner = getattr(drafter, "inner", drafter)
+            # the drafter ran once per round that drafted from the model
+            ran = [
+                r
+                for r in self.rounds[first_round:]
+                if r["drafted"] and r["src"] == "model"
+            ]
+            times = getattr(inner, "times", None) or []
+            if len(ran) == len(times):
+                for r, tm in zip(ran, times):
+                    r["catchup_tokens"], r["catchup_s"], r["step_s"] = tm
         return self._finish(req)
 
     def stats(self) -> dict:

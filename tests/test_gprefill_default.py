@@ -490,6 +490,12 @@ LATER = {
         "aabb388ec24ed9f65773c3526dd7108e334e7e7a",
         "foreign_processes(ps_output=None) unchanged for its callers",
     ),
+    # DraftSpecEngine's profile and adapt flags, both off by default; the
+    # session served no draft model
+    "server/spec_draft.py": (
+        "b9533308126241e68fcf5b0d9dfb21d963bb055b",
+        "spec_draft only: per-round profile and fixed-length drafts, off by default",
+    ),
     "server/service.py": (
         "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
         "the engines that accept LoRA adapters",
