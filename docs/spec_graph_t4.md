@@ -106,3 +106,47 @@ A session that fails in setup or in a part for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at
 the same commit; a dated addendum says so before the rerun's results are
 read.
+
+## 2026-12-17: the outcome
+
+**8 of 8 items hit; the 1.8x row is missed.** One Kaggle T4 session at
+`277d015`, the commit that pushed the text above (kernel log 1.1 s to
+2,206.7 s, about 0.61 GPU-hours, in the ledger). Files in
+[results/spec_graph_t4](../results/spec_graph_t4), scored by
+`bench/spec_graph_t4_summary.py` as committed with the prediction.
+
+| item | predicted | measured | hit |
+| --- | --- | --- | --- |
+| 1 | the session as written, every graphed forward a replay | setup clean at the commit, 59 tests passed with the CUDA test run, parts 3 to 5 rc 0; 19,043 of 19,043 draft forwards and every graphed plain forward replayed | yes |
+| 2 | draft step 6 to 13 ms | 7.2 ms (eager in the same part: 32.3) | yes |
+| 3 | code vs eager plain 1.45x to 2.2x | 2.14x (2.12 to 2.19) | yes |
+| 4 | rewrites 1.25x to 1.9x | 1.85x (1.81 to 1.89) | yes |
+| 5 | prose 1.0x to 1.4x | 1.36x (1.35 to 1.38) | yes |
+| 6 | eager drafter under 0.95x on code in both eager parts | 0.86x and 0.90x | yes |
+| 7 | code vs graphed plain 0.8x to 1.3x | 1.01x | yes |
+| 8 | the row missed | missed | yes |
+
+What it shows:
+
+- The lever did what it was for. The draft step fell from 29.7 ms (eager1)
+  to 7.2 ms, and a round on code from 204.3 ms to 80.5: 38.0 ms drafting,
+  42.2 verifying. Acceptance did not move (4.82 tokens a round on code, as
+  in the profile).
+- Against the target's own graphed decode, 58.4 tokens/s (17.1 ms a token),
+  draft-model speculation only breaks even on code (1.01x) and loses on
+  rewrites (0.85x) and prose (0.63x). The verify forward is still the
+  eager one and now costs more than the drafting: 42.2 of the 80.5 ms. That is
+  the next lever, not this one.
+- The best fixed draft length against eager plain was 8 on code (2.16x),
+  6 on rewrites (1.96x) and 3 on prose (1.42x); the served policy is within
+  2% of the best on code.
+- Compiled layers inside the draft model's recording (part 6, unscored)
+  took the draft step to 6.2 ms and code to 2.28x against eager plain.
+- Rows that match plain greedy token for token: 3 of 3 on code and
+  rewrites; 2 of 3 on prose in every speculative run, as in the profile.
+  The graphed plain decode also matched 2 of 3 on prose: in fp16 the
+  graphed step rounds differently from the eager one on that row.
+- The GPU ran near its top clock in the graphed parts (mean 1,439 and
+  1,445 MHz) and lower in the eager ones (1,189 and 1,231 MHz), where the
+  host-bound forward leaves the card idle between launches. Each part's
+  speedup is against plain decoding in the same part.

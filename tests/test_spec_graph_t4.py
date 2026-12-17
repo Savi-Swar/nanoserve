@@ -1489,3 +1489,136 @@ def test_a_part_that_wrote_no_profile_is_not_summarized(kg, tmp_path, monkeypatc
     assert f.result("graph")["rc"] == 0 and f.result("graph")["rc_summary"] is None
     s = sg.summarize(str(f.out), REF)
     assert _false(s) >= {"file"} and s["row"]["row"] == "not called"
+
+
+# --- the outcome ---------------------------------------------------------------
+
+RES = ROOT / "results" / "spec_graph_t4"
+
+
+def _outcome() -> str:
+    raw = DOC.read_text()
+    return " ".join(raw[raw.index("## 2026-12-17: the outcome") :].split())
+
+
+def _committed():
+    return json.loads((RES / "summary.json").read_text())
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    got = sg.summarize(str(RES / "session"), PUSHED[:7])
+    assert json.loads(json.dumps(got)) == _committed()
+
+
+def test_the_session_ran_the_pushed_prediction():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert setup["sha"] == setup["sha_pinned"] == PUSHED and setup["dirty"] == ""
+    assert setup["mode"] == "full" and setup["gpu"] == "Tesla T4"
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert tests["ok"] and not tests["cuda_skipped"]
+    assert tests["last"].startswith("59 passed")
+    rcs = json.loads((RES / "session" / "summary.result.json").read_text())["rc"]
+    assert rcs == {p: 0 for p in ("tests", *sg.PARTS)}
+    log = json.loads((RES / "session" / "kernel.log").read_text())
+    first, last = log[0]["time"], log[-1]["time"]
+    o = _outcome()
+    assert f"kernel log {first:.1f} s to {last:,.1f} s" in o
+    assert f"about {(last - first) / 3600:.2f} GPU-hours" in o
+
+
+def test_the_outcome_table_is_the_summary():
+    s = _committed()
+    it = s["items"]
+    assert all(v["hit"] for v in it.values()) and s["row"]["row"] == "missed"
+    assert "**8 of 8 items hit; the 1.8x row is missed.**" in _outcome()
+    rows = {
+        r[0]: r
+        for r in (
+            [c.strip() for c in line.strip().strip("|").split("|")]
+            for line in DOC.read_text()
+            .split("## 2026-12-17: the outcome")[1]
+            .splitlines()
+            if line.startswith("| ")
+        )
+    }
+    rep = s["report"]["parts"]
+    g = rep["graph"]
+    assert rows["2"][2] == (
+        f"{it['2']['draft_step_ms']:.1f} ms (eager in the same part: "
+        f"{g['eager_draft_step_ms']:.1f})"
+    )
+    for k, grp in (("3", "code"), ("4", "rewrite"), ("5", "prose")):
+        v = g["groups"][grp]["vs_eager_plain"]
+        assert v["mean"] == it[k][grp]
+        assert rows[k][2] == f"{v['mean']:.2f}x ({v['min']:.2f} to {v['max']:.2f})"
+    e = it["6"]["code"]
+    assert rows["6"][2] == f"{e['eager1']:.2f}x and {e['eager2']:.2f}x"
+    assert rows["7"][2] == f"{it['7']['code_vs_graphed_plain']:.2f}x"
+    dr = g["drafter"]
+    assert dr["feeds"] == dr["graph_steps"]
+    assert f"{dr['feeds']:,} of {dr['graph_steps']:,} draft forwards" in rows["1"][2]
+    assert all(r[3] == "yes" for k, r in rows.items() if k.isdigit())
+
+
+def test_the_outcome_figures():
+    s = _committed()
+    o = _outcome()
+    rep = s["report"]["parts"]
+    g, e1 = rep["graph"]["groups"], rep["eager1"]["groups"]
+    assert f"from {rep['eager1']['draft_step_ms']:.1f} ms (eager1)" in o
+    r0, r1 = e1["code"]["ms_per_round"], g["code"]["ms_per_round"]
+    assert (
+        f"from {sum(r0.values()):.1f} ms to {sum(r1.values()):.1f}: "
+        f"{r1['draft']:.1f} ms drafting, {r1['verify']:.1f} verifying"
+    ) in o
+    assert f"{r1['verify']:.1f} of the {sum(r1.values()):.1f} ms" in o
+    assert r1["verify"] > r1["draft"]
+    assert e1["code"]["tokens_per_round"] == g["code"]["tokens_per_round"]
+    assert f"({g['code']['tokens_per_round']:.2f} tokens a round on code" in o
+    tok = g["code"]["graphed_plain_tok_s"]
+    assert f"graphed decode, {tok:.1f} tokens/s ({1000 / tok:.1f} ms a token)" in o
+    vs = {k: g[k]["vs_graphed_plain"] for k in ("code", "rewrite", "prose")}
+    assert (
+        f"on code ({vs['code']:.2f}x) and loses on rewrites ({vs['rewrite']:.2f}x)"
+        f" and prose ({vs['prose']:.2f}x)"
+    ) in o
+    assert vs["rewrite"] < 1 and vs["prose"] < 1
+    best = {
+        k: max(g[k]["fixed"].items(), key=lambda kv: kv[1]["speedup"])
+        for k in ("code", "rewrite", "prose")
+    }
+    assert (
+        f"was {best['code'][0]} on code ({best['code'][1]['speedup']:.2f}x), "
+        f"{best['rewrite'][0]} on rewrites ({best['rewrite'][1]['speedup']:.2f}x) "
+        f"and {best['prose'][0]} on prose ({best['prose'][1]['speedup']:.2f}x)"
+    ) in o
+    served = g["code"]["vs_eager_plain"]["mean"]
+    assert served >= 0.98 * best["code"][1]["speedup"]
+    c = rep["compiled"]
+    assert c["rc"] == 0
+    assert f"draft step to {c['draft_step_ms']:.1f} ms and code to " in o
+    assert f"{c['groups']['code']['vs_eager_plain']['mean']:.2f}x" in o
+    for p in ("graph", "compiled", "eager1", "eager2"):
+        x = rep[p]["groups"]
+        assert (x["code"]["rows_exact_min"], x["rewrite"]["rows_exact_min"]) == (3, 3)
+        assert x["prose"]["rows_exact_min"] == 2
+    assert g["prose"]["graphed_plain_rows_exact"] == 2
+    mhz = {p: rep[p]["gpu"]["sm_mhz_mean"] for p in rep}
+    assert (
+        f"(mean {mhz['graph']:,.0f} and {mhz['compiled']:,.0f} MHz) and lower in "
+        f"the eager ones ({mhz['eager1']:,.0f} and {mhz['eager2']:,.0f} MHz)"
+    ) in o
+
+
+def test_the_readme_sentence():
+    it = _committed()["items"]
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        f"the eager draft model is a loss ({it['6']['code']['eager1']:.2f}x on code"
+    ) in readme
+    assert (
+        f"gives {it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on "
+        f"rewrites and {it['5']['prose']:.2f}x on prose against the same eager "
+        f"plain decode, but {it['7']['code_vs_graphed_plain']:.2f}x on code "
+        "against the target's own graphed decode, so the row is still missed"
+    ) in readme
