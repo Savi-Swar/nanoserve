@@ -105,8 +105,8 @@ here than there (1,147.0), on a card running about 150 MHz slower
 (1,176 against 1,322 MHz for the plain model).
 
 With the kernel the graphed default, rows on the base model cost 4.3%
-(1,016.3 tokens/s, 995.2 to 1,055.4), within the plain model's run-to-run
-range, against 23.7% on the two matmuls (810.5). The two-matmul path costs
+(1,016.3 tokens/s, 995.2 to 1,055.4), its runs overlapping the plain
+model's range, against 23.7% on the two matmuls (810.5). The two-matmul path costs
 27.7% with every row on a different adapter and 29.1% while hot-swapping;
 the kernel is 25.4%, 29.3% and 28.4% faster than it in the three
 conditions.
@@ -118,17 +118,23 @@ arms ran at a lower mean clock (1,045 to 1,082 MHz) than the plain model
 (1,176) and the two-matmul arms (1,156 to 1,206). Adjusted for clock (one
 minus tokens/s per MHz over the plain model's), the adjusted costs of
 mixed_k and hotswap_k are both under 5% while the measured ones are not:
--5.2% and -1.5%, and -4.0% for idle_k. The row stays missed. A negative
-cost means the adjustment over-corrects: decode at a batch of 32 is not
-bound by the SM clock alone, so tokens/s does not fall in proportion to it.
-The adjusted figures say the clock gap is large enough to account for the
-measured cost, not that it does.
+-5.2% and -1.5%, and -4.0% for idle_k. The row stays missed. A cost below zero means the
+adjustment over-corrects, so it bounds nothing: it does not say how much of
+the measured cost the lower clock explains. As I read it, not measured,
+tokens/s here does not fall in proportion to the SM clock: within each
+condition, across its five runs, the slope of log tokens/s against log
+clock is 0.31 to 1.03 (0.46 for the plain model, 0.62 for mixed_k), but
+each condition's first run is both its fastest and its highest-clocked, so
+the slope mixes the clock with the warm-up. Nor need the lower clock be a
+separate cause: every arm sat at the same power cap, so the kernel arms may
+draw more power per cycle and clock lower for it, and then the clock gap is
+part of the kernel's cost on this card. That is not measured either.
 
 Reported, not predicted:
 
 - The card warmed from 63 C to 81 C over the first two rounds and every
-  condition's first run was its fastest; the rotation gives each condition
-  every position, so the warm-up falls on all of them alike.
+  condition's first run was its fastest; each condition's first two runs
+  fall in those two rounds, so the warm-up falls on all of them alike.
 - Hot-swapping replaces one adapter every 8 steps, 15 swaps a run.
 - GPU time: 418 s of kernel log, about 0.12 GPU-hours of the Kaggle week,
   logged in the ledger.

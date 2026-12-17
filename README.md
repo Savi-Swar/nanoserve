@@ -1535,11 +1535,12 @@ the load rose to 2.9).
   [summary](results/lora_graphs_t4/summary.json)). The kernel is now the
   graphed engine's default LoRA path. A second T4 session with it measured
   6.5% with every row on a different adapter and 9.0% while hot-swapping,
-  still a miss, and rows on the base model 4.3%, within the plain model's
-  run-to-run range, against 23.7% on the two matmuls. Every arm ran at the
-  T4's power cap, the kernel arms 94 to 131 MHz below the plain model;
-  per MHz their costs come out below zero, which says the clock gap could
-  account for the whole cost, not that it does
+  still a miss, and rows on the base model 4.3%, their runs overlapping
+  the plain model's, against 23.7% on the two matmuls. Every arm ran at the
+  T4's power cap, the kernel arms 94 to 131 MHz below the plain model. Per
+  MHz their costs come out below zero, an adjustment that over-corrects and
+  so does not say how much of the cost the lower clock explains; the lower
+  clock may itself be the kernel's doing at the cap (not measured)
   ([prediction and outcome](docs/lora_kdef_t4.md), seven of seven;
   [summary](results/lora_kdef_t4/summary.json)).
 

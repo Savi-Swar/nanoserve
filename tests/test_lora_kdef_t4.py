@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import math
 import pathlib
 import re
 import subprocess
@@ -717,10 +718,13 @@ def test_the_outcome_states_what_the_files_show():
     over = [100 * c[x]["cost_vs_base"] - 5 for x in ("mixed_k", "hotswap_k")]
     assert f"{over[0]:.1f} points over 5%" in d
     assert f"{over[1]:.1f} points over while hot-swapping" in d
-    # the base rows through the kernel, within the plain model's range
+    # the base rows through the kernel: their runs overlap the plain model's,
+    # though their mean sits below its slowest run (so not "within" it)
     assert c["idle_k"]["within_noise"] and c["idle_k"]["min"] <= c["base"]["max"]
+    assert c["idle_k"]["mean"] < c["base"]["min"]
+    assert "run-to-run range" not in d
     assert (
-        f"rows on the base model cost {pct('idle_k')} ({c['idle_k']['mean']:,.1f} tokens/s, {rng('idle_k')}), within the plain model's run-to-run range, against {pct('idle')} on the two matmuls ({c['idle']['mean']:.1f})"
+        f"rows on the base model cost {pct('idle_k')} ({c['idle_k']['mean']:,.1f} tokens/s, {rng('idle_k')}), its runs overlapping the plain model's range, against {pct('idle')} on the two matmuls ({c['idle']['mean']:.1f})"
         in d
     )
     assert (
@@ -770,8 +774,33 @@ def test_the_outcome_states_what_the_files_show():
     # every timed decode step replayed, in every condition
     assert all(r["decode_steps"] == {"graph": 635, "eager": 0} for r in c.values())
     assert "635 of 635 in each condition" in d
-    # each condition's first run was its fastest
+    # each condition's first run was its fastest and its highest-clocked,
+    # and its first two runs fall in the first two rounds of the rotation
     assert all(r["tok_s"][0] == max(r["tok_s"]) for r in c.values())
+    rows = _session_study()["env"]["row_gates"]
+    clk = {}
+    for r in rows:
+        clk.setdefault(r["cond"], {})[r["run"]] = r["gpu_during"]["sm_mhz_mean"]
+    assert all(v[0] == max(v.values()) for v in clk.values())
+    assert "both its fastest and its highest-clocked" in d
+    assert {r["cond"] for r in rows if r["run"] < 2} == set(c)
+    assert all(rows.index(r) < 2 * len(c) for r in rows if r["run"] < 2)
+    assert "every position" not in d
+    assert "first two runs fall in those two rounds" in d
+    # log tokens/s against log clock within each condition, across its runs
+    slope = {}
+    for x, v in c.items():
+        lx = [math.log(clk[x][i]) for i in range(len(v["tok_s"]))]
+        ly = [math.log(s) for s in v["tok_s"]]
+        mx, my = sum(lx) / len(lx), sum(ly) / len(ly)
+        slope[x] = sum((a - mx) * (b - my) for a, b in zip(lx, ly)) / sum(
+            (a - mx) ** 2 for a in lx
+        )
+    assert (
+        f"is {min(slope.values()):.2f} to {max(slope.values()):.2f} "
+        f"({slope['base']:.2f} for the plain model, {slope['mixed_k']:.2f} for mixed_k)"
+    ) in d
+    assert "As I read it, not measured" in d and "account for" not in d
     temps = [g["temp_c_max"] for g in gates]
     assert f"from {temps[0]:.0f} C to {max(temps):.0f} C" in d
     # against the earlier session

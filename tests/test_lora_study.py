@@ -28,6 +28,12 @@ def test_rotation_gives_every_condition_every_position():
         "hotswap_k",
     )
     assert ls.conditions(False) == ls.CONDITIONS
+    # each kernel arm against the two-matmul arm it replaces
+    assert ls.KERNEL_VS == {
+        "idle_k": "idle",
+        "mixed_k": "mixed",
+        "hotswap_k": "hotswap",
+    }
     orders = [ls.rotation(conds, r) for r in range(len(conds))]
     for pos in range(len(conds)):
         assert {o[pos] for o in orders} == set(conds)
