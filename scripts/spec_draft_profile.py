@@ -88,6 +88,52 @@ def stat(xs: list[float]) -> dict:
     }
 
 
+def graph_costs(g, ids: list[int], reps: int, warm: int) -> dict:
+    """The graphed drafter's forwards on the same context: one replay per
+    token, so a catch-up of n tokens is n replays."""
+    g.budget = warm + CATCHUP + 8
+    g.start(ids)
+    context = list(ids) + [ids[-1]]
+    context += g.propose(context, warm)
+    base = len(context) - 1
+
+    def many(n):
+        out = []
+        for _ in range(WARM + reps):
+            g.commit(base)
+            t0 = time.perf_counter()
+            x = None
+            for t in context[-1:] * n:
+                x = g._feed(t)
+            int(x)
+            out.append(time.perf_counter() - t0)
+            g.cur = base + n  # what _feed wrote; the next commit drops it
+        return out[WARM:]
+
+    return {
+        "draft_step_ms": stat(many(1)),
+        "draft_catchup_ms": {str(n): stat(many(n)) for n in range(1, CATCHUP + 1)},
+    }
+
+
+def graph_plain(g, prompts: list[list[int]], max_tokens: int, sync) -> dict:
+    """Plain greedy decoding of the target through the graphed step, one
+    replay per token: the fastest plain decode this repository has at batch
+    1. Seconds per token after each request's first, and the tokens."""
+    outs, decode_s, toks = [], 0.0, 0
+    for ids in prompts:
+        g.budget = max_tokens + 8
+        g.start(ids)
+        first = g.st.reqs[0].output_tokens[0]  # the state's own greedy first token
+        sync()
+        t0 = time.perf_counter()
+        rest = g.propose(list(ids) + [first], max_tokens - 1)
+        decode_s += time.perf_counter() - t0
+        toks += len(rest)
+        outs.append([first] + rest)
+    return {"outs": outs, "step_s": decode_s / toks}
+
+
 def measure_costs(target, draft, ids: list[int], max_n: int, reps: int, warm: int):
     """Per-forward seconds on one context: `ids` plus `warm` greedy tokens."""
 
@@ -186,6 +232,16 @@ def parse_args(argv=None):
     p.add_argument("--fixed", default="1,2,3,4,6,8,12", help="fixed draft lengths")
     p.add_argument("--reps", type=int, default=30)
     p.add_argument("--groups", nargs="+", default=None)
+    p.add_argument(
+        "--draft-graph",
+        action="store_true",
+        help="step the draft model through the CUDA-graphed decode path",
+    )
+    p.add_argument(
+        "--plain-graph",
+        action="store_true",
+        help="also time plain greedy decoding of the target through the graphed step",
+    )
     p.add_argument("--out", required=True, help="directory for the two JSON files")
     return p.parse_args(argv)
 
@@ -197,7 +253,7 @@ def main(argv=None) -> int:
     from bench.spec_draft_study import PROMPTS, render
     from server.engine import NaiveEngine
     from server.model import ModelRunner
-    from server.spec_draft import DraftSpecEngine
+    from server.spec_draft import DraftSpecEngine, GraphedDrafter
 
     fixed = sorted({int(k) for k in a.fixed.split(",")})
     groups = a.groups or list(PROMPTS)
@@ -224,6 +280,11 @@ def main(argv=None) -> int:
 
     first = render(target.tokenizer, PROMPTS[groups[0]][0])
     costs = measure_costs(target, draft, first, max(fixed) + 1, a.reps, warm=64)
+    gd = GraphedDrafter(draft) if a.draft_graph else False
+    if gd:
+        costs["eager_draft_step_ms"] = costs["draft_step_ms"]
+        costs.update(graph_costs(gd, first, a.reps, warm=64))
+    pg = GraphedDrafter(target) if a.plain_graph else None
     print("costs:", json.dumps(costs), flush=True)
 
     res, raw = {}, {}
@@ -234,7 +295,9 @@ def main(argv=None) -> int:
             return run_engine(NaiveEngine(target), prompts, a.max_tokens, target.sync)
 
         def spec(**kw):
-            eng = DraftSpecEngine(target, draft_model=draft, profile=True, **kw)
+            eng = DraftSpecEngine(
+                target, draft_model=draft, profile=True, draft_graph=gd, **kw
+            )
             return eng, run_engine(eng, prompts, a.max_tokens, target.sync)
 
         runs, rounds, start_s = [], [], 0.0
@@ -280,7 +343,17 @@ def main(argv=None) -> int:
                 flush=True,
             )
         after = plain()
+        graphed = None
+        if pg is not None:
+            gp = graph_plain(pg, prompts, a.max_tokens, target.sync)
+            graphed = {
+                "step_s": gp["step_s"],
+                "rows_exact": exact_rows(ref["outs"], gp["outs"]),
+            }
+            print(f"{g} graphed plain: {1 / gp['step_s']:.1f} tok/s", flush=True)
         res[g] = {
+            "plain_graph": graphed,
+            "draft_graph_steps": gd.graph_steps if gd else 0,
             "served": {
                 "runs": runs,
                 "rounds": aggregate([r for rs in rounds for r in rs]),
