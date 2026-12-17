@@ -250,3 +250,49 @@ def test_drain_on_a_sync_bank_is_apply_pending(adapters):
     bank.load("x", adapters["x"])
     bank.drain()
     assert set(bank.slots) == {"x"} and not bank._pending
+
+
+# --- on a GPU (the Kaggle T4 session runs these) -----------------------------
+
+cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+
+
+@cuda
+def test_an_async_load_on_cuda_lands_the_sync_weights(adapters):
+    def bank_on_cuda(async_copy):
+        m = tiny_runner()
+        m.model.to("cuda")
+        return LoRABank(m.model, max_adapters=3, max_rank=8, async_copy=async_copy)
+
+    s, a = bank_on_cuda(False), bank_on_cuda(True)
+    assert a._pinning() and not s._pinning()
+    for bank in (s, a):
+        for k in "xy":
+            bank.load(k, adapters[k])
+        assert bank.has("x") and bank.has("y")  # at once: waits for the copy
+    assert a._copy_stream is not None and not a._inflight
+    assert all(b.is_pinned() for bufs in a._pinned.values() for b in bufs)
+    for g in a._packs:
+        assert torch.equal(a._packs[g][0], s._packs[g][0])
+
+
+@cuda
+@pytest.mark.parametrize("kernel", [False, True])
+def test_captured_graphs_with_an_async_bank_match_eager_on_cuda(kernel):
+    """tests/test_lora_graphs.py's schedule (a hot load of z into x's freed,
+    zeroed slot, admitted at once, while y and base rows keep decoding) on
+    the graphed state with async copies gives the eager sync state's tokens."""
+    from tests import test_lora_graphs as tg
+
+    base = tiny_runner()
+    ads = {  # tests/test_lora_graphs.py's adapters: a scale mix-up shows
+        name: random_adapter(base.model, r=r, alpha=k * r, seed=s, std=0.3)
+        for name, r, s, k in (("x", 4, 1, 2.0), ("y", 2, 2, 3.0), ("z", 4, 3, 0.5))
+    }
+    want, _ = tg._schedule(*tg._runner(ads, kernel, "cuda"), ads, graphs=False)
+    m, bank = tg._runner(ads, kernel, "cuda")
+    bank.async_copy = True
+    got, st = tg._schedule(m, bank, ads, graphs=True)
+    assert bank._copy_stream is not None  # z crossed on the side stream
+    assert st._graphed is not None and st._graphed.graphs
+    assert got == want
