@@ -493,7 +493,7 @@ LATER = {
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
     "server/spec_draft.py": (
-        "ce55c8b5352a47c83a5145117af5a64702bac392",
+        "f33e9588afc8e2a7c4afdf9429f6fcf5b1d38d2e",
         "spec_draft only: per-round profile, fixed-length drafts and the graphed"
         " drafter, all off by default",
     ),

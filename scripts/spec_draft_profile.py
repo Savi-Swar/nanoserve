@@ -121,17 +121,21 @@ def graph_plain(g, prompts: list[list[int]], max_tokens: int, sync) -> dict:
     replay per token: the fastest plain decode this repository has at batch
     1. Seconds per token after each request's first, and the tokens."""
     outs, decode_s, toks = [], 0.0, 0
-    for ids in prompts:
-        g.budget = max_tokens + 8
-        g.start(ids)
-        first = g.st.reqs[0].output_tokens[0]  # the state's own greedy first token
-        sync()
-        t0 = time.perf_counter()
-        rest = g.propose(list(ids) + [first], max_tokens - 1)
-        decode_s += time.perf_counter() - t0
-        toks += len(rest)
-        outs.append([first] + rest)
-    return {"outs": outs, "step_s": decode_s / toks}
+    g.acquire()  # the target's eager forwards run on its own attention
+    try:
+        for ids in prompts:
+            g.budget = max_tokens + 8
+            g.start(ids)
+            first = g.st.reqs[0].output_tokens[0]  # the state's own first token
+            sync()
+            t0 = time.perf_counter()
+            rest = g.propose(list(ids) + [first], max_tokens - 1)
+            decode_s += time.perf_counter() - t0
+            toks += len(rest)
+            outs.append([first] + rest)
+    finally:
+        g.release()
+    return {"outs": outs, "step_s": decode_s / toks, "feeds": g.feeds}
 
 
 def measure_costs(target, draft, ids: list[int], max_n: int, reps: int, warm: int):
@@ -238,6 +242,11 @@ def parse_args(argv=None):
         help="step the draft model through the CUDA-graphed decode path",
     )
     p.add_argument(
+        "--draft-compile",
+        action="store_true",
+        help="with --draft-graph: torch.compile'd layers inside the recording",
+    )
+    p.add_argument(
         "--plain-graph",
         action="store_true",
         help="also time plain greedy decoding of the target through the graphed step",
@@ -280,11 +289,14 @@ def main(argv=None) -> int:
 
     first = render(target.tokenizer, PROMPTS[groups[0]][0])
     costs = measure_costs(target, draft, first, max(fixed) + 1, a.reps, warm=64)
-    gd = GraphedDrafter(draft) if a.draft_graph else False
+    gd = GraphedDrafter(draft, compile=a.draft_compile) if a.draft_graph else False
     if gd:
         costs["eager_draft_step_ms"] = costs["draft_step_ms"]
         costs.update(graph_costs(gd, first, a.reps, warm=64))
-    pg = GraphedDrafter(target) if a.plain_graph else None
+    pg = None
+    if a.plain_graph:
+        pg = GraphedDrafter(target)
+        pg.release()
     print("costs:", json.dumps(costs), flush=True)
 
     res, raw = {}, {}
@@ -349,6 +361,9 @@ def main(argv=None) -> int:
             graphed = {
                 "step_s": gp["step_s"],
                 "rows_exact": exact_rows(ref["outs"], gp["outs"]),
+                # so far: forwards asked of the graphed target, and replays
+                "feeds": gp["feeds"],
+                "graph_steps": pg.graph_steps,
             }
             print(f"{g} graphed plain: {1 / gp['step_s']:.1f} tok/s", flush=True)
         res[g] = {
@@ -378,6 +393,11 @@ def main(argv=None) -> int:
                 "target_device": str(target.device),
                 "dtype": str(target.dtype),
                 "costs": costs,
+                # every forward the graphed drafter was asked for, and how
+                # many of them replayed a recording
+                "drafter": {"feeds": gd.feeds, "graph_steps": gd.graph_steps}
+                if gd
+                else None,
                 "groups": res,
             },
             indent=1,

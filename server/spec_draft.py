@@ -186,7 +186,10 @@ class GraphedDrafter:
 
     last_source = "model"
 
-    def __init__(self, model, max_ctx: int = 4096, block_size: int = 16):
+    def __init__(
+        self, model, max_ctx: int = 4096, block_size: int = 16, compile: bool = False
+    ):
+        from .kernels import fused_rope_attention as fra
         from .kernels.paged_attention_triton import (
             use_triton_attention,
             warm_decode_kernels,
@@ -199,7 +202,11 @@ class GraphedDrafter:
         self.budget = 1024
         self.cur = 0
         self.times: list | None = None
-        use_triton_attention(model.model)
+        # forwards asked for; equal to graph_steps when every one replayed
+        self.feeds = 0
+        # the paged fused engines' attention, their default launch included
+        self._fused_rope = fra.FUSED_ATTN or fra.engine_default(model)
+        self._prev_attn = use_triton_attention(model.model, fused_rope=self._fused_rope)
         warm_decode_kernels(model.model, block_size=block_size)
         blocks = max_ctx // block_size + 2  # the row, and the scratch block
         self.st = PagedBatchState(
@@ -210,11 +217,26 @@ class GraphedDrafter:
             graphs=True,
             graph_buckets=(1,),
             graph_max_ctx=max_ctx,
+            # the layers' torch.compile'd bodies inside the recording
+            graph_compile=compile,
         )
 
     @property
     def graph_steps(self) -> int:
         return self.st.graph_steps
+
+    def release(self):
+        """Give the model its own attention back, for a caller that also runs
+        it eagerly (the patched attention would change those forwards);
+        acquire() before the next start() or propose()."""
+        from .kernels.paged_attention_triton import restore_attention
+
+        restore_attention(self.m.model, self._prev_attn)
+
+    def acquire(self):
+        from .kernels.paged_attention_triton import use_triton_attention
+
+        use_triton_attention(self.m.model, fused_rope=self._fused_rope)
 
     def start(self, ids: list[int]):
         """Prefill the whole prompt (the state samples a first token, which
@@ -250,6 +272,7 @@ class GraphedDrafter:
             if isinstance(tok, torch.Tensor)
             else torch.tensor([tok], device=self.m.device)
         )
+        self.feeds += 1
         return st.forward_async(last=last).argmax(-1)
 
     def propose(self, context: list[int], k: int, limit=None) -> list[int]:
@@ -550,6 +573,7 @@ class DraftSpecEngine(Engine):
             "lookup_proposed": self.lookup_proposed,
             "lookup_accepted": self.lookup_accepted,
             "draft_graph_steps": self.graphed.graph_steps if self.graphed else 0,
+            "draft_feeds": self.graphed.feeds if self.graphed else 0,
         }
 
 

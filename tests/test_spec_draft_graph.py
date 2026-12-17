@@ -72,11 +72,10 @@ def test_it_proposes_what_the_eager_drafter_proposes(graphs, request):
     assert _script(g, ids2, ROUNDS[::-1]) == want2
     assert g.st.size == 1
     fed = sum(k for k, _ in ROUNDS)  # one catch-up token a round here, k-1 more
-    if graphs:
-        # every token fed was a replay; a full acceptance feeds one more
-        assert g.graph_steps >= 2 * fed
-    else:
-        assert g.graph_steps == 0
+    # a full acceptance feeds one more token the round after
+    assert g.feeds >= 2 * fed
+    # with graphs every forward asked for was a replay; without, none was
+    assert g.graph_steps == (g.feeds if graphs else 0)
 
 
 @pytest.mark.parametrize("graphs", [False, True])
@@ -92,8 +91,10 @@ def test_the_engines_output_is_the_naive_engines(graphs, request):
     # the same drafts, so the same rounds
     for k in ("forwards", "proposed", "accepted", "committed"):
         assert eng.stats()[k] == eager.stats()[k], k
-    assert (eng.stats()["draft_graph_steps"] > 0) == graphs
-    assert eager.stats()["draft_graph_steps"] == 0
+    s = eng.stats()
+    assert s["draft_feeds"] > 0
+    assert s["draft_graph_steps"] == (s["draft_feeds"] if graphs else 0)
+    assert eager.stats()["draft_graph_steps"] == eager.stats()["draft_feeds"] == 0
 
 
 def test_the_target_drafting_for_itself_accepts_everything():
@@ -144,3 +145,77 @@ def test_a_prompt_that_leaves_no_room_is_refused():
     g = GraphedDrafter(tiny_runner(seed=1), max_ctx=32)
     with pytest.raises(ValueError, match="no room"):
         g.start(list(range(40)))
+
+
+def test_a_drafter_passed_in_is_shared_between_engines(stand_in):
+    m = tiny_runner()
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=256)
+    want = _serve(NaiveEngine(m))
+    a = DraftSpecEngine(m, draft_graph=g)
+    b = DraftSpecEngine(m, draft_graph=g, adapt=False, start_k=3, max_k=3)
+    assert a.graphed is g and b.graphed is g
+    assert _serve(a) == want and _serve(b) == want
+    assert g.graph_steps == g.feeds > 0
+
+
+def test_release_gives_the_model_its_own_attention_back():
+    from server.kernels.paged_attention_triton import ATTN_NAME
+
+    m = tiny_runner(seed=1)
+    own = m.model.config._attn_implementation
+    ids = list(b"hello, world")
+    want = _script(GreedyDrafter(tiny_runner(seed=1)), ids, ROUNDS)
+    g = GraphedDrafter(m, max_ctx=256)
+    assert m.model.config._attn_implementation == ATTN_NAME != own
+    g.release()
+    assert m.model.config._attn_implementation == own
+    # eager again: the plain engine runs on it as on an untouched model
+    assert _serve(NaiveEngine(m), PROMPTS[:1]) == _serve(
+        NaiveEngine(tiny_runner(seed=1)), PROMPTS[:1]
+    )
+    g.acquire()
+    assert m.model.config._attn_implementation == ATTN_NAME
+    assert _script(g, ids, ROUNDS) == want
+    g.release()
+    assert m.model.config._attn_implementation == own
+
+
+def test_compile_reaches_the_state(monkeypatch):
+    seen = {}
+
+    class _State:
+        def __init__(self, *a, **k):
+            seen.update(k)
+
+    import server.paged_exec as pe
+
+    monkeypatch.setattr(pe, "PagedBatchState", _State)
+    GraphedDrafter(tiny_runner(seed=1), compile=True)
+    assert seen["graph_compile"] is True and seen["graphs"] is True
+    assert seen["graph_buckets"] == (1,)
+    GraphedDrafter(tiny_runner(seed=1))
+    assert seen["graph_compile"] is False
+
+
+@pytest.mark.skipif(
+    not __import__("torch").cuda.is_available(), reason="needs CUDA: real graphs"
+)
+def test_on_cuda_every_draft_forward_replays_a_graph(monkeypatch):
+    """The real recording, on the session's draft model: every forward the
+    drafter is asked for replays a graph, and it proposes what the same
+    paged step proposes with the graphs off (as tests/test_graph_step.py
+    holds the engine to)."""
+    from server import paged_exec
+    from server.model import ModelRunner
+
+    runner = ModelRunner("Qwen/Qwen2.5-0.5B-Instruct", device="cuda")
+    ids = runner.tokenizer.encode("def fibonacci(n):\n    if n < 2:")
+    g = GraphedDrafter(runner, max_ctx=512)
+    got = _script(g, ids, ROUNDS)
+    assert g.graph_steps == g.feeds > 0
+    with monkeypatch.context() as mp:
+        mp.setattr(paged_exec, "_graphs_on", lambda model: False)
+        e = GraphedDrafter(runner, max_ctx=512)
+    want = _script(e, ids, ROUNDS)
+    assert e.graph_steps == 0 and e.feeds == g.feeds
+    assert got == want
