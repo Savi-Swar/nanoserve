@@ -312,6 +312,104 @@ class GraphedDrafter:
             self.cur = n
 
 
+class GraphedVerifier:
+    """The target model's verify forward through the CUDA-graphed decode
+    step: one row in a SpecGraphState (server/spec_graph.py), whose step
+    feeds the round's 1 + k tokens as virtual rows over the row's own block
+    table, so verifying a draft is one replay. start() prefills the prompt
+    and returns the state's greedy first token; verify() returns the argmax
+    after each token fed; commit(n) keeps the first n tokens. Off CUDA the
+    state takes its eager fused step, token for token the same."""
+
+    def __init__(
+        self,
+        model,
+        max_ctx: int = 4096,
+        block_size: int = 16,
+        max_k: int = 6,
+        compile: bool = False,
+    ):
+        from .kernels.paged_attention_triton import (
+            use_triton_attention,
+            warm_decode_kernels,
+        )
+        from .spec_graph import SpecGraphState
+
+        self.m = model
+        self.max_ctx = max_ctx
+        self.budget = 1024  # tokens to reserve past the prompt, set per request
+        self.cur = 0
+        self.feeds = 0  # verify steps asked for
+        # the virtual rows need the KV write and attention as separate
+        # launches (spec_graph's docstring): the fused rotary launch stays off
+        self._prev_attn = use_triton_attention(model.model, fused_rope=False)
+        warm_decode_kernels(model.model, block_size=block_size)
+        self.st = SpecGraphState(
+            model,
+            num_blocks=max_ctx // block_size + 2,
+            block_size=block_size,
+            draft=max_k,
+            max_batch=1,
+            graph_compile=compile,
+        )
+
+    @property
+    def graph_steps(self) -> int:
+        return self.st.graph_steps
+
+    def release(self):
+        """The model's own attention back, for eager forwards in between."""
+        from .kernels.paged_attention_triton import restore_attention
+
+        restore_attention(self.m.model, self._prev_attn)
+
+    def acquire(self):
+        from .kernels.paged_attention_triton import use_triton_attention
+
+        use_triton_attention(self.m.model, fused_rope=False)
+
+    def start(self, ids: list[int]) -> int:
+        from .request import Request, SamplingParams
+
+        st = self.st
+        if st.size:
+            st.evict(list(range(st.size)))
+        room = self.max_ctx - len(ids) - 2
+        if room < 2:
+            raise ValueError(f"prompt of {len(ids)} tokens leaves the verifier no room")
+        r = Request(
+            0,
+            "",
+            SamplingParams(
+                max_tokens=min(self.budget, room), temperature=0.0, ignore_eos=True
+            ),
+            prompt_ids=list(ids),
+        )
+        r.status = "queued"
+        st.add([r])
+        self.cur = len(ids)
+        return r.output_tokens[0]
+
+    def verify(self, tokens: list[int]) -> list[int]:
+        """tokens[0] at the row's length, the rest after it: the argmax after
+        each (one wait for the device)."""
+        n = len(tokens)
+        pos = list(range(self.cur, self.cur + n))
+        self.feeds += 1
+        preds = self.st._verify(list(tokens), pos, [0] * n)
+        self.cur += n
+        self.st.true_len[0] = self.cur
+        return preds
+
+    def commit(self, n: int):
+        """Keep the first n tokens (n <= cur); KV past it is rewritten when
+        those positions are fed again."""
+        self.cur = n
+        self.st.true_len[0] = n
+        if self.st._lens_t is not None:
+            self.st._lens_t[0] = n
+
+
 class DraftSpecEngine(Engine):
     name = "spec_draft"
 
@@ -330,6 +428,7 @@ class DraftSpecEngine(Engine):
         adapt: bool = True,
         profile: bool = False,
         draft_graph=False,
+        verify_graph=False,
         **_ignored,
     ):
         super().__init__(model, on_finish, on_token, on_event)
@@ -376,6 +475,17 @@ class DraftSpecEngine(Engine):
                     return GreedyDrafter(draft_model)
 
         self.drafter_factory = drafter_factory
+        # verify_graph=True: the target verifies each round through the
+        # graphed decode step (GraphedVerifier); a GraphedVerifier passed in
+        # is shared (a bench making many engines pays for one capture)
+        self.verifier = None
+        if verify_graph:
+            self.verifier = (
+                verify_graph
+                if isinstance(verify_graph, GraphedVerifier)
+                else GraphedVerifier(model, max_k=max_k)
+            )
+            self.verifier.release()  # acquired per request, released after
         self.max_k = max_k
         self.start_k = min(start_k, max_k)
         # adapt=False keeps every draft at start_k (a fixed-length policy,
@@ -444,6 +554,19 @@ class DraftSpecEngine(Engine):
         max_new = sp.max_tokens
         eos = m.eos_id
 
+        speculate = sp.greedy and req.constraint is None
+        # the graphed states hold max_ctx tokens a row: a request that could
+        # run past it takes the eager decode instead of failing mid-request
+        caps = [g.max_ctx for g in (self.verifier, self.graphed) if g is not None]
+        if speculate and caps and len(ids) + max_new + self.max_k + 2 > min(caps):
+            speculate = False
+        ver = self.verifier if speculate else None
+        if ver is not None:
+            ver.acquire()
+            try:
+                return self._speculate(req, ids, ver)
+            finally:
+                ver.release()
         logits, cache, cur = m.prefill(ids)
         self.forwards += 1
         tok = _sample_one(logits, req)
@@ -451,8 +574,6 @@ class DraftSpecEngine(Engine):
         req.first_token_time = time.perf_counter()
         self._emit("first_token", req)
         self._push(req, tok)
-
-        speculate = sp.greedy and req.constraint is None
         if not speculate:
             self.fallback += 1
             while req.num_output < max_new:
@@ -466,6 +587,36 @@ class DraftSpecEngine(Engine):
                 self._push(req, tok)
             return self._finish(req)
 
+        state = {"cache": cache}
+
+        def step(tokens):
+            logits, state["cache"], _ = m.decode_many(tokens, state["cache"], cur0[0])
+            return logits.argmax(-1).tolist()  # waits for the device
+
+        def keep(n):
+            cur0[0] = n
+            m.crop_cache(state["cache"], n)
+
+        cur0 = [cur]
+        return self._rounds(req, ids, tok, cur, step, keep)
+
+    def _speculate(self, req: Request, ids: list[int], ver: GraphedVerifier):
+        """The greedy path with the target's verify through the graph: the
+        verifier's prefill gives the first token, each round is one step."""
+        ver.budget = req.sampling.max_tokens + self.max_k + 2
+        self.forwards += 1
+        tok = ver.start(ids)
+        req.first_token_time = time.perf_counter()
+        self._emit("first_token", req)
+        self._push(req, tok)
+        return self._rounds(req, ids, tok, len(ids), ver.verify, ver.commit)
+
+    def _rounds(self, req: Request, ids, tok: int, cur: int, step, keep):
+        """Draft, verify, commit until done. step(tokens) is the target's
+        argmax after each token fed at cur; keep(n) drops what is past n."""
+        sp = req.sampling
+        max_new = sp.max_tokens
+        eos = self.model.eos_id
         drafter = self.drafter_factory()
         prof = self.profile
         first_round = len(self.rounds)
@@ -499,10 +650,9 @@ class DraftSpecEngine(Engine):
             )
             src = getattr(drafter, "last_source", "model")
             t1 = time.perf_counter() if prof else 0.0
-            logits, cache, _ = m.decode_many([context[cur]] + draft, cache, cur)
+            preds = step([context[cur]] + draft)
             self.forwards += 1
             self.proposed += len(draft)
-            preds = logits.argmax(-1).tolist()  # waits for the device
             t2 = time.perf_counter() if prof else 0.0
             acc = 0
             while acc < len(draft) and draft[acc] == preds[acc]:
@@ -514,7 +664,7 @@ class DraftSpecEngine(Engine):
                 self.lookup_accepted += acc
             committed = draft[:acc] + [preds[acc]]
             cur += 1 + acc
-            m.crop_cache(cache, cur)
+            keep(cur)
             # the drafter holds context + draft[:-1]; draft[:acc] is committed
             drafter.commit(len(context) + min(acc, max(0, len(draft) - 1)))
             if draft and src == "model" and self.adapt:
@@ -574,6 +724,8 @@ class DraftSpecEngine(Engine):
             "lookup_accepted": self.lookup_accepted,
             "draft_graph_steps": self.graphed.graph_steps if self.graphed else 0,
             "draft_feeds": self.graphed.feeds if self.graphed else 0,
+            "verify_graph_steps": self.verifier.graph_steps if self.verifier else 0,
+            "verify_feeds": self.verifier.feeds if self.verifier else 0,
         }
 
 

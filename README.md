@@ -1450,9 +1450,13 @@ the load rose to 2.9).
   what the target's does); stepping it through the CUDA-graphed decode path
   (`draft_graph=True`) gives 2.14x on code, 1.85x on rewrites and 1.36x on
   prose against the same eager plain decode, but 1.01x on code against the
-  target's own graphed decode, so the row is still missed: the eager verify
-  forward is now half of each round
-  ([docs/spec_graph_t4.md](docs/spec_graph_t4.md)). In fp16 one
+  target's own graphed decode, so the row is still missed
+  ([docs/spec_graph_t4.md](docs/spec_graph_t4.md)). Verifying through the
+  graphed step too (`verify_graph=True`) lifts that to 1.36x on code, 1.22x
+  on rewrites and 0.98x on prose against the target's graphed decode (2.76x
+  on code against eager plain); the row is still missed, and drafting is
+  now two thirds of each round
+  ([docs/spec_verify_t4.md](docs/spec_verify_t4.md)). In fp16 one
   prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32
   oracle is exact.
