@@ -1166,6 +1166,84 @@ def test_main_with_the_merged_catchup(m, d, sp, tmp_path, monkeypatch, capsys):
     assert all(x["rows_exact"] == 3 for x in g["fixed"].values())
 
 
+def test_main_with_the_graphed_plain_paired(m, d, sp, tmp_path, monkeypatch, capsys):
+    """--pair-graphed: every served run times the graphed plain decode next to
+    the speculative one (in both orders), with each arm's wall-clock window;
+    --plain-compile reaches the plain decode's state."""
+    from server import paged_exec, spec_draft
+    from server.kernels import graph_step
+    from tests.test_lora_graphs import _Uncaptured
+
+    monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+    monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    built = []
+    real = spec_draft.GraphedDrafter
+
+    class Recorded(real):
+        def __init__(self, model, *a, **k):
+            built.append((model, k.get("compile", False)))
+            super().__init__(model, *a, **k)
+
+    monkeypatch.setattr(spec_draft, "GraphedDrafter", Recorded)
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 2 --k 4 --max-tokens 10"
+    argv += " --fixed 2 --reps 1 --groups code --draft-graph --verify-graph"
+    argv += " --plain-graph --merge-catchup --plain-compile --pair-graphed"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    assert built == [(d, False), (m, True)]
+    prof = json.loads((out / "spec_draft_profile.json").read_text())
+    assert prof["args"]["pair_graphed"] is True and prof["args"]["plain_compile"]
+    assert isinstance(prof["environment"]["utc_offset_s"], int)
+    g = prof["groups"]["code"]
+    runs = g["served"]["runs"]
+    assert [r["order"] for r in runs] == [
+        ["plain", "gplain", "spec"],
+        ["spec", "gplain", "plain"],
+    ]
+    for r in runs:
+        assert r["vs_graphed_plain"] == r["gplain_step_s"] / r["spec_step_s"]
+        assert r["gplain_rows_exact"] == r["rows_exact"] == 3
+        w = r["windows"]
+        assert sorted(w) == ["gplain", "plain", "spec"]
+        spans = sorted(w[n] for n in r["order"])
+        assert spans == [w[n] for n in r["order"]]  # in the order run
+        assert all(a <= b for a, b in spans)
+        assert all(x[1] <= y[0] for x, y in zip(spans, spans[1:]))
+    assert all(len(x["window"]) == 2 for x in g["fixed"].values())
+    assert len(g["plain_graph"]["window"]) == 2
+    assert len(g["plain_bracket_windows"]) == 2
+
+
+def test_unpaired_runs_keep_their_two_arms(m, d, sp, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 2 --k 4 --max-tokens 6"
+    argv += " --fixed 2 --reps 1 --groups code"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    runs = json.loads((out / "spec_draft_profile.json").read_text())["groups"]["code"][
+        "served"
+    ]["runs"]
+    assert [r["order"] for r in runs] == [["plain", "spec"], ["spec", "plain"]]
+    assert all(sorted(r["windows"]) == ["plain", "spec"] for r in runs)
+    assert all("vs_graphed_plain" not in r for r in runs)
+
+
+@pytest.mark.parametrize("flag", ["--pair-graphed", "--plain-compile"])
+def test_the_plain_flags_need_the_graphed_plain(sp, tmp_path, flag, capsys):
+    with pytest.raises(SystemExit):
+        sp.main(["--out", str(tmp_path), flag])
+    assert "need --plain-graph" in capsys.readouterr().err
+
+
 # --------------------------------------------------------------------------
 # the Kaggle script, read without running it
 # --------------------------------------------------------------------------

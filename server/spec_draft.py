@@ -482,6 +482,8 @@ class DraftSpecEngine(Engine):
         profile: bool = False,
         draft_graph=False,
         verify_graph=False,
+        graph_compile: bool = False,
+        merge_catchup: bool = False,
         **_ignored,
     ):
         super().__init__(model, on_finish, on_token, on_event)
@@ -497,7 +499,11 @@ class DraftSpecEngine(Engine):
             raise ValueError("spec_draft needs a draft model (serve.py --draft-model)")
         self.draft_model = draft_model
         # draft_graph=True: the draft model steps through the CUDA-graphed
-        # decode path (GraphedDrafter), one drafter for the engine's life
+        # decode path (GraphedDrafter), one drafter for the engine's life.
+        # graph_compile=True records torch.compile'd layers in the graphed
+        # drafter and verifier this engine builds; merge_catchup=True feeds
+        # the drafter's two catch-up tokens in one step. Both off by default,
+        # and neither touches a drafter or verifier passed in
         self.graphed = None
         if drafter_factory is None and draft_graph:
             # True builds one; a GraphedDrafter passed in is shared (a bench
@@ -505,7 +511,9 @@ class DraftSpecEngine(Engine):
             self.graphed = (
                 draft_graph
                 if isinstance(draft_graph, GraphedDrafter)
-                else GraphedDrafter(draft_model)
+                else GraphedDrafter(
+                    draft_model, compile=graph_compile, merge_catchup=merge_catchup
+                )
             )
             one = (
                 HybridDrafter(self.graphed, lookup, lookup_max)
@@ -536,7 +544,7 @@ class DraftSpecEngine(Engine):
             self.verifier = (
                 verify_graph
                 if isinstance(verify_graph, GraphedVerifier)
-                else GraphedVerifier(model, max_k=max_k)
+                else GraphedVerifier(model, max_k=max_k, compile=graph_compile)
             )
             self.verifier.release()  # acquired per request, released after
         self.max_k = max_k
