@@ -93,7 +93,10 @@ comes out above hotswap_k, and the outcome says so.
 hotswap_kat decides the row because it is how a server would hot-swap with
 the lever on: `load()` on the HTTP thread and the copy async. The flag stays
 off by default in this change. Turning it on in the served engine is a
-separate change, made only if item 3 holds.
+separate change, made only if item 3 holds. That change must also keep
+pinned allocation out of a CUDA graph capture (a `load()` on the HTTP
+thread while the engine captures a bucket), which this session does not
+test.
 
 ## How a clock difference is scored
 

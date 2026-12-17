@@ -413,7 +413,8 @@ class LoRABank:
                         self._free(name)
             self.epoch += 1
             if wait is not None and any(p[0] == wait for p in self._inflight):
-                self._land(wait)  # a request names it: wait for its copy
+                if self._land(wait):  # a request names it: wait for its copy
+                    self.epoch += 1
 
     def drain(self) -> None:
         """Engine thread: apply every queued change and wait for every copy
