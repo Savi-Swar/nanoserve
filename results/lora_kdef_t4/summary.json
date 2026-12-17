@@ -1,0 +1,237 @@
+{
+ "ref": "841eac04d10d",
+ "items": {
+  "1": {
+   "hit": true,
+   "checks": {
+    "sha": true,
+    "clean": true,
+    "setup_rc": true,
+    "tests": true,
+    "rc": true,
+    "file": true,
+    "valid": true,
+    "as_written": true,
+    "conditions": true
+   }
+  },
+  "2": {
+   "hit": true,
+   "idle_k": 0.042965389768783724
+  },
+  "3": {
+   "hit": true,
+   "mixed_k": 0.06538118453462805
+  },
+  "4": {
+   "hit": true,
+   "hotswap_k": 0.08978912543003703
+  },
+  "5": {
+   "hit": true,
+   "idle": 0.23678504584856996
+  },
+  "6": {
+   "hit": true,
+   "mhz": {
+    "base": 1175.7884615384614,
+    "idle_k": 1081.6666666666667,
+    "mixed_k": 1044.5666666666666,
+    "hotswap_k": 1053.9
+   }
+  },
+  "7": {
+   "hit": true,
+   "row": "missed"
+  }
+ },
+ "row": {
+  "row": "missed",
+  "mixed_k": 0.06538118453462805,
+  "hotswap_k": 0.08978912543003703
+ },
+ "clock": {
+  "conditions": {
+   "base": {
+    "mhz": 1175.7884615384614,
+    "power_w": 63.87553846153846,
+    "throttle_share": 0.8923076923076924,
+    "cost": 0.0,
+    "adjusted_cost": 0.0
+   },
+   "idle": {
+    "mhz": 1206.5,
+    "power_w": 63.74287878787878,
+    "throttle_share": 0.8803030303030303,
+    "cost": 0.23678504584856996,
+    "adjusted_cost": 0.2562127337216268
+   },
+   "mixed": {
+    "mhz": 1156.25,
+    "power_w": 64.10316666666668,
+    "throttle_share": 0.9,
+    "cost": 0.2772492995959388,
+    "adjusted_cost": 0.26503616509929817
+   },
+   "hotswap": {
+    "mhz": 1192.1538461538462,
+    "power_w": 64.71839743589743,
+    "throttle_share": 0.8743589743589745,
+    "cost": 0.290925562386288,
+    "adjusted_cost": 0.3006594368605633
+   },
+   "idle_k": {
+    "mhz": 1081.6666666666667,
+    "power_w": 64.66,
+    "throttle_share": 0.888888888888889,
+    "cost": 0.042965389768783724,
+    "adjusted_cost": -0.04031148105037552
+   },
+   "mixed_k": {
+    "mhz": 1044.5666666666666,
+    "power_w": 64.69904444444444,
+    "throttle_share": 0.9555555555555555,
+    "cost": 0.06538118453462805,
+    "adjusted_cost": -0.052028610742185455
+   },
+   "hotswap_k": {
+    "mhz": 1053.9,
+    "power_w": 64.28720000000001,
+    "throttle_share": 0.9199999999999999,
+    "cost": 0.08978912543003703,
+    "adjusted_cost": -0.015481017066319547
+   }
+  },
+  "adjusted_under_5_while_measured_not": true
+ },
+ "session": {
+  "setup": {
+   "sha": "841eac04d10df82151e2cab7c63c435a9b7033a0",
+   "dirty": "",
+   "rc_uv": 0,
+   "rc_clone": 0,
+   "rc_checkout": 0,
+   "rc_sync": 0,
+   "torch": "2.15.0+cu132",
+   "triton": "3.9.0",
+   "gpu": "Tesla T4",
+   "nproc": "4"
+  },
+  "tests": {
+   "rc": 0,
+   "ok": true,
+   "last": "78 passed, 106 warnings in 39.24s",
+   "failed": []
+  },
+  "rc": 0,
+  "present": true,
+  "valid": true,
+  "invalid_reason": null,
+  "args": {
+   "graphs": true,
+   "kernel_ab": true,
+   "batch": 32,
+   "runs": 5,
+   "model": "Qwen/Qwen2.5-1.5B-Instruct"
+  },
+  "env": {
+   "git": "841eac0",
+   "git_dirty": false,
+   "graphs_captured": true,
+   "lora_kernel_cfg": {
+    "block_k": 256,
+    "block_n": 256,
+    "n_split": 0,
+    "num_warps": 4
+   }
+  },
+  "conditions": {
+   "base": {
+    "mean": 1061.9587145561602,
+    "cost": 0.0,
+    "graph": 635.0,
+    "eager": 0.0
+   },
+   "idle": {
+    "mean": 810.5027716406914,
+    "cost": 0.23678504584856996,
+    "graph": 635.0,
+    "eager": 0.0
+   },
+   "mixed": {
+    "mean": 767.5314047456612,
+    "cost": 0.2772492995959388,
+    "graph": 635.0,
+    "eager": 0.0
+   },
+   "hotswap": {
+    "mean": 753.0077782928898,
+    "cost": 0.290925562386288,
+    "graph": 635.0,
+    "eager": 0.0
+   },
+   "idle_k": {
+    "mean": 1016.3312444668983,
+    "cost": 0.042965389768783724,
+    "graph": 635.0,
+    "eager": 0.0
+   },
+   "mixed_k": {
+    "mean": 992.5265958716075,
+    "cost": 0.06538118453462805,
+    "graph": 635.0,
+    "eager": 0.0
+   },
+   "hotswap_k": {
+    "mean": 966.6063703333563,
+    "cost": 0.08978912543003703,
+    "graph": 635.0,
+    "eager": 0.0
+   }
+  },
+  "gpu": {
+   "base": {
+    "mhz": 1175.7884615384614,
+    "power_w": 63.87553846153846,
+    "throttle_share": 0.8923076923076924,
+    "runs": 5
+   },
+   "idle": {
+    "mhz": 1206.5,
+    "power_w": 63.74287878787878,
+    "throttle_share": 0.8803030303030303,
+    "runs": 5
+   },
+   "mixed": {
+    "mhz": 1156.25,
+    "power_w": 64.10316666666668,
+    "throttle_share": 0.9,
+    "runs": 5
+   },
+   "hotswap": {
+    "mhz": 1192.1538461538462,
+    "power_w": 64.71839743589743,
+    "throttle_share": 0.8743589743589745,
+    "runs": 5
+   },
+   "idle_k": {
+    "mhz": 1081.6666666666667,
+    "power_w": 64.66,
+    "throttle_share": 0.888888888888889,
+    "runs": 5
+   },
+   "mixed_k": {
+    "mhz": 1044.5666666666666,
+    "power_w": 64.69904444444444,
+    "throttle_share": 0.9555555555555555,
+    "runs": 5
+   },
+   "hotswap_k": {
+    "mhz": 1053.9,
+    "power_w": 64.28720000000001,
+    "throttle_share": 0.9199999999999999,
+    "runs": 5
+   }
+  }
+ }
+}

@@ -10,6 +10,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import subprocess
 
 import pytest
 
@@ -21,9 +22,11 @@ SCRIPT = ROOT / "scripts" / "kaggle_lora_kdef.py"
 OLD = ROOT / "results" / "lora_graphs_t4" / "session" / "lora_study_t4_graphs.json"
 REF = "0123456789ab"
 SHA = REF + "c" * 28
-# The prediction is frozen once pushed: set to its byte length after the
-# push, with a test that the pushed text is a byte prefix of the doc.
-PREDICTION_BYTES = None
+# The prediction is frozen once pushed: its byte length at the push, and a
+# test that the pushed text is a byte prefix of the doc.
+PREDICTION_BYTES = 4975
+PUSHED = "841eac04d10df82151e2cab7c63c435a9b7033a0"
+RES = ROOT / "results" / "lora_kdef_t4"
 
 # a session as predicted: plain model 1,200 tok/s at 1,320 MHz, the kernel
 # arms at a lower clock, the two-matmul arms at a higher one
@@ -658,3 +661,124 @@ def test_the_script_refuses_a_sha_that_is_not_40_hex(monkeypatch):
     monkeypatch.setattr(k.os, "makedirs", lambda *a, **kw: pytest.fail("ran"))
     with pytest.raises(SystemExit, match="40-hex"):
         k.main()
+
+
+# --- the session --------------------------------------------------------
+
+
+def _session_study():
+    return json.loads((RES / "session" / "lora_study_t4_kdef.json").read_text())
+
+
+def test_the_pushed_prediction_is_a_prefix():
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/lora_kdef_t4.md"],
+        cwd=ROOT,
+        capture_output=True,
+    )
+    if pushed.returncode:
+        pytest.skip("shallow checkout")
+    assert len(pushed.stdout) == PREDICTION_BYTES
+    assert DOC.read_bytes().startswith(pushed.stdout)
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert (
+        setup["sha"] == PUSHED and setup["sha_pinned"] == PUSHED and not setup["dirty"]
+    )
+    got = json.loads(json.dumps(lk.summarize(str(RES / "session"), PUSHED[:12])))
+    assert got == json.loads((RES / "summary.json").read_text())
+    assert {k: v["hit"] for k, v in got["items"].items()} == {
+        str(i): True for i in range(1, 8)
+    }
+    assert got["row"]["row"] == "missed"
+    assert got["clock"]["adjusted_under_5_while_measured_not"] is True
+
+
+def test_the_outcome_states_what_the_files_show():
+    raw = DOC.read_text()
+    d = " ".join(raw[raw.index("## 2026-12-17: the outcome") :].split())
+    c = _session_study()["conditions"]
+    k = json.loads((RES / "summary.json").read_text())["clock"]["conditions"]
+
+    def pct(x):
+        return f"{100 * c[x]['cost_vs_base']:.1f}%"
+
+    def rng(x):
+        return f"{c[x]['min']:,.1f} to {c[x]['max']:,.1f}"
+
+    assert "Seven of seven." in d
+    assert (
+        f"cost {pct('mixed_k')} through the delta kernel ({c['mixed_k']['mean']:,.1f} tokens/s, {rng('mixed_k')}, against {c['base']['mean']:,.1f}, {rng('base')},"
+        in d
+    )
+    assert f"{pct('hotswap_k')} while hot-swapping ({c['hotswap_k']['mean']:,.1f})" in d
+    over = [100 * c[x]["cost_vs_base"] - 5 for x in ("mixed_k", "hotswap_k")]
+    assert f"{over[0]:.1f} points over 5%" in d
+    assert f"{over[1]:.1f} points over while hot-swapping" in d
+    # the base rows through the kernel, within the plain model's range
+    assert c["idle_k"]["within_noise"] and c["idle_k"]["min"] <= c["base"]["max"]
+    assert (
+        f"rows on the base model cost {pct('idle_k')} ({c['idle_k']['mean']:,.1f} tokens/s, {rng('idle_k')}), within the plain model's run-to-run range, against {pct('idle')} on the two matmuls ({c['idle']['mean']:.1f})"
+        in d
+    )
+    assert (
+        f"costs {pct('mixed')} with every row on a different adapter and {pct('hotswap')} while hot-swapping"
+        in d
+    )
+    ch = [
+        f"{100 * c[x]['vs_matmul']['change']:.1f}%"
+        for x in ("idle_k", "mixed_k", "hotswap_k")
+    ]
+    assert f"the kernel is {ch[0]}, {ch[1]} and {ch[2]} faster" in d
+    # the clocks and the adjusted costs
+    mhz = {x: f"{k[x]['mhz']:,.0f}" for x in k}
+    assert (
+        f"{mhz['idle_k']}, {mhz['mixed_k']} and {mhz['hotswap_k']} MHz against {mhz['base']}"
+        in d
+    )
+    lo = min(k[x]["mhz"] for x in ("idle_k", "mixed_k", "hotswap_k"))
+    hi = max(k[x]["mhz"] for x in ("idle_k", "mixed_k", "hotswap_k"))
+    assert (
+        f"lower mean clock ({lo:,.0f} to {hi:,.0f} MHz) than the plain model ({mhz['base']})"
+        in d
+    )
+    lo = min(k[x]["mhz"] for x in ("idle", "mixed", "hotswap"))
+    hi = max(k[x]["mhz"] for x in ("idle", "mixed", "hotswap"))
+    assert f"the two-matmul arms ({lo:,.0f} to {hi:,.0f})" in d
+    adj = [
+        f"{100 * k[x]['adjusted_cost']:.1f}%"
+        for x in ("mixed_k", "hotswap_k", "idle_k")
+    ]
+    assert all(k[x]["adjusted_cost"] < 0 for x in ("mixed_k", "hotswap_k", "idle_k"))
+    assert f"{adj[0]} and {adj[1]}, and {adj[2]} for idle_k" in d
+    assert (
+        "the adjusted costs of mixed_k and hotswap_k are both under 5% while the measured ones are not"
+        in d
+    )
+    # per run: the throttle share, its one reason, the power
+    gates = [g["gpu_during"] for g in _session_study()["env"]["row_gates"]]
+    assert {r for g in gates for r in g["throttle_seen"]} == {"sw_power_cap"}
+    sh = [g["throttle_share"] for g in gates]
+    w = [g["power_w_mean"] for g in gates]
+    assert (
+        f"in {100 * min(sh):.0f}% to {100 * max(sh):.0f}% of each run's clock samples"
+        in d
+    )
+    assert f"a mean of {min(w):.0f} to {max(w):.0f} W per run" in d
+    # every timed decode step replayed, in every condition
+    assert all(r["decode_steps"] == {"graph": 635, "eager": 0} for r in c.values())
+    assert "635 of 635 in each condition" in d
+    # each condition's first run was its fastest
+    assert all(r["tok_s"][0] == max(r["tok_s"]) for r in c.values())
+    temps = [g["temp_c_max"] for g in gates]
+    assert f"from {temps[0]:.0f} C to {max(temps):.0f} C" in d
+    # against the earlier session
+    old = json.loads(OLD.read_text())["conditions"]["base"]["mean"]
+    assert (
+        f"ran {100 * (1 - c['base']['mean'] / old):.1f}% slower here than there ({old:,.1f})"
+        in d
+    )
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert tests["last"].startswith("78 passed") and "78 CUDA tests passed" in d

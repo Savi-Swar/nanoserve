@@ -73,3 +73,62 @@ A session that fails in setup or in a step for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at
 the same commit; a dated addendum says so before the rerun's results are
 read.
+
+## 2026-12-17: the outcome
+
+The session ran once, on a Kaggle T4, at `841eac0`, the commit that added
+this file (pushed 00:45:32Z; the kernel was pushed after it, and its first
+`nvidia-smi` line reads 00:45:44). Setup at the pinned commit with a clean tree, 78 CUDA tests
+passed, the study rc 0 and valid, 418 s in all. Files are in
+[session](../results/lora_kdef_t4/session/), scored into
+[summary.json](../results/lora_kdef_t4/summary.json).
+
+| item | prediction | result | hit |
+| --- | --- | --- | --- |
+| 1 | the run as written | yes; every timed decode step replayed a graph (635 of 635 in each condition) | yes |
+| 2 | idle_k: 3% to 8% | 4.3% | yes |
+| 3 | mixed_k: 4% to 8% | 6.5% | yes |
+| 4 | hotswap_k: 6% to 11% | 9.0% | yes |
+| 5 | idle: at least 15% | 23.7% | yes |
+| 6 | each kernel arm's clock below the plain model's | 1,082, 1,045 and 1,054 MHz against 1,176 | yes |
+| 7 | the row missed | missed | yes |
+
+Seven of seven.
+
+**The row is missed: 1.5 points over 5% with every row on a different
+adapter, 4.0 points over while hot-swapping.** On the graphed engine, 50
+adapters with every row on a different one cost 6.5% through the delta
+kernel (992.5 tokens/s, 967.0 to 1,024.4, against 1,062.0, 1,025.1 to
+1,128.9, for the plain model), and 9.0% while hot-swapping (966.6). The
+earlier session measured 5.5% and 8.7%; the plain model ran 7.4% slower
+here than there (1,147.0), on a card running about 150 MHz slower
+(1,176 against 1,322 MHz for the plain model).
+
+With the kernel the graphed default, rows on the base model cost 4.3%
+(1,016.3 tokens/s, 995.2 to 1,055.4), within the plain model's run-to-run
+range, against 23.7% on the two matmuls (810.5). The two-matmul path costs
+27.7% with every row on a different adapter and 29.1% while hot-swapping;
+the kernel is 25.4%, 29.3% and 28.4% faster than it in the three
+conditions.
+
+The clock, as the prediction says it is scored: every arm ran at the T4's
+power cap (`sw_power_cap`, the only throttle reason seen, in 78% to 100% of
+each run's clock samples; a mean of 60 to 66 W per run), and the kernel
+arms ran at a lower mean clock (1,045 to 1,082 MHz) than the plain model
+(1,176) and the two-matmul arms (1,156 to 1,206). Adjusted for clock (one
+minus tokens/s per MHz over the plain model's), the adjusted costs of
+mixed_k and hotswap_k are both under 5% while the measured ones are not:
+-5.2% and -1.5%, and -4.0% for idle_k. The row stays missed. A negative
+cost means the adjustment over-corrects: decode at a batch of 32 is not
+bound by the SM clock alone, so tokens/s does not fall in proportion to it.
+The adjusted figures say the clock gap is large enough to account for the
+measured cost, not that it does.
+
+Reported, not predicted:
+
+- The card warmed from 63 C to 81 C over the first two rounds and every
+  condition's first run was its fastest; the rotation gives each condition
+  every position, so the warm-up falls on all of them alike.
+- Hot-swapping replaces one adapter every 8 steps, 15 swaps a run.
+- GPU time: 418 s of kernel log, about 0.12 GPU-hours of the Kaggle week,
+  logged in the ledger.
