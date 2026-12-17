@@ -96,9 +96,10 @@ def _profile(part, vs=None, args=None, counts=None, merged=40, run_edit=None):
     return prof, wins
 
 
-def _csv(wins, mhz=None, per_arm=8, offset=OFFSET):
-    """nvidia-smi rows in local time: per_arm samples inside each window,
-    at that arm's clock, and one between windows that no arm may take."""
+def _csv(wins, mhz=None, per_arm=8, offset=OFFSET, extra=None):
+    """nvidia-smi rows in local time: per_arm samples inside each window (a
+    number, or one per arm), at that arm's clock, extra[arm] more inside
+    that arm's first window, and one between windows that no arm may take."""
     tz = dt.timezone(dt.timedelta(seconds=offset))
     m = MHZ | (mhz or {})
     lines = [
@@ -110,9 +111,13 @@ def _csv(wins, mhz=None, per_arm=8, offset=OFFSET):
         s = dt.datetime.fromtimestamp(t, tz).strftime("%Y/%m/%d %H:%M:%S.%f")[:-3]
         return f"{s}, {clock:.0f} MHz, 60.00 W, 70, 90 %, 0x0000000000000000"
 
+    more = dict(extra or {})
     for arm, a, b in wins:
-        for k in range(per_arm):
-            lines.append(row(a + (b - a) * (k + 0.5) / per_arm, m[arm]))
+        n = per_arm[arm] if isinstance(per_arm, dict) else per_arm
+        for k in range(n):
+            lines.append(row(a + (b - a) * (k + 0.5) / n, m[arm]))
+        for k in range(more.pop(arm, 0)):
+            lines.append(row(a + 0.01 * (k + 1), m[arm]))
         lines.append(row(b + 0.5, 300.0))  # between arms: in no window
     return "\n".join(lines) + "\n"
 
@@ -358,6 +363,54 @@ def test_a_broken_directory_does_not_raise(tmp_path):
     (d / "uc" / sv.PROFILE_JSON).write_text("{not json")
     s = sv.summarize(str(d), SHA[:12])
     assert _hits(s)["1"] is False
+
+
+def test_a_code_order_exactly_at_the_floor_hits(tmp_path):
+    def edit(g, i, r):
+        x = sv.ORDER_FLOOR if (g == "code" and i % 2) else r["vs_graphed_plain"]
+        return r | {"vs_graphed_plain": x}
+
+    s = _sum(tmp_path, parts={"cc": {"run_edit": edit}})
+    assert s["items"]["6"]["orders"]["spec_first"] == sv.ORDER_FLOOR
+    assert _hits(s)["6"] is True
+
+
+def test_exactly_the_sample_floor_in_each_paired_arm_hits(tmp_path):
+    """One sample a window leaves part uc 9 in each arm (9 windows); one more
+    in an arm brings it to the floor. Both paired arms need it."""
+    one = {p: {"per_arm": 1} for p in sv.PARTS}
+    both = one | {"uc": {"per_arm": 1, "extra": {"spec": 1, "gplain": 1}}}
+    s = _sum(tmp_path / "both", gpu=both)
+    arms = s["report"]["parts"]["uc"]["gpu_by_arm"]
+    assert arms["spec"]["n"] == arms["gplain"]["n"] == sv.MIN_SAMPLES
+    assert _hits(s)["8"] is True
+    for short in ("spec", "gplain"):
+        other = "gplain" if short == "spec" else "spec"
+        gpu = one | {"uc": {"per_arm": 1, "extra": {other: 1}}}
+        s = _sum(tmp_path / short, gpu=gpu)
+        arms = s["report"]["parts"]["uc"]["gpu_by_arm"]
+        assert arms[short]["n"] == sv.MIN_SAMPLES - 1
+        assert _hits(s)["8"] is False and _hits(s)["1"] is True
+
+
+@pytest.mark.parametrize("arm", sv.ARMS)
+def test_every_arm_needs_samples_for_item_1(tmp_path, arm):
+    gpu = {"cc": {"per_arm": {a: 0 if a == arm else 8 for a in sv.ARMS}}}
+    s = _sum(tmp_path, gpu=gpu)
+    assert s["report"]["parts"]["cc"]["gpu_by_arm"][arm]["n"] == 0
+    checks = s["items"]["1"]["checks"]
+    assert [k for k, v in checks.items() if not v] == ["samples"]
+
+
+@pytest.mark.parametrize("arm", sv.ARMS)
+def test_every_arm_needs_windows_for_item_1(tmp_path, arm):
+    def edit(g, i, r):
+        return r | {"windows": {k: v for k, v in r["windows"].items() if k != arm}}
+
+    s = _sum(tmp_path, parts={"uc": {"run_edit": edit}})
+    assert s["report"]["parts"]["uc"]["gpu_by_arm"][arm]["windows"] == 0
+    checks = s["items"]["1"]["checks"]
+    assert checks["samples"] is False and checks["paired"] is False
 
 
 # --- the doc and the script ------------------------------------------------

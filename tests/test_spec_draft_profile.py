@@ -1237,6 +1237,75 @@ def test_unpaired_runs_keep_their_two_arms(m, d, sp, tmp_path, monkeypatch, caps
     assert all("vs_graphed_plain" not in r for r in runs)
 
 
+def test_the_graphed_plain_rows_are_matched_against_eager_plain(
+    m, d, sp, tmp_path, monkeypatch, capsys
+):
+    """Spec's outputs made to differ on one row: spec matches 2 rows, the
+    graphed plain decode still all 3 (it is compared with eager plain)."""
+    from server import paged_exec
+    from server.kernels import graph_step
+    from tests.test_lora_graphs import _Uncaptured
+
+    monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+    monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    real = sp.run_engine
+
+    def run(eng, prompts, max_tokens, sync):
+        got = real(eng, prompts, max_tokens, sync)
+        if type(eng).__name__ == "DraftSpecEngine":
+            got["outs"][0] = got["outs"][0][:-1] + [got["outs"][0][-1] + 1]
+        return got
+
+    monkeypatch.setattr(sp, "run_engine", run)
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 2 --k 4 --max-tokens 8"
+    argv += " --fixed 2 --reps 1 --groups code --draft-graph --verify-graph"
+    argv += " --plain-graph --pair-graphed"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    runs = json.loads((out / "spec_draft_profile.json").read_text())["groups"]["code"][
+        "served"
+    ]["runs"]
+    assert all(r["rows_exact"] == 2 and r["gplain_rows_exact"] == 3 for r in runs)
+
+
+@pytest.fixture
+def _tokyo():
+    """The process nine hours east of UTC (no daylight saving there)."""
+    import os
+    import time
+
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "Asia/Tokyo"
+    time.tzset()
+    yield
+    if old is None:
+        del os.environ["TZ"]
+    else:
+        os.environ["TZ"] = old
+    time.tzset()
+
+
+def test_the_runner_records_the_machines_utc_offset(
+    m, d, sp, tmp_path, monkeypatch, capsys, _tokyo
+):
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 1 --k 4 --max-tokens 4"
+    argv += " --fixed 2 --reps 1 --groups code"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    env = json.loads((out / "spec_draft_profile.json").read_text())["environment"]
+    assert env["utc_offset_s"] == 9 * 3600
+
+
 @pytest.mark.parametrize("flag", ["--pair-graphed", "--plain-compile"])
 def test_the_plain_flags_need_the_graphed_plain(sp, tmp_path, flag, capsys):
     with pytest.raises(SystemExit):
