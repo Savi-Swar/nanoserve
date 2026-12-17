@@ -481,6 +481,12 @@ LATER = {
         "06f5a581c15aa9a6e3903eecb8bf4932d96e223e",
         "LoRA study only",
     ),
+    # foreign_processes takes an optional ps table (tests); with none it reads
+    # the live one exactly as the pinned sessions did
+    "bench/compare.py": (
+        "aabb388ec24ed9f65773c3526dd7108e334e7e7a",
+        "foreign_processes(ps_output=None) unchanged for its callers",
+    ),
     "server/service.py": (
         "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
         "the engines that accept LoRA adapters",
