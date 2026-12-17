@@ -5,64 +5,75 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import time
 
 from bench import compare
 
+# A fixed process table (`ps -Ao pid,ppid,pcpu,rss,comm`): reading the live
+# one twice raced other busy processes of the same name, such as a second
+# pytest run (failed twice on 2026-12-16). 100 is "us", 101 our child, 102 a
+# grandchild; the rest are foreign, two of them with our names.
+ME = 100
+PS = """  PID  PPID  %CPU      RSS COMM
+  100     1  95.0  2097152 /usr/bin/python3.12
+  101   100  90.0  3145728 /opt/llama/llama-server
+  102   101  50.0     1024 /usr/bin/python3.12
+  200     1  97.0     2048 /usr/bin/python3.12
+  201     1  60.0  4194304 /opt/ollama/llama-server
+  202     1   5.0  1572864 /System/mds_stores
+  203     1  25.0      512 /usr/sbin/WindowServer
+  bad   row
+"""
 
-def _comm(pid: int) -> str:
-    out = subprocess.check_output(["ps", "-o", "comm=", "-p", str(pid)], text=True)
-    return os.path.basename(out.strip())
+
+def _foreign(ours, **kw):
+    saved = set(compare.OUR_PIDS)
+    compare.OUR_PIDS.clear()
+    compare.OUR_PIDS.update(ours)
+    try:
+        return compare.foreign_processes(ps_output=PS, **kw)
+    finally:
+        compare.OUR_PIDS.clear()
+        compare.OUR_PIDS.update(saved)
 
 
 def test_foreign_processes_excludes_our_pids_by_pid_not_name():
-    # a CPU burner that is NOT our descendant (the shell exits, so launchd
-    # adopts it; our own children count as ours, see own_tree). The old
-    # filter excluded by name ("python"), which also hid Ollama's runner
-    # because it is called llama-server like ours
-    pid = int(
-        subprocess.check_output(
-            [
-                "sh",
-                "-c",
-                f"'{sys.executable}' -c 'while True: pass' >/dev/null 2>&1 & echo $!",
-            ],
-            text=True,
-        )
-    )
-    try:
-        time.sleep(1.5)
-        name = _comm(pid)
-        before, _ = compare.foreign_processes(min_cpu=20.0)
-        assert name in [n for n, _ in before], (name, before)
-        compare.OUR_PIDS.add(pid)
-        after, _ = compare.foreign_processes(min_cpu=20.0)
-        n_before = sum(1 for n, _ in before if n == name)
-        n_after = sum(1 for n, _ in after if n == name)
-        assert n_after == n_before - 1, (before, after)
-    finally:
-        compare.OUR_PIDS.discard(pid)
-        os.kill(pid, 9)
+    cpu, mem = _foreign({ME})
+    # ours and our descendants (101, 102) are out; the foreign python and the
+    # foreign llama-server, named like ours, are in. Sorted by CPU, basenames
+    assert cpu == [("python3.12", 97.0), ("llama-server", 60.0), ("WindowServer", 25.0)]
+    assert mem == [("llama-server", 4096), ("mds_stores", 1536)]
+    # a foreign pid made ours leaves; the same name elsewhere stays out only
+    # by pid: excluding by name would also drop 201
+    cpu, _ = _foreign({ME, 200})
+    assert cpu == [("llama-server", 60.0), ("WindowServer", 25.0)]
+    cpu, mem = _foreign({ME, 201})
+    assert cpu == [("python3.12", 97.0), ("WindowServer", 25.0)]
+    assert mem == [("mds_stores", 1536)]
 
 
 def test_self_is_never_foreign():
     assert os.getpid() in compare.OUR_PIDS
+    # thresholds of 0 list every foreign row; nothing in our tree appears
+    cpu, mem = _foreign({ME}, min_cpu=0.0, min_mem_mb=0.0)
+    assert sorted(n for n, _ in cpu) == sorted(
+        ["python3.12", "llama-server", "mds_stores", "WindowServer"]
+    )
+    assert len(mem) == 4 and mem == sorted(mem, key=lambda x: -x[1])
+    # with no pid of ours in the table, every row is foreign
+    cpu, _ = _foreign({999}, min_cpu=0.0)
+    assert len(cpu) == 7
+
+
+def test_the_live_table_parses():
+    # the real ps, read once: it parses into basenames, sorted (no counts:
+    # the live table changes under the test)
     cpu, mem = compare.foreign_processes(min_cpu=0.0, min_mem_mb=0.0)
-    me = _comm(os.getpid())
-    # thresholds of 0 list every other process; ours and our descendants are
-    # filtered by pid, so the count sharing our executable name is what ps
-    # shows minus our own tree's members of that name
-    out = subprocess.check_output(["ps", "-Ao", "pid=,ppid=,comm="], text=True)
-    rows = [line.split(None, 2) for line in out.splitlines()]
-    pairs = [(int(p), int(pp)) for p, pp, _ in rows]
-    ours = compare.own_tree(compare.OUR_PIDS, pairs)
-    named = [int(p) for p, _, c in rows if os.path.basename(c.strip()) == me]
-    assert os.getpid() in ours
-    expect = sum(1 for pid in named if pid not in ours)
-    # a process may start or exit between the two ps calls: allow one either way
-    assert abs(sum(1 for n, _ in mem if n == me) - expect) <= 1
-    assert all(isinstance(n, str) and n == os.path.basename(n) for n, _ in cpu + mem)
-    assert mem == sorted(mem, key=lambda x: -x[1])
+    assert cpu and all(
+        isinstance(n, str) and n == os.path.basename(n) for n, _ in cpu + mem
+    )
+    assert cpu == sorted(cpu, key=lambda x: -x[1]) and mem == sorted(
+        mem, key=lambda x: -x[1]
+    )
 
 
 def test_memory_state_returns_megabytes():
