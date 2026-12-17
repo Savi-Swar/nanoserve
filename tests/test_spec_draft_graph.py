@@ -1,0 +1,240 @@
+"""GraphedDrafter (server/spec_draft.py): the draft model stepped through the
+paged decode path. On the tiny model on CPU: it proposes what GreedyDrafter
+proposes through every catch-up and rollback, the engine's output stays the
+naive engine's, and with the CUDA-graph stand-in every drafted token is a
+replay."""
+
+from __future__ import annotations
+
+import pytest
+
+from server.engine import NaiveEngine
+from server.request import Request, SamplingParams
+from server.spec_draft import DraftSpecEngine, GraphedDrafter, GreedyDrafter
+from tests.tiny import tiny_runner
+
+PROMPTS = ["The quick brown fox", "def f(x):\n    return", "aaaa bbbb aaaa"]
+N = 40
+
+
+def _serve(eng, prompts=PROMPTS, n=N):
+    outs = []
+    for i, p in enumerate(prompts):
+        r = Request(
+            i, p, SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True)
+        )
+        r.status = "queued"
+        eng._process(r)
+        outs.append(list(r.output_tokens))
+    return outs
+
+
+@pytest.fixture
+def stand_in(monkeypatch):
+    """The graphed state off CUDA: a bucket's graph reruns its forward."""
+    from server import paged_exec
+    from server.kernels import graph_step
+    from tests.test_lora_graphs import _Uncaptured
+
+    monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+    monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+
+
+def _script(drafter, ids, rounds):
+    """Drive a drafter as the engine would: propose k, accept `acc` of them,
+    then the target commits one token of its own (here: 7 + round)."""
+    drafter.start(ids)
+    context = list(ids) + [5]
+    got = []
+    for i, (k, acc) in enumerate(rounds):
+        d = drafter.propose(context, k)
+        got.append(d)
+        acc = min(acc, len(d))
+        drafter.commit(len(context) + min(acc, len(d) - 1))
+        context += d[:acc] + [7 + i]
+    return got
+
+
+ROUNDS = [(4, 4), (6, 0), (3, 1), (1, 1), (1, 0), (5, 4), (6, 6), (2, 1)]
+
+
+@pytest.mark.parametrize("graphs", [False, True])
+def test_it_proposes_what_the_eager_drafter_proposes(graphs, request):
+    if graphs:
+        request.getfixturevalue("stand_in")
+    ids = list(b"hello, world")
+    want = _script(GreedyDrafter(tiny_runner(seed=1)), ids, ROUNDS)
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=256)
+    assert _script(g, ids, ROUNDS) == want
+    # a second request on the same drafter replaces the row
+    ids2 = list(b"another prompt entirely")
+    want2 = _script(GreedyDrafter(tiny_runner(seed=1)), ids2, ROUNDS[::-1])
+    assert _script(g, ids2, ROUNDS[::-1]) == want2
+    assert g.st.size == 1
+    fed = sum(k for k, _ in ROUNDS)  # one catch-up token a round here, k-1 more
+    # a full acceptance feeds one more token the round after
+    assert g.feeds >= 2 * fed
+    # with graphs every forward asked for was a replay; without, none was
+    assert g.graph_steps == (g.feeds if graphs else 0)
+
+
+@pytest.mark.parametrize("graphs", [False, True])
+def test_the_engines_output_is_the_naive_engines(graphs, request):
+    if graphs:
+        request.getfixturevalue("stand_in")
+    m = tiny_runner()
+    want = _serve(NaiveEngine(m))
+    eager = DraftSpecEngine(m, draft_model=tiny_runner(seed=1))
+    assert _serve(eager) == want
+    eng = DraftSpecEngine(m, draft_model=tiny_runner(seed=1), draft_graph=True)
+    assert _serve(eng) == want
+    # the same drafts, so the same rounds
+    for k in ("forwards", "proposed", "accepted", "committed"):
+        assert eng.stats()[k] == eager.stats()[k], k
+    s = eng.stats()
+    assert s["draft_feeds"] > 0
+    assert s["draft_graph_steps"] == (s["draft_feeds"] if graphs else 0)
+    assert eager.stats()["draft_graph_steps"] == eager.stats()["draft_feeds"] == 0
+
+
+def test_the_target_drafting_for_itself_accepts_everything():
+    m = tiny_runner()
+    eng = DraftSpecEngine(m, draft_model=tiny_runner(), draft_graph=True)
+    assert _serve(eng) == _serve(NaiveEngine(m))
+    s = eng.stats()
+    assert s["accepted"] == s["proposed"] > 0
+
+
+def test_profile_times_the_graphed_drafters_forwards(stand_in):
+    m = tiny_runner()
+    eng = DraftSpecEngine(
+        m, draft_model=tiny_runner(seed=1), draft_graph=True, profile=True
+    )
+    want = _serve(NaiveEngine(m))
+    assert _serve(eng) == want
+    model_rounds = [r for r in eng.rounds if r["drafted"] and r["src"] == "model"]
+    assert model_rounds and all("catchup_s" in r for r in model_rounds)
+    assert all(len(r["step_s"]) == r["drafted"] - 1 for r in model_rounds)
+    assert all(r["catchup_tokens"] >= 1 for r in model_rounds)
+    # a later engine run without profile stops the clock reads
+    eng.profile = False
+    _serve(eng, PROMPTS[:1])
+    assert eng.graphed.times is None
+
+
+def test_the_hybrid_drafter_wraps_the_graphed_one(stand_in):
+    m = tiny_runner()
+    eng = DraftSpecEngine(
+        m, draft_model=tiny_runner(seed=1), draft_graph=True, lookup=2
+    )
+    assert _serve(eng) == _serve(NaiveEngine(m))
+    assert eng.stats()["draft_graph_steps"] > 0
+
+
+def test_the_reservation_covers_the_request_and_its_longest_draft():
+    m = tiny_runner()
+    eng = DraftSpecEngine(m, draft_model=tiny_runner(seed=1), draft_graph=True, max_k=6)
+    _serve(eng, PROMPTS[:1], n=20)
+    assert eng.graphed.budget == 20 + 6 + 2
+    g = eng.graphed
+    # the row never grew past what was reserved
+    assert g.st.true_len[0] <= len(PROMPTS[0].encode()) + g.budget
+
+
+def test_a_prompt_that_leaves_no_room_is_refused():
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=32)
+    with pytest.raises(ValueError, match="no room"):
+        g.start(list(range(40)))
+
+
+def test_a_drafter_passed_in_is_shared_between_engines(stand_in):
+    m = tiny_runner()
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=256)
+    want = _serve(NaiveEngine(m))
+    a = DraftSpecEngine(m, draft_graph=g)
+    b = DraftSpecEngine(m, draft_graph=g, adapt=False, start_k=3, max_k=3)
+    assert a.graphed is g and b.graphed is g
+    assert _serve(a) == want and _serve(b) == want
+    assert g.graph_steps == g.feeds > 0
+
+
+def test_release_gives_the_model_its_own_attention_back():
+    from server.kernels.paged_attention_triton import ATTN_NAME
+
+    m = tiny_runner(seed=1)
+    own = m.model.config._attn_implementation
+    ids = list(b"hello, world")
+    want = _script(GreedyDrafter(tiny_runner(seed=1)), ids, ROUNDS)
+    g = GraphedDrafter(m, max_ctx=256)
+    assert m.model.config._attn_implementation == ATTN_NAME != own
+    g.release()
+    assert m.model.config._attn_implementation == own
+    # eager again: the plain engine runs on it as on an untouched model
+    assert _serve(NaiveEngine(m), PROMPTS[:1]) == _serve(
+        NaiveEngine(tiny_runner(seed=1)), PROMPTS[:1]
+    )
+    g.acquire()
+    assert m.model.config._attn_implementation == ATTN_NAME
+    assert _script(g, ids, ROUNDS) == want
+    g.release()
+    assert m.model.config._attn_implementation == own
+
+
+def test_compile_reaches_the_state(monkeypatch):
+    seen = {}
+
+    class _State:
+        def __init__(self, *a, **k):
+            seen.update(k)
+
+    import server.paged_exec as pe
+
+    monkeypatch.setattr(pe, "PagedBatchState", _State)
+    GraphedDrafter(tiny_runner(seed=1), compile=True)
+    assert seen["graph_compile"] is True and seen["graphs"] is True
+    assert seen["graph_buckets"] == (1,)
+    GraphedDrafter(tiny_runner(seed=1))
+    assert seen["graph_compile"] is False
+
+
+@pytest.mark.skipif(
+    not __import__("torch").cuda.is_available(), reason="needs CUDA: real graphs"
+)
+def test_on_cuda_every_draft_forward_replays_a_graph(monkeypatch):
+    """The real recording, on the session's draft model: every forward the
+    drafter is asked for replays a graph, and it proposes what the same
+    paged step proposes with the graphs off (as tests/test_graph_step.py
+    holds the engine to)."""
+    from server import paged_exec
+    from server.model import ModelRunner
+
+    runner = ModelRunner("Qwen/Qwen2.5-0.5B-Instruct", device="cuda")
+    ids = runner.tokenizer.encode("def fibonacci(n):\n    if n < 2:")
+    g = GraphedDrafter(runner, max_ctx=512)
+    got = _script(g, ids, ROUNDS)
+    assert g.graph_steps == g.feeds > 0
+    with monkeypatch.context() as mp:
+        mp.setattr(paged_exec, "_graphs_on", lambda model: False)
+        e = GraphedDrafter(runner, max_ctx=512)
+    want = _script(e, ids, ROUNDS)
+    assert e.graph_steps == 0 and e.feeds == g.feeds
+    assert got == want
+
+
+def test_commit_resets_every_length_the_state_keeps():
+    """The rollback is both lengths: _lens_t places the writes, true_len
+    is what the step's guard (T_max) and the eager path's max_len read. Both
+    stay at the drafter's own length through rounds of rejections."""
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=256)
+    ids = list(b"hello, world")
+    g.start(ids)
+    context = list(ids) + [5]
+    for i, (k, acc) in enumerate(ROUNDS):
+        d = g.propose(context, k)
+        acc = min(acc, len(d))
+        n = len(context) + min(acc, len(d) - 1)
+        g.commit(n)
+        assert g.st.true_len[0] == int(g.st._lens_t[0]) == g.cur == n, i
+        context += d[:acc] + [7 + i]
+    # never longer than the tokens kept, whatever was fed and dropped
+    assert g.feeds > g.cur - len(ids)

@@ -1445,7 +1445,14 @@ the load rose to 2.9).
   ([results/spec_draft_hybrid.json](results/spec_draft_hybrid.json),
   same lock and gate, started with a Chrome renderer at 33.4% CPU,
   WindowServer at 25.5% and 6.4 GiB of swap in use). The
-  roadmap target is 1.8x; this machine does not reach it. In fp16 one
+  roadmap target is 1.8x; this machine does not reach it. On a Kaggle T4
+  the eager draft model is a loss (0.86x on code: its forward costs nearly
+  what the target's does); stepping it through the CUDA-graphed decode path
+  (`draft_graph=True`) gives 2.14x on code, 1.85x on rewrites and 1.36x on
+  prose against the same eager plain decode, but 1.01x on code against the
+  target's own graphed decode, so the row is still missed: the eager verify
+  forward is now half of each round
+  ([docs/spec_graph_t4.md](docs/spec_graph_t4.md)). In fp16 one
   prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32
   oracle is exact.

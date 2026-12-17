@@ -122,6 +122,11 @@ class GreedyDrafter:
         self.m = model
         self.cache = None
         self.cur = 0  # tokens of the committed context held in the cache
+        # profiling (DraftSpecEngine(profile=True)): one entry per propose,
+        # (tokens fed to catch up, seconds of that forward, seconds of each
+        # further one-token forward). int(argmax) waits for the device, so
+        # the clock reads are per forward.
+        self.times: list | None = None
 
     def start(self, ids: list[int]):
         """Prefill all but the last prompt token; propose() feeds the rest."""
@@ -135,6 +140,8 @@ class GreedyDrafter:
     def propose(self, context: list[int], k: int, limit=None) -> list[int]:
         m = self.m
         pending = context[self.cur :]
+        timed = self.times is not None
+        t0 = time.perf_counter() if timed else 0.0
         if self.cache is None:
             logits, self.cache, self.cur = m.prefill(pending)
             last = logits
@@ -142,15 +149,166 @@ class GreedyDrafter:
             logits, self.cache, self.cur = m.decode_many(pending, self.cache, self.cur)
             last = logits[-1:]
         out = [int(last.argmax(-1))]
+        steps = []
+        prev = time.perf_counter() if timed else 0.0
+        t1 = prev
         while len(out) < k:
             logits, self.cache, self.cur = m.decode(out[-1], self.cache, self.cur)
             out.append(int(logits.argmax(-1)))
+            if timed:
+                now = time.perf_counter()
+                steps.append(now - prev)
+                prev = now
+        if timed:
+            self.times.append((len(pending), t1 - t0, steps))
         return out
 
     def commit(self, n: int):
         """Keep only the first n context tokens in the cache (n <= cur)."""
         if n < self.cur:
             self.m.crop_cache(self.cache, n)
+            self.cur = n
+
+
+class GraphedDrafter:
+    """The draft model's side through the CUDA-graphed decode step
+    (server/paged_exec.py, one row): every drafted token is one graph replay
+    instead of one eager Hugging Face forward, which on a host-bound card is
+    most of a draft step's cost. Same contract as GreedyDrafter. Built once
+    per engine (the capture is paid once); `start` replaces the row.
+
+    The paged state is one decode behind by construction: forward_async(t)
+    writes t's KV at the row's length and returns the logits that follow it,
+    which is ModelRunner.decode. Rolling back is resetting the length: the
+    replay attends only below it and overwrites what is past it. Off CUDA
+    the state runs its eager fused step, token for token the same.
+    """
+
+    last_source = "model"
+
+    def __init__(
+        self, model, max_ctx: int = 4096, block_size: int = 16, compile: bool = False
+    ):
+        from .kernels import fused_rope_attention as fra
+        from .kernels.paged_attention_triton import (
+            use_triton_attention,
+            warm_decode_kernels,
+        )
+        from .paged_exec import PagedBatchState
+
+        self.m = model
+        self.max_ctx = max_ctx
+        # tokens to reserve past the prompt; the engine sets it per request
+        self.budget = 1024
+        self.cur = 0
+        self.times: list | None = None
+        # forwards asked for; equal to graph_steps when every one replayed
+        self.feeds = 0
+        # the paged fused engines' attention, their default launch included
+        self._fused_rope = fra.FUSED_ATTN or fra.engine_default(model)
+        self._prev_attn = use_triton_attention(model.model, fused_rope=self._fused_rope)
+        warm_decode_kernels(model.model, block_size=block_size)
+        blocks = max_ctx // block_size + 2  # the row, and the scratch block
+        self.st = PagedBatchState(
+            model,
+            num_blocks=blocks,
+            block_size=block_size,
+            fused=True,
+            graphs=True,
+            graph_buckets=(1,),
+            graph_max_ctx=max_ctx,
+            # the layers' torch.compile'd bodies inside the recording
+            graph_compile=compile,
+        )
+
+    @property
+    def graph_steps(self) -> int:
+        return self.st.graph_steps
+
+    def release(self):
+        """Give the model its own attention back, for a caller that also runs
+        it eagerly (the patched attention would change those forwards);
+        acquire() before the next start() or propose()."""
+        from .kernels.paged_attention_triton import restore_attention
+
+        restore_attention(self.m.model, self._prev_attn)
+
+    def acquire(self):
+        from .kernels.paged_attention_triton import use_triton_attention
+
+        use_triton_attention(self.m.model, fused_rope=self._fused_rope)
+
+    def start(self, ids: list[int]):
+        """Prefill the whole prompt (the state samples a first token, which
+        is dropped: the target's own first token is what gets fed)."""
+        from .request import Request, SamplingParams
+
+        st = self.st
+        if st.size:
+            st.evict(list(range(st.size)))
+        room = self.max_ctx - len(ids) - 1
+        if room < 2:
+            raise ValueError(f"prompt of {len(ids)} tokens leaves the drafter no room")
+        r = Request(
+            0,
+            "",
+            SamplingParams(
+                max_tokens=min(self.budget, room), temperature=0.0, ignore_eos=True
+            ),
+            prompt_ids=list(ids),
+        )
+        r.status = "queued"
+        st.add([r])
+        self.cur = len(ids)
+
+    def _feed(self, tok):
+        """One step: tok (an int, or the previous argmax still on the device)
+        in, the next token's argmax out, on the device."""
+        import torch
+
+        st = self.st
+        last = (
+            tok.view(1)
+            if isinstance(tok, torch.Tensor)
+            else torch.tensor([tok], device=self.m.device)
+        )
+        self.feeds += 1
+        return st.forward_async(last=last).argmax(-1)
+
+    def propose(self, context: list[int], k: int, limit=None) -> list[int]:
+        import torch
+
+        timed = self.times is not None
+        pending = context[self.cur :]
+        t0 = time.perf_counter() if timed else 0.0
+        nxt = None
+        for t in pending:
+            nxt = self._feed(t)
+        if timed:
+            int(nxt)  # waits for the device
+        steps = []
+        prev = time.perf_counter() if timed else 0.0
+        t1 = prev
+        out = [nxt]
+        while len(out) < k:
+            nxt = self._feed(out[-1])
+            out.append(nxt)
+            if timed:
+                int(nxt)
+                now = time.perf_counter()
+                steps.append(now - prev)
+                prev = now
+        self.cur = len(context) + k - 1
+        if timed:
+            self.times.append((len(pending), t1 - t0, steps))
+        # one wait for all k tokens when not timing each forward
+        return torch.stack([o.view(()) for o in out]).tolist()
+
+    def commit(self, n: int):
+        """Keep only the first n context tokens (n <= cur)."""
+        if n < self.cur:
+            self.st.true_len[0] = n
+            self.st._lens_t[0] = n
             self.cur = n
 
 
@@ -169,12 +327,43 @@ class DraftSpecEngine(Engine):
         drafter_factory=None,
         lookup: int = 0,
         lookup_max: int = 10,
+        adapt: bool = True,
+        profile: bool = False,
+        draft_graph=False,
         **_ignored,
     ):
         super().__init__(model, on_finish, on_token, on_event)
-        if draft_model is None and drafter_factory is None:
+        if (
+            draft_model is None
+            and drafter_factory is None
+            and draft_graph
+            in (
+                False,
+                True,
+            )
+        ):
             raise ValueError("spec_draft needs a draft model (serve.py --draft-model)")
         self.draft_model = draft_model
+        # draft_graph=True: the draft model steps through the CUDA-graphed
+        # decode path (GraphedDrafter), one drafter for the engine's life
+        self.graphed = None
+        if drafter_factory is None and draft_graph:
+            # True builds one; a GraphedDrafter passed in is shared (a bench
+            # making many engines pays for one capture)
+            self.graphed = (
+                draft_graph
+                if isinstance(draft_graph, GraphedDrafter)
+                else GraphedDrafter(draft_model)
+            )
+            one = (
+                HybridDrafter(self.graphed, lookup, lookup_max)
+                if lookup
+                else self.graphed
+            )
+
+            def drafter_factory():
+                return one
+
         if drafter_factory is None:
             if lookup:
 
@@ -189,6 +378,13 @@ class DraftSpecEngine(Engine):
         self.drafter_factory = drafter_factory
         self.max_k = max_k
         self.start_k = min(start_k, max_k)
+        # adapt=False keeps every draft at start_k (a fixed-length policy,
+        # for bench/spec_draft_profile_summary.py); profile=True records one
+        # entry per round in self.rounds and times the drafter's forwards
+        self.adapt = adapt
+        self.profile = profile
+        self.rounds: list[dict] = []
+        self.start_s = 0.0  # profile: the drafter's own prefill of each prompt
         # instrumentation
         self.forwards = 0
         self.committed = 0
@@ -271,7 +467,22 @@ class DraftSpecEngine(Engine):
             return self._finish(req)
 
         drafter = self.drafter_factory()
+        prof = self.profile
+        first_round = len(self.rounds)
+        if prof:
+            inner = getattr(drafter, "inner", drafter)
+            if hasattr(inner, "times"):
+                inner.times = []
+        elif self.graphed is not None:
+            self.graphed.times = None  # the one drafter outlives a request
+        t_start = time.perf_counter() if prof else 0.0
+        if self.graphed is not None:
+            # blocks are reserved at admit: the request, its longest draft
+            self.graphed.budget = max_new + self.max_k + 2
         drafter.start(ids)
+        if prof:
+            getattr(self.draft_model, "sync", lambda: None)()
+            self.start_s += time.perf_counter() - t_start
         context = ids + [tok]  # context[cur] = tok: committed, not in the target cache
         k = self.start_k
         while req.num_output < max_new:
@@ -280,16 +491,19 @@ class DraftSpecEngine(Engine):
             if self._dead(req):
                 break
             remaining = max_new - req.num_output - 1  # -1: the target's own token
+            t0 = time.perf_counter() if prof else 0.0
             draft = (
                 drafter.propose(context, min(k, remaining), limit=remaining)
                 if remaining > 0
                 else []
             )
             src = getattr(drafter, "last_source", "model")
+            t1 = time.perf_counter() if prof else 0.0
             logits, cache, _ = m.decode_many([context[cur]] + draft, cache, cur)
             self.forwards += 1
             self.proposed += len(draft)
-            preds = logits.argmax(-1).tolist()
+            preds = logits.argmax(-1).tolist()  # waits for the device
+            t2 = time.perf_counter() if prof else 0.0
             acc = 0
             while acc < len(draft) and draft[acc] == preds[acc]:
                 acc += 1
@@ -303,7 +517,7 @@ class DraftSpecEngine(Engine):
             m.crop_cache(cache, cur)
             # the drafter holds context + draft[:-1]; draft[:acc] is committed
             drafter.commit(len(context) + min(acc, max(0, len(draft) - 1)))
-            if draft and src == "model":
+            if draft and src == "model" and self.adapt:
                 if acc == len(draft):
                     k = min(self.max_k, k + 1)
                 elif acc == 0:
@@ -316,6 +530,30 @@ class DraftSpecEngine(Engine):
                 tok = t
                 if not sp.ignore_eos and t == eos:
                     break
+            if prof:
+                self.rounds.append(
+                    {
+                        "req": req.id,
+                        "drafted": len(draft),
+                        "accepted": acc,
+                        "src": src,
+                        "draft_s": t1 - t0,
+                        "verify_s": t2 - t1,
+                        "round_s": time.perf_counter() - t0,
+                    }
+                )
+        if prof:
+            inner = getattr(drafter, "inner", drafter)
+            # the drafter ran once per round that drafted from the model
+            ran = [
+                r
+                for r in self.rounds[first_round:]
+                if r["drafted"] and r["src"] == "model"
+            ]
+            times = getattr(inner, "times", None) or []
+            if len(ran) == len(times):
+                for r, tm in zip(ran, times):
+                    r["catchup_tokens"], r["catchup_s"], r["step_s"] = tm
         return self._finish(req)
 
     def stats(self) -> dict:
@@ -334,6 +572,8 @@ class DraftSpecEngine(Engine):
             "lookup_rounds": self.lookup_rounds,
             "lookup_proposed": self.lookup_proposed,
             "lookup_accepted": self.lookup_accepted,
+            "draft_graph_steps": self.graphed.graph_steps if self.graphed else 0,
+            "draft_feeds": self.graphed.feeds if self.graphed else 0,
         }
 
 
