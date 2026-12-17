@@ -1456,7 +1456,11 @@ the load rose to 2.9).
   on rewrites and 0.98x on prose against the target's graphed decode (2.76x
   on code against eager plain); the row is still missed, and drafting is
   now two thirds of each round
-  ([docs/spec_verify_t4.md](docs/spec_verify_t4.md)). In fp16 one
+  ([docs/spec_verify_t4.md](docs/spec_verify_t4.md)). Feeding the
+  drafter's two catch-up tokens after a fully accepted round in one step
+  (`merge_catchup=True`) brings that to 1.48x on code, 1.34x on rewrites
+  and 1.07x on prose; the row is still missed
+  ([docs/spec_catchup_t4.md](docs/spec_catchup_t4.md)). In fp16 one
   prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32
   oracle is exact.

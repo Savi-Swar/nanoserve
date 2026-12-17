@@ -478,7 +478,10 @@
   },
   {
    "text": "1.07",
-   "expr": "rx(S, r'Qwen2.5-0.5B\\s+generic ([\\d.]+)')",
+   "expr": [
+    "rx(S, r'Qwen2.5-0.5B\\s+generic ([\\d.]+)')",
+    "j('results/spec_catchup_t4/summary.json')['items']['5']['prose']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -1066,7 +1069,8 @@
    "text": "1.34",
    "expr": [
     "j('results/spec_draft_hybrid.json')['results']['rewrite']['speedup']['mean']",
-    "min([-j('results/fused_default/summary.json')['session']['cells'][c][o]['tpot_delta_ms'] for c in ('8','32') for o in ('vllm_first','nanoserve_first')])"
+    "min([-j('results/fused_default/summary.json')['session']['cells'][c][o]['tpot_delta_ms'] for c in ('8','32') for o in ('vllm_first','nanoserve_first')])",
+    "j('results/spec_catchup_t4/summary.json')['items']['4']['rewrite']"
    ],
    "fmt": "{:.2f}"
   },
@@ -4230,7 +4234,10 @@
   },
   {
    "text": "1.48",
-   "expr": "j('results/fused_default/summary.json')['session']['cells']['1']['vllm_first']['ttft_default_over_vllm']",
+   "expr": [
+    "j('results/fused_default/summary.json')['session']['cells']['1']['vllm_first']['ttft_default_over_vllm']",
+    "j('results/spec_catchup_t4/summary.json')['items']['3']['code']"
+   ],
    "fmt": "{:.2f}"
   },
   {

@@ -107,3 +107,55 @@ A session that fails in setup or in a part for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at
 the same commit; a dated addendum says so before the rerun's results are
 read.
+
+## 2026-12-17: the outcome
+
+**7 of 8 items hit; the 1.8x row is missed.** One Kaggle T4 session at
+`3ef7ebb`, the commit that pushed the text above (kernel log 1.3 s to
+1,544.4 s, about 0.43 GPU-hours, in the ledger). Files in
+[results/spec_catchup_t4](../results/spec_catchup_t4), scored by
+`bench/spec_catchup_t4_summary.py` as committed with the prediction.
+
+`3ef7ebb` was pushed with one failing test, `tests/test_spec_graph_t4.py`,
+which pins the runner's drafter line as text and which my edit had split;
+the gate run's failure was not checked before the push. The session's
+tests do not include that file. `161f649` restores the line and adds the
+merged count beside it; the runner writes the same keys either way.
+
+| item | predicted | measured | hit |
+| --- | --- | --- | --- |
+| 1 | the session as written, every graphed forward a replay, catch-ups merged in part 4 only | setup clean at the commit, 85 tests passed with the CUDA tests run, parts 3 and 4 rc 0; every draft, verify and graphed plain forward replayed; 2,202 merged catch-ups in part 4, none in part 3 | yes |
+| 2 | the merged step 6.5 to 10 ms | 7.95 ms (two single steps in the same part: 14.28) | yes |
+| 3 | code vs graphed plain 1.35x to 1.55x | 1.48x | yes |
+| 4 | rewrites 1.2x to 1.42x | 1.34x | yes |
+| 5 | prose 0.95x to 1.15x | 1.07x | yes |
+| 6 | the lever on code, part 4 over part 3, 1.03x to 1.12x | 1.07x (1.38x in part 3) | yes |
+| 7 | drafting per code round, part 3 minus part 4, 2.5 to 5.5 ms | 1.88 ms (38.88 to 37.00) | no |
+| 8 | the row missed | missed | yes |
+
+What it shows:
+
+- The lever did what it was for. Two catch-up tokens took 7.95 ms in one
+  step against 14.28 in two, and the catch-up per code round fell from
+  10.97 ms to 7.99, the 3.0 ms item 7 was written for.
+- Item 7 missed because the steps after the catch-up cost more in part 4:
+  the same 4.03 a round at 7.21 ms each against 6.93 in part 3, 1.09 ms a
+  round more. The card was slower in that part: the unchanged graphed
+  plain decode ran 56.7 tokens/s against 59.5 in part 3, and the mean SM
+  clock was 1,360 MHz against 1,405. The session cannot tell that apart
+  from a cost of the new state's one-row step. The speedups are against
+  graphed plain in the same part, so they carry the card's speed with
+  them; item 7 is a difference in milliseconds across parts and does not.
+- Against the target's own graphed decode, speculation now gives 1.48x on
+  code, 1.34x on rewrites and 1.07x on prose. 1.8x on code is still out of
+  reach: the round is 56.0 ms for 4.82 tokens, 37.0 of them drafting.
+- With compiled layers in both recordings (part 5, unscored), the merged
+  step took 6.22 ms, the single draft step 6.27, and code reached 1.66x
+  against graphed plain (rewrites 1.48x, prose 1.18x).
+- The best fixed draft length against eager plain was 4 on code (2.92x),
+  2 on rewrites (2.59x) and 2 on prose (2.23x). The served policy (longest
+  6) did as well on code and rewrites (2.93x and 2.61x) and 7% worse on
+  prose (2.07x).
+- Rows that match plain greedy token for token: 3 of 3 on code and
+  rewrites in every served run of parts 3 and 4; 2 of 3 on prose, as in
+  the graphed plain decode.

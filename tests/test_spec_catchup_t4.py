@@ -21,8 +21,8 @@ RUNNER = ROOT / "scripts" / "spec_draft_profile.py"
 SHA = "0123456789ab" + "c" * 28
 # frozen once pushed: the prediction's byte length and the commit; set after
 # the push (None: the whole doc is read)
-PREDICTION_BYTES = None
-PUSHED = None
+PREDICTION_BYTES = 5432
+PUSHED = "3ef7ebbfaa2efa22265862dc73e0fd303f392123"
 SPEC_S = 0.012  # the speculative engine's seconds per token in every part
 # as predicted: mc 1.45x on code, gv 1.36x
 VS_GRAPHED = {
@@ -31,6 +31,7 @@ VS_GRAPHED = {
     "compiled": {"code": 1.6, "rewrite": 1.4, "prose": 1.1},
 }
 FEEDS = 500
+REAL_ACCOUNTING = sv.base._accounting  # before any test stubs it
 
 
 def _load(path):
@@ -342,3 +343,180 @@ def test_the_script_runs_the_parts_the_scorer_checks():
     assert caps + 300 <= 1.2 * 3600
     assert "tests/test_spec_draft_graph.py" in k.TESTS
     assert k.BUNDLE.endswith("nanoserve_spec_catchup_t4.tar.gz")
+
+
+# --- the outcome -------------------------------------------------------------
+
+RES = ROOT / "results" / "spec_catchup_t4"
+HEAD = "## 2026-12-17: the outcome"
+
+
+@pytest.fixture
+def real_accounting(monkeypatch):
+    """The outcome reads the committed rounds, not the synthetic stub."""
+    monkeypatch.setattr(sv.base, "_accounting", REAL_ACCOUNTING)
+
+
+def _outcome() -> str:
+    raw = DOC.read_text()
+    return " ".join(raw[raw.index(HEAD) :].split())
+
+
+def _committed():
+    return json.loads((RES / "summary.json").read_text())
+
+
+def _rows() -> dict:
+    lines = DOC.read_text().split(HEAD)[1].splitlines()
+    cells = ([c.strip() for c in x.strip().strip("|").split("|")] for x in lines)
+    return {r[0]: r for r in cells if r[0].isdigit()}
+
+
+def _code_rounds(part):
+    import statistics as st
+
+    r = json.loads(
+        (RES / "session" / part / "spec_draft_profile_rounds.json").read_text()
+    )
+    rows = [x for run in r["code"]["served"] for x in run if len(x) == 7]
+    after = [x[2] - x[6] for x in rows]
+    steps = [x[0] - 1 for x in rows]
+    return {
+        "catch": st.fmean(x[6] for x in rows),
+        "after": st.fmean(after),
+        "steps": st.fmean(steps),
+        "per_step": sum(after) / sum(steps),
+    }
+
+
+def test_the_summary_is_the_scorer_on_the_session(real_accounting):
+    got = sv.summarize(str(RES / "session"), PUSHED[:7])
+    assert json.loads(json.dumps(got)) == _committed()
+
+
+def test_the_session_ran_the_pushed_prediction():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert setup["sha"] == setup["sha_pinned"] == PUSHED and setup["dirty"] == ""
+    assert setup["mode"] == "full" and setup["gpu"] == "Tesla T4"
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert tests["ok"] and not tests["cuda_skipped"] and not tests["skipped"]
+    assert tests["last"].startswith("85 passed")
+    rcs = json.loads((RES / "session" / "summary.result.json").read_text())["rc"]
+    assert rcs == {p: 0 for p in ("tests", *sv.PARTS)}
+    log = json.loads((RES / "session" / "kernel.log").read_text())
+    first, last = log[0]["time"], log[-1]["time"]
+    o = _outcome()
+    assert f"kernel log {first:.1f} s to {last:,.1f} s" in o
+    assert f"about {(last - first) / 3600:.2f} GPU-hours" in o
+    assert "`3ef7ebb` was pushed with one failing test" in o
+
+
+def test_the_outcome_table_is_the_summary():
+    s = _committed()
+    it, rep, rows = s["items"], s["report"]["parts"], _rows()
+    assert sorted(rows) == [str(i) for i in range(1, 9)]
+    hits = {k: v["hit"] for k, v in it.items()}
+    assert hits == {str(i): i != 7 for i in range(1, 9)}
+    assert s["row"]["row"] == "missed"
+    assert "**7 of 8 items hit; the 1.8x row is missed.**" in _outcome()
+    mc = rep["mc"]
+    assert rows["2"][2] == (
+        f"{it['2']['merged2_ms']:.2f} ms (two single steps in the same part: "
+        f"{mc['catchup_ms']['2']:.2f})"
+    )
+    for k, grp in (("3", "code"), ("4", "rewrite"), ("5", "prose")):
+        assert it[k][grp] == mc["groups"][grp]["vs_graphed_plain"]
+        assert rows[k][2] == f"{it[k][grp]:.2f}x"
+    assert (
+        rows["6"][2] == f"{it['6']['lever']:.2f}x ({it['6']['gv_code']:.2f}x in part 3)"
+    )
+    d = it["7"]["draft_ms"]
+    assert rows["7"][2] == (
+        f"{it['7']['saved_ms']:.2f} ms ({d['gv']:.2f} to {d['mc']:.2f})"
+    )
+    dr = mc["drafter"]
+    assert dr["merged"] > 0 and rep["gv"]["drafter"]["merged"] == 0
+    assert (
+        f"{dr['merged']:,} merged catch-ups in part 4, none in part 3" in rows["1"][2]
+    )
+    assert all(r[3] == ("no" if k == "7" else "yes") for k, r in rows.items())
+
+
+def test_the_outcome_figures():
+    s = _committed()
+    o, rep = _outcome(), s["report"]["parts"]
+    g, gv = rep["mc"]["groups"], rep["gv"]["groups"]
+    mc = rep["mc"]
+    assert (
+        f"took {mc['merged2_ms']:.2f} ms in one step against "
+        f"{mc['catchup_ms']['2']:.2f} in two"
+    ) in o
+    a, b = _code_rounds("gv"), _code_rounds("mc")
+    assert f"fell from {a['catch']:.2f} ms to {b['catch']:.2f}" in o
+    assert f"the {a['catch'] - b['catch']:.1f} ms item 7 was written for" in o
+    lo, hi = sv.DRAFT_SAVED_MS
+    assert lo <= a["catch"] - b["catch"] <= hi
+    assert round(a["steps"], 2) == round(b["steps"], 2)
+    assert (
+        f"the same {b['steps']:.2f} a round at {b['per_step']:.2f} ms each against "
+        f"{a['per_step']:.2f} in part 3, {b['after'] - a['after']:.2f} ms a round more"
+    ) in o
+    tok = {p: rep[p]["groups"]["code"]["graphed_plain_tok_s"] for p in ("gv", "mc")}
+    mhz = {p: rep[p]["gpu"]["sm_mhz_mean"] for p in ("gv", "mc")}
+    assert (
+        f"ran {tok['mc']:.1f} tokens/s against {tok['gv']:.1f} in part 3, and the "
+        f"mean SM clock was {mhz['mc']:,.0f} MHz against {mhz['gv']:,.0f}"
+    ) in o
+    assert tok["mc"] < tok["gv"] and mhz["mc"] < mhz["gv"]
+    vs = {k: g[k]["vs_graphed_plain"] for k in ("code", "rewrite", "prose")}
+    assert (
+        f"{vs['code']:.2f}x on code, {vs['rewrite']:.2f}x on rewrites and "
+        f"{vs['prose']:.2f}x on prose"
+    ) in o
+    r = g["code"]["ms_per_round"]
+    assert (
+        f"the round is {sum(r.values()):.1f} ms for {g['code']['tokens_per_round']:.2f}"
+        f" tokens, {r['draft']:.1f} of them drafting"
+    ) in o
+    c = rep["compiled"]
+    cg = c["groups"]
+    assert c["rc"] == 0
+    assert (
+        f"the merged step took {c['merged2_ms']:.2f} ms, the single draft step "
+        f"{c['draft_step_ms']:.2f}, and code reached "
+        f"{cg['code']['vs_graphed_plain']:.2f}x against graphed plain (rewrites "
+        f"{cg['rewrite']['vs_graphed_plain']:.2f}x, prose "
+        f"{cg['prose']['vs_graphed_plain']:.2f}x)"
+    ) in o
+    assert cg["code"]["vs_graphed_plain"] < sv.TARGET
+    best = {
+        k: max(g[k]["fixed"].items(), key=lambda kv: kv[1]["speedup"])
+        for k in ("code", "rewrite", "prose")
+    }
+    assert (
+        f"was {best['code'][0]} on code ({best['code'][1]['speedup']:.2f}x), "
+        f"{best['rewrite'][0]} on rewrites ({best['rewrite'][1]['speedup']:.2f}x) "
+        f"and {best['prose'][0]} on prose ({best['prose'][1]['speedup']:.2f}x)"
+    ) in o
+    sm = {k: g[k]["vs_eager_plain"]["mean"] for k in best}
+    for k in ("code", "rewrite"):
+        assert sm[k] >= best[k][1]["speedup"]
+    assert f"({sm['code']:.2f}x and {sm['rewrite']:.2f}x)" in o
+    loss = 1 - sm["prose"] / best["prose"][1]["speedup"]
+    assert f"{loss:.0%} worse on prose ({sm['prose']:.2f}x)" in o
+    for x in (g, gv):
+        assert (x["code"]["rows_exact_min"], x["rewrite"]["rows_exact_min"]) == (3, 3)
+        assert (
+            x["prose"]["rows_exact_min"] == x["prose"]["graphed_plain_rows_exact"] == 2
+        )
+
+
+def test_the_readme_sentence():
+    it = _committed()["items"]
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        "(`merge_catchup=True`) brings that to "
+        f"{it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on rewrites "
+        f"and {it['5']['prose']:.2f}x on prose; the row is still missed "
+        "([docs/spec_catchup_t4.md](docs/spec_catchup_t4.md))"
+    ) in readme
