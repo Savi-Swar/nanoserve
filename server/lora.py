@@ -271,8 +271,11 @@ class LoRABank:
             free = self._pinned.setdefault(g, [])
             buf = free.pop() if free else None
         if buf is None:
-            return torch.zeros(shape, dtype=t.dtype, pin_memory=True)
+            return self._alloc_pinned(shape, t.dtype)
         return buf.zero_()
+
+    def _alloc_pinned(self, shape, dtype) -> torch.Tensor:
+        return torch.zeros(shape, dtype=dtype, pin_memory=True)
 
     def _recycle(self, staged: dict) -> None:
         """Caller holds the lock: the copy from these buffers has completed."""

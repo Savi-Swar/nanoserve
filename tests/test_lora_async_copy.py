@@ -1,0 +1,233 @@
+"""LoRABank(async_copy=True): a load's weights cross on a side stream and the
+slot is committed only once the copy's event has completed. CUDA's stream and
+event are replaced by fakes here, so the bookkeeping runs on CPU; the CUDA
+check of the same path runs on the Kaggle T4 (scripts/kaggle_lora_swap.py)."""
+
+from __future__ import annotations
+
+import pytest
+import torch
+
+from server.lora import LoRABank, random_adapter
+from tests.tiny import tiny_runner
+
+
+class FakeEvent:
+    made: list["FakeEvent"] = []
+
+    def __init__(self, *a, **k):
+        self.done = False
+        self.syncs = 0
+        FakeEvent.made.append(self)
+
+    def record(self, stream=None):
+        pass
+
+    def query(self):
+        return self.done
+
+    def synchronize(self):
+        self.syncs += 1
+        self.done = True
+
+
+class FakeStream:
+    def __init__(self, *a, **k):
+        self.waits = 0
+
+    def wait_stream(self, other):
+        self.waits += 1
+
+
+class _Ctx:
+    def __init__(self, s):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+@pytest.fixture
+def fake_cuda(monkeypatch):
+    FakeEvent.made = []
+    monkeypatch.setattr(torch.cuda, "Stream", FakeStream)
+    monkeypatch.setattr(torch.cuda, "Event", FakeEvent)
+    monkeypatch.setattr(torch.cuda, "stream", _Ctx)
+    monkeypatch.setattr(torch.cuda, "current_stream", lambda device=None: None)
+    return FakeEvent
+
+
+@pytest.fixture
+def adapters():
+    base = tiny_runner()
+    return {
+        k: random_adapter(base.model, r=4, alpha=8.0, seed=i + 1, std=0.3)
+        for i, k in enumerate("xyz")
+    }
+
+
+def _bank(monkeypatch, pinned=None):
+    m = tiny_runner()
+    bank = LoRABank(m.model, max_adapters=3, max_rank=8, async_copy=True)
+    monkeypatch.setattr(bank, "_pinning", lambda: True)
+    allocs = pinned if pinned is not None else []
+
+    def alloc(shape, dtype):
+        allocs.append(shape)
+        return torch.zeros(shape, dtype=dtype)
+
+    monkeypatch.setattr(bank, "_alloc_pinned", alloc)
+    return bank
+
+
+def _A(bank, name_or_slot, li=0, proj="q_proj"):
+    slot = bank.slots[name_or_slot] if isinstance(name_or_slot, str) else name_or_slot
+    return bank.layers[(li, proj)].A[slot]
+
+
+def test_off_by_default_and_off_on_cpu():
+    off = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4)
+    assert off.async_copy is False
+    bank = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4, async_copy=True)
+    assert bank._pinning() is False  # the tiny model is on the CPU
+
+
+def test_a_slot_is_committed_only_after_its_copy_completes(
+    fake_cuda, adapters, monkeypatch
+):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    e0 = bank.epoch
+    bank.apply_pending()
+    assert "x" not in bank.slots  # copy issued, not yet complete
+    assert bank.names() == ["x"]  # listed while in flight
+    (ev,) = fake_cuda.made
+    bank.apply_pending()
+    assert "x" not in bank.slots
+    ev.done = True
+    bank.apply_pending()
+    assert "x" in bank.slots and bank.loads == 1
+    assert bank.epoch > e0
+    A, _ = adapters["x"]["weights"][(0, "q_proj")]
+    assert torch.equal(_A(bank, "x")[:4], A)
+    assert bank.scale[bank.slots["x"]] == pytest.approx(2.0)
+
+
+def test_scale_is_set_only_at_commit(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.apply_pending()
+    slot = bank._inflight[0][1]
+    assert bank.scale[slot] == 0.0  # rows naming it would add nothing yet
+    fake_cuda.made[0].done = True
+    bank.apply_pending()
+    assert bank.scale[slot] == pytest.approx(2.0)
+
+
+def test_an_in_flight_slot_is_not_handed_to_another_load(
+    fake_cuda, adapters, monkeypatch
+):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.apply_pending()
+    bank.load("y", adapters["y"])
+    bank.apply_pending()
+    s = [p[1] for p in bank._inflight]
+    assert len(s) == 2 and s[0] != s[1]
+    for ev in fake_cuda.made:
+        ev.done = True
+    bank.apply_pending()
+    assert bank.slots["x"] != bank.slots["y"]
+
+
+def test_acquire_and_has_wait_for_the_named_copy(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.load("y", adapters["y"])
+    slot = bank.acquire("x")  # issues both copies, waits for x's only
+    ex, ey = fake_cuda.made
+    assert ex.syncs == 1 and ey.syncs == 0
+    assert slot == bank.slots["x"] and bank.refs[slot] == 1
+    assert "y" not in bank.slots
+    assert bank.has("y") is True
+    assert ey.syncs == 1
+
+
+def test_acquire_of_an_unknown_name_still_raises(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    with pytest.raises(KeyError):
+        bank.acquire("nope")
+    assert bank.has("nope") is False
+
+
+def test_an_unload_of_an_in_flight_load_waits_for_it(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.apply_pending()
+    bank.unload("x")  # in flight: accepted, not a KeyError
+    bank.apply_pending()
+    assert bank._pending == [("unload", "x")]  # held until the copy lands
+    slot = bank._inflight[0][1]
+    fake_cuda.made[0].done = True
+    bank.apply_pending()  # lands x, then frees it
+    assert "x" not in bank.slots and not bank._inflight and not bank._pending
+    assert bank.scale[slot] == 0.0
+    assert torch.count_nonzero(_A(bank, slot)) == 0
+
+
+def test_unload_of_an_unknown_name_raises(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    with pytest.raises(KeyError):
+        bank.unload("x")
+
+
+def test_pinned_buffers_are_reused_after_the_copy_lands(
+    fake_cuda, adapters, monkeypatch
+):
+    allocs = []
+    bank = _bank(monkeypatch, allocs)
+    groups = len(bank._packs)
+    bank.load("x", adapters["x"])
+    assert len(allocs) == groups
+    bank.load("y", adapters["y"])  # x's buffers are still owned by x's load
+    assert len(allocs) == 2 * groups
+    bank.apply_pending()
+    for ev in fake_cuda.made:
+        ev.done = True
+    bank.apply_pending()
+    bank.load("z", adapters["z"])  # reuses landed buffers: no new allocation
+    assert len(allocs) == 2 * groups
+    bank.apply_pending()
+    fake_cuda.made[-1].done = True
+    bank.apply_pending()
+    A, _ = adapters["z"]["weights"][(0, "q_proj")]
+    assert torch.equal(_A(bank, "z")[:4], A)
+    assert torch.count_nonzero(_A(bank, "z")[4:]) == 0  # the reused buffer was zeroed
+
+
+def test_the_copy_stream_waits_for_the_engine_stream(fake_cuda, adapters, monkeypatch):
+    """A freed slot is zeroed on the engine's stream; the side stream must
+    wait for that before writing the slot's next adapter."""
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.apply_pending()
+    bank.load("y", adapters["y"])
+    bank.apply_pending()
+    assert bank._copy_stream.waits == 2
+
+
+def test_async_and_sync_banks_hold_the_same_weights(fake_cuda, adapters, monkeypatch):
+    a = _bank(monkeypatch)
+    s = LoRABank(tiny_runner().model, max_adapters=3, max_rank=8)
+    for bank in (a, s):
+        for k in "xy":
+            bank.load(k, adapters[k])
+        bank.acquire("x")
+        bank.acquire("y")
+    for g in a._packs:
+        assert torch.equal(a._packs[g][0], s._packs[g][0])
+    assert a.slots == s.slots and a.scale == s.scale
