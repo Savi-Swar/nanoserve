@@ -1464,7 +1464,7 @@ the load rose to 2.9).
   layers in the draft, the verify and the plain decode it is scored
   against (`graph_compile=True`), each run timed beside its own graphed
   plain decode, speculation gives 1.53x on code, 1.38x on rewrites and
-  1.10x on prose; 1.8x is out of reach for these two models
+  1.10x on prose; 1.8x is out of reach for these two models on a T4
   ([docs/spec_compile_t4.md](docs/spec_compile_t4.md)). In fp16 one
   prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32

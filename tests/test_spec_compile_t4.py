@@ -746,5 +746,32 @@ def test_the_readme_sentence():
     assert (
         f"speculation gives {it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on "
         f"rewrites and {it['5']['prose']:.2f}x on prose; 1.8x is out of reach for these "
-        "two models ([docs/spec_compile_t4.md](docs/spec_compile_t4.md))"
+        "two models on a T4 ([docs/spec_compile_t4.md](docs/spec_compile_t4.md))"
     ) in readme
+
+
+def test_the_rows_that_match_eager_plain():
+    rep = _committed()["report"]["parts"]
+    for p in sv.PARTS:
+        for g in ("code", "rewrite"):
+            x = rep[p]["groups"][g]
+            assert x["rows_exact_min"] == x["gplain_rows_exact_min"] == 3
+            assert all(f["rows_exact"] == 3 for f in x["fixed"].values())
+        pr = rep[p]["groups"]["prose"]
+        assert pr["gplain_rows_exact_min"] == 2
+    uc, cc = rep["uc"]["groups"]["prose"], rep["cc"]["groups"]["prose"]
+    assert uc["rows_exact_min"] == 2 and {
+        f["rows_exact"] for f in uc["fixed"].values()
+    } == {2}
+    assert cc["rows_exact_min"] == 3
+    assert {k: f["rows_exact"] for k, f in cc["fixed"].items()} == {
+        "2": 2,
+        "4": 3,
+        "6": 3,
+    }
+    assert (
+        "3 of 3 on code and rewrites in every arm of both parts. On prose the graphed "
+        "plain decode matched 2 of 3 in both parts, as did every speculative arm in "
+        "part uc and fixed length 2 in part cc; the served policy and fixed lengths 4 "
+        "and 6 in part cc matched 3."
+    ) in _outcome()

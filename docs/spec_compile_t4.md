@@ -145,3 +145,8 @@ What it shows:
 - Against eager plain, the best fixed length in part cc was 4 on code
   (3.42x), 2 on rewrites (3.03x) and 2 on prose (2.58x); the served
   policy gave 3.41x, 3.06x and 2.46x.
+- Rows that match eager plain token for token: 3 of 3 on code and
+  rewrites in every arm of both parts. On prose the graphed plain decode
+  matched 2 of 3 in both parts, as did every speculative arm in part uc
+  and fixed length 2 in part cc; the served policy and fixed lengths 4
+  and 6 in part cc matched 3.
