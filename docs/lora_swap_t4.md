@@ -122,3 +122,62 @@ which is most of mixed_k's 6.5%. The next lever is that fixed cost:
   read once per segment rather than gathered per row.
 
 Neither is measured here.
+
+## 2026-12-17: the outcome
+
+The session ran once, as written: Kaggle version 1, pushed at 19:21:34Z
+after the prediction (19:21:08Z), at d156181 with a clean tree. It used a
+Tesla T4, passed 104 CUDA tests, and the study returned rc 0 with
+`"valid": true`. It used 0.20 GPU-hours. The files are in
+[results/lora_swap_t4/session](../results/lora_swap_t4/session) and the
+scorer's output is
+[results/lora_swap_t4/summary.json](../results/lora_swap_t4/summary.json).
+**Seven of eight items hit; the row is missed, as predicted.**
+
+| item | result                                                                                                | hit |
+| ---- | ----------------------------------------------------------------------------------------------------- | --- |
+| 1    | as written; every timed run of a swap arm made 15 swaps and recorded 15 loads                         | yes |
+| 2    | hotswap_k's swap gap 2.94 points                                                                      | yes |
+| 3    | hotswap_kat's swap gap 0.38 points, below hotswap_k's in all ten runs                                 | yes |
+| 4    | below hotswap_k's gap: hotswap_kt by 2.14 points, hotswap_ka by 0.58                                  | yes |
+| 5    | apply_pending() per swap: hotswap_k 2.34 ms, hotswap_ka 0.49 ms (predicted under 0.3); load() 6.79 ms | no  |
+| 6    | mixed_k's cost 5.49%                                                                                  | yes |
+| 7    | hotswap_kt's cost 6.24%, hotswap_kat's 5.86%                                                          | yes |
+| 8    | missed: mixed_k 5.49% and hotswap_kat 5.86%, both 5.0% or more                                        | yes |
+
+**Where a swap's cost went.** Staging was the larger part, not the copy.
+`load()` spent 6.79 ms per swap on the host, which is zeroing, stacking
+and casting 8.7 MB. The blocking copy added 2.34 ms per swap in
+`apply_pending()`.
+
+- Moving `load()` to a worker thread (hotswap_kt) took the gap from 2.94
+  points to 0.80. The staging still ran, on the other thread (7.21 ms per
+  swap there), but the decode loop no longer waited for it.
+- The async copy alone (hotswap_ka) took the gap to 2.36. It cut the copy's
+  decode-thread time to 0.49 ms per swap, but not under the predicted 0.3:
+  issuing the copies, the stream wait and the event still cost about half a
+  millisecond on the host.
+- Both together (hotswap_kat) left 0.38 points.
+
+The first two runs carry the largest gaps for both worker-thread arms
+(1.20 and 1.56 points for hotswap_kt, 1.45 and 1.37 for hotswap_kat). Over
+runs 2 to 9, hotswap_kat's gap is -0.04 to 0.43 points.
+
+**What answers item 7's question.** A server's thread split with the
+current blocking copy (hotswap_kt, 6.24%) costs less than the study's
+inline swap (hotswap_k, 8.27%), not more.
+
+**The row.** With the lever, a hot swap costs about what mixed rows cost,
+and mixed_k itself is 5.49%, so the row stays missed on the mixed cost
+alone. Base-model rows through the kernel (idle_k) cost 3.52%, most of
+that. The next lever stays as written above: the delta kernel's fixed
+cost, then segment batching.
+
+**Clock (unscored).** The kernel arms ran at 1,179 to 1,202 MHz against the
+plain model's 1,295, at 63 to 65 W against its 61 W. The swap gaps are
+paired within a run against mixed_k, which ran at 1,181 MHz, the same
+clock as hotswap_k (1,179).
+
+**What did not change.** `async_copy` stays off by default. Serving it is
+the separate change the rule names: item 3 held, so that change is now in
+order, and it must keep pinned allocation out of a graph capture.

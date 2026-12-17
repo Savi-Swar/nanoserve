@@ -439,3 +439,97 @@ def test_the_docs_other_figures_are_the_committed_sessions():
         "15 swaps in a run of 4,096 tokens",
     ):
         assert s in flat, s
+
+
+# --- the session and its outcome ---------------------------------------------
+
+# the prediction is frozen once pushed: its byte length at the push, and the
+# pushed text must be a byte prefix of the doc
+PREDICTION_BYTES = 7750
+PUSHED = "d15618136d3361e446d3f02c31d0c8d7fe9d7984"
+RES = ROOT / "results" / "lora_swap_t4"
+
+
+def test_the_pushed_prediction_is_a_prefix():
+    import subprocess
+
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/lora_swap_t4.md"],
+        capture_output=True,
+        cwd=ROOT,
+        check=True,
+    )
+    assert len(pushed.stdout) == PREDICTION_BYTES
+    assert DOC.read_bytes()[:PREDICTION_BYTES] == pushed.stdout
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert setup["sha"] == PUSHED and setup["dirty"] == ""
+    got = json.loads(json.dumps(sw.summarize(str(RES / "session"), PUSHED[:12])))
+    want = json.loads((RES / "summary.json").read_text())
+    assert got == want
+
+
+def _outcome() -> str:
+    text = DOC.read_text()
+    return " ".join(text[text.index("## 2026-12-17: the outcome") :].split())
+
+
+def test_the_outcome_states_what_the_files_show():
+    r = json.loads((RES / "summary.json").read_text())
+    s, it = r["session"], r["items"]
+    hits = {k: v["hit"] for k, v in it.items()}
+    assert hits == {str(i): i != 5 for i in range(1, 9)}
+    assert r["row"]["row"] == "missed"
+    out = _outcome()
+    f2 = lambda x: f"{x:.2f}"  # noqa: E731
+    pct = lambda c: f"{100 * s['conditions'][c]['cost']:.2f}%"  # noqa: E731
+    g = {a: s["gaps"][a] for a in sw.SWAP_ARMS}
+    ps = s["per_swap"]
+    kt_load = s["host"]["hotswap_kt"]["load_ms"] / sw.SWAPS
+    kt_runs, kat_runs = g["hotswap_kt"]["runs"], g["hotswap_kat"]["runs"]
+    clk = r["clock"]
+    karms = ("idle_k", "mixed_k", *sw.SWAP_ARMS)
+    mhz = [clk[c]["mhz"] for c in karms]
+    pw = [clk[c]["power_w"] for c in karms]
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    log = json.loads((RES / "session" / "kernel.log").read_text())
+    for s_ in (
+        "Seven of eight items hit; the row is missed, as predicted.",
+        f"passed {tests['last'].split()[0]} CUDA tests",
+        f"It used {log[-1]['time'] / 3600:.2f} GPU-hours",
+        f"hotswap_k's swap gap {f2(g['hotswap_k']['mean'])} points",
+        f"hotswap_kat's swap gap {f2(g['hotswap_kat']['mean'])} points, below",
+        f"hotswap_kt by {f2(it['4']['kt_below_k'])} points, hotswap_ka by "
+        f"{f2(it['4']['ka_below_k'])}",
+        f"hotswap_k {f2(ps['hotswap_k']['apply_ms'])} ms, hotswap_ka "
+        f"{f2(ps['hotswap_ka']['apply_ms'])} ms (predicted under 0.3); load() "
+        f"{f2(ps['hotswap_k']['load_ms'])} ms",
+        f"mixed_k's cost {pct('mixed_k')}",
+        f"hotswap_kt's cost {pct('hotswap_kt')}, hotswap_kat's {pct('hotswap_kat')}",
+        f"`load()` spent {f2(ps['hotswap_k']['load_ms'])} ms per swap",
+        f"blocking copy added {f2(ps['hotswap_k']['apply_ms'])} ms per swap",
+        f"from {f2(g['hotswap_k']['mean'])} points to {f2(g['hotswap_kt']['mean'])}",
+        f"({f2(kt_load)} ms per swap there)",
+        f"took the gap to {f2(g['hotswap_ka']['mean'])}",
+        f"decode-thread time to {f2(ps['hotswap_ka']['apply_ms'])} ms per swap",
+        f"(hotswap_kat) left {f2(g['hotswap_kat']['mean'])} points",
+        f"({f2(kt_runs[0])} and {f2(kt_runs[1])} points for hotswap_kt, "
+        f"{f2(kat_runs[0])} and {f2(kat_runs[1])} for hotswap_kat)",
+        f"hotswap_kat's gap is {f2(min(kat_runs[2:]))} to {f2(max(kat_runs[2:]))} points",
+        f"(hotswap_kt, {pct('hotswap_kt')})",
+        f"(hotswap_k, {pct('hotswap_k')})",
+        f"mixed_k itself is {pct('mixed_k')}",
+        f"(idle_k) cost {pct('idle_k')}",
+        f"at {min(mhz):,.0f} to {max(mhz):,.0f} MHz against the plain model's "
+        f"{clk['base']['mhz']:,.0f}",
+        f"at {min(pw):.0f} to {max(pw):.0f} W against its {clk['base']['power_w']:.0f} W",
+        f"which ran at {clk['mixed_k']['mhz']:,.0f} MHz, the same clock as hotswap_k "
+        f"({clk['hotswap_k']['mhz']:,.0f})",
+    ):
+        assert s_ in out, s_
+    assert min(kt_runs[:2]) > max(kt_runs[2:]) and min(kat_runs[:2]) > max(kat_runs[2:])
+    assert all(
+        a < b for a, b in zip(kat_runs, g["hotswap_k"]["runs"])
+    )  # "below hotswap_k's in all ten runs"
