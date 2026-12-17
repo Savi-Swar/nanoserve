@@ -528,3 +528,44 @@ def test_on_cuda_the_merged_catchup_drafts_the_same_tokens():
     assert outs[0] == outs[1]
     assert g2.merged > 0 and g2.feeds == g1.feeds - g2.merged
     assert g1.graph_steps == g1.feeds and g2.graph_steps == g2.feeds
+
+
+@pytest.mark.parametrize("compile_", [False, True])
+@pytest.mark.parametrize("merge", [False, True])
+def test_the_engine_flags_reach_the_states_it_builds(monkeypatch, compile_, merge):
+    """graph_compile and merge_catchup go to the drafter and verifier the
+    engine builds; both are off unless asked for."""
+    import server.spec_draft as sd
+
+    seen = {}
+
+    class _Drafter:
+        def __init__(self, model, **k):
+            seen["drafter"] = k
+
+    class _Verifier:
+        def __init__(self, model, **k):
+            seen["verifier"] = k
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(sd, "GraphedDrafter", _Drafter)
+    monkeypatch.setattr(sd, "GraphedVerifier", _Verifier)
+    m = tiny_runner(seed=0)
+    kw = {"graph_compile": True} if compile_ else {}
+    kw |= {"merge_catchup": True} if merge else {}
+    DraftSpecEngine(
+        m, draft_model=m, draft_graph=True, verify_graph=True, max_k=5, **kw
+    )
+    assert seen["drafter"] == {"compile": compile_, "merge_catchup": merge}
+    assert seen["verifier"] == {"max_k": 5, "compile": compile_}
+
+
+def test_the_engine_flags_leave_a_state_passed_in_alone(stand_in):
+    m, d = tiny_runner(seed=0), tiny_runner(seed=1)
+    gd = GraphedDrafter(d)
+    eng = DraftSpecEngine(
+        m, draft_model=d, draft_graph=gd, graph_compile=True, merge_catchup=True
+    )
+    assert eng.graphed is gd and gd.merge is False

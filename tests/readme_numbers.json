@@ -1081,7 +1081,10 @@
   },
   {
    "text": "1.38",
-   "expr": "j('results/spec_draft_hybrid.json')['results']['rewrite']['speedup']['max']",
+   "expr": [
+    "j('results/spec_draft_hybrid.json')['results']['rewrite']['speedup']['max']",
+    "j('results/spec_compile_t4/summary.json')['items']['4']['rewrite']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -1369,7 +1372,8 @@
    "expr": [
     "j('results/stepprof_t4_vllm_v7.json')['results'][0]['top_kernels'][1]['gpu_ms_per_step']",
     "rx('results/pr22_colab_t4.md', r'(?s)### nanoserve first.*?\\|\\s*32\\s*\\|\\s*nanoserve/paged_fused_graph_compiled\\+prefix\\s*\\|\\s*([\\d.]+)')/rx('results/pr22_colab_t4.md', r'(?s)### nanoserve first.*?\\|\\s*32\\s*\\|\\s*vllm/cuda\\s*\\|\\s*([\\d.]+)')",
-    "rx('bench/fused_default_summary.py', r'TARGET_TTFT = ([\\d.]+)')"
+    "rx('bench/fused_default_summary.py', r'TARGET_TTFT = ([\\d.]+)')",
+    "j('results/spec_compile_t4/summary.json')['items']['5']['prose']"
    ],
    "fmt": "{:.2f}"
   },
@@ -4489,6 +4493,11 @@
   {
    "text": "2.76",
    "expr": "j('results/spec_verify_t4/summary.json')['items']['7']['code_vs_eager_plain']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.53",
+   "expr": "j('results/spec_compile_t4/summary.json')['items']['3']['code']",
    "fmt": "{:.2f}"
   }
  ]

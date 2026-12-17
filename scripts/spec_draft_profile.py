@@ -309,8 +309,22 @@ def parse_args(argv=None):
         action="store_true",
         help="also time plain greedy decoding of the target through the graphed step",
     )
+    p.add_argument(
+        "--plain-compile",
+        action="store_true",
+        help="with --plain-graph: torch.compile'd layers inside the recording",
+    )
+    p.add_argument(
+        "--pair-graphed",
+        action="store_true",
+        help="with --plain-graph: each served run also times the graphed plain "
+        "decode, next to the speculative one",
+    )
     p.add_argument("--out", required=True, help="directory for the two JSON files")
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    if (a.pair_graphed or a.plain_compile) and not a.plain_graph:
+        p.error("--pair-graphed and --plain-compile need --plain-graph")
+    return a
 
 
 def main(argv=None) -> int:
@@ -330,6 +344,8 @@ def main(argv=None) -> int:
         "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "gpu": gpu_name(),
         "load_avg": os.getloadavg(),
+        # seconds east of UTC: nvidia-smi stamps its samples in local time
+        "utc_offset_s": time.localtime().tm_gmtoff,
         **git_state(),
     }
     print("environment:", json.dumps(env), flush=True)
@@ -366,16 +382,26 @@ def main(argv=None) -> int:
         costs.update(verify_costs(gv, first, max(fixed) + 1, a.reps, warm=64))
     pg = None
     if a.plain_graph:
-        pg = GraphedDrafter(target)
+        pg = GraphedDrafter(target, compile=a.plain_compile)
         pg.release()
     print("costs:", json.dumps(costs), flush=True)
 
     res, raw = {}, {}
+    pair = a.pair_graphed and pg is not None
     for g in groups:
         prompts = [render(target.tokenizer, p) for p in PROMPTS[g]]
 
+        def timed(fn):
+            # the arm's wall-clock window (epoch seconds), for the GPU samples
+            t0 = time.time()
+            got = fn()
+            return got, [t0, time.time()]
+
         def plain():
             return run_engine(NaiveEngine(target), prompts, a.max_tokens, target.sync)
+
+        def gplain():
+            return graph_plain(pg, prompts, a.max_tokens, target.sync)
 
         def spec(**kw):
             eng = DraftSpecEngine(
@@ -391,14 +417,32 @@ def main(argv=None) -> int:
         runs, rounds, start_s = [], [], 0.0
         for run in range(a.runs):
             order = ["plain", "spec"] if run % 2 == 0 else ["spec", "plain"]
-            got = {}
+            if pair:
+                # the graphed plain decode sits next to the speculative one
+                # in both orders
+                order = ["plain", "gplain", "spec"]
+                order = order if run % 2 == 0 else order[::-1]
+            got, win = {}, {}
             for name in order:
                 if name == "plain":
-                    got[name] = plain()
+                    got[name], win[name] = timed(plain)
+                elif name == "gplain":
+                    got[name], win[name] = timed(gplain)
                 else:
-                    eng, got[name] = spec(max_k=a.k)
+                    (eng, got[name]), win[name] = timed(lambda: spec(max_k=a.k))
                     rounds.append(eng.rounds)
                     start_s += eng.start_s
+            paired = (
+                {
+                    "gplain_step_s": got["gplain"]["step_s"],
+                    "vs_graphed_plain": got["gplain"]["step_s"] / got["spec"]["step_s"],
+                    "gplain_rows_exact": exact_rows(
+                        got["plain"]["outs"], got["gplain"]["outs"]
+                    ),
+                }
+                if pair
+                else {}
+            )
             runs.append(
                 {
                     "order": order,
@@ -410,14 +454,17 @@ def main(argv=None) -> int:
                     "decode_speedup": got["plain"]["step_s"] / got["spec"]["step_s"],
                     "rows_exact": exact_rows(got["plain"]["outs"], got["spec"]["outs"]),
                     "rows": len(prompts),
+                    **paired,
+                    "windows": win,
                 }
             )
             print(f"{g} served run {run}:", json.dumps(runs[-1]), flush=True)
-        ref = plain()
+        ref, ref_win = timed(plain)
         fx, fraw = {}, {}
         for k in fixed:
-            eng, got = spec(max_k=k, start_k=k, adapt=False)
+            (eng, got), fwin = timed(lambda: spec(max_k=k, start_k=k, adapt=False))
             fx[str(k)] = {
+                "window": fwin,
                 "start_s": eng.start_s,
                 "tok_s": got["tok_s"],
                 "step_s": got["step_s"],
@@ -430,11 +477,12 @@ def main(argv=None) -> int:
                 f"{fx[str(k)]['rounds']['committed'] / len(eng.rounds):.2f} tok/round",
                 flush=True,
             )
-        after = plain()
+        after, after_win = timed(plain)
         graphed = None
         if pg is not None:
-            gp = graph_plain(pg, prompts, a.max_tokens, target.sync)
+            gp, gp_win = timed(gplain)
             graphed = {
+                "window": gp_win,
                 "step_s": gp["step_s"],
                 "rows_exact": exact_rows(ref["outs"], gp["outs"]),
                 # so far: forwards asked of the graphed target, and replays
@@ -455,6 +503,7 @@ def main(argv=None) -> int:
             "fixed": fx,
             "plain_bracket_step_s": [ref["step_s"], after["step_s"]],
             "plain_bracket_tok_s": [ref["tok_s"], after["tok_s"]],
+            "plain_bracket_windows": [ref_win, after_win],
         }
         raw[g] = {"served": [compact(rs) for rs in rounds], "fixed": fraw}
 

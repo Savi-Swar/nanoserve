@@ -1460,7 +1460,12 @@ the load rose to 2.9).
   drafter's two catch-up tokens after a fully accepted round in one step
   (`merge_catchup=True`) brings that to 1.48x on code, 1.34x on rewrites
   and 1.07x on prose; the row is still missed
-  ([docs/spec_catchup_t4.md](docs/spec_catchup_t4.md)). In fp16 one
+  ([docs/spec_catchup_t4.md](docs/spec_catchup_t4.md)). With compiled
+  layers in the draft, the verify and the plain decode it is scored
+  against (`graph_compile=True`), each run timed beside its own graphed
+  plain decode, speculation gives 1.53x on code, 1.38x on rewrites and
+  1.10x on prose; 1.8x is out of reach for these two models on a T4
+  ([docs/spec_compile_t4.md](docs/spec_compile_t4.md)). In fp16 one
   prose output of three leaves plain greedy at token 32, because verifying several tokens
   in one forward rounds differently from one token at a time; the CPU fp32
   oracle is exact.

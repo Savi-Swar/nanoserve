@@ -504,10 +504,10 @@ LATER = {
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
     "server/spec_draft.py": (
-        "097345c455f5d2102c7e7046bea8d80fdefc5f80",
+        "5608128e9e8df010504bd86fe7935b49fa2193ca",
         "spec_draft only: per-round profile, fixed-length drafts, the graphed"
-        " drafter, the graphed verify and the merged catch-up, all off by"
-        " default",
+        " drafter, the graphed verify, the merged catch-up and the engine's"
+        " compiled-layers flag, all off by default",
     ),
     "server/service.py": (
         "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
