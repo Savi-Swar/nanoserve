@@ -1,0 +1,46 @@
+environment: {"date": "2026-12-17T02:26:06Z", "gpu": "Tesla T4", "load_avg": [2.1083984375, 0.779296875, 0.31884765625], "git": "2d87a89", "git_dirty": false, "bench_lock": null, "bg_work": null}
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:08,  1.36it/s]Loading weights:  51%|█████     | 172/338 [00:00<00:00, 277.78it/s]Loading weights:  80%|████████  | 271/338 [00:01<00:00, 278.28it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 285.39it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 238.78it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:33,  3.08it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 724.04it/s]
+costs: {"context_len": 112, "reps": 30, "plain_step_ms": {"median": 33.468534000064665, "p10": 32.701534699958756, "p90": 34.62733669999807, "n": 30}, "verify_ms": {"1": {"median": 33.54867850003984, "p10": 32.6751439999839, "p90": 34.66707399996949, "n": 30}, "2": {"median": 38.43045550001989, "p10": 37.627406999968116, "p90": 39.498945200080016, "n": 30}, "3": {"median": 39.27854700003763, "p10": 38.19362119991183, "p90": 40.92571029997316, "n": 30}, "4": {"median": 38.81347100002586, "p10": 37.673532299947965, "p90": 39.64626809992069, "n": 30}, "5": {"median": 38.93305800005464, "p10": 38.02477539999245, "p90": 40.81203950007648, "n": 30}, "6": {"median": 39.584668499969666, "p10": 38.597924000032435, "p90": 42.378082100015035, "n": 30}, "7": {"median": 39.67337249997627, "p10": 38.8732033999986, "p90": 40.93393550000428, "n": 30}, "8": {"median": 39.49280650004994, "p10": 38.08032369998955, "p90": 42.21527769996101, "n": 30}, "9": {"median": 39.757985500045834, "p10": 38.57089409993932, "p90": 42.67018049996523, "n": 30}, "10": {"median": 39.92808499998546, "p10": 38.779192900051385, "p90": 41.03444350004111, "n": 30}, "11": {"median": 39.87813400004825, "p10": 39.322006800023246, "p90": 41.80041939991952, "n": 30}, "12": {"median": 39.573018499993395, "p10": 38.59500630001094, "p90": 40.64609989992505, "n": 30}, "13": {"median": 40.12224400003106, "p10": 39.09640970006194, "p90": 44.5108003999394, "n": 30}}, "draft_step_ms": {"median": 29.071727000030023, "p10": 28.27764059995843, "p90": 31.861509800091877, "n": 30}, "draft_catchup_ms": {"1": {"median": 28.56254800002489, "p10": 27.81564530000651, "p90": 29.889117000016086, "n": 30}, "2": {"median": 32.98964749996003, "p10": 32.34577779995789, "p90": 34.750682300000335, "n": 30}, "3": {"median": 33.447367999940525, "p10": 32.144938999988426, "p90": 34.75412030006737, "n": 30}, "4": {"median": 32.88006649995623, "p10": 32.23024489997215, "p90": 34.531739699980335, "n": 30}}}
+code served run 0: {"order": ["plain", "spec"], "plain_tok_s": 28.98599661480466, "spec_tok_s": 25.062420600175294, "speedup": 0.8646389128250505, "plain_step_s": 0.03447423528083997, "spec_step_s": 0.039921382695538125, "decode_speedup": 0.8635531375192832, "rows_exact": 3, "rows": 3}
+code served run 1: {"order": ["spec", "plain"], "plain_tok_s": 29.40540086227104, "spec_tok_s": 25.47312251866433, "speedup": 0.8662736018452968, "plain_step_s": 0.033984049039370356, "spec_step_s": 0.0392641949081364, "decode_speedup": 0.8655226248463869, "rows_exact": 3, "rows": 3}
+code served run 2: {"order": ["plain", "spec"], "plain_tok_s": 29.429479505620204, "spec_tok_s": 25.788272899550538, "speedup": 0.876273496261655, "plain_step_s": 0.03395532877690288, "spec_step_s": 0.03879232169553803, "decode_speedup": 0.8753105587080263, "rows_exact": 3, "rows": 3}
+code served run 3: {"order": ["spec", "plain"], "plain_tok_s": 29.7798568865772, "spec_tok_s": 25.78649488822787, "speedup": 0.8659039224547357, "plain_step_s": 0.033556019984252, "spec_step_s": 0.038796290790026666, "decode_speedup": 0.8649285614922295, "rows_exact": 3, "rows": 3}
+code served run 4: {"order": ["plain", "spec"], "plain_tok_s": 29.382460533312685, "spec_tok_s": 25.601408543415577, "speedup": 0.8713160191056737, "plain_step_s": 0.03401413429396312, "spec_step_s": 0.03907267214435706, "decode_speedup": 0.8705351445709991, "rows_exact": 3, "rows": 3}
+code fixed k=1: x0.891 decode, 1.91 tok/round
+code fixed k=2: x0.924 decode, 2.72 tok/round
+code fixed k=3: x0.910 decode, 3.43 tok/round
+code fixed k=4: x0.903 decode, 4.14 tok/round
+code fixed k=6: x0.817 decode, 5.15 tok/round
+code fixed k=8: x0.776 decode, 6.15 tok/round
+code fixed k=12: x0.641 decode, 7.06 tok/round
+rewrite served run 0: {"order": ["plain", "spec"], "plain_tok_s": 29.718897182294146, "spec_tok_s": 23.551558440937423, "speedup": 0.7924775369850842, "plain_step_s": 0.03356332827296608, "spec_step_s": 0.042502826632545926, "decode_speedup": 0.7896728507761279, "rows_exact": 3, "rows": 3}
+rewrite served run 1: {"order": ["spec", "plain"], "plain_tok_s": 29.60386819048559, "spec_tok_s": 23.84504718442607, "speedup": 0.8054706577868648, "plain_step_s": 0.03375758447506592, "spec_step_s": 0.04197490717847734, "decode_speedup": 0.8042324985146159, "rows_exact": 3, "rows": 3}
+rewrite served run 2: {"order": ["plain", "spec"], "plain_tok_s": 29.45032594445427, "spec_tok_s": 23.72304504082133, "speedup": 0.8055274187988594, "plain_step_s": 0.033921822509186676, "spec_step_s": 0.0421953902178477, "decode_speedup": 0.8039224743284519, "rows_exact": 3, "rows": 3}
+rewrite served run 3: {"order": ["spec", "plain"], "plain_tok_s": 29.5503453780649, "spec_tok_s": 23.752720249745177, "speedup": 0.8038051652478053, "plain_step_s": 0.03381457278215227, "spec_step_s": 0.04213665919422603, "decode_speedup": 0.8024977164489079, "rows_exact": 3, "rows": 3}
+rewrite served run 4: {"order": ["plain", "spec"], "plain_tok_s": 29.302854980487858, "spec_tok_s": 23.848919214855993, "speedup": 0.8138769833429704, "plain_step_s": 0.034097568485564264, "spec_step_s": 0.041970607590551635, "decode_speedup": 0.8124154126670365, "rows_exact": 3, "rows": 3}
+rewrite fixed k=1: x0.877 decode, 1.83 tok/round
+rewrite fixed k=2: x0.877 decode, 2.59 tok/round
+rewrite fixed k=3: x0.843 decode, 3.15 tok/round
+rewrite fixed k=4: x0.799 decode, 3.63 tok/round
+rewrite fixed k=6: x0.731 decode, 4.48 tok/round
+rewrite fixed k=8: x0.663 decode, 5.08 tok/round
+rewrite fixed k=12: x0.531 decode, 5.69 tok/round
+prose served run 0: {"order": ["plain", "spec"], "plain_tok_s": 29.66111329933071, "spec_tok_s": 20.277261617252282, "speedup": 0.6836311709752927, "plain_step_s": 0.03368430623621983, "spec_step_s": 0.04937567964566966, "decode_speedup": 0.6822044066622587, "rows_exact": 2, "rows": 3}
+prose served run 1: {"order": ["spec", "plain"], "plain_tok_s": 29.62245085037729, "spec_tok_s": 20.332464222661795, "speedup": 0.6863869679575425, "plain_step_s": 0.03373718422572198, "spec_step_s": 0.049285215120734374, "decode_speedup": 0.6845295113976014, "rows_exact": 2, "rows": 3}
+prose served run 2: {"order": ["plain", "spec"], "plain_tok_s": 29.849462189530197, "spec_tok_s": 20.17152014406055, "speedup": 0.6757749944029404, "plain_step_s": 0.03347698338057767, "spec_step_s": 0.049671399238845365, "decode_speedup": 0.6739690021535995, "rows_exact": 2, "rows": 3}
+prose served run 3: {"order": ["spec", "plain"], "plain_tok_s": 29.612901294833655, "spec_tok_s": 20.13781461317613, "speedup": 0.6800351783392945, "plain_step_s": 0.03374641379265131, "spec_step_s": 0.04975300294750658, "decode_speedup": 0.6782789338013726, "rows_exact": 2, "rows": 3}
+prose served run 4: {"order": ["plain", "spec"], "plain_tok_s": 29.876161304089607, "spec_tok_s": 20.0117559310364, "speedup": 0.6698235334636878, "plain_step_s": 0.033444230401574876, "spec_step_s": 0.05007280621784802, "decode_speedup": 0.6679120450344157, "rows_exact": 2, "rows": 3}
+prose fixed k=1: x0.820 decode, 1.73 tok/round
+prose fixed k=2: x0.765 decode, 2.22 tok/round
+prose fixed k=3: x0.689 decode, 2.56 tok/round
+prose fixed k=4: x0.588 decode, 2.66 tok/round
+prose fixed k=6: x0.504 decode, 3.12 tok/round
+prose fixed k=8: x0.437 decode, 3.40 tok/round
+prose fixed k=12: x0.302 decode, 3.31 tok/round
+wrote /kaggle/working/out/spec_draft_profile.json
