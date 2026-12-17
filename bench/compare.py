@@ -807,7 +807,7 @@ class GpuWatch:
 
 
 def foreign_processes(
-    min_cpu: float = 20.0, min_mem_mb: float = 1024.0
+    min_cpu: float = 20.0, min_mem_mb: float = 1024.0, ps_output: str | None = None
 ) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
     """Other processes above min_cpu percent CPU, and other processes above
     min_mem_mb resident. Recorded before every run: the load average lags a
@@ -816,13 +816,17 @@ def foreign_processes(
     3; and a second model server (an Ollama runner with a 3B model on the
     GPU, 2 GB resident on a 16 GB box) collapsed nanoserve at concurrency 32
     from 295 to 58 tok/s while load stayed under 4. Ours is decided by pid,
-    not name: Ollama's runner is also called llama-server."""
-    try:
-        out = subprocess.check_output(
-            ["ps", "-Ao", "pid,ppid,pcpu,rss,comm"], text=True
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return [], []
+    not name: Ollama's runner is also called llama-server. ps_output, the
+    text of `ps -Ao pid,ppid,pcpu,rss,comm`, replaces the live table (tests:
+    a live table changes between two reads)."""
+    if ps_output is None:
+        try:
+            ps_output = subprocess.check_output(
+                ["ps", "-Ao", "pid,ppid,pcpu,rss,comm"], text=True
+            )
+        except (OSError, subprocess.CalledProcessError):
+            return [], []
+    out = ps_output
     procs = []
     for line in out.splitlines()[1:]:
         parts = line.strip().split(None, 4)
