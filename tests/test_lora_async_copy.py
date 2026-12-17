@@ -296,3 +296,54 @@ def test_captured_graphs_with_an_async_bank_match_eager_on_cuda(kernel):
     assert bank._copy_stream is not None  # z crossed on the side stream
     assert st._graphed is not None and st._graphed.graphs
     assert got == want
+
+
+def test_a_reused_pinned_buffer_is_zeroed_past_a_smaller_rank(fake_cuda, monkeypatch):
+    """A rank-8 adapter's pinned buffers, reused for a rank-2 one, must not
+    carry rank columns 2..7 of the first into the second's slot."""
+    base = tiny_runner()
+    big = random_adapter(base.model, r=8, alpha=8.0, seed=5, std=0.3)
+    small = random_adapter(base.model, r=2, alpha=2.0, seed=6, std=0.3)
+    allocs = []
+    bank = _bank(monkeypatch, allocs)
+    bank.load("big", big)
+    bank.drain()
+    groups = len(bank._packs)
+    bank.load("small", small)  # reuses big's landed buffers
+    assert len(allocs) == groups
+    bank.drain()
+    assert torch.count_nonzero(_A(bank, "small")[2:]) == 0
+    B = bank.layers[(0, "q_proj")].B[bank.slots["small"]]
+    assert torch.count_nonzero(B[:, 2:]) == 0
+
+
+def test_a_copy_landed_by_has_bumps_the_epoch(fake_cuda, adapters, monkeypatch):
+    """has() waits for the named copy at the end of apply_pending; that
+    landing changes slot contents, so the epoch must move past the one the
+    copy was issued at."""
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    real = bank._copy_async
+    seen = {}
+
+    def issue(*a):
+        real(*a)
+        seen["epoch"] = bank.epoch
+
+    monkeypatch.setattr(bank, "_copy_async", issue)
+    assert bank.has("x")
+    assert bank.epoch == seen["epoch"] + 2
+
+
+def test_a_completed_copy_landed_by_a_later_apply_bumps_the_epoch(
+    fake_cuda, adapters, monkeypatch
+):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    bank.apply_pending()  # issued, not landed
+    e = bank.epoch
+    bank.apply_pending()  # still in flight: nothing changes
+    assert bank.epoch == e
+    fake_cuda.made[0].done = True
+    bank.apply_pending()  # lands at the start of the call
+    assert "x" in bank.slots and bank.epoch == e + 1
