@@ -470,8 +470,10 @@ LATER = {
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": (
-        "ad70fd9ac0ed8e73dff5dc0a4fafd530970acd72",
-        "LoRA only; the kernel as the graphed default, set in make_static",
+        "d4a27e3ed3c2912ebaa09ecd3d77f892410b9d8a",
+        "LoRA only; the kernel as the graphed default, set in make_static;"
+        " async_copy (pinned staging, side-stream copy) off by default; drain();"
+        " unload() accepts a queued load",
     ),
     # a hook before each bucket's capture, None by default (the merged
     # catch-up records its two-row bucket without the fused launch)
@@ -492,8 +494,8 @@ LATER = {
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "1e87176b4e43c6e1c43aaadcee95b40063743187",
-        "LoRA study only (idle_k added)",
+        "f6515abcfd172c6abec11267645987455f6ec513",
+        "LoRA study only (idle_k added; --swap-ab arms and host time added)",
     ),
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did

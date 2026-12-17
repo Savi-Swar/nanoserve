@@ -3512,7 +3512,8 @@
    "text": "5.9",
    "expr": [
     "rx('results/pr22_colab_t4.md', r'spreads up to ([\\d.]+)%')",
-    "100*(j('results/draftk/outcome.json')['sessions']['version 3 (scored)']['items']['4']['step_ms_c1_mean']['nanoserve']/j('results/draftk/outcome.json')['sessions']['version 3 (scored)']['items']['4']['step_ms_c1_mean']['vllm']-1)"
+    "100*(j('results/draftk/outcome.json')['sessions']['version 3 (scored)']['items']['4']['step_ms_c1_mean']['nanoserve']/j('results/draftk/outcome.json')['sessions']['version 3 (scored)']['items']['4']['step_ms_c1_mean']['vllm']-1)",
+    "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['hotswap_kat']['cost']"
    ],
    "fmt": "{:.1f}"
   },
@@ -4452,7 +4453,10 @@
   },
   {
    "text": "5.5",
-   "expr": "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['cost_vs_base']",
+   "expr": [
+    "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['cost_vs_base']",
+    "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['mixed_k']['cost']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -4523,6 +4527,11 @@
   {
    "text": "30.7",
    "expr": "j('results/spec_compile_t4/summary.json')['report']['parts']['cc']['groups']['code']['ms_per_round']['draft']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "6.8",
+   "expr": "j('results/lora_swap_t4/summary.json')['session']['per_swap']['hotswap_k']['load_ms']",
    "fmt": "{:.1f}"
   }
  ]

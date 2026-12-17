@@ -145,8 +145,17 @@ class LoRABank:
         max_rank: int = 16,
         targets: tuple[str, ...] = DEFAULT_TARGETS,
         kernel: bool | None = None,
+        async_copy: bool = False,
     ):
         self.max_adapters = max_adapters
+        # async_copy=True (CUDA only): load() stages into reused pinned host
+        # buffers and apply_pending() copies on a side stream, committing the
+        # slot once the copy's event has completed, so the engine thread does
+        # not wait for the transfer. Off by default.
+        self.async_copy = bool(async_copy)
+        self._inflight: list[tuple] = []  # (name, slot, scale, event, staged)
+        self._pinned: dict[tuple, list] = {}  # group -> free pinned buffers
+        self._copy_stream = None
         self.max_rank = max_rank
         self.targets = tuple(targets)
         # decode deltas through server/kernels/lora_delta.py; None reads
@@ -234,7 +243,7 @@ class LoRABank:
         staged = {}
         for g, (t, keys) in self._packs.items():
             j = 0 if g[0] == "A" else 1
-            buf = torch.zeros((t.shape[0], *t.shape[2:]), dtype=t.dtype)
+            buf = self._host_buffer(g, t)
             rows = [i for i, key in enumerate(keys) if key in weights]
             if rows:
                 # one stack and one cast for the whole group
@@ -247,6 +256,56 @@ class LoRABank:
                     buf[rows, :, :r] = w
             staged[g] = buf
         return staged
+
+    def _pinning(self) -> bool:
+        return self.async_copy and self.device.type == "cuda"
+
+    def _host_buffer(self, g, t: torch.Tensor) -> torch.Tensor:
+        """A zeroed host buffer for one packed group: pinned and reused when
+        copies are async (allocating pinned memory per load costs more than
+        it saves), a fresh pageable one otherwise."""
+        shape = (t.shape[0], *t.shape[2:])
+        if not self._pinning():
+            return torch.zeros(shape, dtype=t.dtype)
+        with self._lock:
+            free = self._pinned.setdefault(g, [])
+            buf = free.pop() if free else None
+        if buf is None:
+            return self._alloc_pinned(shape, t.dtype)
+        return buf.zero_()
+
+    def _alloc_pinned(self, shape, dtype) -> torch.Tensor:
+        return torch.zeros(shape, dtype=dtype, pin_memory=True)
+
+    def _recycle(self, staged: dict) -> None:
+        """Caller holds the lock: the copy from these buffers has completed."""
+        if staged.get("_pinned"):
+            for g, buf in staged.items():
+                if g != "_pinned":
+                    self._pinned.setdefault(g, []).append(buf)
+
+    def _commit(self, name: str, slot: int, scale: float) -> None:
+        """Caller holds the lock: the slot's weights are in place."""
+        self._set_scale(slot, scale)
+        self.draining.discard(name)
+        self.slots[name] = slot
+        self.loads += 1
+
+    def _land(self, wait: str | None = None) -> bool:
+        """Caller holds the lock: commit every async copy that has completed
+        (and, if `wait` names one in flight, wait for that one first).
+        True if any slot was committed."""
+        done, left = [], []
+        for item in self._inflight:
+            name, _, _, ev, _ = item
+            if name == wait:
+                ev.synchronize()
+            (done if ev.query() else left).append(item)
+        self._inflight = left
+        for name, slot, scale, _, staged in done:
+            self._commit(name, slot, scale)
+            self._recycle(staged)
+        return bool(done)
 
     def detach(self) -> None:
         """Put the plain projections back (the no-LoRA baseline); the slot
@@ -274,12 +333,16 @@ class LoRABank:
                 f"adapter targets modules the bank does not wrap: {unknown[:3]}"
             )
         staged = self._stage(parsed)  # host work, outside the lock
+        if self._pinning():
+            staged["_pinned"] = True
         with self._lock:
             if name in self.slots and name not in self.draining:
                 raise ValueError(f"adapter {name!r} already loaded")
-            taken = set(self.slots.values()) | {
-                p[2] for p in self._pending if p[0] == "load"
-            }
+            taken = (
+                set(self.slots.values())
+                | {p[2] for p in self._pending if p[0] == "load"}
+                | {p[1] for p in self._inflight}
+            )
             free = [
                 s
                 for s in range(1, self.max_adapters + 1)
@@ -291,19 +354,32 @@ class LoRABank:
             self._pending.append(("load", name, free[0], staged, scale))
 
     def unload(self, name: str) -> None:
+        """Queue `name`'s removal. Any name names() lists is accepted: loaded,
+        still copying, or a load still queued (applied in order, so the load
+        lands and is then removed)."""
         with self._lock:
-            if name not in self.slots:
+            known = (
+                name in self.slots
+                or any(p[0] == name for p in self._inflight)
+                or any(p[0] == "load" and p[1] == name for p in self._pending)
+            )
+            if not known:
                 raise KeyError(name)
             self._pending.append(("unload", name))
 
     def names(self) -> list[str]:
         with self._lock:
             pend = [p[1] for p in self._pending if p[0] == "load"]
+            pend += [p[0] for p in self._inflight]
             gone = {p[1] for p in self._pending if p[0] == "unload"}
             return sorted((set(self.slots) - self.draining - gone) | set(pend))
 
     # --- data plane (engine thread) -----------------------------------
-    def apply_pending(self) -> None:
+    def apply_pending(self, wait: str | None = None) -> None:
+        if self._inflight:
+            with self._lock:
+                if self._land(wait):
+                    self.epoch += 1
         if not self._pending:
             return
         # The lock is held until every slot is recorded: load() picks a free
@@ -317,14 +393,18 @@ class LoRABank:
             for item in work:
                 if item[0] == "load":
                     _, name, slot, staged, scale = item
+                    if staged.get("_pinned"):
+                        self._copy_async(name, slot, scale, staged)
+                        continue
                     for g, (t, _) in self._packs.items():
                         t[:, slot].copy_(staged[g])
-                    self._set_scale(slot, scale)
-                    self.draining.discard(name)
-                    self.slots[name] = slot
-                    self.loads += 1
+                    self._commit(name, slot, scale)
                 else:
                     name = item[1]
+                    if any(p[0] == name for p in self._inflight):
+                        # its load is still copying: unload once it lands
+                        self._pending.append(item)
+                        continue
                     slot = self.slots.get(name)
                     if slot is None:
                         continue
@@ -332,6 +412,21 @@ class LoRABank:
                     if self.refs[slot] == 0:
                         self._free(name)
             self.epoch += 1
+            if wait is not None and any(p[0] == wait for p in self._inflight):
+                if self._land(wait):  # a request names it: wait for its copy
+                    self.epoch += 1
+
+    def drain(self) -> None:
+        """Engine thread: apply every queued change and wait for every copy
+        in flight, so slots, names and the pinned pool are settled."""
+        self.apply_pending()
+        if self._inflight:
+            with self._lock:
+                for item in self._inflight:
+                    item[3].synchronize()
+                if self._land():
+                    self.epoch += 1
+        self.apply_pending()  # unloads held for loads that have now landed
 
     def _set_scale(self, slot: int, value: float) -> None:
         self.scale[slot] = value
@@ -345,16 +440,33 @@ class LoRABank:
             t[:, slot].zero_()
         self._set_scale(slot, 0.0)
 
+    def _copy_async(self, name: str, slot: int, scale: float, staged: dict) -> None:
+        """Caller holds the lock: copy a load's pinned buffers into its slot
+        on the side stream. The stream first waits for the engine's stream,
+        so an earlier zeroing of this slot (_free) lands before the copy; rows
+        never name the slot until _land() commits it."""
+        if self._copy_stream is None:
+            self._copy_stream = torch.cuda.Stream(device=self.device)
+        s = self._copy_stream
+        s.wait_stream(torch.cuda.current_stream(self.device))
+        with torch.cuda.stream(s):
+            for g, (t, _) in self._packs.items():
+                t[:, slot].copy_(staged[g], non_blocking=True)
+            ev = torch.cuda.Event()
+            ev.record(s)
+        self._inflight.append((name, slot, scale, ev, staged))
+
     def has(self, name: str) -> bool:
-        """Engine thread: is `name` loaded and accepting new requests?"""
-        self.apply_pending()
+        """Engine thread: is `name` loaded and accepting new requests? A load
+        still copying is waited for, so a request may name it at once."""
+        self.apply_pending(wait=name)
         return name in self.slots and name not in self.draining
 
     def acquire(self, name: str | None) -> int:
         """Slot for a newly admitted request (0 = base model)."""
         if not name:
             return 0
-        self.apply_pending()
+        self.apply_pending(wait=name)
         if name not in self.slots or name in self.draining:
             raise KeyError(f"adapter {name!r} not loaded")
         with self._lock:

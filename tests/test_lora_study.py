@@ -542,3 +542,136 @@ def test_the_graphed_engine_serves_lora_through_the_kernel(monkeypatch):
         finally:
             pat.restore_attention(m.model, prev)
         assert bank.kernel is graphs
+
+
+# --- the hot-swap arms (--swap-ab) ------------------------------------------
+
+
+def test_the_swap_arms_follow_the_kernel_ones_and_parse_their_suffix():
+    assert ls.conditions(True, True) == ls.conditions(True) + (
+        "hotswap_kt",
+        "hotswap_ka",
+        "hotswap_kat",
+    )
+    assert ls.conditions(True) == ls.conditions(True, False)
+    assert ls.arm("base") == ("base", False, False, False)
+    assert ls.arm("mixed_k") == ("mixed", True, False, False)
+    assert ls.arm("hotswap_k") == ("hotswap", True, False, False)
+    assert ls.arm("hotswap_kt") == ("hotswap", True, False, True)
+    assert ls.arm("hotswap_ka") == ("hotswap", True, True, False)
+    assert ls.arm("hotswap_kat") == ("hotswap", True, True, True)
+
+
+def test_swap_ab_needs_kernel_ab():
+    with pytest.raises(SystemExit):
+        ls.parse_args(["--swap-ab"])
+    a = ls.parse_args(["--swap-ab", "--kernel-ab"])
+    assert a.swap_ab and a.kernel_ab
+    assert ls.parse_args([]).swap_ab is False
+
+
+def _swap_setup():
+    m = tiny_runner()
+    a = argparse.Namespace(
+        max_tokens=8, swap_every=2, adapters=3, batch=3, graphs=False
+    )
+    spare = a.max_tokens // a.swap_every + 2
+    bank = LoRABank(m.model, max_adapters=a.adapters + spare, max_rank=4, kernel=False)
+    pool = [random_adapter(m.model, r=4, alpha=8.0, seed=k, std=0.3) for k in range(3)]
+    for k in range(3):
+        bank.load(f"a{k}", pool[k])
+    bank.apply_pending()
+    prompts = [m.encode(p) for p in ("hello there", "the quick brown fox", "a b c")]
+    return m, bank, a, pool, prompts
+
+
+@pytest.mark.parametrize(
+    "cond", ["hotswap_k", "hotswap_kt", "hotswap_ka", "hotswap_kat"]
+)
+def test_each_swap_arm_swaps_in_order_on_its_thread(cond, monkeypatch):
+    import threading
+
+    m, bank, a, pool, prompts = _swap_setup()
+    calls = []
+    real_load, real_unload = LoRABank.load, LoRABank.unload
+
+    def load(self, name, source):
+        calls.append(("load", name, threading.get_ident()))
+        return real_load(self, name, source)
+
+    def unload(self, name):
+        calls.append(("unload", name, threading.get_ident()))
+        return real_unload(self, name)
+
+    monkeypatch.setattr(LoRABank, "load", load)
+    monkeypatch.setattr(LoRABank, "unload", unload)
+    seen = {}
+    real_apply = LoRABank.apply_pending
+
+    def apply(self, *x, **k):
+        seen.setdefault("async", self.async_copy)
+        return real_apply(self, *x, **k)
+
+    monkeypatch.setattr(LoRABank, "apply_pending", apply)
+    me = threading.get_ident()
+    tps, swaps, steps = ls.run_once(m, bank, cond, prompts, a, pool)
+    assert swaps == 3 and tps > 0
+    timed = calls[: 2 * swaps]  # the cleanup's loads come after
+    # names() sorted: a0; then a1 a2 hot0 -> a2; then a1 hot0 hot1 -> hot1,
+    # which on the worker may still be a queued load
+    assert [c[:2] for c in timed[::2]] == [("unload", n) for n in ("a0", "a2", "hot1")]
+    assert [c[1] for c in timed[1::2]] == ["hot0", "hot1", "hot2"]
+    off = {c[2] != me for c in timed}
+    assert off == {cond.endswith("t")}, off  # the _t arms load on the worker
+    host = ls.LAST_HOST
+    assert host["loads"] == swaps and host["load_s"] > 0
+    assert host["applies"] >= steps["eager"]  # set_rows applies every step
+    assert host["load_thread"] == cond.endswith("t")
+    assert host["async_copy"] == ("a" in cond.partition("_")[2])
+    assert seen["async"] == host["async_copy"]
+    assert bank.async_copy is False  # reset for the next condition
+    assert sorted(bank.names()) == ["a0", "a1", "a2"]
+    assert not bank._inflight and not bank._pending
+
+
+def test_a_mixed_run_records_its_applies_and_no_load():
+    m, bank, a, pool, prompts = _swap_setup()
+    tps, swaps, steps = ls.run_once(m, bank, "mixed_k", prompts, a, pool)
+    assert swaps == 0
+    assert ls.LAST_HOST["loads"] == 0 and ls.LAST_HOST["load_s"] == 0.0
+    assert ls.LAST_HOST["applies"] >= steps["eager"] > 0
+
+
+def test_the_timing_wrappers_are_removed_after_the_run():
+    m, bank, a, pool, prompts = _swap_setup()
+    ls.run_once(m, bank, "hotswap_kat", prompts, a, pool)
+    assert (
+        "load" not in vars(bank)
+        and "apply_pending" not in vars(bank)
+        or (
+            bank.load.__func__ is LoRABank.load
+            and bank.apply_pending.__func__ is LoRABank.apply_pending
+        )
+    )
+
+
+def test_the_study_runs_every_swap_arm_and_records_host_time(monkeypatch, tmp_path):
+    res = _run_main(monkeypatch, tmp_path, "cpu", "--swap-ab", runs=2)
+    assert res["valid"] is True
+    assert tuple(res["conditions"]) == ls.conditions(True, True)
+    gates = res["env"]["row_gates"]
+    assert len(gates) == 2 * len(ls.conditions(True, True))
+    for g in gates:
+        h = g["swap_host"]
+        assert set(h) == {
+            "load_s",
+            "loads",
+            "apply_s",
+            "applies",
+            "load_thread",
+            "async_copy",
+        }
+        swapping = g["cond"].startswith("hotswap")
+        assert (h["loads"] > 0) == swapping, g
+        assert h["async_copy"] == (g["cond"] in ("hotswap_ka", "hotswap_kat"))
+    assert res["args"]["swap_ab"] is True

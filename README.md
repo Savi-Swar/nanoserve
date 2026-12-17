@@ -1574,7 +1574,14 @@ the load rose to 2.9).
   so does not say how much of the cost the lower clock explains; the lower
   clock may itself be the kernel's doing at the cap (not measured)
   ([prediction and outcome](docs/lora_kdef_t4.md), seven of seven;
-  [summary](results/lora_kdef_t4/summary.json)).
+  [summary](results/lora_kdef_t4/summary.json)). A third session split a
+  hot swap's cost: most of it was staging the adapter on the host, 6.8 ms a
+  swap, not copying it. With staging on a worker thread, as a server's HTTP
+  thread does it, and the copy on a side stream (`LoRABank(async_copy=True)`,
+  off by default), hot-swapping cost 5.9% against 5.5% with every row on a
+  different adapter. The row stays missed on the mixed cost itself
+  ([prediction and outcome](docs/lora_swap_t4.md), seven of eight;
+  [summary](results/lora_swap_t4/summary.json)).
 
 ## License
 
