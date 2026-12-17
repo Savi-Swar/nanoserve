@@ -433,3 +433,98 @@ def test_a_request_past_the_graphed_context_takes_the_eager_decode(which):
         NaiveEngine(m), ["hello, world"], n=100
     )
     assert eng.fallback == 1 and eng.proposed > 0
+
+
+# --- the drafter's catch-up in one step (merge_catchup) ----------------------
+
+
+@pytest.mark.parametrize("graphs", [False, True])
+@pytest.mark.parametrize("verify", [False, True])
+def test_a_merged_catchup_serves_the_naive_engines_tokens(graphs, verify, request):
+    if graphs:
+        request.getfixturevalue("stand_in")
+    m, d = tiny_runner(), tiny_runner(seed=1)
+    want = _serve(NaiveEngine(m))
+    one = DraftSpecEngine(
+        m, draft_model=d, draft_graph=GraphedDrafter(d), verify_graph=verify
+    )
+    assert _serve(one) == want
+    two = DraftSpecEngine(
+        m,
+        draft_model=d,
+        draft_graph=GraphedDrafter(d, merge_catchup=True),
+        verify_graph=verify,
+    )
+    assert _serve(two) == want
+    a, b = one.stats(), two.stats()
+    # the same drafts and verdicts: only the drafter's forwards change
+    for k in ("forwards", "proposed", "accepted", "committed"):
+        assert a[k] == b[k], k
+    assert a["draft_merged"] == 0 < b["draft_merged"]
+    assert b["draft_feeds"] == a["draft_feeds"] - b["draft_merged"]
+    assert b["draft_graph_steps"] == (b["draft_feeds"] if graphs else 0)
+
+
+def test_two_tokens_in_one_step_are_two_steps(stand_in):
+    d = tiny_runner(seed=1)
+    ids = list(b"hello, world")
+    g1, g2 = (
+        GraphedDrafter(d, max_ctx=256),
+        GraphedDrafter(d, max_ctx=256, merge_catchup=True),
+    )
+    for g in (g1, g2):
+        g.start(ids)
+    a = [int(g1._feed(t)) for t in (5, 9)][-1]
+    b = int(g2._feed_two([5, 9]))
+    assert a == b
+    assert g2.st.true_len[0] == int(g2.st._lens_t[0]) == len(ids) + 2
+    assert (g1.feeds, g2.feeds, g2.merged) == (2, 1, 1)
+    # the next single step continues from both
+    assert int(g1._feed(3)) == int(g2._feed(3))
+
+
+def test_the_merged_drafter_records_bucket_1_fused_and_bucket_2_apart(
+    stand_in, monkeypatch
+):
+    from server.kernels import fused_rope_attention as fra
+    from server.kernels import paged_attention_triton as pat
+
+    asked = []
+    use = pat.use_triton_attention
+
+    def spy(model, fused_rope=None):
+        asked.append(fused_rope)
+        return use(model, fused_rope=False)  # the fused launch needs CUDA
+
+    monkeypatch.setattr(pat, "use_triton_attention", spy)
+    monkeypatch.setattr(fra, "engine_default", lambda runner: True)
+    g = GraphedDrafter(tiny_runner(seed=1), max_ctx=256, merge_catchup=True)
+    # install, bucket 1, bucket 2, reinstall
+    assert asked == [True, True, False, True]
+    assert sorted(g.st._graphed.graphs) == [1, 2]
+    asked.clear()
+    GraphedDrafter(tiny_runner(seed=1), max_ctx=256)
+    assert asked == [True]  # one bucket, no hook
+
+
+@pytest.mark.skipif(
+    not __import__("torch").cuda.is_available(), reason="needs CUDA: real graphs"
+)
+def test_on_cuda_the_merged_catchup_drafts_the_same_tokens():
+    """The real recordings, on the session's draft model: bucket 1 with the
+    fused launch, bucket 2 without; every forward replays, and the merged
+    drafter proposes what the two-step one does."""
+    from server.model import ModelRunner
+
+    d = ModelRunner("Qwen/Qwen2.5-0.5B-Instruct", device="cuda")
+    ids = d.tokenizer.encode("def fibonacci(n):\n    if n < 2:")
+    g1 = GraphedDrafter(d, max_ctx=512)
+    g2 = GraphedDrafter(d, max_ctx=512, merge_catchup=True)
+    outs = []
+    for g in (g1, g2):
+        g.acquire()
+        outs.append(_script(g, ids, ROUNDS))
+        g.release()
+    assert outs[0] == outs[1]
+    assert g2.merged > 0 and g2.feeds == g1.feeds - g2.merged
+    assert g1.graph_steps == g1.feeds and g2.graph_steps == g2.feeds

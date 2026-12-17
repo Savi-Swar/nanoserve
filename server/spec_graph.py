@@ -61,6 +61,7 @@ class SpecGraphState(SpecPagedState):
         max_batch=16,
         graph_compile=True,
         lookup=None,
+        graph_before_capture=None,
     ):
         from .kernels import fused_rope_attention as fra
 
@@ -101,6 +102,7 @@ class SpecGraphState(SpecPagedState):
             graph_buckets=graph_buckets_for(self.max_rows),
             graph_compile=graph_compile,
             verify_attn=self.verify_attn,
+            graph_before_capture=graph_before_capture,
         )
         self.graph_steps = 0  # verify steps that replayed a captured graph
 

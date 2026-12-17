@@ -90,7 +90,8 @@ def stat(xs: list[float]) -> dict:
 
 def graph_costs(g, ids: list[int], reps: int, warm: int) -> dict:
     """The graphed drafter's forwards on the same context: one replay per
-    token, so a catch-up of n tokens is n replays."""
+    token, so a catch-up of n tokens is n replays; with merge_catchup, also
+    the two-token catch-up as one step."""
     g.budget = warm + CATCHUP + 8
     g.start(ids)
     context = list(ids) + [ids[-1]]
@@ -110,10 +111,24 @@ def graph_costs(g, ids: list[int], reps: int, warm: int) -> dict:
             g.cur = base + n  # what _feed wrote; the next commit drops it
         return out[WARM:]
 
-    return {
+    def merged():
+        out = []
+        for _ in range(WARM + reps):
+            g.commit(base)
+            t0 = time.perf_counter()
+            int(g._feed_two(context[-1:] * 2))
+            out.append(time.perf_counter() - t0)
+            g.cur = base + 2
+        return out[WARM:]
+
+    costs = {
         "draft_step_ms": stat(many(1)),
         "draft_catchup_ms": {str(n): stat(many(n)) for n in range(1, CATCHUP + 1)},
     }
+    if getattr(g, "merge", False):
+        # the two catch-up tokens as one step (GraphedDrafter(merge_catchup))
+        costs["draft_merged2_ms"] = stat(merged())
+    return costs
 
 
 def graph_plain(g, prompts: list[list[int]], max_tokens: int, sync) -> dict:
@@ -274,6 +289,12 @@ def parse_args(argv=None):
         help="with --draft-graph: torch.compile'd layers inside the recording",
     )
     p.add_argument(
+        "--merge-catchup",
+        action="store_true",
+        help="with --draft-graph: the drafter's two catch-up tokens after a "
+        "fully accepted round in one step",
+    )
+    p.add_argument(
         "--verify-graph",
         action="store_true",
         help="verify each round through the target's CUDA-graphed decode step",
@@ -326,7 +347,11 @@ def main(argv=None) -> int:
 
     first = render(target.tokenizer, PROMPTS[groups[0]][0])
     costs = measure_costs(target, draft, first, max(fixed) + 1, a.reps, warm=64)
-    gd = GraphedDrafter(draft, compile=a.draft_compile) if a.draft_graph else False
+    gd = (
+        GraphedDrafter(draft, compile=a.draft_compile, merge_catchup=a.merge_catchup)
+        if a.draft_graph
+        else False
+    )
     if gd:
         costs["eager_draft_step_ms"] = costs["draft_step_ms"]
         costs.update(graph_costs(gd, first, a.reps, warm=64))
@@ -446,7 +471,11 @@ def main(argv=None) -> int:
                 "costs": costs,
                 # every forward the graphed drafter was asked for, and how
                 # many of them replayed a recording
-                "drafter": {"feeds": gd.feeds, "graph_steps": gd.graph_steps}
+                "drafter": {
+                    "feeds": gd.feeds,
+                    "graph_steps": gd.graph_steps,
+                    "merged": gd.merged,
+                }
                 if gd
                 else None,
                 # the same for the target's graphed verify steps

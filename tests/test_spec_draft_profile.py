@@ -1137,6 +1137,35 @@ def test_main_with_the_graphed_verify(m, d, sp, tmp_path, monkeypatch, capsys, g
     assert v["feeds"] == rounds + costs
 
 
+def test_main_with_the_merged_catchup(m, d, sp, tmp_path, monkeypatch, capsys):
+    """--merge-catchup: the drafter's merged steps counted, their cost timed,
+    the served tokens still plain greedy's."""
+    from server import paged_exec
+    from server.kernels import graph_step
+    from tests.test_lora_graphs import _Uncaptured
+
+    monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+    monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 1 --k 4 --max-tokens 10"
+    argv += " --fixed 2,5 --reps 1 --groups code --draft-graph --verify-graph"
+    argv += " --plain-graph --merge-catchup"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    prof = json.loads((out / "spec_draft_profile.json").read_text())
+    assert prof["args"]["merge_catchup"] is True
+    assert "median" in prof["costs"]["draft_merged2_ms"]
+    dr = prof["drafter"]
+    assert dr["merged"] > 0 and dr["graph_steps"] == dr["feeds"]
+    g = prof["groups"]["code"]
+    assert all(r["rows_exact"] == r["rows"] == 3 for r in g["served"]["runs"])
+    assert all(x["rows_exact"] == 3 for x in g["fixed"].values())
+
+
 # --------------------------------------------------------------------------
 # the Kaggle script, read without running it
 # --------------------------------------------------------------------------
