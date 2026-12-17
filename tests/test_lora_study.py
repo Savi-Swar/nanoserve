@@ -18,7 +18,15 @@ from tests.tiny import tiny_runner
 
 def test_rotation_gives_every_condition_every_position():
     conds = ls.conditions(True)
-    assert conds == ("base", "idle", "mixed", "hotswap", "mixed_k", "hotswap_k")
+    assert conds == (
+        "base",
+        "idle",
+        "mixed",
+        "hotswap",
+        "idle_k",
+        "mixed_k",
+        "hotswap_k",
+    )
     assert ls.conditions(False) == ls.CONDITIONS
     orders = [ls.rotation(conds, r) for r in range(len(conds))]
     for pos in range(len(conds)):
@@ -46,7 +54,8 @@ def test_each_condition_runs_and_only_the_kernel_ones_take_the_delta_path():
         assert steps == {"graph": 0, "eager": a.max_tokens - 1}, cond
         ran = lora_delta.KERNEL_CALLS + lora_delta.REFERENCE_CALLS - before
         assert tps > 0
-        assert (ran > 0) == cond.endswith("_k"), cond
+        # eager, idle_k has no adapter row: the base shortcut, no delta at all
+        assert (ran > 0) == (cond.endswith("_k") and cond != "idle_k"), cond
         assert (swaps > 0) == cond.startswith("hotswap"), cond
         # the original adapters are back for the next condition
         assert sorted(bank.names()) == ["a0", "a1", "a2"]
@@ -472,3 +481,58 @@ def test_every_condition_replays_its_graphs_on_cuda(monkeypatch, tmp_path):
     for c, row in res["conditions"].items():
         assert row["decode_steps"]["graph"] > 0, c
         assert row["decode_steps"]["eager"] == 0, c
+
+
+def test_the_graphed_default_is_the_kernel_unless_chosen(monkeypatch):
+    from server.lora import LoRABank
+
+    monkeypatch.delenv("NANOSERVE_LORA_KERNEL", raising=False)
+    m = tiny_runner()
+    bank = LoRABank(m.model, max_adapters=2, max_rank=4)
+    assert bank.kernel is False  # eager default: the two matmuls
+    bank.make_static(4)
+    assert bank.kernel is True  # graphed default
+    bank.detach()
+    for chosen in (False, True):
+        b = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4, kernel=chosen)
+        b.make_static(4)
+        assert b.kernel is chosen
+        b.detach()
+    monkeypatch.setenv("NANOSERVE_LORA_KERNEL", "0")
+    b = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4)
+    b.make_static(4)
+    assert b.kernel is False  # an explicit 0 keeps the two matmuls
+    b.detach()
+
+
+def test_the_graphed_engine_serves_lora_through_the_kernel(monkeypatch):
+    # the executor's make_static is where the default turns on: a graphed
+    # state with adapters ends up on the kernel, an eager one does not
+    from server import paged_exec
+    from server.kernels import graph_step
+    from server.kernels import paged_attention_triton as pat
+    from server.lora import LoRABank, random_adapter
+    from tests.test_lora_graphs import BUCKETS, _Uncaptured
+
+    monkeypatch.delenv("NANOSERVE_LORA_KERNEL", raising=False)
+    monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+    for graphs in (False, True):
+        m = tiny_runner()
+        bank = LoRABank(m.model, max_adapters=2, max_rank=4)
+        bank.load("x", random_adapter(m.model, r=4, alpha=8.0, seed=1))
+        bank.apply_pending()
+        m.lora = bank
+        prev = pat.use_triton_attention(m.model)
+        try:
+            paged_exec.PagedBatchState(
+                m,
+                num_blocks=64,
+                block_size=4,
+                fused=True,
+                graphs=graphs,
+                graph_buckets=BUCKETS,
+            )
+        finally:
+            pat.restore_attention(m.model, prev)
+        assert bank.kernel is graphs

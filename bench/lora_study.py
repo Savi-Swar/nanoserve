@@ -15,13 +15,17 @@ row decoding --max-tokens. Conditions per run (order rotates between runs):
               --swap-every decode steps while the batch decodes (rows on a
               draining adapter keep it until they finish)
 
-With --kernel-ab two more conditions run in the same rotation, so the delta
-kernel (server/kernels/lora_delta.py) is compared with the two-matmul path
-inside one process:
+With --kernel-ab three more conditions run in the same rotation, so the
+delta kernel (server/kernels/lora_delta.py) is compared with the two-matmul
+path inside one process:
 
-    mixed_k, hotswap_k   the same, with the bank's decode deltas through the
-                         kernel; the file records how many forwards took the
-                         Triton kernel and how many its torch reference
+    idle_k, mixed_k,     the same, with the bank's decode deltas through the
+    hotswap_k            kernel; the file records how many forwards took the
+                         Triton kernel and how many its torch reference.
+                         Eager, idle_k is idle (no row has an adapter, so
+                         neither path runs); under graphs every row runs the
+                         adapter math, so idle_k is the base rows' cost on the
+                         graphed engine's default path
 
 With --graphs every condition, base included, runs on the state engine
 paged_fused_graph serves with (fused attention, CUDA-graph decode bucketed up
@@ -59,7 +63,7 @@ import torch
 from bench.spec_draft_study import PROMPTS, environment, render
 
 CONDITIONS = ("base", "idle", "mixed", "hotswap")
-KERNEL_CONDITIONS = ("mixed_k", "hotswap_k")
+KERNEL_CONDITIONS = ("idle_k", "mixed_k", "hotswap_k")
 
 
 def conditions(kernel_ab: bool) -> tuple[str, ...]:
@@ -67,7 +71,7 @@ def conditions(kernel_ab: bool) -> tuple[str, ...]:
 
 
 # each kernel condition against the condition it replaces
-KERNEL_VS = {"mixed_k": "mixed", "hotswap_k": "hotswap"}
+KERNEL_VS = {"idle_k": "idle", "mixed_k": "mixed", "hotswap_k": "hotswap"}
 
 
 def ranges_overlap(a: list[float], b: list[float]) -> bool:
@@ -243,7 +247,7 @@ def parse_args(argv=None):
     p.add_argument(
         "--kernel-ab",
         action="store_true",
-        help="also run mixed and hotswap with the delta kernel",
+        help="also run idle, mixed and hotswap with the delta kernel",
     )
     p.add_argument(
         "--graphs",

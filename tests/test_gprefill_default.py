@@ -469,7 +469,10 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 LATER = {
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
-    "server/lora.py": ("5ed7ac19bea798fbe1ec78a0a3b0313be89a2b46", "LoRA only"),
+    "server/lora.py": (
+        "ad70fd9ac0ed8e73dff5dc0a4fafd530970acd72",
+        "LoRA only; the kernel as the graphed default, set in make_static",
+    ),
     "server/paged_exec.py": (
         "65904998f3ee6ccfb201b2c9250fafba47d9def9",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
@@ -478,8 +481,8 @@ LATER = {
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "06f5a581c15aa9a6e3903eecb8bf4932d96e223e",
-        "LoRA study only",
+        "1e87176b4e43c6e1c43aaadcee95b40063743187",
+        "LoRA study only (idle_k added)",
     ),
     "server/service.py": (
         "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
