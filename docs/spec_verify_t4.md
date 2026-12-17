@@ -96,3 +96,49 @@ A session that fails in setup or in a part for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at
 the same commit; a dated addendum says so before the rerun's results are
 read.
+
+## 2026-12-17: the outcome
+
+**8 of 8 items hit; the 1.8x row is missed.** One Kaggle T4 session at
+`78927ef`, the commit that pushed the text above (kernel log 1.1 s to
+1,587.4 s, about 0.44 GPU-hours, in the ledger). Files in
+[results/spec_verify_t4](../results/spec_verify_t4), scored by
+`bench/spec_verify_t4_summary.py` as committed with the prediction.
+
+| item | predicted | measured | hit |
+| --- | --- | --- | --- |
+| 1 | the session as written, every graphed forward a replay | setup clean at the commit, 73 tests passed with the CUDA tests run, parts 3 and 4 rc 0; 4,774 of 4,774 verify steps, 19,123 of 19,123 draft forwards and every graphed plain forward in part 4 replayed | yes |
+| 2 | graphed verify of 7 tokens 15 to 26 ms | 19.2 ms (eager in the same part: 40.7) | yes |
+| 3 | code vs graphed plain 1.2x to 1.6x | 1.36x | yes |
+| 4 | rewrites 1.0x to 1.4x | 1.22x | yes |
+| 5 | prose 0.75x to 1.15x | 0.98x | yes |
+| 6 | the lever on code, part 4 over part 3, 1.2x to 1.6x | 1.36x (1.00x in part 3) | yes |
+| 7 | code vs eager plain 2.5x to 3.6x | 2.76x (2.70 to 2.82) | yes |
+| 8 | the row missed | missed | yes |
+
+What it shows:
+
+- The lever did what it was for. The graphed verify costs 18.2 to 21.3 ms
+  for 1 to 13 tokens, 1.08 to 1.26 graphed plain steps, against 34.7 to 42.2
+  ms eager. A round on code fell from 79.9 ms to 58.5: 39.7 ms drafting,
+  18.8 verifying. Acceptance did not move (4.82 tokens a round on code).
+- Against the target's own graphed decode, 59.2 tokens/s (16.9 ms a
+  token), speculation now wins on code (1.36x) and rewrites (1.22x) and
+  breaks even on prose (0.98x). Drafting is now two thirds of the round.
+  At 4.82 tokens a round, 1.8x on code needs a round of 45.2 ms or less:
+  the drafting would have to fall from 39.7 ms to about 26.4 with the
+  verify as it is. That is the next lever, not this one.
+- With compiled layers inside both recordings (part 5, unscored) the
+  graphed verify of 7 tokens took 17.7 ms, the draft step 6.1 ms, and
+  code reached 1.50x against graphed plain (3.26x against eager plain).
+  Still under 1.8x.
+- The best fixed draft length against eager plain was 4 on code (2.73x),
+  4 on rewrites (2.51x) and 2 on prose (2.12x): with the verify this cheap,
+  shorter drafts pay more than they did. The served policy (longest 6)
+  did as well on code and rewrites (2.76x and 2.53x) and 3% worse on
+  prose (2.05x).
+- Rows that match plain greedy token for token: 3 of 3 on code and
+  rewrites in every served run; 2 of 3 on prose, as in the graphed plain
+  decode, as in the last session.
+- Mean SM clock: 1,451 MHz in part 3, 1,395 in part 4 and 1,242 in part
+  5. Each part's speedup is against plain decoding in the same part.
