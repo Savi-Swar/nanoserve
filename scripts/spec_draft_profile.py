@@ -138,6 +138,33 @@ def graph_plain(g, prompts: list[list[int]], max_tokens: int, sync) -> dict:
     return {"outs": outs, "step_s": decode_s / toks, "feeds": g.feeds}
 
 
+def verify_costs(v, ids: list[int], max_n: int, reps: int, warm: int) -> dict:
+    """The graphed verify on the same context: `warm` greedy tokens fed one
+    step at a time, then n tokens verified in one step and dropped again."""
+    v.budget = warm + max_n + 8
+    v.acquire()
+    try:
+        toks = [v.start(ids)]
+        for _ in range(warm + max_n):
+            toks.append(v.verify([toks[-1]])[0])
+        base = len(ids) + warm
+        v.commit(base)
+        ahead = toks[warm:]
+
+        def many(n):
+            out = []
+            for _ in range(WARM + reps):
+                t0 = time.perf_counter()
+                v.verify(ahead[:n])  # its argmax waits for the device
+                out.append(time.perf_counter() - t0)
+                v.commit(base)
+            return out[WARM:]
+
+        return {"verify_ms": {str(n): stat(many(n)) for n in range(1, max_n + 1)}}
+    finally:
+        v.release()
+
+
 def measure_costs(target, draft, ids: list[int], max_n: int, reps: int, warm: int):
     """Per-forward seconds on one context: `ids` plus `warm` greedy tokens."""
 
@@ -247,6 +274,16 @@ def parse_args(argv=None):
         help="with --draft-graph: torch.compile'd layers inside the recording",
     )
     p.add_argument(
+        "--verify-graph",
+        action="store_true",
+        help="verify each round through the target's CUDA-graphed decode step",
+    )
+    p.add_argument(
+        "--verify-compile",
+        action="store_true",
+        help="with --verify-graph: torch.compile'd layers inside the recording",
+    )
+    p.add_argument(
         "--plain-graph",
         action="store_true",
         help="also time plain greedy decoding of the target through the graphed step",
@@ -262,7 +299,7 @@ def main(argv=None) -> int:
     from bench.spec_draft_study import PROMPTS, render
     from server.engine import NaiveEngine
     from server.model import ModelRunner
-    from server.spec_draft import DraftSpecEngine, GraphedDrafter
+    from server.spec_draft import DraftSpecEngine, GraphedDrafter, GraphedVerifier
 
     fixed = sorted({int(k) for k in a.fixed.split(",")})
     groups = a.groups or list(PROMPTS)
@@ -293,6 +330,15 @@ def main(argv=None) -> int:
     if gd:
         costs["eager_draft_step_ms"] = costs["draft_step_ms"]
         costs.update(graph_costs(gd, first, a.reps, warm=64))
+    gv = False
+    if a.verify_graph:
+        # one verifier for every engine, its rows for the longest draft
+        gv = GraphedVerifier(
+            target, max_k=max(max(fixed), a.k), compile=a.verify_compile
+        )
+        gv.release()
+        costs["eager_verify_ms"] = costs["verify_ms"]
+        costs.update(verify_costs(gv, first, max(fixed) + 1, a.reps, warm=64))
     pg = None
     if a.plain_graph:
         pg = GraphedDrafter(target)
@@ -308,7 +354,12 @@ def main(argv=None) -> int:
 
         def spec(**kw):
             eng = DraftSpecEngine(
-                target, draft_model=draft, profile=True, draft_graph=gd, **kw
+                target,
+                draft_model=draft,
+                profile=True,
+                draft_graph=gd,
+                verify_graph=gv,
+                **kw,
             )
             return eng, run_engine(eng, prompts, a.max_tokens, target.sync)
 
@@ -397,6 +448,10 @@ def main(argv=None) -> int:
                 # many of them replayed a recording
                 "drafter": {"feeds": gd.feeds, "graph_steps": gd.graph_steps}
                 if gd
+                else None,
+                # the same for the target's graphed verify steps
+                "verifier": {"feeds": gv.feeds, "graph_steps": gv.graph_steps}
+                if gv
                 else None,
                 "groups": res,
             },

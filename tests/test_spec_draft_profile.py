@@ -1093,6 +1093,50 @@ def test_main_reports_the_graphed_states_own_replay_counts(
     assert seen[1] - seen[0] == seen[0] == 3 * 9
 
 
+@pytest.mark.parametrize("graphs", [False, True])
+def test_main_with_the_graphed_verify(m, d, sp, tmp_path, monkeypatch, capsys, graphs):
+    """--verify-graph: one verifier for every engine, its own costs and
+    replay counts, the served tokens still plain greedy's."""
+    if graphs:
+        from server import paged_exec
+        from server.kernels import graph_step
+        from tests.test_lora_graphs import _Uncaptured
+
+        monkeypatch.setattr(paged_exec, "_graphs_on", lambda model: True)
+        monkeypatch.setattr(graph_step, "GraphedDecode", _Uncaptured)
+    monkeypatch.setattr(
+        "server.model.ModelRunner",
+        lambda name, device=None, dtype=None: {"t": m, "d": d}[name],
+    )
+    out = tmp_path / "prof"
+    argv = "--target t --draft d --device cpu --runs 1 --k 4 --max-tokens 10"
+    argv += " --fixed 2,5 --reps 1 --groups code --draft-graph --verify-graph"
+    argv += " --plain-graph"
+    assert sp.main([*argv.split(), "--out", str(out)]) == 0
+    capsys.readouterr()
+    prof = json.loads((out / "spec_draft_profile.json").read_text())
+    c = prof["costs"]
+    assert (
+        list(c["verify_ms"])
+        == list(c["eager_verify_ms"])
+        == [str(n) for n in range(1, 7)]
+    )
+    assert prof["args"]["verify_graph"] is True
+    v = prof["verifier"]
+    assert v["feeds"] > 0 and v["graph_steps"] == (v["feeds"] if graphs else 0)
+    g = prof["groups"]["code"]
+    assert all(r["rows_exact"] == r["rows"] == 3 for r in g["served"]["runs"])
+    assert all(x["rows_exact"] == 3 for x in g["fixed"].values())
+    # one verify step a round, every round of every run
+    rounds = g["served"]["rounds"]["rounds"] + sum(
+        x["rounds"]["rounds"] for x in g["fixed"].values()
+    )
+    # plus the cost measurement: 64 + 6 one-token steps to warm the context,
+    # then (WARM + reps) timed steps for each length 1 to 6
+    costs = 64 + 6 + 6 * (sp.WARM + c["reps"])
+    assert v["feeds"] == rounds + costs
+
+
 # --------------------------------------------------------------------------
 # the Kaggle script, read without running it
 # --------------------------------------------------------------------------

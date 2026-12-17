@@ -238,3 +238,115 @@ def test_commit_resets_every_length_the_state_keeps():
         context += d[:acc] + [7 + i]
     # never longer than the tokens kept, whatever was fed and dropped
     assert g.feeds > g.cur - len(ids)
+
+
+# --- the target's verify through the graph (GraphedVerifier) ---------------
+
+
+@pytest.mark.parametrize("draft_graph", [False, True])
+@pytest.mark.parametrize("graphs", [False, True])
+def test_a_graphed_verify_serves_the_naive_engines_tokens(graphs, draft_graph, request):
+    if graphs:
+        request.getfixturevalue("stand_in")
+    m = tiny_runner()
+    want = _serve(NaiveEngine(m))
+    eager = DraftSpecEngine(m, draft_model=tiny_runner(seed=1))
+    assert _serve(eager) == want
+    eng = DraftSpecEngine(
+        m, draft_model=tiny_runner(seed=1), verify_graph=True, draft_graph=draft_graph
+    )
+    assert _serve(eng) == want
+    s = eng.stats()
+    # the same drafts and the same verdicts, so the same rounds
+    for k in ("forwards", "proposed", "accepted", "committed"):
+        assert s[k] == eager.stats()[k], k
+    # one verify step a round after each request's prefill
+    assert s["verify_feeds"] == s["forwards"] - len(PROMPTS) > 0
+    assert s["verify_graph_steps"] == (s["verify_feeds"] if graphs else 0)
+    assert eager.stats()["verify_feeds"] == eager.stats()["verify_graph_steps"] == 0
+    # the plain engine after it runs on the model's own attention
+    assert _serve(NaiveEngine(m), PROMPTS[:1]) == want[:1]
+
+
+def test_the_verifier_keeps_its_lengths_at_the_committed_tokens():
+    from server.spec_draft import GraphedVerifier
+
+    m = tiny_runner()
+    v = GraphedVerifier(m, max_ctx=256)
+    ids = list(b"hello, world")
+    first = v.start(ids)
+    assert v.cur == v.st.true_len[0] == len(ids)
+    want = _serve(NaiveEngine(m), ["hello, world"], n=12)[0]
+    assert first == want[0]
+    # feed the true continuation two at a time, rejecting one each round
+    context, n = list(ids) + [first], len(ids)
+    while len(context) - len(ids) < 10:
+        nxt = want[len(context) - len(ids)]
+        preds = v.verify([context[n], nxt + 1])  # a wrong draft
+        assert preds[0] == nxt
+        n += 1
+        v.commit(n)
+        assert v.cur == v.st.true_len[0] == n
+        context.append(preds[0])
+    assert context[len(ids) :] == want[:10]
+    assert v.feeds == 9
+
+
+def test_a_verifier_passed_in_is_shared(stand_in):
+    from server.spec_draft import GraphedVerifier
+
+    m = tiny_runner()
+    v = GraphedVerifier(m, max_ctx=256)
+    want = _serve(NaiveEngine(m))
+    a = DraftSpecEngine(m, draft_model=tiny_runner(seed=1), verify_graph=v)
+    b = DraftSpecEngine(
+        m, draft_model=tiny_runner(seed=1), verify_graph=v, adapt=False, start_k=2
+    )
+    assert a.verifier is v and b.verifier is v
+    assert _serve(a) == want and _serve(b) == want
+    assert v.graph_steps == v.feeds > 0
+
+
+def test_a_sampled_request_takes_the_eager_path():
+    m = tiny_runner()
+    eng = DraftSpecEngine(m, draft_model=tiny_runner(seed=1), verify_graph=True)
+    r = Request(0, "abc", SamplingParams(max_tokens=8, temperature=0.8))
+    r.status = "queued"
+    eng._process(r)
+    assert len(r.output_tokens) == 8
+    assert eng.fallback == 1 and eng.stats()["verify_feeds"] == 0
+
+
+@pytest.mark.skipif(
+    not __import__("torch").cuda.is_available(), reason="needs CUDA: real graphs"
+)
+def test_on_cuda_every_verify_replays_a_graph(monkeypatch):
+    """The real recording, on the session's target: every verify step the
+    verifier is asked for replays a graph, and its argmaxes are the same
+    paged step's with the graphs off."""
+    from server import paged_exec
+    from server.model import ModelRunner
+    from server.spec_draft import GraphedVerifier
+
+    runner = ModelRunner("Qwen/Qwen2.5-1.5B-Instruct", device="cuda")
+    ids = runner.tokenizer.encode("def fibonacci(n):\n    if n < 2:")
+
+    def script(v):
+        out = [v.start(ids)]
+        n = len(ids)
+        for k in (6, 1, 3, 12, 2):
+            preds = v.verify([out[-1]] + [out[-1]] * k)  # drafts mostly wrong
+            out.append(preds[0])
+            n += 1
+            v.commit(n)
+        return out
+
+    g = GraphedVerifier(runner, max_ctx=512, max_k=12)
+    got = script(g)
+    assert g.graph_steps == g.feeds == 5
+    g.release()
+    with monkeypatch.context() as mp:
+        mp.setattr(paged_exec, "_graphs_on", lambda model: False)
+        e = GraphedVerifier(runner, max_ctx=512, max_k=12)
+    assert script(e) == got and e.graph_steps == 0
+    e.release()
