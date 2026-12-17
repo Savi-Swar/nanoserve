@@ -529,7 +529,91 @@ def test_the_outcome_states_what_the_files_show():
         f"({clk['hotswap_k']['mhz']:,.0f})",
     ):
         assert s_ in out, s_
+    up = [100 * (clk[c]["mhz"] / clk["mixed_k"]["mhz"] - 1) for c in sw.SWAP_ARMS[1:]]
+    for s_ in (
+        f"hotswap_kt at {clk['hotswap_kt']['mhz']:,.0f} MHz, hotswap_ka at "
+        f"{clk['hotswap_ka']['mhz']:,.0f} and hotswap_kat at "
+        f"{clk['hotswap_kat']['mhz']:,.0f}, {min(up):.1f}% to {max(up):.1f}% above it",
+        f"hotswap_kt's {f2(g['hotswap_kt']['mean'])}-point and hotswap_kat's "
+        f"{f2(g['hotswap_kat']['mean'])}-point gaps",
+    ):
+        assert s_ in out, s_
     assert min(kt_runs[:2]) > max(kt_runs[2:]) and min(kat_runs[:2]) > max(kat_runs[2:])
     assert all(
         a < b for a, b in zip(kat_runs, g["hotswap_k"]["runs"])
     )  # "below hotswap_k's in all ten runs"
+
+
+# --- from Verifier 2's surviving mutants (PR 93) -------------------------------
+
+
+def test_item_7_misses_when_kat_is_outside_its_band(tmp_path):
+    # mixed_k 6.5%, a 3-point kat gap: kat at 9.3%, past 9.0%; kt in band
+    res = _score(tmp_path, tps=_tps(gaps={"hotswap_kat": 3.0, "hotswap_k": 3.5}))
+    assert sw.KT[0] <= res["items"]["7"]["hotswap_kt"] <= sw.KT[1]
+    assert res["items"]["7"]["hotswap_kat"] > sw.KAT[1]
+    assert res["items"]["7"]["hit"] is False
+
+
+@pytest.mark.parametrize(
+    "mk,kat,want",
+    [(0.05, 0.04, "missed"), (0.04, 0.05, "missed"), (0.0499, 0.0499, "met")],
+)
+def test_the_row_is_strictly_under_5_pct(mk, kat, want):
+    s = {"conditions": {"mixed_k": {"cost": mk}, "hotswap_kat": {"cost": kat}}}
+    assert sw.row(s, {"hit": True})["row"] == want
+
+
+def _edit(d, name, fn):
+    p = pathlib.Path(d) / name
+    v = json.loads(p.read_text())
+    fn(v)
+    p.write_text(json.dumps(v))
+
+
+def test_a_dirty_setup_fails_item_1(tmp_path):
+    d = _session(tmp_path)
+    _edit(d, "setup.result.json", lambda v: v.update(dirty=" M server/lora.py"))
+    res = sw.summarize(d, SHA[:12])
+    assert res["items"]["1"]["checks"]["clean"] is False
+    assert res["row"]["row"] == "not called"
+
+
+@pytest.mark.parametrize("how", ["duplicate", "missing"])
+def test_runs_out_of_order_make_host_none_and_fail_item_1(tmp_path, how):
+    d = _session(tmp_path)
+
+    def bend(v):
+        gates = v["env"]["row_gates"]
+        mk = [g for g in gates if g["cond"] == "mixed_k"]
+        if how == "duplicate":
+            mk[3]["run"] = 2  # runs 0,1,2,2,4,...: still ten records
+        else:
+            gates.remove(mk[3])
+
+    _edit(d, sw.STUDY_JSON, bend)
+    res = sw.summarize(d, SHA[:12])
+    assert res["session"]["host"]["mixed_k"] is None
+    assert res["items"]["1"]["checks"]["swaps"] is False
+    assert res["row"]["row"] == "not called"
+
+
+def test_another_kernel_config_fails_item_1(tmp_path):
+    d = _session(tmp_path)
+    _edit(
+        d,
+        sw.STUDY_JSON,
+        lambda v: v["env"]["lora_kernel_cfg"].update(num_warps=8),
+    )
+    res = sw.summarize(d, SHA[:12])
+    assert res["items"]["1"]["checks"]["as_written"] is False
+    assert res["row"]["row"] == "not called"
+
+
+def test_a_zero_tok_s_run_is_not_paired(tmp_path):
+    tps = _tps()
+    tps["hotswap_ka"][4] = 0.0
+    res = _score(tmp_path, tps=tps)
+    assert res["session"]["gaps"]["hotswap_ka"] is None
+    assert res["items"]["1"]["checks"]["paired"] is False
+    assert res["row"]["row"] == "not called"

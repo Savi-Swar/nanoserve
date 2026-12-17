@@ -347,3 +347,29 @@ def test_a_completed_copy_landed_by_a_later_apply_bumps_the_epoch(
     fake_cuda.made[0].done = True
     bank.apply_pending()  # lands at the start of the call
     assert "x" in bank.slots and bank.epoch == e + 1
+
+
+def test_reloading_a_draining_name_serves_it_again(fake_cuda, adapters, monkeypatch):
+    """A name unloaded while a request holds it drains on its old slot; a
+    load of the same name commits on a new slot and must take the name out
+    of draining, or has() refuses it."""
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
+    old = bank.acquire("x")  # lands x; a request now holds it
+    bank.unload("x")
+    bank.apply_pending()
+    assert "x" in bank.draining and bank.has("x") is False
+    bank.load("x", adapters["y"])
+    assert bank.has("x") is True  # waits for the copy, then commits
+    assert "x" not in bank.draining and bank.slots["x"] != old
+
+
+def test_reloading_a_draining_name_on_the_sync_path(adapters):
+    bank = LoRABank(tiny_runner().model, max_adapters=3, max_rank=8)
+    bank.load("x", adapters["x"])
+    bank.acquire("x")
+    bank.unload("x")
+    bank.apply_pending()
+    assert bank.has("x") is False
+    bank.load("x", adapters["y"])
+    assert bank.has("x") is True and "x" not in bank.draining

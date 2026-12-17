@@ -176,7 +176,11 @@ cost, then segment batching.
 **Clock (unscored).** The kernel arms ran at 1,179 to 1,202 MHz against the
 plain model's 1,295, at 63 to 65 W against its 61 W. The swap gaps are
 paired within a run against mixed_k, which ran at 1,181 MHz, the same
-clock as hotswap_k (1,179).
+clock as hotswap_k (1,179). The other three swap arms ran faster than
+mixed_k: hotswap_kt at 1,193 MHz, hotswap_ka at 1,202 and hotswap_kat at
+1,194, 1.0% to 1.8% above it. That is about the size of hotswap_kt's
+0.80-point and hotswap_kat's 0.38-point gaps, so if throughput follows the
+clock even in part, those two gaps are understated.
 
 **What did not change.** `async_copy` stays off by default. Serving it is
 the separate change the rule names: item 3 held, so that change is now in
