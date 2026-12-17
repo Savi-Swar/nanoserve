@@ -471,11 +471,8 @@ def main(argv=None) -> int:
                 "costs": costs,
                 # every forward the graphed drafter was asked for, and how
                 # many of them replayed a recording
-                "drafter": {
-                    "feeds": gd.feeds,
-                    "graph_steps": gd.graph_steps,
-                    "merged": gd.merged,
-                }
+                "drafter": {"feeds": gd.feeds, "graph_steps": gd.graph_steps}
+                | {"merged": gd.merged}
                 if gd
                 else None,
                 # the same for the target's graphed verify steps
