@@ -35,6 +35,11 @@ set_rows writes the row slots in place into one fixed tensor (rows past the
 batch, a bucket's pad rows, get slot 0), and a decode forward of up to that
 many rows always runs the adapter math, read by slot from that tensor:
 either the delta kernel, or the gather and two matmuls redone every step.
+Unless the kernel was chosen explicitly (kernel= or NANOSERVE_LORA_KERNEL,
+"0" included), make_static turns it on: under graphs the two matmuls
+regather every row's adapter each step, and on a T4 the kernel was 29.5%
+faster there (docs/lora_graphs_t4.md), where eager the two are within
+noise.
 Neither the all-base shortcut nor the epoch cache can sit inside a
 recording, since both are decided in Python. The packed banks and scale_t
 are only ever written in place, so a replay after a hot swap reads the new
@@ -148,6 +153,10 @@ class LoRABank:
         # NANOSERVE_LORA_KERNEL. cfg (NANOSERVE_LORA_KERNEL_CFG) overrides
         # the kernel's block sizes.
         self.kernel = env_enabled() if kernel is None else bool(kernel)
+        # chosen by the caller or the environment: make_static leaves it be
+        self._kernel_chosen = (
+            kernel is not None or "NANOSERVE_LORA_KERNEL" in os.environ
+        )
         self.cfg: dict | None = cfg_from_env()
         self.layers: dict[tuple[int, str], LoRALinear] = {}
         self._parents: dict[tuple[int, str], nn.Module] = {}
@@ -397,6 +406,9 @@ class LoRABank:
                 max_rows, dtype=torch.long, device=self.device
             )
         self._row_slots = None  # the next set_rows writes the new tensor
+        if not self._kernel_chosen:
+            # the graphed default: the kernel (module docstring)
+            self.kernel = True
 
 
 def read_peft(path) -> dict:

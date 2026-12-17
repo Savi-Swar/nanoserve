@@ -64,6 +64,33 @@ def test_self_is_never_foreign():
     assert len(cpu) == 7
 
 
+def test_the_thresholds_are_inclusive():
+    # rows exactly on min_cpu (20.0%) and min_mem_mb (1024 MB = 1048576 KB)
+    # count; a hair under does not
+    edge = """  PID  PPID  %CPU      RSS COMM
+  300     1  20.0  1048576 /usr/bin/on_both
+  301     1  19.9  1048575 /usr/bin/under_both
+"""
+    saved = set(compare.OUR_PIDS)
+    compare.OUR_PIDS.clear()
+    try:
+        cpu, mem = compare.foreign_processes(ps_output=edge)
+    finally:
+        compare.OUR_PIDS.update(saved)
+    assert cpu == [("on_both", 20.0)]
+    assert mem == [("on_both", 1024)]
+
+
+def test_a_failed_ps_reads_as_no_foreign_process(monkeypatch):
+    for err in (OSError("no ps"), subprocess.CalledProcessError(1, "ps")):
+
+        def boom(*a, _err=err, **kw):
+            raise _err
+
+        monkeypatch.setattr(compare.subprocess, "check_output", boom)
+        assert compare.foreign_processes() == ([], [])
+
+
 def test_the_live_table_parses():
     # the real ps, read once: it parses into basenames, sorted (no counts:
     # the live table changes under the test)
