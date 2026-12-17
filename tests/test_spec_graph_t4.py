@@ -13,6 +13,7 @@ import math
 import pathlib
 import re
 import statistics
+import subprocess
 import time
 
 import pytest
@@ -27,9 +28,10 @@ RUNNER = ROOT / "scripts" / "spec_draft_profile.py"
 OLD = ROOT / "results" / "spec_draft_profile_t4" / "session"
 REF = "0123456789ab"
 SHA = REF + "c" * 28
-# The prediction is frozen once pushed: its byte length at the push. Set
-# after the push; while it is None the whole doc is read.
-PREDICTION_BYTES = None
+# The prediction is frozen once pushed: its byte length at the push, and the
+# commit that pushed it (the one the session ran)
+PREDICTION_BYTES = 6798
+PUSHED = "277d015bb26884d4cd0d752a469dc13a7db6ac68"
 
 # a session as predicted: the eager drafter a loss, the graphed one ahead of
 # eager plain and about level with graphed plain
@@ -882,6 +884,18 @@ def test_the_scorer_imports_nothing_from_scripts():
 
 
 # --- the doc -----------------------------------------------------------------
+
+
+def test_the_pushed_prediction_is_a_prefix():
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/spec_graph_t4.md"],
+        cwd=ROOT,
+        capture_output=True,
+    )
+    if pushed.returncode:
+        pytest.skip("shallow checkout")
+    assert len(pushed.stdout) == PREDICTION_BYTES
+    assert DOC.read_bytes().startswith(pushed.stdout)
 
 
 def _doc() -> str:
