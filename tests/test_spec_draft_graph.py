@@ -350,3 +350,86 @@ def test_on_cuda_every_verify_replays_a_graph(monkeypatch):
         e = GraphedVerifier(runner, max_ctx=512, max_k=12)
     assert script(e) == got and e.graph_steps == 0
     e.release()
+
+
+def _spy(monkeypatch):
+    """Record every attention swap on the target, delegating to the real one."""
+    from server.kernels import paged_attention_triton as pat
+
+    calls = []
+    use, restore = pat.use_triton_attention, pat.restore_attention
+
+    def spy_use(model, fused_rope=None):
+        calls.append(("use", id(model), fused_rope))
+        return use(model, fused_rope=fused_rope)
+
+    def spy_restore(model, prev):
+        calls.append(("restore", id(model), prev))
+        return restore(model, prev)
+
+    monkeypatch.setattr(pat, "use_triton_attention", spy_use)
+    monkeypatch.setattr(pat, "restore_attention", spy_restore)
+    return calls
+
+
+def _attn(m):
+    return m.model.config._attn_implementation
+
+
+def test_the_verifier_holds_the_paged_attention_only_inside_a_request(monkeypatch):
+    m = tiny_runner()
+    before = _attn(m)
+    calls = _spy(monkeypatch)
+    eng = DraftSpecEngine(m, draft_model=tiny_runner(seed=1), verify_graph=True)
+    mine = [c for c in calls if c[1] == id(m.model)]
+    # built released, and every install on this model is the unfused rotary
+    assert [c[0] for c in mine] == ["use", "restore"] and _attn(m) == before
+    assert all(c[2] is False for c in mine if c[0] == "use")
+    calls.clear()
+    want = _serve(NaiveEngine(m))
+    assert _serve(eng) == want and _attn(m) == before
+    mine = [c[:1] + c[2:] for c in calls if c[1] == id(m.model)]
+    assert mine == [("use", False), ("restore", before)] * len(PROMPTS)
+    # a sampled request swaps nothing
+    calls.clear()
+    r = Request(0, "abc", SamplingParams(max_tokens=4, temperature=0.8))
+    r.status = "queued"
+    eng._process(r)
+    assert not [c for c in calls if c[1] == id(m.model)] and _attn(m) == before
+
+
+def test_a_failed_verify_still_gives_the_attention_back(monkeypatch):
+    m = tiny_runner()
+    before = _attn(m)
+    eng = DraftSpecEngine(m, draft_model=tiny_runner(seed=1), verify_graph=True)
+
+    def boom(tokens):
+        raise RuntimeError("verify failed")
+
+    monkeypatch.setattr(eng.verifier, "verify", boom)
+    r = Request(0, "abc", SamplingParams(max_tokens=8, temperature=0.0))
+    r.status = "queued"
+    with pytest.raises(RuntimeError, match="verify failed"):
+        eng._process(r)
+    assert _attn(m) == before
+
+
+@pytest.mark.parametrize("which", ["verify", "draft"])
+def test_a_request_past_the_graphed_context_takes_the_eager_decode(which):
+    from server.spec_draft import GraphedDrafter, GraphedVerifier
+
+    m, d = tiny_runner(), tiny_runner(seed=1)
+    kw = (
+        {"verify_graph": GraphedVerifier(m, max_ctx=256)}
+        if which == "verify"
+        else {"draft_graph": GraphedDrafter(d, max_ctx=256)}
+    )
+    eng = DraftSpecEngine(m, draft_model=d, **kw)
+    want = _serve(NaiveEngine(m), ["hello, world"], n=300)
+    assert _serve(eng, ["hello, world"], n=300) == want
+    assert eng.fallback == 1
+    # one that fits still speculates
+    assert _serve(eng, ["hello, world"], n=100) == _serve(
+        NaiveEngine(m), ["hello, world"], n=100
+    )
+    assert eng.fallback == 1 and eng.proposed > 0

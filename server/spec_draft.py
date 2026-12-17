@@ -555,6 +555,11 @@ class DraftSpecEngine(Engine):
         eos = m.eos_id
 
         speculate = sp.greedy and req.constraint is None
+        # the graphed states hold max_ctx tokens a row: a request that could
+        # run past it takes the eager decode instead of failing mid-request
+        caps = [g.max_ctx for g in (self.verifier, self.graphed) if g is not None]
+        if speculate and caps and len(ids) + max_new + self.max_k + 2 > min(caps):
+            speculate = False
         ver = self.verifier if speculate else None
         if ver is not None:
             ver.acquire()
