@@ -25,8 +25,8 @@ LAST = ROOT / "results" / "spec_catchup_t4"
 SHA = "0123456789ab" + "c" * 28
 # frozen once pushed: the prediction's byte length and the commit; set after
 # the push (None: the whole doc is read)
-PREDICTION_BYTES = None
-PUSHED = None
+PREDICTION_BYTES = 8117
+PUSHED = "8dfef5a3a849d5bbcabe0188d1c9e6bc9a5aaaca"
 FEEDS = 500
 OFFSET = 0  # the synthetic machine's seconds east of UTC
 T0 = 1_800_000_000.0  # the first arm's start, epoch seconds
@@ -38,6 +38,7 @@ VS = {
     "cc": {"code": 1.49, "rewrite": 1.34, "prose": 1.07},
 }
 MHZ = {"spec": 1350.0, "gplain": 1360.0, "plain": 1380.0}
+REAL_ACCOUNTING = sv.base._accounting  # before any test stubs it
 
 
 def _load(path):
@@ -493,3 +494,204 @@ def test_the_doc_names_the_parts_as_the_script_runs_them():
         "3 served runs, fixed length 4" in d
         and "5 served runs, fixed lengths 2, 4 and 6" in d
     )
+
+
+# --- the outcome -------------------------------------------------------------
+
+RES = ROOT / "results" / "spec_compile_t4"
+HEAD = "## 2026-12-17: the outcome"
+
+
+def _outcome() -> str:
+    raw = DOC.read_text()
+    return " ".join(raw[raw.index(HEAD) :].split())
+
+
+def _committed():
+    return json.loads((RES / "summary.json").read_text())
+
+
+def _rows() -> dict:
+    lines = DOC.read_text().split(HEAD)[1].splitlines()
+    cells = ([c.strip() for c in x.strip().strip("|").split("|")] for x in lines)
+    return {r[0]: r for r in cells if r[0].isdigit()}
+
+
+def _prof(p):
+    return json.loads((RES / "session" / p / sv.PROFILE_JSON).read_text())
+
+
+def _mean_ms(p, key, groups=sv.GROUPS):
+    return 1e3 * st.fmean(
+        r[key] for g in groups for r in _prof(p)["groups"][g]["served"]["runs"]
+    )
+
+
+def _gpu_rows(p):
+    """(epoch, MHz, W, reason) per sample, read independently of the scorer."""
+    off = _prof(p)["environment"]["utc_offset_s"]
+    tz = dt.timezone(dt.timedelta(seconds=off))
+    out = []
+    for line in (RES / "session" / p / "gpu_samples.csv").read_text().splitlines()[1:]:
+        c = [x.strip() for x in line.split(",")]
+        t = dt.datetime.strptime(c[0], "%Y/%m/%d %H:%M:%S.%f").replace(tzinfo=tz)
+        out.append(
+            (t.timestamp(), float(c[1].split()[0]), float(c[2].split()[0]), c[5])
+        )
+    return out
+
+
+def test_the_summary_is_the_scorer_on_the_session(monkeypatch):
+    monkeypatch.setattr(sv.base, "_accounting", REAL_ACCOUNTING)
+    got = sv.summarize(str(RES / "session"), PUSHED[:7])
+    assert json.loads(json.dumps(got)) == _committed()
+
+
+def test_the_session_ran_the_pushed_prediction():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert setup["sha"] == setup["sha_pinned"] == PUSHED and setup["dirty"] == ""
+    assert setup["mode"] == "full" and setup["gpu"] == "Tesla T4"
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert tests["ok"] and not tests["cuda_skipped"] and not tests["skipped"]
+    rcs = json.loads((RES / "session" / "summary.result.json").read_text())["rc"]
+    assert rcs == {"tests": 0, "uc": 0, "cc": 0}
+    log = json.loads((RES / "session" / "kernel.log").read_text())
+    a, b = log[0]["time"], log[-1]["time"]
+    o = _outcome()
+    assert (
+        f"kernel log {a:.1f} s to {b:,.1f} s, about {(b - a) / 3600:.2f} GPU-hours" in o
+    )
+    assert f"{tests['last'].split()[0]} tests passed with the CUDA tests run" in o
+
+
+def test_the_outcome_table_is_the_summary():
+    s = _committed()
+    it, rep, rows = s["items"], s["report"]["parts"], _rows()
+    assert sorted(rows) == [str(i) for i in range(1, 10)]
+    assert {k: v["hit"] for k, v in it.items()} == {
+        str(i): i != 8 for i in range(1, 10)
+    }
+    assert all(r[3] == ("no" if k == "8" else "yes") for k, r in rows.items())
+    assert s["row"]["row"] == "missed"
+    assert "**8 of 9 items hit; the 1.8x row is missed, as predicted.**" in _outcome()
+    m = {p: rep[p]["drafter"]["merged"] for p in sv.PARTS}
+    assert f"{m['uc']:,} and {m['cc']:,} merged catch-ups" in rows["1"][2]
+    gp = {p: _mean_ms(p, "gplain_step_s") for p in sv.PARTS}
+    assert it["2"]["gplain_gain"] == pytest.approx(gp["uc"] / gp["cc"])
+    assert (
+        rows["2"][2]
+        == f"{it['2']['gplain_gain']:.2f}x ({gp['uc']:.2f} to {gp['cc']:.2f} ms)"
+    )
+    assert rows["3"][2] == f"{it['3']['code']:.2f}x"
+    assert rows["4"][2] == f"{it['4']['rewrite']:.2f}x"
+    assert rows["5"][2] == f"{it['5']['prose']:.2f}x"
+    o = it["6"]["orders"]
+    assert rows["6"][2] == (
+        f"{o['gplain_first']:.2f}x with graphed plain first, "
+        f"{o['spec_first']:.2f}x with spec first"
+    )
+    sp = {p: _mean_ms(p, "spec_step_s", ["code"]) for p in sv.PARTS}
+    assert it["7"]["lever"] == pytest.approx(sp["uc"] / sp["cc"])
+    assert (
+        rows["7"][2] == f"{it['7']['lever']:.2f}x ({sp['uc']:.2f} to {sp['cc']:.2f} ms)"
+    )
+    ck = it["8"]["clock"]
+    assert rows["8"][2] == f"{ck['uc']:.2f} in uc, {ck['cc']:.2f} in cc"
+
+
+def test_the_arm_readings_recompute_from_the_samples():
+    """Item 8's per-arm readings and the power-cap reading, from the csv and
+    the windows directly; every sample in the paired arms is power-capped."""
+    s = _committed()
+    for p in sv.PARTS:
+        rows, prof = _gpu_rows(p), _prof(p)
+        by = s["report"]["parts"][p]["gpu_by_arm"]
+        for arm in sv.ARMS:
+            ws = [
+                r["windows"][arm]
+                for g in sv.GROUPS
+                for r in prof["groups"][g]["served"]["runs"]
+            ]
+            got = [x for x in rows if any(a <= x[0] <= b for a, b in ws)]
+            assert by[arm]["n"] == len(got) >= sv.MIN_SAMPLES
+            assert by[arm]["sm_mhz_mean"] == pytest.approx(st.fmean(x[1] for x in got))
+            assert by[arm]["power_w_mean"] == pytest.approx(st.fmean(x[2] for x in got))
+            if arm != "plain":
+                assert {x[3][-2:] for x in got} == {"04"}  # software power cap
+        assert s["items"]["8"]["clock"][p] == pytest.approx(
+            by["spec"]["sm_mhz_mean"] / by["gplain"]["sm_mhz_mean"]
+        )
+
+
+def test_the_outcome_figures():
+    s = _committed()
+    o, rep, it = _outcome(), s["report"]["parts"], s["items"]
+    cc, uc = rep["cc"]["groups"], rep["uc"]["groups"]
+    assert (
+        f"speculation gives {it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on "
+        f"rewrites and {it['5']['prose']:.2f}x on prose"
+    ) in o
+    assert (
+        f"gives {uc['code']['paired']:.2f}x, {uc['rewrite']['paired']:.2f}x and "
+        f"{uc['prose']['paired']:.2f}x"
+    ) in o
+    gp = {p: _mean_ms(p, "gplain_step_s") for p in sv.PARTS}
+    last = json.loads((LAST / "summary.json").read_text())["report"]["parts"][
+        "compiled"
+    ]
+    unc = 1000 / last["groups"]["code"]["graphed_plain_tok_s"]
+    assert (
+        f"The compiled plain step took {gp['cc']:.2f} ms, near the 15.66 estimated" in o
+    )
+    assert f"The uncompiled one took {gp['uc']:.2f} ms here, not the {unc:.2f}" in o
+    assert f"so the gain was {it['2']['gplain_gain']:.2f}x rather than 1.109x" in o
+    assert (
+        "15.66 ms" in _doc() and "1.109x faster" in _doc() and "1.49x on code" in _doc()
+    )
+    assert it["3"]["code"] > 1.49
+    a = rep["cc"]["gpu_by_arm"]
+    assert (
+        f"at {a['spec']['power_w_mean']:.1f} and {a['gplain']['power_w_mean']:.1f} W in part cc"
+    ) in o
+    assert (
+        f"{a['gplain']['sm_mhz_mean']:,.0f} MHz against {a['spec']['sm_mhz_mean']:,.0f} for the "
+        f"speculative arm and {a['plain']['sm_mhz_mean']:,.0f} for eager plain"
+    ) in o
+    sp = _mean_ms("cc", "spec_step_s", ["code"])
+    assert (
+        f"A code token costs {sp:.2f} ms against the {gp['cc'] / sv.TARGET:.2f} ms that "
+        f"1.8x of a {gp['cc']:.2f} ms plain step needs"
+    ) in o
+    code = cc["code"]
+    assert (
+        f"The round on code is {sum(code['ms_per_round'].values()):.1f} ms for "
+        f"{code['tokens_per_round']:.2f} tokens, {code['ms_per_round']['draft']:.1f} of them drafting"
+    ) in o
+    assert (
+        f"merged catch-up took {rep['cc']['merged2_ms']:.2f} ms and a single draft step "
+        f"{rep['cc']['draft_step_ms']:.2f}"
+    ) in o
+    best = {
+        k: max(cc[k]["fixed"].items(), key=lambda kv: kv[1]["speedup"])
+        for k in ("code", "rewrite", "prose")
+    }
+    assert (
+        f"was {best['code'][0]} on code ({best['code'][1]['speedup']:.2f}x), "
+        f"{best['rewrite'][0]} on rewrites ({best['rewrite'][1]['speedup']:.2f}x) and "
+        f"{best['prose'][0]} on prose ({best['prose'][1]['speedup']:.2f}x)"
+    ) in o
+    sv_ = {k: cc[k]["vs_eager_plain"]["mean"] for k in best}
+    assert (
+        f"policy gave {sv_['code']:.2f}x, {sv_['rewrite']:.2f}x and {sv_['prose']:.2f}x"
+        in o
+    )
+
+
+def test_the_readme_sentence():
+    it = _committed()["items"]
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        f"speculation gives {it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on "
+        f"rewrites and {it['5']['prose']:.2f}x on prose; 1.8x is out of reach for these "
+        "two models ([docs/spec_compile_t4.md](docs/spec_compile_t4.md))"
+    ) in readme

@@ -95,3 +95,53 @@ committed with it. Both parts run `--draft-graph --verify-graph
 
 The tests part comes first (cap 10 min). About 0.45 GPU-hours, capped at
 1.0, logged in the ledger before the push.
+
+
+## 2026-12-17: the outcome
+
+**8 of 9 items hit; the 1.8x row is missed, as predicted.** One Kaggle T4
+session at `8dfef5a`, the commit that pushed the text above (kernel log
+1.9 s to 1,320.3 s, about 0.37 GPU-hours, in the ledger).
+Files in [results/spec_compile_t4](../results/spec_compile_t4), scored by
+`bench/spec_compile_t4_summary.py` as committed with the prediction.
+
+| item | predicted | measured | hit |
+| --- | --- | --- | --- |
+| 1 | the session as written | setup clean at the commit, 94 tests passed with the CUDA tests run, both parts rc 0; every graphed forward replayed; 681 and 1,415 merged catch-ups; every served run timed its three arms in order, with samples in every arm | yes |
+| 2 | graphed plain, uc over cc, 1.04x to 1.18x | 1.06x (16.73 to 15.74 ms) | yes |
+| 3 | code 1.4x to 1.6x | 1.53x | yes |
+| 4 | rewrites 1.25x to 1.45x | 1.38x | yes |
+| 5 | prose 0.98x to 1.16x | 1.10x | yes |
+| 6 | code at least 1.4x in each order | 1.53x with graphed plain first, 1.52x with spec first | yes |
+| 7 | the lever 1.06x to 1.2x | 1.12x (11.64 to 10.35 ms) | yes |
+| 8 | spec's SM clock 0.97 to 1.03 of graphed plain's | 1.25 in uc, 1.28 in cc | no |
+| 9 | the row missed | missed | yes |
+
+What it shows:
+
+- With compiled layers in the draft, the verify and the plain decode they
+  are scored against, speculation gives 1.53x on code, 1.38x on rewrites and
+  1.10x on prose. Each figure is the mean of per-run ratios against a
+  graphed plain decode timed in the same run. Without compiled layers the
+  same paired measure gives 1.44x, 1.30x and 1.04x.
+- The compiled plain step took 15.74 ms, near the 15.66 estimated. The
+  uncompiled one took 16.73 ms here, not the 17.37 of PR 90's compiled
+  part that the estimate started from, so the gain was 1.06x rather than
+  1.109x, and code came out above the 1.49x expected.
+- Item 8 missed because the T4 holds its power, not its clock. Every
+  sample in the speculative and graphed plain arms carries the software
+  power-cap reason, at 67.0 and 67.1 W in part cc. The graphed plain decode
+  keeps the card busier and draws that power at a lower clock: 933 MHz
+  against 1,191 for the speculative arm and 1,567 for eager plain. The clock
+  gap is a property of each workload under the cap, not drift over time.
+  The speedups above are at equal power; at equal clock they would differ,
+  by an amount this session cannot give. A part's mean clock mixes its
+  arms' clocks, so the part-to-part clocks PR 90 compared said less than
+  they seemed to.
+- 1.8x is out of reach, as predicted. A code token costs 10.35 ms against
+  the 8.75 ms that 1.8x of a 15.74 ms plain step needs.
+- The round on code is 48.4 ms for 4.82 tokens, 30.7 of them drafting. The
+  merged catch-up took 6.11 ms and a single draft step 6.08.
+- Against eager plain, the best fixed length in part cc was 4 on code
+  (3.42x), 2 on rewrites (3.03x) and 2 on prose (2.58x); the served
+  policy gave 3.41x, 3.06x and 2.46x.
