@@ -60,6 +60,7 @@ class GraphedDecode:
         scratch_block: int,
         compile_layers: bool = False,
         verify_attn: bool = False,
+        before_capture=None,
     ):
         self.m = model
         # speculative verify (kernels/verify_attention_triton.py): the graphs
@@ -95,6 +96,11 @@ class GraphedDecode:
         try:
             with compiled_layers(model) if compile_layers else contextlib.nullcontext():
                 for Bp in self.buckets:
+                    # a caller that records buckets with different kernels
+                    # (spec_draft.GraphedDrafter: the fused launch for one
+                    # row, not for a row's virtual rows) switches here
+                    if before_capture is not None:
+                        before_capture(Bp)
                     self._capture(Bp)
         finally:
             pat.FORCE_NUM_SPLITS = prev_force

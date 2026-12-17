@@ -187,7 +187,12 @@ class GraphedDrafter:
     last_source = "model"
 
     def __init__(
-        self, model, max_ctx: int = 4096, block_size: int = 16, compile: bool = False
+        self,
+        model,
+        max_ctx: int = 4096,
+        block_size: int = 16,
+        compile: bool = False,
+        merge_catchup: bool = False,
     ):
         from .kernels import fused_rope_attention as fra
         from .kernels.paged_attention_triton import (
@@ -195,6 +200,7 @@ class GraphedDrafter:
             warm_decode_kernels,
         )
         from .paged_exec import PagedBatchState
+        from .spec_graph import SpecGraphState
 
         self.m = model
         self.max_ctx = max_ctx
@@ -204,22 +210,49 @@ class GraphedDrafter:
         self.times: list | None = None
         # forwards asked for; equal to graph_steps when every one replayed
         self.feeds = 0
+        # merge_catchup: after a fully accepted round the row is two tokens
+        # behind (the draft's last and the target's bonus); feed both as the
+        # virtual rows of one step (server/spec_graph.py) instead of two
+        # steps. merged counts those steps (each is one of the feeds)
+        self.merge = merge_catchup
+        self.merged = 0
         # the paged fused engines' attention, their default launch included
         self._fused_rope = fra.FUSED_ATTN or fra.engine_default(model)
         self._prev_attn = use_triton_attention(model.model, fused_rope=self._fused_rope)
         warm_decode_kernels(model.model, block_size=block_size)
         blocks = max_ctx // block_size + 2  # the row, and the scratch block
-        self.st = PagedBatchState(
-            model,
-            num_blocks=blocks,
-            block_size=block_size,
-            fused=True,
-            graphs=True,
-            graph_buckets=(1,),
-            graph_max_ctx=max_ctx,
-            # the layers' torch.compile'd bodies inside the recording
-            graph_compile=compile,
-        )
+        if merge_catchup:
+            # buckets 1 and 2. The fused launch writes a row's KV and attends
+            # in one kernel, so two rows of one sequence must not share it:
+            # bucket 1 is recorded with the launch (when it is on), bucket 2
+            # with KV write and attention apart
+            self.st = SpecGraphState(
+                model,
+                num_blocks=blocks,
+                block_size=block_size,
+                draft=1,
+                max_batch=1,
+                graph_compile=compile,
+                graph_before_capture=self._before_capture,
+            )
+            use_triton_attention(model.model, fused_rope=self._fused_rope)
+        else:
+            self.st = PagedBatchState(
+                model,
+                num_blocks=blocks,
+                block_size=block_size,
+                fused=True,
+                graphs=True,
+                graph_buckets=(1,),
+                graph_max_ctx=max_ctx,
+                # the layers' torch.compile'd bodies inside the recording
+                graph_compile=compile,
+            )
+
+    def _before_capture(self, bucket: int):
+        from .kernels.paged_attention_triton import use_triton_attention
+
+        use_triton_attention(self.m.model, fused_rope=self._fused_rope and bucket == 1)
 
     @property
     def graph_steps(self) -> int:
@@ -261,6 +294,21 @@ class GraphedDrafter:
         st.add([r])
         self.cur = len(ids)
 
+    def _feed_two(self, toks: list[int]):
+        """Both catch-up tokens in one step, as two virtual rows of the row
+        at its length and the one after; the argmax after the second, on
+        the device."""
+        import torch
+
+        st = self.st
+        n = st.true_len[0]
+        self.feeds += 1
+        self.merged += 1
+        pred = st._verify(list(toks), [n, n + 1], [0, 0])[-1]
+        st.true_len[0] = n + 2
+        st._lens_t[0] = n + 2
+        return torch.tensor(pred, device=self.m.device)
+
     def _feed(self, tok):
         """One step: tok (an int, or the previous argmax still on the device)
         in, the next token's argmax out, on the device."""
@@ -282,7 +330,12 @@ class GraphedDrafter:
         pending = context[self.cur :]
         t0 = time.perf_counter() if timed else 0.0
         nxt = None
-        for t in pending:
+        if self.merge and len(pending) == 2:
+            nxt = self._feed_two(pending)
+            pending_fed = []
+        else:
+            pending_fed = pending
+        for t in pending_fed:
             nxt = self._feed(t)
         if timed:
             int(nxt)  # waits for the device
@@ -724,6 +777,7 @@ class DraftSpecEngine(Engine):
             "lookup_accepted": self.lookup_accepted,
             "draft_graph_steps": self.graphed.graph_steps if self.graphed else 0,
             "draft_feeds": self.graphed.feeds if self.graphed else 0,
+            "draft_merged": self.graphed.merged if self.graphed else 0,
             "verify_graph_steps": self.verifier.graph_steps if self.verifier else 0,
             "verify_feeds": self.verifier.feeds if self.verifier else 0,
         }

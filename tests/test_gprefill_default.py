@@ -473,10 +473,21 @@ LATER = {
         "ad70fd9ac0ed8e73dff5dc0a4fafd530970acd72",
         "LoRA only; the kernel as the graphed default, set in make_static",
     ),
+    # a hook before each bucket's capture, None by default (the merged
+    # catch-up records its two-row bucket without the fused launch)
+    "server/kernels/graph_step.py": (
+        "c6f049cbf25ef5fd61307475843b1814d94448a5",
+        "GraphedDecode(before_capture=None): called before each capture when set",
+    ),
+    "server/spec_graph.py": (
+        "44f3e339a7cd0e475a0989e4052a7dd564df20f0",
+        "SpecGraphState passes graph_before_capture through, None by default",
+    ),
     "server/paged_exec.py": (
-        "65904998f3ee6ccfb201b2c9250fafba47d9def9",
+        "a6ca02616d16a55d1540526de470eb56afc36c8d",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
-        " graph_steps counter no step reads",
+        " graph_steps counter no step reads; graph_before_capture, None by"
+        " default",
     ),
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
@@ -493,9 +504,10 @@ LATER = {
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
     "server/spec_draft.py": (
-        "64eb18c260b6791057af780fb70e64717fd2c9ea",
+        "097345c455f5d2102c7e7046bea8d80fdefc5f80",
         "spec_draft only: per-round profile, fixed-length drafts, the graphed"
-        " drafter and the graphed verify, all off by default",
+        " drafter, the graphed verify and the merged catch-up, all off by"
+        " default",
     ),
     "server/service.py": (
         "74e5be35f17e500a867fcb4a356e73e3b86e46f8",

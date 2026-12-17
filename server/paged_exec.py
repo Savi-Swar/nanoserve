@@ -341,6 +341,7 @@ class PagedBatchState:
         graph_compile: bool = False,
         verify_attn: bool = False,
         graph_prefill_default: bool = False,
+        graph_before_capture=None,
     ):
         self.m = model
         # tensor parallel (server/tensor_parallel.py): rank 0 broadcasts each
@@ -446,6 +447,7 @@ class PagedBatchState:
                     scratch,
                     compile_layers=graph_compile,
                     verify_attn=verify_attn,
+                    before_capture=graph_before_capture,
                 )
                 gp_mode = graph_prefill_mode(graph_prefill_default)
                 if gp_mode is not None and self.lora is None:
