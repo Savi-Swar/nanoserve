@@ -328,11 +328,17 @@ def loop_bounds(n: int, mhz: float, lo: float, hi: float, untimed: int) -> list:
     return [max(lo, low), min(hi, high)]
 
 
-def loop_mhz(r: dict) -> list:
-    """loop_bounds at the fewest untimed samples the run can have. More
-    untimed samples only widen it."""
-    u = untimed_min(r["n"], r["timed_s"])
+def loop_mhz(r: dict, extra: int = 0) -> list:
+    """loop_bounds at the fewest untimed samples the run can have, plus
+    `extra` more. More untimed samples only widen it."""
+    u = min(untimed_min(r["n"], r["timed_s"]) + extra, r["n"] - 1)
     return loop_bounds(r["n"], r["mhz"], r["mhz_min"], r["mhz_max"], u)
+
+
+def survives(a: list[dict], b: list[dict], extra_a: int, extra_b: int) -> int:
+    """Rounds in which the arm's highest loop clock is below the reference's
+    lowest, with extra_a and extra_b more untimed samples than the fewest."""
+    return sum(loop_mhz(x, extra_a)[1] < loop_mhz(y, extra_b)[0] for x, y in zip(a, b))
 
 
 def mw_per_mhz(r: dict) -> float:
@@ -395,6 +401,11 @@ def paired(runs: list[dict], arm: str, ref: str) -> dict:
         # the arm's loop clock is below the reference's whatever the untimed
         # samples read, at the fewest untimed samples each run can have
         "loop_lower": sum(x[1] < y[0] for x, y in zip(la, lb)),
+        # the same with more untimed samples: one more in the arm's runs,
+        # one more in both, two more in both
+        "loop_lower_arm1": survives(a, b, 1, 0),
+        "loop_lower_both1": survives(a, b, 1, 1),
+        "loop_lower_both2": survives(a, b, 2, 2),
         "mw_per_mhz_higher": sum(d > 0 for d in d_q),
         "power_higher": sum(d > 0 for d in d_w),
         "temp_matched": {"rounds": len(matched), "lower": sum(d < 0 for d in matched)},
@@ -416,6 +427,9 @@ COUNTS = (
     "lower",
     "interior_lower",
     "loop_lower",
+    "loop_lower_arm1",
+    "loop_lower_both1",
+    "loop_lower_both2",
     "mw_per_mhz_higher",
     "power_higher",
 )

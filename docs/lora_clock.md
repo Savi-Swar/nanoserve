@@ -52,13 +52,18 @@ n - floor(timed / 0.5) - 1 of them outside it.
 | two-matmul arms | 11 to 13 | 4.6 to 5.5 s | 1 to 2 |
 | kernel arms | 9 to 10 | 3.7 to 4.4 s | 0 to 1 |
 
-The plain model's clock is the least a clock of its timed part: a third or
-more of each of its runs' samples fall outside it. With that many samples
+Of the three, the plain model's window clock is the weakest stand-in for
+its timed part's clock: a third or more of each of its runs' samples fall
+outside it. With that many samples
 free to sit anywhere between the window's lowest and highest clock, the
 timed part's own mean clock is only bounded, and the bounds do not put the
 plain model's above the kernel arm's in any of the 25 paired rounds (0 of
 25). Against the two-matmul arm they do in 18 of 25, at the fewest outside
-samples each run can have; more would widen the bounds. Every fit below
+samples each run can have, and that is the best case: with one more outside
+sample in each kernel run it is 7 of 25, with one more in both runs 2 of
+25, and with two more in both 0 of 25. One more is plausible: a kernel
+run's capture, and the hot-swap arm's adapter restore, both fall inside
+its window. Every fit below
 uses these window clocks.
 
 ## 1. Elasticity of tokens/s to the clock
@@ -141,7 +146,8 @@ That is evidence for reading (b), not proof. At a fixed cap a lower clock at
 equal watts is what an arm that draws more per cycle would show, but watts
 per MHz at the cap is the clock gap restated, not a second measurement, and
 the samples mix the capture with the timed part. Against the two-matmul
-arms the gap survives the bounds above in 18 of 25 rounds. Against the plain
+arms the gap survives the bounds above in 18 of 25 rounds at best, and in
+7, 2 or 0 of 25 with one or two more outside samples. Against the plain
 model, the arm the cost is measured from, it survives in none: the files do
 not show that the plain model's timed part ran at a higher clock than the
 kernel's.
@@ -150,7 +156,7 @@ The eager study does not help. No eager run was below the cap
 (`sw_power_cap` in 18 of 18, in 12% to 85% of a run's samples), though all
 ran near the top clock, 1,536 to 1,577 MHz. There the kernel arms drew less
 per MHz than the plain model and than their two-matmul arms in 12 of 12
-pairs (40.2 to 40.9 mW per MHz against 41.8 to 43.3). An eager step waits on
+pairs (condition means: 40.2 to 40.9 mW per MHz against 41.8 to 43.3). An eager step waits on
 Python between launches, so this says little about a replayed graph.
 
 ## 3. The cost adjusted for clock, across the fitted elasticities
@@ -212,10 +218,17 @@ model runs first in it, on the coldest card.
 - Which of the between-session differences is the clock's.
 
 As I read it (inference): against the two-matmul arms the kernel arms' lower
-clock is real and comes with the arm, which is what (b) predicts. Against
+sampled clock comes with the arm, in 25 of 25 rounds, which is what (b)
+predicts; the bounds keep it in the timed part in 18 of those rounds at
+best. Against
 the plain model it is not established and may be an effect of what the
 samples cover. An outside cause, the one case in which an adjustment would
 be owed, is the least supported of the three. The measured costs stand.
+
+This qualifies the first outcome's reading that the clock gap "most likely
+raised the kernel arms' costs" ([lora_graphs_t4.md](lora_graphs_t4.md),
+its outcome's power-cap item): against the plain model, the files do not
+establish the gap in the timed part.
 
 ## What would settle it
 

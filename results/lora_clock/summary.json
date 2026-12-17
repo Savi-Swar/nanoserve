@@ -898,6 +898,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 0,
+       "loop_lower_arm1": 0,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 4,
        "power_higher": 4,
        "temp_matched": {
@@ -994,6 +997,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 1,
+       "loop_lower_arm1": 0,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 4,
        "temp_matched": {
@@ -1092,6 +1098,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 0,
+       "loop_lower_arm1": 0,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 4,
        "temp_matched": {
@@ -1188,6 +1197,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 3,
+       "loop_lower_arm1": 1,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 4,
        "temp_matched": {
@@ -1623,6 +1635,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 0,
+       "loop_lower_arm1": 0,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 2,
        "temp_matched": {
@@ -1719,6 +1734,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 5,
+       "loop_lower_arm1": 3,
+       "loop_lower_both1": 2,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 4,
        "temp_matched": {
@@ -1817,6 +1835,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 0,
+       "loop_lower_arm1": 0,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 2,
        "temp_matched": {
@@ -1913,6 +1934,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 5,
+       "loop_lower_arm1": 2,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 3,
        "temp_matched": {
@@ -2011,6 +2035,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 0,
+       "loop_lower_arm1": 0,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 3,
        "temp_matched": {
@@ -2107,6 +2134,9 @@
        "lower": 5,
        "interior_lower": 5,
        "loop_lower": 4,
+       "loop_lower_arm1": 1,
+       "loop_lower_both1": 0,
+       "loop_lower_both2": 0,
        "mw_per_mhz_higher": 5,
        "power_higher": 2,
        "temp_matched": {
@@ -2222,6 +2252,9 @@
     "lower": 25,
     "interior_lower": 25,
     "loop_lower": 0,
+    "loop_lower_arm1": 0,
+    "loop_lower_both1": 0,
+    "loop_lower_both2": 0,
     "mw_per_mhz_higher": 24,
     "power_higher": 15,
     "temp_matched": {
@@ -2234,6 +2267,9 @@
     "lower": 25,
     "interior_lower": 25,
     "loop_lower": 18,
+    "loop_lower_arm1": 7,
+    "loop_lower_both1": 2,
+    "loop_lower_both2": 0,
     "mw_per_mhz_higher": 25,
     "power_higher": 17,
     "temp_matched": {
@@ -2246,6 +2282,9 @@
     "lower": 50,
     "interior_lower": 50,
     "loop_lower": 18,
+    "loop_lower_arm1": 7,
+    "loop_lower_both1": 2,
+    "loop_lower_both2": 0,
     "mw_per_mhz_higher": 49,
     "power_higher": 32,
     "temp_matched": {
@@ -2557,6 +2596,9 @@
       "lower": 0,
       "interior_lower": 0,
       "loop_lower": 0,
+      "loop_lower_arm1": 0,
+      "loop_lower_both1": 0,
+      "loop_lower_both2": 0,
       "mw_per_mhz_higher": 0,
       "power_higher": 0,
       "temp_matched": {
@@ -2627,6 +2669,9 @@
       "lower": 0,
       "interior_lower": 0,
       "loop_lower": 0,
+      "loop_lower_arm1": 0,
+      "loop_lower_both1": 0,
+      "loop_lower_both2": 0,
       "mw_per_mhz_higher": 0,
       "power_higher": 1,
       "temp_matched": {
@@ -2699,6 +2744,9 @@
       "lower": 2,
       "interior_lower": 2,
       "loop_lower": 2,
+      "loop_lower_arm1": 0,
+      "loop_lower_both1": 0,
+      "loop_lower_both2": 0,
       "mw_per_mhz_higher": 0,
       "power_higher": 0,
       "temp_matched": {
@@ -2769,6 +2817,9 @@
       "lower": 2,
       "interior_lower": 1,
       "loop_lower": 2,
+      "loop_lower_arm1": 0,
+      "loop_lower_both1": 0,
+      "loop_lower_both2": 0,
       "mw_per_mhz_higher": 0,
       "power_higher": 0,
       "temp_matched": {

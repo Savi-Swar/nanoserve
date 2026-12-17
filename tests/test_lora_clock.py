@@ -288,10 +288,36 @@ def test_the_tally_adds_the_pairs():
         "lower": 4,
         "interior_lower": 4,
         "loop_lower": 3,
+        # the kernel runs' samples all read one clock: no wider with more
+        "loop_lower_arm1": 3,
+        "loop_lower_both1": 3,
+        "loop_lower_both2": 3,
         "mw_per_mhz_higher": 4,
         "power_higher": 1,
         "temp_matched": {"rounds": 4, "lower": 2},
     }
+
+
+def test_more_untimed_samples_widen_the_bounds_by_hand():
+    k = dict(n=10, timed_s=4.6)  # none outside at the fewest
+    arm = _run("mixed_k", 0, 95, 900.0, mhz_min=500.0, mhz_max=1300.0, **k)
+    ref = _run("mixed", 0, 80, 1000.0, mhz_min=700.0, mhz_max=1300.0, **k)
+    assert lc.loop_mhz(arm) == [900.0, 900.0]
+    # one more in the arm: its highest is (9000 - 500) / 9
+    assert lc.loop_mhz(arm, 1)[1] == pytest.approx(8500 / 9)
+    # one more in the reference: its lowest is (10000 - 1300) / 9
+    assert lc.loop_mhz(ref, 1)[0] == pytest.approx(8700 / 9)
+    # two more each: 8000 / 8 = 1000 against 7400 / 8 = 925, no longer below
+    assert lc.loop_mhz(arm, 2)[1] == pytest.approx(1000.0)
+    assert lc.loop_mhz(ref, 2)[0] == pytest.approx(925.0)
+    assert [
+        lc.survives([arm], [ref], a, b) for a, b in [(0, 0), (1, 0), (1, 1), (2, 2)]
+    ] == [1, 1, 1, 0]
+    p = lc.paired([arm, ref], "mixed_k", "mixed")
+    assert (p["loop_lower"], p["loop_lower_arm1"]) == (1, 1)
+    assert (p["loop_lower_both1"], p["loop_lower_both2"]) == (1, 0)
+    # never all of a run's samples outside it
+    assert lc.loop_mhz(arm, 50) == lc.loop_bounds(10, 900.0, 500.0, 1300.0, 9)
 
 
 def test_the_rounds_with_every_kernel_arm_lowest():
@@ -775,6 +801,28 @@ def test_the_doc_states_what_the_samples_cover():
         f"{t['matmul']['rounds']} rounds"
     ) in d
     assert "it survives in none" in d
+    m = t["matmul"]
+    assert (m["loop_lower_arm1"], m["loop_lower_both1"], m["loop_lower_both2"]) == (
+        7,
+        2,
+        0,
+    )
+    assert (
+        f"with one more outside sample in each kernel run it is "
+        f"{m['loop_lower_arm1']} of {m['rounds']}, with one more in both runs "
+        f"{m['loop_lower_both1']} of {m['rounds']}, and with two more in both "
+        f"{m['loop_lower_both2']} of {m['rounds']}"
+    ) in d
+    assert (
+        f"in 18 of 25 rounds at best, and in {m['loop_lower_arm1']}, "
+        f"{m['loop_lower_both1']} or {m['loop_lower_both2']} of 25"
+    ) in d
+    assert "the weakest stand-in for its timed part's clock" in d
+    assert "least a clock" not in d and "clock is real" not in d
+    assert "most likely raised the kernel arms' costs" in d
+    # quoted as the first outcome writes it
+    first = " ".join((ROOT / "docs" / "lora_graphs_t4.md").read_text().split())
+    assert "the gap most likely raised the kernel arms' costs" in first
     lo, hi = over(lc.CONDITIONS, "n_runs")
     assert f"a mean of {lo} to {hi} samples" in d
 
@@ -972,7 +1020,8 @@ def test_the_docs_eager_paragraph_is_the_eager_study():
     refs = {"base"} | {lc.MATMUL_OF[a] for a in e["pairs"]}
     o = [e["conditions"][c]["mw_per_mhz"] for c in refs]
     assert (
-        f"({min(k):.1f} to {max(k):.1f} mW per MHz against {min(o):.1f} to "
+        f"(condition means: {min(k):.1f} to {max(k):.1f} mW per MHz against "
+        f"{min(o):.1f} to "
         f"{max(o):.1f})"
     ) in d
     # the graphs outcome's own range for the eager clocks
