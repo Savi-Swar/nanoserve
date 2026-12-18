@@ -470,7 +470,7 @@ LATER = {
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": (
-        "61f2805b6fc68ae20b877cf47960d5f79f6cdf2d",
+        "9327d2ff07992ff70bb23710313c247ab3f4d9fc",
         "LoRA only; the kernel as the graphed default, set in make_static;"
         " async_copy (pinned staging, side-stream copy) on by default, its"
         " pinned buffers reserved when the bank is built; drain();"
