@@ -784,7 +784,7 @@ cell. With the launch off the engine serves 0.959 and 0.959 at 1, 0.895 and
 at concurrency 1, 8.3% and 8.4% at 8, and 6.1% and 4.7% at 32, ranges apart
 in each order. The roadmap's 90% of vLLM at concurrency 8 is met in both
 orders, and only with the launch. Its parity row at concurrency 1 is not
-met there; on 12-18 the T4 skinny-GEMM table met it at 1.055 times vLLM's
+met. On 12-18 the T4 skinny-GEMM table met it at 1.055 times vLLM's
 in both orders, with the table not yet the default
 ([outcome](docs/gemv_c1.md#2026-12-18-the-outcome)). TTFT p50 at concurrency 1 is 40.2 and 39.0 ms against 27.1 and 26.1,
 which is 1.48 and 1.50 times vLLM's against a target of 1.10, so
