@@ -1301,9 +1301,10 @@ generated or mapped to a committed result.
   reads 279 MB of adapter weights. The delta launches already read them at
   211 GB/s, 78% of the 269 GB/s the same kind of card reads in a plain fp16
   sum ([bandwidth probe](results/lora_serve_defaults_t4/session/bandwidth.json)).
-  A kernel at that full rate would save 0.29 ms of a 29.6 ms step, about
-  1.0 point. To bring hot-swapping under 5% it would need 252 GB/s, 94% of
-  that rate; a plain copy on the card moves 242 GB/s. Segment batching
+  A kernel at that full rate would save 0.29 ms of the 31.3 to 31.4 ms
+  step with adapters, about 0.9 point. To bring hot-swapping under 5% it
+  would need 258 GB/s, 96% of that rate; a plain copy on the card moves
+  242 GB/s. Segment batching
   saves nothing here, since no two rows share an adapter. Reopening the row
   needs fewer bytes per row (a lower rank or quantized adapter weights),
   rows that share adapters, or a GPU with more memory bandwidth.
