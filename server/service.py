@@ -181,6 +181,11 @@ def _prefill_buckets(state):
     return [list(b) for b in gp.buckets] if gp is not None else None
 
 
+def _decode_gemm(engine) -> dict | None:
+    h = getattr(engine, "decode_gemm", None)
+    return h.report() if h is not None and hasattr(h, "report") else None
+
+
 def _fused_flag(m):
     """kernels/fused_rope_attention.served_flag for the runner's model; None
     when the runner holds no torch module (nothing could have swapped)."""
@@ -688,6 +693,10 @@ class InferenceService:
             # the fused rotary + KV write + attention launch the model is
             # serving with: "0" off, else the NANOSERVE_FUSED_ATTN kernel
             "fused_attn": _fused_flag(m),
+            # merged projections and the skinny-GEMM table
+            # (server/decode_gemm.py): what the engine applied, None for
+            # engines without it
+            "decode_gemm": _decode_gemm(self.engine),
         }
 
     def _spec_rows(self) -> list:

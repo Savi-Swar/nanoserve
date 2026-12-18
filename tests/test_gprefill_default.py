@@ -518,9 +518,11 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "7740eb48846b483abb2a6c83879345abdbb09a96",
+        "756a96f0401a31aafb529ee03555c19919a2ae73",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
-        " samples stamped with their read time, summary() of them unchanged",
+        " samples stamped with their read time, summary() of them unchanged;"
+        " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
+        " its environment alone (docs/gemv_c1.md)",
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
@@ -530,9 +532,17 @@ LATER = {
         " drafter, the graphed verify, the merged catch-up and the engine's"
         " compiled-layers flag, all off by default",
     ),
+    # two parts added (gemv_gate, short_gemv) and their constant; no part the
+    # pinned sessions ran changed (docs/gemv_c1.md)
+    "scripts/repro_t4.py": (
+        "92a9ab9c54fe4c4ae8db8f7fc33e04c883a63a37",
+        "the gemv_gate and short_gemv parts and SHORT_1_8 added; every other"
+        " part unchanged",
+    ),
     "server/service.py": (
-        "74e5be35f17e500a867fcb4a356e73e3b86e46f8",
-        "the engines that accept LoRA adapters",
+        "ff028b6e7e12a725fe9bf669dfd04c01926c8dc3",
+        "the engines that accept LoRA adapters; decode_gemm in the server's"
+        " info (what the merge and the skinny-GEMM table applied)",
     ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")

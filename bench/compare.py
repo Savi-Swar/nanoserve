@@ -50,6 +50,9 @@ from .metrics import pct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+# the skinny-GEMM dispatch table measured on a T4 for Qwen2.5-1.5B
+# (bench/gemv_bench.py); a server on another GPU refuses it
+GEMV_TABLE_T4 = os.path.join(ROOT, "results", "gemv_dispatch_t4.json")
 
 DEFAULT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 DEFAULT_GGUF = os.path.join(ROOT, "models", "qwen2.5-1.5b-instruct-fp16.gguf")
@@ -178,6 +181,7 @@ def nanoserve_spec(
     packed_attn: str = "mask",
     fused_attn: str | None = None,
     graph_prefill: str | None = None,
+    gemv_table: str | None = None,
 ) -> ServerSpec:
     # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
     # blocks; give every slot room for a 128-token prompt plus the budget, plus
@@ -271,6 +275,13 @@ def nanoserve_spec(
         # docs/gprefill_default.md)
         env["NANOSERVE_GRAPH_PREFILL"] = graph_prefill
         name += "+eagerprefill" if graph_prefill == "0" else "+gprefill"
+    if gemv_table:
+        # the skinny-GEMM dispatch table (server/decode_gemm.py) for this
+        # server alone; unset, the server takes the variable from this
+        # process (docs/gemv_c1.md's wrapper unsets it, and the scorer reads
+        # what each server applied from its info)
+        env["NANOSERVE_GEMV_TABLE"] = gemv_table
+        name += "+gemv"
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
 
@@ -1507,7 +1518,9 @@ def parse_args(argv=None):
         "nanoserve_default_unfused: nanoserve_default with NANOSERVE_FUSED_ATTN=0 "
         "(the default before docs/fused_default.md); nanoserve_default_eager: "
         "nanoserve_default with NANOSERVE_GRAPH_PREFILL=0 (the default before "
-        "docs/gprefill_default.md)",
+        "docs/gprefill_default.md); nanoserve_default_gemv: nanoserve_default "
+        "with NANOSERVE_GEMV_TABLE set to the T4 skinny-GEMM table, "
+        "results/gemv_dispatch_t4.json (docs/gemv_c1.md)",
     )
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8, 32])
     p.add_argument(
@@ -1673,6 +1686,7 @@ SERVERS = (
     "nanoserve_default",
     "nanoserve_default_unfused",
     "nanoserve_default_eager",
+    "nanoserve_default_gemv",
     "nanoserve_prefix",
     "nanoserve_prefix_pf",
     "nanoserve_prefix_ps",
@@ -1772,6 +1786,9 @@ def server_spec(which: str, args, C: int):
         ),
         "nanoserve_default_unfused": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True, fused_attn="0"
+        ),
+        "nanoserve_default_gemv": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True, gemv_table=GEMV_TABLE_T4
         ),
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
         "nanoserve_prefix_pf": lambda a, c: nanoserve_spec(
