@@ -130,6 +130,15 @@ cap is recorded and the rest still run:
             (the same with NANOSERVE_GRAPH_PREFILL=0) in one session, in two
             orders, the default in the middle both times
 
+  gemv_gate (not in the default parts) bench.gemv_check on the compiled
+            engine at batch 1, 2, 4 and 8, 128 tokens, 3 runs: the T4
+            skinny-GEMM table against it off, token for token
+            (docs/gemv_c1.md)
+  short_gemv (not in the default parts) short prompts, c 1/8, 3 runs: vLLM,
+            nanoserve_default and nanoserve_default_gemv (the same with
+            NANOSERVE_GEMV_TABLE set to results/gemv_dispatch_t4.json) in
+            one session, in two orders, the default in the middle both times
+
   The parts measured before docs/gprefill_default.md set
   NANOSERVE_GRAPH_PREFILL=0 where they ran without it (short, fused_gate,
   short_fd, ttft_prof's eager arms), so they still run what they ran.
@@ -220,6 +229,7 @@ VLLM = os.path.join(BASE, "venv-vllm")
 SHARED = "--workload shared-prefix --concurrency 8 32 --runs 3"
 SHORT = "--workload short --concurrency 1 8 32 --runs 3"
 SHORT_8_32 = "--workload short --concurrency 8 32 --runs 3"
+SHORT_1_8 = "--workload short --concurrency 1 8 --runs 3"
 PARITY = (
     "--workload grounded-edit --concurrency 1 4 --runs 6 --requests 32 "
     "--max-tokens 256 --spec-engine spec_graph --spec-lookup earliest2-6"
@@ -791,6 +801,26 @@ def main() -> int:
         ):
             name = f"short_gp_{order}"
             rc[name] = compare(name, servers, COMPILED, SHORT)
+    if "gemv_gate" in PARTS:
+        # the skinny-GEMM table on the compiled engine against it off, token
+        # for token, at batch 1, 2, 4 and 8 (docs/gemv_c1.md)
+        rc["gemv_gate"] = profile(
+            "gemv_gate",
+            f"( .venv/bin/python -m bench.gemv_check --model {MODEL} "
+            f"--engine {COMPILED} --batch 1 2 4 8 --variants off gemv "
+            f"--gemv-table results/gemv_dispatch_t4.json --max-tokens 128 "
+            f"--runs 3 --label c1_gate && "
+            f"cp results/gemv_check_c1_gate.json {OUT}/gemv_gate.json )",
+        )
+    if "short_gemv" in PARTS:
+        # the engine's defaults with the T4 skinny-GEMM table and without it,
+        # next to vLLM, concurrency 1 and 8 (docs/gemv_c1.md)
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_default nanoserve_default_gemv"),
+            ("nanoserve_first", "nanoserve_default_gemv nanoserve_default vllm"),
+        ):
+            name = f"short_gemv_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHORT_1_8)
     if "headline_gqa" in PARTS:
         name = "headline_gqa_vllm_first"
         rc[name] = compare(name, "vllm nanoserve_prefix", COMPILED, SHARED, GQA)

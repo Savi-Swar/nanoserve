@@ -1,0 +1,12 @@
+{
+ "parts": [
+  "gemv_gate",
+  "short_gemv"
+ ],
+ "rc": {
+  "gemv_gate": 0,
+  "short_gemv_vllm_first": 0,
+  "short_gemv_nanoserve_first": 0
+ },
+ "minutes": 28.6
+}
