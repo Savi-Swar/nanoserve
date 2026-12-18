@@ -1,0 +1,55 @@
+"""Build the tests-only Kaggle script from scripts/kaggle_lora_qkv.py at the
+branch head: same setup and tests parts, no study (this folder only)."""
+import subprocess, sys
+sha, wt = sys.argv[1], sys.argv[2]
+s = subprocess.run(["git", "-C", wt, "show", "c95f623:scripts/kaggle_lora_qkv.py"], capture_output=True, text=True, check=True).stdout
+s = s.replace('"__SHA__"', f'"{sha}"')
+s = s.replace("nanoserve_lora_qkv_t4.tar.gz", "nanoserve_lora_serve_defaults.tar.gz")
+i = s.index("    # ------------------------------------------------------------ the study")
+j = s.index('    print(f"\\nALL DONE')
+s = s[:i] + '    emit("summary", {"sha": SHA, "minutes": minutes()})\n' + s[j:]
+s = '# Tests-only T4 run of the LoRA CUDA tests for claude/lora-serve-defaults\n# (built from scripts/kaggle_lora_qkv.py; no study; a DRAM bandwidth probe)\n' + s
+open("nanoserve-lora-serve-defaults.py", "w").write(s)
+
+# a DRAM bandwidth probe on the same card, after the tests: what a T4 streams
+# in practice bounds the delta kernels' remaining gain (279 MB a mixed step)
+PROBE = r'''
+    # ------------------------------------------------------------ bandwidth
+    t = time.time()
+    probe = (
+        "import json, torch\n"
+        "dev = 'cuda'\n"
+        "n = 512 * 2**20 // 2  # 512 MiB of fp16\n"
+        "x = torch.randn(n, device=dev, dtype=torch.float16)\n"
+        "y = torch.empty_like(x)\n"
+        "res = {}\n"
+        "def timed(f, reps=30):\n"
+        "    for _ in range(5): f()\n"
+        "    torch.cuda.synchronize()\n"
+        "    ms = []\n"
+        "    for _ in range(reps):\n"
+        "        a, b = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)\n"
+        "        a.record(); f(); b.record(); torch.cuda.synchronize(); ms.append(a.elapsed_time(b))\n"
+        "    return ms\n"
+        "nb = x.numel() * 2\n"
+        "for name, f, moved in (('copy', lambda: y.copy_(x), 2 * nb), ('read_sum', lambda: x.sum(dtype=torch.float32), nb)):\n"
+        "    ms = sorted(timed(f))\n"
+        "    res[name] = {'bytes': moved, 'ms_median': ms[len(ms)//2], 'ms_min': ms[0], 'gbps_median': moved / ms[len(ms)//2] / 1e6, 'gbps_best': moved / ms[0] / 1e6}\n"
+        "print(json.dumps(res))\n"
+        "json.dump(res, open('/kaggle/working/out/bandwidth.json', 'w'))\n"
+    )
+    open(f"{OUT}/bandwidth_probe.py", "w").write(probe)
+    rb = sh(
+        f".venv/bin/python {OUT}/bandwidth_probe.py & P=$!; "
+        "for i in 1 2 3 4 5 6; do sleep 2; nvidia-smi --query-gpu=clocks.sm,clocks.mem,power.draw "
+        f"--format=csv,noheader; done; wait $P",
+        600,
+        log=f"{OUT}/bandwidth.log",
+    )
+    emit("bandwidth", {"rc": rb, **load(f"{OUT}/bandwidth.json"), "part_minutes": minutes(t)})
+'''
+s = open("nanoserve-lora-serve-defaults.py").read()
+k = '    emit("summary", {"sha": SHA, "minutes": minutes()})\n'
+assert s.count(k) == 1
+s = s.replace(k, PROBE + k)
+open("nanoserve-lora-serve-defaults.py", "w").write(s)
