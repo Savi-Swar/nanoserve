@@ -391,12 +391,18 @@
   },
   {
    "text": "0.4",
-   "expr": "rx(S, r'continuous [\\d.]+, paged ([\\d.]+)')",
+   "expr": [
+    "rx(S, r'continuous [\\d.]+, paged ([\\d.]+)')",
+    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['idle_ks']['cost']"
+   ],
    "fmt": "{:.1f}"
   },
   {
    "text": "0.2",
-   "expr": "rx(S, r'static ([\\d.]+), continuous')",
+   "expr": [
+    "rx(S, r'static ([\\d.]+), continuous')",
+    "j('results/lora_qkv_t4/summary.json')['session']['gains']['mixed_kq/mixed_k']['mean']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -792,7 +798,10 @@
   },
   {
    "text": "3.6",
-   "expr": "rx('Makefile', r'loads \\(([\\d.]+) GB\\)')",
+   "expr": [
+    "rx('Makefile', r'loads \\(([\\d.]+) GB\\)')",
+    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['idle_k']['cost']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -4455,7 +4464,8 @@
    "text": "5.5",
    "expr": [
     "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['cost_vs_base']",
-    "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['mixed_k']['cost']"
+    "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['mixed_k']['cost']",
+    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']"
    ],
    "fmt": "{:.1f}"
   },
@@ -4532,6 +4542,11 @@
   {
    "text": "6.8",
    "expr": "j('results/lora_swap_t4/summary.json')['session']['per_swap']['hotswap_k']['load_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "5.7",
+   "expr": "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']",
    "fmt": "{:.1f}"
   }
  ]

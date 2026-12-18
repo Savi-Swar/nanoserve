@@ -448,6 +448,13 @@ class PagedBatchState:
                     compile_layers=graph_compile,
                     verify_attn=verify_attn,
                     before_capture=graph_before_capture,
+                    # a second recording per bucket without the adapter
+                    # math, replayed when every row is on slot 0
+                    alt_capture=(
+                        self.lora.base_capture
+                        if self.lora is not None and self.lora.skip_idle
+                        else None
+                    ),
                 )
                 gp_mode = graph_prefill_mode(graph_prefill_default)
                 if gp_mode is not None and self.lora is None:
@@ -872,7 +879,10 @@ class PagedBatchState:
             and T_max + 1 < g.cap * bs
         ):
             last = self._last_to_dev(B, dev) if last is None else last.view(B, 1)
-            logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t)
+            # every row on slot 0 (set_rows left no adapter rows): the
+            # all-base recording, when the state captured one
+            alt = self.lora is not None and self.lora.rows is None
+            logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t, alt=alt)
             self.graph_steps += 1
             lens_t += 1
             for i in range(B):

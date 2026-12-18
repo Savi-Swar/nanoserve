@@ -42,6 +42,23 @@ path run in the same rotation, a 2x2 over where a swap's work happens:
 Every timed run records the host time spent in the bank's load() (staging)
 and apply_pending() (where the copies are issued) inside its timed window.
 
+With --fixed-ab (needs --swap-ab) four more arms go after the delta kernel's
+fixed cost, in the same rotation:
+
+    idle_ks       idle_k with the all-base skip (LoRABank.skip_idle): the
+                  graphed state also records each bucket without the adapter
+                  math and replays that recording while every row is on
+                  slot 0, so an idle batch launches no delta at all
+    mixed_kq,     mixed_k, hotswap_k and hotswap_kat with q, k and v's
+    hotswap_kq,   deltas in one launch per layer (LoRABank.set_qkv_fused,
+    hotswap_katq  server/kernels/lora_delta.py lora_qkv_delta_) instead of
+                  three
+
+Each timed run also records the GPU clock over its timed part alone
+(gpu_timed: the watch's samples read between the run's start and end), apart
+from gpu_during (the whole window, graph capture included).
+--only runs a subset of the conditions (base always included).
+
 With --graphs every condition, base included, runs on the state engine
 paged_fused_graph serves with (fused attention, CUDA-graph decode bucketed up
 to --batch), so the cost is graphed-with-adapters against graphed-plain.
@@ -83,17 +100,39 @@ KERNEL_CONDITIONS = ("idle_k", "mixed_k", "hotswap_k")
 
 
 SWAP_CONDITIONS = ("hotswap_kt", "hotswap_ka", "hotswap_kat")
+FIXED_CONDITIONS = ("idle_ks", "mixed_kq", "hotswap_kq", "hotswap_katq")
 
 
-def conditions(kernel_ab: bool, swap_ab: bool = False) -> tuple[str, ...]:
+def conditions(
+    kernel_ab: bool, swap_ab: bool = False, fixed_ab: bool = False
+) -> tuple[str, ...]:
     out = CONDITIONS + (KERNEL_CONDITIONS if kernel_ab else ())
-    return out + (SWAP_CONDITIONS if swap_ab else ())
+    out += SWAP_CONDITIONS if swap_ab else ()
+    return out + (FIXED_CONDITIONS if fixed_ab else ())
+
+
+def only(conds: tuple[str, ...], names: str | None) -> tuple[str, ...]:
+    """conds restricted to the comma-separated names (base kept first, as
+    every cost is against it), in conds' order. Unknown names raise."""
+    if not names:
+        return conds
+    want = {n.strip() for n in names.split(",") if n.strip()}
+    unknown = want - set(conds)
+    if unknown:
+        raise ValueError(f"--only: not a condition of this run: {sorted(unknown)}")
+    return tuple(c for c in conds if c == "base" or c in want)
 
 
 def arm(cond: str) -> tuple[str, bool, bool, bool]:
     """(condition, kernel path, async copy, load() on a worker thread)."""
     name, _, suf = cond.partition("_")
     return name, "k" in suf, "a" in suf, "t" in suf
+
+
+def levers(cond: str) -> tuple[bool, bool]:
+    """(q/k/v deltas in one launch, all-base skip) for a condition."""
+    suf = cond.partition("_")[2]
+    return "q" in suf, "s" in suf
 
 
 # host seconds inside the bank's load() and apply_pending() during the last
@@ -187,12 +226,15 @@ def run_once(runner, bank, cond, prompts, a, pool):
     from server.paged_exec import PagedBatchState
     from server.request import Request, SamplingParams
 
+    qkv, bank.skip_idle = levers(cond)
     cond, bank.kernel, bank.async_copy, thread = arm(cond)
     if cond == "base":
+        bank.set_qkv_fused(False)
         bank.detach()
         runner.lora = None
     else:
         bank.attach()
+        bank.set_qkv_fused(qkv)
         runner.lora = bank
     names = sorted(bank.slots)
     reqs = []
@@ -215,6 +257,8 @@ def run_once(runner, bank, cond, prompts, a, pool):
     state = PagedBatchState(
         runner, num_blocks=per_seq * len(prompts) + 8, **state_kwargs(a)
     )
+    g = state._graphed
+    alt0 = getattr(g, "alt_steps", 0)
     swaps = 0
     host = {"load_s": 0.0, "loads": 0, "apply_s": 0.0, "applies": 0}
     real_load, real_apply = bank.load, bank.apply_pending
@@ -240,7 +284,7 @@ def run_once(runner, bank, cond, prompts, a, pool):
     t0 = time.perf_counter()
     state.add(reqs)
     step = 0
-    steps = {"graph": 0, "eager": 0}
+    steps = {"graph": 0, "eager": 0, "alt": 0}
     while state.size:
         # each step() is one decode forward: it replayed if it moved the
         # state's counter, so anything else that moves it is not counted here
@@ -261,10 +305,20 @@ def run_once(runner, bank, cond, prompts, a, pool):
     for j in jobs:  # every load the run asked for is done inside the window
         j.result()
     runner.sync()
-    wall = time.perf_counter() - t0
+    t1 = time.perf_counter()
+    wall = t1 - t0
+    # replays of the all-base recording (a subset of steps["graph"])
+    steps["alt"] = getattr(g, "alt_steps", 0) - alt0
     bank.load, bank.apply_pending = real_load, real_apply
     LAST_HOST.clear()
-    LAST_HOST.update(host, load_thread=thread, async_copy=bank.async_copy)
+    LAST_HOST.update(
+        host,
+        load_thread=thread,
+        async_copy=bank.async_copy,
+        qkv_layers=len(bank._qkv),
+        t0=t0,
+        t1=t1,
+    )
     if worker is not None:
         worker.shutdown()
     if cond == "hotswap":
@@ -279,6 +333,7 @@ def run_once(runner, bank, cond, prompts, a, pool):
                 bank.load(f"a{k}", pool[k])
         bank.drain()
     bank.async_copy = False
+    bank.skip_idle = False
     toks = sum(len(r.output_tokens) for r in reqs)
     return toks / wall, swaps, steps
 
@@ -297,6 +352,23 @@ def refusal(steps: dict[str, dict], captured: bool) -> str | None:
     some = [f"{c} {v['eager']}" for c, v in steps.items() if v["eager"]]
     if some:
         why.append("timed decode steps that did not replay: " + ", ".join(some))
+    # the all-base recording: every replay of a skip arm, none of any other
+    short = [
+        f"{c} {v.get('alt', 0)} of {v['graph']}"
+        for c, v in steps.items()
+        if levers(c)[1] and v.get("alt", 0) != v["graph"]
+    ]
+    if short:
+        why.append(
+            "skip arm replays not on the all-base recording: " + ", ".join(short)
+        )
+    stray = [
+        f"{c} {v['alt']}"
+        for c, v in steps.items()
+        if not levers(c)[1] and v.get("alt", 0)
+    ]
+    if stray:
+        why.append("all-base replays in an arm without the skip: " + ", ".join(stray))
     return "; ".join(why) or None
 
 
@@ -321,6 +393,12 @@ def parse_args(argv=None):
         help="also run the hot-swap arms hotswap_kt, hotswap_ka, hotswap_kat",
     )
     p.add_argument(
+        "--fixed-ab",
+        action="store_true",
+        help="also run idle_ks, mixed_kq, hotswap_kq, hotswap_katq",
+    )
+    p.add_argument("--only", default=None, help="comma-separated conditions")
+    p.add_argument(
         "--graphs",
         action="store_true",
         help="every condition on the paged_fused_graph state (CUDA graphs)",
@@ -330,6 +408,8 @@ def parse_args(argv=None):
     a = p.parse_args(argv)
     if a.swap_ab and not a.kernel_ab:
         p.error("--swap-ab compares against hotswap_k: it needs --kernel-ab")
+    if a.fixed_ab and not a.swap_ab:
+        p.error("--fixed-ab compares against hotswap_kat: it needs --swap-ab")
     return a
 
 
@@ -345,7 +425,7 @@ def main(argv=None) -> int:
     bank = LoRABank(
         runner.model, max_adapters=a.adapters + spare, max_rank=a.rank, kernel=False
     )
-    conds = conditions(a.kernel_ab, a.swap_ab)
+    conds = only(conditions(a.kernel_ab, a.swap_ab, a.fixed_ab), a.only)
     pool = [
         random_adapter(runner.model, r=a.rank, alpha=2.0 * a.rank, seed=k, std=0.02)
         for k in range(a.adapters)
@@ -397,7 +477,7 @@ def main(argv=None) -> int:
     small = argparse.Namespace(**{**vars(a), "max_tokens": 4})
     for cond in conds:  # warm every condition (MPS graph caches, Triton JIT)
         run_once(runner, bank, cond, prompts[:2], small, pool)
-    if a.swap_ab:
+    if any(arm(c)[2] for c in conds):
         # the warmups swap nothing (4 tokens < --swap-every): fill the bank's
         # pinned pool once here, so no timed run pays for pinned allocation
         bank.async_copy = True
@@ -412,21 +492,34 @@ def main(argv=None) -> int:
     from server.kernels import lora_delta
 
     tps = {c: [] for c in conds}
-    launches = {c: {"kernel": 0, "reference": 0} for c in conds}
-    steps = {c: {"graph": 0, "eager": 0} for c in conds}
+    launches = {
+        c: {"kernel": 0, "reference": 0, "qkv": 0, "qkv_reference": 0} for c in conds
+    }
+    steps = {c: {"graph": 0, "eager": 0, "alt": 0} for c in conds}
     attn = {}
     gates = []
     swaps = 0
     for run in range(a.runs):
         for cond in rotation(conds, run):
             gates.append({"run": run, "cond": cond, **gate(f"run {run} {cond}")})
-            before = (lora_delta.KERNEL_CALLS, lora_delta.REFERENCE_CALLS)
+            before = (
+                lora_delta.KERNEL_CALLS,
+                lora_delta.REFERENCE_CALLS,
+                lora_delta.QKV_CALLS,
+                lora_delta.QKV_REFERENCE_CALLS,
+            )
             # the GPU's clock while it ran (None without nvidia-smi); the
             # samples include the state's graph capture before the timed loop
             with GpuWatch() as watch:
                 t, s, n = run_once(runner, bank, cond, prompts, a, pool)
             gates[-1]["gpu_during"] = watch.summary()
-            gates[-1]["swap_host"] = dict(LAST_HOST)
+            # the clock over the timed part alone (no capture, no restore)
+            gates[-1]["gpu_timed"] = watch.summary_between(
+                LAST_HOST["t0"], LAST_HOST["t1"]
+            )
+            gates[-1]["swap_host"] = {
+                k: v for k, v in LAST_HOST.items() if k not in ("t0", "t1")
+            }
             for k in n:
                 steps[cond][k] += n[k]
             # what the model ran with, read off its attention modules: the
@@ -439,6 +532,10 @@ def main(argv=None) -> int:
             }
             launches[cond]["kernel"] += lora_delta.KERNEL_CALLS - before[0]
             launches[cond]["reference"] += lora_delta.REFERENCE_CALLS - before[1]
+            launches[cond]["qkv"] += lora_delta.QKV_CALLS - before[2]
+            launches[cond]["qkv_reference"] += (
+                lora_delta.QKV_REFERENCE_CALLS - before[3]
+            )
             tps[cond].append(t)
             swaps = max(swaps, s)
         print(f"run {run}: " + "  ".join(f"{c} {tps[c][-1]:.1f}" for c in conds))
@@ -452,6 +549,7 @@ def main(argv=None) -> int:
         rows[c].update(attn[c])
     ab = {c: r["vs_matmul"] for c, r in rows.items() if "vs_matmul" in r}
     env["lora_kernel_cfg"] = bank.cfg
+    env["lora_qkv_cfg"] = bank.qkv_cfg
     why = refusal(steps, a.graphs and env["graphs_captured"])
     out = {
         "valid": why is None,

@@ -57,7 +57,7 @@ def test_each_condition_runs_and_only_the_kernel_ones_take_the_delta_path():
     for cond in ls.conditions(True):
         before = lora_delta.KERNEL_CALLS + lora_delta.REFERENCE_CALLS
         tps, swaps, steps = ls.run_once(m, bank, cond, prompts, a, pool)
-        assert steps == {"graph": 0, "eager": a.max_tokens - 1}, cond
+        assert steps == {"graph": 0, "eager": a.max_tokens - 1, "alt": 0}, cond
         ran = lora_delta.KERNEL_CALLS + lora_delta.REFERENCE_CALLS - before
         assert tps > 0
         # eager, idle_k has no adapter row: the base shortcut, no delta at all
@@ -205,7 +205,7 @@ def test_with_graphs_each_condition_captures_and_replays_its_own(monkeypatch):
             seen[cond] = st
             assert kw["fused"] and kw["graphs"] and kw["graph_buckets"] == [1, 2, 3]
             assert isinstance(st._graphed, _Uncaptured), cond
-            assert steps == {"graph": a.max_tokens - 1, "eager": 0}, cond
+            assert steps == {"graph": a.max_tokens - 1, "eager": 0, "alt": 0}, cond
             assert len(st._graphed.replays) == steps["graph"]
             # the state saw this condition's modules: no bank on base
             assert (st.lora is None) == (cond == "base"), cond
@@ -361,7 +361,7 @@ def test_a_captured_run_that_did_not_replay_every_step_is_refused(
         named = reason.split(";")[0].removeprefix("replayed no graph: ").split(", ")
         assert named == list(_ALL)
         for c, row in res["conditions"].items():
-            assert row["decode_steps"] == {"graph": 0, "eager": 5}, c
+            assert row["decode_steps"] == {"graph": 0, "eager": 5, "alt": 0}, c
     assert ls.refusal({"base": {"graph": 0, "eager": 5}}, False) is None
 
 
@@ -377,9 +377,13 @@ def test_each_condition_sums_its_own_decode_steps_over_runs(monkeypatch, tmp_pat
     for c in conds:
         own = [n for cond, n in calls if cond == c]
         assert len(own) == 2, c
-        total = {k: sum(n[k] for n in own) for k in ("graph", "eager")}
+        total = {k: sum(n[k] for n in own) for k in ("graph", "eager", "alt")}
         assert res["conditions"][c]["decode_steps"] == total, c
-        want = {"graph": 6, "eager": 4} if c == "base" else {"graph": 10, "eager": 0}
+        want = (
+            {"graph": 6, "eager": 4, "alt": 0}
+            if c == "base"
+            else {"graph": 10, "eager": 0, "alt": 0}
+        )
         assert total == want, c
 
 
@@ -476,7 +480,7 @@ def test_the_study_without_graphs_records_it_off(monkeypatch, tmp_path):
     assert "graphs_captured" not in res["env"]
     assert res["valid"] is True and res["invalid_reason"] is None
     for row in res["conditions"].values():
-        assert row["decode_steps"] == {"graph": 0, "eager": 5}
+        assert row["decode_steps"] == {"graph": 0, "eager": 5, "alt": 0}
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
@@ -669,9 +673,145 @@ def test_the_study_runs_every_swap_arm_and_records_host_time(monkeypatch, tmp_pa
             "apply_s",
             "applies",
             "load_thread",
+            "qkv_layers",
             "async_copy",
         }
         swapping = g["cond"].startswith("hotswap")
         assert (h["loads"] > 0) == swapping, g
         assert h["async_copy"] == (g["cond"] in ("hotswap_ka", "hotswap_kat"))
     assert res["args"]["swap_ab"] is True
+
+
+# --- the fixed-cost arms (--fixed-ab) -------------------------------------
+
+
+def test_the_fixed_cost_arms_and_their_levers():
+    assert ls.FIXED_CONDITIONS == ("idle_ks", "mixed_kq", "hotswap_kq", "hotswap_katq")
+    assert ls.conditions(True, True, True) == (
+        ls.conditions(True, True) + ls.FIXED_CONDITIONS
+    )
+    assert ls.conditions(True, True) == ls.conditions(True, True, False)
+    want = {
+        "idle_ks": (False, True),
+        "mixed_kq": (True, False),
+        "hotswap_kq": (True, False),
+        "hotswap_katq": (True, False),
+    }
+    for c in ls.conditions(True, True, True):
+        assert ls.levers(c) == want.get(c, (False, False)), c
+    # the other letters still parse as before
+    assert ls.arm("hotswap_katq") == ("hotswap", True, True, True)
+    assert ls.arm("idle_ks") == ("idle", True, False, False)
+    assert ls.arm("mixed_kq") == ("mixed", True, False, False)
+
+
+def test_fixed_ab_needs_swap_ab_and_only_keeps_base_first():
+    with pytest.raises(SystemExit):
+        ls.parse_args(["--kernel-ab", "--fixed-ab"])
+    a = ls.parse_args(["--kernel-ab", "--swap-ab", "--fixed-ab", "--only", "mixed_kq"])
+    assert a.fixed_ab and a.only == "mixed_kq"
+    allc = ls.conditions(True, True, True)
+    assert ls.only(allc, None) == allc
+    assert ls.only(allc, "mixed_kq, idle_k,mixed_k") == (
+        "base",
+        "idle_k",
+        "mixed_k",
+        "mixed_kq",
+    )
+    with pytest.raises(ValueError, match="nope"):
+        ls.only(allc, "mixed_k,nope")
+
+
+def test_skip_arms_must_replay_the_all_base_recording_and_only_they():
+    ok = {
+        "base": {"graph": 5, "eager": 0, "alt": 0},
+        "idle_ks": {"graph": 5, "eager": 0, "alt": 5},
+    }
+    assert ls.refusal(ok, True) is None
+    short = {**ok, "idle_ks": {"graph": 5, "eager": 0, "alt": 4}}
+    assert ls.refusal(short, True) == (
+        "skip arm replays not on the all-base recording: idle_ks 4 of 5"
+    )
+    stray = {**ok, "idle_k": {"graph": 5, "eager": 0, "alt": 1}}
+    assert ls.refusal(stray, True) == (
+        "all-base replays in an arm without the skip: idle_k 1"
+    )
+    # off CUDA nothing is captured: no refusal
+    assert ls.refusal(short, False) is None
+
+
+@pytest.mark.parametrize("cond", ls.FIXED_CONDITIONS + ("mixed_k",))
+def test_each_fixed_arm_sets_its_levers_for_its_run_only(cond):
+    m, bank, a, pool, prompts = _swap_setup()
+    before = (lora_delta.QKV_CALLS + lora_delta.QKV_REFERENCE_CALLS,)
+    seen = {}
+    orig = bank.set_rows
+
+    def set_rows(slots):
+        seen.setdefault("skip", bank.skip_idle)
+        seen.setdefault("fused", bank.qkv_fused)
+        return orig(slots)
+
+    bank.set_rows = set_rows
+    tps, swaps, steps = ls.run_once(m, bank, cond, prompts, a, pool)
+    qkv, skip = ls.levers(cond)
+    assert seen == {"skip": skip, "fused": qkv}
+    assert ls.LAST_HOST["qkv_layers"] == (len(m.model.model.layers) if qkv else 0)
+    fused = lora_delta.QKV_CALLS + lora_delta.QKV_REFERENCE_CALLS - before[0]
+    # eager: every decode step's attention layers take the fused call
+    assert (fused > 0) == qkv
+    assert not bank.skip_idle  # reset after the run
+    assert steps["alt"] == 0  # eager state: nothing captured
+    # the next run without the levers is back on transformers' forward
+    ls.run_once(m, bank, "base", prompts, a, pool)
+    assert not bank._qkv and not bank.qkv_fused
+
+
+def test_the_study_runs_the_fixed_arms_and_records_the_timed_clock(
+    monkeypatch, tmp_path
+):
+    from bench import compare
+
+    clocks = iter(range(1000, 100000))
+
+    class Watch(compare.GpuWatch):
+        def __init__(self, interval=0.5, read=None):
+            super().__init__(
+                interval=0.001,
+                read=lambda: {
+                    "sm_mhz": float(next(clocks)),
+                    "temp_c": 60.0,
+                    "power_w": 60.0,
+                    "throttle": "0x0",
+                },
+            )
+
+    monkeypatch.setattr(compare, "GpuWatch", Watch)
+    res = _run_main(monkeypatch, tmp_path, "cpu", "--swap-ab", "--fixed-ab")
+    assert res["valid"] is True
+    assert tuple(res["conditions"]) == ls.conditions(True, True, True)
+    assert res["args"]["fixed_ab"] is True and "lora_qkv_cfg" in res["env"]
+    for c, row in res["conditions"].items():
+        q = row["delta_launches"]["qkv"] + row["delta_launches"]["qkv_reference"]
+        assert (q > 0) == ls.levers(c)[0], c
+    for g in res["env"]["row_gates"]:
+        d, t = g["gpu_during"], g["gpu_timed"]
+        assert t is not None and 0 < t["n"] <= d["n"], g["cond"]
+        # the timed part is inside the window: its clocks are a sub-range
+        assert d["sm_mhz_min"] <= t["sm_mhz_min"] <= t["sm_mhz_max"] <= d["sm_mhz_max"]
+        assert "t0" not in g["swap_host"] and "t1" not in g["swap_host"]
+
+
+def test_with_graphs_the_skip_arm_replays_only_the_all_base_recording(
+    monkeypatch, tmp_path
+):
+    """idle_ks on the stand-in graphs: every timed step replays the alt
+    recording (every row is on slot 0), no other arm replays one; the run is
+    valid."""
+    _stand_in(monkeypatch)
+    res = _run_main(monkeypatch, tmp_path, "cpu", "--graphs", "--swap-ab", "--fixed-ab")
+    assert res["valid"] is True, res["invalid_reason"]
+    for c, row in res["conditions"].items():
+        st = row["decode_steps"]
+        assert st["eager"] == 0 and st["graph"] > 0, c
+        assert st["alt"] == (st["graph"] if c == "idle_ks" else 0), c

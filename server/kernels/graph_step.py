@@ -61,6 +61,7 @@ class GraphedDecode:
         compile_layers: bool = False,
         verify_attn: bool = False,
         before_capture=None,
+        alt_capture=None,
     ):
         self.m = model
         # speculative verify (kernels/verify_attention_triton.py): the graphs
@@ -88,7 +89,16 @@ class GraphedDecode:
         self.cpos = torch.zeros(1, dtype=torch.long, device=dev)
         self.graphs: dict[int, torch.cuda.CUDAGraph] = {}
         self.out: dict[int, torch.Tensor] = {}
+        # alt_capture (a callable returning a context manager): each bucket
+        # is recorded a second time inside it, and step(alt=True) replays
+        # that recording instead. The LoRA bank's base_capture uses it for a
+        # variant with no adapter math, for steps where every row is on
+        # the zero adapter. Same pool and static buffers as the main graphs
+        self.alt: dict[int, torch.cuda.CUDAGraph] = {}
+        self.alt_out: dict[int, torch.Tensor] = {}
+        self.alt_capture = alt_capture
         self._pool = None
+        self.alt_steps = 0  # replays of an alt recording
 
         prev_force = pat.FORCE_NUM_SPLITS
         pat.FORCE_NUM_SPLITS = 1
@@ -102,6 +112,9 @@ class GraphedDecode:
                     if before_capture is not None:
                         before_capture(Bp)
                     self._capture(Bp)
+                    if alt_capture is not None:
+                        with alt_capture():
+                            self._capture(Bp, alt=True)
         finally:
             pat.FORCE_NUM_SPLITS = prev_force
             self._register_mask(prev_mask)
@@ -161,7 +174,7 @@ class GraphedDecode:
         return out.logits
 
     @torch.no_grad()
-    def _capture(self, Bp: int):
+    def _capture(self, Bp: int, alt: bool = False):
         s = torch.cuda.Stream()
         s.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(s):
@@ -171,10 +184,11 @@ class GraphedDecode:
         g = torch.cuda.CUDAGraph()
         kw = {"pool": self._pool} if self._pool is not None else {}
         with torch.cuda.graph(g, **kw):
-            self.out[Bp] = self._forward(Bp)
+            out = self._forward(Bp)
         if self._pool is None:
             self._pool = g.pool()
-        self.graphs[Bp] = g
+        (self.alt_out if alt else self.out)[Bp] = out
+        (self.alt if alt else self.graphs)[Bp] = g
 
     def bucket_for(self, B: int) -> int | None:
         for b in self.buckets:
@@ -183,7 +197,9 @@ class GraphedDecode:
         return None
 
     @torch.no_grad()
-    def step(self, B: int, tok, pos, tables, lens, seg=None) -> torch.Tensor:
+    def step(
+        self, B: int, tok, pos, tables, lens, seg=None, alt: bool = False
+    ) -> torch.Tensor:
         """Copy the live batch into the static buffers, replay, return
         logits[:B]. tables is [B, w] with w <= table_cap. Pad rows B..Bp-1
         are reset to the scratch sequence on every step: a pad row writes its
@@ -208,6 +224,10 @@ class GraphedDecode:
             self.tables[B:Bp].fill_(self.scratch_block)
             if self.verify_attn:
                 self.seg[B:Bp].fill_(1)
+        if alt and Bp in self.alt:
+            self.alt[Bp].replay()
+            self.alt_steps += 1
+            return self.alt_out[Bp][:B]
         self.graphs[Bp].replay()
         return self.out[Bp][:B]
 

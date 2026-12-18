@@ -765,7 +765,8 @@ class GpuWatch:
         while True:
             s = (self._read or gpu_state)()
             if s:
-                self.samples.append(s)
+                # when it was read, on the clock the caller times with
+                self.samples.append({**s, "t": time.perf_counter()})
             if self._stop.wait(self.interval):
                 return
 
@@ -780,8 +781,15 @@ class GpuWatch:
         if self._thread:
             self._thread.join()
 
-    def summary(self) -> dict | None:
-        s = self.samples
+    def summary_between(self, t0: float, t1: float) -> dict | None:
+        """summary() of the samples read between t0 and t1 (perf_counter),
+        e.g. a run's timed part without the setup before it; None if none
+        fell inside."""
+        inside = [x for x in self.samples if t0 <= x["t"] <= t1]
+        return self.summary(inside) if inside else None
+
+    def summary(self, samples: list[dict] | None = None) -> dict | None:
+        s = self.samples if samples is None else samples
         if not s:
             return None
         sm = [x["sm_mhz"] for x in s]

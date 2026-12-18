@@ -57,11 +57,16 @@ def _runner(adapters, kernel, device="cpu"):
 
 
 class _Replay:
-    def __init__(self, g, Bp):
-        self.g, self.Bp = g, Bp
+    def __init__(self, g, Bp, alt=False):
+        self.g, self.Bp, self.alt = g, Bp, alt
 
     def replay(self):
-        self.g.out[self.Bp] = self.g._forward(self.Bp)
+        if self.alt:
+            # the alt recording was made inside alt_capture: rerun it there
+            with self.g.alt_capture():
+                self.g.alt_out[self.Bp] = self.g._forward(self.Bp)
+        else:
+            self.g.out[self.Bp] = self.g._forward(self.Bp)
         self.g.replays.append(self.Bp)
 
 
@@ -69,7 +74,7 @@ class _Uncaptured(GraphedDecode):
     """GraphedDecode without CUDA: a bucket's 'graph' reruns its forward
     from the static buffers, as a replay of the recording would."""
 
-    def _capture(self, Bp):
+    def _capture(self, Bp, alt=False):
         # a recording made before the bank's static slot tensor exists would
         # bake in a per-step tensor; the executor must call make_static first.
         # The graphs get the bare model: its adapted layers lead to the bank
@@ -81,6 +86,10 @@ class _Uncaptured(GraphedDecode):
         )
         self.captured_with_lora = bool(banks)
         self.replays = getattr(self, "replays", [])
+        if alt:
+            self.alt[Bp] = _Replay(self, Bp, alt=True)
+            self.alt_out[Bp] = self._forward(Bp)
+            return
         self.graphs[Bp] = _Replay(self, Bp)
         self.out[Bp] = self._forward(Bp)  # what the capture's warmup runs
 
