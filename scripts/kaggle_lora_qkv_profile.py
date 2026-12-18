@@ -9,7 +9,7 @@ pinned deps, then runs, in order and each under its own cap:
              -lgc to 1,100 MHz, one sample read under load, then -rgc. The
              prediction's clock control takes this form or another by it
                                                                  (cap 2 min)
-    profile  bench.lora_qkv_profile: a decode step's delta launches captured
+    profile  bench.lora_delta_bench --qkv-profile: a decode step's delta launches captured
              in one graph, per projection and fused, mixed and idle rows,
              batch 8 and 32, 10 repeats                         (cap 20 min)
 
@@ -214,7 +214,7 @@ def main() -> int:
 
     t = time.time()
     r = sh(
-        f".venv/bin/python -m bench.lora_qkv_profile {PROFILE_ARGS} "
+        f".venv/bin/python -m bench.lora_delta_bench --qkv-profile {PROFILE_ARGS} "
         f"--out {OUT}/{PROFILE_JSON}",
         CAPS_S["profile"],
         log=f"{OUT}/profile.log",

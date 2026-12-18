@@ -483,6 +483,18 @@ LATER = {
         "GraphedDecode(before_capture=None): called before each capture when"
         " set; alt_capture=None: a second recording per bucket only when set",
     ),
+    # the LoRA delta kernel: a fused q/k/v launcher added beside the
+    # per-projection one, which is unchanged; only LoRA forwards call either
+    "server/kernels/lora_delta.py": (
+        "e3211c0ebab8ff8d9d0117455b6039ff7943f1ad",
+        "lora_qkv_delta_ and its kernel added; lora_delta_ unchanged",
+    ),
+    # the LoRA delta microbench gains a --qkv-profile mode; the session ran
+    # no microbench
+    "bench/lora_delta_bench.py": (
+        "184844834a9b05e2ab737a746b13ee6d88d253df",
+        "LoRA microbench only: --qkv-profile added",
+    ),
     "server/spec_graph.py": (
         "44f3e339a7cd0e475a0989e4052a7dd564df20f0",
         "SpecGraphState passes graph_before_capture through, None by default",
