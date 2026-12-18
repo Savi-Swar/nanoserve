@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 3.7,
+ "cmd": "( .venv/bin/python -m bench.gemv_check --model Qwen/Qwen2.5-1.5B-Instruct --engine paged_fused_graph_compiled --batch 1 2 4 8 --variants off gemv --gemv-table results/gemv_dispatch_t4.json --max-tokens 128 --runs 3 --label c1_gate && cp results/gemv_check_c1_gate.json /content/t4_gemv_c1_out/gemv_gate.json )",
+ "env": {}
+}

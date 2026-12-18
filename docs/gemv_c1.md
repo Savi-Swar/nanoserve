@@ -168,3 +168,70 @@ compiled engine changes the work between them), and that the
 table's realized share of the arithmetic on the compiled engine is the
 graphed engine's 0.60. As before, a gain counts only if it holds in each
 run order.
+
+## 2026-12-18: the outcome
+
+The prediction was pushed at 18:08:47Z and the addendum at 18:17:23Z. The
+session was spawned at 18:09:01Z on a Modal T4C4 on free credits (spend
+limit $0, read on the dashboard at 18:10Z): call
+`fc-01MA55FMTW9R7407V88A55FKCQ`, `0c67b79`'s wrapper unmodified, checked
+out at its pin `f8235aa` with a clean tree. Setup took 1.7 minutes and the
+parts 28.6, every part rc 0. It was fetched at 18:44:14Z, after the
+addendum. Files are in [session](../results/gemv_c1/session/), scored into
+[summary.json](../results/gemv_c1/summary.json). It cost $0.50 of credit,
+billed $0.
+
+**The card passed its check.** vLLM served 0.995 to 0.999 of its 12-16
+tokens per second in every cell and order. Every arm at concurrency 1 ran
+at a mean loaded clock of 1,184 to 1,296 MHz.
+
+| item | prediction | vLLM first | table first | hit |
+| --- | --- | --- | --- | --- |
+| 1 | the run as written | yes | yes | yes |
+| 2 | the gate runs | yes | yes | yes |
+| 3 | the card passes its check | yes | yes | yes |
+| 4 | c1 tok/s, table / default: 1.04 to 1.12 | 1.078 | 1.078 | yes |
+| 5 | c1 tok/s, table / vLLM: 1.02 to 1.10 | 1.055 | 1.055 | yes |
+| 6 | c1 TPOT p50, table − default: −1.8 to −0.6 ms | −1.07 | −1.08 | yes |
+| 7 | the gate token-exact at batch 1, 2, 4, 8 | 1/1, 2/2, 4/4, 8/8 | (one gate) | yes |
+| 8 | c8 tok/s, table / default: 0.98 to 1.02 | 1.000 | 1.001 | yes |
+| 9 | the row met with the table | 1.055 | 1.055 | yes |
+
+Nine of nine.
+
+**The row is met with the table.** At concurrency 1 the table serves 72.5
+tokens per second in both orders against vLLM's 68.7, 1.055 times, with
+the ranges apart; the engine's defaults serve 67.2, 0.979 times vLLM's, as
+on 12-16. The table is not the default yet, so the defaults alone still
+miss the row by 2 points. Making it the default on a T4 is the next change,
+with its own check.
+
+**The addendum's arithmetic band is missed.** It put the table at 1.08 to
+1.16 times vLLM; the session measured 1.055, under its low end. The
+arithmetic said 2.28 ms a token and, scaled by 12-04's 0.60, 1.37 ms; the
+session saved 1.07 and 1.08 ms, 0.47 of the unscaled figure. The pushed
+band, 1.02 to 1.10, held.
+
+Reported, not predicted:
+
+- The gate, in one process with the variants interleaved: batch 1 from
+  67.4 to 72.5 tokens per second with the table, batch 2 from 133.6 to
+  141.5, batch 4 from 261.1 to 262.1, batch 8 from 493.7 to 494.7. The
+  served gain at concurrency 1 matches the gate's.
+- The table reached 197 modules (every q, k, v, o, gate, up and down
+  projection and the lm_head) with 13 kernel cells; the default server
+  applied none.
+- At concurrency 8 the table serves 0.977 and 0.976 times vLLM, the same
+  as the default.
+- First token at concurrency 1, table minus default: −0.9 ms in each
+  order.
+- Every arm ran at the T4's 70 W cap (`sw_power_cap` in all 36 runs, a mean of 66.4 to 69.2 W
+  per run). At concurrency 1 the table's server held 1,291 and 1,296 MHz
+  against the default's 1,210 and 1,203 at the same power, so part of the
+  gain may come through the clock. This session cannot separate the two.
+- The text is not the same on every prompt. Served at concurrency 1, one
+  of the 8 prompts (prompt 1) comes out differently with the table, the
+  same way in every run of both orders; each server is self-consistent.
+  At concurrency 8, 29 and 31 of 32 prompts match. The gate's prompts were
+  all token-exact. A default that changes greedy text on some prompts
+  needs that stated where the default changes.

@@ -179,7 +179,9 @@
     "j('results/lora_kernel_check_t4.json')['cells'][0]['batch']",
     "j('results/plain_t4_summary.json')['probe_c1']['vllm_first']['vllm']['prompts']",
     "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][0]",
-    "min([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])"
+    "min([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
+    "j('results/gemv_c1/summary.json')['reported']['c1_text'][0]['prompts']",
+    "j('results/gemv_c1/summary.json')['reported']['c1_text'][1]['prompts']"
    ],
    "fmt": "{:.0f}"
   },
@@ -4337,7 +4339,10 @@
   },
   {
    "text": "0.976",
-   "expr": "j('results/ttft_repeat/summary.json')['session']['cells']['1']['vllm_first']['default']['ttft_p50_ms']/j('results/ttft_repeat/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']",
+   "expr": [
+    "j('results/ttft_repeat/summary.json')['session']['cells']['1']['vllm_first']['default']['ttft_p50_ms']/j('results/ttft_repeat/summary.json')['session']['cells']['1']['vllm_first']['vllm']['ttft_p50_ms']",
+    "j('results/gemv_c1/summary.json')['session']['cells']['8']['nanoserve_first']['gemv_over_vllm']"
+   ],
    "fmt": "{:.3f}"
   },
   {
@@ -4598,6 +4603,31 @@
    "text": "242",
    "expr": "j('results/lora_serve_defaults_t4/session/bandwidth.json')['copy']['gbps_median']",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "1.055",
+   "expr": [
+    "j('results/gemv_c1/summary.json')['session']['cells']['1']['vllm_first']['gemv_over_vllm']",
+    "j('results/gemv_c1/summary.json')['session']['cells']['1']['nanoserve_first']['gemv_over_vllm']"
+   ],
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.979",
+   "expr": [
+    "j('results/gemv_c1/summary.json')['session']['cells']['1']['vllm_first']['default_over_vllm']",
+    "j('results/gemv_c1/summary.json')['session']['cells']['1']['nanoserve_first']['default_over_vllm']"
+   ],
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.977",
+   "expr": "j('results/gemv_c1/summary.json')['session']['cells']['8']['vllm_first']['gemv_over_vllm']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "100",
+   "literal": "the roadmap's concurrency-1 target, 100% of vLLM's tokens per second; a goal, not a measurement"
   }
  ]
 }
