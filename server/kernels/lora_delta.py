@@ -253,6 +253,258 @@ def lora_delta_(
     return y
 
 
+# --- q, k and v in one launch -------------------------------------------
+#
+# q_proj, k_proj and v_proj read the same x. lora_qkv_delta_ adds all three
+# deltas in one launch: program (row m, part p) is one of
+#
+#     p < Q_PARTS       q's columns [p * Q_LEN, (p + 1) * Q_LEN)
+#     p == Q_PARTS      all of k's columns
+#     p == Q_PARTS + 1  all of v's columns
+#
+# and does what _lora_delta_kernel does for that projection and column
+# range, with the same arithmetic (fp32 t and sum, one rounding), so each
+# output is bitwise what the per-projection launch would write. Against
+# three launches it saves two launches per layer and puts three or more
+# programs per row in one grid instead of one per row in each of three.
+
+QKV_CALLS = 0  # Triton launches of the fused kernel
+QKV_REFERENCE_CALLS = 0  # fused calls that fell back to per-projection deltas
+
+QKV_DEFAULT_CFG = {"block_k": 256, "block_n": 256, "q_split": 0, "num_warps": 4}
+
+
+def qkv_cfg_from_env() -> dict | None:
+    """NANOSERVE_LORA_QKV_CFG: JSON overriding QKV_DEFAULT_CFG's keys, or
+    None. q_split is the q columns per program (0: all of q in one)."""
+    raw = os.environ.get("NANOSERVE_LORA_QKV_CFG", "")
+    if not raw:
+        return None
+    cfg = json.loads(raw)
+    unknown = set(cfg) - set(QKV_DEFAULT_CFG)
+    if unknown or not all(type(v) is int for v in cfg.values()):
+        raise ValueError(f"NANOSERVE_LORA_QKV_CFG: bad config {raw!r}")
+    for k in ("block_k", "block_n", "num_warps"):
+        if k in cfg and not _pow2(cfg[k]):
+            raise ValueError(f"NANOSERVE_LORA_QKV_CFG: {k} must be a power of two")
+    if cfg.get("q_split", 0) < 0:
+        raise ValueError("NANOSERVE_LORA_QKV_CFG: q_split must be 0 or more")
+    return cfg
+
+
+if HAS_TRITON:
+
+    @triton.jit
+    def _delta_part(
+        y_row,
+        x_row,
+        a_slot,
+        b_slot,
+        s,
+        N,
+        K,
+        stride_ar,
+        stride_bn,
+        n_lo,
+        n_len,
+        R: tl.constexpr,
+        BLOCK_K: tl.constexpr,
+        BLOCK_N: tl.constexpr,
+    ):
+        # _lora_delta_kernel's body for one row, one projection and the
+        # columns [n_lo, n_lo + n_len) clipped to N
+        rr = tl.arange(0, R)
+        rk = tl.arange(0, BLOCK_K)
+        rn = tl.arange(0, BLOCK_N)
+        a_rows = a_slot + rr[:, None] * stride_ar
+        t = tl.zeros((R,), dtype=tl.float32)
+        for k in range(0, K, BLOCK_K):
+            kk = k + rk
+            k_ok = kk < K
+            xv = tl.load(x_row + kk, mask=k_ok, other=0.0).to(tl.float32)
+            av = tl.load(a_rows + kk[None, :], mask=k_ok[None, :], other=0.0)
+            t += tl.sum(av.to(tl.float32) * xv[None, :], axis=1)
+        t = t * s
+        for n in range(0, n_len, BLOCK_N):
+            nn = n_lo + n + rn
+            n_ok = nn < N
+            bv = tl.load(
+                b_slot + nn[:, None] * stride_bn + rr[None, :],
+                mask=n_ok[:, None],
+                other=0.0,
+            )
+            d = tl.sum(bv.to(tl.float32) * t[None, :], axis=1)
+            yv = tl.load(y_row + nn, mask=n_ok, other=0.0).to(tl.float32)
+            tl.store(y_row + nn, (yv + d).to(y_row.dtype.element_ty), mask=n_ok)
+
+    @triton.jit
+    def _lora_qkv_kernel(
+        yq_ptr,
+        yk_ptr,
+        yv_ptr,
+        x_ptr,
+        aq_ptr,
+        ak_ptr,
+        av_ptr,
+        bq_ptr,
+        bk_ptr,
+        bv_ptr,
+        scale_ptr,
+        slot_ptr,
+        NQ,
+        NKV,
+        K,
+        stride_yq,
+        stride_yk,
+        stride_yv,
+        stride_xm,
+        stride_as,
+        stride_ar,
+        stride_bqs,
+        stride_bkvs,
+        stride_bn,
+        Q_LEN,
+        Q_PARTS,
+        R: tl.constexpr,
+        BLOCK_K: tl.constexpr,
+        BLOCK_N: tl.constexpr,
+    ):
+        m = tl.program_id(0)
+        p = tl.program_id(1)
+        slot = tl.load(slot_ptr + m)
+        s = tl.load(scale_ptr + slot).to(tl.float32)
+        x_row = x_ptr + m * stride_xm
+        a_off = slot * stride_as
+        if p < Q_PARTS:
+            _delta_part(
+                yq_ptr + m * stride_yq,
+                x_row,
+                aq_ptr + a_off,
+                bq_ptr + slot * stride_bqs,
+                s,
+                NQ,
+                K,
+                stride_ar,
+                stride_bn,
+                p * Q_LEN,
+                Q_LEN,
+                R,
+                BLOCK_K,
+                BLOCK_N,
+            )
+        elif p == Q_PARTS:
+            _delta_part(
+                yk_ptr + m * stride_yk,
+                x_row,
+                ak_ptr + a_off,
+                bk_ptr + slot * stride_bkvs,
+                s,
+                NKV,
+                K,
+                stride_ar,
+                stride_bn,
+                0,
+                NKV,
+                R,
+                BLOCK_K,
+                BLOCK_N,
+            )
+        else:
+            _delta_part(
+                yv_ptr + m * stride_yv,
+                x_row,
+                av_ptr + a_off,
+                bv_ptr + slot * stride_bkvs,
+                s,
+                NKV,
+                K,
+                stride_ar,
+                stride_bn,
+                0,
+                NKV,
+                R,
+                BLOCK_K,
+                BLOCK_N,
+            )
+
+
+def qkv_ok(ys, x, As, Bs, slots) -> bool:
+    """Can the fused kernel take these? Each part as kernel_ok wants it, and
+    the strides it passes once for all three the same in each: A's (one
+    packed bank), B's per-row stride for k and v, and B's column stride. k
+    and v the same width (one NKV)."""
+    if not all(kernel_ok(y, x, A, B, slots) for y, A, B in zip(ys, As, Bs)):
+        return False
+    Aq, Ak, Av = As
+    Bq, Bk, Bv = Bs
+    return (
+        len({(A.shape, A.stride()) for A in As}) == 1
+        and len({A.dtype for A in As} | {B.dtype for B in Bs}) == 1
+        and Bk.shape == Bv.shape
+        and Bk.stride() == Bv.stride()
+        and Bq.stride(1) == Bk.stride(1)
+        and Bq.shape[2] == Bk.shape[2]
+    )
+
+
+def lora_qkv_delta_(ys, x, As, Bs, scale, slots, cfg: dict | None = None):
+    """In place, for each of q, k, v: y += scale[s] * B[s] (A[s] x) per row.
+    ys, As, Bs are (q, k, v) triples shaped as lora_delta_ takes them, all
+    with the same x, scale and slots. One launch when qkv_ok holds, else
+    one lora_delta_ per projection (same arithmetic either way)."""
+    global QKV_CALLS, QKV_REFERENCE_CALLS
+    for y, A, B in zip(ys, As, Bs):
+        check_shapes(y, x, A, B, scale, slots)
+    if not qkv_ok(ys, x, As, Bs, slots):
+        QKV_REFERENCE_CALLS += 1
+        for y, A, B in zip(ys, As, Bs):
+            lora_delta_(y, x, A, B, scale, slots)
+        return ys
+    c = {**QKV_DEFAULT_CFG, **(cfg or {})}
+    yq, yk, yv = ys
+    Aq, Ak, Av = As
+    Bq, Bk, Bv = Bs
+    M, NQ = yq.shape
+    NKV = yk.shape[1]
+    K = x.shape[1]
+    q_len = split_len(NQ, c["q_split"], c["block_n"])
+    q_parts = _cdiv(NQ, q_len)
+    _lora_qkv_kernel[(M, q_parts + 2)](
+        yq,
+        yk,
+        yv,
+        x,
+        Aq,
+        Ak,
+        Av,
+        Bq,
+        Bk,
+        Bv,
+        scale,
+        slots,
+        NQ,
+        NKV,
+        K,
+        yq.stride(0),
+        yk.stride(0),
+        yv.stride(0),
+        x.stride(0),
+        Aq.stride(0),
+        Aq.stride(1),
+        Bq.stride(0),
+        Bk.stride(0),
+        Bq.stride(1),
+        q_len,
+        q_parts,
+        R=Aq.shape[1],
+        BLOCK_K=c["block_k"],
+        BLOCK_N=c["block_n"],
+        num_warps=c["num_warps"],
+    )
+    QKV_CALLS += 1
+    return ys
+
+
 SIGNATURE = {
     "y_ptr": "*fp16",
     "x_ptr": "*fp16",
@@ -282,6 +534,52 @@ def compile_only(capability: int = 75, R: int = 16, cfg: dict | None = None):
     src = triton.compiler.ASTSource(
         fn=_lora_delta_kernel,
         signature=SIGNATURE,
+        constexprs={"R": R, "BLOCK_K": c["block_k"], "BLOCK_N": c["block_n"]},
+    )
+    return triton.compile(
+        src,
+        target=GPUTarget("cuda", capability, 32),
+        options={"num_warps": c["num_warps"]},
+    )
+
+
+QKV_SIGNATURE = {
+    **{f"y{p}_ptr": "*fp16" for p in "qkv"},
+    "x_ptr": "*fp16",
+    **{f"a{p}_ptr": "*fp16" for p in "qkv"},
+    **{f"b{p}_ptr": "*fp16" for p in "qkv"},
+    "scale_ptr": "*fp32",
+    "slot_ptr": "*i64",
+    **{
+        k: "i32"
+        for k in (
+            "NQ",
+            "NKV",
+            "K",
+            "stride_yq",
+            "stride_yk",
+            "stride_yv",
+            "stride_xm",
+            "stride_as",
+            "stride_ar",
+            "stride_bqs",
+            "stride_bkvs",
+            "stride_bn",
+            "Q_LEN",
+            "Q_PARTS",
+        )
+    },
+}
+
+
+def compile_qkv_only(capability: int = 75, R: int = 16, cfg: dict | None = None):
+    """compile_only for the fused q/k/v kernel."""
+    from triton.backends.compiler import GPUTarget
+
+    c = {**QKV_DEFAULT_CFG, **(cfg or {})}
+    src = triton.compiler.ASTSource(
+        fn=_lora_qkv_kernel,
+        signature=QKV_SIGNATURE,
         constexprs={"R": R, "BLOCK_K": c["block_k"], "BLOCK_N": c["block_n"]},
     )
     return triton.compile(

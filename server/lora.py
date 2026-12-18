@@ -73,7 +73,13 @@ import threading
 import torch
 from torch import nn
 
-from .kernels.lora_delta import cfg_from_env, env_enabled, lora_delta_
+from .kernels.lora_delta import (
+    cfg_from_env,
+    env_enabled,
+    lora_delta_,
+    lora_qkv_delta_,
+    qkv_cfg_from_env,
+)
 
 DEFAULT_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj")
 _KEY = re.compile(r"layers\.(\d+)\.(?:self_attn|mlp)\.(\w+)\.lora_([AB])\.weight$")
@@ -105,6 +111,9 @@ class LoRALinear(nn.Module):
         if st is not None and decode and x.shape[0] <= st.shape[0]:
             # graph-capturable decode: the same ops whatever the rows hold
             # (slot-0 rows add zero), slots read from the fixed tensor
+            if bank._capture_base:
+                # recording the all-base variant (LoRABank.base_capture)
+                return y
             idx = st[: x.shape[0]]
             if bank.kernel:
                 lora_delta_(
@@ -137,6 +146,50 @@ class LoRALinear(nn.Module):
         return aT, bT
 
 
+class LoRAQKV(nn.Module):
+    """q, k and v of one attention layer as decode_gemm's merged attention
+    forward calls them (q, k, v = self.qkv_proj(x)): the three base GEMMs as
+    the wrappers run them, then on the kernel's decode paths one launch for
+    the three deltas (lora_qkv_delta_) instead of one per projection.
+    Everything else (prefill, the two-matmul path, a batch with no adapter
+    rows) is the three wrappers called in turn. Installed by
+    LoRABank.set_qkv_fused."""
+
+    def __init__(self, q: LoRALinear, k: LoRALinear, v: LoRALinear):
+        super().__init__()
+        # a tuple, so the wrappers stay registered under q_proj/k_proj/v_proj
+        # only
+        self.parts = (q, k, v)
+
+    def forward(self, x):
+        q, k, v = self.parts
+        bank = q.bank
+        decode = x.dim() == 3 and x.shape[1] == 1
+        if bank.kernel and decode:
+            st = bank.static_rows
+            if st is not None and x.shape[0] <= st.shape[0]:
+                # capturable: the same launch whatever the rows hold, none
+                # while recording the all-base variant
+                idx = None if bank._capture_base else st[: x.shape[0]]
+            else:
+                idx = bank.rows
+                if idx is None:  # eager, every row on slot 0: base outputs
+                    return q(x), k(x), v(x)
+            ys = (q.base(x), k.base(x), v.base(x))
+            if idx is not None:
+                lora_qkv_delta_(
+                    tuple(y[:, 0] for y in ys),
+                    x[:, 0],
+                    (q.A, k.A, v.A),
+                    (q.B, k.B, v.B),
+                    bank.scale_t,
+                    idx,
+                    bank.qkv_cfg,
+                )
+            return ys
+        return q(x), k(x), v(x)
+
+
 class LoRABank:
     def __init__(
         self,
@@ -167,6 +220,17 @@ class LoRABank:
             kernel is not None or "NANOSERVE_LORA_KERNEL" in os.environ
         )
         self.cfg: dict | None = cfg_from_env()
+        # q/k/v deltas in one launch on the kernel's decode paths (LoRAQKV);
+        # off by default, switched by set_qkv_fused
+        self.qkv_fused = False
+        self.qkv_cfg: dict | None = qkv_cfg_from_env()
+        self._qkv: dict[int, LoRAQKV] = {}  # layer -> installed module
+        # graphed decode: also capture, per bucket, a variant without any
+        # adapter math, replayed for steps where every row is on slot 0
+        # (server/kernels/graph_step.py, alt graphs). Read when a state is
+        # built; off by default
+        self.skip_idle = False
+        self._capture_base = False
         self.layers: dict[tuple[int, str], LoRALinear] = {}
         self._parents: dict[tuple[int, str], nn.Module] = {}
         # merged q/k/v or gate/up (server/decode_gemm.py) would run one GEMM
@@ -310,6 +374,7 @@ class LoRABank:
     def detach(self) -> None:
         """Put the plain projections back (the no-LoRA baseline); the slot
         banks are kept, so attach() restores every loaded adapter."""
+        self._unfuse_qkv()
         for key, lin in self.layers.items():
             setattr(self._parents[key], key[1], lin.base)
         self.rows = None
@@ -319,6 +384,64 @@ class LoRABank:
     def attach(self) -> None:
         for key, lin in self.layers.items():
             setattr(self._parents[key], key[1], lin)
+        if self.qkv_fused:
+            self._fuse_qkv()
+
+    def set_qkv_fused(self, on: bool) -> int:
+        """Route each attention layer's q/k/v through one LoRAQKV (on) or
+        back through transformers' own forward (off). A layer is switched
+        only when its q, k and v are all wrapped and nothing has replaced
+        its forward on the instance. Returns the layers switched. Do it
+        before a state captures its graphs: a recording keeps the kernels
+        it saw."""
+        self.qkv_fused = bool(on)
+        if not on:
+            self._unfuse_qkv()
+            return 0
+        n = self._fuse_qkv()
+        if not n:
+            raise ValueError("no attention layer with q, k and v all adapted")
+        return n
+
+    def _fuse_qkv(self) -> int:
+        from .decode_gemm import _merged_class
+
+        for li in sorted({k[0] for k in self.layers}):
+            if li in self._qkv:
+                continue
+            parts = [self.layers.get((li, n)) for n in ("q_proj", "k_proj", "v_proj")]
+            if any(p is None for p in parts):
+                continue
+            parent = self._parents[(li, "q_proj")]
+            if "forward" in parent.__dict__ or hasattr(parent, "_ns_base"):
+                continue  # a hook, a wrapper or a merge owns this forward
+            m = LoRAQKV(*parts)
+            parent.__class__ = _merged_class(type(parent), "attn")
+            parent.qkv_proj = m
+            self._qkv[li] = m
+        return len(self._qkv)
+
+    def _unfuse_qkv(self) -> None:
+        for li in list(self._qkv):
+            parent = self._parents[(li, "q_proj")]
+            parent.__class__ = parent._ns_base
+            delattr(parent, "qkv_proj")
+            del self._qkv[li]
+
+    def base_capture(self):
+        """Context for recording the all-base graph variant: inside it the
+        capturable decode paths add no delta (no launch at all)."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def ctx():
+            self._capture_base = True
+            try:
+                yield
+            finally:
+                self._capture_base = False
+
+        return ctx()
 
     # --- control plane (any thread) -----------------------------------
     def load(self, name: str, source) -> None:

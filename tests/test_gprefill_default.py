@@ -470,38 +470,42 @@ LATER = {
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": (
-        "d4a27e3ed3c2912ebaa09ecd3d77f892410b9d8a",
+        "6916215cff1a6b0820a3cd11519d5e3ad84472b0",
         "LoRA only; the kernel as the graphed default, set in make_static;"
         " async_copy (pinned staging, side-stream copy) off by default; drain();"
-        " unload() accepts a queued load",
+        " unload() accepts a queued load; q/k/v deltas in one launch"
+        " (set_qkv_fused) and the all-base skip (skip_idle), both off by default",
     ),
     # a hook before each bucket's capture, None by default (the merged
     # catch-up records its two-row bucket without the fused launch)
     "server/kernels/graph_step.py": (
-        "c6f049cbf25ef5fd61307475843b1814d94448a5",
-        "GraphedDecode(before_capture=None): called before each capture when set",
+        "dc79057da27d42bf1a3bbb62768875a1aa864e39",
+        "GraphedDecode(before_capture=None): called before each capture when"
+        " set; alt_capture=None: a second recording per bucket only when set",
     ),
     "server/spec_graph.py": (
         "44f3e339a7cd0e475a0989e4052a7dd564df20f0",
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "a6ca02616d16a55d1540526de470eb56afc36c8d",
+        "80e4c6767e6681150063ac8cab9853103a6bee88",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
-        " default",
+        " default; the all-base replay choice, under self.lora",
     ),
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "f6515abcfd172c6abec11267645987455f6ec513",
-        "LoRA study only (idle_k added; --swap-ab arms and host time added)",
+        "b6506e0a460819fbef450e1fffa7b6d296f447d5",
+        "LoRA study only (idle_k added; --swap-ab arms and host time added;"
+        " --fixed-ab arms, --only and the timed-part clock added)",
     ),
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "aabb388ec24ed9f65773c3526dd7108e334e7e7a",
-        "foreign_processes(ps_output=None) unchanged for its callers",
+        "7740eb48846b483abb2a6c83879345abdbb09a96",
+        "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
+        " samples stamped with their read time, summary() of them unchanged",
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model

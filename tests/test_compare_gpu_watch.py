@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import threading
+import time
 
 from bench import compare
 from tests.test_compare_quiet import _args, _run
@@ -167,3 +168,30 @@ def test_runs_record_the_watch_alongside_the_reading_before():
     assert d["gpu"]["sm_mhz"] == 585
     assert d["gpu_during"]["sm_mhz_max"] == 1590
     assert [f.name for f in dataclasses.fields(r)][-2:] == ["gpu", "gpu_during"]
+
+
+def test_samples_carry_their_read_time_and_a_window_summarises_only_its_own():
+    clocks = iter([1000, 1100, 1200, 1300])
+    seen = threading.Event()
+
+    def read():
+        try:
+            return _state(next(clocks))
+        except StopIteration:
+            seen.set()
+            return None
+
+    t_before = time.perf_counter()
+    with compare.GpuWatch(interval=0.01, read=read) as w:
+        assert seen.wait(5)
+    ts = [x["t"] for x in w.samples]
+    assert ts == sorted(ts) and t_before <= ts[0] and ts[-1] <= time.perf_counter()
+    assert w.summary()["n"] == 4
+    mid = w.summary_between(ts[1], ts[2])
+    assert mid["n"] == 2 and (mid["sm_mhz_min"], mid["sm_mhz_max"]) == (1100, 1200)
+    assert w.summary_between(ts[-1] + 1, ts[-1] + 2) is None
+    # the reader's dict is not changed by the stamp
+    one = _state(900)
+    with compare.GpuWatch(interval=60, read=lambda: one) as w2:
+        pass
+    assert "t" not in one and "t" in w2.samples[0]
