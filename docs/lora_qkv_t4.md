@@ -163,3 +163,72 @@ row's adapter weights from memory (fused mixed 1.32 ms against fused idle
 0.72 ms). Two levers are left: o_proj's launch, which is still one per
 layer, and fewer bytes per row, from rank or from rows that share an adapter
 (segment batching). Neither is measured here.
+
+## 2026-12-18: the outcome
+
+The session ran once, as written: Kaggle version 1 at 1d95c7c, with a clean
+tree. It was pushed at 14:42Z, after the prediction (14:41:25Z). It ran on a
+Tesla T4 and passed 156 CUDA tests. The study returned rc 0 with
+`"valid": true`, and the session used 0.35 GPU-hours. The files are in
+[results/lora_qkv_t4/session](../results/lora_qkv_t4/session), and the
+scorer's output is
+[results/lora_qkv_t4/summary.json](../results/lora_qkv_t4/summary.json).
+**Six of seven items hit. The row is missed, as predicted. The clock
+control (item 6) missed.**
+
+| item | result | hit |
+| ---- | ------ | --- |
+| 1    | as written; every idle_ks step replayed the all-base recording, no other arm replayed one, the three fused arms launched only the fused kernel, and every swapping arm's timed run made 15 swaps and recorded 15 loads | yes |
+| 2    | idle_ks's cost 0.42%; its paired gain over idle_k 3.27 points, positive in all 14 runs | yes |
+| 3    | mixed_kq's paired gain over mixed_k 0.23 points, positive in 11 of 14 runs | yes |
+| 4    | mixed_kq's cost 5.47% | yes |
+| 5    | hotswap_katq's paired gain over hotswap_kat 0.48 points; its cost 5.74% | yes |
+| 6    | idle_ks's timed clock 58.6 MHz below base's (predicted within 25); mixed_kq's 10.9 MHz below mixed_k's; mixed_kq's per-MHz gain 1.32 points | no |
+| 7    | missed: mixed_kq 5.47% and hotswap_katq 5.74%, both 5.0% or more | yes |
+
+**The skip.** It does what it was built for. With every row on the base
+model, the graphed engine cost 0.42% against the plain model, down from
+idle_k's 3.56% in the same session. Over runs 1 to 13, idle_ks's per-run
+gap to base is -0.41% to 2.49%. Its largest gap is run 0 (4.41%), the
+warm start described below. The skip changes nothing for a batch with an
+adapter row.
+
+**The fusion.** It saves less than the profile's estimate. mixed_kq gained
+0.23 points over mixed_k (estimate 0.56), and hotswap_katq gained 0.48 over
+hotswap_kat. The per-run gains are noisy. Runs 0 to 2 are mixed_kq's three
+negative runs (-2.25, -0.78 and -0.98 points). Over runs 3 to 13 the gain is
+0.26 to 1.16 points.
+
+**Why item 6 missed, and what it says.** idle_ks ran below base's clock in
+every run (by 8 to 219 MHz, 58.6 on average), at 67.5 W against base's
+65.4 W. It still came within 0.42% of base's throughput. So the clock
+worked against the skip's gain, not for it: the gain is not the clock.
+Item 6 predicted the clocks would match, and they did not. Why idle_ks
+drew more power than base, when its recording holds the same kernels, was
+not measured. The fusion's side of the control held. mixed_kq ran 10.9 MHz
+below mixed_k, and its gain per MHz (1.32 points) is larger than its raw
+gain.
+
+**Clocks across sessions.** These clocks are each run's timed part. That
+is 6 to 9 samples at 0.5 s, all at the power cap. The earlier sessions'
+figures (1,295 MHz for the plain model) were over the whole window, which
+includes capture and warm-up. Over the window, this session's plain model
+ran at 1,242 MHz. Over its timed part it ran at 1,020. The two measures are
+not comparable with each other.
+
+**Run 0.** In run 0 the plain model ran first, at 1,179 tokens/s, 9% above
+its 14-run mean of 1,081.5. Over runs 1 to 13 it ran within 1.1% of that
+mean. A warm start like this raises every cost a little, since each cost
+is against base's mean. Leaving run 0 out (unscored), mixed_kq costs
+5.10% and hotswap_katq 5.31%. Both are still above 5.0%.
+
+**The row.** It stays missed. With both levers, rows on different adapters
+cost 5.47% and hot-swapping costs 5.74%. The base in this session was
+1,081.5 tokens/s, against 1,118.9 in the last one. In the same session,
+mixed_k cost 5.67% and hotswap_kat 6.18%, each above the last session's
+figures. Both flags stay off by default. Item 2 and item 3 held, so
+serving them is in order as a separate change. The skip is the one worth
+serving, since it brings base-only batches to the plain model's speed. The
+fusion's 0.2 to 0.5 points is small next to the remaining cost. The next
+lever stays as written above: fewer bytes per row (segment batching, or a
+lower rank) and o_proj's launch.

@@ -1582,6 +1582,15 @@ the load rose to 2.9).
   different adapter. The row stays missed on the mixed cost itself
   ([prediction and outcome](docs/lora_swap_t4.md), seven of eight;
   [summary](results/lora_swap_t4/summary.json)).
+  A fourth session went after the kernel's fixed cost. When no row has an
+  adapter, the graphed engine now replays a second recording without the
+  adapter math (`LoRABank.skip_idle`, off by default): base-only batches
+  cost 0.4% against the plain model, down from 3.6%. One launch for the q,
+  k and v deltas (`set_qkv_fused`, off by default) gained only 0.2 points
+  with every row on a different adapter. The row stays missed, at 5.5% with
+  rows on different adapters and 5.7% while hot-swapping
+  ([prediction and outcome](docs/lora_qkv_t4.md), six of seven: the clock
+  control missed; [summary](results/lora_qkv_t4/summary.json)).
 
 ## License
 

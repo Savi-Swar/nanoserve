@@ -323,9 +323,7 @@ def test_gain_pairs_by_run():
 
 
 def _prediction() -> str:
-    text = DOC.read_text()
-    i = text.find("\n## Addendum")
-    return text if i < 0 else text[:i]
+    return DOC.read_bytes()[:PREDICTION_BYTES].decode()
 
 
 def _flat() -> str:
@@ -509,3 +507,155 @@ def test_a_row_cost_of_exactly_five_percent_misses(tmp_path):
         )
         assert res["items"]["1"]["hit"]
         assert res["row"]["row"] == "missed", c
+
+
+# the prediction is frozen once pushed: its byte length at the push, and the
+# pushed text must be a byte prefix of the doc
+PREDICTION_BYTES = 11980
+PUSHED = "1d95c7c823ba86ac0517cd82de989ab8c98c97a4"
+RES = ROOT / "results" / "lora_qkv_t4"
+
+
+def test_the_pushed_prediction_is_a_prefix():
+    import subprocess
+
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/lora_qkv_t4.md"],
+        capture_output=True,
+        cwd=ROOT,
+        check=True,
+    )
+    assert len(pushed.stdout) == PREDICTION_BYTES
+    assert DOC.read_bytes()[:PREDICTION_BYTES] == pushed.stdout
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert setup["sha"] == PUSHED and setup["dirty"] == ""
+    got = json.loads(json.dumps(qs.summarize(str(RES / "session"), PUSHED[:12])))
+    want = json.loads((RES / "summary.json").read_text())
+    assert got == want
+
+
+def _outcome() -> str:
+    text = DOC.read_text()
+    return " ".join(text[text.index("## 2026-12-18: the outcome") :].split())
+
+
+def _study():
+    return json.loads((RES / "session" / qs.STUDY_JSON).read_text())
+
+
+def test_the_outcome_table_is_the_summary():
+    s = json.loads((RES / "summary.json").read_text())
+    it, c = s["items"], s["session"]["conditions"]
+    out = _outcome()
+    hits = re.findall(r"\| (\d) \| [^|]+ \| (yes|no) \|", out)
+    assert hits == [(k, "yes" if v["hit"] else "no") for k, v in it.items()]
+    assert "Six of seven items hit" in out and sum(v["hit"] for v in it.values()) == 6
+
+    def pct(k):
+        return f"{100 * c[k]['cost']:.2f}%"
+
+    def pts(k):
+        return f"{s['session']['gains'][k]['mean']:.2f} points"
+
+    i6 = it["6"]
+    for text in (
+        f"idle_ks's cost {pct('idle_ks')}; its paired gain over idle_k {pts('idle_ks/idle_k')}, "
+        f"positive in all {it['2']['positive_runs']} runs",
+        f"mixed_kq's paired gain over mixed_k {pts('mixed_kq/mixed_k')}, positive in "
+        f"{it['3']['positive_runs']} of 14 runs",
+        f"mixed_kq's cost {pct('mixed_kq')}",
+        f"hotswap_katq's paired gain over hotswap_kat {pts('hotswap_katq/hotswap_kat')}; "
+        f"its cost {pct('hotswap_katq')}",
+        f"idle_ks's timed clock {-i6['idle_ks_minus_base_mhz']:.1f} MHz below base's",
+        f"mixed_kq's {-i6['mixed_kq_minus_mixed_k_mhz']:.1f} MHz below mixed_k's",
+        f"mixed_kq's per-MHz gain {i6['per_mhz_gain']:.2f} points",
+        f"missed: mixed_kq {pct('mixed_kq')} and hotswap_katq {pct('hotswap_katq')}",
+        f"down from idle_k's {pct('idle_k')} in the same session",
+        f"mixed_k cost {pct('mixed_k')} and hotswap_kat {pct('hotswap_kat')}",
+        f"its gain per MHz ({i6['per_mhz_gain']:.2f} points)",
+        f"hotswap_katq gained {s['session']['gains']['hotswap_katq/hotswap_kat']['mean']:.2f}",
+    ):
+        assert text in out, text
+    assert s["row"]["row"] == "missed"
+
+
+def test_the_outcomes_run_figures_are_the_session():
+    d = _study()
+    c = d["conditions"]
+    out = _outcome()
+    base = c["base"]["tok_s"]
+    mean = sum(base) / len(base)
+    assert f"{mean:,.1f}" == "1,081.5" and "14-run mean of 1,081.5" in out
+    assert f"{base[0]:,.0f}" == "1,179" and f"{100 * (base[0] / mean - 1):.0f}" == "9"
+    assert max(abs(x / mean - 1) for x in base[1:]) <= 0.011
+    gap = [100 * (1 - a / b) for a, b in zip(c["idle_ks"]["tok_s"], base)]
+    assert (f"{min(gap[1:]):.2f}", f"{max(gap[1:]):.2f}", f"{gap[0]:.2f}") == (
+        "-0.41",
+        "2.49",
+        "4.41",
+    )
+    assert "gap to base is -0.41% to 2.49%" in out and "run 0 (4.41%)" in out
+
+    def cost13(k):
+        x = c[k]["tok_s"][1:]
+        return f"{100 * (1 - sum(x) / sum(base[1:])):.2f}%"
+
+    assert (
+        f"mixed_kq costs {cost13('mixed_kq')} and hotswap_katq {cost13('hotswap_katq')}"
+        in out
+    )
+    assert cost13("mixed_kq") == "5.10%" and cost13("hotswap_katq") == "5.31%"
+    fg = [
+        100 * (a / b - 1) for a, b in zip(c["mixed_kq"]["tok_s"], c["mixed_k"]["tok_s"])
+    ]
+    assert [i for i, x in enumerate(fg) if x <= 0] == [0, 1, 2]
+    assert "(-2.25, -0.78 and -0.98 points)" in out
+    assert [f"{x:.2f}" for x in fg[:3]] == ["-2.25", "-0.78", "-0.98"]
+    assert (f"{min(fg[3:]):.2f}", f"{max(fg[3:]):.2f}") == ("0.26", "1.16")
+    assert "Over runs 3 to 13 the gain is 0.26 to 1.16 points" in out
+
+
+def test_the_outcomes_clocks_are_the_session():
+    d = _study()
+    by: dict = {}
+    for g in d["env"]["row_gates"]:
+        by.setdefault(g["cond"], {})[g["run"]] = g
+    out = _outcome()
+    diff = [
+        by["idle_ks"][r]["gpu_timed"]["sm_mhz_mean"]
+        - by["base"][r]["gpu_timed"]["sm_mhz_mean"]
+        for r in range(RUNS)
+    ]
+    assert all(x < 0 for x in diff)
+    assert (f"{-max(diff):.0f}", f"{-min(diff):.0f}") == ("8", "219")
+    assert "(by 8 to 219 MHz, 58.6 on average)" in out
+    s = json.loads((RES / "summary.json").read_text())
+    w = s["session"]["timed_power_w"]
+    assert (f"{w['idle_ks']:.1f}", f"{w['base']:.1f}") == ("67.5", "65.4")
+    assert "at 67.5 W against base's 65.4 W" in out
+    win = sum(by["base"][r]["gpu_during"]["sm_mhz_mean"] for r in range(RUNS)) / RUNS
+    assert (
+        f"{win:,.0f}" == "1,242"
+        and f"{s['session']['timed_mhz']['base']:,.0f}" == "1,020"
+    )
+    assert "ran at 1,242 MHz. Over its timed part it ran at 1,020" in out
+    n = {by[c][r]["gpu_timed"]["n"] for c in by for r in range(RUNS)}
+    assert (min(n), max(n)) == (6, 9) and "6 to 9 samples at 0.5 s" in out
+    assert all(
+        by[c][r]["gpu_timed"]["throttle_share"] == 1.0 for c in by for r in range(RUNS)
+    )
+    prior = json.loads((ROOT / "results" / "lora_swap_t4" / "summary.json").read_text())
+    assert f"{prior['clock']['base']['mhz']:,.0f}" == "1,295"
+
+
+def test_the_outcomes_session_facts():
+    out = _outcome()
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert tests["last"].startswith("156 passed") and "passed 156 CUDA tests" in out
+    log = json.loads((RES / "session" / "kernel.log").read_text())
+    hours = (log[-1]["time"] - log[0]["time"]) / 3600
+    assert f"{hours:.2f}" == "0.35" and "used 0.35 GPU-hours" in out
+    assert "Kaggle version 1 at 1d95c7c" in out and PUSHED.startswith("1d95c7c")
