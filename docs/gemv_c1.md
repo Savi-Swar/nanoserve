@@ -121,3 +121,50 @@ Written before the run:
   matches the reference in every respect.
 - Cost: about one GPU hour of Modal's free credit, logged in the ledger
   before the spawn.
+
+## 2026-12-18: addendum, the band by arithmetic
+
+Written while the session ran and before any of its output was fetched.
+Control asked for item 5's band to come from the per-shape benchmark
+rather than a judgement. The bands above stay as pushed and the scorer
+scores them; the outcome also states where the session falls against the
+band below. `tests/test_gemv_c1_arith.py` recomputes every figure here
+from committed files.
+
+The method: each table cell's share of a batch-1 decode step, times what
+its speedup takes off it.
+
+- The step's GEMM time and the lm_head's share come from the 12-04
+  batch-1 step profile ([stepprof_t4_gemv_small.json](../results/stepprof_t4_gemv_small.json),
+  `off`, three repeats): 13.59 ms of GEMMs, of which cuBLAS's lm_head takes
+  2.25 ms. The per-shape benchmark timed that lm_head at 3.84 ms, so its
+  times are not used as shares. The other 11.35 ms are split over the
+  projections by their weight bytes.
+- Each cell's speedup is its `speedup_mean` in
+  [gemv_dispatch_t4.json](../results/gemv_dispatch_t4.json); a cell the
+  table does not use (k, v and down at batch 1) saves nothing.
+- Saved per decode step, with merging off as the session runs it:
+  lm_head 1.21 ms, gate 0.72, up 0.21, q 0.08, o 0.07; **2.28 ms** in all.
+- The same arithmetic for the merged configuration 12-04 measured
+  predicts 1.74 ms; the step profile measured 1.05 ms (merge 13.29 ms of
+  GEMMs, merge plus the table 12.24), **0.60** of it. Scaled by that, the
+  session's saving is **1.37 ms**.
+- Served, from the 12-16 session's concurrency-1 cells (128 tokens per
+  request, the default at 67.5 tokens/s, vLLM at 68.9): the request's
+  127 decode steps each lose the saving.
+
+| | table over default | table over vLLM | TPOT, table minus default |
+| --- | --- | --- | --- |
+| arithmetic, as is | 1.18 | 1.15 to 1.16 | −2.28 ms |
+| scaled by the 12-04 check | 1.10 | 1.08 | −1.37 ms |
+
+So the arithmetic band for item 5 is **1.08 to 1.16** of vLLM, and for
+item 4 1.10 to 1.18 of the default. The pushed band, 1.02 to 1.10, is
+lower at both ends. The row's threshold, 1.00, is under both bands.
+
+Assumed, not measured: that the compiled engine's GEMMs at batch 1 take
+what the graphed engine's took on 12-04 (the same cuBLAS calls; the
+compiled engine changes the work between them), and that the
+table's realized share of the arithmetic on the compiled engine is the
+graphed engine's 0.60. As before, a gain counts only if it holds in each
+run order.
