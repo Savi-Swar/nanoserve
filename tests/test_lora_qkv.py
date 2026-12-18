@@ -221,6 +221,7 @@ def test_the_graphed_schedule_with_fused_qkv_matches_the_eager_one(
     _stand_in(monkeypatch)
     m, bank = _runner(adapters, True)
     bank.set_qkv_fused(True)
+    bank.skip_idle = False  # the fusion alone
     calls = ld.QKV_CALLS + ld.QKV_REFERENCE_CALLS
     got, st = _schedule(m, bank, adapters, graphs=True)
     assert len(st._graphed.replays) == st.steps
@@ -299,6 +300,7 @@ def test_the_skip_replays_the_all_base_recording_only_when_every_row_is_base(
 def test_without_the_skip_nothing_extra_is_captured_or_replayed(adapters, monkeypatch):
     _stand_in(monkeypatch)
     m, bank = _runner(adapters, True)
+    bank.skip_idle = False  # on by default: switched off here
     _, st, all_base = _base_then_mixed(m, bank, graphs=True)
     assert all_base > 0 and not st._graphed.alt and st._graphed.alt_steps == 0
 
@@ -426,11 +428,15 @@ def test_qkv_cfg_from_env(monkeypatch):
             ld.qkv_cfg_from_env()
 
 
-def test_the_bank_reads_the_qkv_cfg_and_starts_unfused(monkeypatch):
+def test_the_bank_reads_the_qkv_cfg_starts_unfused_and_skips_idle(monkeypatch):
     monkeypatch.setenv("NANOSERVE_LORA_QKV_CFG", '{"q_split": 768}')
     bank = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4)
     assert bank.qkv_cfg == {"q_split": 768}
-    assert not bank.qkv_fused and not bank.skip_idle and not bank._capture_base
+    # the skip is served by default (docs/lora_qkv_t4.md item 2: +3.79 points
+    # in the runs where idle_ks ran first, +2.87 where idle_k did); the
+    # fusion is not (mixed: +0.72 where mixed_kq ran first, -0.13 where it
+    # ran second)
+    assert not bank.qkv_fused and bank.skip_idle and not bank._capture_base
 
 
 # --- Triton: compile for the T4, run in the interpreter, run on CUDA ----
