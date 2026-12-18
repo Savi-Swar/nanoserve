@@ -525,7 +525,8 @@ _CUDA = pytest.mark.skipif(
 def test_the_fused_kernel_equals_three_launches_on_cuda(M, cfg):
     """Qwen2.5-1.5B's shapes (K 1536, q 1536 wide, k and v 256), rank 16, a
     50-adapter bank packed as LoRABank packs it, rows on many adapters and
-    on slot 0: the fused launch writes the per-projection kernel's bits."""
+    on slot 0: the fused launch writes the per-projection kernel's bits at
+    the same reduction config (per_projection_cfg)."""
     S, R, K, NQ, NKV = 51, 16, 1536, 1536, 256
     g = torch.Generator().manual_seed(M)
     A = (torch.randn(4, S, R, K, generator=g) * 0.05).half().cuda()
@@ -541,7 +542,7 @@ def test_the_fused_kernel_equals_three_launches_on_cuda(M, cfg):
     y0 = [torch.randn(M, B.shape[1], generator=g).half().cuda() for B in Bs]
     per = [y.clone() for y in y0]
     for y, A_, B_ in zip(per, As, Bs):
-        ld.lora_delta_(y, x, A_, B_, scale, slots)
+        ld.lora_delta_(y, x, A_, B_, scale, slots, ld.per_projection_cfg(cfg))
     fused = tuple(y.clone() for y in y0)
     calls = ld.QKV_CALLS
     ld.lora_qkv_delta_(fused, x, As, Bs, scale, slots, cfg)
@@ -583,3 +584,20 @@ def test_every_attention_layer_of_a_qkvo_bank_fuses():
     m = tiny_runner()
     bank = LoRABank(m.model, max_adapters=2, max_rank=4)
     assert bank.set_qkv_fused(True) == len(m.model.model.layers)
+
+
+def test_the_matching_per_projection_cfg_keeps_the_reduction():
+    assert ld.per_projection_cfg(None) == {
+        "block_k": 256,
+        "block_n": 256,
+        "n_split": 0,
+        "num_warps": 4,
+    }
+    assert ld.per_projection_cfg({"q_split": 768, "num_warps": 8, "block_k": 512}) == {
+        "block_k": 512,
+        "block_n": 256,
+        "n_split": 0,
+        "num_warps": 8,
+    }
+    # and it is the per-projection kernel's default when the fused one's is
+    assert ld.per_projection_cfg(None) == ld.DEFAULT_CFG

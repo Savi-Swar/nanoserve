@@ -486,13 +486,14 @@ LATER = {
     # the LoRA delta kernel: a fused q/k/v launcher added beside the
     # per-projection one, which is unchanged; only LoRA forwards call either
     "server/kernels/lora_delta.py": (
-        "e3211c0ebab8ff8d9d0117455b6039ff7943f1ad",
-        "lora_qkv_delta_ and its kernel added; lora_delta_ unchanged",
+        "23afdf1fcb68d1293ba1221c979ca1e27d7b5f85",
+        "lora_qkv_delta_, its kernel and per_projection_cfg added; lora_delta_"
+        " unchanged",
     ),
     # the LoRA delta microbench gains a --qkv-profile mode; the session ran
     # no microbench
     "bench/lora_delta_bench.py": (
-        "184844834a9b05e2ab737a746b13ee6d88d253df",
+        "4df0a3af7220504555e05e50050e6c9c11781d80",
         "LoRA microbench only: --qkv-profile added",
     ),
     "server/spec_graph.py": (

@@ -264,7 +264,9 @@ def lora_delta_(
 #
 # and does what _lora_delta_kernel does for that projection and column
 # range, with the same arithmetic (fp32 t and sum, one rounding), so each
-# output is bitwise what the per-projection launch would write. Against
+# output is bitwise what the per-projection launch writes at the same
+# block_k, block_n and num_warps (per_projection_cfg; another block_k sums
+# t's chunks in another order, so its last bit can differ). Against
 # three launches it saves two launches per layer and puts three or more
 # programs per row in one grid instead of one per row in each of three.
 
@@ -272,6 +274,19 @@ QKV_CALLS = 0  # Triton launches of the fused kernel
 QKV_REFERENCE_CALLS = 0  # fused calls that fell back to per-projection deltas
 
 QKV_DEFAULT_CFG = {"block_k": 256, "block_n": 256, "q_split": 0, "num_warps": 4}
+
+
+def per_projection_cfg(qkv_cfg: dict | None) -> dict:
+    """lora_delta_'s config with the fused config's reduction: the same
+    block_k, block_n and num_warps, one program per row. Its outputs are the
+    fused launch's bit for bit."""
+    c = {**QKV_DEFAULT_CFG, **(qkv_cfg or {})}
+    return {
+        "block_k": c["block_k"],
+        "block_n": c["block_n"],
+        "n_split": 0,
+        "num_warps": c["num_warps"],
+    }
 
 
 def qkv_cfg_from_env() -> dict | None:

@@ -346,18 +346,22 @@ def step_graph_ms(fn, reps: int = 20) -> float:
 
 
 def qkv_bitwise(step: QKVStep, qcfg) -> bool:
-    """The fused path's outputs equal the per-projection path's, from the
-    same starting y, at every layer."""
+    """The fused path's outputs equal the per-projection path's at the same
+    reduction config (lora_delta.per_projection_cfg), from the same starting
+    y, at every layer."""
+    from server.kernels.lora_delta import per_projection_cfg
+
+    match = per_projection_cfg(qcfg)
     for ys in step.y:
         for y in ys:
             y.normal_()
     start = [[y.clone() for y in ys] for ys in step.y]
-    step.per_proj()
+    step.per_proj(match)
     want = [[y.clone() for y in ys] for ys in step.y]
     for ys, s0 in zip(step.y, start):
         for y, s in zip(ys, s0):
             y.copy_(s)
-    step.fused(qcfg)
+    step.fused(qcfg, match)
     return all(
         torch.equal(y, w) for ys, ws in zip(step.y, want) for y, w in zip(ys, ws)
     )
