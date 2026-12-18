@@ -1902,7 +1902,8 @@
    "text": "0.29",
    "expr": [
     "j('results/stepprof_t4_compiled.json')['results'][2]['top_kernels'][3]['gpu_ms_per_step']",
-    "j('results/loopprof_t4/a42ca28/c8.json')['by_batch']['8']['deliver_ms']"
+    "j('results/loopprof_t4/a42ca28/c8.json')['by_batch']['8']['deliver_ms']",
+    "(j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']-(32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/j('results/lora_serve_defaults_t4/session/bandwidth.json')['read_sum']['gbps_median']/1e6)"
    ],
    "fmt": "{:.2f}"
   },
@@ -3064,7 +3065,10 @@
   },
   {
    "text": "78",
-   "expr": "min(m['sdpa_us'] for m in j('results/attnv2_t4_summary.json')['microbench'])",
+   "expr": [
+    "min(m['sdpa_us'] for m in j('results/attnv2_t4_summary.json')['microbench'])",
+    "100*(32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']/1e6/j('results/lora_serve_defaults_t4/session/bandwidth.json')['read_sum']['gbps_median']"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -3433,7 +3437,8 @@
     "100*((sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==8 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']])))",
     "100*rx('results/pr22_colab_t4.md', r'(?s)### nanoserve first.*?\\|\\s*8\\s*\\|\\s*nanoserve/paged_fused_graph_compiled\\+prefix\\s*\\|\\s*([\\d.]+)')/rx('results/pr22_colab_t4.md', r'(?s)### nanoserve first.*?\\|\\s*8\\s*\\|\\s*vllm/cuda\\s*\\|\\s*([\\d.]+)')",
     "100*j('results/plain_t4_summary.json')['vs_reference']['short']['nanoserve']['1']['nanoserve_first']['ratio']",
-    "100*j('results/fused_default/summary.json')['session']['cells']['32']['vllm_first']['default_over_vllm']"
+    "100*j('results/fused_default/summary.json')['session']['cells']['32']['vllm_first']['default_over_vllm']",
+    "100*((32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/(j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']-(((32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(1-j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']))-(32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/0.95))/1e6)/j('results/lora_serve_defaults_t4/session/bandwidth.json')['read_sum']['gbps_median']"
    ],
    "fmt": "{:.0f}"
   },
@@ -4546,8 +4551,53 @@
   },
   {
    "text": "5.7",
-   "expr": "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']",
+   "expr": [
+    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']"
+   ],
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "279",
+   "expr": "(32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/1e6",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "211",
+   "expr": "(32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']/1e6",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "269",
+   "expr": "j('results/lora_serve_defaults_t4/session/bandwidth.json')['read_sum']['gbps_median']",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "31.3",
+   "expr": "((32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(1-j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']))",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "31.4",
+   "expr": "((32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(1-j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']))",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.9",
+   "expr": [
+    "100*(j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']-(1-(32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(((32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(1-j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']))-(j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']-(32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/j('results/lora_serve_defaults_t4/session/bandwidth.json')['read_sum']['gbps_median']/1e6))))",
+    "100*(j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']-(1-(32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(((32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(1-j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']))-(j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']-(32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/j('results/lora_serve_defaults_t4/session/bandwidth.json')['read_sum']['gbps_median']/1e6))))"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "258",
+   "expr": "((32*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['layers']*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['args']['rank']*2*(4*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['K']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NQ']+2*j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NKV']+j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['env']['shapes']['NO']))/(j('results/lora_qkv_profile_t4/session/lora_qkv_profile_t4.json')['cells'][2]['fused_ms']['mean']-(((32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/(1-j('results/lora_qkv_t4/summary.json')['session']['conditions']['hotswap_katq']['cost']))-(32/j('results/lora_qkv_t4/summary.json')['session']['conditions']['base']['mean']*1e3)/0.95))/1e6)",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "242",
+   "expr": "j('results/lora_serve_defaults_t4/session/bandwidth.json')['copy']['gbps_median']",
+   "fmt": "{:.0f}"
   }
  ]
 }
