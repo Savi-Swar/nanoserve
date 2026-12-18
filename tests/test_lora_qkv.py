@@ -434,7 +434,7 @@ def test_the_bank_reads_the_qkv_cfg_starts_unfused_and_skips_idle(monkeypatch):
     assert bank.qkv_cfg == {"q_split": 768}
     # the skip is served by default (docs/lora_qkv_t4.md item 2: +3.79 points
     # in the runs where idle_ks ran first, +2.87 where idle_k did); the
-    # fusion is not (mixed: +0.72 where mixed_kq ran first, -0.13 where it
+    # fusion is not (mixed: +0.72 where mixed_kq ran first, -0.14 where it
     # ran second)
     assert not bank.qkv_fused and bank.skip_idle and not bank._capture_base
 

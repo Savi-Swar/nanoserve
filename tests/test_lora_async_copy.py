@@ -546,3 +546,21 @@ def test_loads_on_another_thread_during_a_capture_on_cuda(adapters):
     assert bank.slots == s.slots
     for g_ in bank._packs:
         assert torch.equal(bank._packs[g_][0], s._packs[g_][0])
+
+
+def test_a_load_that_fails_while_staging_returns_its_buffers(
+    fake_cuda, adapters, monkeypatch
+):
+    """An adapter whose shapes do not fit raises inside staging, after a
+    pinned set was taken: the set goes back, so bad loads cannot drain the
+    pool for the life of the server."""
+    bank = _bank(monkeypatch)
+    bad = {**adapters["x"], "weights": dict(adapters["x"]["weights"])}
+    A, B = bad["weights"][(0, "q_proj")]
+    bad["weights"][(0, "q_proj")] = (torch.zeros(A.shape[0], A.shape[1] + 1), B)
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            bank.load("bad", bad)
+        assert all(len(bank._pinned[g]) == 2 for g in bank._packs)
+    bank.load("x", adapters["x"])
+    assert bank._pending[-1][3].get("_pinned")

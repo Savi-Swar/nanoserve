@@ -340,23 +340,29 @@ class LoRABank:
         r, weights = parsed["r"], parsed["weights"]
         pinned = self._take_pinned()
         staged = {}
-        for g, (t, keys) in self._packs.items():
-            j = 0 if g[0] == "A" else 1
-            if pinned is None:
-                buf = torch.zeros((t.shape[0], *t.shape[2:]), dtype=t.dtype)
-            else:
-                buf = pinned[g].zero_()
-            rows = [i for i, key in enumerate(keys) if key in weights]
-            if rows:
-                # one stack and one cast for the whole group
-                w = torch.stack([weights[keys[i]][j] for i in rows]).to(t.dtype)
-                if len(rows) == len(keys):
-                    rows = slice(None)
-                if j == 0:
-                    buf[rows, :r] = w
+        try:
+            for g, (t, keys) in self._packs.items():
+                j = 0 if g[0] == "A" else 1
+                if pinned is None:
+                    buf = torch.zeros((t.shape[0], *t.shape[2:]), dtype=t.dtype)
                 else:
-                    buf[rows, :, :r] = w
-            staged[g] = buf
+                    buf = pinned[g].zero_()
+                rows = [i for i, key in enumerate(keys) if key in weights]
+                if rows:
+                    # one stack and one cast for the whole group
+                    w = torch.stack([weights[keys[i]][j] for i in rows]).to(t.dtype)
+                    if len(rows) == len(keys):
+                        rows = slice(None)
+                    if j == 0:
+                        buf[rows, :r] = w
+                    else:
+                        buf[rows, :, :r] = w
+                staged[g] = buf
+        except BaseException:
+            if pinned is not None:  # an adapter that does not fit: set back
+                with self._lock:
+                    self._recycle({**pinned, "_pinned": True})
+            raise
         if pinned is not None:
             staged["_pinned"] = True
         return staged
