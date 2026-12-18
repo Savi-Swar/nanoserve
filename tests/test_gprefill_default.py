@@ -470,11 +470,13 @@ LATER = {
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": (
-        "6916215cff1a6b0820a3cd11519d5e3ad84472b0",
+        "61f2805b6fc68ae20b877cf47960d5f79f6cdf2d",
         "LoRA only; the kernel as the graphed default, set in make_static;"
-        " async_copy (pinned staging, side-stream copy) off by default; drain();"
+        " async_copy (pinned staging, side-stream copy) on by default, its"
+        " pinned buffers reserved when the bank is built; drain();"
         " unload() accepts a queued load; q/k/v deltas in one launch"
-        " (set_qkv_fused) and the all-base skip (skip_idle), both off by default",
+        " (set_qkv_fused, off by default) and the all-base skip (skip_idle,"
+        " on by default)",
     ),
     # a hook before each bucket's capture, None by default (the merged
     # catch-up records its two-row bucket without the fused launch)
