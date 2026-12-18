@@ -109,7 +109,11 @@ def _session(
                     else {"sm_mhz_mean": m, "power_w_mean": 68.0},
                     "swap_host": {
                         "load_s": 0.04 if c in qs.SWAPPING else 0.0,
-                        "loads": loads if c in qs.SWAPPING else 0,
+                        "loads": (
+                            loads.get(c, 15) if isinstance(loads, dict) else loads
+                        )
+                        if c in qs.SWAPPING
+                        else 0,
                         "apply_s": 0.01,
                         "applies": 127,
                     },
@@ -487,3 +491,21 @@ def test_a_run_with_no_gain_is_not_positive(tmp_path):
     assert not hits["2"]
     tp = _tps(run_gains={"mixed_kq": [1.0] * 9 + [0.0] * 5})
     assert not _hits(_score(tmp_path, tps=tp))["3"]
+
+
+@pytest.mark.parametrize("arm", ["hotswap_kq", "hotswap_katq", "hotswap_k"])
+def test_every_swapping_arm_must_make_its_swaps(tmp_path, arm):
+    res = _score(tmp_path, loads={arm: 14})
+    assert not res["items"]["1"]["checks"]["swaps"]
+
+
+def test_a_row_cost_of_exactly_five_percent_misses(tmp_path):
+    for c in ("mixed_kq", "hotswap_katq"):
+        other = "hotswap_katq" if c == "mixed_kq" else "mixed_kq"
+        res = _score(
+            tmp_path,
+            tps=_tps(costs={"mixed_k": 0.045, "hotswap_kat": 0.045}),
+            conds={c: {"cost_vs_base": 0.05}, other: {"cost_vs_base": 0.049}},
+        )
+        assert res["items"]["1"]["hit"]
+        assert res["row"]["row"] == "missed", c
