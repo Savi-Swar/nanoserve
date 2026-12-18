@@ -1290,6 +1290,23 @@ generated or mapped to a committed result.
   0.5B is the smallest model that shares the tokenizer. Even a free
   catch-up step would not reach 1.8x. Reopening the row needs a draft that
   agrees with the target more often, or a cheaper target step.
+- **50 LoRA adapters under 5% is closed as missed on a T4 at rank 16.** The
+  roadmap asks for 50 adapters hot-swapped at under 5% throughput cost. On
+  one T4 with Qwen2.5-1.5B and 50 rank-16 adapters on q/k/v/o, the best
+  measured costs are 5.5% with every row on a different adapter and 5.7%
+  while hot-swapping, with the all-base skip, the fused q/k/v delta and the
+  async copy all on
+  ([docs/lora_qkv_t4.md](docs/lora_qkv_t4.md#2026-12-18-the-outcome)). The
+  reason is measured. With every row on its own adapter, a decode step
+  reads 279 MB of adapter weights. The delta launches already read them at
+  211 GB/s, 78% of the 269 GB/s the same kind of card reads in a plain fp16
+  sum ([bandwidth probe](results/lora_serve_defaults_t4/session/bandwidth.json)).
+  A kernel at that full rate would save 0.29 ms of a 29.6 ms step, about
+  1.0 point. To bring hot-swapping under 5% it would need 252 GB/s, 94% of
+  that rate; a plain copy on the card moves 242 GB/s. Segment batching
+  saves nothing here, since no two rows share an adapter. Reopening the row
+  needs fewer bytes per row (a lower rank or quantized adapter weights),
+  rows that share adapters, or a GPU with more memory bandwidth.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x
