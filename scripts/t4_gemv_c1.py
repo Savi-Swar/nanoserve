@@ -38,7 +38,7 @@ import sys
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run measures; NANOSERVE_SHA overrides it
 # (the commit after it sets this line and adds the prediction's tests)
-REF = "PENDING"
+REF = "f8235aa4dc04"
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 BASE = "/content"
 MODE = os.environ.get("NANOSERVE_GEMV_MODE", "session")

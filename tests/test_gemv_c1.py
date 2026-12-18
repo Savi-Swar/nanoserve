@@ -106,6 +106,11 @@ def test_the_wrapper_unsets_every_switch_and_runs_the_parts():
     assert w.ENV["NANOSERVE_COMPARE_CAP_S"] == "1800"
 
 
+def test_the_wrapper_pins_the_measured_commit():
+    # the commit before the one that sets REF: the code the session runs
+    assert _wrapper().REF == "f8235aa4dc04"
+
+
 # --- the scorer ---------------------------------------------------------------
 
 # (ttft ms, tokens/s at concurrency 1, tpot ms) per arm
