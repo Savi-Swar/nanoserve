@@ -1,0 +1,20 @@
+import json, torch
+dev = 'cuda'
+n = 512 * 2**20 // 2  # 512 MiB of fp16
+x = torch.randn(n, device=dev, dtype=torch.float16)
+y = torch.empty_like(x)
+res = {}
+def timed(f, reps=30):
+    for _ in range(5): f()
+    torch.cuda.synchronize()
+    ms = []
+    for _ in range(reps):
+        a, b = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+        a.record(); f(); b.record(); torch.cuda.synchronize(); ms.append(a.elapsed_time(b))
+    return ms
+nb = x.numel() * 2
+for name, f, moved in (('copy', lambda: y.copy_(x), 2 * nb), ('read_sum', lambda: x.sum(dtype=torch.float32), nb)):
+    ms = sorted(timed(f))
+    res[name] = {'bytes': moved, 'ms_median': ms[len(ms)//2], 'ms_min': ms[0], 'gbps_median': moved / ms[len(ms)//2] / 1e6, 'gbps_best': moved / ms[0] / 1e6}
+print(json.dumps(res))
+json.dump(res, open('/kaggle/working/out/bandwidth.json', 'w'))

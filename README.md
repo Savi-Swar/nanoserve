@@ -1578,19 +1578,22 @@ the load rose to 2.9).
   hot swap's cost: most of it was staging the adapter on the host, 6.8 ms a
   swap, not copying it. With staging on a worker thread, as a server's HTTP
   thread does it, and the copy on a side stream (`LoRABank(async_copy=True)`,
-  off by default), hot-swapping cost 5.9% against 5.5% with every row on a
+  now the default), hot-swapping cost 5.9% against 5.5% with every row on a
   different adapter. The row stays missed on the mixed cost itself
   ([prediction and outcome](docs/lora_swap_t4.md), seven of eight;
   [summary](results/lora_swap_t4/summary.json)).
   A fourth session went after the kernel's fixed cost. When no row has an
   adapter, the graphed engine now replays a second recording without the
-  adapter math (`LoRABank.skip_idle`, off by default): base-only batches
+  adapter math (`LoRABank.skip_idle`, now the default): base-only batches
   cost 0.4% against the plain model, down from 3.6%. One launch for the q,
   k and v deltas (`set_qkv_fused`, off by default) gained only 0.2 points
-  with every row on a different adapter. The row stays missed, at 5.5% with
+  with every row on a different adapter, and only when it ran first, so it
+  stays off. The row stays missed, at 5.5% with
   rows on different adapters and 5.7% while hot-swapping
   ([prediction and outcome](docs/lora_qkv_t4.md), six of seven: the clock
-  control missed; [summary](results/lora_qkv_t4/summary.json)).
+  control missed; [summary](results/lora_qkv_t4/summary.json)). The served
+  bank allocates its pinned staging buffers when it is built, before the
+  engine captures any graph, and a load never allocates pinned memory.
 
 ## License
 

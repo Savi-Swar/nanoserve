@@ -198,13 +198,21 @@ class LoRABank:
         max_rank: int = 16,
         targets: tuple[str, ...] = DEFAULT_TARGETS,
         kernel: bool | None = None,
-        async_copy: bool = False,
+        async_copy: bool = True,
+        skip_idle: bool = True,
+        pinned_sets: int = 2,
     ):
         self.max_adapters = max_adapters
-        # async_copy=True (CUDA only): load() stages into reused pinned host
-        # buffers and apply_pending() copies on a side stream, committing the
-        # slot once the copy's event has completed, so the engine thread does
-        # not wait for the transfer. Off by default.
+        # async_copy (CUDA only; on by default since docs/lora_swap_t4.md):
+        # load() stages into pinned host buffers and apply_pending() copies on
+        # a side stream, committing the slot once the copy's event has
+        # completed, so the engine thread does not wait for the transfer.
+        # The pinned buffers are allocated here, pinned_sets adapters' worth,
+        # before any engine captures a CUDA graph: allocating pinned memory is
+        # not allowed while a capture is running, and a server's load() runs
+        # on its HTTP thread while the engine may be capturing a new bucket.
+        # load() never allocates pinned memory; with the pool taken it stages
+        # in pageable memory and that load copies synchronously.
         self.async_copy = bool(async_copy)
         self._inflight: list[tuple] = []  # (name, slot, scale, event, staged)
         self._pinned: dict[tuple, list] = {}  # group -> free pinned buffers
@@ -222,14 +230,16 @@ class LoRABank:
         self.cfg: dict | None = cfg_from_env()
         # q/k/v deltas in one launch on the kernel's decode paths (LoRAQKV);
         # off by default, switched by set_qkv_fused
+        # (its mixed-row gain did not hold in both run orders on the T4,
+        # docs/lora_qkv_t4.md)
         self.qkv_fused = False
         self.qkv_cfg: dict | None = qkv_cfg_from_env()
         self._qkv: dict[int, LoRAQKV] = {}  # layer -> installed module
         # graphed decode: also capture, per bucket, a variant without any
         # adapter math, replayed for steps where every row is on slot 0
-        # (server/kernels/graph_step.py, alt graphs). Read when a state is
-        # built; off by default
-        self.skip_idle = False
+        # (server/kernels/graph_step.py, alt graphs; same memory pool). Read
+        # when a state is built; on by default since docs/lora_qkv_t4.md
+        self.skip_idle = bool(skip_idle)
         self._capture_base = False
         self.layers: dict[tuple[int, str], LoRALinear] = {}
         self._parents: dict[tuple[int, str], nn.Module] = {}
@@ -273,6 +283,30 @@ class LoRABank:
         self._lock = threading.Lock()
         self._pending: list[tuple] = []
         self.loads = 0
+        self.pinned_allocs = 0  # pinned buffers allocated (reserve_pinned)
+        if self._pinning():
+            self.reserve_pinned(pinned_sets)
+
+    def reserve_pinned(self, sets: int) -> None:
+        """Add `sets` adapters' worth of pinned host buffers to the pool.
+        Call it outside any CUDA graph capture (the bank calls it when built);
+        it is the only place the bank allocates pinned memory."""
+        for _ in range(sets):
+            for g, (t, _) in self._packs.items():
+                buf = self._alloc_pinned((t.shape[0], *t.shape[2:]), t.dtype)
+                self.pinned_allocs += 1
+                with self._lock:
+                    self._pinned.setdefault(g, []).append(buf)
+
+    def _take_pinned(self) -> dict | None:
+        """One free pinned buffer per packed group, or None when async copies
+        are off or the pool lacks a buffer for any group (never allocates)."""
+        if not self._pinning():
+            return None
+        with self._lock:
+            if not all(self._pinned.get(g) for g in self._packs):
+                return None
+            return {g: self._pinned[g].pop() for g in self._packs}
 
     def _pack(self) -> None:
         """Allocate the slot banks: one tensor per (A or B, width, device,
@@ -304,39 +338,37 @@ class LoRABank:
         to the bank's rank: one tensor per packed tensor, ready for one copy
         each (any thread; touches no device)."""
         r, weights = parsed["r"], parsed["weights"]
+        pinned = self._take_pinned()
         staged = {}
-        for g, (t, keys) in self._packs.items():
-            j = 0 if g[0] == "A" else 1
-            buf = self._host_buffer(g, t)
-            rows = [i for i, key in enumerate(keys) if key in weights]
-            if rows:
-                # one stack and one cast for the whole group
-                w = torch.stack([weights[keys[i]][j] for i in rows]).to(t.dtype)
-                if len(rows) == len(keys):
-                    rows = slice(None)
-                if j == 0:
-                    buf[rows, :r] = w
+        try:
+            for g, (t, keys) in self._packs.items():
+                j = 0 if g[0] == "A" else 1
+                if pinned is None:
+                    buf = torch.zeros((t.shape[0], *t.shape[2:]), dtype=t.dtype)
                 else:
-                    buf[rows, :, :r] = w
-            staged[g] = buf
+                    buf = pinned[g].zero_()
+                rows = [i for i, key in enumerate(keys) if key in weights]
+                if rows:
+                    # one stack and one cast for the whole group
+                    w = torch.stack([weights[keys[i]][j] for i in rows]).to(t.dtype)
+                    if len(rows) == len(keys):
+                        rows = slice(None)
+                    if j == 0:
+                        buf[rows, :r] = w
+                    else:
+                        buf[rows, :, :r] = w
+                staged[g] = buf
+        except BaseException:
+            if pinned is not None:  # an adapter that does not fit: set back
+                with self._lock:
+                    self._recycle({**pinned, "_pinned": True})
+            raise
+        if pinned is not None:
+            staged["_pinned"] = True
         return staged
 
     def _pinning(self) -> bool:
         return self.async_copy and self.device.type == "cuda"
-
-    def _host_buffer(self, g, t: torch.Tensor) -> torch.Tensor:
-        """A zeroed host buffer for one packed group: pinned and reused when
-        copies are async (allocating pinned memory per load costs more than
-        it saves), a fresh pageable one otherwise."""
-        shape = (t.shape[0], *t.shape[2:])
-        if not self._pinning():
-            return torch.zeros(shape, dtype=t.dtype)
-        with self._lock:
-            free = self._pinned.setdefault(g, [])
-            buf = free.pop() if free else None
-        if buf is None:
-            return self._alloc_pinned(shape, t.dtype)
-        return buf.zero_()
 
     def _alloc_pinned(self, shape, dtype) -> torch.Tensor:
         return torch.zeros(shape, dtype=dtype, pin_memory=True)
@@ -456,11 +488,7 @@ class LoRABank:
                 f"adapter targets modules the bank does not wrap: {unknown[:3]}"
             )
         staged = self._stage(parsed)  # host work, outside the lock
-        if self._pinning():
-            staged["_pinned"] = True
         with self._lock:
-            if name in self.slots and name not in self.draining:
-                raise ValueError(f"adapter {name!r} already loaded")
             taken = (
                 set(self.slots.values())
                 | {p[2] for p in self._pending if p[0] == "load"}
@@ -471,8 +499,14 @@ class LoRABank:
                 for s in range(1, self.max_adapters + 1)
                 if s not in taken and self.refs[s] == 0
             ]
-            if not free:
-                raise RuntimeError(f"all {self.max_adapters} adapter slots in use")
+            err = None
+            if name in self.slots and name not in self.draining:
+                err = ValueError(f"adapter {name!r} already loaded")
+            elif not free:
+                err = RuntimeError(f"all {self.max_adapters} adapter slots in use")
+            if err is not None:
+                self._recycle(staged)  # a refused load keeps the pool whole
+                raise err
             scale = parsed["alpha"] / parsed["r"]
             self._pending.append(("load", name, free[0], staged, scale))
 

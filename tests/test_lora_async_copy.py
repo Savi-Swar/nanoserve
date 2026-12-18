@@ -69,7 +69,7 @@ def adapters():
     }
 
 
-def _bank(monkeypatch, pinned=None):
+def _bank(monkeypatch, pinned=None, sets=2):
     m = tiny_runner()
     bank = LoRABank(m.model, max_adapters=3, max_rank=8, async_copy=True)
     monkeypatch.setattr(bank, "_pinning", lambda: True)
@@ -80,6 +80,7 @@ def _bank(monkeypatch, pinned=None):
         return torch.zeros(shape, dtype=dtype)
 
     monkeypatch.setattr(bank, "_alloc_pinned", alloc)
+    bank.reserve_pinned(sets)  # what the bank does when built on a GPU
     return bank
 
 
@@ -88,11 +89,19 @@ def _A(bank, name_or_slot, li=0, proj="q_proj"):
     return bank.layers[(li, proj)].A[slot]
 
 
-def test_off_by_default_and_off_on_cpu():
-    off = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4)
-    assert off.async_copy is False
-    bank = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4, async_copy=True)
+def test_on_by_default_and_off_on_cpu():
+    bank = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4)
+    assert bank.async_copy is True and bank.skip_idle is True
     assert bank._pinning() is False  # the tiny model is on the CPU
+    assert bank.pinned_allocs == 0 and bank._pinned == {}
+    off = LoRABank(
+        tiny_runner().model,
+        max_adapters=2,
+        max_rank=4,
+        async_copy=False,
+        skip_idle=False,
+    )
+    assert off.async_copy is False and off.skip_idle is False
 
 
 def test_a_slot_is_committed_only_after_its_copy_completes(
@@ -185,28 +194,91 @@ def test_unload_of_an_unknown_name_raises(fake_cuda, adapters, monkeypatch):
         bank.unload("x")
 
 
-def test_pinned_buffers_are_reused_after_the_copy_lands(
-    fake_cuda, adapters, monkeypatch
-):
+def test_pinned_buffers_are_reserved_once_and_reused(fake_cuda, adapters, monkeypatch):
+    """Pinned memory is allocated only by reserve_pinned (when the bank is
+    built, before any capture): loads take reserved buffers, a load that
+    finds none stages in pageable memory and copies synchronously, and a
+    landed copy's buffers go back to the pool."""
     allocs = []
     bank = _bank(monkeypatch, allocs)
     groups = len(bank._packs)
+    assert len(allocs) == 2 * groups and bank.pinned_allocs == 2 * groups
     bank.load("x", adapters["x"])
-    assert len(allocs) == groups
-    bank.load("y", adapters["y"])  # x's buffers are still owned by x's load
+    bank.load("y", adapters["y"])  # the two reserved sets are both taken
+    bank.load("z", adapters["z"])  # none left: pageable, no allocation
     assert len(allocs) == 2 * groups
+    staged = {p[1]: p[3] for p in bank._pending}
+    assert staged["x"].get("_pinned") and staged["y"].get("_pinned")
+    assert not staged["z"].get("_pinned")
     bank.apply_pending()
+    assert bank.slots == {"z": 3}  # z copied synchronously, x and y in flight
+    assert [p[0] for p in bank._inflight] == ["x", "y"]
     for ev in fake_cuda.made:
         ev.done = True
     bank.apply_pending()
-    bank.load("z", adapters["z"])  # reuses landed buffers: no new allocation
+    assert set(bank.slots) == {"x", "y", "z"}
+    assert all(len(bank._pinned[g]) == 2 for g in bank._packs)  # back in the pool
+    bank.unload("x")
+    bank.apply_pending()
+    bank.load("w", adapters["x"])  # reuses a landed set: no new allocation
     assert len(allocs) == 2 * groups
+    assert bank._pending[-1][3].get("_pinned")
+
+
+def test_a_refused_load_returns_its_buffers(fake_cuda, adapters, monkeypatch):
+    bank = _bank(monkeypatch)
+    bank.load("x", adapters["x"])
     bank.apply_pending()
     fake_cuda.made[-1].done = True
     bank.apply_pending()
-    A, _ = adapters["z"]["weights"][(0, "q_proj")]
-    assert torch.equal(_A(bank, "z")[:4], A)
-    assert torch.count_nonzero(_A(bank, "z")[4:]) == 0  # the reused buffer was zeroed
+    with pytest.raises(ValueError):
+        bank.load("x", adapters["y"])  # already loaded
+    assert all(len(bank._pinned[g]) == 2 for g in bank._packs)
+    bank.load("y", adapters["y"])
+    bank.load("z", adapters["z"])
+    with pytest.raises(RuntimeError):
+        bank.load("w", adapters["x"])  # all three slots taken
+    assert all(len(bank._pinned[g]) == 0 for g in bank._packs)
+
+
+def test_load_never_allocates_pinned_memory(fake_cuda, adapters, monkeypatch):
+    """As a server's HTTP thread would during a capture: after the bank is
+    built, no load allocates pinned memory, however many come."""
+    bank = _bank(monkeypatch)
+    n = bank.pinned_allocs
+
+    def refuse(shape, dtype):
+        raise AssertionError("pinned allocation after the bank was built")
+
+    monkeypatch.setattr(bank, "_alloc_pinned", refuse)
+    for round_ in range(3):
+        for k in "xyz":
+            bank.load(k, adapters[k])
+        bank.apply_pending()
+        for ev in fake_cuda.made:
+            ev.done = True
+        bank.apply_pending()
+        assert set(bank.slots) == set("xyz")
+        for k in "xyz":
+            bank.unload(k)
+        bank.apply_pending()
+    assert bank.pinned_allocs == n
+
+
+def test_a_gpu_bank_reserves_its_pool_when_built(monkeypatch):
+    calls = []
+
+    def alloc(self, shape, dtype):
+        calls.append(shape)
+        return torch.zeros(shape, dtype=dtype)
+
+    monkeypatch.setattr(LoRABank, "_pinning", lambda self: self.async_copy)
+    monkeypatch.setattr(LoRABank, "_alloc_pinned", alloc)
+    bank = LoRABank(tiny_runner().model, max_adapters=2, max_rank=4, pinned_sets=3)
+    assert len(calls) == 3 * len(bank._packs) == bank.pinned_allocs
+    calls.clear()
+    LoRABank(tiny_runner().model, max_adapters=2, max_rank=4, async_copy=False)
+    assert calls == []
 
 
 def test_the_copy_stream_waits_for_the_engine_stream(fake_cuda, adapters, monkeypatch):
@@ -305,12 +377,12 @@ def test_a_reused_pinned_buffer_is_zeroed_past_a_smaller_rank(fake_cuda, monkeyp
     big = random_adapter(base.model, r=8, alpha=8.0, seed=5, std=0.3)
     small = random_adapter(base.model, r=2, alpha=2.0, seed=6, std=0.3)
     allocs = []
-    bank = _bank(monkeypatch, allocs)
+    bank = _bank(monkeypatch, allocs, sets=1)  # one set: small must reuse big's
     bank.load("big", big)
     bank.drain()
     groups = len(bank._packs)
     bank.load("small", small)  # reuses big's landed buffers
-    assert len(allocs) == groups
+    assert len(allocs) == groups and bank._pending[-1][3].get("_pinned")
     bank.drain()
     assert torch.count_nonzero(_A(bank, "small")[2:]) == 0
     B = bank.layers[(0, "q_proj")].B[bank.slots["small"]]
@@ -373,3 +445,122 @@ def test_reloading_a_draining_name_on_the_sync_path(adapters):
     assert bank.has("x") is False
     bank.load("x", adapters["y"])
     assert bank.has("x") is True and "x" not in bank.draining
+
+
+def test_the_service_reserves_the_pool_before_its_engine_exists(
+    fake_cuda, tmp_path, adapters, monkeypatch
+):
+    """The served bank: async copies and the all-base skip on, and every
+    pinned buffer allocated before the engine (which captures graphs) is
+    built, so no later load can allocate during a capture."""
+    from server import service as svc_mod
+    from server.lora import LoRABank, write_peft
+
+    order = []
+
+    def alloc(self, shape, dtype):
+        order.append("pinned")
+        return torch.zeros(shape, dtype=dtype)
+
+    monkeypatch.setattr(LoRABank, "_pinning", lambda self: self.async_copy)
+    monkeypatch.setattr(LoRABank, "_alloc_pinned", alloc)
+    paged = svc_mod.ENGINES["paged"]
+
+    def engine(*a, **k):
+        order.append("engine")
+        return paged(*a, **k)
+
+    monkeypatch.setitem(svc_mod.ENGINES, "paged", engine)
+    write_peft(tmp_path / "x", adapters["x"])
+    s = svc_mod.InferenceService(
+        tiny_runner(),
+        engine="paged",
+        max_batch=4,
+        num_blocks=64,
+        loras={"x": str(tmp_path / "x")},
+        max_loras=2,
+    )
+    try:
+        bank = s.lora
+        assert bank.async_copy and bank.skip_idle and not bank.qkv_fused
+        n = 2 * len(bank._packs)
+        assert order == ["pinned"] * n + ["engine"]
+        assert bank.pinned_allocs == n
+    finally:
+        s.stop()
+
+
+@cuda
+def test_loads_on_another_thread_during_a_capture_on_cuda(adapters):
+    """A server's HTTP thread loads while the engine thread captures a graph
+    (global capture mode, PyTorch's default). Allocating pinned memory then
+    is not allowed; the bank's loads use the pool reserved when it was built
+    (x, y) or pageable memory (z), so the capture and the loads both succeed
+    and the weights land as a synchronous bank's do."""
+    import threading
+
+    m = tiny_runner()
+    m.model.to("cuda")
+    bank = LoRABank(m.model, max_adapters=3, max_rank=8)
+    n = bank.pinned_allocs
+    assert bank._pinning() and n == 2 * len(bank._packs)
+    x = torch.zeros(4, device="cuda")
+    side = torch.cuda.Stream()
+    side.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(side):
+        y = x + 1  # warm the op outside the capture
+    torch.cuda.current_stream().wait_stream(side)
+    torch.cuda.synchronize()
+    errors, started, finished = [], threading.Event(), threading.Event()
+
+    def loader():
+        started.wait(30)
+        try:
+            for k in "xyz":
+                bank.load(k, adapters[k])
+        except Exception as e:  # noqa: BLE001 - reported below
+            errors.append(e)
+        finally:
+            finished.set()
+
+    t = threading.Thread(target=loader)
+    t.start()
+    g = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(g):
+        y = x + 1
+        started.set()
+        assert finished.wait(30)
+    t.join()
+    assert not errors, errors
+    g.replay()
+    torch.cuda.synchronize()
+    assert torch.equal(y, torch.ones(4, device="cuda"))
+    assert bank.pinned_allocs == n
+    bank.drain()
+    ref = tiny_runner()
+    ref.model.to("cuda")
+    s = LoRABank(ref.model, max_adapters=3, max_rank=8, async_copy=False)
+    for k in "xyz":
+        s.load(k, adapters[k])
+    s.drain()
+    assert bank.slots == s.slots
+    for g_ in bank._packs:
+        assert torch.equal(bank._packs[g_][0], s._packs[g_][0])
+
+
+def test_a_load_that_fails_while_staging_returns_its_buffers(
+    fake_cuda, adapters, monkeypatch
+):
+    """An adapter whose shapes do not fit raises inside staging, after a
+    pinned set was taken: the set goes back, so bad loads cannot drain the
+    pool for the life of the server."""
+    bank = _bank(monkeypatch)
+    bad = {**adapters["x"], "weights": dict(adapters["x"]["weights"])}
+    A, B = bad["weights"][(0, "q_proj")]
+    bad["weights"][(0, "q_proj")] = (torch.zeros(A.shape[0], A.shape[1] + 1), B)
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            bank.load("bad", bad)
+        assert all(len(bank._pinned[g]) == 2 for g in bank._packs)
+    bank.load("x", adapters["x"])
+    assert bank._pending[-1][3].get("_pinned")
