@@ -171,7 +171,7 @@ run order.
 
 ## 2026-12-18: the outcome
 
-The prediction was pushed at 18:08:47Z and the addendum at 18:17:23Z. The
+The prediction was pushed at 18:08:47Z and the addendum at 18:17:22Z. The
 session was spawned at 18:09:01Z on a Modal T4C4 on free credits (spend
 limit $0, read on the dashboard at 18:10Z): call
 `fc-01MA55FMTW9R7407V88A55FKCQ`, `0c67b79`'s wrapper unmodified, checked
