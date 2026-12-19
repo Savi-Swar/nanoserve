@@ -29,9 +29,14 @@ loaded, the decode-shaped projections (merged qkv / gate_up, o, down, and
 the lm_head) call skinny_gemm.linear, which runs the Triton kernel for the
 (M, N, K) shapes where it measured faster and F.linear for the rest.
 
-Both are off unless asked for: engine kwargs merge_proj / gemv, or the
-environment (NANOSERVE_MERGE_PROJ=1, NANOSERVE_GEMV_TABLE=<table json>),
-so a served A/B is one environment variable apart.
+Merging is off unless asked for (engine kwarg merge_proj, or
+NANOSERVE_MERGE_PROJ=1). The table follows the engine kwarg gemv, else
+NANOSERVE_GEMV_TABLE=<table json>; NANOSERVE_GEMV_TABLE=0 (or off, false,
+no, empty) turns it off. Unset, a Tesla T4 (sm75) runs the committed T4
+table, the one measured and token-gated there (docs/gemv_default.md), and
+every other device runs none. The default also stays off for tensor
+parallel, a pipeline-sharded model and LoRA adapters, and when no table
+shape is a shape of this model.
 
 One engine per model at a time when merging: a captured CUDA graph holds
 raw pointers to the weights it was captured against, and merging or
@@ -273,6 +278,8 @@ class DecodeGemm:
         self.merged = 0
         self.gemv_modules: list[nn.Module] = []
         self.table_entries = 0
+        # the table came from the device default (NANOSERVE_GEMV_TABLE unset)
+        self.table_default = False
         self.notes: list[str] = []
 
     def undo(self) -> None:
@@ -292,6 +299,7 @@ class DecodeGemm:
             "merged_groups": self.merged,
             "gemv_modules": len(self.gemv_modules),
             "gemv_table_entries": self.table_entries,
+            "gemv_table_default": self.table_default,
             "notes": list(self.notes),
         }
 
@@ -312,8 +320,12 @@ def apply(runner, merge: bool | None = None, gemv: str | dict | None = None):
     h = DecodeGemm(model)
     if merge is None:
         merge = env_merge()
+    default = False
     if gemv is None:
         gemv = skinny_gemm.table_path_from_env()
+        if gemv is None and skinny_gemm.env_unset():
+            gemv = _default_table(runner, h)
+            default = gemv is not None
     if merge:
         if getattr(runner, "lora", None) is not None:
             h.notes.append("merge off: LoRA adapters wrap the projections")
@@ -340,7 +352,12 @@ def apply(runner, merge: bool | None = None, gemv: str | dict | None = None):
             entries = (
                 gemv if isinstance(gemv, dict) else skinny_gemm.load_table(gemv, name)
             )
+            if default and not _model_entries(model, entries):
+                # the whole table as loaded otherwise, as the gate ran it
+                entries = {}
+                h.notes.append("gemv default off: no table shape in this model")
             if entries:
+                h.table_default = default
                 skinny_gemm.set_table(entries)
                 h.table_entries = len(entries)
                 for lin in _gemv_targets(model):
@@ -350,6 +367,37 @@ def apply(runner, merge: bool | None = None, gemv: str | dict | None = None):
     for n in h.notes:
         print(f"[decode_gemm] {n}", flush=True)
     return h
+
+
+def _default_table(runner, h: DecodeGemm) -> str | None:
+    """The device's committed table when NANOSERVE_GEMV_TABLE is unset
+    (skinny_gemm.DEFAULT_TABLES), or None. Off for every runner no gate ran
+    the table on: tensor parallel (the worker ranks would not swap), a
+    pipeline-sharded model, LoRA adapters."""
+    dev = str(getattr(runner, "device", "cpu"))
+    if not dev.startswith("cuda") or not skinny_gemm.HAS_TRITON:
+        return None
+    for attr, why in (("tp", "tensor parallel"), ("lora", "LoRA adapters")):
+        if getattr(runner, attr, None) is not None:
+            h.notes.append(f"gemv default off: {why}")
+            return None
+    if getattr(runner, "pipeline", False):
+        h.notes.append("gemv default off: pipeline-sharded model")
+        return None
+    d = torch.device(dev)
+    return skinny_gemm.default_table(
+        torch.cuda.get_device_name(d), torch.cuda.get_device_capability(d)
+    )
+
+
+def _model_entries(model: nn.Module, entries: dict) -> dict:
+    """The entries whose (N, K) is the weight shape of a projection this
+    model runs (a table measured on another model matches nothing)."""
+    shapes = set()
+    for m in model.modules():
+        if isinstance(m, (MergedLinear, nn.Linear)):
+            shapes.add(tuple(m.weight.shape))
+    return {k: v for k, v in entries.items() if (k[1], k[2]) in shapes}
 
 
 @torch.no_grad()
