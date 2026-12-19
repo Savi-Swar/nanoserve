@@ -21,6 +21,11 @@ all-reduced logits are identical on every rank, so this stays 0 in
 practice; tests assert it).
 
     python serve.py --tp 2 --engine paged_fused --model Qwen/Qwen2.5-3B-Instruct
+
+CUDA graphs: with --engine paged_fused_graph or paged_fused_graph_compiled
+every rank records its decode buckets (and the captured prefill) at init,
+from the same "init" op, so the NCCL all-reduces sit inside the recordings
+and a step on every rank is one replay (docs/tp_graph.md).
 """
 
 from __future__ import annotations
@@ -49,8 +54,22 @@ class RowParallelLinear(nn.Module):
 
     def forward(self, x):
         y = F.linear(x, self.weight)
-        dist.all_reduce(y, group=self.group)
+        _all_reduce(y, self.group)
         return y if self.bias is None else y + self.bias
+
+
+def _all_reduce(y: torch.Tensor, group) -> None:
+    """In place. Under torch.cuda.graph the NCCL launch is recorded like
+    any kernel, so a replay all-reduces on every rank that replays the same
+    recording (docs/tp_graph.md)."""
+    dist.all_reduce(y, group=group)
+
+
+if hasattr(torch, "compiler") and hasattr(torch.compiler, "disable"):
+    # the compiled-graph engine traces decoder layers with dynamo; the
+    # collective stays outside the traced graph (a graph break costs
+    # nothing once the step is captured in a CUDA graph)
+    _all_reduce = torch.compiler.disable(_all_reduce)
 
 
 def _cols(lin: nn.Linear, rank: int, world: int) -> nn.Linear:
