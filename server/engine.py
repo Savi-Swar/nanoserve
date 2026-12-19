@@ -395,9 +395,11 @@ class PagedContinuousEngine(Engine):
             )
             warm_decode_kernels(model.model, block_size=block_size)
         # merged q/k/v and gate/up, and the skinny-GEMM dispatch table
-        # (server/decode_gemm.py); both off unless asked for, by kwarg or by
-        # NANOSERVE_MERGE_PROJ / NANOSERVE_GEMV_TABLE. Applied before the
-        # state so CUDA graphs capture the merged forward.
+        # (server/decode_gemm.py). Merging is off unless asked for, by kwarg
+        # or NANOSERVE_MERGE_PROJ; the table follows the kwarg, else
+        # NANOSERVE_GEMV_TABLE, and with both unset a Tesla T4 runs the T4
+        # table (docs/gemv_default.md). Applied before the state so CUDA
+        # graphs capture the merged forward.
         self.decode_gemm = decode_gemm.apply(model, merge=merge_proj, gemv=gemv)
         self.state = PagedBatchState(
             model,

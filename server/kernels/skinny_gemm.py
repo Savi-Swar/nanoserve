@@ -329,5 +329,34 @@ def linear(x: torch.Tensor, w: torch.Tensor, b: torch.Tensor | None = None):
     return F.linear(x, w, b)
 
 
+# the repository root (server/kernels/ is two levels down)
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# The table a CUDA device runs with when NANOSERVE_GEMV_TABLE is unset, by
+# (device name, compute capability): only the card a table was measured and
+# token-gated on (docs/gemv_c1.md, docs/gemv_default.md). Anything else gets
+# no table by default.
+DEFAULT_TABLES = {
+    ("Tesla T4", (7, 5)): os.path.join(_ROOT, "results", "gemv_dispatch_t4.json"),
+}
+# NANOSERVE_GEMV_TABLE values that turn the table off, the default included
+OFF = ("", "0", "off", "false", "no")
+
+
+def env_unset() -> bool:
+    return "NANOSERVE_GEMV_TABLE" not in os.environ
+
+
 def table_path_from_env() -> str | None:
-    return os.environ.get("NANOSERVE_GEMV_TABLE") or None
+    """The table path NANOSERVE_GEMV_TABLE names, or None when it is unset
+    or one of OFF."""
+    v = os.environ.get("NANOSERVE_GEMV_TABLE")
+    if v is None or v.strip().lower() in OFF:
+        return None
+    return v
+
+
+def default_table(device_name: str, capability) -> str | None:
+    """The committed table for this card, or None (no entry, or the file is
+    not there, as in an installed package without results/)."""
+    path = DEFAULT_TABLES.get((device_name, tuple(capability)))
+    return path if path is not None and os.path.exists(path) else None

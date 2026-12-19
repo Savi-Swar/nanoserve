@@ -467,6 +467,27 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 # one of them fails the pin test until it is listed again here with its new
 # blob and reason; an unlisted change fails it outright.
 LATER = {
+    # the T4 skinny-GEMM table as the default (docs/gemv_default.md): with
+    # NANOSERVE_GEMV_TABLE unset a Tesla T4 (sm75) now loads it, so the T4
+    # sessions pinned here ran without what a T4 now runs by default;
+    # NANOSERVE_GEMV_TABLE=0 restores their setting. No other GPU (the L4
+    # sessions) gets a table, and an explicit path or kwarg acts as before
+    "server/decode_gemm.py": (
+        "76c4ed1ecf5c43fa7d9032c39994a75090499273",
+        "the device default when NANOSERVE_GEMV_TABLE is unset: the T4 table"
+        " on a Tesla T4 at sm75 only, not for tensor parallel, a pipeline"
+        " model, LoRA or a model with none of its shapes; report() gains"
+        " gemv_table_default",
+    ),
+    "server/engine.py": (
+        "c329cc45fa22264962eab4924f29d16df4da89d8",
+        "a comment above decode_gemm.apply: the table's T4 default; no code",
+    ),
+    "server/kernels/skinny_gemm.py": (
+        "a4494f54d16127a05f638f0ceb3fd406212e929f",
+        "DEFAULT_TABLES, default_table and env_unset added; table_path_from_env"
+        " reads 0, off, false, no and the empty string as off",
+    ),
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": (

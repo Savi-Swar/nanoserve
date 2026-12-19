@@ -4628,6 +4628,10 @@
   {
    "text": "100",
    "literal": "the roadmap's concurrency-1 target, 100% of vLLM's tokens per second; a goal, not a measurement"
+  },
+  {
+   "text": "19",
+   "literal": "the date the T4 table became the default (2026-12-19, docs/gemv_default.md); a date, not a measurement"
   }
  ]
 }
