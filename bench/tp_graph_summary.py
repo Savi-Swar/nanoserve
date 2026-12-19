@@ -36,7 +36,7 @@ ONE = "nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle"
 TP = ONE + "+tp2"
 
 # the prediction (docs/tp_graph.md)
-PRED_TP_OVER_ONE = (1.35, 1.75)  # serving at concurrency 32, in each order
+PRED_TP_OVER_ONE = (1.30, 1.70)  # serving at concurrency 32, in each order
 TARGET = 1.70  # the roadmap's two-GPU throughput over one GPU
 # what close_process prints when a rank's teardown watchdog fires
 WATCHDOG = "most recent call first"
