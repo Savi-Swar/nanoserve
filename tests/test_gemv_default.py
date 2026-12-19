@@ -155,3 +155,63 @@ def test_the_token_gate():
         assert r["variants"]["off"]["decode_gemm"]["gemv_table_entries"] == 0
     digest = hashlib.sha256(open(GATE, "rb").read()).hexdigest()[:16]
     assert digest == GATE_SHA16
+
+
+class _HeadModel(torch.nn.Module):
+    """A model whose only projection is Qwen2.5-1.5B's lm_head shape, on the
+    meta device: no memory, and a table shape apply() can match."""
+
+    def __init__(self):
+        super().__init__()
+        self.lm_head = torch.nn.Linear(1536, 151936, bias=False, device="meta")
+
+
+def _apply_on_t4(monkeypatch, model, env=None, gemv=None):
+    monkeypatch.delenv("NANOSERVE_GEMV_TABLE", raising=False)
+    if env is not None:
+        monkeypatch.setenv("NANOSERVE_GEMV_TABLE", env)
+    monkeypatch.setattr(decode_gemm, "warm", lambda m: None)
+    r = _Runner()
+    r.model = model
+    h = decode_gemm.apply(r, merge=False, gemv=gemv)
+    rep = h.report()
+    h.undo()
+    assert skinny_gemm.table() == {}
+    return rep
+
+
+def test_apply_on_a_t4_with_the_variable_unset_loads_the_default(monkeypatch, t4):
+    rep = _apply_on_t4(monkeypatch, _HeadModel())
+    assert rep["gemv_table_entries"] == 13
+    assert rep["gemv_modules"] == 1
+    assert rep["gemv_table_default"] is True
+    assert rep["notes"] == []
+
+
+@pytest.mark.parametrize("off", ["0", "off", ""])
+def test_apply_on_a_t4_with_the_variable_off_loads_nothing(monkeypatch, t4, off):
+    rep = _apply_on_t4(monkeypatch, _HeadModel(), env=off)
+    assert rep["gemv_table_entries"] == 0
+    assert rep["gemv_modules"] == 0
+    assert rep["gemv_table_default"] is False
+
+
+def test_apply_on_a_t4_with_a_model_of_other_shapes_stays_off(monkeypatch, t4):
+    from tests.tiny import tiny_runner
+
+    rep = _apply_on_t4(monkeypatch, tiny_runner().model)
+    assert rep["gemv_table_entries"] == 0
+    assert rep["gemv_modules"] == 0
+    assert rep["gemv_table_default"] is False
+    assert rep["notes"] == ["gemv default off: no table shape in this model"]
+
+
+def test_apply_on_a_t4_with_a_named_table_is_not_the_default(monkeypatch, t4):
+    # a named table loads whole, matched or not, as before the default
+    from tests.tiny import tiny_runner
+
+    for kw in ({"env": T4_TABLE}, {"gemv": T4_TABLE}):
+        rep = _apply_on_t4(monkeypatch, tiny_runner().model, **kw)
+        assert rep["gemv_table_entries"] == 13
+        assert rep["gemv_table_default"] is False
+        assert rep["notes"] == []

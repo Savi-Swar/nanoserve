@@ -18,7 +18,7 @@ when the variable named it.
 - The default also stays off for tensor parallel (the worker ranks would
   not swap), a pipeline-sharded model, LoRA adapters, and any model with
   none of the table's projection shapes. The table was built for
-  Qwen2.5-1.5B-Instruct.
+  Qwen2.5-1.5B-Instruct (see "One model's gate" below).
 - The server's info shows which way it went: `decode_gemm` reports
   `gemv_table_entries`, `gemv_modules`, `gemv_table_default` and a note
   when the default stayed off.
@@ -54,8 +54,12 @@ the 2026-12-18 session measured, the same table file (git blob
   T4's 70 W cap. At concurrency 1 the table's server held 81 and 93 MHz
   more than the engine without it, and the session cannot separate the
   two.
-- **One model.** Other models on a T4 match no table shape and run as
-  before. A table for them would need its own per-shape benchmark and
-  gate.
+- **One model's gate.** The table is keyed by projection shape, not by
+  model. A model with none of its shapes runs as before. A model with the
+  same shapes gets the table without a gate of its own: Qwen2-1.5B and
+  the other Qwen2.5 1.5B checkpoints (hidden 1536, intermediate 8960,
+  k/v width 256, vocabulary 151936). Only Qwen2.5-1.5B-Instruct was
+  gated and measured; `NANOSERVE_GEMV_TABLE=0` gives the others their
+  earlier setting.
 - **No deploy.** The public endpoint on :8790 runs on a Mac and gets no
   table.
