@@ -182,6 +182,13 @@ cap is recorded and the rest still run:
             nanoserve_tp on paged_fused in two orders; and the compiled engine
             with the tensor-core kernel on one GPU (the engine's best single
             GPU), same workload
+  tp_graph_l4
+            (not in the default parts) tensor parallel with CUDA graphs on
+            two GPUs (docs/tp_graph.md): the GPUs' list (tpg_topo.log), then
+            short prompts at concurrency 32, 3 runs, nanoserve_default on
+            one GPU against nanoserve_default_tp on two, both the compiled
+            engine with the tensor-core kernel (NANOSERVE_FUSED_ATTN=3) and
+            the captured prefill, in two orders
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -416,6 +423,29 @@ def tp_l4() -> dict:
         name = f"tp_{order}"
         rc[name] = compare(name, servers, TP_ENGINE, f"{SHORT_8_32} --tp 2", UNFUSED)
     rc["tp_best_one"] = compare("tp_best_one", "nanoserve", COMPILED, SHORT_8_32, TC)
+    return rc
+
+
+# the tp_graph_l4 part: (bench.compare servers) per order, the engine's
+# defaults on one GPU first, then the two-GPU server first
+TPG_ORDERS = {
+    "one_first": "nanoserve_default nanoserve_default_tp",
+    "tp_first": "nanoserve_default_tp nanoserve_default",
+}
+TPG_SHORT = "--workload short --concurrency 32 --runs 3"
+
+
+def tp_graph_l4() -> dict:
+    """The tp_graph_l4 part (docs/tp_graph.md); the part's rc per step."""
+    rc = {}
+    rc["tpg_topo"] = profile(
+        "tpg_topo",
+        "bash -c 'nvidia-smi -L; nvidia-smi topo -m; echo topo_rc=$?; nproc; free -g'",
+        cap_s=60,
+    )
+    for order, servers in TPG_ORDERS.items():
+        name = f"tpg_{order}"
+        rc[name] = compare(name, servers, COMPILED, f"{TPG_SHORT} --tp 2", TC)
     return rc
 
 
@@ -658,6 +688,8 @@ def main() -> int:
             )
     if "tp_l4" in PARTS:
         rc.update(tp_l4())
+    if "tp_graph_l4" in PARTS:
+        rc.update(tp_graph_l4())
     if "admitprof" in PARTS:
         rc["admitprof"] = profile(
             "admitprof",

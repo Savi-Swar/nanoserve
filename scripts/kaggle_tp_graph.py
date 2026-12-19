@@ -23,9 +23,16 @@ under its own cap:
               set in the environment, so every rank and the one-GPU path
               run it                                   (caps 25 and 35 min)
 
+    rehearsal the L4 session's part on the T4s: scripts/repro_t4.py with
+              NANOSERVE_PARTS=setup,tp_graph_l4 on Qwen2.5-3B in a fresh
+              clone, then bench.tp_graph_summary on its output (void by
+              design on T4s; the rest shows the part and the scorer work)
+                                                               (cap 50 min)
+
 PARTS picks which of the parts run (version 1 ran eager, graph and
 compiled, and the graphed ranks hung in teardown; version 2 runs graph,
-served, graph_f3, compiled and compiled_f3 after the fix).
+served, graph_f3, compiled and compiled_f3 after the fix; version 3 runs
+the rehearsal).
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
 each part prints its compact JSON between ===RESULT <name>=== and ===END===.
@@ -77,10 +84,9 @@ CAPS_S = {
     "compiled": 2100,
     "graph_f3": 1500,
     "compiled_f3": 2100,
+    "rehearsal": 3000,
 }
-PARTS = os.environ.get(
-    "NANOSERVE_PARTS", "graph served graph_f3 compiled compiled_f3"
-).split()
+PARTS = os.environ.get("NANOSERVE_PARTS", "rehearsal").split()
 SERVE = [
     ".venv/bin/python",
     "serve.py",
@@ -292,6 +298,65 @@ def served() -> int:
     return 0 if ok else 1
 
 
+REHEARSAL_REPO = "/tmp/nanoserve-rehearsal"
+REHEARSAL_OUT = f"{OUT}/rehearsal"
+
+
+def rehearsal() -> int:
+    """The tp_graph_l4 part as the L4 wrapper runs it, on the 3B model."""
+    t = time.time()
+    env = {
+        "NANOSERVE_MODEL": "Qwen/Qwen2.5-3B-Instruct",
+        "NANOSERVE_REPO": REHEARSAL_REPO,
+        "NANOSERVE_OUT": REHEARSAL_OUT,
+        "NANOSERVE_SHA": SHA,
+        "NANOSERVE_READY_TIMEOUT": "900",
+        "NANOSERVE_COMPARE_CAP_S": "900",
+        "NANOSERVE_PARTS": "setup,tp_graph_l4",
+    }
+    rc = sh(
+        f"{sys.executable} -u {REPO}/scripts/repro_t4.py",
+        CAPS_S["rehearsal"],
+        cwd="/kaggle/working",
+        env=env,
+        log=f"{OUT}/rehearsal.log",
+    )
+    # setup builds the vLLM venv under /kaggle/working, which Kaggle would
+    # save as output
+    sh("rm -rf /kaggle/working/venv-vllm", 300, cwd="/")
+    rc_score = sh(
+        f".venv/bin/python -m bench.tp_graph_summary {REHEARSAL_OUT} --ref {SHA} "
+        f"--out {OUT}/rehearsal_summary.json",
+        120,
+        log=f"{OUT}/rehearsal_score.log",
+    )
+    d = load(f"{OUT}/rehearsal_summary.json")
+    s = d.get("session") or {}
+    res = {
+        "rc": rc,
+        "rc_score": rc_score,
+        "part_minutes": minutes(t),
+        "steps": s.get("steps"),
+        "setup": s.get("setup"),
+        "gpus": len(s.get("gpus") or []),
+        "watchdog_logs": s.get("watchdog_logs"),
+        "items": {k: v.get("hit") for k, v in (d.get("items") or {}).items()},
+        "row": d.get("row"),
+    }
+    for o, x in (s.get("orders") or {}).items():
+        res[o] = {
+            "tp_over_one": x.get("tp_over_one"),
+            "apart": x.get("apart"),
+            **{
+                f"{a}_{k}": (x.get(a) or {}).get(k)
+                for a in ("one", "tp")
+                for k in ("mean", "runs", "errors", "tokens_ok", "ttft_p50_ms")
+            },
+        }
+    emit("rehearsal", res)
+    return 0 if rc == 0 and rc_score == 0 else 1
+
+
 def main() -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", SHA):
         raise SystemExit(f"SHA must be a full 40-hex commit, got {SHA!r}")
@@ -355,7 +420,8 @@ def main() -> int:
     # ------------------------------------------------------------ checks
     rcs = {}
     for name in PARTS:
-        rcs[name] = served() if name == "served" else check(name)
+        part = {"served": served, "rehearsal": rehearsal}.get(name)
+        rcs[name] = part() if part else check(name)
     emit("done", {"rcs": rcs, "minutes": minutes()})
     return 0
 

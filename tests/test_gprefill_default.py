@@ -566,11 +566,12 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "756a96f0401a31aafb529ee03555c19919a2ae73",
+        "ead0413c1e5fe5406dd11beb69338b218264f48c",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
-        " its environment alone (docs/gemv_c1.md)",
+        " its environment alone (docs/gemv_c1.md); the nanoserve_default_tp"
+        " server added (docs/tp_graph.md)",
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
@@ -583,9 +584,10 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "92a9ab9c54fe4c4ae8db8f7fc33e04c883a63a37",
-        "the gemv_gate and short_gemv parts and SHORT_1_8 added; every other"
-        " part unchanged",
+        "c198b2969b81b3633c548545944b60da5c953ab7",
+        "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
+        " tp_graph_l4 part added (docs/tp_graph.md); every other part"
+        " unchanged",
     ),
     "server/service.py": (
         "ff028b6e7e12a725fe9bf669dfd04c01926c8dc3",
