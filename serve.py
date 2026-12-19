@@ -231,9 +231,12 @@ def _spawn_tp(a, loras):
 
 
 def _tp_rank(rank, a, loras):
-    import torch.distributed as dist
-
-    from server.tensor_parallel import init_process, load_runner, worker_loop
+    from server.tensor_parallel import (
+        close_process,
+        init_process,
+        load_runner,
+        worker_loop,
+    )
 
     cuda = torch.cuda.is_available() and a.device in (None, "cuda")
     if cuda and torch.cuda.device_count() < a.tp:
@@ -255,7 +258,7 @@ def _tp_rank(rank, a, loras):
             _serve(a, model, loras)
             tp.send(("stop",))
     finally:
-        dist.destroy_process_group()
+        close_process(tp)
 
 
 def _serve(a, model, loras):

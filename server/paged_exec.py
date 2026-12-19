@@ -348,6 +348,9 @@ class PagedBatchState:
         # state operation so the workers' forwards line up with its own
         tp = getattr(model, "tp", None)
         self._tp = tp if tp is not None and tp.rank == 0 and tp.world > 1 else None
+        if callable(getattr(tp, "register", None)):
+            # every rank: close_process drops this state's graphs first
+            tp.register(self)
         if self._tp is not None:
             from .decode_gemm import is_merged
 

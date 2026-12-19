@@ -31,6 +31,7 @@ and a step on every rank is one replay (docs/tp_graph.md).
 from __future__ import annotations
 
 import os
+import weakref
 
 import torch
 import torch.distributed as dist
@@ -124,6 +125,25 @@ class TPControl:
         self.rank, self.world, self.group = rank, world, group
         self.mismatches = 0
         self.ops = 0
+        # this rank's batch states (PagedBatchState registers itself), so
+        # close_process can drop their CUDA graphs before the groups go
+        self._states: list = []
+
+    def register(self, state) -> None:
+        self._states.append(weakref.ref(state))
+
+    def drop_graphs(self) -> int:
+        """Release the captured decode and prefill graphs of every live
+        registered state; returns how many were dropped. A state used after
+        this runs its eager fused step."""
+        n = 0
+        for ref in self._states:
+            st = ref()
+            for name in ("_graphed", "_graph_prefill"):
+                if st is not None and getattr(st, name, None) is not None:
+                    setattr(st, name, None)
+                    n += 1
+        return n
 
     def send(self, op) -> None:
         dist.broadcast_object_list([op], src=0, group=self.group)
@@ -149,6 +169,29 @@ def init_process(rank: int, world: int, port: int, device_type: str):
     dist.init_process_group(backend, rank=rank, world_size=world, **kw)
     ctrl = dist.new_group(backend="gloo") if backend != "gloo" else dist.group.WORLD
     return dist.group.WORLD, TPControl(rank, world, ctrl)
+
+
+def close_process(tp: TPControl | None = None, wait_s: float = 20.0) -> None:
+    """End this rank's process groups. First the CUDA graphs of its batch
+    states are dropped and the device synchronized: their recordings hold
+    NCCL launches, and on the 12-19 Kaggle check ranks that had replayed
+    graphs did not leave destroy_process_group (docs/tp_graph.md). Then the
+    groups are destroyed under a watchdog: a rank still inside after wait_s
+    seconds prints every thread's stack to stderr and exits with code 1, so
+    a stuck rank never outlives its server holding a GPU."""
+    import faulthandler
+    import gc
+
+    if tp is not None:
+        tp.drop_graphs()
+    gc.collect()
+    if torch.cuda.is_available() and torch.cuda.is_initialized():
+        torch.cuda.synchronize()
+    faulthandler.dump_traceback_later(wait_s, exit=True)
+    try:
+        dist.destroy_process_group()
+    finally:
+        faulthandler.cancel_dump_traceback_later()
 
 
 def load_runner(

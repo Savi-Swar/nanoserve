@@ -12,7 +12,15 @@ under its own cap:
     eager     bench.tp_check, Qwen2.5-3B fp16, batch 16, 128 tokens, 3 runs:
               one T4 against two, eager (the 12-16 check)     (cap 20 min)
     graph     the same with --graphs                          (cap 25 min)
-    compiled  the same with --graphs --compile                (cap 35 min)
+    served    serve.py --tp 2 --engine paged_fused_graph on the 3B model:
+              ready, 4 completions, SIGTERM; records how long the server
+              took to exit, whether a rank's teardown watchdog fired, and
+              the GPU processes left afterwards                (cap 20 min)
+    compiled  the same as graph with --graphs --compile       (cap 35 min)
+
+PARTS picks which of eager, graph, served and compiled run (version 1 ran
+eager, graph and compiled, and the graphed ranks hung in teardown; version 2
+runs graph, served and compiled after the fix).
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
 each part prints its compact JSON between ===RESULT <name>=== and ===END===.
@@ -46,7 +54,20 @@ CHECK = (
     "--batch 16 --max-tokens 128 --runs 3"
 )
 CHECKS = {"eager": "", "graph": " --graphs", "compiled": " --graphs --compile"}
-CAPS_S = {"tests": 600, "eager": 1200, "graph": 1500, "compiled": 2100}
+CAPS_S = {"tests": 600, "eager": 1200, "graph": 1500, "served": 1200, "compiled": 2100}
+PARTS = os.environ.get("NANOSERVE_PARTS", "graph served compiled").split()
+SERVE = [
+    ".venv/bin/python",
+    "serve.py",
+    "--model",
+    "Qwen/Qwen2.5-3B-Instruct",
+    "--tp",
+    "2",
+    "--engine",
+    "paged_fused_graph",
+    "--port",
+    "8791",
+]
 # unset before anything runs: the package manager's, and every switch the
 # engines read, so each part runs the defaults it names
 UNSET = (
@@ -155,6 +176,95 @@ def check(name: str) -> int:
     return rc
 
 
+def _gpu_pids() -> list[str]:
+    q = out("nvidia-smi --query-compute-apps=pid --format=csv,noheader", cwd="/")
+    return [x.strip() for x in q.splitlines() if x.strip()]
+
+
+def served() -> int:
+    """Start a graphed tensor-parallel server, use it, stop it with SIGTERM
+    (what bench/compare.py sends), and see that every rank leaves."""
+    import signal
+    import urllib.request
+
+    t = time.time()
+    cap = CAPS_S["served"]
+    base = "http://127.0.0.1:8791"
+    res = {"cmd": " ".join(SERVE), "gpu_pids_before": _gpu_pids()}
+    log = open(f"{OUT}/served.log", "w")
+    p = subprocess.Popen(
+        SERVE, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
+    )
+    ready = False
+    while time.time() - t < cap - 240 and p.poll() is None:
+        try:
+            with urllib.request.urlopen(base + "/healthz", timeout=5) as r:
+                ready = r.status == 200
+        except Exception:  # noqa: BLE001
+            pass
+        if ready:
+            break
+        time.sleep(3)
+    res["ready"] = ready
+    res["ready_s"] = round(time.time() - t, 1)
+    done = 0
+    texts = []
+    for i in range(4 if ready else 0):
+        body = json.dumps(
+            {
+                "model": "Qwen/Qwen2.5-3B-Instruct",
+                "prompt": f"Count from {i} to {i + 5}:",
+                "max_tokens": 24,
+                "temperature": 0,
+            }
+        ).encode()
+        req = urllib.request.Request(
+            base + "/v1/completions",
+            data=body,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                texts.append(json.load(r)["choices"][0]["text"][:80])
+                done += 1
+        except Exception as ex:  # noqa: BLE001
+            texts.append(repr(ex)[:120])
+    res["completions_ok"] = done
+    res["texts"] = texts
+    res["gpu_pids_serving"] = _gpu_pids()
+    t_term = time.time()
+    if p.poll() is None:
+        p.send_signal(signal.SIGTERM)
+    try:
+        res["exit_code"] = p.wait(timeout=180)
+        res["exit_s"] = round(time.time() - t_term, 1)
+    except subprocess.TimeoutExpired:
+        res["exit_code"] = None
+        res["exit_s"] = None
+        os.killpg(p.pid, 9)
+        p.wait()
+    log.close()
+    time.sleep(5)
+    res["gpu_pids_after"] = _gpu_pids()
+    # left by any process of the server's group (an orphaned rank)
+    res["group_left"] = out(f"pgrep -g {p.pid} || true", cwd="/")
+    text = open(f"{OUT}/served.log", errors="replace").read()
+    res["watchdog_fired"] = "most recent call first" in text
+    res["tail"] = text.splitlines()[-6:]
+    res["part_minutes"] = minutes(t)
+    ok = (
+        ready
+        and done == 4
+        and res["exit_code"] == 0
+        and not res["gpu_pids_after"]
+        and not res["group_left"]
+        and not res["watchdog_fired"]
+    )
+    res["ok"] = ok
+    emit("served", res)
+    return 0 if ok else 1
+
+
 def main() -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", SHA):
         raise SystemExit(f"SHA must be a full 40-hex commit, got {SHA!r}")
@@ -216,7 +326,9 @@ def main() -> int:
         raise SystemExit("tests failed")
 
     # ------------------------------------------------------------ checks
-    rcs = {name: check(name) for name in CHECKS}
+    rcs = {}
+    for name in PARTS:
+        rcs[name] = served() if name == "served" else check(name)
     emit("done", {"rcs": rcs, "minutes": minutes()})
     return 0
 

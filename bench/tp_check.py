@@ -122,9 +122,12 @@ def _spread(v):
 
 
 def _rank(rank, a, port, q):
-    import torch.distributed as dist
-
-    from server.tensor_parallel import init_process, load_runner, worker_loop
+    from server.tensor_parallel import (
+        close_process,
+        init_process,
+        load_runner,
+        worker_loop,
+    )
 
     cuda = a.device == "cuda"
     group, tp = init_process(rank, a.tp, port, "cuda" if cuda else "cpu")
@@ -143,7 +146,19 @@ def _rank(rank, a, port, q):
             worker_loop(r)
             q.put(("worker", tp.mismatches))
     finally:
-        dist.destroy_process_group()
+        close_process(tp)
+
+
+def _reap(procs, wait_s: float = 60.0) -> None:
+    """Join the ranks; one still alive after wait_s would keep this process
+    (and a GPU) waiting at exit, so it is killed, and its exit code
+    (negative) fails the check."""
+    for pr in procs:
+        pr.join(timeout=wait_s)
+    for pr in procs:
+        if pr.is_alive():
+            pr.kill()
+            pr.join(timeout=30)
 
 
 def main(argv=None) -> int:
@@ -194,8 +209,7 @@ def main(argv=None) -> int:
     for _ in range(2 if a.tp > 1 else 1):
         m = q.get(timeout=3600)
         got[m[0]] = m[1:]
-    for pr in procs:
-        pr.join(timeout=60)
+    _reap(procs)
     out, tp_tps, tp_replays = got["lead"]
     exact = sum(x == y for x, y in zip(ref, out))
     first = None

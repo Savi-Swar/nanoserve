@@ -129,9 +129,12 @@ def _drive_graphed(runner):
 
 
 def _proc(rank, world, port, q):
-    import torch.distributed as dist
-
-    from server.tensor_parallel import init_process, load_runner, worker_loop
+    from server.tensor_parallel import (
+        close_process,
+        init_process,
+        load_runner,
+        worker_loop,
+    )
 
     torch.set_num_threads(1)
     group, tp = init_process(rank, world, port, "cpu")
@@ -149,7 +152,7 @@ def _proc(rank, world, port, q):
             worker_loop(r)
             q.put(("worker", tp.mismatches))
     finally:
-        dist.destroy_process_group()
+        close_process(tp)
 
 
 def test_tp2_with_graphs_asked_matches_unsharded_on_cpu():
@@ -169,3 +172,106 @@ def test_tp2_with_graphs_asked_matches_unsharded_on_cpu():
         assert p.exitcode == 0
     assert got["tokens"] == ref
     assert got["worker"] == 0
+
+
+# --- teardown (docs/tp_graph.md): graphs dropped, then a watched destroy ---
+
+
+class _St:
+    def __init__(self, graphed=None, prefill=None):
+        self._graphed, self._graph_prefill = graphed, prefill
+
+
+def test_drop_graphs_releases_every_live_state():
+    from server.tensor_parallel import TPControl
+
+    tp = TPControl(1, 2, None)
+    a, b, c = _St("g", "p"), _St("g"), _St()
+    gone = _St("g", "p")
+    for st in (a, b, c, gone):
+        tp.register(st)
+    del gone, st  # a dead reference is skipped
+    assert tp.drop_graphs() == 3
+    for st in (a, b, c):
+        assert st._graphed is None and st._graph_prefill is None
+    assert tp.drop_graphs() == 0
+
+
+@pytest.mark.parametrize("rank", [0, 1])
+def test_batch_states_register_on_every_rank(rank):
+    from server.paged_exec import PagedBatchState
+    from server.tensor_parallel import TPControl
+
+    class _Ctl(TPControl):
+        def send(self, op):
+            pass
+
+    r = tiny_runner()
+    r.tp = _Ctl(rank, 2, None)
+    st = PagedBatchState(r, num_blocks=32, block_size=4, fused=True)
+    assert [ref() for ref in r.tp._states] == [st]
+
+
+def test_close_process_drops_graphs_before_destroying(monkeypatch):
+    import faulthandler
+
+    from server import tensor_parallel as tpm
+
+    seen = []
+    st = _St("g", "p")
+    tp = tpm.TPControl(0, 2, None)
+    tp.register(st)
+    monkeypatch.setattr(
+        tpm.dist, "destroy_process_group", lambda: seen.append(st._graphed)
+    )
+    monkeypatch.setattr(
+        faulthandler, "dump_traceback_later", lambda s, exit: seen.append((s, exit))
+    )
+    monkeypatch.setattr(
+        faulthandler, "cancel_dump_traceback_later", lambda: seen.append("cancel")
+    )
+    tpm.close_process(tp, wait_s=7)
+    assert seen == [(7, True), None, "cancel"]
+
+
+def test_a_stuck_destroy_exits_with_code_1_and_the_stacks():
+    import subprocess
+
+    code = (
+        "import time, torch.distributed as dist\n"
+        "from server import tensor_parallel as tpm\n"
+        "dist.destroy_process_group = lambda: time.sleep(60)\n"
+        "tpm.close_process(None, wait_s=1)\n"
+        "print('returned')\n"
+    )
+    t0 = __import__("time").monotonic()
+    p = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=50
+    )
+    assert p.returncode == 1
+    assert __import__("time").monotonic() - t0 < 45
+    assert "returned" not in p.stdout
+    assert "most recent call first" in p.stderr and "close_process" in p.stderr
+
+
+class _Pr:
+    def __init__(self, stuck):
+        self.stuck, self.calls = stuck, []
+
+    def join(self, timeout=None):
+        self.calls.append(("join", timeout))
+
+    def is_alive(self):
+        return self.stuck and "kill" not in self.calls
+
+    def kill(self):
+        self.calls.append("kill")
+
+
+def test_tp_check_kills_a_rank_that_did_not_exit():
+    from bench.tp_check import _reap
+
+    ok, stuck = _Pr(False), _Pr(True)
+    _reap([ok, stuck], wait_s=5)
+    assert ok.calls == [("join", 5)]
+    assert stuck.calls == [("join", 5), "kill", ("join", 30)]
