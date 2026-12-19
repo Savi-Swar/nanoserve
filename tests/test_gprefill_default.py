@@ -479,6 +479,10 @@ LATER = {
         " model, LoRA or a model with none of its shapes; report() gains"
         " gemv_table_default",
     ),
+    "server/engine.py": (
+        "c329cc45fa22264962eab4924f29d16df4da89d8",
+        "a comment above decode_gemm.apply: the table's T4 default; no code",
+    ),
     "server/kernels/skinny_gemm.py": (
         "a4494f54d16127a05f638f0ceb3fd406212e929f",
         "DEFAULT_TABLES, default_table and env_unset added; table_path_from_env"
