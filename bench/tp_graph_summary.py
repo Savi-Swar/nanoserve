@@ -40,6 +40,10 @@ PRED_TP_OVER_ONE = (1.30, 1.70)  # serving at concurrency 32, in each order
 TARGET = 1.70  # the roadmap's two-GPU throughput over one GPU
 # what close_process prints when a rank's teardown watchdog fires
 WATCHDOG = "most recent call first"
+# bench.compare's server logs, one per server per concurrency, in each order
+LOGS = ("nanoserve_default_c32.log", "nanoserve_default_tp_c32.log")
+# nvidia-smi -L's name for an L4, up to the UUID ("NVIDIA L40S" is another GPU)
+L4_NAME = "NVIDIA L4 ("
 
 
 def _load(path: str):
@@ -107,6 +111,16 @@ def watchdog_logs(directory: str) -> list[str]:
     return hit
 
 
+def missing_logs(directory: str) -> list[str]:
+    """The server logs item 2 reads that are not there."""
+    return [
+        f"tpg_{o}/{n}"
+        for o in ORDERS
+        for n in LOGS
+        if not os.path.isfile(os.path.join(directory, "logs", f"tpg_{o}", n))
+    ]
+
+
 def session(directory: str) -> dict:
     j = lambda n: _load(os.path.join(directory, n))  # noqa: E731
     setup = j("setup.result.json") or {}
@@ -138,6 +152,7 @@ def session(directory: str) -> dict:
         "topology": topo,
         "orders": orders,
         "watchdog_logs": watchdog_logs(directory),
+        "missing_logs": missing_logs(directory),
     }
 
 
@@ -151,7 +166,7 @@ def valid(s: dict, ref: str) -> bool:
         v != 0 for v in s["steps"].values()
     ):
         return False
-    if len(s["gpus"]) != 2 or not all("NVIDIA L4" in g for g in s["gpus"]):
+    if len(s["gpus"]) != 2 or not all(L4_NAME in g for g in s["gpus"]):
         return False
     stats = [s["orders"][o][a] for o in ORDERS for a in ("one", "tp")]
     return all(
@@ -175,7 +190,11 @@ def predict(s: dict, ref: str) -> dict:
     rw = row(s, ref)
     return {
         "1": {"hit": valid(s, ref)},
-        "2": {"hit": s["watchdog_logs"] == [], "got": s["watchdog_logs"]},
+        # every server's log there, and none with the watchdog's stacks
+        "2": {
+            "hit": s["watchdog_logs"] == [] and s["missing_logs"] == [],
+            "got": {"watchdog": s["watchdog_logs"], "missing": s["missing_logs"]},
+        },
         "3": {"hit": all(_in(v, PRED_TP_OVER_ONE) for v in r), "got": r},
         "4": {"hit": rw["row"] == "missed", "got": rw["row"]},
     }

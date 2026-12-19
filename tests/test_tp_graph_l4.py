@@ -160,12 +160,50 @@ def test_a_missing_arm_voids_it(tmp_path):
     assert _hits(res)["1"] is False and res["row"]["row"] == "void"
 
 
-def test_a_watchdog_in_any_server_log_misses_item_2(tmp_path):
-    dump = "Fatal Python error: Aborted\n\nThread 0x1 (most recent call first):\n"
-    res = _sum(tmp_path, logs={"tp_first": {"nanoserve_default_tp_c32.log": dump}})
+DUMP = "Fatal Python error: Aborted\n\nThread 0x1 (most recent call first):\n"
+
+
+@pytest.mark.parametrize("order", ["one_first", "tp_first"])
+@pytest.mark.parametrize(
+    "log", ["nanoserve_default_c32.log", "nanoserve_default_tp_c32.log"]
+)
+def test_a_watchdog_in_any_server_log_misses_item_2(tmp_path, order, log):
+    res = _sum(tmp_path, logs={order: {log: DUMP}})
     assert _hits(res)["2"] is False
-    assert res["items"]["2"]["got"] == ["tpg_tp_first/nanoserve_default_tp_c32.log"]
+    assert res["items"]["2"]["got"] == {
+        "watchdog": [f"tpg_{order}/{log}"],
+        "missing": [],
+    }
     assert _hits(res)["1"] is True
+
+
+@pytest.mark.parametrize(
+    "gone",
+    [
+        "logs",
+        "logs/tpg_one_first",
+        "logs/tpg_tp_first/nanoserve_default_tp_c32.log",
+        "logs/tpg_one_first/nanoserve_default_c32.log",
+    ],
+)
+def test_item_2_needs_every_server_log(tmp_path, gone):
+    import shutil
+
+    d = _write(tmp_path / "s")
+    p = d / gone
+    shutil.rmtree(p) if p.is_dir() else p.unlink()
+    res = tg.summarize(str(d), REF)
+    assert _hits(res)["2"] is False and res["items"]["2"]["got"]["missing"]
+    assert res["items"]["2"]["got"]["watchdog"] == []
+
+
+@pytest.mark.parametrize(
+    "name", ["NVIDIA L40S", "NVIDIA L4S", "NVIDIA L40", "NVIDIA A10G"]
+)
+def test_only_an_l4_is_an_l4(tmp_path, name):
+    g = tuple(L4.format(i=i).replace("NVIDIA L4", name) for i in range(2))
+    res = _sum(tmp_path, gpus=g)
+    assert _hits(res)["1"] is False and res["row"]["row"] == "void"
 
 
 def test_the_scorer_reads_the_servers_bench_compare_names():
@@ -235,6 +273,64 @@ def test_the_wrapper_stops_at_its_deadline(monkeypatch):
     assert w.run([sys.executable, "-c", "pass"], cwd=".") == 124  # past it
     monkeypatch.setattr(w, "T0", time.time())
     assert w.run([sys.executable, "-c", "raise SystemExit(3)"], cwd=".") == 3
+
+
+def _fake_proc(root, envs):
+    for pid, env in envs.items():
+        d = root / str(pid)
+        d.mkdir(parents=True)
+        if env is not None:
+            (d / "environ").write_bytes(b"\0".join(x.encode() for x in env) + b"\0")
+    (root / "self").mkdir()
+    return root
+
+
+def test_tagged_finds_every_process_with_the_tag(tmp_path):
+    import os
+
+    from scripts import l4_tp_graph as w
+
+    tag = f"TPG_RUN_TAG={w.TAG}"
+    root = _fake_proc(
+        tmp_path / "proc",
+        {
+            11: ["PATH=/bin", tag],
+            12: [tag, "HOME=/root"],
+            13: ["PATH=/bin", f"TPG_RUN_TAG={w.TAG}x"],  # another tag
+            14: ["PATH=/bin"],
+            15: None,  # gone or unreadable
+            os.getpid(): [tag],  # the wrapper itself
+        },
+    )
+    assert sorted(w.tagged(str(root))) == [11, 12]
+    assert w.tagged(str(tmp_path / "none")) == []
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/environ").exists(), reason="Linux")
+def test_the_deadline_reaches_a_grandchild_in_its_own_session(monkeypatch, tmp_path):
+    import os
+
+    from scripts import l4_tp_graph as w
+
+    pidfile = tmp_path / "pid"
+    child = (
+        "import subprocess, sys, time\n"
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'],"
+        " start_new_session=True)\n"
+        f"open({str(pidfile)!r}, 'w').write(str(p.pid))\n"
+        "time.sleep(120)\n"
+    )
+    monkeypatch.setattr(w, "DEADLINE_S", 4)
+    monkeypatch.setattr(w, "T0", time.time())
+    assert w.run([sys.executable, "-c", child], cwd=".") == 124
+    pid = int(pidfile.read_text())
+    try:
+        os.kill(pid, 0)
+        with open(f"/proc/{pid}/stat") as f:
+            state = f.read().split()[2]
+        assert state == "Z", f"grandchild {pid} still alive ({state})"
+    except ProcessLookupError:
+        pass
 
 
 def test_the_deadline_caps_the_cost():

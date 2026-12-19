@@ -19,9 +19,14 @@ weight fetch in between:
 
 Needs two NVIDIA GPUs with 24 GB each (written for two L4s), 8 CPU cores,
 40 GB of host memory, about 40 GB of disk and network. About 28 minutes on
-two L4s. The whole run stops at DEADLINE_S, whatever is still running
-(killed by process group), so the session's cost has a ceiling; each
-compare session is also capped at 15 minutes. No secrets.
+two L4s. The whole run stops at DEADLINE_S, whatever is still running: every
+process the wrapper started carries TPG_RUN_TAG in its environment, and at
+the deadline each process in the container that has it is killed, in
+whatever session it sits (repro_t4.py starts each step in a new one, and a
+tensor-parallel server's ranks are multiprocessing children). Launch it
+with a Modal timeout just above the deadline (gpu_run.py's L4X2_39), so the
+container cannot outlive it either. Each compare session is also capped at
+15 minutes. No secrets.
 
 Output: /content/l4_tp_graph_out and /content/l4_tp_graph_out.tar.gz.
 """
@@ -33,6 +38,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 
 REPO_URL = "https://github.com/Savi-Swar/nanoserve.git"
 # the commit the run measures; NANOSERVE_SHA overrides it
@@ -47,6 +53,9 @@ PARTS = "tp_graph_l4"
 # 40 GB, about $1.6 at most (docs/tp_graph.md, the cost)
 DEADLINE_S = 38 * 60
 T0 = time.time()
+# in every child's environment, so the deadline can find all of them
+TAG = uuid.uuid4().hex
+PROC = "/proc"
 
 ENV = {
     "NANOSERVE_MODEL": MODEL,
@@ -63,22 +72,60 @@ def left() -> float:
     return DEADLINE_S - (time.time() - T0)
 
 
+def tagged(proc: str = PROC) -> list[int]:
+    """Every process but this one whose environment holds TAG."""
+    me, out = os.getpid(), []
+    want = f"TPG_RUN_TAG={TAG}".encode()
+    for name in os.listdir(proc) if os.path.isdir(proc) else []:
+        if not name.isdigit() or int(name) == me:
+            continue
+        try:
+            with open(os.path.join(proc, name, "environ"), "rb") as f:
+                if want in f.read().split(b"\0"):
+                    out.append(int(name))
+        except OSError:
+            pass
+    return out
+
+
+def kill_tagged(proc: str = PROC) -> list[int]:
+    """SIGKILL every tagged process, twice over a second (one may have
+    forked in between); returns the pids killed."""
+    hit = []
+    for _ in range(2):
+        for pid in tagged(proc):
+            try:
+                os.kill(pid, signal.SIGKILL)
+                hit.append(pid)
+            except OSError:
+                pass
+        time.sleep(1)
+    return hit
+
+
 def run(cmd: list[str], env: dict | None = None, cwd: str = BASE) -> int:
-    """cmd in its own session, stopped with its whole group at the deadline
-    (124)."""
+    """cmd in its own session; at the deadline its group and every tagged
+    process are killed (124)."""
     print(f"\n$ {' '.join(cmd)}  [{(time.time() - T0) / 60:.1f} min]", flush=True)
     if left() <= 0:
         print("DEADLINE: not started", flush=True)
         return 124
     p = subprocess.Popen(
-        cmd, cwd=cwd, env=dict(os.environ, **(env or {})), start_new_session=True
+        cmd,
+        cwd=cwd,
+        env=dict(os.environ, **(env or {}), TPG_RUN_TAG=TAG),
+        start_new_session=True,
     )
     try:
         return p.wait(timeout=left())
     except subprocess.TimeoutExpired:
         print(f"DEADLINE after {DEADLINE_S} s: stopping {cmd[:3]}", flush=True)
-        os.killpg(p.pid, signal.SIGKILL)
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
         p.wait()
+        print(f"DEADLINE: killed tagged pids {kill_tagged()}", flush=True)
         return 124
 
 
