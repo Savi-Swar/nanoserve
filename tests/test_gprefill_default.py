@@ -524,10 +524,30 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "80e4c6767e6681150063ac8cab9853103a6bee88",
+        "fb2e8767effecf2b52ee4daf47d658ac88f6254c",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
-        " default; the all-base replay choice, under self.lora",
+        " default; the all-base replay choice, under self.lora; tensor"
+        " parallel's init op carries the graph settings and graphs are"
+        " allowed there, under self._tp (docs/tp_graph.md)",
+    ),
+    # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
+    # moved into a helper, the same in-place call, and a graph break under
+    # dynamo; the eager --tp engines run the same ops
+    "server/tensor_parallel.py": (
+        "910a33b50e4aab912a77a84b112b68201b9d3688",
+        "RowParallelLinear's all-reduce through _all_reduce, the same"
+        " dist.all_reduce, wrapped in torch.compiler.disable; docstring",
+    ),
+    "serve.py": (
+        "12773516d76c0d6c8bd8455d6ebc74771565b6cf",
+        "TP_ENGINES: --tp also accepts paged_fused_graph and"
+        " paged_fused_graph_compiled; paged and paged_fused unchanged",
+    ),
+    "bench/tp_check.py": (
+        "7078b374eac544223769d08d69fa110054ce395b",
+        "--graphs and --compile added, off by default; without them each run"
+        " builds a fresh eager state as before; graph_steps in the result",
     ),
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
