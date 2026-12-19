@@ -524,30 +524,37 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "fb2e8767effecf2b52ee4daf47d658ac88f6254c",
+        "88712c557884a6ec69807b7e01a7bf5a84c4fdee",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
         " parallel's init op carries the graph settings and graphs are"
-        " allowed there, under self._tp (docs/tp_graph.md)",
+        " allowed there, under self._tp; a state registers with a tensor-parallel"
+        " control (tp.register) when it has one, which no single-device"
+        " session has (docs/tp_graph.md)",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
     # moved into a helper, the same in-place call, and a graph break under
     # dynamo; the eager --tp engines run the same ops
     "server/tensor_parallel.py": (
-        "910a33b50e4aab912a77a84b112b68201b9d3688",
+        "9cc674344628524862f0a95e8c33efa15a21c71a",
         "RowParallelLinear's all-reduce through _all_reduce, the same"
-        " dist.all_reduce, wrapped in torch.compiler.disable; docstring",
+        " dist.all_reduce, wrapped in torch.compiler.disable; docstring;"
+        " TPControl.register/drop_graphs and close_process, the ranks'"
+        " teardown (graphs dropped, then a watched destroy_process_group)",
     ),
     "serve.py": (
-        "12773516d76c0d6c8bd8455d6ebc74771565b6cf",
+        "a03a49aa74696ea7d658f6454e70a2df3b625654",
         "TP_ENGINES: --tp also accepts paged_fused_graph and"
-        " paged_fused_graph_compiled; paged and paged_fused unchanged",
+        " paged_fused_graph_compiled; paged and paged_fused unchanged; a TP"
+        " rank ends through close_process, not destroy_process_group",
     ),
     "bench/tp_check.py": (
-        "7078b374eac544223769d08d69fa110054ce395b",
+        "555d7f1a85a7f835e3e09b8fcac6024b03cfa149",
         "--graphs and --compile added, off by default; without them each run"
-        " builds a fresh eager state as before; graph_steps in the result",
+        " builds a fresh eager state as before; graph_steps in the result;"
+        " ranks end through close_process and a rank alive after the join"
+        " is killed (_reap)",
     ),
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study

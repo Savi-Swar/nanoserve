@@ -17,10 +17,15 @@ under its own cap:
               took to exit, whether a rank's teardown watchdog fired, and
               the GPU processes left afterwards                (cap 20 min)
     compiled  the same as graph with --graphs --compile       (cap 35 min)
+    graph_f3, compiled_f3
+              graph and compiled with NANOSERVE_FUSED_ATTN=3 (the
+              tensor-core attention kernel the one-GPU best engine runs):
+              set in the environment, so every rank and the one-GPU path
+              run it                                   (caps 25 and 35 min)
 
-PARTS picks which of eager, graph, served and compiled run (version 1 ran
-eager, graph and compiled, and the graphed ranks hung in teardown; version 2
-runs graph, served and compiled after the fix).
+PARTS picks which of the parts run (version 1 ran eager, graph and
+compiled, and the graphed ranks hung in teardown; version 2 runs graph,
+served, graph_f3, compiled and compiled_f3 after the fix).
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
 each part prints its compact JSON between ===RESULT <name>=== and ===END===.
@@ -53,9 +58,29 @@ CHECK = (
     ".venv/bin/python -m bench.tp_check --model Qwen/Qwen2.5-3B-Instruct --tp 2 "
     "--batch 16 --max-tokens 128 --runs 3"
 )
-CHECKS = {"eager": "", "graph": " --graphs", "compiled": " --graphs --compile"}
-CAPS_S = {"tests": 600, "eager": 1200, "graph": 1500, "served": 1200, "compiled": 2100}
-PARTS = os.environ.get("NANOSERVE_PARTS", "graph served compiled").split()
+CHECKS = {
+    "eager": "",
+    "graph": " --graphs",
+    "compiled": " --graphs --compile",
+    "graph_f3": " --graphs",
+    "compiled_f3": " --graphs --compile",
+}
+CHECK_ENV = {
+    "graph_f3": {"NANOSERVE_FUSED_ATTN": "3"},
+    "compiled_f3": {"NANOSERVE_FUSED_ATTN": "3"},
+}
+CAPS_S = {
+    "tests": 600,
+    "eager": 1200,
+    "graph": 1500,
+    "served": 1200,
+    "compiled": 2100,
+    "graph_f3": 1500,
+    "compiled_f3": 2100,
+}
+PARTS = os.environ.get(
+    "NANOSERVE_PARTS", "graph served graph_f3 compiled compiled_f3"
+).split()
 SERVE = [
     ".venv/bin/python",
     "serve.py",
@@ -159,6 +184,7 @@ def check(name: str) -> int:
     rc = sh(
         f"{CHECK}{CHECKS[name]} --label t4_{name}",
         CAPS_S[name],
+        env=CHECK_ENV.get(name),
         log=f"{OUT}/{name}.log",
     )
     d = load(f"{REPO}/results/tp_check_t4_{name}.json")
@@ -166,6 +192,7 @@ def check(name: str) -> int:
         with open(f"{OUT}/tp_check_t4_{name}.json", "w") as f:
             json.dump(d, f, indent=1)
     res = {"rc": rc, "minutes": minutes(), "part_minutes": minutes(t)}
+    res["env"] = CHECK_ENV.get(name, {})
     res.update({k: d.get(k) for k in KEYS})
     for k in ("single_tok_s", "tp_tok_s"):
         v = d.get(k) or {}
