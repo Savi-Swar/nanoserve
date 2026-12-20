@@ -163,3 +163,16 @@ def test_tensor_index_writes_each_layer_its_own_pool(monkeypatch, fused):
         assert torch.equal(ps.key[li], cs.key[li])
         assert torch.equal(ps.val[li], cs.val[li])
     assert not torch.equal(cs.key[0], cs.key[1])
+
+
+def test_the_fused_path_compiles_the_same_graphs(monkeypatch):
+    """The fused block reads layer_idx outside dynamo already, so the fused
+    path (the compiled sessions and the served default) compiled one graph
+    set for all layers before, and compiles the same count now."""
+    counts = {
+        ti: _capture_on_cpu(monkeypatch, 4, [1, 2, 4], tensor_index=ti, fused=True)[0]
+        for ti in (False, True)
+    }
+    assert counts[False] == counts[True] > 0
+    eight = _capture_on_cpu(monkeypatch, 8, [1, 2, 4], tensor_index=True, fused=True)
+    assert eight[0] == counts[True]

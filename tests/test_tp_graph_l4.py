@@ -373,7 +373,7 @@ def test_the_wrapper_pins_the_part():
         pytest.skip("shallow checkout")
     assert git("merge-base", "--is-ancestor", REF, "HEAD").returncode == 0
     assert "def tp_graph_l4()" in git("show", f"{REF}:scripts/repro_t4.py").stdout
-    # nothing the session runs has changed since the pin
+    # nothing the session runs has changed since the pin,
     ran = (
         "scripts/repro_t4.py",
         "bench/compare.py",
@@ -381,8 +381,16 @@ def test_the_wrapper_pins_the_part():
         "server",
         "serve.py",
     )
+    # beyond the later changes listed with their blobs (the same registry
+    # the other pins read)
+    from tests.test_gprefill_default import listed_violations
+
     changed = git("diff", "--name-only", REF, "HEAD", "--", *ran).stdout.split()
-    assert changed == []
+
+    def blob(f):
+        return git("rev-parse", f"HEAD:{f}").stdout.strip()
+
+    assert listed_violations(changed, blob) == []
 
 
 # the prediction as pushed before the session; an outcome or addendum goes
