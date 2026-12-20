@@ -3589,7 +3589,10 @@
   },
   {
    "text": "29",
-   "expr": "j('results/lora_kernel_check_t4.json')['cells'][1]['rows_equal']",
+   "expr": [
+    "j('results/lora_kernel_check_t4.json')['cells'][1]['rows_equal']",
+    "100*(1-j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve']['ttft_ms_warm_mean']/j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean'])"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -4682,6 +4685,10 @@
   {
    "text": "0.54",
    "literal": "each rank's share of one GPU's bytes per step at 7B (6.5 GB of layers plus the 1.1 GB LM head of 14.2 GB, docs/tp_graph.md): arithmetic from the model's sizes, not a measurement"
+  },
+  {
+   "text": "99.9",
+   "literal": "the roadmap's original uptime target for the public endpoint over 90 days, replaced by the 72-hour soak on 2026-12-04: not a measurement"
   }
  ]
 }
