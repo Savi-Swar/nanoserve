@@ -237,18 +237,46 @@ def _decoder_layers(model) -> list:
     return list(getattr(inner, "layers", []))
 
 
+# what compiled_layers hands torch.compile; the CPU recompile test sets
+# "eager", which keeps dynamo's guards and recompiles but skips inductor
+COMPILE_BACKEND = "inductor"
+# while the layers are compiled, each attention module's int layer_idx is a
+# 0-d CPU tensor, so dynamo does not guard on it (False: the old int, kept
+# for the test that counts the per-layer recompiles it caused)
+TENSOR_LAYER_INDEX = True
+
+
+def _indexed_modules(layers) -> list:
+    """The modules under the decoder layers that carry an int layer_idx (the
+    attention modules, which pass it to the cache's update)."""
+    return [
+        m
+        for layer in layers
+        for m in layer.modules()
+        if type(getattr(m, "layer_idx", None)) is int
+    ]
+
+
 @contextlib.contextmanager
 def compiled_layers(model):
     """Swap each decoder layer's forward and the final norm's for
     torch.compile'd versions for the duration of the block, then restore the
     plain ones. The layers share one code object, and with inbuilt nn.Module
     inlining (torch >= 2.5) their parameters are graph inputs, so all of them
-    reuse one compiled graph per input shape. The recompile limit is raised
-    for the block because each graph bucket is a new batch size."""
+    can reuse one compiled graph per input shape. One int still differs per
+    layer: the attention's layer_idx, which dynamo guards as a constant, so
+    each layer used to take its own cache entry (layers x buckets entries,
+    past the limit of 64 at 28 layers and 9 buckets: the rest ran eager).
+    For the block each layer_idx is a 0-d CPU tensor instead (a graph input,
+    no value guard) and the cache reads it outside dynamo
+    (NanoPagedCache.update, fused_rope_attention._paged_block). The recompile
+    limit is raised for the block because each graph bucket is a new batch
+    size."""
     import torch._dynamo
     import torch._inductor.config as icfg
 
-    mods = _decoder_layers(model)
+    layers = _decoder_layers(model)
+    mods = list(layers)
     norm = getattr(getattr(model, "model", model), "norm", None)
     if norm is not None:
         mods.append(norm)
@@ -259,13 +287,21 @@ def compiled_layers(model):
     torch._dynamo.config.cache_size_limit = max(prev[0], 64)
     if prev[1] is not None:
         icfg.emulate_precision_casts = True
+    indexed = _indexed_modules(layers) if TENSOR_LAYER_INDEX else []
     try:
+        for m in indexed:
+            m.layer_idx = torch.tensor(m.layer_idx, device="cpu")
         for mod in mods:
-            mod.forward = torch.compile(mod.forward, dynamic=False)
+            mod.forward = torch.compile(
+                mod.forward, dynamic=False, backend=COMPILE_BACKEND
+            )
         yield mods
     finally:
         for mod in mods:
             mod.__dict__.pop("forward", None)
+        for m in indexed:
+            if isinstance(m.layer_idx, torch.Tensor):
+                m.layer_idx = int(m.layer_idx)
         torch._dynamo.config.cache_size_limit = prev[0]
         if prev[1] is not None:
             icfg.emulate_precision_casts = prev[1]

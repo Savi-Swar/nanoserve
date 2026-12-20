@@ -125,10 +125,16 @@ class NanoPagedCache(DynamicCache):
             )
         return self._mirrors[k]
 
+    # Outside dynamo (kernels/graph_step.compiled_layers): a traced update
+    # indexes the pool list with the layer's index, which makes dynamo guard
+    # on that index and compile every layer separately. Called eagerly, the
+    # index (a 0-d tensor while the layers are compiled) is read here.
+    @torch.compiler.disable
     def update(self, key_states, value_states, layer_idx, cache_kwargs=None, **_kwargs):
         # transformers 5.25 passes the attention kwargs as `kwargs=`; older
         # versions passed `cache_kwargs`. Neither is needed here.
         # key_states/value_states: [B, H_kv, 1, D], rope already applied
+        layer_idx = int(layer_idx)
         kf = self._store._flat(self._store.key[layer_idx])
         vf = self._store._flat(self._store.val[layer_idx])
         tables, lens, slots = self._on(kf.device)
@@ -143,6 +149,7 @@ class NanoPagedCache(DynamicCache):
         layer (kernels/fused_rope_attention.py): the layer's flat pools, the
         tables, lengths BEFORE this token, write slots, block size, and the
         max length AFTER this token. No pool write here: the kernel does it."""
+        layer_idx = int(layer_idx)
         kf = self._store._flat(self._store.key[layer_idx])
         vf = self._store._flat(self._store.val[layer_idx])
         tables, lens, slots = self._on(kf.device)
