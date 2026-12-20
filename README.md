@@ -1391,8 +1391,9 @@ generated or mapped to a committed result.
   8, so the server sheds what the rate limiter lets through. Two burst
   requests got a `502` from the tunnel: one at `2026-12-06T03:17:16Z` while
   the Mac was awake (cause unknown), one at `12:41:49Z` while it slept. The
-  roadmap's 99.9% over 90 days is not met and not claimed: a 24/7
-  endpoint needs always-on hardware, such as a rented GPU.
+  roadmap's 99.9% over 90 days was replaced on 2026-12-04 by this 72-hour
+  soak, and no availability target is claimed: a 24/7 endpoint needs
+  always-on hardware, such as a rented GPU.
   The outside probe shows the same split: 97.70% of probes up while the host
   was awake against 61.87% overall (above).
 - **At peak throughput vLLM is far ahead.** In the T4 engine ladder's

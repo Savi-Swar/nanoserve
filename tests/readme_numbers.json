@@ -4688,7 +4688,7 @@
   },
   {
    "text": "99.9",
-   "literal": "the roadmap's uptime target for the public endpoint over 90 days, not a measurement"
+   "literal": "the roadmap's original uptime target for the public endpoint over 90 days, replaced by the 72-hour soak on 2026-12-04: not a measurement"
   }
  ]
 }
