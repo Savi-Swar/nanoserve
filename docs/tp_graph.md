@@ -147,3 +147,67 @@ the same session, so the 12-16 "not called" case does not arise.
 
 The bands are in `bench/tp_graph_summary.py`, which scores the session's
 files; `tests/test_tp_graph_l4.py` holds this doc and the scorer together.
+
+## 2026-12-20: the outcome
+
+The session: call `fc-01MA8BHEKTVTFMMH96TA67FC9W` on gpu-run's `L4X2_39`
+(two L4s, 8 cores, 40 GB, a 39-minute container cap), spawned at 23:52:35Z
+on 12-19, after this prediction was pushed (23:25:38Z) and after the
+verifier cleared `35a7b58` for the spawn. The uploaded wrapper is
+`scripts/l4_tp_graph.py` at `35a7b58` unmodified (REF `0328ffed42ea`). Its
+setup ran at that commit with a clean tree and rc 0/0/0, and every step
+returned rc 0. Before the spawn the verifier asked for two changes to how
+the session stops, and both are in `35a7b58`: the wrapper's deadline now
+kills every process it started, and Modal's own cap is 39 minutes. Neither
+came into play: the run finished well inside both. The log lists two L4s;
+`nvidia-smi topo -m` failed again (`topo_rc=255`), so how they are joined
+is still unknown. The bundle (sha256 `633ccd06ea58b2b2…`) is in
+[session](../results/tp_graph_l4/session/), scored into
+[summary.json](../results/tp_graph_l4/summary.json).
+
+| item | prediction | one GPU first | two GPUs first | hit |
+| --- | --- | --- | --- | --- |
+| 1 | the run as written | yes | yes | yes |
+| 2 | no teardown watchdog | all four server logs present, none | (both orders) | yes |
+| 3 | two over one, c32: 1.30 to 1.70 | 1.431 | 1.436 | yes |
+| 4 | the 1.7x row missed | missed | missed | yes |
+
+Four of four.
+
+**The row is missed.** At concurrency 32 two L4s serve 708.5 and 710.9
+tokens/s in the two orders, against 494.9 and 494.9 for one L4 with the
+same engine and the same defaults: 1.431 and 1.436 times, not 1.70. Every
+two-GPU range is apart from the one-GPU range of its order. The
+prediction's centre was near 1.5; the result is in the lower half of its
+band.
+
+Reported, not predicted:
+
+- The decode step (TPOT p50, the median of the three runs) falls from 62.7
+  and 62.7 ms on one L4 to 43.9 and 43.6 on two. With each rank reading 0.54
+  of one GPU's bytes, the part of the two-GPU step that does not split is
+  10.0 and 9.8 ms: about the T4 rehearsal's 10.3, at the top of the 6 to 11
+  ms the prediction allowed. Fewer all-reduces and 8 cores did not shrink
+  it. For 1.70 at a 62.7 ms one-GPU step, the two-GPU step would need to
+  be 36.9 ms, so that part would have to fall to about 3 ms; the
+  all-reduces, the control broadcast to rank 1 before each step and the
+  host's scheduling are where it would have to come from. Not measured
+  one by one.
+- Time to first token at concurrency 32 (p50): 309.7 and 306.8 ms on one
+  L4, 205.5 and 208.0 on two.
+- GPU 0's loaded clock: 1,280 and 1,268 MHz on one L4, 1,626 and 1,630 on
+  the two-GPU arm's rank 0, which reads about half the bytes per step; both
+  arms hit the L4's power cap (`sw_power_cap`). The sampler reads GPU 0
+  only.
+- 26 of 32 prompts gave identical text on both arms in each order (fp16
+  sums in another order, as in the T4 checks), and every request on both
+  arms generated its 128 tokens.
+- Beside 12-16's session (another session, so not a paired ratio): the
+  one-GPU arm with the engine's defaults served 494.9 here against 492.4
+  for the compiled arm without them then, and two L4s with graphs serve
+  about 1.47 to 1.49 times what two L4s served without graphs (475.0 and
+  485.2).
+- Time and cost: setup 1.8 minutes and the part 13.5, by the part's own
+  clocks, so the session was about half the 28 minutes estimated. The
+  dashboard read $10.39 of credit left before the spawn and $9.75 after,
+  $0 in charges: about $0.64. TP work in total: about $3.96 of the $5 cap.

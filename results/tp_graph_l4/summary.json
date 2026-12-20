@@ -1,0 +1,112 @@
+{
+ "session": {
+  "setup": {
+   "sha": "0328ffed42ea7244e5e5d3e95596dc90121c8d25",
+   "dirty": "",
+   "rc_checkout": 0,
+   "rc_sync": 0,
+   "rc_vllm": 0,
+   "nanoserve": "2.15.0+cu132 5.25.1 NVIDIA L4"
+  },
+  "steps": {
+   "tpg_topo": 0,
+   "tpg_one_first": 0,
+   "tpg_tp_first": 0
+  },
+  "gpus": [
+   "GPU 0: NVIDIA L4 (UUID: GPU-e8d88aa5-4eaf-c35d-78a7-0953c93b0735)",
+   "GPU 1: NVIDIA L4 (UUID: GPU-fb170378-89b6-c1bf-72e0-9c65ef62d07f)"
+  ],
+  "topology": "GPU 0: NVIDIA L4 (UUID: GPU-e8d88aa5-4eaf-c35d-78a7-0953c93b0735)\nGPU 1: NVIDIA L4 (UUID: GPU-fb170378-89b6-c1bf-72e0-9c65ef62d07f)\n\t\u001b[4mGPU0\tGPU1\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\nFailed to run topology matrix: Unknown Error\n\ntopo_rc=255\n8\n               total        used        free      shared  buff/cache   available\nMem:             336           0         336           0           0         336\nSwap:              0           0           0\n",
+  "orders": {
+   "one_first": {
+    "one": {
+     "runs": 3,
+     "mean": 494.9414503612336,
+     "min": 494.5714103872014,
+     "max": 495.4699734345597,
+     "ttft_p50_ms": 309.6801599999992,
+     "tpot_p50_ms": 62.679473035433105,
+     "errors": 0,
+     "tokens_ok": true,
+     "gpu0_mhz_loaded": 1279.6551724137933,
+     "gpu0_temp_c_max": 80.19
+    },
+    "tp": {
+     "runs": 3,
+     "mean": 708.4970048663341,
+     "min": 706.7930930123072,
+     "max": 711.3139107823135,
+     "ttft_p50_ms": 205.46969949998584,
+     "tpot_p50_ms": 43.88851185039341,
+     "errors": 0,
+     "tokens_ok": true,
+     "gpu0_mhz_loaded": 1626.0,
+     "gpu0_temp_c_max": 79.19
+    },
+    "tp_over_one": 1.4314763985704506,
+    "apart": true
+   },
+   "tp_first": {
+    "one": {
+     "runs": 3,
+     "mean": 494.93557917090544,
+     "min": 494.3297067990159,
+     "max": 495.4210595780369,
+     "ttft_p50_ms": 306.82588749999695,
+     "tpot_p50_ms": 62.70596251181091,
+     "errors": 0,
+     "tokens_ok": true,
+     "gpu0_mhz_loaded": 1268.103448275862,
+     "gpu0_temp_c_max": 80.62
+    },
+    "tp": {
+     "runs": 3,
+     "mean": 710.9015489591862,
+     "min": 710.0810855486352,
+     "max": 711.6257052020954,
+     "ttft_p50_ms": 207.9982425000253,
+     "tpot_p50_ms": 43.6367653503938,
+     "errors": 0,
+     "tokens_ok": true,
+     "gpu0_mhz_loaded": 1630.5,
+     "gpu0_temp_c_max": 81.25
+    },
+    "tp_over_one": 1.4363516766162934,
+    "apart": true
+   }
+  },
+  "watchdog_logs": [],
+  "missing_logs": []
+ },
+ "items": {
+  "1": {
+   "hit": true
+  },
+  "2": {
+   "hit": true,
+   "got": {
+    "watchdog": [],
+    "missing": []
+   }
+  },
+  "3": {
+   "hit": true,
+   "got": [
+    1.4314763985704506,
+    1.4363516766162934
+   ]
+  },
+  "4": {
+   "hit": true,
+   "got": "missed"
+  }
+ },
+ "row": {
+  "row": "missed",
+  "got": [
+   1.4314763985704506,
+   1.4363516766162934
+  ]
+ }
+}

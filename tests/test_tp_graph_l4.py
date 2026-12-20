@@ -353,7 +353,9 @@ def test_the_doc_quotes_the_scorer():
     assert "| 4 | the 1.7x row is missed |" in doc
     assert f"at least {tg.TARGET:.2f} times" in doc
     assert "38 minutes after it starts" in doc and "$1.68 is left" in doc
-    rows = re.findall(r"^\| (\d) +\|", DOC.read_text(), re.M)
+    rows = re.findall(
+        r"^\| (\d) +\|", DOC.read_bytes()[:PREDICTION_BYTES].decode(), re.M
+    )
     assert rows == ["1", "2", "3", "4"]  # fmt: skip
 
 
@@ -395,3 +397,55 @@ def test_the_prediction_is_frozen():
     raw = DOC.read_bytes()
     assert len(raw) >= PREDICTION_BYTES
     assert hashlib.sha256(raw[:PREDICTION_BYTES]).hexdigest() == PREDICTION_SHA256
+
+
+# --- the outcome (docs/tp_graph.md, 2026-12-20) -----------------------------
+
+RES = ROOT / "results" / "tp_graph_l4"
+
+
+def test_the_committed_summary_is_the_scorer_on_the_committed_session():
+    got = tg.summarize(str(RES / "session"), REF)
+    want = json.loads((RES / "summary.json").read_text())
+    assert json.loads(json.dumps(got)) == want
+    assert {k: v["hit"] for k, v in want["items"].items()} == dict.fromkeys(
+        "1234", True
+    )
+    assert want["row"]["row"] == "missed"
+    assert want["session"]["setup"]["sha"].startswith(REF)
+
+
+def test_the_outcome_quotes_the_summary():
+    s = json.loads((RES / "summary.json").read_text())["session"]
+    o = {k: s["orders"][k] for k in tg.ORDERS}
+    raw = DOC.read_bytes()
+    out = " ".join(raw[PREDICTION_BYTES:].decode().split())
+    assert out.startswith("## 2026-12-20: the outcome")
+    f = lambda v, n=1: f"{v:.{n}f}"  # noqa: E731
+    r = [f(o[k]["tp_over_one"], 3) for k in tg.ORDERS]
+    assert f"| 3 | two over one, c32: 1.30 to 1.70 | {r[0]} | {r[1]} | yes |" in out
+    tp = [f(o[k]["tp"]["mean"]) for k in tg.ORDERS]
+    one = [f(o[k]["one"]["mean"]) for k in tg.ORDERS]
+    assert f"two L4s serve {tp[0]} and {tp[1]} tokens/s" in out
+    assert f"against {one[0]} and {one[1]} for one L4" in out
+    assert f"{r[0]} and {r[1]} times, not 1.70" in out
+    tpot1 = [f(o[k]["one"]["tpot_p50_ms"]) for k in tg.ORDERS]
+    tpot2 = [f(o[k]["tp"]["tpot_p50_ms"]) for k in tg.ORDERS]
+    assert (
+        f"falls from {tpot1[0]} and {tpot1[1]} ms on one L4 to {tpot2[0]} and {tpot2[1]} on two"
+        in out
+    )
+    rest = [
+        f(o[k]["tp"]["tpot_p50_ms"] - 0.54 * o[k]["one"]["tpot_p50_ms"])
+        for k in tg.ORDERS
+    ]
+    assert f"does not split is {rest[0]} and {rest[1]} ms" in out
+    ttft = [f(o[k][a]["ttft_p50_ms"]) for a in ("one", "tp") for k in tg.ORDERS]
+    assert (
+        f"{ttft[0]} and {ttft[1]} ms on one L4, {ttft[2]} and {ttft[3]} on two" in out
+    )
+    mhz = [
+        f"{o[k][a]['gpu0_mhz_loaded']:,.0f}" for a in ("one", "tp") for k in tg.ORDERS
+    ]
+    assert f"{mhz[0]} and {mhz[1]} MHz on one L4, {mhz[2]} and {mhz[3]} on" in out
+    assert all(o[k]["apart"] for k in tg.ORDERS)

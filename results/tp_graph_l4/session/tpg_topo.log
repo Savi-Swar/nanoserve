@@ -1,0 +1,10 @@
+GPU 0: NVIDIA L4 (UUID: GPU-e8d88aa5-4eaf-c35d-78a7-0953c93b0735)
+GPU 1: NVIDIA L4 (UUID: GPU-fb170378-89b6-c1bf-72e0-9c65ef62d07f)
+	[4mGPU0	GPU1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+Failed to run topology matrix: Unknown Error
+
+topo_rc=255
+8
+               total        used        free      shared  buff/cache   available
+Mem:             336           0         336           0           0         336
+Swap:              0           0           0
