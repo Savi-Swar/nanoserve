@@ -3589,7 +3589,10 @@
   },
   {
    "text": "29",
-   "expr": "j('results/lora_kernel_check_t4.json')['cells'][1]['rows_equal']",
+   "expr": [
+    "j('results/lora_kernel_check_t4.json')['cells'][1]['rows_equal']",
+    "100*(1-j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve']['ttft_ms_warm_mean']/j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean'])"
+   ],
    "fmt": "{:.0f}"
   },
   {
