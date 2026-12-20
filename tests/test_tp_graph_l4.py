@@ -449,3 +449,43 @@ def test_the_outcome_quotes_the_summary():
     ]
     assert f"{mhz[0]} and {mhz[1]} MHz on one L4, {mhz[2]} and {mhz[3]} on" in out
     assert all(o[k]["apart"] for k in tg.ORDERS)
+
+
+def test_the_outcome_pins_its_other_figures():
+    raw = DOC.read_bytes()
+    out = " ".join(raw[PREDICTION_BYTES:].decode().split())
+    s = json.loads((RES / "summary.json").read_text())["session"]["orders"]
+    sess = RES / "session"
+    # output agreement, from each order's compare table
+    agree = set()
+    for order in tg.ORDERS:
+        md = (sess / f"tpg_{order}.md").read_text()
+        agree |= set(
+            re.findall(r"^Output agreement, concurrency 32 .* (\d+/\d+)\.$", md, re.M)
+        )
+    assert len(agree) == 1
+    a, n = agree.pop().split("/")
+    assert f"{a} of {n} prompts gave identical text on both arms in each order" in out
+    # beside 12-16's eager tensor-parallel session, paired by order
+    old = json.loads((ROOT / "results" / "tp_l4" / "summary.json").read_text())
+    old = old["session"]["cells"]["32"]
+    r = sorted(s[k]["tp"]["mean"] / old[k]["tp"]["mean"] for k in tg.ORDERS)
+    assert (
+        f"about {r[0]:.2f} to {r[1]:.2f} times what two L4s served without graphs"
+        in out
+    )
+    olds = [f"{old[k]['tp']['mean']:.1f}" for k in tg.ORDERS]
+    assert f"({olds[0]} and {olds[1]})" in out
+    # the session's own clocks
+    setup = json.loads((sess / "setup.result.json").read_text())["minutes"]
+    done = json.loads((sess / "done.result.json").read_text())["minutes"]
+    assert f"setup {setup:.1f} minutes and the part {done:.1f}" in out
+    # the two-GPU step 1.70 would need, from the one-GPU step
+    one = [s[k]["one"]["tpot_p50_ms"] for k in tg.ORDERS]
+    need = {f"{t / tg.TARGET:.1f}" for t in one}
+    assert len(need) == 1
+    assert f"be {need.pop()} ms, so that part would have to fall to about" in out
+    # dashboard literals: credit before minus after, and the cap's running total
+    assert "$10.39 of credit left before the spawn and $9.75 after" in out
+    assert round(10.39 - 9.75, 2) == 0.64 and round(3.32 + 0.64, 2) == 3.96
+    assert "about $0.64. TP work in total: about $3.96 of the $5 cap." in out
