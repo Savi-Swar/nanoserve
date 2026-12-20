@@ -4682,6 +4682,10 @@
   {
    "text": "0.54",
    "literal": "each rank's share of one GPU's bytes per step at 7B (6.5 GB of layers plus the 1.1 GB LM head of 14.2 GB, docs/tp_graph.md): arithmetic from the model's sizes, not a measurement"
+  },
+  {
+   "text": "99.9",
+   "literal": "the roadmap's uptime target for the public endpoint over 90 days, not a measurement"
   }
  ]
 }
