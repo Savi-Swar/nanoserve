@@ -1693,6 +1693,7 @@ SERVERS = (
     "nanoserve_prefix_default",
     "nanoserve_prefix_pp",
     "nanoserve_tp",
+    "nanoserve_default_tp",
     "nanoserve_spec",
     "llamacpp",
     "vllm",
@@ -1809,6 +1810,11 @@ def server_spec(which: str, args, C: int):
             packed_attn="per_prompt",
         ),
         "nanoserve_tp": lambda a, c: nanoserve_spec(a, c, tp=a.tp),
+        # the engine's defaults on tp GPUs, the two-GPU arm of
+        # nanoserve_default (docs/tp_graph.md)
+        "nanoserve_default_tp": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True, tp=a.tp
+        ),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
         "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),
         "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),

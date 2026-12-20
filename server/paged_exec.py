@@ -348,11 +348,14 @@ class PagedBatchState:
         # state operation so the workers' forwards line up with its own
         tp = getattr(model, "tp", None)
         self._tp = tp if tp is not None and tp.rank == 0 and tp.world > 1 else None
+        if callable(getattr(tp, "register", None)):
+            # every rank: close_process drops this state's graphs first
+            tp.register(self)
         if self._tp is not None:
             from .decode_gemm import is_merged
 
-            if graphs or alloc_backend != "py":
-                raise ValueError("tensor parallel needs graphs=False, alloc_backend=py")
+            if alloc_backend != "py":
+                raise ValueError("tensor parallel needs alloc_backend=py")
             self._tp.send(
                 (
                     "init",
@@ -361,6 +364,16 @@ class PagedBatchState:
                         "block_size": block_size,
                         "fused": fused,
                         "prefix_cache": prefix_cache,
+                        # CUDA graphs (docs/tp_graph.md): every rank records
+                        # the same buckets in the same order, so the
+                        # all-reduces in each recording line up, and a
+                        # replay on rank 0 meets the same replay on the
+                        # workers (each runs step() from the same op)
+                        "graphs": graphs,
+                        "graph_buckets": tuple(graph_buckets),
+                        "graph_max_ctx": graph_max_ctx,
+                        "graph_compile": graph_compile,
+                        "graph_prefill_default": graph_prefill_default,
                         # merged q/k/v, gate/up (server/decode_gemm.py):
                         # the workers mirror rank 0's layout
                         "merge_proj": is_merged(model.model),

@@ -524,10 +524,37 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "80e4c6767e6681150063ac8cab9853103a6bee88",
+        "88712c557884a6ec69807b7e01a7bf5a84c4fdee",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
-        " default; the all-base replay choice, under self.lora",
+        " default; the all-base replay choice, under self.lora; tensor"
+        " parallel's init op carries the graph settings and graphs are"
+        " allowed there, under self._tp; a state registers with a tensor-parallel"
+        " control (tp.register) when it has one, which no single-device"
+        " session has (docs/tp_graph.md)",
+    ),
+    # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
+    # moved into a helper, the same in-place call, and a graph break under
+    # dynamo; the eager --tp engines run the same ops
+    "server/tensor_parallel.py": (
+        "9cc674344628524862f0a95e8c33efa15a21c71a",
+        "RowParallelLinear's all-reduce through _all_reduce, the same"
+        " dist.all_reduce, wrapped in torch.compiler.disable; docstring;"
+        " TPControl.register/drop_graphs and close_process, the ranks'"
+        " teardown (graphs dropped, then a watched destroy_process_group)",
+    ),
+    "serve.py": (
+        "a03a49aa74696ea7d658f6454e70a2df3b625654",
+        "TP_ENGINES: --tp also accepts paged_fused_graph and"
+        " paged_fused_graph_compiled; paged and paged_fused unchanged; a TP"
+        " rank ends through close_process, not destroy_process_group",
+    ),
+    "bench/tp_check.py": (
+        "555d7f1a85a7f835e3e09b8fcac6024b03cfa149",
+        "--graphs and --compile added, off by default; without them each run"
+        " builds a fresh eager state as before; graph_steps in the result;"
+        " ranks end through close_process and a rank alive after the join"
+        " is killed (_reap)",
     ),
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
@@ -539,11 +566,12 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "756a96f0401a31aafb529ee03555c19919a2ae73",
+        "ead0413c1e5fe5406dd11beb69338b218264f48c",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
-        " its environment alone (docs/gemv_c1.md)",
+        " its environment alone (docs/gemv_c1.md); the nanoserve_default_tp"
+        " server added (docs/tp_graph.md)",
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
@@ -556,9 +584,10 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "92a9ab9c54fe4c4ae8db8f7fc33e04c883a63a37",
-        "the gemv_gate and short_gemv parts and SHORT_1_8 added; every other"
-        " part unchanged",
+        "c198b2969b81b3633c548545944b60da5c953ab7",
+        "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
+        " tp_graph_l4 part added (docs/tp_graph.md); every other part"
+        " unchanged",
     ),
     "server/service.py": (
         "ff028b6e7e12a725fe9bf669dfd04c01926c8dc3",

@@ -695,7 +695,7 @@ def test_the_older_scripts_and_their_results_are_the_ones_named():
         p.stem for p in scripts.glob("l4_*.py")
     )
     # scripts added after this doc carry their own pins and tests
-    later = {"l4_tp"}
+    later = {"l4_tp", "l4_tp_graph"}
     assert len(set(pinned) - later) == 10 and "the seven `scripts/l4_*.py`" in f
     for name in pinned:
         src = (scripts / f"{name}.py").read_text()

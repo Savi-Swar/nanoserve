@@ -22,6 +22,10 @@ import torch
 from server.model import ModelRunner
 from server.service import InferenceService, make_handler
 
+# engines a --tp server runs: the graphed ones record the all-reduces in
+# their CUDA graphs on every rank (server/tensor_parallel.py)
+TP_ENGINES = ("paged", "paged_fused", "paged_fused_graph", "paged_fused_graph_compiled")
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -181,8 +185,13 @@ def main():
         p.error("--engine spec_draft needs --draft-model")
 
     if a.tp > 1:
-        if a.engine not in ("paged", "paged_fused"):
-            p.error("--tp needs --engine paged or paged_fused")
+        if a.engine not in TP_ENGINES:
+            p.error(
+                "--tp needs --engine "
+                + ", ".join(TP_ENGINES[:-1])
+                + " or "
+                + TP_ENGINES[-1]
+            )
         if a.draft_model or a.quant or loras or a.max_loras or a.lora_admin:
             p.error("--tp does not combine with --draft-model, --quant or LoRA yet")
         return _spawn_tp(a, loras)
@@ -222,9 +231,12 @@ def _spawn_tp(a, loras):
 
 
 def _tp_rank(rank, a, loras):
-    import torch.distributed as dist
-
-    from server.tensor_parallel import init_process, load_runner, worker_loop
+    from server.tensor_parallel import (
+        close_process,
+        init_process,
+        load_runner,
+        worker_loop,
+    )
 
     cuda = torch.cuda.is_available() and a.device in (None, "cuda")
     if cuda and torch.cuda.device_count() < a.tp:
@@ -246,7 +258,7 @@ def _tp_rank(rank, a, loras):
             _serve(a, model, loras)
             tp.send(("stop",))
     finally:
-        dist.destroy_process_group()
+        close_process(tp)
 
 
 def _serve(a, model, loras):

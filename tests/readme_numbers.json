@@ -4632,6 +4632,56 @@
   {
    "text": "19",
    "literal": "the date the T4 table became the default (2026-12-19, docs/gemv_default.md); a date, not a measurement"
+  },
+  {
+   "text": "708.5",
+   "expr": "j('results/tp_graph_l4/summary.json')['session']['orders']['one_first']['tp']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "710.9",
+   "expr": "j('results/tp_graph_l4/summary.json')['session']['orders']['tp_first']['tp']['mean']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "494.9",
+   "expr": [
+    "j('results/tp_graph_l4/summary.json')['session']['orders']['one_first']['one']['mean']",
+    "j('results/tp_graph_l4/summary.json')['session']['orders']['tp_first']['one']['mean']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.431",
+   "expr": "j('results/tp_graph_l4/summary.json')['session']['orders']['one_first']['tp_over_one']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "1.436",
+   "expr": "j('results/tp_graph_l4/summary.json')['session']['orders']['tp_first']['tp_over_one']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "62.7",
+   "expr": [
+    "j('results/tp_graph_l4/summary.json')['session']['orders']['one_first']['one']['tpot_p50_ms']",
+    "j('results/tp_graph_l4/summary.json')['session']['orders']['tp_first']['one']['tpot_p50_ms']"
+   ],
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "43.9",
+   "expr": "j('results/tp_graph_l4/summary.json')['session']['orders']['one_first']['tp']['tpot_p50_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "43.6",
+   "expr": "j('results/tp_graph_l4/summary.json')['session']['orders']['tp_first']['tp']['tpot_p50_ms']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.54",
+   "literal": "each rank's share of one GPU's bytes per step at 7B (6.5 GB of layers plus the 1.1 GB LM head of 14.2 GB, docs/tp_graph.md): arithmetic from the model's sizes, not a measurement"
   }
  ]
 }

@@ -890,6 +890,25 @@ reported beside the rerun, on the same side of every band
 ([outcome](docs/tp_l4.md#2026-12-16-the-outcome),
 [summary](results/tp_l4/summary.json)).
 
+**Tensor parallel with CUDA graphs at 7B on two L4s.** The tensor-parallel
+path now runs the graphed engines: every rank records the same CUDA graphs,
+with the all-reduces inside the recordings. With the engine's defaults on
+both arms (the compiled engine with the tensor-core kernel), two L4s serve
+708.5 and 710.9 tokens/s at concurrency 32 in the two orders against 494.9
+on one L4: 1.431 and 1.436 times, ranges apart. **The 1.7x row is still
+missed.** The prediction, pushed before the run and read by a verifier
+before the spawn, hit four of four, its band for the ratio included
+([docs/tp_graph.md](docs/tp_graph.md)). The decode step falls from 62.7 ms
+to 43.9 and 43.6. Each rank reads 0.54 of one GPU's bytes, so about ten milliseconds of
+the two-GPU step does not split (the all-reduces, the control message to
+the second rank before each step, the host's scheduling), about what two
+T4s at 3B showed; two GPUs would reach 1.7x only if that fell to about three milliseconds.
+Development ran on Kaggle's two T4s, where the first graphed ranks hung in
+teardown; the fix drops the graphs before the process group goes, under a
+watchdog
+([outcome](docs/tp_graph.md#2026-12-20-the-outcome),
+[summary](results/tp_graph_l4/summary.json)).
+
 **Goodput** is requests per second that meet a 500 ms TTFT and 50 ms TPOT
 SLO. It was 3.0 for continuous, 0.4 for paged, 0.2 for static and 0.0 for
 naive (summary.txt).
