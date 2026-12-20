@@ -40,7 +40,7 @@ def test_the_first_sight_row_names_vllms_cache():
     assert (
         "with its prefix cache on, which cannot help on a prompt's first sight" in row
     )
-    assert "answers from that cache in 44.7 ms" in row
+    assert "likely answers from that cache, in 44.7 ms" in row
 
 
 def test_no_other_line_states_the_win_unscoped():
