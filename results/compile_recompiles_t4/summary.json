@@ -80,5 +80,160 @@
   "fix1": 1270.4,
   "fix2": 1289.5,
   "main2": 1262.6
+ },
+ "plain_step_ms_raw": {
+  "values": {
+   "main1": 15.887020023622192,
+   "fix1": 15.731135435695858,
+   "fix2": 15.78968351706082,
+   "main2": 15.856397603675374
+  },
+  "ratios": {
+   "main_first": 0.9901879277740853,
+   "fix_first": 0.9957926076097454
+  },
+  "noise_floor": 0.0037217962812847727
+ },
+ "exactness": {
+  "main1": {
+   "code": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "rewrite": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "prose": {
+    "plain_graph": 2,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   }
+  },
+  "fix1": {
+   "code": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "rewrite": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "prose": {
+    "plain_graph": 3,
+    "served": [
+     2,
+     2,
+     2
+    ],
+    "fixed": {
+     "6": 2
+    }
+   }
+  },
+  "fix2": {
+   "code": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "rewrite": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "prose": {
+    "plain_graph": 3,
+    "served": [
+     2,
+     2,
+     2
+    ],
+    "fixed": {
+     "6": 2
+    }
+   }
+  },
+  "main2": {
+   "code": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "rewrite": {
+    "plain_graph": 3,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   },
+   "prose": {
+    "plain_graph": 2,
+    "served": [
+     3,
+     3,
+     3
+    ],
+    "fixed": {
+     "6": 3
+    }
+   }
+  }
  }
 }

@@ -90,3 +90,23 @@ orders but by less than the floor in the main-first order, so no served
 speedup is claimed. main1 ran at a lower mean SM clock (1,167 MHz against
 1,263 to 1,290 for the other parts). The fix-first pair ran at about equal
 clocks (1,290 and 1,263 MHz) and shows the larger gain, 5.5%.
+
+The plain-step row is scored as the prediction names it: 1000 / the part
+result's `graphed_plain_tok_s`, which the wrapper rounds to 0.1 tok/s. That
+rounding decides this row. The unrounded steps from each profile's
+`plain_graph.step_s` (15.887, 15.731, 15.790, 15.856 ms in the order main1,
+fix1, fix2, main2) give ratios of 0.9902 and 0.9958 against a floor of
+0.0037. The scored ratios are 0.9890 and 0.9968 against 0.0047. Unrounded,
+the compiled plain decode is 1.0% and 0.4% faster with the fix in the two
+orders. The verdict stays as the rule scores it, no change, and the
+unrounded figures are reported beside it in the summary (`plain_step_ms_raw`).
+
+Token exactness against the eager plain decode, three rows per group (the
+summary's `exactness`). Code and rewrite: 3 of 3 rows exact in every arm of
+every part. Prose differs in one row. On main, the compiled graphed plain
+decode matched 2 of 3 prose rows and the speculative arms 3 of 3; with the
+fix, the plain decode matched 3 of 3 and the speculative arms (every served
+run and the fixed length) 2 of 3. So on the T4 the fix changes one prose
+row's greedy text on the compiled speculative path, and one on the compiled
+plain decode, the other way. Both parts of each clone agree, so this is the
+compiled code's arithmetic, not run-to-run noise.

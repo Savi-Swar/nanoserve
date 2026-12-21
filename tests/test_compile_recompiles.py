@@ -38,7 +38,7 @@ def test_the_prediction_is_the_pushed_bytes():
 
 
 def test_the_committed_summary_is_the_scorer_on_the_committed_session():
-    got = json.loads(json.dumps(cr.score(cr.load(str(SESSION)))))
+    got = json.loads(json.dumps(cr.summarize(str(SESSION))))
     assert got == _summary()
 
 
@@ -126,3 +126,65 @@ def test_the_rule_needs_both_orders_beyond_the_floor():
     noisy = copy.deepcopy(parts)
     noisy["main2"]["verify7_ms"] = parts["main1"]["verify7_ms"] * 1.10
     assert not cr.score(noisy)["figures"]["verify7_ms"]["changed"]
+
+
+def test_the_outcome_names_the_rounding_and_the_raw_plain_step():
+    s = _summary()
+    raw = s["plain_step_ms_raw"]
+    text = " ".join(_outcome().split())
+    vals = ", ".join(f"{raw['values'][p]:.3f}" for p in cr.PARTS)
+    assert f"({vals} ms in the order main1, fix1, fix2, main2)" in text
+    r = raw["ratios"]
+    assert f"{r['main_first']:.4f} and {r['fix_first']:.4f}" in text
+    assert f"against a floor of {raw['noise_floor']:.4f}" in text
+    assert all(x < 1 and abs(x - 1) > raw["noise_floor"] for x in r.values())
+    fig = s["figures"]["plain_step_ms"]
+    assert f"{fig['noise_floor']:.4f}" in text and not fig["changed"]
+    pct = [f"{100 * (1 - r[o]):.1f}%" for o in cr.ORDERS]
+    assert f"{pct[0]} and {pct[1]} faster" in text
+
+
+def test_the_outcome_reports_token_exactness():
+    ex = _summary()["exactness"]
+    text = " ".join(_outcome().split())
+    for p in cr.PARTS:
+        for g in ("code", "rewrite"):
+            e = ex[p][g]
+            assert e["plain_graph"] == 3 and e["served"] == [3, 3, 3]
+            assert e["fixed"] == {"6": 3}
+    for p in ("main1", "main2"):
+        e = ex[p]["prose"]
+        assert e["plain_graph"] == 2 and e["served"] == [3, 3, 3]
+        assert e["fixed"] == {"6": 3}
+    for p in ("fix1", "fix2"):
+        e = ex[p]["prose"]
+        assert e["plain_graph"] == 3 and e["served"] == [2, 2, 2]
+        assert e["fixed"] == {"6": 2}
+    assert "Code and rewrite: 3 of 3 rows exact in every arm of every part" in text
+    assert (
+        "On main, the compiled graphed plain decode matched 2 of 3 prose rows "
+        "and the speculative arms 3 of 3; with the fix, the plain decode "
+        "matched 3 of 3 and the speculative arms (every served run and the "
+        "fixed length) 2 of 3"
+    ) in text
+
+
+def test_beyond_the_floor_in_both_orders_implies_one_side():
+    """Rule 3's same-side clause never decides alone: with the floor f the
+    larger same-code spread, fix2/fix1 <= 1 + f and main1/main2 <= 1/(1 - f),
+    so the fix-first ratio over the main-first one is at most
+    (1 + f)/(1 - f), and ratios below 1 - f and above 1 + f cannot both
+    occur (nor the reverse). Checked on random sessions."""
+    import random
+
+    rng = random.Random(0)
+    seen = 0
+    for _ in range(20000):
+        v = {p: rng.uniform(0.8, 1.2) for p in cr.PARTS}
+        ratios, floor = cr.ratios_and_floor(v)
+        if all(abs(r - 1) > floor for r in ratios.values()):
+            seen += 1
+            assert all(r > 1 for r in ratios.values()) or all(
+                r < 1 for r in ratios.values()
+            )
+    assert seen > 100

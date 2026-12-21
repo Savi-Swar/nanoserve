@@ -40,6 +40,43 @@ def figures(part: dict) -> dict:
     }
 
 
+def raw_plain_step(session: str) -> dict:
+    """Reported, not scored: the graphed plain step on code from each part's
+    profile (plain_graph.step_s, in ms). The scored figure is 1000 / the
+    part result's tok/s, which part_result rounds to 0.1 tok/s."""
+    out = {}
+    for p in PARTS:
+        with open(os.path.join(session, p, "spec_draft_profile.json")) as f:
+            d = json.load(f)
+        out[p] = 1000 * d["groups"][GROUP]["plain_graph"]["step_s"]
+    return out
+
+
+def exactness(session: str) -> dict:
+    """Reported, not scored: rows whose greedy tokens equal the eager plain
+    decode's, per part and group, for the graphed plain decode, each served
+    speculative run and the fixed length."""
+    out = {}
+    for p in PARTS:
+        with open(os.path.join(session, p, "spec_draft_profile.json")) as f:
+            d = json.load(f)
+        out[p] = {
+            g: {
+                "plain_graph": v["plain_graph"]["rows_exact"],
+                "served": [r["rows_exact"] for r in v["served"]["runs"]],
+                "fixed": {k: x["rows_exact"] for k, x in v["fixed"].items()},
+            }
+            for g, v in d["groups"].items()
+        }
+    return out
+
+
+def ratios_and_floor(values: dict) -> tuple[dict, float]:
+    ratios = {o: values[f] / values[m] for o, (m, f) in ORDERS.items()}
+    floor = max(abs(values[b] / values[a] - 1) for a, b in SAME.values())
+    return ratios, floor
+
+
 def score(parts: dict) -> dict:
     """Item 1 (mechanism) and, per figure, the two order ratios (fix over
     main), the noise floor (the larger same-code spread) and whether the
@@ -53,8 +90,7 @@ def score(parts: dict) -> dict:
     fig = {p: figures(parts[p]) for p in PARTS}
     out = {}
     for name in fig["main1"]:
-        ratios = {o: fig[f][name] / fig[m][name] for o, (m, f) in ORDERS.items()}
-        floor = max(abs(fig[b][name] / fig[a][name] - 1) for a, b in SAME.values())
+        ratios, floor = ratios_and_floor({p: fig[p][name] for p in PARTS})
         same_side = all(r > 1 for r in ratios.values()) or all(
             r < 1 for r in ratios.values()
         )
@@ -86,12 +122,23 @@ def load(session: str) -> dict:
     return parts
 
 
+def summarize(session: str) -> dict:
+    """The scored figures, then two reported fields: the unrounded plain
+    step with its ratios and floor, and token exactness."""
+    res = score(load(session))
+    raw = raw_plain_step(session)
+    ratios, floor = ratios_and_floor(raw)
+    res["plain_step_ms_raw"] = {"values": raw, "ratios": ratios, "noise_floor": floor}
+    res["exactness"] = exactness(session)
+    return res
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("session")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    res = score(load(a.session))
+    res = summarize(a.session)
     with open(a.out, "w") as f:
         json.dump(res, f, indent=1)
     print(f"mechanism {res['mechanism']}, hits {res['recompile_limit_hits']}")
