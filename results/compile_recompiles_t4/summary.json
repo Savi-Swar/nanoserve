@@ -1,0 +1,84 @@
+{
+ "rc": {
+  "main1": 0,
+  "fix1": 0,
+  "fix2": 0,
+  "main2": 0
+ },
+ "valid": true,
+ "recompile_limit_hits": {
+  "main1": 1,
+  "fix1": 0,
+  "fix2": 0,
+  "main2": 1
+ },
+ "mechanism": true,
+ "figures": {
+  "verify7_ms": {
+   "values": {
+    "main1": 17.662971999982346,
+    "fix1": 16.965145500080325,
+    "fix2": 16.973671999949147,
+    "main2": 17.9644790000566
+   },
+   "ratios": {
+    "main_first": 0.9604921244339447,
+    "fix_first": 0.9448463270154214
+   },
+   "noise_floor": 0.017070003851818116,
+   "changed": true
+  },
+  "draft_step_ms": {
+   "values": {
+    "main1": 6.053440999949089,
+    "fix1": 6.198446000098556,
+    "fix2": 6.219461000000592,
+    "main2": 6.158276499945714
+   },
+   "ratios": {
+    "main_first": 1.0239541444528306,
+    "fix_first": 1.0099353285055352
+   },
+   "noise_floor": 0.017318331837628653,
+   "changed": false
+  },
+  "plain_step_ms": {
+   "values": {
+    "main1": 15.89825119236884,
+    "fix1": 15.723270440251572,
+    "fix2": 15.797788309636651,
+    "main2": 15.847860538827257
+   },
+   "ratios": {
+    "main_first": 0.9889937106918238,
+    "fix_first": 0.9968404423380728
+   },
+   "noise_floor": 0.004739336492891155,
+   "changed": false
+  },
+  "paired_speedup": {
+   "values": {
+    "main1": 1.5646666666666667,
+    "fix1": 1.571,
+    "fix2": 1.5773333333333333,
+    "main2": 1.556
+   },
+   "ratios": {
+    "main_first": 1.004047720494248,
+    "fix_first": 1.0137103684661524
+   },
+   "noise_floor": 0.0055389859394971985,
+   "changed": false
+  }
+ },
+ "changed": [
+  "verify7_ms"
+ ],
+ "speed_neutral": false,
+ "sm_mhz_mean": {
+  "main1": 1167.4,
+  "fix1": 1270.4,
+  "fix2": 1289.5,
+  "main2": 1262.6
+ }
+}

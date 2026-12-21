@@ -62,3 +62,31 @@ is the figure most likely to move. Its direction is not predicted: compiled
 layers in place of eager ones should be faster, but `update` now runs
 outside the graph region, which adds a graph break per layer during
 capture. The replayed CUDA graph records kernels either way.
+
+## 2026-12-20: the outcome
+
+The session ran on one Kaggle T4 (torch 2.15.0, Triton 3.9.0), with main at
+2e8e617 and the fix at c4e81de, clean clones of both. The tests passed (45),
+and every part exited 0. Scored by `bench/compile_recompiles_summary.py`:
+[results/compile_recompiles_t4/summary.json](../results/compile_recompiles_t4/summary.json),
+from the [session](../results/compile_recompiles_t4/session).
+
+Item 1 holds. Each main part logged one recompile-limit hit, and neither fix
+part logged any.
+
+| figure | main1 | fix1 | fix2 | main2 | fix / main, main first | fix / main, fix first | noise floor | changed |
+|---|---|---|---|---|---|---|---|---|
+| verify, 7 rows (ms) | 17.66 | 16.97 | 16.97 | 17.96 | 0.960 | 0.945 | 1.7% | yes |
+| draft step (ms) | 6.05 | 6.20 | 6.22 | 6.16 | 1.024 | 1.010 | 1.7% | no |
+| graphed plain step, code (ms) | 15.90 | 15.72 | 15.80 | 15.85 | 0.989 | 0.997 | 0.5% | no |
+| paired speedup, code | 1.565 | 1.571 | 1.577 | 1.556 | 1.004 | 1.014 | 0.6% | no |
+
+The fix changes one figure. The target's verify for 7 rows is 4.0% faster
+when main runs first and 5.5% faster when the fix runs first, against a
+same-code spread of 1.7%. The direction the prediction left open is faster.
+The other three figures stay within their noise floors. That includes the
+served speedup over the compiled plain decode on code, which rose in both
+orders but by less than the floor in the main-first order, so no served
+speedup is claimed. main1 ran at a lower mean SM clock (1,167 MHz against
+1,263 to 1,290 for the other parts). The fix-first pair ran at about equal
+clocks (1,290 and 1,263 MHz) and shows the larger gain, 5.5%.
