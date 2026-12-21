@@ -502,9 +502,22 @@ LATER = {
     # a hook before each bucket's capture, None by default (the merged
     # catch-up records its two-row bucket without the fused launch)
     "server/kernels/graph_step.py": (
-        "dc79057da27d42bf1a3bbb62768875a1aa864e39",
+        "11f0e3ac77fc70070c5bbdece58687c0082f2ce9",
         "GraphedDecode(before_capture=None): called before each capture when"
-        " set; alt_capture=None: a second recording per bucket only when set",
+        " set; alt_capture=None: a second recording per bucket only when set;"
+        " compiled_layers gives each attention's layer_idx as a 0-d CPU"
+        " tensor while the layers are compiled (docs/compile_recompiles_t4.md):"
+        " on the fused path, which the compiled sessions here ran, the same"
+        " graph count and the same logits and pools (tests/"
+        "test_compiled_layers.py); backend and flag constants",
+    ),
+    # the cache's update outside dynamo and both lookups through int(): the
+    # same pool writes and handle; only a compiled unfused layer (spec_graph,
+    # the draft model's compiled verify) traced it before
+    "server/kernels/paged_runtime.py": (
+        "83fcd97bec952fd79b0c87777812ccba50e305a8",
+        "NanoPagedCache.update under torch.compiler.disable; update and"
+        " fused_args read layer_idx through int()",
     ),
     # the LoRA delta kernel: a fused q/k/v launcher added beside the
     # per-projection one, which is unchanged; only LoRA forwards call either

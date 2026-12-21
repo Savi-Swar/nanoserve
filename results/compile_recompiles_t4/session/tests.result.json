@@ -1,0 +1,1 @@
+{"rc": 0, "ok": true, "cuda_skipped": false, "last": "45 passed, 1 skipped, 39 warnings in 206.11s (0:03:26)", "failed": [], "skipped": ["SKIPPED [1] tests/test_compiled_layers.py:53: RUN_SLOW=1 (inductor compile)"], "minutes": 4.7, "part_minutes": 3.5}

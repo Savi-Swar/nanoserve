@@ -1,0 +1,15 @@
+..s...........................................                           [100%]
+=============================== warnings summary ===============================
+tests/test_compiled_layers.py: 6 warnings
+tests/test_spec_draft_graph.py: 32 warnings
+  /tmp/ns_fix/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+tests/test_spec_draft_graph.py::test_on_cuda_every_draft_forward_replays_a_graph
+  /tmp/ns_fix/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+    warn_once(FP_FUSION_DEFAULT_WARNING)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_compiled_layers.py:53: RUN_SLOW=1 (inductor compile)
+45 passed, 1 skipped, 39 warnings in 206.11s (0:03:26)
