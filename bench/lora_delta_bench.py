@@ -553,6 +553,16 @@ INT8_ARMS = ("fp16", "fp16_best", "int8", "int8_best")
 INT8_ORDER = INT8_ARMS + INT8_ARMS[::-1]
 
 
+def try_cfg(timer, fn, cfg: dict) -> dict:
+    """One tuning timing; a config the card cannot compile or launch (the
+    grid is wider than any config tried on a T4 before) is kept with its
+    error and left out of the search."""
+    try:
+        return {"cfg": cfg, "ms": timer(fn)}
+    except Exception as e:  # noqa: BLE001 - recorded, not hidden
+        return {"cfg": cfg, "ms": None, "error": repr(e)[:300]}
+
+
 def int8_main(argv=None, timer=None) -> int:
     p = argparse.ArgumentParser(description=INT8_DOC.splitlines()[0])
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
@@ -577,14 +587,17 @@ def int8_main(argv=None, timer=None) -> int:
     Mx = max(a.batch)
 
     tune = QKVStep(bank, Mx, "mixed", gen, dev=a.device)
-    tried = {"fp16": [], "int8": []}
-    for c in int8_configs(a.quick):
-        tried["fp16"].append({"cfg": c, "ms": timer(lambda c=c: tune.per_proj(c))})
-    for c in int8_configs(a.quick):
-        tried["int8"].append(
-            {"cfg": c, "ms": timer(lambda c=c: per_proj_int8(tune, ib, c))}
-        )
-    best = {k: min(v, key=lambda t: t["ms"])["cfg"] for k, v in tried.items()}
+    cfgs = int8_configs(a.quick)
+    tried = {
+        "fp16": [try_cfg(timer, lambda c=c: tune.per_proj(c), c) for c in cfgs],
+        "int8": [
+            try_cfg(timer, lambda c=c: per_proj_int8(tune, ib, c), c) for c in cfgs
+        ],
+    }
+    best = {
+        k: min((t for t in v if t["ms"] is not None), key=lambda t: t["ms"])["cfg"]
+        for k, v in tried.items()
+    }
 
     cells = []
     for M, rows in itertools.product(a.batch, ("mixed", "idle")):

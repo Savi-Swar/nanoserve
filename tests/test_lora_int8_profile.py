@@ -160,3 +160,32 @@ def test_the_profile_runs_end_to_end_with_a_stand_in_timer(monkeypatch, tmp_path
             and "per_proj_int8" not in fn.__code__.co_names
         )
         assert float_step == arm.startswith("fp16"), arm
+
+
+def test_a_config_that_fails_is_recorded_and_skipped(monkeypatch, tmp_path):
+    import transformers
+
+    monkeypatch.setattr(
+        transformers.AutoConfig, "from_pretrained", staticmethod(lambda m: _cfg())
+    )
+
+    def failing(fn):
+        cfg = (getattr(fn, "__defaults__", None) or [None])[0]
+        if cfg is None:  # a repeat's timing, after the tuning
+            fn()
+            return 1.0
+        if cfg["num_warps"] == 16:
+            raise RuntimeError("out of resources")
+        fn()
+        return 2.0 - cfg["num_warps"] / 100
+
+    out = tmp_path / "p.json"
+    args = ["--device", "cpu", "--batch", "4", "--rank", "4", "--adapters", "6"]
+    assert (
+        lp.int8_main([*args, "--repeats", "1", "--out", str(out)], timer=failing) == 0
+    )
+    got = json.loads(out.read_text())
+    for k in ("fp16", "int8"):
+        bad = [t for t in got["tried"][k] if t["ms"] is None]
+        assert len(bad) == 12 and all("out of resources" in t["error"] for t in bad)
+        assert got["best"][k]["num_warps"] == 8
