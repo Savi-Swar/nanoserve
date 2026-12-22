@@ -8,7 +8,7 @@ pinned deps, then runs, in order and each under its own cap:
              launches captured in one graph, on the fp16 bank and on the
              int8 bank (served config and the grid's best), mixed and idle
              rows, batch 8 and 32, 10 repeats                   (cap 20 min)
-    quality  bench.lora_int8_quality: the study's 50 adapters, fp16 bank
+    quality  bench.lora_study --quality: the study's 50 adapters, fp16 bank
              against int8 bank, teacher-forced over 256 tokens  (cap 10 min)
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
@@ -212,7 +212,7 @@ def main() -> int:
     )
     t = time.time()
     r = sh(
-        ".venv/bin/python -m bench.lora_int8_quality --device cuda "
+        ".venv/bin/python -m bench.lora_study --quality --device cuda "
         f"--model Qwen/Qwen2.5-1.5B-Instruct --out {OUT}/{QUALITY_JSON}",
         CAPS_S["quality"],
         log=f"{OUT}/quality.log",

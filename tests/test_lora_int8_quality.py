@@ -1,4 +1,4 @@
-"""bench/lora_int8_quality.py on the tiny model: the comparison's arithmetic,
+"""bench/lora_study.py --quality on the tiny model: the comparison's arithmetic,
 a run that leaves the model as it found it, and the wiring check: with the
 int8 bank swapped for a second fp bank, int8 agrees with fp16 everywhere."""
 
@@ -10,7 +10,7 @@ import json
 import pytest
 import torch
 
-from bench import lora_int8_quality as lq
+from bench import lora_study as lq
 from tests.tiny import tiny_runner
 
 
@@ -22,13 +22,13 @@ def _args(**k):
 def test_compare_reads_top1_kl_and_the_largest_difference():
     g = torch.Generator().manual_seed(0)
     ref = torch.randn(2, 4, 10, generator=g)
-    same = lq.compare(ref, ref.clone())
+    same = lq.logit_compare(ref, ref.clone())
     assert same["top1"] == [1.0, 1.0] and same["max_diff"] == [0.0, 0.0]
     assert max(abs(v) for v in same["kl"]) < 1e-6
     got = ref.clone()
     # row 1, position 2: a new argmax 5 units above the old maximum
     got[1, 2, ref[1, 2].argmin()] = ref[1, 2].max() + 5
-    c = lq.compare(ref, got)
+    c = lq.logit_compare(ref, got)
     assert c["top1"] == [1.0, 0.75]
     assert c["kl"][0] == pytest.approx(0, abs=1e-6) and c["kl"][1] > 0
     assert c["max_diff"][1] == pytest.approx(
@@ -40,7 +40,7 @@ def test_a_run_scores_every_adapter_and_leaves_the_model_plain():
     from server.lora import LoRALinear
 
     m = tiny_runner()
-    res = lq.run(m, _args())
+    res = lq.quality(m, _args())
     assert [r["adapter"] for r in res["adapters"]] == ["a0", "a1", "a2"]
     for r in res["adapters"]:
         assert 0.0 <= r["top1_int8"] <= 1.0 and r["kl_int8"] >= -1e-6
@@ -64,7 +64,7 @@ def test_with_two_fp_banks_int8_agrees_everywhere(monkeypatch):
         return real(*a, **k)
 
     monkeypatch.setattr(server.lora, "LoRABank", fp_only)
-    res = lq.run(tiny_runner(), _args())
+    res = lq.quality(tiny_runner(), _args())
     p = res["pooled"]
     assert p["top1_int8"] == 1.0 and p["max_logit_diff"] == 0.0
     assert p["top1_adapter"] < 1.0  # while the adapters still move the output
@@ -77,7 +77,7 @@ def test_main_writes_the_file(monkeypatch, tmp_path):
     monkeypatch.setattr(server.model, "ModelRunner", lambda *a, **k: m)
     out = tmp_path / "q.json"
     args = ["--adapters", "2", "--rank", "4", "--tokens", "8", "--chunk", "2"]
-    assert lq.main([*args, "--std", "0.3", "--out", str(out)]) == 0
+    assert lq.main(["--quality", *args, "--std", "0.3", "--out", str(out)]) == 0
     d = json.loads(out.read_text())
     assert len(d["adapters"]) == 2 and d["args"]["tokens"] == 8
     assert "top1_int8" in d["pooled"] and d["env"]["device"] == "cpu"
