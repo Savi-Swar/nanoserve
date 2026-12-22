@@ -1333,9 +1333,18 @@ generated or mapped to a committed result.
   step with adapters, about 0.9 point. To bring hot-swapping under 5% it
   would need 258 GB/s, 96% of that rate; a plain copy on the card moves
   242 GB/s. Segment batching
-  saves nothing here, since no two rows share an adapter. Reopening the row
-  needs fewer bytes per row (a lower rank or quantized adapter weights),
-  rows that share adapters, or a GPU with more memory bandwidth.
+  saves nothing here, since no two rows share an adapter. Quantized adapter
+  weights were tried next and did not reopen it. An int8 bank
+  (`serve.py --lora-quant int8`, off by default) halves the adapter bytes,
+  and the delta launches alone take 0.745x of fp16's time. In the served
+  step the costs were 5.1% with every row on its own adapter and 5.5% while
+  hot-swapping. int8's paired gains over fp16 were within noise and changed
+  sign between run orders
+  ([docs/lora_int8_t4.md](docs/lora_int8_t4.md#2026-12-22-the-outcome)).
+  Its top-1 token agrees with fp16's 0.999 of the time, so it stays as a
+  way to hold twice the adapters in the same memory. Reopening the row
+  needs rows that share adapters, a lower rank, or a GPU with more memory
+  bandwidth.
 - **Tensor parallel's 1.7x is closed as missed on two L4s at 7B.** The
   roadmap asks for two GPUs to serve 1.7 times one GPU's throughput on an
   8B model. With `Qwen/Qwen2.5-7B-Instruct` (Qwen2.5 has no 8B) on two L4s
@@ -1659,6 +1668,10 @@ the load rose to 2.9).
   control missed; [summary](results/lora_qkv_t4/summary.json)). The served
   bank allocates its pinned staging buffers when it is built, before the
   engine captures any graph, and a load never allocates pinned memory.
+  A fifth session held the adapters as int8 (`serve.py --lora-quant int8`,
+  off by default): half the bytes, but no faster in the served step
+  ([prediction and outcome](docs/lora_int8_t4.md), five of eight;
+  [summary](results/lora_int8_t4/summary.json)).
 
 ## License
 

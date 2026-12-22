@@ -2856,7 +2856,10 @@
   },
   {
    "text": "5.1",
-   "expr": "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']",
+    "100*j('results/lora_int8_t4/summary.json')['session']['conditions']['mixed_k8']['cost']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -3877,7 +3880,10 @@
   },
   {
    "text": "0.999",
-   "expr": "j('results/repro_t4/summary.json')['ablate']['no_gprefill']['32']['vs_full']['ratio']",
+   "expr": [
+    "j('results/repro_t4/summary.json')['ablate']['no_gprefill']['32']['vs_full']['ratio']",
+    "j('results/lora_int8_t4/summary.json')['session']['quality']['top1_int8']"
+   ],
    "fmt": "{:.3f}"
   },
   {
@@ -4478,7 +4484,8 @@
    "expr": [
     "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['cost_vs_base']",
     "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['mixed_k']['cost']",
-    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']"
+    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']",
+    "100*j('results/lora_int8_t4/summary.json')['session']['conditions']['hotswap_kat8']['cost']"
    ],
    "fmt": "{:.1f}"
   },
@@ -4689,6 +4696,11 @@
   {
    "text": "99.9",
    "literal": "the roadmap's original uptime target for the public endpoint over 90 days, replaced by the 72-hour soak on 2026-12-04: not a measurement"
+  },
+  {
+   "text": "0.745",
+   "expr": "[c for c in j('results/lora_int8_profile_t4/session_v2/lora_int8_profile_t4.json')['cells'] if c['M'] == 32 and c['rows'] == 'mixed'][0]['int8_best_over_fp16_best']['median']",
+   "fmt": "{:.3f}"
   }
  ]
 }

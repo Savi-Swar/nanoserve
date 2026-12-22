@@ -165,3 +165,58 @@ defaults either way; serving int8 is `--lora-quant int8`.
 A session that fails in setup or in a step for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at the
 same commit. A dated addendum says so before the rerun's results are read.
+
+## 2026-12-22: the outcome
+
+The session ran at `e475cb6` on one Kaggle T4, as written: setup clean, 173
+CUDA tests passed, and the study and quality runs returned rc 0
+(`results/lora_int8_t4/session/`, scored by `bench/lora_int8_t4_summary.py`
+into `results/lora_int8_t4/summary.json`). Five of eight items hit. The row
+is **missed**, against a prediction of met.
+
+| item | predicted | measured | hit |
+| ---- | --------- | -------- | --- |
+| 1 | runs as written | every check holds | yes |
+| 2 | mixed_k8 over mixed_k 0.6 to 1.8 points, in each order | 0.05 points; 0.29 with int8 first, -0.18 with fp16 first | no |
+| 3 | hotswap_kat8 over hotswap_kat 0.5 to 2.2 points, in each order | 0.25 points; 0.43 with int8 first, 0.06 with fp16 first | no |
+| 4 | mixed_k8's cost 3.4% to 5.2% | 5.11% | yes |
+| 5 | hotswap_kat8's cost 4.0% to 5.8% | 5.51% | yes |
+| 6 | top-1 at least 0.995 pooled, 0.97 per adapter; KL at most 0.2% of the adapter's | 0.999 pooled, 0.984 at least; 0.04% | yes |
+| 7 | at least 20 of 32 rows identical to mixed_k's | 24 | yes |
+| 8 | the row: met | missed | no |
+
+**int8 did not speed up the served step.** In the profile, int8's delta
+launches took 0.745x of fp16's at the same config, 0.358 ms less per step.
+In the session the paired gains were 0.05 points with every row on its own
+adapter and 0.25 while hot-swapping, against the 1.16 and 1.15 the profile
+implied. They were not steady from run to run: the per-run gains spread
+from -2.52 to 1.39 points and from -2.92 to 2.56. The mixed gain changed
+sign between run orders. Items 4 and 5 hit only because their bands were
+wide; the costs, 5.11% and 5.51%, are where fp16 sits too (below).
+
+Why the profile's saving did not reach the step was not measured. The
+profile times the delta launches alone, replayed in a graph on an otherwise
+idle card, and it did not record the clock. In the session the plain model
+and the four fp16 and int8 arms ran their timed parts at 906 to 914 MHz,
+drawing 65 to 66 W of the card's 70 W. One candidate,
+untested here: at that clock the int8 kernel's extra work per weight
+(convert and scale) costs about what its halved reads save. A profile that
+records the clock, inside a full decode step, would test it.
+
+**Unscored.** With both banks at the tuned config, fp16 cost 5.14% with
+every row on its own adapter and 5.73% while hot-swapping. That is not a
+measure of the tuning: this session's plain model ran at 1,033.7 tokens/s
+with a 906 MHz timed clock, the last session's at 1,081.5, and this session
+had no arm at the served config. The all-base skip cost 0.19%. An int8
+hot-swap run spent 296 ms on the load thread for its 15 loads, against
+113 ms for fp16, because adapters are quantized as they are staged; that
+time is off the decode step. With every row on its own adapter, 24 of 32
+rows decoded the same 128 tokens under int8 as under fp16, the earliest
+difference at token 14.
+
+**What stays.** The row stays closed as missed. The int8 bank stays
+(`serve.py --lora-quant int8`, off by default): it halves a slot, 4.37 MB
+against 8.72 MB, so the same memory holds twice the adapters, at 0.999
+top-1 agreement with fp16. The served kernel config stays at 4 warps; this
+session gives no reason to change it. Reopening the row needs rows that
+share adapters, a lower rank, or a GPU with more memory bandwidth.

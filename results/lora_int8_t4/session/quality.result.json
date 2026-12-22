@@ -1,0 +1,1 @@
+{"rc": 0, "pooled": {"top1_int8": 0.998984375, "top1_adapter": 0.909296875, "kl_int8": 2.522048158425605e-05, "kl_adapter": 0.0700480767339468, "max_logit_diff": 0.3162841796875, "min_top1_int8": 0.984375, "slot_bytes": {"fp": 8716288, "int8": 4372480}}, "minutes": 13.9, "part_minutes": 0.4}

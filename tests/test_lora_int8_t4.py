@@ -586,3 +586,139 @@ def test_the_docs_session_is_the_scripts():
     assert (
         "the parts' caps (12 + 50 + 10 minutes) and setup bound it at about 1.3" in flat
     )
+
+
+# --- the outcome --------------------------------------------------------------
+
+# the prediction is frozen once pushed: its byte length at the push, and the
+# pushed text must be a byte prefix of the doc
+PREDICTION_BYTES = 13634
+PUSHED = "e475cb615dcba303ffe080c4b71d9b97499660e0"
+RES = ROOT / "results" / "lora_int8_t4"
+
+
+def test_the_pushed_prediction_is_a_prefix():
+    import subprocess
+
+    pushed = subprocess.run(
+        ["git", "show", f"{PUSHED}:docs/lora_int8_t4.md"],
+        capture_output=True,
+        cwd=ROOT,
+        check=True,
+    )
+    assert len(pushed.stdout) == PREDICTION_BYTES
+    assert DOC.read_bytes()[:PREDICTION_BYTES] == pushed.stdout
+    # the outcome starts right after the pushed text (its blank line first)
+    assert DOC.read_bytes().index(b"\n## 2026-12-22: the outcome") == PREDICTION_BYTES
+
+
+def test_the_summary_is_the_scorer_on_the_session():
+    setup = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert setup["sha"] == PUSHED and setup["dirty"] == ""
+    got = json.loads(json.dumps(qs.summarize(str(RES / "session"), PUSHED[:12])))
+    want = json.loads((RES / "summary.json").read_text())
+    assert got == want
+
+
+def _outcome() -> str:
+    text = DOC.read_text()
+    return " ".join(text[text.index("## 2026-12-22: the outcome") :].split())
+
+
+def _summary():
+    return json.loads((RES / "summary.json").read_text())
+
+
+def test_the_outcome_table_is_the_summary():
+    s = _summary()
+    it = s["items"]
+    out = re.sub(r" +\|", " |", _outcome())
+    hits = re.findall(r"\| (\d) \| [^|]+ \| [^|]+ \| (yes|no) \|", out)
+    assert hits == [(k, "yes" if v["hit"] else "no") for k, v in it.items()]
+    assert sum(v["hit"] for v in it.values()) == 5 and "Five of eight items hit" in out
+    assert s["row"]["row"] == "missed" and "The row is **missed**" in out
+    assert "| 8 | the row: met | missed | no |" in out
+    t = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert t["last"].startswith("173 passed") and "173 CUDA tests passed" in out
+
+
+def _p(x, n=2):
+    return f"{x:.{n}f}"
+
+
+def test_the_outcome_figures_are_the_summary():
+    s = _summary()
+    it, ss = s["items"], s["session"]
+    c = ss["conditions"]
+    out = _outcome()
+    g2, g3 = it["2"], it["3"]
+    assert (_p(g2["mean"]), _p(g2["first"]), _p(g2["second"])) == (
+        "0.05",
+        "0.29",
+        "-0.18",
+    )
+    assert (_p(g3["mean"]), _p(g3["first"]), _p(g3["second"])) == (
+        "0.25",
+        "0.43",
+        "0.06",
+    )
+    assert "0.05 points; 0.29 with int8 first, -0.18 with fp16 first" in out
+    assert "0.25 points; 0.43 with int8 first, 0.06 with fp16 first" in out
+    assert (
+        "the paired gains were 0.05 points with every row on its own adapter and 0.25"
+        in out
+    )
+    cost = {k: f"{100 * c[k]['cost']:.2f}%" for k in c}
+    assert (cost["mixed_k8"], cost["hotswap_kat8"]) == ("5.11%", "5.51%")
+    assert (cost["mixed_k"], cost["hotswap_kat"]) == ("5.14%", "5.73%")
+    assert "the costs, 5.11% and 5.51%" in out
+    assert "fp16 cost 5.14% with every row on its own adapter and 5.73%" in out
+    assert cost["idle_ks"] == "0.19%" and "The all-base skip cost 0.19%" in out
+    assert f"{c['base']['mean']:,.1f}" == "1,033.7" and "1,033.7 tokens/s" in out
+    q = ss["quality"]
+    assert (f"{q['top1_int8']:.3f}", f"{q['min_top1_int8']:.3f}") == ("0.999", "0.984")
+    assert f"{100 * q['kl_int8'] / q['kl_adapter']:.2f}%" == "0.04%"
+    assert "0.999 pooled, 0.984 at least; 0.04%" in out
+    assert it["7"]["identical"] == 24 and "| 24 |" in re.sub(r" +\|", " |", out)
+    assert "24 of 32 rows decoded the same 128 tokens" in out
+
+
+def test_the_outcome_spreads_and_clocks_are_the_session():
+    d = json.loads((RES / "session" / qs.STUDY_JSON).read_text())
+    c = d["conditions"]
+    out = _outcome()
+    spreads = []
+    for x, y in (("mixed_k8", "mixed_k"), ("hotswap_kat8", "hotswap_kat")):
+        g = [100 * (a / b - 1) for a, b in zip(c[x]["tok_s"], c[y]["tok_s"])]
+        spreads.append((_p(min(g)), _p(max(g))))
+    assert spreads == [("-2.52", "1.39"), ("-2.92", "2.56")]
+    assert "from -2.52 to 1.39 points and from -2.92 to 2.56" in out
+    assert min(d["int8_vs_fp16"]["mixed_k8"]["first_diff"]) == 14
+    assert "the earliest difference at token 14" in out
+    u = _summary()["unscored"]
+    mhz = [v["timed_mhz"] for v in u["clock"].values()]
+    lora = [
+        u["clock"][k]["timed_mhz"]
+        for k in ("base",) + qs.INT8_ARMS + ("mixed_k", "hotswap_kat")
+    ]
+    assert (
+        f"{u['clock']['base']['timed_mhz']:.0f}" == "906"
+        and "906 MHz timed clock" in out
+    )
+    assert (f"{min(lora):.0f}", f"{max(lora):.0f}") == ("906", "914")
+    assert max(mhz) > 914  # idle_ks, the all-base skip, ran faster; not "every"
+    w = [
+        u["clock"][k]["timed_power_w"]
+        for k in ("base",) + qs.INT8_ARMS + ("mixed_k", "hotswap_kat")
+    ]
+    assert (f"{min(w):.0f}", f"{max(w):.0f}") == ("65", "66")
+    assert "drawing 65 to 66 W of the card's 70 W" in out
+    h = u["host"]
+    assert (
+        f"{h['hotswap_kat8']['load_ms']:.0f}",
+        f"{h['hotswap_kat']['load_ms']:.0f}",
+    ) == (
+        "296",
+        "113",
+    )
+    assert "spent 296 ms on the load thread for its 15 loads, against 113 ms" in out
