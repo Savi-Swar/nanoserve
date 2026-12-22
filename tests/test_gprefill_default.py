@@ -531,7 +531,7 @@ LATER = {
     # the LoRA delta microbench gains a --qkv-profile mode; the session ran
     # no microbench
     "bench/lora_delta_bench.py": (
-        "5c3f1479152b7e9561251bc8d45ea472a647c7fa",
+        "b8872c639dec4750ecb794407854f581ee5eaca0",
         "LoRA microbench only: --qkv-profile and --int8-profile added",
     ),
     "server/spec_graph.py": (
