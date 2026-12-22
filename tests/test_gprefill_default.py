@@ -531,7 +531,7 @@ LATER = {
     # the LoRA delta microbench gains a --qkv-profile mode; the session ran
     # no microbench
     "bench/lora_delta_bench.py": (
-        "0ffcba416599f8c6af2f8f194eadc892aad36c76",
+        "5c3f1479152b7e9561251bc8d45ea472a647c7fa",
         "LoRA microbench only: --qkv-profile and --int8-profile added",
     ),
     "server/spec_graph.py": (
@@ -575,7 +575,7 @@ LATER = {
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "354e2dea169055c23a43887f36311c268259d78f",
+        "1bcfb9c270206244dc225cc62fb1742290dc4003",
         "LoRA study only (idle_k added; --swap-ab arms and host time added;"
         " --fixed-ab arms, --only and the timed-part clock added; --int8-ab"
         " arms, tokens and their agreement added; --quality, int8 vs fp16"
