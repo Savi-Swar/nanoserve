@@ -185,6 +185,15 @@ is **missed**, against a prediction of met.
 | 7 | at least 20 of 32 rows identical to mixed_k's | 24 | yes |
 | 8 | the row: met | missed | no |
 
+**Two departures from the comparison that closed the row.** First, the
+quality bands (items 6 and 7) were set after the two unscored GPU profiles
+had already shown the quality figures. They were frozen before the scored
+session, but not before any GPU run. Second, the scored arms ran the tuned
+kernel config (16 warps) on both banks, against the unfused fp16 path. They
+were not compared with the closing session's fused q/k/v arms, which have
+no int8 version, or with the served 4-warp config. Neither changes the
+call: the row needed both costs under 5.0%, and neither was.
+
 **int8 did not speed up the served step.** In the profile, int8's delta
 launches took 0.745x of fp16's at the same config, 0.358 ms less per step.
 In the session the paired gains were 0.05 points with every row on its own
@@ -214,9 +223,9 @@ time is off the decode step. With every row on its own adapter, 24 of 32
 rows decoded the same 128 tokens under int8 as under fp16, the earliest
 difference at token 14.
 
-**What stays.** The row stays closed as missed. The int8 bank stays
-(`serve.py --lora-quant int8`, off by default): it halves a slot, 4.37 MB
-against 8.72 MB, so the same memory holds twice the adapters, at 0.999
-top-1 agreement with fp16. The served kernel config stays at 4 warps; this
+**What stays.** The row stays closed as missed. The int8 bank stays as a
+memory option, off by default (`serve.py --lora-quant int8`): it halves a
+slot, 4.37 MB against 8.72 MB, so the same memory holds twice the
+adapters, at 0.999 top-1 agreement with fp16. It makes no speed claim. The served kernel config stays at 4 warps; this
 session gives no reason to change it. Reopening the row needs rows that
 share adapters, a lower rank, or a GPU with more memory bandwidth.

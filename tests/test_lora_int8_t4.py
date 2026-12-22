@@ -722,3 +722,35 @@ def test_the_outcome_spreads_and_clocks_are_the_session():
         "113",
     )
     assert "spent 296 ms on the load thread for its 15 loads, against 113 ms" in out
+
+
+def test_the_outcome_and_readme_state_both_departures():
+    out = _outcome()
+    for text in (
+        "the quality bands (items 6 and 7) were set after the two unscored GPU "
+        "profiles had already shown the quality figures",
+        "frozen before the scored session, but not before any GPU run",
+        "the scored arms ran the tuned kernel config (16 warps) on both banks, "
+        "against the unfused fp16 path",
+        "the closing session's fused q/k/v arms",
+        "the served 4-warp config",
+        "memory option, off by default",
+        "It makes no speed claim.",
+    ):
+        assert text in out, text
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    for text in (
+        "Its arms ran a tuned kernel config (16 warps) against the unfused fp16 "
+        "path, not the closing session's fused arms or the served 4-warp config",
+        "its quality bands were set after two unscored GPU profiles had already "
+        "shown the quality figures",
+        "stays as a memory option, off by default",
+        "It makes no speed claim.",
+    ):
+        assert text in readme, text
+    assert "0.745x" not in readme
+    s = _summary()["session"]["env"]["lora_kernel_cfg"]
+    assert s["num_warps"] == 16 and qs.KERNEL_CFG == s
+    from server.kernels.lora_delta import DEFAULT_CFG
+
+    assert DEFAULT_CFG["num_warps"] == 4

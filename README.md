@@ -1334,15 +1334,19 @@ generated or mapped to a committed result.
   would need 258 GB/s, 96% of that rate; a plain copy on the card moves
   242 GB/s. Segment batching
   saves nothing here, since no two rows share an adapter. Quantized adapter
-  weights were tried next and did not reopen it. An int8 bank
-  (`serve.py --lora-quant int8`, off by default) halves the adapter bytes,
-  and the delta launches alone take 0.745x of fp16's time. In the served
-  step the costs were 5.1% with every row on its own adapter and 5.5% while
+  weights were tried next and did not reopen it. With an int8 bank the
+  served costs were 5.1% with every row on its own adapter and 5.5% while
   hot-swapping. int8's paired gains over fp16 were within noise and changed
   sign between run orders
   ([docs/lora_int8_t4.md](docs/lora_int8_t4.md#2026-12-22-the-outcome)).
-  Its top-1 token agrees with fp16's 0.999 of the time, so it stays as a
-  way to hold twice the adapters in the same memory. Reopening the row
+  That session departed from the comparison that closed the row in two
+  ways. Its arms ran a tuned kernel config (16 warps) against the unfused
+  fp16 path, not the closing session's fused arms or the served 4-warp
+  config. And its quality bands were set after two unscored GPU profiles
+  had already shown the quality figures. The int8 bank
+  (`serve.py --lora-quant int8`) stays as a memory option, off by default:
+  it halves the adapter bytes, and its top-1 token agrees with fp16's 0.999
+  of the time. It makes no speed claim. Reopening the row
   needs rows that share adapters, a lower rank, or a GPU with more memory
   bandwidth.
 - **Tensor parallel's 1.7x is closed as missed on two L4s at 7B.** The

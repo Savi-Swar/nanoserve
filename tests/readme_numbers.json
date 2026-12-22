@@ -153,7 +153,8 @@
     "j('results/served_text_probe.json')['cases'][1]['summary']['prompts']",
     "j('results/plain_t4_session.json')['nproc']",
     "max(j('results/plain_t4_parity_vllm_first.json')['args']['concurrency'])",
-    "j('results/draftk/score_v3/draftk_score_t4_c4_vllm_first.json')['args']['concurrency'][0]"
+    "j('results/draftk/score_v3/draftk_score_t4_c4_vllm_first.json')['args']['concurrency'][0]",
+    "rx('server/kernels/lora_delta.py', r'DEFAULT_CFG = \\{[^}]*\"num_warps\": (\\d+)')"
    ],
    "fmt": "{:.0f}"
   },
@@ -198,7 +199,8 @@
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['vllm_first']['stable_both']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['vllm_first']['equal']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['nanoserve_first']['equal']",
-    "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])"
+    "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
+    "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']"
    ],
    "fmt": "{:.0f}"
   },
@@ -4696,11 +4698,6 @@
   {
    "text": "99.9",
    "literal": "the roadmap's original uptime target for the public endpoint over 90 days, replaced by the 72-hour soak on 2026-12-04: not a measurement"
-  },
-  {
-   "text": "0.745",
-   "expr": "[c for c in j('results/lora_int8_profile_t4/session_v2/lora_int8_profile_t4.json')['cells'] if c['M'] == 32 and c['rows'] == 'mixed'][0]['int8_best_over_fp16_best']['median']",
-   "fmt": "{:.3f}"
   }
  ]
 }
