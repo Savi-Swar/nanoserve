@@ -10,20 +10,20 @@ The endpoint runs on a laptop (a MacBook), not always-on hardware, and is down w
 
 | window | probes | uptime | outages | longest outage | largest probe gap |
 |---|---|---|---|---|---|
-| 24 hours | 103 | 65.049% | 6 | 242 min | 15 min |
-| 7 days | 726 | 54.683% | 33 | 764 min | 30 min |
-| 30 days | 1800 | 59.000% | 102 | 764 min | 907 min |
-| 90 days | 1800 | 59.000% | 102 | 764 min | 907 min |
+| 24 hours | 104 | 64.423% | 6 | 242 min | 15 min |
+| 7 days | 727 | 54.608% | 33 | 764 min | 30 min |
+| 30 days | 1801 | 58.967% | 102 | 764 min | 907 min |
+| 90 days | 1801 | 58.967% | 102 | 764 min | 907 min |
 
 ## By the host's state
 
 | window | host awake: probes | up | awake-only uptime | host asleep: probes | up | host state unknown |
 |---|---|---|---|---|---|---|
-| 24 hours | 0 | 0 | - | 0 | 0 | 103 |
-| 7 days | 0 | 0 | - | 0 | 0 | 726 |
-| 30 days | 391 | 382 | 97.698% | 321 | 70 | 1088 |
-| 90 days | 391 | 382 | 97.698% | 321 | 70 | 1088 |
+| 24 hours | 0 | 0 | - | 0 | 0 | 104 |
+| 7 days | 0 | 0 | - | 0 | 0 | 727 |
+| 30 days | 391 | 382 | 97.698% | 321 | 70 | 1089 |
+| 90 days | 391 | 382 | 97.698% | 321 | 70 | 1089 |
 
 Host state comes from the Mac's `pmset -g log`, exported 2026-12-13 03:54 UTC and covering 2026-12-06 04:04 UTC onward. A probe within 90 s of a sleep interval counts as host-asleep; probes outside the record are unknown, not awake.
 
-Record: 1800 probes over 18.4 days since 2026-12-03 22:46 UTC.
+Record: 1801 probes over 18.4 days since 2026-12-03 22:46 UTC.
