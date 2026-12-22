@@ -575,10 +575,11 @@ LATER = {
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "7042da6e9f4609be6aea317070b695930c43f197",
+        "354e2dea169055c23a43887f36311c268259d78f",
         "LoRA study only (idle_k added; --swap-ab arms and host time added;"
         " --fixed-ab arms, --only and the timed-part clock added; --int8-ab"
-        " arms, tokens and their agreement added)",
+        " arms, tokens and their agreement added; --quality, int8 vs fp16"
+        " adapters' logits)",
     ),
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
