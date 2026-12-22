@@ -1,0 +1,167 @@
+# 50 LoRA adapters with int8 weights, on a T4: the prediction
+
+Written on 2026-12-22, before the session, and pushed before it starts. The
+text above the first dated addendum is never edited after the push; a test
+holds it to its pushed bytes.
+
+## Why this session
+
+The roadmap row is 50 LoRA adapters hot-swapped at under 5% throughput cost.
+It was closed as missed on a T4 at rank 16
+([lora_qkv_t4.md](lora_qkv_t4.md)): 5.5% with every row on a different
+adapter and 5.7% while hot-swapping. The reason was measured. With every row
+on its own adapter, a decode step reads 279 MB of adapter weights, and the
+delta launches already read them near the card's plain read rate. The
+README's limits named the ways to reopen it: fewer bytes per row (a lower
+rank or quantized adapter weights), rows that share adapters, or a GPU with
+more bandwidth.
+
+This branch takes quantized adapter weights, which keeps the workload: the
+same 50 rank-16 adapters on q/k/v/o, held in the bank as int8.
+
+- **The format** (`server/kernels/lora_delta.py`, `quantize_int8`). A is
+  [R, K] and B is [N, R]. Each gets one fp32 scale per rank component: A's
+  over its K inputs, B's over its N outputs. Both scales are indexed by the
+  rank component r, so the delta kernel folds them into the rank-16 vector t
+  (t_r *= a_scale[r] * b_scale[r]) and reads one byte per weight instead of
+  two. A mixed step at batch 32 reads 139.9 MB instead of 278.9 MB; a slot
+  is 4.37 MB instead of 8.72 MB.
+- **The bank** (`LoRABank(quant="int8")`, served with
+  `serve.py --lora-quant int8`, off by default). Adapters are quantized as
+  they are staged, so a hot swap copies half the bytes. The eager gather
+  (prefill) dequantizes. The fused q/k/v delta refuses an int8 bank: it is
+  off by default, and its gain did not hold in both run orders.
+- **Exactness.** It is lossy against the fp16 adapter. On the tiny CPU
+  model, an int8 row's greedy tokens equal the base model's with the
+  dequantized adapter merged into its weights (`tests/test_lora_int8.py`).
+  So the only difference is the rounding of the weights; item 6 measures
+  what that rounding costs in output.
+
+## The profile (before this prediction)
+
+Two Kaggle T4 sessions ran `scripts/kaggle_lora_int8_profile.py`; their
+files are in `results/lora_int8_profile_t4/`. The first, at `2a09da5`, timed
+the int8 kernel at the served config and found num_warps 8 faster than the
+served 4. Its quality part failed: the quality run read the bank's slots
+before the first loads' async copies had landed (KeyError 'a0'). That was
+fixed by draining each bank after loading it, in the quality run and in the
+study, and is held by two tests that fake in-flight copies on CPU.
+
+The second, at `72c4b62` (`session_v2`), passed 217 CUDA tests. It then
+tuned both banks over the same 36 configs (block_k 128 to 512, block_n 128
+or 256, n_split 0 or 512, 4 to 16 warps); none failed, and both banks were
+fastest at block_k 256, block_n 256, n_split 0, 16 warps. Then it timed one
+decode step's delta launches for Qwen2.5-1.5B (28 layers, q/k/v/o, one
+launch each, a 50-adapter rank-16 bank packed as the bank packs it). The
+step was captured in one CUDA graph and replayed, ten repeats per arm. Mean
+ms per step at batch 32:
+
+| rows  | fp16 served | fp16 tuned | int8 served | int8 tuned |
+| ----- | ----------- | ---------- | ----------- | ---------- |
+| mixed | 1.482 ms    | 1.407 ms   | 1.275 ms    | 1.049 ms   |
+| idle  | 1.091 ms    | 0.859 ms   | 1.125 ms    | 0.883 ms   |
+
+With every row on its own adapter, int8 tuned takes 0.745x of fp16 tuned
+(0.741 to 0.755 over the ten repeats): 0.358 ms less per step. Tuning fp16
+alone saves 0.075 ms. With all rows on slot 0 (idle) int8 is slower (1.028x):
+the scales cost more than the halved bytes save when the bytes are few. That
+case does not decide the row, and the served all-base skip launches nothing
+there.
+
+The quality part ran the quality measure on the study's 50 adapters
+(`bench.lora_study --quality`: same seeds, rank 16, std 0.02,
+teacher-forced over 256 tokens, fp16 bank against int8 bank). int8's top-1
+token agreed with fp16's at 0.999 pooled, at least 0.984 for every adapter.
+Its KL from fp16 was 2.5e-05, against 0.070 for the adapter's own KL from the
+plain model. So the rounding moves about 0.04% as much as the adapter does.
+
+## From the profile to the costs
+
+The last scored session ([lora_qkv_t4.md](lora_qkv_t4.md),
+`results/lora_qkv_t4/session/`) measured the unfused fp16 arms at the served
+config against the plain model's 1,081.5 tokens/s:
+
+| arm                                | cost  |
+| ---------------------------------- | ----- |
+| mixed_k (every row on its adapter) | 5.67% |
+| hotswap_kat (hot-swapping, served) | 6.18% |
+
+The base step is about 29.59 ms (batch 32 / 1,081.5 tokens/s); mixed_k's is
+31.37 ms and hotswap_kat's 31.54 ms. Take the profile's savings into the
+step whole: 0.075 ms for tuning, then 0.358 ms for int8. That gives mixed_k
+at the tuned config 5.45% and mixed_k8 4.35% (point estimate 4.4%), a paired
+gain of 1.16 points. It gives hotswap_kat at the tuned config 5.95% and
+hotswap_kat8 4.87% (point estimate 4.9%), a gain of 1.15 points before any
+saving from copying half the bytes on a swap. Both are under 5.0%; the
+hot-swap arm by about 0.1 point. That is inside one session's spread, so the
+row is close to a coin flip, decided by the hot-swap arm.
+
+The bands allow for the savings not carrying over whole. The profile times
+the delta launches alone, and in the served step they share the card with
+the rest of the layer.
+
+## The session
+
+One Kaggle T4 session (`scripts/kaggle_lora_int8.py`) at the commit that
+adds this file, in this order:
+
+1. setup: clone at the pinned commit, `uv sync`; the tree must be clean.
+2. tests: on CUDA, `tests/test_lora_int8.py`,
+   `tests/test_lora_int8_study.py`, `tests/test_lora_int8_quality.py`,
+   `tests/test_lora_graphs.py`, `tests/test_lora_study.py`,
+   `tests/test_lora_delta.py`, `tests/test_lora.py` and
+   `tests/test_lora_async_copy.py`. If any fails, the session stops.
+3. graphs: `bench.lora_study --device cuda --graphs --kernel-ab --swap-ab
+--fixed-ab --int8-ab --only mixed_k,hotswap_kat,idle_ks,mixed_k8,hotswap_kat8
+--batch 32 --runs 18` with `Qwen/Qwen2.5-1.5B-Instruct` and 50 rank-16
+   adapters on q/k/v/o. The six conditions (base, mixed_k, hotswap_kat,
+   idle_ks, mixed_k8, hotswap_kat8) run in rotation, so over 18 runs each
+   takes every position three times. Each int8 arm runs before its fp16 arm
+   in 9 runs and after it in 9. The fp16 arms are the served path (kernel,
+   load thread, async copy, unfused); idle_ks is the all-base skip, reported
+   unscored. Both banks run the tuned config (block_k 256, block_n 256,
+   n_split 0, num_warps 16), so a gain is int8's alone, and mixed_k and
+   hotswap_kat show (unscored) what the tuning does on its own. Each timed
+   run records the SM clock and power over its timed part.
+4. quality: `bench.lora_study --quality --device cuda`, as in the profile.
+
+About 0.4 GPU-hours; the parts' caps (12 + 50 + 10 minutes) and setup
+bound it at about 1.3. It is logged in the GPU ledger before the push.
+
+## The prediction
+
+A cost is the study's `cost_vs_base`: one minus a condition's mean tokens/s
+over the plain model's. The paired gain of int8 arm X over fp16 arm Y is,
+per run, 100 x (X's tokens/s / Y's tokens/s in the same run - 1), in points.
+Its mean is taken over the 18 runs, and in each order over the 9 runs where
+X ran first and the 9 where Y did.
+
+| item | prediction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | the session runs as written: setup at the pinned commit with a clean tree, the CUDA tests pass, the study returns rc 0 and writes `"valid": true` with the args and kernel config above, the int8 arms launch only the int8 kernel and no other arm launches it, every hot-swap arm's timed run makes 15 swaps and records 15 loads, every condition's tokens are the same in every run, every timed run has a clock sample in its timed part, and the quality run returns rc 0 for all 50 adapters with the profile's arguments |
+| 2    | mixed_k8's paired gain over mixed_k is 0.6 to 1.8 points, in the mean and in each order                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 3    | hotswap_kat8's paired gain over hotswap_kat is 0.5 to 2.2 points, in the mean and in each order                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 4    | mixed_k8's cost: 3.4% to 5.2% (point estimate 4.4%)                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 5    | hotswap_kat8's cost: 4.0% to 5.8% (point estimate 4.9%)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 6    | quality: int8's top-1 agreement with fp16 is at least 0.995 pooled and at least 0.97 for every adapter, and int8's KL from fp16 is at most 0.2% of the adapter's own KL from the plain model                                                                                                                                                                                                                                                                                                                                     |
+| 7    | at least 20 of mixed_k8's 32 rows decode the same 128 tokens as mixed_k's                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 8    | the row: met                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+## The rule for the row
+
+- **met**: item 1 holds, item 6 holds, and the mixed_k8 and hotswap_kat8
+  costs are both under 5.0%;
+- **missed**: item 1 holds, and either cost is 5.0% or more, or item 6
+  fails;
+- **not called**: item 1 fails.
+
+mixed_k8 and hotswap_kat8 decide the row because a server with int8
+adapters would run them: every row on its own adapter, and swapping with the
+load thread and the async copy (the served defaults). A met row is stated
+with its terms: int8 adapter weights at the tuned kernel config, at the
+quality item 6 measures. The fp16 bank and the served config stay the
+defaults either way; serving int8 is `--lora-quant int8`.
+
+A session that fails in setup or in a step for a reason in the host, not in
+the code (no GPU, a quota stop, a network failure), may be rerun once at the
+same commit. A dated addendum says so before the rerun's results are read.

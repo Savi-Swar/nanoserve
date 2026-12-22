@@ -14,7 +14,8 @@ pinned deps, then runs, in order and each under its own cap:
     quality  bench.lora_study --quality: the study's 50 adapters, fp16
              against int8, teacher-forced over 256 tokens       (cap 10 min)
 
-with the delta kernel config of the earlier T4 sessions for both banks. The
+with both banks at the delta kernel config each tuned to in the int8 profile
+(num_warps 16; the served default is 4). The
 clock is not pinned (Kaggle refuses nvidia-smi -lgc); each run's clock over
 its timed part is recorded. NANOSERVE_LORA_KERNEL is not set: the study sets
 the kernel per condition. Every file lands in OUT, bundled into a tar.gz
@@ -59,8 +60,9 @@ GRAPHS_ARGS = (
 GRAPHS_JSON = "lora_study_t4_int8.json"
 QUALITY_ARGS = "--device cuda --model Qwen/Qwen2.5-1.5B-Instruct --label t4"
 QUALITY_JSON = "lora_int8_quality_t4.json"
-# the delta kernel config of the earlier T4 sessions, for both banks
-KERNEL_CFG = {"block_k": 256, "block_n": 256, "n_split": 0, "num_warps": 4}
+# the delta kernel config both banks tuned to in the int8 profile
+# (results/lora_int8_profile_t4/session_v2), for both banks
+KERNEL_CFG = {"block_k": 256, "block_n": 256, "n_split": 0, "num_warps": 16}
 CAPS_S = {"tests": 720, "graphs": 3000, "quality": 600}
 UNSET = (
     "VIRTUAL_ENV",

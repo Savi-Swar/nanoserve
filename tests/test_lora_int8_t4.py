@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import re
 
 import pytest
 
@@ -392,3 +393,196 @@ def test_the_quality_run_defaults_are_the_scored_ones(monkeypatch, tmp_path):
     with pytest.raises(KeyError):  # the stand-in result has no pooled figures
         ls.quality_main(argv)
     assert {k: seen[k] for k in qs.QUALITY_ARGS} == qs.QUALITY_ARGS
+
+
+# --- the doc ------------------------------------------------------------------
+
+DOC = ROOT / "docs" / "lora_int8_t4.md"
+PROFILE = ROOT / "results" / "lora_int8_profile_t4" / "session_v2"
+PRIOR = ROOT / "results" / "lora_qkv_t4" / "session" / "lora_study_t4_qkv.json"
+
+
+def _prediction() -> str:
+    text = DOC.read_text()
+    i = text.find("\n## 20")  # the first dated addendum, once there is one
+    return text if i < 0 else text[:i]
+
+
+def _flat() -> str:
+    return " ".join(_prediction().split())
+
+
+def test_the_docs_table_has_the_scorers_items():
+    items = re.findall(r"^\| (\d+) +\|", _prediction(), re.M)
+    assert items == [str(i) for i in range(1, 9)]
+
+
+def _pct(x) -> str:
+    return f"{100 * x:.1f}%"
+
+
+def test_the_doc_states_the_scorers_bands():
+    flat = re.sub(r" +\|", " |", _flat())
+    for text in (
+        f"mixed_k8's paired gain over mixed_k is {qs.MIXED_GAIN[0]} to "
+        f"{qs.MIXED_GAIN[1]} points, in the mean and in each order",
+        f"hotswap_kat8's paired gain over hotswap_kat is {qs.SWAP_GAIN[0]} to "
+        f"{qs.SWAP_GAIN[1]} points, in the mean and in each order",
+        f"mixed_k8's cost: {_pct(qs.MIXED_K8[0])} to {_pct(qs.MIXED_K8[1])} "
+        "(point estimate 4.4%)",
+        f"hotswap_kat8's cost: {_pct(qs.KAT8[0])} to {_pct(qs.KAT8[1])} "
+        "(point estimate 4.9%)",
+        f"at least {qs.TOP1} pooled and at least {qs.TOP1_MIN} for every adapter",
+        f"at most {_pct(qs.KL_SHARE)} of the adapter's own KL",
+        f"at least {qs.IDENTICAL} of mixed_k8's 32 rows decode the same 128 tokens",
+        f"| 8 | the row: {qs.PREDICTED_ROW} |",
+        "the mixed_k8 and hotswap_kat8 costs are both under 5.0%",
+        "--batch 32 --runs 18`",
+        "block_k 256, block_n 256, n_split 0, num_warps 16",
+    ):
+        assert text in flat, text
+    assert qs.TARGET == 0.05 and qs.ARGS["runs"] == RUNS == 18
+    assert qs.ARGS["only"] == "mixed_k,hotswap_kat,idle_ks,mixed_k8,hotswap_kat8"
+    assert qs.ARGS["only"] in flat
+
+
+def test_the_docs_prior_costs_are_the_last_session():
+    c = json.loads(PRIOR.read_text())["conditions"]
+    flat = re.sub(r" +\|", " |", _flat())
+    base = c["base"]["mean"]
+    assert f"{base:,.1f}" == "1,081.5" and "the plain model's 1,081.5 tokens/s" in flat
+    for k, want in (("mixed_k", "5.67%"), ("hotswap_kat", "6.18%")):
+        assert f"{100 * c[k]['cost_vs_base']:.2f}%" == want
+        assert re.search(rf"\| {k} \([^)]*\) \| {re.escape(want)} \|", flat), k
+    steps = {k: 32 / c[k]["mean"] * 1e3 for k in ("base", "mixed_k", "hotswap_kat")}
+    assert f"{steps['base']:.2f}" == "29.59" and "about 29.59 ms" in flat
+    assert "mixed_k's is 31.37 ms and hotswap_kat's 31.54 ms" in flat
+    assert (f"{steps['mixed_k']:.2f}", f"{steps['hotswap_kat']:.2f}") == (
+        "31.37",
+        "31.54",
+    )
+
+
+def _cells():
+    d = json.loads((PROFILE / "lora_int8_profile_t4.json").read_text())
+    return d, {(c["M"], c["rows"]): c for c in d["cells"]}
+
+
+def test_the_docs_profile_figures_are_the_committed_session():
+    d, cells = _cells()
+    assert d["env"]["gpu"] == "Tesla T4" and d["env"]["git"] == "72c4b627"
+    assert d["env"]["git_dirty"] is False and d["args"]["repeats"] == 10
+    setup = json.loads((PROFILE / "setup.result.json").read_text())
+    assert setup["sha"].startswith("72c4b62") and setup["dirty"] == ""
+    tests = json.loads((PROFILE / "tests.result.json").read_text())
+    assert tests["ok"] and tests["last"].startswith("217 passed")
+    assert "passed 217 CUDA tests" in _flat()
+    flat = re.sub(r" +\|", " |", _flat())
+    arms = ("fp16", "fp16_best", "int8", "int8_best")
+    for rows in ("mixed", "idle"):
+        ms = [cells[(32, rows)][f"{k}_ms"]["mean"] for k in arms]
+        want = f"| {rows} | " + " | ".join(f"{x:.3f} ms" for x in ms) + " |"
+        assert want in flat, want
+    # the search: every config ran, both banks at the same best
+    assert all(t["ms"] is not None for v in d["tried"].values() for t in v)
+    assert {k: len(v) for k, v in d["tried"].items()} == {"fp16": 36, "int8": 36}
+    assert d["best"] == {"fp16": qs.KERNEL_CFG, "int8": qs.KERNEL_CFG}
+    m, i = cells[(32, "mixed")], cells[(32, "idle")]
+    r = m["int8_best_over_fp16_best"]
+    assert (f"{r['median']:.3f}", f"{r['min']:.3f}", f"{r['max']:.3f}") == (
+        "0.745",
+        "0.741",
+        "0.755",
+    )
+    assert "0.745x of fp16 tuned (0.741 to 0.755 over the ten repeats)" in flat
+    fb, ib = m["fp16_best_ms"]["mean"], m["int8_best_ms"]["mean"]
+    tune = m["fp16_ms"]["mean"] - fb
+    assert f"{fb - ib:.3f}" == "0.358" and f"{tune:.3f}" == "0.075"
+    assert "0.358 ms less per step" in flat and "saves 0.075 ms" in flat
+    assert f"{i['int8_best_over_fp16_best']['median']:.3f}" == "1.028"
+    assert "int8 is slower (1.028x)" in flat
+    b = m["bytes_per_step"]
+    assert (f"{b['int8'] / 1e6:.1f}", f"{b['fp16'] / 1e6:.1f}") == ("139.9", "278.9")
+    assert "reads 139.9 MB instead of 278.9 MB" in flat
+
+
+def test_the_docs_derived_costs_follow_from_the_two_files():
+    c = json.loads(PRIOR.read_text())["conditions"]
+    _, cells = _cells()
+    m = cells[(32, "mixed")]
+    tune = m["fp16_ms"]["mean"] - m["fp16_best_ms"]["mean"]
+    add = m["fp16_best_ms"]["mean"] - m["int8_best_ms"]["mean"]
+    base = 32 / c["base"]["mean"] * 1e3
+    flat = _flat()
+    got = {}
+    for k in ("mixed_k", "hotswap_kat"):
+        s16 = 32 / c[k]["mean"] * 1e3 - tune
+        s8 = s16 - add
+        got[k] = (
+            f"{100 * (1 - base / s16):.2f}%",
+            f"{100 * (1 - base / s8):.2f}%",
+            f"{100 * (s16 / s8 - 1):.2f}",
+        )
+    assert got == {
+        "mixed_k": ("5.45%", "4.35%", "1.16"),
+        "hotswap_kat": ("5.95%", "4.87%", "1.15"),
+    }
+    for text in (
+        "mixed_k at the tuned config 5.45% and mixed_k8 4.35% (point estimate 4.4%), "
+        "a paired gain of 1.16 points",
+        "hotswap_kat at the tuned config 5.95% and hotswap_kat8 4.87% (point "
+        "estimate 4.9%), a gain of 1.15 points",
+    ):
+        assert text in flat, text
+    # the point estimates sit inside their bands, under the target
+    assert qs.MIXED_K8[0] < 0.0435 < qs.MIXED_K8[1] and 0.0435 < qs.TARGET
+    assert qs.KAT8[0] < 0.0487 < qs.KAT8[1] and 0.0487 < qs.TARGET
+    assert qs.MIXED_GAIN[0] < 1.16 < qs.MIXED_GAIN[1]
+    assert qs.SWAP_GAIN[0] < 1.15 < qs.SWAP_GAIN[1]
+
+
+def test_the_docs_quality_figures_are_the_committed_session():
+    q = json.loads((PROFILE / qs.QUALITY_JSON).read_text())
+    assert q["args"] == {**q["args"], **qs.QUALITY_ARGS}
+    p = q["pooled"]
+    assert (f"{p['top1_int8']:.3f}", f"{p['min_top1_int8']:.3f}") == ("0.999", "0.984")
+    assert (f"{p['kl_int8']:.1e}", f"{p['kl_adapter']:.3f}") == ("2.5e-05", "0.070")
+    assert f"{100 * p['kl_int8'] / p['kl_adapter']:.2f}%" == "0.04%"
+    flat = _flat()
+    for text in (
+        "agreed with fp16's at 0.999 pooled, at least 0.984 for every adapter",
+        "Its KL from fp16 was 2.5e-05, against 0.070",
+        "about 0.04% as much as the adapter does",
+    ):
+        assert text in flat, text
+    # the profile's quality passes item 6's bands with room
+    assert p["top1_int8"] >= qs.TOP1 and p["min_top1_int8"] >= qs.TOP1_MIN
+    assert p["kl_int8"] <= qs.KL_SHARE * p["kl_adapter"] / 4
+    sb = p["slot_bytes"]
+    assert (f"{sb['int8'] / 1e6:.2f}", f"{sb['fp'] / 1e6:.2f}") == ("4.37", "8.72")
+    assert "a slot is 4.37 MB instead of 8.72 MB" in flat
+
+
+def test_the_v1_quality_failure_is_the_committed_one():
+    v1 = PROFILE.parent / "session_v1"
+    q = json.loads((v1 / "quality.result.json").read_text())
+    assert q["rc"] == 1 and "KeyError: 'a0'" in (v1 / "quality.log").read_text()
+    assert "(KeyError 'a0')" in _flat()
+
+
+def test_the_docs_session_is_the_scripts():
+    m = _script()
+    session = _prediction().split("## The session")[1].split("## The prediction")[0]
+    listed = re.findall(r"`(tests/test_[a-z0-9_]+\.py)`", session)
+    assert listed == re.findall(r"tests/test_[a-z0-9_]+\.py", m.TESTS)
+    flat = " ".join(session.split())
+    flags = [t for t in m.GRAPHS_ARGS.split() if t.startswith("--")]
+    for f in flags:
+        assert f in ("--label", "--model") or f in flat, f
+    assert f"with `{qs.ARGS['model']}`" in flat
+    assert "--batch 32 --runs 18" in flat and qs.ARGS["only"] in flat
+    caps = [m.CAPS_S[k] // 60 for k in ("tests", "graphs", "quality")]
+    assert caps == [12, 50, 10]
+    assert (
+        "the parts' caps (12 + 50 + 10 minutes) and setup bound it at about 1.3" in flat
+    )

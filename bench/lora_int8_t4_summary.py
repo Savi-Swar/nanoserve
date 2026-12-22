@@ -67,18 +67,19 @@ QUALITY_ARGS = {
     "std": 0.02,
     "model": "Qwen/Qwen2.5-1.5B-Instruct",
 }
-KERNEL_CFG = {"block_k": 256, "block_n": 256, "n_split": 0, "num_warps": 4}
+# both banks at the config each tuned to in the profile (16 warps; served: 4)
+KERNEL_CFG = {"block_k": 256, "block_n": 256, "n_split": 0, "num_warps": 16}
 SWAPS = 15  # (128 tokens: 127 decode steps) // 8
 
 # the prediction (docs/lora_int8_t4.md)
-MIXED_GAIN = (1.0, 3.5)  # item 2, points of mixed_k8 over mixed_k
-SWAP_GAIN = (0.8, 3.8)  # item 3, points of hotswap_kat8 over hotswap_kat
-MIXED_K8 = (0.020, 0.045)  # item 4, cost
-KAT8 = (0.023, 0.049)  # item 5, cost
-TOP1 = 0.99  # item 6, pooled top-1 agreement int8 vs fp16, at least
+MIXED_GAIN = (0.6, 1.8)  # item 2, points of mixed_k8 over mixed_k
+SWAP_GAIN = (0.5, 2.2)  # item 3, points of hotswap_kat8 over hotswap_kat
+MIXED_K8 = (0.034, 0.052)  # item 4, cost
+KAT8 = (0.040, 0.058)  # item 5, cost
+TOP1 = 0.995  # item 6, pooled top-1 agreement int8 vs fp16, at least
 TOP1_MIN = 0.97  # item 6, every adapter's, at least
-KL_SHARE = 0.01  # item 6, kl_int8 at most this share of kl_adapter
-IDENTICAL = 24  # item 7, mixed_k8 rows of 32 with mixed_k's tokens, at least
+KL_SHARE = 0.002  # item 6, kl_int8 at most this share of kl_adapter
+IDENTICAL = 20  # item 7, mixed_k8 rows of 32 with mixed_k's tokens, at least
 TARGET = 0.05  # the row: mixed_k8 and hotswap_kat8 both under 5.0%
 
 
@@ -321,8 +322,9 @@ def items(s: dict, ref: str, predicted_row: str) -> tuple[dict, dict]:
 
 
 def unscored(s: dict) -> dict:
-    """Each condition's timed-part clock and power, idle_ks's cost, and the
-    swapping arms' host time."""
+    """Each condition's timed-part clock and power, the fp16 arms' and
+    idle_ks's costs (fp16 at the tuned config, int8 aside), and the swapping
+    arms' host time."""
     return {
         "clock": {
             c: {
@@ -332,6 +334,7 @@ def unscored(s: dict) -> dict:
             for c in CONDITIONS
         },
         "idle_ks": _cost(s, "idle_ks"),
+        "fp16": {c: _cost(s, c) for c in ("mixed_k", "hotswap_kat")},
         "host": {a: s["host"].get(a) for a in SWAPPING},
     }
 
