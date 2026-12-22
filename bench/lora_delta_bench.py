@@ -470,18 +470,25 @@ served bank) and int8 (LoRABank(quant="int8"): the same adapters through
 quantize_int8, half the weight bytes plus per-rank fp32 scales). Rows are
 "mixed" (every row on a different adapter) or "idle" (every row on slot 0).
 
-- the int8 kernel's configs in INT8_GRID are timed once on mixed rows at
-  the largest batch and the fastest kept (int8_best);
-- then --repeats times, in the order fp16, int8, int8_best, int8_best,
-  int8, fp16, each arm's step time (the mean of its two timings), fp16 and
-  int8 at the served config (DEFAULT_CFG);
+- every config in INT8_GRID is timed once on mixed rows at the largest
+  batch, on each bank, and each bank's fastest kept (fp16_best, int8_best):
+  the served config was chosen from a grid without 8 or 16 warps, so the
+  fp16 bank gets the same search as the int8 one;
+- then --repeats times, in the order INT8_ORDER (fp16, fp16_best, int8,
+  int8_best, then the same reversed), each arm's step time (the mean of
+  its two timings); fp16 and int8 run the served config (DEFAULT_CFG);
 - bytes_per_step is what the mixed step reads of adapter weights (and
   scales), from which an effective read rate per arm.
 
     python -m bench.lora_delta_bench --int8-profile --label t4
 """
 
-INT8_GRID = {"block_k": (256, 512), "block_n": (128, 256), "num_warps": (2, 4, 8)}
+INT8_GRID = {
+    "block_k": (128, 256, 512),
+    "block_n": (128, 256),
+    "n_split": (0, 512),
+    "num_warps": (4, 8, 16),
+}
 
 
 def int8_configs(quick: bool = False) -> list[dict]:
@@ -542,7 +549,8 @@ def step_bytes(sh: dict, R: int, M: int, int8: bool) -> int:
     return M * sh["layers"] * per_layer * 2
 
 
-INT8_ORDER = ("fp16", "int8", "int8_best", "int8_best", "int8", "fp16")
+INT8_ARMS = ("fp16", "fp16_best", "int8", "int8_best")
+INT8_ORDER = INT8_ARMS + INT8_ARMS[::-1]
 
 
 def int8_main(argv=None, timer=None) -> int:
@@ -569,20 +577,25 @@ def int8_main(argv=None, timer=None) -> int:
     Mx = max(a.batch)
 
     tune = QKVStep(bank, Mx, "mixed", gen, dev=a.device)
-    tried = []
+    tried = {"fp16": [], "int8": []}
     for c in int8_configs(a.quick):
-        tried.append({"cfg": c, "ms": timer(lambda c=c: per_proj_int8(tune, ib, c))})
-    best = min(tried, key=lambda t: t["ms"])["cfg"]
+        tried["fp16"].append({"cfg": c, "ms": timer(lambda c=c: tune.per_proj(c))})
+    for c in int8_configs(a.quick):
+        tried["int8"].append(
+            {"cfg": c, "ms": timer(lambda c=c: per_proj_int8(tune, ib, c))}
+        )
+    best = {k: min(v, key=lambda t: t["ms"])["cfg"] for k, v in tried.items()}
 
     cells = []
     for M, rows in itertools.product(a.batch, ("mixed", "idle")):
         st = QKVStep(bank, M, rows, gen, dev=a.device)
         fns = {
             "fp16": st.per_proj,
+            "fp16_best": lambda: st.per_proj(best["fp16"]),
             "int8": lambda: per_proj_int8(st, ib),
-            "int8_best": lambda: per_proj_int8(st, ib, best),
+            "int8_best": lambda: per_proj_int8(st, ib, best["int8"]),
         }
-        runs = {k: [] for k in fns}
+        runs = {k: [] for k in INT8_ARMS}
         for _ in range(a.repeats):
             for arm in INT8_ORDER:
                 runs[arm].append(timer(fns[arm]))
@@ -595,28 +608,29 @@ def int8_main(argv=None, timer=None) -> int:
             "M": M,
             "rows": rows,
             **{f"{k}_ms": spread(v) for k, v in per.items()},
-            "int8_over_fp16": paired(per["fp16"], per["int8"]),
-            "int8_best_over_fp16": paired(per["fp16"], per["int8_best"]),
-            "saved_ms": statistics.median(
-                x - y for x, y in zip(per["fp16"], per["int8"])
-            ),
-            "saved_ms_best": statistics.median(
-                x - y for x, y in zip(per["fp16"], per["int8_best"])
-            ),
+            # each arm against the served fp16 step, per repeat
+            "over_fp16": {k: paired(per["fp16"], per[k]) for k in INT8_ARMS[1:]},
+            "saved_ms": {
+                k: statistics.median(x - y for x, y in zip(per["fp16"], per[k]))
+                for k in INT8_ARMS[1:]
+            },
+            # int8 at its best against fp16 at its best: what int8 adds
+            "int8_best_over_fp16_best": paired(per["fp16_best"], per["int8_best"]),
         }
         if rows == "mixed":
             fb, ib8 = step_bytes(sh, a.rank, M, False), step_bytes(sh, a.rank, M, True)
             cell["bytes_per_step"] = {"fp16": fb, "int8": ib8}
             cell["gb_per_s"] = {
-                "fp16": fb / statistics.median(per["fp16"]) / 1e6,
-                "int8": ib8 / statistics.median(per["int8"]) / 1e6,
-                "int8_best": ib8 / statistics.median(per["int8_best"]) / 1e6,
+                k: (ib8 if k.startswith("int8") else fb)
+                / statistics.median(per[k])
+                / 1e6
+                for k in INT8_ARMS
             }
         cells.append(cell)
         print(
-            f"M={M} {rows}: fp16 {statistics.fmean(per['fp16']):.3f} ms, "
-            f"int8 {statistics.fmean(per['int8']):.3f}, "
-            f"int8_best {statistics.fmean(per['int8_best']):.3f} ms per step",
+            f"M={M} {rows}: "
+            + ", ".join(f"{k} {statistics.fmean(per[k]):.3f}" for k in INT8_ARMS)
+            + " ms per step",
             flush=True,
         )
     env = environment(a)
@@ -636,7 +650,7 @@ def int8_main(argv=None, timer=None) -> int:
     )
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
-    print(f"best int8 config {best}\nwrote {os.path.normpath(path)}")
+    print(f"best configs {best}\nwrote {os.path.normpath(path)}")
     return 0
 
 

@@ -81,3 +81,26 @@ def test_main_writes_the_file(monkeypatch, tmp_path):
     d = json.loads(out.read_text())
     assert len(d["adapters"]) == 2 and d["args"]["tokens"] == 8
     assert "top1_int8" in d["pooled"] and d["env"]["device"] == "cpu"
+
+
+def test_a_bank_whose_loads_copy_async_is_drained_before_rows_name_it(monkeypatch):
+    """On CUDA the first loads stage into pinned buffers and land in slots
+    only when their copy completes; the T4 profile's quality run read
+    slots before that (KeyError 'a0'). Faked here: copies stay in flight
+    until synchronized."""
+    from server.lora import LoRABank
+    from tests.test_lora_async_copy import FakeEvent, FakeStream, _Ctx
+
+    monkeypatch.setattr(torch.cuda, "Stream", FakeStream)
+    monkeypatch.setattr(torch.cuda, "Event", FakeEvent)
+    monkeypatch.setattr(torch.cuda, "stream", _Ctx)
+    monkeypatch.setattr(torch.cuda, "current_stream", lambda device=None: None)
+    monkeypatch.setattr(LoRABank, "_pinning", lambda self: True)
+    monkeypatch.setattr(
+        LoRABank,
+        "_alloc_pinned",
+        lambda self, shape, dtype: torch.zeros(shape, dtype=dtype),
+    )
+    res = lq.quality(tiny_runner(), _args())
+    assert len(res["adapters"]) == 3
+    assert any(e.syncs for e in FakeEvent.made)  # copies did go async

@@ -197,10 +197,9 @@ def main() -> int:
                     "rows": c["rows"],
                     **{
                         k: round(c[f"{k}_ms"]["mean"], 4)
-                        for k in ("fp16", "int8", "int8_best")
+                        for k in ("fp16", "fp16_best", "int8", "int8_best")
                     },
-                    "ratio_median": round(c["int8_over_fp16"]["median"], 4),
-                    "saved_ms": round(c["saved_ms"], 4),
+                    "saved_ms": {k: round(v, 4) for k, v in c["saved_ms"].items()},
                     "gb_per_s": c.get("gb_per_s"),
                 }
                 for c in d.get("cells", [])

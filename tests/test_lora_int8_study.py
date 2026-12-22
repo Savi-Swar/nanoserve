@@ -145,3 +145,35 @@ def test_the_study_runs_the_int8_arms_end_to_end(monkeypatch, tmp_path, graphs):
     assert res["env"]["slot_bytes"]["int8"] < res["env"]["slot_bytes"]["fp"]
     for c, row in res["conditions"].items():
         assert row["delta_launches"]["int8"] == 0, c  # no Triton launch on CPU
+
+
+def test_the_study_drains_both_banks_before_any_run(monkeypatch, tmp_path):
+    """As in the quality run: with async copies in flight after the loads,
+    the study still sees all its adapters in both banks."""
+    import torch
+
+    from server.lora import LoRABank
+    from tests.test_lora_async_copy import FakeEvent, FakeStream, _Ctx
+
+    monkeypatch.setattr(torch.cuda, "Stream", FakeStream)
+    monkeypatch.setattr(torch.cuda, "Event", FakeEvent)
+    monkeypatch.setattr(torch.cuda, "stream", _Ctx)
+    monkeypatch.setattr(torch.cuda, "current_stream", lambda device=None: None)
+    monkeypatch.setattr(LoRABank, "_pinning", lambda self: True)
+    monkeypatch.setattr(
+        LoRABank,
+        "_alloc_pinned",
+        lambda self, shape, dtype: torch.zeros(shape, dtype=dtype),
+    )
+    names = []
+    orig = ls.run_once
+
+    def run_once(runner, bank, cond, prompts, a, pool):
+        names.append(sorted(n for n in bank.slots if n.startswith("a")))
+        return orig(runner, bank, cond, prompts, a, pool)
+
+    monkeypatch.setattr(ls, "run_once", run_once)
+    extra = ["--swap-ab", "--int8-ab", "--only", "mixed_k,mixed_k8"]
+    res = _run_main(monkeypatch, tmp_path, "cpu", *extra)
+    assert res["valid"] is True
+    assert names and all(n == ["a0", "a1", "a2"] for n in names)

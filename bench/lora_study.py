@@ -539,7 +539,9 @@ def quality(runner, a) -> dict:
         )
         for k in range(a.adapters):
             b.load(f"a{k}", pool[k])
-        b.apply_pending()
+        # drain, not apply_pending: on CUDA the first loads copy async
+        # and land in slots only once their copy completes
+        b.drain()
         b.detach()
         banks[q] = b
     ids = torch.tensor(quality_text(runner, a.tokens), device=runner.device)
@@ -650,7 +652,8 @@ def main(argv=None) -> int:
     ]
     for k in range(a.adapters):
         bank.load(f"a{k}", pool[k])
-    bank.apply_pending()
+    # every load landed in its slot (on CUDA the first ones copy async)
+    bank.drain()
     banks = {False: bank}
     if any(int8(c) for c in conds):
         # the int8 bank wraps the plain projections: built while the fp16
@@ -666,7 +669,7 @@ def main(argv=None) -> int:
         )
         for k in range(a.adapters):
             banks[True].load(f"a{k}", pool[k])
-        banks[True].apply_pending()
+        banks[True].drain()
         banks[True].detach()
         bank.attach()
     from server.kernels import fused_rope_attention as fra
