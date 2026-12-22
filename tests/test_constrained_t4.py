@@ -1,0 +1,312 @@
+"""bench/constrained_t4_summary.py on hand-made sessions, the prediction doc
+(docs/constrained_t4.md) against the scorer's bands and the committed files
+it cites, and the Kaggle script (scripts/kaggle_constrained_t4.py), read
+without running it."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import pathlib
+import re
+
+import pytest
+
+from bench import constrained_suite as cs
+from bench import constrained_t4_summary as qs
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DOC = ROOT / "docs" / "constrained_t4.md"
+SCRIPT = ROOT / "scripts" / "kaggle_constrained_t4.py"
+SHA = "d" * 40
+
+
+def _rounds(ratios=None, equal=True):
+    ratios = ratios or [0.67] * 8
+    out = []
+    for r, x in enumerate(ratios):
+        out.append(
+            {
+                "round": r,
+                "first": ("constrained", "plain")[r % 2],
+                "ratio": x,
+                "constrained": {"tokens": 100},
+                "plain": {"tokens": 100 if equal else 99},
+            }
+        )
+    return out
+
+
+def _session(
+    tmp_path,
+    *,
+    violations=0,
+    errors=0,
+    length_stops=1,
+    ratios=None,
+    equal=True,
+    host_us=900.0,
+    broken=0,
+    args=None,
+    host_args=None,
+    cases=1000,
+    setup=None,
+    tests_ok=True,
+    rc=None,
+    drop=(),
+):
+    d = tmp_path / "out"
+    d.mkdir(parents=True, exist_ok=True)
+    rounds = _rounds(ratios, equal)
+    by = {
+        a: sum(x["ratio"] for x in rounds if x["first"] == a) / 4
+        for a in ("constrained", "plain")
+    }
+    suite = {
+        "args": {**qs.ARGS, "label": None, "out": "x", **(args or {})},
+        "summary": {
+            "cases": cases,
+            "violations": violations,
+            "errors": errors,
+            "length_stops": length_stops,
+            "constrained_tok_s": 300.0,
+        },
+        "per_case": [{"id": i} for i in range(cases)],
+        "ab": {
+            "rounds": rounds,
+            "ratio_mean": sum(x["ratio"] for x in rounds) / len(rounds),
+            "ratio_by_first": by,
+            "tokens_equal": equal,
+        },
+    }
+    host = {
+        "args": {**qs.HOST_ARGS, "label": None, **(host_args or {})},
+        "host_cost": {"cases": 200, "per_token_us": host_us, "broken": broken},
+    }
+    files = {
+        "setup.result.json": {
+            "sha": SHA,
+            "dirty": "",
+            **{k: 0 for k in qs.SETUP_RCS},
+            **(setup or {}),
+        },
+        "tests.result.json": {"rc": 0, "ok": tests_ok},
+        "host.result.json": {"rc": 0},
+        "suite.result.json": {
+            "rc": rc if rc is not None else (1 if violations or errors else 0)
+        },
+        qs.SUITE_JSON: suite,
+        qs.HOST_JSON: host,
+    }
+    for name, obj in files.items():
+        if name not in drop:
+            (d / name).write_text(json.dumps(obj))
+    return str(d)
+
+
+def _score(tmp_path, **kw):
+    return qs.summarize(_session(tmp_path, **kw), SHA[:12])
+
+
+def test_a_session_as_predicted_hits_every_item(tmp_path):
+    res = _score(tmp_path)
+    assert {k: v["hit"] for k, v in res["items"].items()} == {
+        str(i): True for i in range(1, 7)
+    }, res["items"]
+    assert res["row"]["row"] == qs.PREDICTED_ROW == "met"
+
+
+@pytest.mark.parametrize(
+    "kw,check",
+    [
+        ({"setup": {"sha": "e" * 40}}, "sha"),
+        ({"setup": {"dirty": " M x"}}, "clean"),
+        ({"setup": {"rc_sync": 1}}, "setup_rc"),
+        ({"tests_ok": False}, "tests"),
+        ({"rc": 124}, "rc"),
+        ({"drop": (qs.SUITE_JSON,)}, "file"),
+        ({"args": {"concurrency": 4}}, "as_written"),
+        ({"args": {"engine": "paged"}}, "as_written"),
+        ({"args": {"device": "mps"}}, "as_written"),
+        ({"cases": 999}, "cases"),
+        ({"ratios": [0.67] * 7}, "rounds"),
+        ({"host_args": {"host_cost": 20}}, "host"),
+        ({"drop": (qs.HOST_JSON,)}, "host"),
+    ],
+)
+def test_each_check_of_item_1_fails_alone(tmp_path, kw, check):
+    res = _score(tmp_path, **kw)
+    checks = res["items"]["1"]["checks"]
+    failing = [k for k, v in checks.items() if not v]
+    # a missing suite file also leaves its args, cases and rounds unread
+    assert failing == (
+        [check]
+        if kw != {"drop": (qs.SUITE_JSON,)}
+        else ["file", "as_written", "cases", "rounds"]
+    ), checks
+    assert res["row"]["row"] == "not called"
+
+
+@pytest.mark.parametrize("kw", [{"violations": 1}, {"errors": 1}])
+def test_one_violation_or_error_misses_the_row(tmp_path, kw):
+    res = _score(tmp_path, **kw)
+    assert res["items"]["1"]["hit"], res["items"]["1"]  # rc 1 is as written
+    assert not res["items"]["2"]["hit"]
+    assert res["row"]["row"] == "missed" and not res["items"]["6"]["hit"]
+
+
+def test_the_cost_items_do_not_decide_the_row(tmp_path):
+    res = _score(tmp_path, length_stops=11, ratios=[0.3] * 8, host_us=2000.0)
+    assert not any(res["items"][k]["hit"] for k in ("3", "4", "5"))
+    assert res["row"]["row"] == "met"
+
+
+def test_a_ratio_that_holds_in_one_order_only_misses_item_4(tmp_path):
+    # constrained-first rounds at 0.95, plain-first at 0.55: the mean (0.75)
+    # is in the band, one order is not
+    res = _score(tmp_path, ratios=[0.95, 0.55] * 4)
+    it = res["items"]["4"]
+    assert it["ratio_mean"] == pytest.approx(0.75) and not it["hit"]
+    assert it["constrained_first"] == pytest.approx(0.95)
+    assert it["plain_first"] == pytest.approx(0.55)
+
+
+def test_unequal_tokens_miss_item_4(tmp_path):
+    assert not _score(tmp_path, equal=False)["items"]["4"]["hit"]
+
+
+def test_band_edges(tmp_path):
+    lo, hi = qs.RATIO
+    assert _score(tmp_path / "a", ratios=[lo] * 8)["items"]["4"]["hit"]
+    assert _score(tmp_path / "b", ratios=[hi] * 8)["items"]["4"]["hit"]
+    assert _score(tmp_path / "c", length_stops=10)["items"]["3"]["hit"]
+    assert not _score(tmp_path / "d", host_us=900.0, broken=1)["items"]["5"]["hit"]
+
+
+def test_a_missing_session_is_not_called_and_does_not_raise(tmp_path):
+    d = tmp_path / "empty"
+    d.mkdir()
+    res = qs.summarize(str(d), SHA[:12])
+    assert res["row"]["row"] == "not called"
+
+
+# --- the Kaggle script, read ------------------------------------------------
+
+
+def _script():
+    spec = importlib.util.spec_from_file_location("kaggle_constrained_t4", SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_the_script_runs_the_suite_as_the_scorer_expects():
+    m = _script()
+    a = vars(cs.parse_args(m.SUITE_ARGS.split()))
+    assert {k: a[k] for k in qs.ARGS} == qs.ARGS
+    h = vars(cs.parse_args(m.HOST_ARGS.split()))
+    assert {k: h[k] for k in qs.HOST_ARGS} == qs.HOST_ARGS
+    assert (m.SUITE_JSON, m.HOST_JSON) == (qs.SUITE_JSON, qs.HOST_JSON)
+    assert m.SHA == "__SHA__"
+    assert [m.CAPS_S[k] // 60 for k in ("tests", "host", "suite")] == [12, 10, 40]
+
+
+# --- the doc ------------------------------------------------------------------
+
+
+def _prediction() -> str:
+    text = DOC.read_text()
+    i = text.find("\n## 20")  # the first dated addendum, once there is one
+    return text if i < 0 else text[:i]
+
+
+def _flat() -> str:
+    return re.sub(r" +\|", " |", " ".join(_prediction().split()))
+
+
+def test_the_docs_table_has_the_scorers_items():
+    items = re.findall(r"^\| (\d+) +\|", _prediction(), re.M)
+    assert items == [str(i) for i in range(1, 7)]
+
+
+def test_the_doc_states_the_scorers_bands():
+    flat = _flat()
+    lo, hi = qs.LENGTH_STOPS
+    for text in (
+        "| 2 | 0 schema violations and 0 errors over the 1,000 cases |",
+        f"| 3 | {lo} to {hi} outputs cut by `max_tokens` |",
+        f"plain over constrained wall time is {qs.RATIO[0]:.2f} to "
+        f"{qs.RATIO[1]:.2f} in the mean and in each order (point estimate 0.67)",
+        f"host cost is {qs.HOST_US[0]:,.0f} to {qs.HOST_US[1]:,.0f} us per "
+        "constrained token",
+        f"| 6 | the row: {qs.PREDICTED_ROW} |",
+        "**met on the served T4 engine**: items 1 and 2 hold",
+        "The parts' caps (12 + 10 + 40 minutes)",
+    ):
+        assert text in flat, text
+
+
+def test_the_docs_session_is_the_scripts():
+    m = _script()
+    session = _prediction().split("## The session")[1].split("## The prediction")[0]
+    listed = re.findall(r"`(tests/test_[a-z0-9_]+\.py)`", session)
+    assert listed == re.findall(r"tests/test_[a-z0-9_]+\.py", m.TESTS)
+    flat = " ".join(session.split())
+    for f in m.SUITE_ARGS.split():
+        if f.startswith("--") and f != "--model":
+            assert f in flat, f
+    assert f"with `{qs.MODEL}`, `max_tokens` 160 and seed 0" in flat
+    assert "--host-cost 200" in flat
+
+
+def test_the_docs_mac_figures_are_the_committed_runs():
+    d = json.loads((ROOT / "results" / "constrained_suite.json").read_text())
+    s = d["summary"]
+    assert (s["cases"], s["violations"], s["length_stops"]) == (1000, 0, 1)
+    assert (f"{s['constrained_tok_s']:.1f}", f"{s['unconstrained_tok_s']:.1f}") == (
+        "24.8",
+        "25.3",
+    )
+    assert d["args"]["device"] == "mps" and d["args"]["engine"] == "paged"
+    flat = _flat()
+    assert "1 output cut by `max_tokens`" in flat
+    assert "constrained decoding at 24.8 tokens/s against 25.3 unconstrained" in flat
+    h = json.loads((ROOT / "results" / "constrained_host_cost_mac.json").read_text())
+    c = h["host_cost"]
+    assert h["environment"]["git"] == "494eaeda" and not h["environment"]["git_dirty"]
+    assert (c["cases"], c["tokens"], c["broken"]) == (200, 3914, 0)
+    got = (f"{c['per_token_us']:.0f}", f"{c['apply_us']:.0f}", f"{c['advance_us']:.0f}")
+    assert got == ("593", "592", "1")
+    assert (
+        "at `494eaed` it took 593 us per constrained token over 200 cases (3,914"
+        in flat
+    )
+    assert "(`apply` 592 us, `advance` 1 us)" in flat
+    fc = dict(h["environment"]["foreign_cpu"])
+    assert f"{fc['Python']:.0f}" == "84" and "using 84% of one core" in flat
+
+
+def test_the_docs_estimate_follows_from_the_committed_files():
+    f = json.loads((ROOT / "results" / "fused_default" / "summary.json").read_text())
+    tps = f["session"]["cells"]["8"]["vllm_first"]["default"]["mean"]
+    assert f"{tps:.1f}" == "490.6"
+    step = 8 / tps * 1e3
+    assert f"{step:.1f}" == "16.3"
+    h = json.loads((ROOT / "results" / "constrained_host_cost_mac.json").read_text())
+    us = h["host_cost"]["per_token_us"]
+    lo, hi = 8 * us / 1e3, 8 * us * 2.5 / 1e3
+    assert (f"{lo:.1f}", f"{hi:.1f}") == ("4.7", "11.9")
+    slow, fast = step / (step + hi + 2.0), step / (step + lo)
+    point = step / (step + 8 * us * 1.5 / 1e3 + 1.0)
+    assert (f"{slow:.2f}", f"{fast:.2f}", f"{point:.2f}") == ("0.54", "0.77", "0.67")
+    flat = _flat()
+    for text in (
+        "serve 490.6 tokens/s at concurrency 8",
+        "a plain step of 8 rows takes about 16.3 ms",
+        "8 x 593 us is 4.7 ms",
+        "so 4.7 to 11.9 ms, plus up to about 2 ms",
+        "about 0.54 to 0.77, point estimate 0.67",
+    ):
+        assert text in flat, text
+    assert qs.RATIO[0] < slow and fast < qs.RATIO[1]
+    assert qs.HOST_US[0] < us < qs.HOST_US[1] and qs.HOST_US[1] > us * 2.5
