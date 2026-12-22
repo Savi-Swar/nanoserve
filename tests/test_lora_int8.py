@@ -366,3 +366,55 @@ def test_captured_graphs_with_an_int8_bank_match_eager_on_cuda(kernel):
     assert st._graphed is not None and st._graphed.graphs
     assert got == want
     assert (ld.INT8_CALLS > n8) == kernel
+
+
+def test_the_service_serves_an_int8_bank(tmp_path, adapters):
+    """InferenceService(lora_quant="int8"), as serve.py --lora-quant int8
+    builds it: an int8 bank, and the adapter's completion is the dequantized
+    adapter's merged tokens."""
+    from server.lora import write_peft
+    from server.service import InferenceService
+
+    write_peft(tmp_path / "x", adapters["x"])
+    m = tiny_runner()
+    svc = InferenceService(
+        m,
+        engine="paged",
+        max_batch=4,
+        num_blocks=64,
+        loras={"x": str(tmp_path / "x")},
+        lora_quant="int8",
+    )
+    try:
+        assert svc.lora.quant == "int8"
+        assert svc.lora.layers[(0, "q_proj")].A.dtype == torch.int8
+        got = svc.generate(PROMPTS[1], max_tokens=12, ignore_eos=True, adapter="x")
+    finally:
+        svc.stop()
+    ref = _run(_merged_runner(dequantized(adapters["x"])), [_req(0, PROMPTS[1])])[0]
+    assert len(ref) == 12 and got["text"] == m.decode_text(ref)
+
+
+@pytest.mark.parametrize("flag", [[], ["--lora-quant", "int8"]])
+def test_serve_passes_lora_quant_to_the_service(monkeypatch, flag):
+    import sys
+
+    import serve
+
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def service(model, **kw):
+        seen.update(kw)
+        raise Stop
+
+    m = tiny_runner()
+    m.warmup = lambda *a, **k: None
+    monkeypatch.setattr(serve, "ModelRunner", lambda *a, **k: m)
+    monkeypatch.setattr(serve, "InferenceService", service)
+    monkeypatch.setattr(sys, "argv", ["serve.py", "--max-loras", "2", *flag])
+    with pytest.raises(Stop):
+        serve.main()
+    assert seen["lora_quant"] == ("int8" if flag else None)

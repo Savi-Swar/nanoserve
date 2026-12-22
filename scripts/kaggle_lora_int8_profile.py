@@ -8,6 +8,8 @@ pinned deps, then runs, in order and each under its own cap:
              launches captured in one graph, on the fp16 bank and on the
              int8 bank (served config and the grid's best), mixed and idle
              rows, batch 8 and 32, 10 repeats                   (cap 20 min)
+    quality  bench.lora_int8_quality: the study's 50 adapters, fp16 bank
+             against int8 bank, teacher-forced over 256 tokens  (cap 10 min)
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
 each part prints a compact JSON between ===RESULT <name>=== and ===END===.
@@ -34,13 +36,15 @@ T0 = time.time()
 
 TESTS = (
     ".venv/bin/python -m pytest -q -rs tests/test_lora_int8.py "
-    "tests/test_lora_int8_profile.py tests/test_lora_delta.py "
+    "tests/test_lora_int8_profile.py tests/test_lora_int8_study.py "
+    "tests/test_lora_int8_quality.py tests/test_lora_delta.py "
     "tests/test_lora_graphs.py tests/test_lora_async_copy.py "
     "tests/test_lora_qkv.py tests/test_lora_study.py tests/test_lora.py"
 )
 PROFILE_ARGS = "--model Qwen/Qwen2.5-1.5B-Instruct --batch 8 32 --repeats 10"
 PROFILE_JSON = "lora_int8_profile_t4.json"
-CAPS_S = {"tests": 720, "profile": 1200}
+QUALITY_JSON = "lora_int8_quality_t4.json"
+CAPS_S = {"tests": 720, "profile": 1200, "quality": 600}
 UNSET = ("VIRTUAL_ENV", "PIP_TARGET", "NANOSERVE_LORA_KERNEL")
 
 
@@ -204,6 +208,24 @@ def main() -> int:
             "minutes": minutes(),
             "part_minutes": minutes(t),
             **({"missing": d["error"]} if "missing" in d else {}),
+        },
+    )
+    t = time.time()
+    r = sh(
+        ".venv/bin/python -m bench.lora_int8_quality --device cuda "
+        f"--model Qwen/Qwen2.5-1.5B-Instruct --out {OUT}/{QUALITY_JSON}",
+        CAPS_S["quality"],
+        log=f"{OUT}/quality.log",
+    )
+    q = load(f"{OUT}/{QUALITY_JSON}")
+    emit(
+        "quality",
+        {
+            "rc": r,
+            "pooled": q.get("pooled"),
+            "minutes": minutes(),
+            "part_minutes": minutes(t),
+            **({"missing": q["error"]} if "missing" in q else {}),
         },
     )
     print(f"\nALL DONE in {minutes()} min; bundle at {BUNDLE}", flush=True)

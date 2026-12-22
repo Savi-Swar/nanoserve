@@ -146,6 +146,12 @@ def main():
     )
     p.add_argument("--max-lora-rank", type=int, default=16)
     p.add_argument(
+        "--lora-quant",
+        choices=["int8"],
+        default=None,
+        help="hold adapters as int8 with per-rank scales (lossy; default fp16)",
+    )
+    p.add_argument(
         "--lora-admin",
         action="store_true",
         help="POST /v1/adapters {name, path} and DELETE /v1/adapters/NAME hot-swap "
@@ -287,6 +293,7 @@ def _serve(a, model, loras):
         max_lora_rank=a.max_lora_rank,
         lora_admin=a.lora_admin,
         trace_file=a.trace_file,
+        lora_quant=a.lora_quant,
     )
     # the stdlib default listen backlog is 5: a burst of 32 concurrent
     # connects overflowed it and the kernel reset the extras (measured as
