@@ -539,20 +539,23 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "88712c557884a6ec69807b7e01a7bf5a84c4fdee",
+        "d7f8c9e448b019b2f24a63c6fcedc031f3d5d407",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
         " parallel's init op carries the graph settings and graphs are"
         " allowed there, under self._tp; a state registers with a tensor-parallel"
         " control (tp.register) when it has one, which no single-device"
-        " session has (docs/tp_graph.md)",
+        " session has (docs/tp_graph.md); the local argmax under tensor"
+        " parallel (local_argmax, ids_step_ok, step(ids=...), ids_steps; off"
+        " by default, NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on), which no"
+        " single-device session reaches (docs/tp_local_argmax.md)",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
     # moved into a helper, the same in-place call, and a graph break under
     # dynamo; the eager --tp engines run the same ops
     "server/tensor_parallel.py": (
-        "df06686c69f4093d733050979f9cd5765585602b",
+        "59937c952823099eebc510798c69221bb40dc591",
         "RowParallelLinear's all-reduce through _all_reduce, the same"
         " dist.all_reduce, wrapped in torch.compiler.disable; docstring;"
         " TPControl.register/drop_graphs and close_process, the ranks'"
@@ -561,7 +564,21 @@ LATER = {
         " (VocabParallelHead, NANOSERVE_TP_VOCAB_HEAD=0 keeps it replicated),"
         " which only --tp sessions load (docs/tp7b_gap.md); each rank prints"
         " its head (HEAD_LOG) once sharded, and NANOSERVE_TP_VOCAB_HEAD is"
-        " parsed explicitly",
+        " parsed explicitly; the worker passes rank 0's local-argmax choice"
+        " to step (docs/tp_local_argmax.md)",
+    ),
+    # the local argmax on the split head (docs/tp_local_argmax.md): only a
+    # long tensor (token ids) takes the new branch, which only --tp states
+    # with NANOSERVE_TP_LOCAL_ARGMAX=1 produce
+    "server/batched.py": (
+        "193bef5c90c0d3a4198f0db62fb93b8801b395e1",
+        "_sample_batch takes token ids (a long tensor) from the local argmax"
+        " as the step's tokens; logits are sampled as before",
+    ),
+    "server/tp_argmax.py": (
+        "46a79d3de7504f57df80c7127a51104a8b9b4d68",
+        "new: the local argmax for tensor parallel, off by default; no"
+        " single-device path imports it",
     ),
     "serve.py": (
         "8eeabd294f2190e6124abfbee26f32ea51d20558",
