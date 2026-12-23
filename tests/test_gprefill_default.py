@@ -619,10 +619,11 @@ LATER = {
         " constrained-decoding session (docs/constrained_t4.md)",
     ),
     "bench/weight_quant_served.py": (
-        "0479bf7f197658ba0c02ee48ce823c5120c059bd",
+        "a0828c6943704a4f5ad9e871a4a2ebd0341adea1",
         "added: weight-only int8 against fp16 on the served engine, paired"
         " tok/s per round, for the T4 sessions (docs/weight_quant_t4.md);"
-        " rewrites its file after every round since session 2",
+        " rewrites its file after every round since session 2; records the"
+        " int8 GEMV's launches and table size (docs/int8_gemv_t4.md)",
     ),
     "server/weight_quant.py": (
         "ad840704c6f72f73e5d7f9000e275e39c451eed4",
