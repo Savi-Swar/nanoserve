@@ -368,8 +368,10 @@ def worker_loop(runner) -> None:
                 for i, t in enumerate(lead):
                     state.last_tok[i] = t
                     state.reqs[i].output_tokens[-1] = t
-            # rank 0's choice of the local argmax for this step (tp_argmax)
-            state.step(ids=op[2] if len(op) > 2 else None)
+            # rank 0's choice of the local argmax for this step (tp_argmax),
+            # set on the state so a wrapped step() (bench.tp_stepprof) works
+            state.ids_from_lead = op[2] if len(op) > 2 else None
+            state.step()
         elif kind == "evict":
             state.evict(op[1])
         elif kind == "stop":

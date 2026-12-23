@@ -547,7 +547,8 @@ LATER = {
         " allowed there, under self._tp; a state registers with a tensor-parallel"
         " control (tp.register) when it has one, which no single-device"
         " session has (docs/tp_graph.md); the local argmax under tensor"
-        " parallel (local_argmax, ids_step_ok, step(ids=...), ids_steps; off"
+        " parallel (local_argmax, ids_step_ok, step(ids=...), ids_from_lead,"
+        " ids_steps; off"
         " by default, NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on), which no"
         " single-device session reaches (docs/tp_local_argmax.md)",
     ),
@@ -564,8 +565,8 @@ LATER = {
         " (VocabParallelHead, NANOSERVE_TP_VOCAB_HEAD=0 keeps it replicated),"
         " which only --tp sessions load (docs/tp7b_gap.md); each rank prints"
         " its head (HEAD_LOG) once sharded, and NANOSERVE_TP_VOCAB_HEAD is"
-        " parsed explicitly; the worker passes rank 0's local-argmax choice"
-        " to step (docs/tp_local_argmax.md)",
+        " parsed explicitly; the worker sets rank 0's local-argmax choice on"
+        " the state before each step (docs/tp_local_argmax.md)",
     ),
     # the local argmax on the split head (docs/tp_local_argmax.md): only a
     # long tensor (token ids) takes the new branch, which only --tp states

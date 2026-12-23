@@ -49,7 +49,8 @@ bytes in float32.
   and a JSON-schema constraint masks them before the argmax. Those steps,
   and every prefill, gather the full logits as before.
 - **The workers follow rank 0:** rank 0 decides each step and sends the
-  decision with it (`("step", tokens, ids)`). The workers can't decide for
+  decision with it (`("step", tokens, ids)`), and each worker sets it
+  on its state (`ids_from_lead`) before stepping. The workers can't decide for
   themselves: they never see the constraints. The two modes run different
   collectives, so every rank must make the same choice.
 - **CUDA graphs:** with the switch on, each bucket gets a second recording

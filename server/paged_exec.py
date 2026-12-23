@@ -443,6 +443,8 @@ class PagedBatchState:
         self.graph_steps = 0
         # decode steps that took the local argmax (server/tp_argmax.py)
         self.ids_steps = 0
+        # a worker's step: rank 0's decision, set by worker_loop per step
+        self.ids_from_lead: bool | None = None
         if graphs and fused and _graphs_on(model):
             self.alloc.add_seq(-7, 1)  # scratch block for pad rows
             self.reserved_blocks = 1
@@ -872,8 +874,11 @@ class PagedBatchState:
 
     def step(self, ids: bool | None = None) -> list[int]:
         """One decode step. ids: take the local argmax (server/tp_argmax.py);
-        None decides from the rows (rank 0), and rank 0 sends its decision
-        to the workers with the step."""
+        None takes rank 0's decision on a worker (ids_from_lead) or decides
+        from the rows (rank 0), and rank 0 sends its decision to the workers
+        with the step."""
+        if ids is None:
+            ids = self.ids_from_lead
         if ids is None:
             ids = self.ids_step_ok()
         if self._tp is not None:
