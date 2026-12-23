@@ -631,12 +631,12 @@ LATER = {
         " sessions and PR 105 ran; int4 unchanged (docs/int8_gemv_t4.md)",
     ),
     "server/kernels/int8_gemv.py": (
-        "8ea4efafcee5ab06978b1542b1f9b5a0bf54f15e",
+        "653aee518b640236aa45ef8eea0b21514bc64f27",
         "added: the Triton weight-only int8 decode GEMV; only Int8Linear calls"
         " it, and only quantized runs build Int8Linear (docs/int8_gemv_t4.md)",
     ),
     "bench/int8_gemv_bench.py": (
-        "0000000000000000000000000000000000000000",
+        "c87a21320e2554b29b9faa94d3d4ce92ca319510",
         "added: the int8 GEMV microbench for the T4 profile session"
         " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
     ),
