@@ -7,8 +7,8 @@ defaults: on a T4 the skinny-GEMM table, which quantized projections skip).
 For each concurrency in --concurrency, one untimed warm round, then
 --rounds timed rounds. Round r runs the arms in order r of all orders of
 the arms (three arms: six orders, so --rounds 6 runs each once and every
-arm takes every position twice). In each arm --requests requests go out
---concurrency at a time, each decoding exactly --max-tokens tokens
+arm takes every position twice). In each arm --waves x concurrency requests go
+out --concurrency at a time, each decoding exactly --max-tokens tokens
 (ignore_eos), and tok/s is tokens over wall time for the arm.
 
 For each mode and concurrency: the paired ratio, mode tok/s over fp16 tok/s
@@ -20,7 +20,7 @@ raises is recorded with its error and left out of the ratios.
     uv run python -m bench.weight_quant_served --device cuda \\
         --engine paged_fused_graph --modes int8 int4 --concurrency 1 8
     uv run python -m bench.weight_quant_served --tiny --device cpu --rounds 2 \\
-        --requests 4 --max-tokens 8 --label smoke
+        --waves 2 --max-tokens 8 --label smoke
 """
 
 from __future__ import annotations
@@ -53,7 +53,9 @@ def parse_args(argv=None):
     p.add_argument("--group-size", type=int, default=128)
     p.add_argument("--concurrency", nargs="+", type=int, default=[1, 8])
     p.add_argument("--rounds", type=int, default=6)
-    p.add_argument("--requests", type=int, default=8, help="per arm, per round")
+    p.add_argument(
+        "--waves", type=int, default=8, help="requests per arm = waves x concurrency"
+    )
     p.add_argument("--max-tokens", type=int, default=128)
     p.add_argument("--max-batch", type=int, default=8)
     p.add_argument("--num-blocks", type=int, default=512)
@@ -101,7 +103,7 @@ def rounds_for(services: dict, a, concurrency: int, prompts: list[str]) -> list[
         res = {}
         for arm in order:
             res[arm] = run_arm(
-                services[arm], prompts, a.requests, concurrency, a.max_tokens
+                services[arm], prompts, a.waves * concurrency, concurrency, a.max_tokens
             )
         out.append({"round": r, "order": list(order), "arms": res})
     return out

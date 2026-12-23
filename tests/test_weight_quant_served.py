@@ -45,7 +45,7 @@ def clock(monkeypatch):
 
 
 def _a(**kw):
-    base = {"rounds": 6, "requests": 4, "max_tokens": 8}
+    base = {"rounds": 6, "waves": 4, "max_tokens": 8}
     return argparse.Namespace(**{**base, **kw})
 
 
@@ -92,7 +92,7 @@ def test_a_mode_that_fails_to_load_is_recorded_and_left_out(monkeypatch, tmp_pat
 
     monkeypatch.setattr(wq, "_runner", runner)
     out = tmp_path / "w.json"
-    argv = ["--tiny", "--device", "cpu", "--rounds", "2", "--requests", "2",
+    argv = ["--tiny", "--device", "cpu", "--rounds", "2", "--waves", "2",
             "--max-tokens", "4", "--concurrency", "1", "--out", str(out)]  # fmt: skip
     assert wq.main(argv) == 0
     d = json.loads(out.read_text())
@@ -103,7 +103,7 @@ def test_a_mode_that_fails_to_load_is_recorded_and_left_out(monkeypatch, tmp_pat
 
 def test_the_tiny_model_through_the_service(tmp_path):
     out = tmp_path / "w.json"
-    argv = ["--tiny", "--device", "cpu", "--rounds", "6", "--requests", "3",
+    argv = ["--tiny", "--device", "cpu", "--rounds", "6", "--waves", "1",
             "--max-tokens", "6", "--concurrency", "1", "3", "--out", str(out)]  # fmt: skip
     assert wq.main(argv) == 0
     d = json.loads(out.read_text())
@@ -113,6 +113,6 @@ def test_the_tiny_model_through_the_service(tmp_path):
         cell = d["cells"][c]
         assert len(cell["rounds"]) == 6 and cell["not_done"] == 0
         for x in cell["rounds"]:
-            assert all(v["tokens"] == 3 * 6 for v in x["arms"].values())
+            assert all(v["tokens"] == int(c) * 6 for v in x["arms"].values())
         assert set(cell["ratio"]) == {"int8", "int4"}
         assert cell["ratio"]["int8"]["n_mode_first"] == 3
