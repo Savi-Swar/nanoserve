@@ -552,14 +552,16 @@ LATER = {
     # moved into a helper, the same in-place call, and a graph break under
     # dynamo; the eager --tp engines run the same ops
     "server/tensor_parallel.py": (
-        "fce90f56d7645fd89dd785504dc82bea7ae5bdfe",
+        "df06686c69f4093d733050979f9cd5765585602b",
         "RowParallelLinear's all-reduce through _all_reduce, the same"
         " dist.all_reduce, wrapped in torch.compiler.disable; docstring;"
         " TPControl.register/drop_graphs and close_process, the ranks'"
         " teardown (graphs dropped, then a watched destroy_process_group);"
         " the LM head split by vocabulary under tensor parallel"
         " (VocabParallelHead, NANOSERVE_TP_VOCAB_HEAD=0 keeps it replicated),"
-        " which only --tp sessions load (docs/tp7b_gap.md)",
+        " which only --tp sessions load (docs/tp7b_gap.md); each rank prints"
+        " its head (HEAD_LOG) once sharded, and NANOSERVE_TP_VOCAB_HEAD is"
+        " parsed explicitly",
     ),
     "serve.py": (
         "8eeabd294f2190e6124abfbee26f32ea51d20558",
