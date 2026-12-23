@@ -174,8 +174,34 @@ def test_the_vocab_head_halves_join_to_the_full_head(V, bias, monkeypatch):
 def test_the_vocab_head_switch(monkeypatch):
     from server import tensor_parallel as tpm
 
-    for v, want in (("", False), ("0", False), ("false", False), ("1", True)):
+    for v, want in (
+        ("", True),
+        ("1", True),
+        ("TRUE", True),
+        (" on ", True),
+        ("yes", True),
+        ("0", False),
+        ("false", False),
+        ("Off", False),
+        ("no", False),
+    ):
         monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", v)
-        assert tpm.vocab_head_on() is want
+        assert tpm.vocab_head_on() is want, v
+    for bad in ("2", "maybe", "enabled"):
+        monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", bad)
+        with pytest.raises(ValueError):
+            tpm.vocab_head_on()
     monkeypatch.delenv("NANOSERVE_TP_VOCAB_HEAD")
     assert tpm.vocab_head_on() is True
+
+
+@pytest.mark.parametrize("vocab", [True, False])
+def test_shard_model_logs_the_head_each_rank_holds(vocab, capsys):
+    """The line a served log carries, read by bench/tp7b_gap_summary.py."""
+    from server.tensor_parallel import shard_model
+
+    m = tiny_runner().model
+    shard_model(m, 1, 2, None, vocab_head=vocab)
+    err = capsys.readouterr().err
+    want = "VocabParallelHead [129, 64]" if vocab else "Linear [258, 64]"
+    assert err == f"nanoserve tp rank 1/2: lm_head {want}\n"

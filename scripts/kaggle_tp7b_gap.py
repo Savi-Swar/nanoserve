@@ -18,9 +18,11 @@ in order and each under its own cap (the session stops at SESSION_S):
     round_2   the same with vLLM first                         (cap 18 min)
     round_3   as round_1                                       (cap 18 min)
     round_4   as round_2                                       (cap 18 min)
-    step_off  bench.tp_stepprof with NANOSERVE_TP_VOCAB_HEAD=0: the head
-              replicated, as in PR 108                         (cap 10 min)
-    step_on   bench.tp_stepprof, the head split (the default)  (cap 10 min)
+    step_off_1  bench.tp_stepprof with NANOSERVE_TP_VOCAB_HEAD=0: the head
+                replicated, as in PR 108                       (cap 10 min)
+    step_on     bench.tp_stepprof, the head split (the default) (cap 10 min)
+    step_off_2  as step_off_1, so the split run sits between two
+                replicated ones (addendum of 2026-12-23)       (cap 10 min)
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
 each part prints a compact JSON between ===RESULT <name>=== and ===END===.
@@ -69,12 +71,14 @@ ROUNDS = {
     "round_3": f"{NV} {VL}",
     "round_4": f"{VL} {NV}",
 }
-# the step A/B after the rounds: the head replicated first, so the split
-# head runs on the GPUs as warm or warmer
-STEPS = {"step_off": {"NANOSERVE_TP_VOCAB_HEAD": "0"}, "step_on": {}}
+# the step A/B after the rounds: replicated, split, replicated, so the
+# split head's saving is read against a replicated run on either side
+OFF_ENV = {"NANOSERVE_TP_VOCAB_HEAD": "0"}
+STEPS = {"step_off_1": OFF_ENV, "step_on": {}, "step_off_2": OFF_ENV}
 CAPS_S = {"tests": 480, **{k: 1080 for k in ROUNDS}, **{k: 600 for k in STEPS}}
-# 1.6 session hours (2xT4), twice the pessimistic 0.8 h (docs/tp7b_gap.md)
-SESSION_S = 5760
+# 1.76 session hours (2xT4), twice the pessimistic 0.88 h (docs/tp7b_gap.md,
+# the addendum of 2026-12-23)
+SESSION_S = 6336
 UNSET = ("VIRTUAL_ENV", "PIP_TARGET", "NANOSERVE_FUSED_ATTN", "NANOSERVE_GRAPH_PREFILL")
 # ===RESULT setup=== reports the head setting the served arm runs with
 HEAD_CHECK = (

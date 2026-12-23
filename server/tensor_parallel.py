@@ -34,6 +34,7 @@ and a step on every rank is one replay (docs/tp_graph.md).
 from __future__ import annotations
 
 import os
+import sys
 import weakref
 
 import torch
@@ -76,8 +77,37 @@ if hasattr(torch, "compiler") and hasattr(torch.compiler, "disable"):
     _all_reduce = torch.compiler.disable(_all_reduce)
 
 
+_ON = ("1", "true", "on", "yes")
+_OFF = ("0", "false", "off", "no")
+
+
 def vocab_head_on() -> bool:
-    return os.environ.get("NANOSERVE_TP_VOCAB_HEAD", "1") not in ("", "0", "false")
+    """NANOSERVE_TP_VOCAB_HEAD: unset or empty is on; 1/true/on/yes and
+    0/false/off/no in any case; anything else is refused."""
+    v = os.environ.get("NANOSERVE_TP_VOCAB_HEAD", "").strip().lower()
+    if v in ("", *_ON):
+        return True
+    if v in _OFF:
+        return False
+    raise ValueError(
+        f"NANOSERVE_TP_VOCAB_HEAD={v!r}: use 1/true/on/yes or 0/false/off/no"
+    )
+
+
+# the line every rank prints once its model is sharded, so a served log shows
+# which head each rank ran (bench/tp7b_gap_summary.py reads it)
+HEAD_LOG = "nanoserve tp rank {rank}/{world}: lm_head {kind} {shape}"
+
+
+def head_log_line(model: nn.Module, rank: int, world: int) -> str:
+    head = getattr(model, "lm_head", None)
+    w = getattr(head, "weight", None)
+    return HEAD_LOG.format(
+        rank=rank,
+        world=world,
+        kind=type(head).__name__,
+        shape=list(w.shape) if w is not None else None,
+    )
 
 
 def _all_gather_last(y: torch.Tensor, group, world: int) -> torch.Tensor:
@@ -102,7 +132,7 @@ class VocabParallelHead(nn.Module):
     computes 1/N of the logits, and an all-gather gives every rank the full,
     identical row (vLLM's ParallelLMHead splits it the same way). At tp=2 a
     rank reads half the head's weights per step: for Qwen2.5-7B, 0.55 of
-    1.09 GB of fp16, which the profile put at about 5.6 ms of a 57 ms T4
+    1.09 GB of fp16, which the profile put at about 6 ms of a 57 ms T4
     step (docs/tp7b_gap.md). Rows past the vocabulary (when N does not
     divide it) are zero and cut off after the gather."""
 
@@ -173,6 +203,7 @@ def shard_model(
         # a tied head (small Qwen models) gets its own copy of its rows; the
         # embedding keeps the full table
         model.lm_head = VocabParallelHead(head, rank, world, group)
+    print(head_log_line(model, rank, world), file=sys.stderr, flush=True)
     # per-rank counts, read by the paged KV store (n_kv_heads per rank)
     cfg.head_dim = head_dim
     cfg.num_attention_heads = heads // world

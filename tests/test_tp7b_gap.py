@@ -93,19 +93,43 @@ def _step(head, clean=56.0, gemm=42.0, gather=0.0, inside=True, mism=0, inside1=
     }
 
 
-def _steps(off=None, on=None):
+def _steps(off=None, on=None, off2=None):
     return {
-        "step_off": off or _step("Linear", clean=57.0, gemm=43.0),
+        "step_off_1": off or _step("Linear", clean=57.0, gemm=43.0),
         "step_on": on or _step("VocabParallelHead", clean=55.0, gemm=40.0, gather=0.6),
+        "step_off_2": off2 or _step("Linear", clean=57.0, gemm=43.0),
     }
 
 
+def _log(*kinds):
+    """A served log with one head line per rank, in rank order."""
+    return "".join(
+        f"INFO boot\nnanoserve tp rank {r}/2: lm_head {k} [76032, 3584]\n"
+        for r, k in enumerate(kinds)
+    )
+
+
+LOGS = {k: _log("VocabParallelHead", "VocabParallelHead") for k in g.ROUNDS}
+SETUP = {"vocab_head_on": "True"}
+
+
+def _score(rounds=None, steps=None, logs=LOGS, setup=SETUP):
+    return g.score(
+        _rounds() if rounds is None else rounds,
+        _steps() if steps is None else steps,
+        True,
+        logs,
+        setup,
+    )
+
+
 def test_a_predicted_session_hits_every_item():
-    r = g.score(_rounds(), _steps(), True)
+    r = _score()
     assert r["verdict"] == "straddles the target" and r["called"]
     assert r["tpot_gap_ms"] == pytest.approx(4.0)
     assert r["gap_closed_ms"] == pytest.approx(g.GAP_BEFORE_MS - 4.0)
     assert r["step_saved_ms"] == pytest.approx(2.0)
+    assert r["step_saved_each_ms"] == pytest.approx([2.0, 2.0])
     assert r["gemm_saved_ms"] == pytest.approx(3.0)
     assert all(r["items"].values()) and r["items_hit"] == 8
 
@@ -116,7 +140,7 @@ def test_the_rounds_score_as_pr_108_scored_them():
     rounds = {}
     for k in g.ROUNDS:
         rounds[k] = json.loads((PR108 / "session" / f"{k}.json").read_text())
-    r = g.score(rounds, {}, True)
+    r = g.score(rounds, {}, True, LOGS, SETUP)
     old = json.loads((PR108 / "summary.json").read_text())
     assert r["ratios"] == pytest.approx(old["ratios"])
     assert r["verdict"] == old["verdict"] == "straddles the target"
@@ -127,6 +151,12 @@ def test_the_rounds_score_as_pr_108_scored_them():
     # its 6.57 ms gap sits above item 5's band; its median 0.883 below item 2's
     assert not r["items"]["5_tpot_gap_in_band"]
     assert not r["items"]["2_median_ratio_in_band"]
+    # with its own logs (the replicated head, no head line) it is not called
+    logs = {
+        k: (PR108 / "session" / "logs" / k / g.NV_LOG).read_text() for k in g.ROUNDS
+    }
+    assert all(not g.served_heads(x)["split"] for x in logs.values())
+    assert g.score(rounds, {}, True, logs, SETUP)["verdict"] == "not called"
 
 
 @pytest.mark.parametrize(
@@ -134,28 +164,30 @@ def test_the_rounds_score_as_pr_108_scored_them():
     [
         ((0.92, 0.91, 0.93, 0.90), "hit"),
         ((0.89, 0.88, 0.87, 0.899), "miss"),
+        # the highest round exactly at the target: not a miss
+        ((0.89, 0.88, 0.87, 0.90), "straddles the target"),
         ((0.92, 0.89, 0.91, 0.90), "straddles the target"),
     ],
 )
 def test_the_verdict(ratios, want):
-    assert g.score(_rounds(ratios=ratios), _steps())["verdict"] == want
+    assert _score(_rounds(ratios=ratios))["verdict"] == want
 
 
 def test_a_failed_gate_misses_whatever_the_ratios():
     rounds = _rounds(ratios=(0.95,) * 4)
     bad = {k: "y" * 600 for k in TEXT}
     rounds["round_3"]["cells"][0] = _cell(NV_NAME, (570.0,) * 3, 57.0, bad)
-    r = g.score(rounds, _steps())
+    r = _score(rounds)
     assert r["verdict"] == "miss" and not r["items"]["4_gate_passes_every_round"]
 
 
 def test_a_missing_or_invalid_round_is_not_called():
     rounds = _rounds()
     del rounds["round_4"]
-    assert g.score(rounds, _steps())["verdict"] == "not called"
+    assert _score(rounds)["verdict"] == "not called"
     rounds = _rounds()
     rounds["round_2"]["cells"][1]["runs"][1]["errors"] = 1
-    assert g.score(rounds, _steps())["verdict"] == "not called"
+    assert _score(rounds)["verdict"] == "not called"
 
 
 @pytest.mark.parametrize(
@@ -163,6 +195,10 @@ def test_a_missing_or_invalid_round_is_not_called():
     [
         # the head forms swapped or missing
         (_step("VocabParallelHead", 57.0, 43.0), None),
+        # a split run that shows no all-gather kernels
+        (None, _step("VocabParallelHead", 55.0, 40.0, 0.0)),
+        # rank 1's head checked too; the exit codes read
+        (None, {**_step("VocabParallelHead", 55.0, 40.0, 0.6), "exitcodes": [0, 1]}),
         (None, _step("Linear", 55.0, 40.0, 0.6)),
         (None, _step(None, 55.0, 40.0, 0.6)),
         # a sampling mismatch on the worker; the window outside decode
@@ -172,7 +208,7 @@ def test_a_missing_or_invalid_round_is_not_called():
     ],
 )
 def test_a_step_run_counts_only_with_its_head_and_a_clean_window(off, on):
-    r = g.score(_rounds(), _steps(off, on))
+    r = _score(steps=_steps(off, on))
     assert not r["steps_ok"] and r["step_saved_ms"] is None
     assert not r["items"]["7_step_saved_in_band"]
     assert not r["items"]["8_gemm_saved_and_gather_in_band"]
@@ -180,11 +216,73 @@ def test_a_step_run_counts_only_with_its_head_and_a_clean_window(off, on):
     assert r["items"]["5_tpot_gap_in_band"] and r["verdict"] == "straddles the target"
 
 
-def test_a_missing_step_run_fails_items_7_and_8_only():
+@pytest.mark.parametrize("missing", ["step_off_1", "step_on", "step_off_2"])
+def test_a_missing_step_run_fails_items_7_and_8_only(missing):
     steps = _steps()
-    del steps["step_on"]
-    r = g.score(_rounds(), steps)
+    del steps[missing]
+    r = _score(steps=steps)
     assert r["items_hit"] == 6 and not r["steps_ok"]
+
+
+def test_rank_1s_head_is_checked_in_a_step_run():
+    on = _step("VocabParallelHead", 55.0, 40.0, 0.6)
+    on["ranks"]["1"]["lm_head"] = ["Linear", [152064, 3584]]
+    assert not _score(steps=_steps(on=on))["steps_ok"]
+
+
+def test_the_saving_must_hold_against_each_replicated_run():
+    # mean saving 1.5 ms (in band) but the second replicated run is faster
+    # than the split one: one order only, no result
+    off2 = _step("Linear", clean=54.5, gemm=43.0)
+    r = _score(steps=_steps(off=_step("Linear", clean=58.5, gemm=43.0), off2=off2))
+    assert r["step_saved_ms"] == pytest.approx(1.5)
+    assert r["step_saved_each_ms"] == pytest.approx([3.5, -0.5])
+    assert not r["items"]["7_step_saved_in_band"]
+    assert r["items"]["8_gemm_saved_and_gather_in_band"]
+    off2 = _step("Linear", clean=57.0, gemm=39.9)
+    r = _score(steps=_steps(off=_step("Linear", clean=57.0, gemm=46.0), off2=off2))
+    assert r["gemm_saved_ms"] == pytest.approx(2.95)
+    assert not r["items"]["8_gemm_saved_and_gather_in_band"]
+    assert r["items"]["7_step_saved_in_band"]
+
+
+@pytest.mark.parametrize(
+    "logs,setup",
+    [
+        ({k: v for k, v in LOGS.items() if k != "round_3"}, SETUP),  # a log missing
+        ({**LOGS, "round_2": _log("VocabParallelHead", "Linear")}, SETUP),
+        ({**LOGS, "round_4": _log("VocabParallelHead")}, SETUP),  # rank 1 silent
+        ({**LOGS, "round_1": _log("Linear", "Linear")}, SETUP),
+        # a split line and a replicated one for the same rank
+        ({**LOGS, "round_1": LOGS["round_1"] + _log("Linear")}, SETUP),
+        ({**LOGS, "round_2": LOGS["round_2"].replace("/2:", "/4:")}, SETUP),
+        (LOGS, {"vocab_head_on": "False"}),
+        (LOGS, {}),
+        (LOGS, None),
+    ],
+)
+def test_the_session_is_not_called_without_the_split_head_served(logs, setup):
+    r = _score(logs=logs, setup=setup)
+    assert r["verdict"] == "not called" and not r["called"]
+
+
+def test_served_heads_reads_each_rank():
+    h = g.served_heads(_log("VocabParallelHead", "VocabParallelHead"))
+    assert h == {
+        "ranks": {"0": ["VocabParallelHead"], "1": ["VocabParallelHead"]},
+        "split": True,
+    }
+    assert g.served_heads(None) == {"ranks": {}, "split": False}
+    # the line the server prints is the one the scorer reads
+    from torch import nn
+
+    from server.tensor_parallel import head_log_line
+
+    m = nn.Module()
+    m.lm_head = nn.Linear(4, 6)
+    line = head_log_line(m, 1, 2)
+    assert line == "nanoserve tp rank 1/2: lm_head Linear [6, 4]"
+    assert g.served_heads(line)["ranks"] == {"1": ["Linear"]}
 
 
 @pytest.mark.parametrize(
@@ -211,7 +309,7 @@ def test_the_step_band_edges(item, kw, ok):
         gemm=kw.get("on_gemm", 40.0),
         gather=kw.get("gather", 0.6),
     )
-    r = g.score(_rounds(), _steps(on=on))
+    r = _score(steps=_steps(on=on))
     assert r["items"][item] is ok
 
 
@@ -228,14 +326,14 @@ def test_the_step_band_edges(item, kw, ok):
     ],
 )
 def test_the_gap_items_read_every_round(gaps, ok5, ok6):
-    r = g.score(_rounds(gaps=gaps), _steps())
+    r = _score(_rounds(gaps=gaps))
     assert r["items"]["5_tpot_gap_in_band"] is ok5
     assert r["items"]["6_nanoserve_tpot_above_vllm_every_round"] is ok6
 
 
 def test_items_2_and_3_read_the_median_and_each_order():
     # median of four is the mean of the middle two: (0.89 + 0.90) / 2
-    r = g.score(_rounds(ratios=(0.97, 0.89, 0.90, 0.85)), _steps())
+    r = _score(_rounds(ratios=(0.97, 0.89, 0.90, 0.85)))
     assert (
         r["ratio_median"] == pytest.approx(0.895)
         and r["items"]["2_median_ratio_in_band"]
@@ -243,7 +341,7 @@ def test_items_2_and_3_read_the_median_and_each_order():
     # nanoserve-first rounds 1 and 3 average 0.935, vLLM-first 0.87: out
     assert r["by_order"]["vllm_first"] == pytest.approx(0.87)
     assert not r["items"]["3_each_order_in_band"]
-    r = g.score(_rounds(ratios=(0.96, 0.90, 0.96, 0.90)), _steps())
+    r = _score(_rounds(ratios=(0.96, 0.90, 0.96, 0.90)))
     assert r["by_order"]["nanoserve_first"] == pytest.approx(0.96)
     assert not r["items"]["3_each_order_in_band"]
 
@@ -260,10 +358,14 @@ def test_the_session_script_repeats_pr_108s_rounds():
 
 
 def test_the_session_scripts_steps_caps_and_tests():
-    assert list(ks.STEPS) == list(g.STEPS) == ["step_off", "step_on"]
-    assert ks.STEPS == {"step_off": {"NANOSERVE_TP_VOCAB_HEAD": "0"}, "step_on": {}}
-    # 1.6 session hours, within what the profile's 0.21 left of the row's 2.0
-    assert ks.SESSION_S == 1.6 * 3600 and 0.21 + ks.SESSION_S / 3600 <= 2.0
+    assert list(ks.STEPS) == list(g.STEPS) == ["step_off_1", "step_on", "step_off_2"]
+    off = {"NANOSERVE_TP_VOCAB_HEAD": "0"}
+    assert ks.STEPS == {"step_off_1": off, "step_on": {}, "step_off_2": off}
+    assert {
+        k: "Linear" if v else "VocabParallelHead" for k, v in ks.STEPS.items()
+    } == g.HEADS
+    # 1.76 session hours, within what the profile's 0.21 left of the row's 2.0
+    assert ks.SESSION_S == 1.76 * 3600 and 0.21 + ks.SESSION_S / 3600 <= 2.0
     assert ks.CAPS_S == {
         "tests": 480,
         **{k: 1080 for k in ks.ROUNDS},
@@ -294,6 +396,8 @@ def test_the_scorers_constants_are_the_predictions():
     assert g.TARGET == v.TARGET
     assert f"PR 108's was\n  {g.GAP_BEFORE_MS} ms" in DOC
     assert "`SESSION_S` is 1.6 session hours (2×T4)" in DOC
+    add = DOC[DOC.index("## Addendum (2026-12-23, before the scored session)") :]
+    assert "`SESSION_S` is now 1.76 session hours (2×T4)" in add
 
 
 def _profile(name):
@@ -398,3 +502,19 @@ def test_the_doc_quotes_pr_108():
     assert f"({min(gaps):.2f} to {max(gaps):.2f} ms)" in DOC
     assert f"median {old['ratio_median']:.3f}" in DOC
     assert f"({old['ratio_min']:.3f} to {old['ratio_max']:.3f})" in DOC
+
+
+def test_the_addendum_quotes():
+    add = DOC[DOC.index("## Addendum (2026-12-23, before the scored session)") :]
+    d = _profile("tp_stepprof.json")["summary"]["0"]
+    bench = _profile("nccl_default.json")["summary"]["0"]["32"]["graph_us_median"]
+    extra = d["window_kind_ms"]["allreduce"] - 56 * bench / 1e3
+    assert round(extra, 1) == 2.0 and "took 2.0 ms\n  more" in add
+    assert (
+        f"{d['window_busy_ms']['mean']:.2f} ms per step against a mean step of " in add
+    )
+    assert f"{d['window_wall_ms']['mean']:.2f} ms" in add
+    assert round(d["window_idle_ms"]["mean"], 1) == 1.6 and "within 1.6 ms" in add
+    lo, hi = g.GAP_BEFORE_MS - g.GAP_BAND_MS[1], g.GAP_BEFORE_MS - g.GAP_BAND_MS[0]
+    assert f"from {lo:.2f} to\n  {hi:.2f} ms" in add
+    assert round(0.21 + ks.SESSION_S / 3600, 2) == 1.97 and "at most 1.97" in add

@@ -257,3 +257,62 @@ straddling the target.
   never starts the kernel, setup fails for the host, the host has fewer than
   two GPUs, or Kaggle ends the session early with no error from this code.
   Then there is one rerun at the same commit, logged in the ledger.
+
+## Addendum (2026-12-23, before the scored session)
+
+Verifier 2's pre-dispatch review of commit `80f91ad` found two items that
+had to change before dispatch, and several smaller points. The text above
+is unchanged. Where it and this addendum differ, this addendum holds.
+
+**1. The session now checks which head the rounds served.** At `80f91ad`
+nothing did: setup only printed the switch, and the scorer read the head
+only in the step runs.
+- **The log line:** after sharding, every rank prints
+  `nanoserve tp rank R/N: lm_head <class> <shape>` (`HEAD_LOG` in
+  `server/tensor_parallel.py`). Each round's nanoserve server log records
+  it.
+- **The scorer:** it calls the session only when, in every round's log,
+  ranks 0 and 1 each show `VocabParallelHead` and nothing else, and setup
+  reports the switch on.
+- **Otherwise:** the verdict is "not called", which is not a miss. It is a
+  failure of this code, so the rerun clause does not cover it.
+- **A local check:** `serve.py --tp 2` on CPU with Qwen2.5-0.5B-Instruct
+  printed both ranks' lines in one log (75,968 rows each, its tied head
+  split), and answered "The capital of France is" with " Paris."
+
+**2. The step A/B runs in both orders.**
+- **The runs:** three of them, replicated, split, replicated.
+- **Items 7 and 8:** they read the saving against the mean of the two
+  replicated runs. The saving must also be above zero against each one,
+  so it holds in both orders. The bands are unchanged.
+- **A split run counts** only when it shows all-gather kernels. Without
+  them, the kernel kinds are not what item 8 reads.
+- **A step run that does not count** fails items 7 and 8; the other items
+  stand.
+- **Budget:** `SESSION_S` is now 1.76 session hours (2×T4), twice a
+  pessimistic 0.88 (the 0.8 above plus one more step run of about
+  4.2 minutes, rounded up). The third run's cap is 10 minutes. With the
+  profile's 0.21, the row comes to at most 1.97 of its 2.0 session hours
+  (2×T4).
+
+**3. Smaller points.**
+- **The switch:** `NANOSERVE_TP_VOCAB_HEAD` is now parsed explicitly. Unset
+  or empty means on; 1, true, on and yes mean on; 0, false, off and no mean
+  off. Any other value is refused.
+- **"The rest is the ranks waiting on each other"** (the all-reduce
+  paragraph) is inferred, not measured. The step's all-reduces took 2.0 ms
+  more than the bench's 56 in a graph, and this session did not measure
+  where that went.
+- **"Made busy time equal the step"** was loose. The annotation was
+  56.86 ms per step against a mean step of 58.47 ms, so busy time came out
+  within 1.6 ms of the step, not equal to it.
+- **Item 5's "less about 1.9 ms"** was not derived in the text. It is item
+  8's 3.1 ms of GEMM less a gather of up to 1 ms, rounded down. At PR 108's
+  6.57 ms, the band of 2.5 to 5.5 ms holds for any saving from 1.07 to
+  4.07 ms.
+- **The head's time:** the code's docstring said about 5.6 ms. It now says
+  about 6 ms, as this doc does (6.15 ms by the arithmetic above).
+- **A risk to item 4, not a band change:** the split head changes the
+  head's GEMM shapes, so the low bits of the logits can differ from PR
+  108's runs. The gate needs 24 of 32 identical texts; PR 108 had 27 to 28.
+- **`tests_ok`** is recorded but does not gate the verdict, as in PR 108.

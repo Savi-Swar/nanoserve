@@ -8,9 +8,15 @@ The rounds are PR 108's (docs/tp7b_vllm.md), scored the same way, by the
 same functions: per round k, R_k is nanoserve's mean tok/s over the round's
 timed runs over vLLM's, with the same validity rules and correctness gate.
 New here: the TPOT gap (nanoserve's mean TPOT p50 minus vLLM's, per round)
-and two bench.tp_stepprof runs on the same host, the LM head replicated
-(step_off) and split by vocabulary (step_on). Everything frozen here was
-pushed with the prediction, before the session.
+and three bench.tp_stepprof runs on the same host, the LM head replicated
+(step_off_1), split by vocabulary (step_on), replicated again (step_off_2).
+
+The session is called only when it shows the split head served: setup
+reports the switch on, and every round's nanoserve server log holds the
+head line (server/tensor_parallel.py, HEAD_LOG) for ranks 0 and 1, each
+VocabParallelHead. Otherwise it is not called, which is not a miss.
+Everything frozen here was pushed with the prediction, before the session
+(the addendum of 2026-12-23 changed the step runs and the head check).
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import statistics
 
 from bench.tp7b_vllm_summary import NV, VL, score_round
@@ -28,8 +35,13 @@ ROUNDS = {
     "round_3": "nanoserve_first",
     "round_4": "vllm_first",
 }
-STEPS = ("step_off", "step_on")
-HEADS = {"step_off": "Linear", "step_on": "VocabParallelHead"}
+STEPS = ("step_off_1", "step_on", "step_off_2")
+OFF = ("step_off_1", "step_off_2")
+SPLIT = "VocabParallelHead"
+HEADS = {"step_off_1": "Linear", "step_on": SPLIT, "step_off_2": "Linear"}
+# the nanoserve arm's server log in each round's logs (bench.compare)
+NV_LOG = "nanoserve_default_tp_c32.log"
+HEAD_LINE = re.compile(r"^nanoserve tp rank (\d+)/(\d+): lm_head (\w+)", re.M)
 # the row: nanoserve at 90% of vLLM's throughput
 TARGET = 0.90
 # PR 108's session (results/tp7b_vllm/summary.json): the mean TPOT gap over
@@ -42,6 +54,20 @@ GAP_BAND_MS = (2.5, 5.5)
 STEP_SAVED_BAND_MS = (1.0, 3.0)
 GEMM_SAVED_BAND_MS = (2.0, 3.5)
 GATHER_BAND_MS = (0.2, 1.2)
+
+
+def served_heads(log: str | None) -> dict:
+    """The head lines in one served log: rank -> kinds seen, and whether
+    both ranks of two ran only the split head."""
+    seen: dict[int, set] = {}
+    for rank, world, kind in HEAD_LINE.findall(log or ""):
+        seen.setdefault(int(rank), set()).add(
+            kind if world == "2" else f"{kind}@{world}"
+        )
+    return {
+        "ranks": {str(k): sorted(v) for k, v in sorted(seen.items())},
+        "split": set(seen) == {0, 1} and all(v == {SPLIT} for v in seen.values()),
+    }
 
 
 def step_stats(d: dict | None) -> dict:
@@ -58,7 +84,10 @@ def step_stats(d: dict | None) -> dict:
     kinds = s0.get("window_kind_ms") or {}
     clean = s0.get("clean_step_ms") or {}
     return {
+        # a split-head run must show its all-gather; without it the kinds
+        # are not what the items read (a classifier miss is no result)
         "valid": d.get("exitcodes") == [0, 0]
+        and (heads[0] != SPLIT or "allgather" in kinds)
         and (ranks.get("1") or {}).get("mismatches") == 0
         and bool(s0.get("window_inside_decode"))
         and bool(s1.get("window_inside_decode"))
@@ -66,7 +95,7 @@ def step_stats(d: dict | None) -> dict:
         "heads": heads,
         "clean_step_median_ms": clean.get("median"),
         "gemm_ms": kinds.get("gemm"),
-        "allgather_ms": kinds.get("allgather", 0.0),
+        "allgather_ms": kinds.get("allgather"),
         "allreduce_ms": kinds.get("allreduce"),
     }
 
@@ -75,18 +104,26 @@ def score(
     rounds: dict[str, dict],
     steps: dict[str, dict] | None = None,
     tests_ok: bool | None = None,
+    logs: dict[str, str] | None = None,
+    setup: dict | None = None,
 ) -> dict:
-    """rounds: round name -> its bench.compare JSON; steps: step_off /
-    step_on -> its bench.tp_stepprof JSON (missing parts absent)."""
-    steps = steps or {}
+    """rounds: round name -> its bench.compare JSON; steps: step name -> its
+    bench.tp_stepprof JSON; logs: round name -> its nanoserve server log;
+    setup: the setup part's result (missing parts absent)."""
+    steps, logs = steps or {}, logs or {}
     per = {k: score_round(rounds[k]) if k in rounds else None for k in ROUNDS}
+    heads = {k: served_heads(logs.get(k)) for k in ROUNDS}
+    head_on = (setup or {}).get("vocab_head_on") == "True"
     st = {k: step_stats(steps.get(k)) for k in STEPS}
     for k, v in st.items():
         v["valid"] = v["valid"] and v["heads"] == [HEADS[k], HEADS[k]]
     valid = {k: v for k, v in per.items() if v and v["valid"]}
-    called = len(valid) == len(ROUNDS)
+    split = all(h["split"] for h in heads.values())
+    called = len(valid) == len(ROUNDS) and split and head_on
     res: dict = {
         "rounds": per,
+        "served_heads": heads,
+        "setup_vocab_head_on": head_on,
         "steps": st,
         "called": called,
         "tests_ok": tests_ok,
@@ -94,7 +131,10 @@ def score(
     }
     if not called:
         res["verdict"] = "not called"
-        res["why"] = f"valid rounds {sorted(valid)} of {list(ROUNDS)}"
+        res["why"] = (
+            f"valid rounds {sorted(valid)} of {list(ROUNDS)}; split head served in "
+            f"{sorted(k for k, h in heads.items() if h['split'])}; setup head on {head_on}"
+        )
         return res
     ratios = {k: v["ratio"] for k, v in valid.items()}
     by_order = {
@@ -119,12 +159,20 @@ def score(
     def within(x, band):
         return x is not None and band[0] <= x <= band[1]
 
-    off, on = st["step_off"], st["step_on"]
-    steps_ok = off["valid"] and on["valid"]
+    on = st["step_on"]
+    offs = [st[k] for k in OFF]
+    steps_ok = on["valid"] and all(o["valid"] for o in offs)
     step_saved = gemm_saved = None
+    step_each = gemm_each = []
     if steps_ok:
-        step_saved = off["clean_step_median_ms"] - on["clean_step_median_ms"]
-        gemm_saved = off["gemm_ms"] - on["gemm_ms"]
+        # against the mean of the replicated runs either side of the split
+        # one; the saving must also hold against each (both run orders)
+        step_each = [
+            o["clean_step_median_ms"] - on["clean_step_median_ms"] for o in offs
+        ]
+        gemm_each = [o["gemm_ms"] - on["gemm_ms"] for o in offs]
+        step_saved = statistics.fmean(step_each)
+        gemm_saved = statistics.fmean(gemm_each)
     items = {
         "1_straddles_the_target": verdict == "straddles the target",
         "2_median_ratio_in_band": within(med, RATIO_BAND),
@@ -132,9 +180,12 @@ def score(
         "4_gate_passes_every_round": gate_ok,
         "5_tpot_gap_in_band": within(gap, GAP_BAND_MS),
         "6_nanoserve_tpot_above_vllm_every_round": all(g > 0 for g in gaps.values()),
-        "7_step_saved_in_band": steps_ok and within(step_saved, STEP_SAVED_BAND_MS),
+        "7_step_saved_in_band": steps_ok
+        and within(step_saved, STEP_SAVED_BAND_MS)
+        and all(x > 0 for x in step_each),
         "8_gemm_saved_and_gather_in_band": steps_ok
         and within(gemm_saved, GEMM_SAVED_BAND_MS)
+        and all(x > 0 for x in gemm_each)
         and within(on["allgather_ms"], GATHER_BAND_MS),
     }
     res.update(
@@ -151,7 +202,9 @@ def score(
             "gap_closed_ms": GAP_BEFORE_MS - gap,
             "steps_ok": steps_ok,
             "step_saved_ms": step_saved,
+            "step_saved_each_ms": step_each,
             "gemm_saved_ms": gemm_saved,
+            "gemm_saved_each_ms": gemm_each,
             "items": items,
             "items_hit": sum(items.values()),
         }
@@ -170,7 +223,13 @@ def load_dir(path: str):
     rounds = {k: d for k in ROUNDS if (d := read(f"{k}.json")) is not None}
     steps = {k: d for k in STEPS if (d := read(f"{k}.json")) is not None}
     t = read("tests.result.json")
-    return rounds, steps, (t or {}).get("ok")
+    logs = {}
+    for k in ROUNDS:
+        p = os.path.join(path, "logs", k, NV_LOG)
+        if os.path.exists(p):
+            with open(p, errors="replace") as f:
+                logs[k] = f.read()
+    return rounds, steps, (t or {}).get("ok"), logs, read("setup.result.json")
 
 
 def main(argv=None) -> int:
