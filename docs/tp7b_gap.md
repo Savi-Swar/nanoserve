@@ -345,3 +345,91 @@ addendum, "745.7 s of kernel time" should read "745.7 s of script,
 752.0 s of kernel time". 745.7 s is the profile's ALL DONE stamp; its
 kernel log ends at 752.0 s. The row is unchanged: 752.0 s plus the worst
 case of about 6,400 s is 7,152 s, about 1.99 session hours (2×T4).
+
+## The outcome (2026-12-23)
+
+The scored session ran at commit `8b4335e`, pushed after Verifier 2's
+clear. Kaggle's two T4s ran torch 2.15.0+cu132 and vLLM 0.34.0. Every part
+passed, and the tests passed (52). The script took 2,608.8 s and the kernel
+2,615.9 s, 0.73 session hours (2×T4). With the profile's 752.0 s, the row
+used 0.94 of its 2.0. The files are in
+[results/tp7b_gap/session/](../results/tp7b_gap/session/), and
+`bench/tp7b_gap_summary.py`, unchanged since the clear, scores them into
+[results/tp7b_gap/summary.json](../results/tp7b_gap/summary.json).
+
+**The verdict is a hit.** nanoserve served 0.947, 0.953, 0.956 and
+0.952 of vLLM's tok/s in rounds 1 to 4, so every round reaches 0.90:
+- the median is 0.953;
+- with nanoserve first the mean is 0.951; with vLLM first, 0.953.
+
+**The gate passed in every round.**
+- The setup reported the switch on.
+- Every round's nanoserve log shows the split head on both ranks.
+- 27, 26, 28 and 27 of 32 prompts gave identical texts, against the
+  gate's 24.
+- 31, 31, 32 and 31 shared their first 64 characters.
+
+**The prediction (straddles the target) held 3 of 8 items.** The gap
+closed further than it allowed.
+
+| # | item | band | measured | held |
+|---|---|---|---|---|
+| 1 | the verdict | straddles the target | hit | no |
+| 2 | median R_k | 0.89 to 0.94 | 0.953 | no |
+| 3 | each order's mean R_k | each 0.88 to 0.95 | 0.951 and 0.953 | no |
+| 4 | the correctness gate | passes in every round | passes | yes |
+| 5 | the mean TPOT gap | 2.5 to 5.5 ms | 2.54 ms | yes |
+| 6 | nanoserve's TPOT above vLLM's | every round | 2.26 to 2.98 ms above | yes |
+| 7 | step saved | 1.0 to 3.0 ms, and above zero against each replicated run | 4.13 ms (6.84 and 1.42) | no |
+| 8 | GEMM saved, and the gather | 2.0 to 3.5 ms, and 0.2 to 1.2 ms | 3.36 ms (3.73 and 2.99), and 1.56 ms | no |
+
+**The host is not PR 108's, and that matters here.** In both sessions,
+every sampled run on GPU 0 (the only one sampled) hit the software power
+cap. But this host's clocks under the cap were much lower, and vLLM's fell
+much further than nanoserve's:
+
+| | PR 108's session | this session |
+|---|---|---|
+| nanoserve's mean SM clock per run | 1,162 to 1,235 MHz (mean 1,209) | 888 to 1,048 MHz (mean 991) |
+| vLLM's mean SM clock per run | 1,108 to 1,162 MHz (mean 1,138) | 578 to 728 MHz (mean 653) |
+| nanoserve's mean TPOT p50 | 60.24 ms | 57.66 ms |
+| vLLM's mean TPOT p50 | 53.67 ms | 55.12 ms |
+
+- **The gap fell from 6.57 to 2.54 ms.** nanoserve's TPOT fell 2.58 ms and
+  vLLM's rose 1.45 ms.
+- **The cause of vLLM's lower clocks is not measured.** At a power draw
+  about the same as nanoserve's (63 to 66 W), vLLM ran at lower clocks.
+  That fits kernels that use more power per clock, but this session did not
+  measure it.
+- **What the session cannot separate:** how much of the ratio's rise from
+  PR 108's 0.883 is the split head, and how much is this host's power
+  regime. On a host like PR 108's, the same code could land lower.
+
+**The step A/B measures the fix itself, on this host.** Rank 0's median
+clean steps were:
+- replicated head, 60.74 ms (first run) and 55.32 ms (second run);
+- split head, 53.90 ms.
+
+The two replicated runs differ by 5.42 ms, a drift that is not linear in
+time; the first ran straight after the rounds. So the step saving is 1.42
+to 6.84 ms depending on which replicated run it is read against. That puts
+item 7 out of its band.
+
+The kernel times agree better between the two runs:
+- **GEMM:** the split head saved 3.73 and 2.99 ms of GEMM per step, mean
+  3.36.
+- **The gather:** it cost 1.56 ms per step, above the estimate's 1 ms.
+- **Net:** about 1.8 ms of GPU time per step, close to the 1.42 ms against
+  the second replicated run.
+
+**What this means for the row.** By its frozen rules, the 7B row's 90% of
+vLLM is met on two T4s in both orders, with the LM head split by
+vocabulary. The caveat goes with it: this host's power regime cut vLLM's
+clocks harder than nanoserve's. The fix itself, by the step A/B, is worth
+about 1.4 to 1.8 ms of a 55 to 57 ms step.
+
+**Left for later:**
+- **The gather:** at 1.56 ms, it is now the split head's own cost. A
+  greedy-only local argmax would move 32 × 2 values, not 4.9 MB.
+- **The all-reduce and the loop's host work:** both stand as the profile
+  found them.

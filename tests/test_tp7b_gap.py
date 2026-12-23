@@ -578,3 +578,143 @@ def test_a_session_dir_missing_a_nanoserve_log_is_not_called(tmp_path):
     r = g.score(*g.load_dir(str(_session_dir(tmp_path, nv_log=False))))
     assert r["verdict"] == "not called"
     assert not r["served_heads"]["round_2"]["split"]
+
+
+SESSION = ROOT / "results" / "tp7b_gap" / "session"
+DISPATCH = "8b4335e8de2d43f1ac53d75b3544443c29cad902"
+
+
+def _sha(path) -> str:
+    import hashlib
+
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+
+def test_the_scorer_the_script_and_the_prediction_are_the_cleared_bytes():
+    """As Verifier 2 cleared them at DISPATCH, before the session."""
+    assert _sha(ROOT / "bench" / "tp7b_gap_summary.py") == (
+        "874017ef901d4178daea90372ecc19f05c2212d7d2b2fbc43a7229255aa951e2"
+    )
+    assert _sha(ROOT / "scripts" / "kaggle_tp7b_gap.py") == (
+        "a1b88ad9145d7af5621c1d042301f161e422fa7d44c96797451a5407c1af17e1"
+    )
+    import hashlib
+
+    raw = (ROOT / "docs" / "tp7b_gap.md").read_bytes()
+    assert hashlib.sha256(raw[:16868]).hexdigest() == (
+        "b64e184d8037cf70e2f201893b489acdf466c4d74578c5d7bf7d38659e43d787"
+    )
+
+
+def test_the_committed_summary_is_the_scorers_output_on_the_session():
+    got = g.score(*g.load_dir(str(SESSION)))
+    want = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+    assert json.loads(json.dumps(got, sort_keys=True)) == want
+
+
+def test_the_session_ran_the_cleared_commit():
+    s = json.loads((SESSION / "setup.result.json").read_text())
+    assert s["sha"] == s["sha_pinned"] == DISPATCH and s["dirty"] == ""
+    assert s["vllm"] == "0.34.0" and s["gpus"] == "2" and s["vocab_head_on"] == "True"
+    assert s["revision_in_path"] and s["torch"] == "2.15.0+cu132"
+    t = json.loads((SESSION / "tests.result.json").read_text())
+    assert t["ok"] and t["last"].startswith("52 passed")
+
+
+def _out():
+    return DOC[DOC.index("## The outcome (2026-12-23)") :]
+
+
+def test_the_outcome_as_scored():
+    r = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+    assert r["verdict"] == "hit" and r["called"] and r["items_hit"] == 3
+    assert [k for k, v in r["items"].items() if v] == [
+        "4_gate_passes_every_round",
+        "5_tpot_gap_in_band",
+        "6_nanoserve_tpot_above_vllm_every_round",
+    ]
+    out = _out()
+    ratios = [r["ratios"][k] for k in g.ROUNDS]
+    assert "{:.3f}, {:.3f}, {:.3f} and\n{:.3f}".format(*ratios) in out
+    assert min(ratios) >= g.TARGET
+    assert f"the median is {r['ratio_median']:.3f}" in out
+    bo = r["by_order"]
+    assert (
+        f"the mean is {bo['nanoserve_first']:.3f}; with vLLM first, {bo['vllm_first']:.3f}"
+        in out
+    )
+    ident = [r["rounds"][k]["gate"]["identical"] for k in g.ROUNDS]
+    pre = [r["rounds"][k]["gate"]["prefix_equal"] for k in g.ROUNDS]
+    assert "{}, {}, {} and {} of 32 prompts".format(*ident) in out
+    assert "{}, {}, {} and {} shared".format(*pre) in out
+    gaps = r["tpot_gaps_ms"].values()
+    assert f"| {r['tpot_gap_ms']:.2f} ms | yes |" in out
+    assert f"{min(gaps):.2f} to {max(gaps):.2f} ms above" in out
+    assert f"| {r['ratio_median']:.3f} | no |" in out
+    st = r["steps"]
+    se, ge = r["step_saved_each_ms"], r["gemm_saved_each_ms"]
+    assert f"{r['step_saved_ms']:.2f} ms ({se[0]:.2f} and {se[1]:.2f})" in out
+    assert (
+        f"{r['gemm_saved_ms']:.2f} ms ({ge[0]:.2f} and {ge[1]:.2f}), and {st['step_on']['allgather_ms']:.2f} ms"
+        in out
+    )
+    off1, on, off2 = (st[k]["clean_step_median_ms"] for k in g.STEPS)
+    assert f"replicated head, {off1:.2f} ms (first run) and {off2:.2f} ms" in out
+    assert f"split head, {on:.2f} ms" in out
+    assert f"differ by {off1 - off2:.2f} ms" in out
+    net = r["gemm_saved_ms"] - st["step_on"]["allgather_ms"]
+    assert round(net, 1) == 1.8 and "about 1.8 ms of GPU time" in out
+    assert f"{min(se):.2f} ms against\n  the second replicated run" in out
+    # the session's time
+    k = (SESSION / "kernel.log").read_text()
+    stamps = [float(x) for x in re.findall(r'"time":([0-9.]+)', k)]
+    done = float(re.search(r'"time":([0-9.]+),"data":"ALL DONE', k).group(1))
+    assert f"{done:,.1f} s and the kernel\n{stamps[-1]:,.1f} s" in out
+    assert (
+        round(stamps[-1] / 3600, 2) == 0.73
+        and round((752.0 + stamps[-1]) / 3600, 2) == 0.94
+    )
+
+
+def _gpu(sess):
+    acc, power = {}, []
+    for k in g.ROUNDS:
+        d = json.loads((ROOT / "results" / sess / "session" / f"{k}.json").read_text())
+        for c in d["cells"]:
+            a = "nv" if c["server"].startswith("nanoserve/") else "vl"
+            for run in c["runs"]:
+                gd = run["gpu_during"]
+                assert gd["throttle_seen"] == ["sw_power_cap"]
+                acc.setdefault(a, []).append(gd["sm_mhz_mean"])
+                power.append(gd["power_w_mean"])
+    return acc, power
+
+
+def test_the_outcome_quotes_the_two_hosts():
+    out = _out()
+    old, _ = _gpu("tp7b_vllm")
+    new, power = _gpu("tp7b_gap")
+    for arm, label in (("nv", "nanoserve's"), ("vl", "vLLM's")):
+        a, b = old[arm], new[arm]
+        row = (
+            f"| {label} mean SM clock per run | {min(a):,.0f} to {max(a):,.0f} MHz "
+            f"(mean {statistics.fmean(a):,.0f}) | {min(b):,.0f} to {max(b):,.0f} MHz "
+            f"(mean {statistics.fmean(b):,.0f}) |"
+        )
+        assert row in out, row
+    assert round(min(power)) == 63 and round(max(power)) == 66 and "(63 to 66 W)" in out
+    old_s = json.loads((PR108 / "summary.json").read_text())
+    new_s = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+
+    def tpot(s, arm):
+        return statistics.fmean(v[arm]["tpot_p50_ms"] for v in s["rounds"].values())
+
+    nv0, vl0, nv1, vl1 = (tpot(old_s, "nanoserve"), tpot(old_s, "vllm"),
+                          tpot(new_s, "nanoserve"), tpot(new_s, "vllm"))  # fmt: skip
+    assert f"| nanoserve's mean TPOT p50 | {nv0:.2f} ms | {nv1:.2f} ms |" in out
+    assert f"| vLLM's mean TPOT p50 | {vl0:.2f} ms | {vl1:.2f} ms |" in out
+    assert (
+        f"nanoserve's TPOT fell {nv0 - nv1:.2f} ms and\n  vLLM's rose {vl1 - vl0:.2f} ms"
+        in out
+    )
+    assert f"fell from {g.GAP_BEFORE_MS} to {new_s['tpot_gap_ms']:.2f} ms" in out

@@ -4866,14 +4866,52 @@
    "fmt": "{:.3f}"
   },
   {
-   "text": "0.882",
-   "expr": "j('results/tp7b_vllm/summary.json')['by_order']['vllm_first']",
+   "text": "0.947",
+   "expr": "j('results/tp7b_gap/summary.json')['ratio_min']",
    "fmt": "{:.3f}"
   },
   {
-   "text": "27",
-   "expr": "min(v['gate']['identical'] for v in j('results/tp7b_vllm/summary.json')['rounds'].values())",
+   "text": "0.956",
+   "expr": "j('results/tp7b_gap/summary.json')['ratio_max']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.953",
+   "expr": [
+    "j('results/tp7b_gap/summary.json')['ratio_median']",
+    "j('results/tp7b_gap/summary.json')['by_order']['vllm_first']"
+   ],
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.951",
+   "expr": "j('results/tp7b_gap/summary.json')['by_order']['nanoserve_first']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "653",
+   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_1.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_2.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_3.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_4.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']))/12",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "991",
+   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_1.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_2.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_3.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_4.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']))/12",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "1,138",
+   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_1.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_2.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_3.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_4.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']))/12",
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "1,209",
+   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_1.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_2.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_3.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_4.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']))/12",
+   "fmt": "{:,.0f}"
+  },
+  {
+   "text": "2.3",
+   "expr": "min(j('results/tp7b_gap/summary.json')['tpot_gaps_ms'].values())",
+   "fmt": "{:.1f}"
   }
  ]
 }

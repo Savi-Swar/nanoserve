@@ -21,7 +21,7 @@ HTTP API.
 | Concurrency 1 vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults, which on a T4 include the skinny-GEMM table, vLLM decoding plain greedy) | **1.055x vLLM's tok/s at concurrency 1** in both orders, ranges apart, which meets the roadmap's 100%; without the table the same engine serves 0.979 of vLLM's in the same session | vLLM `0.34.0`, same session; measured with the table named by `NANOSERVE_GEMV_TABLE`, the setting the T4 default now applies ([default](docs/gemv_default.md)); at concurrency 8 it serves 0.977 and 0.976 of vLLM's, as it does without the table; one of the 8 prompts decodes to different text with it | [prediction and outcome](docs/gemv_c1.md#2026-12-18-the-outcome), [summary](results/gemv_c1/summary.json) |
 | 7B on one GPU vs vLLM (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, both servers caching prefixes, tensor-core attention kernel, the engine's defaults) | **1.01x vLLM's tok/s on short prompts and on shared prefix**, ranges apart in each order (1.01x to 1.02x); with the per-head kernel it was 0.97x and 0.92x, vLLM ahead | vLLM `0.34.0`, same session; at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order | [report](docs/l4_pack_attn.md#result), [short, vLLM first](results/l4_pack_attn/short_pp_vllm_first.md), [shared, vLLM first](results/l4_pack_attn/headline_pp_vllm_first.md), [per-head run](docs/one_gpu_7b.md#result) |
 | Tensor parallel, two GPUs vs one (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, the compiled CUDA-graphed engine with the engine's defaults on both arms) | **1.431x and 1.436x one L4's tok/s** in the two orders, ranges apart; the roadmap's 1.7x is missed | one L4, same engine, same session: 494.9 tok/s against 708.5 and 710.9; before the tensor-parallel path ran CUDA graphs, two L4s served 0.965 and 0.985 of one ([earlier outcome](docs/tp_l4.md#2026-12-16-the-outcome)) | [prediction and outcome](docs/tp_graph.md#2026-12-20-the-outcome), [summary](results/tp_graph_l4/summary.json) |
-| 7B on two T4s vs vLLM (Kaggle, Qwen2.5-7B-Instruct, fp16, concurrency 32, tensor parallel in both servers with the same KV pool and no prefix cache, the engine's defaults; the two-GPU form of the 7B row, since on one T4 its 15.2 GB of fp16 weights leave no room for a KV pool) | **0.872x to 0.923x vLLM's tok/s over four rounds, median 0.883x: straddles the 0.90x target, not a hit**; 0.899x with nanoserve first, 0.882x with vLLM first | vLLM `0.34.0`, same session, both orders; greedy texts identical on 27 to 28 of 32 prompts per round; the prediction (a miss) hit 3 of 6 items | [prediction and outcome](docs/tp7b_vllm.md#the-outcome-2026-12-23), [summary](results/tp7b_vllm/summary.json) |
+| 7B on two T4s vs vLLM (Kaggle, Qwen2.5-7B-Instruct, fp16, concurrency 32, tensor parallel in both servers with the same KV pool and no prefix cache, the engine's defaults with the LM head split by vocabulary; the two-GPU form of the 7B row, since on one T4 its 15.2 GB of fp16 weights leave no room for a KV pool) | **0.947x to 0.956x vLLM's tok/s over four rounds, median 0.953x: the 0.90x target is met in both orders** (0.951x with nanoserve first, 0.953x with vLLM first); before the head was split, 0.872x to 0.923x on another Kaggle host, median 0.883x | vLLM `0.34.0`, same session; greedy texts identical on 26 to 28 of 32 prompts per round. Caveat: this host's power cap held vLLM's GPU 0 at a mean 653 MHz against nanoserve's 991 (1,138 and 1,209 on the earlier host), so part of the rise may be the host; a same-host step A/B puts the split head's own saving at about 1.4 to 1.8 ms of a 55 ms step. The prediction (straddles the target) held 3 of 8 items | [prediction and outcome](docs/tp7b_gap.md#the-outcome-2026-12-23), [summary](results/tp7b_gap/summary.json), [earlier outcome](docs/tp7b_vllm.md#the-outcome-2026-12-23) |
 | KV blocks leaked under cancellation | **0** in 1,500 allocator abort cycles on every CI run; the engine test (6 cycles on the CPU, Qwen2.5-0.5B) runs weekly or on demand, and no scheduled run has fired yet | | [tests/test_cancel.py](tests/test_cancel.py) |
 | Upstream | a fix that frees `_re_block_ids` on aborted requests when `enable_return_routed_experts` is on, sent as a pull request (open, not merged) | | [vllm-project/vllm#49684](https://github.com/vllm-project/vllm/pull/49684) |
 
@@ -1370,15 +1370,18 @@ generated or mapped to a committed result.
   scheduling, which were not timed one by one, and the two GPUs' link is
   unknown (`nvidia-smi topo -m` failed on the host). Reopening the row
   needs that part cut by about two thirds, or GPUs joined by a faster link.
-- **The 7B row's 90% of vLLM is not met on two T4s.** On Kaggle's two T4s
-  at concurrency 32 (on one T4 the 15.2 GB of fp16 weights leave no room for
-  a KV pool),
-  nanoserve serves 0.872 to 0.923 of vLLM's tok/s over four rounds, median
-  0.883. Both servers ran with the same KV pool and no prefix cache, and
-  their greedy texts agree
-  ([docs/tp7b_vllm.md](docs/tp7b_vllm.md#the-outcome-2026-12-23)). One
-  round of four reaches 0.90, and nanoserve's decode step is the slower one
-  in every round.
+- **The 7B row's 90% of vLLM is met on two T4s on one host, with a
+  caveat.** With the LM head split by vocabulary, nanoserve served 0.947 to
+  0.956 of vLLM's tok/s at concurrency 32 on Kaggle's two T4s, in both
+  orders ([docs/tp7b_gap.md](docs/tp7b_gap.md#the-outcome-2026-12-23)).
+  Before the split, on another Kaggle host, it served 0.872 to 0.923.
+  - **The host:** this one's power cap held vLLM's GPU 0 at much lower
+    clocks than nanoserve's. The session cannot say how much of the rise is
+    the fix and how much is the host.
+  - **The fix alone:** a same-host step A/B puts its saving at about 1.4 to
+    1.8 ms of a 55 ms step.
+  - **What is still slower:** nanoserve's TPOT stays 2.3 to 3.0 ms above
+    vLLM's in every round.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x
