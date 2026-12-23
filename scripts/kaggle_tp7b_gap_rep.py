@@ -34,6 +34,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 
 SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
@@ -68,12 +69,21 @@ CAPS_S = {"tests": 480, **{k: 1080 for k in ROUNDS}}
 # 0.8 session hours (2xT4), twice the pessimistic 0.4 h (docs/tp7b_gap.md,
 # "The replication")
 SESSION_S = 2880
+# setup's steps each get at most what is left of SETUP_S (0.75 h); past it a
+# step times out and setup fails, so the session stops without rounds
+SETUP_S = 2700
+# the backstop: at HARD_S the session bundles what it has and exits, so no
+# step past the caps (a hung command, a slow clean-up) can run on
+HARD_S = SESSION_S + 60
 # both GPUs, once a second, for the whole session after setup
 SMI = (
     "nvidia-smi --query-gpu=timestamp,index,clocks.sm,clocks.mem,power.draw,"
     "temperature.gpu,clocks_throttle_reasons.active,pstate "
     "--format=csv,noheader,nounits -lms 1000"
 )
+# nvidia-smi's stdout to a file is block-buffered; line-buffer it so the
+# rows up to each round's end are on disk when the sampler is stopped
+SMI_CMD = ["stdbuf", "-oL", *SMI.split()]
 UNSET = ("VIRTUAL_ENV", "PIP_TARGET", "NANOSERVE_FUSED_ATTN", "NANOSERVE_GRAPH_PREFILL")
 # ===RESULT setup=== reports the head setting the served arm runs with
 HEAD_CHECK = (
@@ -86,6 +96,19 @@ def cap(name: str) -> float:
     """The part's cap, cut to what is left of SESSION_S; at least 1 s, so a
     part with nothing left stops at once with rc 124."""
     return max(1.0, min(CAPS_S[name], SESSION_S - (time.time() - T0)))
+
+
+def left(t: float, budget: float = SETUP_S) -> float:
+    """t, cut to what is left of budget seconds since T0; at least 1 s."""
+    return max(1.0, min(t, budget - (time.time() - T0)))
+
+
+def hard_stop() -> None:
+    print(f"\nHARD STOP at {minutes()} min (HARD_S {HARD_S} s)", flush=True)
+    try:
+        bundle(".hard")
+    finally:
+        os._exit(3)
 
 
 def minutes(since: float = T0) -> float:
@@ -116,8 +139,13 @@ def sh(cmd: str, cap_s: float | None = None, cwd: str = REPO, env=None, log=None
         return 124
 
 
-def out(cmd: str, cwd: str = REPO) -> str:
-    r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True)
+def out(cmd: str, cwd: str = REPO, timeout: float = 120) -> str:
+    try:
+        r = subprocess.run(
+            cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        return ""
     return r.stdout.strip()
 
 
@@ -129,10 +157,10 @@ def load(path: str) -> dict:
         return {"missing": path, "error": repr(ex)}
 
 
-def bundle():
-    with tarfile.open(BUNDLE + ".tmp", "w:gz") as t:
+def bundle(tmp: str = ".tmp"):
+    with tarfile.open(BUNDLE + tmp, "w:gz") as t:
         t.add(OUT, arcname="out")
-    os.replace(BUNDLE + ".tmp", BUNDLE)
+    os.replace(BUNDLE + tmp, BUNDLE)
     print(f"bundle {BUNDLE}: {os.path.getsize(BUNDLE) / 1024:.0f} KB", flush=True)
 
 
@@ -257,25 +285,29 @@ def main() -> int:
         if k.startswith(("UV_", "NANOSERVE_")) or k in UNSET:
             print(f"unset {k}={os.environ.pop(k)}", flush=True)
     os.environ["HF_HUB_CACHE"] = HF_CACHE
+    # a daemon, so a normal exit (or setup's SystemExit) does not wait for it
+    stop = threading.Timer(HARD_S - (time.time() - T0), hard_stop)
+    stop.daemon = True
+    stop.start()
 
-    sh("nvidia-smi; nvidia-smi topo -m", 60, cwd="/", log=f"{OUT}/nvidia-smi.log")
+    sh("nvidia-smi; nvidia-smi topo -m", left(60), cwd="/", log=f"{OUT}/nvidia-smi.log")
     sh(
         "nproc; free -g; df -h / /tmp /kaggle/working",
-        60,
+        left(60),
         cwd="/",
         log=f"{OUT}/host.log",
     )
     rc = {
-        "rc_uv": sh(f"{sys.executable} -m pip install -q uv", 300, cwd="/"),
+        "rc_uv": sh(f"{sys.executable} -m pip install -q uv", left(300), cwd="/"),
         "rc_clone": sh(
             f"rm -rf {REPO} && git clone -q "
             f"https://github.com/Savi-Swar/nanoserve.git {REPO}",
-            300,
+            left(300),
             cwd="/",
         ),
     }
-    rc["rc_checkout"] = sh(f"git checkout -q {SHA} && git log --oneline -1", 60)
-    rc["rc_sync"] = sh("uv sync -q --python 3.12", 900)
+    rc["rc_checkout"] = sh(f"git checkout -q {SHA} && git log --oneline -1", left(60))
+    rc["rc_sync"] = sh("uv sync -q --python 3.12", left(900))
     # the model downloads while vLLM installs
     t_dl = time.time()
     dl = subprocess.Popen(
@@ -292,15 +324,15 @@ def main() -> int:
         text=True,
     )
     t_v = time.time()
-    rc["rc_vllm_venv"] = sh(f"uv venv -q --python 3.12 {VLLM_VENV}", 120, cwd="/")
+    rc["rc_vllm_venv"] = sh(f"uv venv -q --python 3.12 {VLLM_VENV}", left(120), cwd="/")
     rc["rc_vllm"] = sh(
         f"uv pip install -q --python {VLLM_VENV}/bin/python vllm=={VLLM_VERSION}",
-        1200,
+        left(1200),
         cwd="/",
     )
     vllm_s = time.time() - t_v
     try:
-        dl_out, _ = dl.communicate(timeout=1200)
+        dl_out, _ = dl.communicate(timeout=left(1200))
         rc["rc_model"] = dl.returncode
     except subprocess.TimeoutExpired:
         dl.kill()
@@ -364,13 +396,17 @@ def main() -> int:
     # the rounds run past a failing test; the scorer reads tests.ok
 
     smi = subprocess.Popen(
-        SMI.split(), stdout=open(f"{OUT}/gpu.csv", "w"), stderr=subprocess.DEVNULL
+        SMI_CMD, stdout=open(f"{OUT}/gpu.csv", "w"), stderr=subprocess.DEVNULL
     )
     try:
         for name, servers in ROUNDS.items():
             round_part(name, servers, model_path)
     finally:
         smi.terminate()
+        try:
+            smi.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            smi.kill()
         bundle()
     print(f"\nALL DONE in {minutes()} min; bundle at {BUNDLE}", flush=True)
     return 0

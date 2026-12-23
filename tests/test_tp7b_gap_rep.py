@@ -317,3 +317,228 @@ def test_the_clocks_section_matches_the_sessions():
     assert f"the gather ({s['steps']['step_on']['allgather_ms']:.2f} ms)" in c
     se = s["step_saved_each_ms"]
     assert f"{se[0]:.2f} and {se[1]:.2f} ms against the two replicated runs" in c
+
+
+# --- the fixes after Verifier 2's review of 4211468 --------------------------
+
+
+@pytest.mark.parametrize(
+    "size, digest",
+    [
+        (21160, "cc96d3fddef1daf65778ea8fd34c24607329a7438374339e9c4cf2195f2afd63"),
+        (26760, "029b247bd348af201e08f9e93b78132f40a19df56240b29adba9cad06d90c320"),
+    ],
+    ids=["f387567", "4211468"],
+)
+def test_each_pushed_doc_is_a_byte_prefix(size, digest):
+    import hashlib
+
+    raw = (ROOT / "docs" / "tp7b_gap.md").read_bytes()
+    assert hashlib.sha256(raw[:size]).hexdigest() == digest
+
+
+def test_a_ratio_outside_item_2s_band_misses_item_2_only():
+    rounds, logs = _inputs()
+    # vLLM 5% slower: R near 1.0, above 0.97; it still replicates
+    for k in r.ROUNDS:
+        rounds[k] = _scale_vllm(rounds[k], 0.95)
+    res = r.score(rounds, logs, ON)
+    assert res["verdict"] == "replicates"
+    assert all(x > r.RATIO_BAND[1] for x in res["ratios"].values())
+    assert not res["items"]["2_each_ratio_in_band"]
+    rounds, logs = _inputs()
+    rounds["round_1"] = _scale_vllm(rounds["round_1"], 0.95)  # one round out
+    assert not r.score(rounds, logs, ON)["items"]["2_each_ratio_in_band"]
+
+
+def test_missing_clock_samples_make_item_4_false():
+    rounds, logs = _inputs()
+    d = copy.deepcopy(rounds["round_2"])
+    for c in d["cells"]:
+        if v.arm(c["server"]) == v.VL:
+            for run in c["runs"]:
+                run.pop("gpu_during")
+    rounds["round_2"] = d
+    res = r.score(rounds, logs, ON)
+    assert res["verdict"] == "replicates" and res["clocks"]["round_2"]["ratio"] is None
+    assert res["clock_bands"]["round_2"] is None
+    assert not res["items"]["4_ratio_in_its_clock_band"]
+
+
+def test_the_sampler_covers_both_gpus_from_before_the_rounds():
+    src = (ROOT / "scripts" / "kaggle_tp7b_gap_rep.py").read_text()
+    assert " -i " not in rs.SMI and "--id" not in rs.SMI  # every GPU
+    assert rs.SMI_CMD[:2] == ["stdbuf", "-oL"] and rs.SMI_CMD[2:] == rs.SMI.split()
+    main = src[src.index("def main() -> int:") :]
+    assert main.index('emit(\n        "tests"') < main.index("smi = subprocess.Popen(")
+    assert main.index("smi = subprocess.Popen(") < main.index("round_part(name")
+    assert "smi.wait(timeout=10)" in main
+    rp = src[src.index("def round_part(") : src.index("def main() -> int:")]
+    assert (
+        rp.index("smi_start = smi_now()")
+        < rp.index("bench.compare")
+        < rp.index("smi_end = smi_now()")
+        < rp.index("clear_gpus()")
+    )
+
+
+def test_setup_is_clipped_and_a_backstop_ends_the_session(monkeypatch):
+    src = (ROOT / "scripts" / "kaggle_tp7b_gap_rep.py").read_text()
+    assert (rs.SETUP_S, rs.HARD_S) == (2700, rs.SESSION_S + 60)
+    setup = src[src.index("def main() -> int:") : src.index('emit(\n        "setup"')]
+    # every setup step's timeout goes through left()
+    calls = re.findall(r"sh\((?:[^()]|\([^()]*\))*\)", setup, re.S)
+    assert len(calls) == 8 and all("left(" in c for c in calls), calls
+    assert "dl.communicate(timeout=left(1200))" in setup
+    assert "stop.daemon = True" in setup and "hard_stop" in setup
+    monkeypatch.setattr(rs, "T0", rs.time.time() - 2600)
+    assert rs.left(1200) == pytest.approx(100, abs=2)
+    assert rs.left(60) == 60
+    monkeypatch.setattr(rs, "T0", rs.time.time() - 9999)
+    assert rs.left(1200) == 1.0
+    assert rs.left(1200, rs.SESSION_S) == 1.0
+    calls_made = []
+    monkeypatch.setattr(rs, "bundle", lambda tmp=".tmp": calls_made.append(tmp))
+
+    def fake_exit(code):
+        calls_made.append(code)
+        raise SystemExit(code)
+
+    monkeypatch.setattr(rs.os, "_exit", fake_exit)
+    with pytest.raises(SystemExit):
+        rs.hard_stop()
+    assert calls_made == [".hard", 3]
+
+
+def test_out_gives_up_after_its_timeout():
+    assert rs.out("sleep 5", cwd="/", timeout=0.2) == ""
+    assert rs.out("echo hi", cwd="/") == "hi"
+
+
+def _corr():
+    return _sec("## Corrections before the replication (2026-12-23)")
+
+
+def test_the_corrections_quote_the_sessions():
+    c = _corr()
+    acc = {}
+    for sess, tag in ((PR108, "old"), (GAP, "new")):
+        for k in g.ROUNDS:
+            for cell in json.loads((sess / f"{k}.json").read_text())["cells"]:
+                a = "nv" if cell["server"].startswith("nanoserve/") else "vl"
+                for run in cell["runs"]:
+                    acc.setdefault((tag, a), []).append(run["gpu_during"])
+    p = {
+        key: statistics.fmean(x["power_w_mean"] for x in xs) for key, xs in acc.items()
+    }
+    f = {key: statistics.fmean(x["sm_mhz_mean"] for x in xs) for key, xs in acc.items()}
+    assert round(p["new", "nv"], 1) == round(p["new", "vl"], 1) == 64.6
+    assert "64.6 W\n  each, with vLLM at 653 MHz and nanoserve at 991" in c
+    assert f"{f['new', 'vl']:.0f}" == "653" and f"{f['new', 'nv']:.0f}" == "991"
+    assert (
+        f"nanoserve drew {p['old', 'nv']:.1f} W at {f['old', 'nv']:,.0f} MHz and vLLM\n  {p['old', 'vl']:.1f} W at {f['old', 'vl']:,.0f}"
+        in c
+    )
+    assert f"not {p['old', 'nv'] - p['old', 'vl']:.1f} W less" in c
+    # the model: equal power here forces a_vl/a_nv = (991/653)^p, and then
+    # PR 108's nanoserve-minus-vLLM power would need a negative a_nv
+    for pw in (0.5, 1, 2, 3):
+        k = (f["new", "nv"] / f["new", "vl"]) ** pw
+        bracket = f["old", "nv"] ** pw - k * f["old", "vl"] ** pw
+        assert bracket < 0 < p["old", "nv"] - p["old", "vl"]
+    s = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+    gather = s["steps"]["step_on"]["allgather_ms"]
+    each = [x - gather for x in s["gemm_saved_each_ms"]]
+    st = s["steps"]
+    drift = (
+        st["step_off_1"]["clean_step_median_ms"]
+        - st["step_off_2"]["clean_step_median_ms"]
+    )
+    se = s["step_saved_each_ms"]
+    assert (
+        f"saved {se[0]:.2f} ms against the first\n  replicated run and {se[1]:.2f} ms"
+        in c
+    )
+    assert f"differ by {drift:.2f} ms" in c
+    assert (
+        f"{s['gemm_saved_ms']:.2f} ms of GEMM less\n  the {gather:.2f} ms gather" in c
+    )
+    assert f"it is {each[0]:.2f} and\n  {each[1]:.2f} ms, so about 1.4 to 2.2" in c
+    assert round(min(each), 1) == 1.4 and round(max(each), 1) == 2.2
+    assert f"gap ({s['tpot_gap_ms']:.2f} ms)" in c
+    assert (
+        f"**Item 8 missed** on the gather: {gather:.2f} ms, above the 0.2 to 1.2 ms band"
+        in c
+    )
+    assert not s["items"]["8_gemm_saved_and_gather_in_band"]
+    assert (
+        g.GATHER_BAND_MS == (0.2, 1.2)
+        and g.GEMM_SAVED_BAND_MS[0] <= s["gemm_saved_ms"] <= g.GEMM_SAVED_BAND_MS[1]
+    )
+
+
+def test_the_corrections_state_the_new_bounds():
+    c = _corr()
+    assert "`SETUP_S`,\n  0.75 h" in c and rs.SETUP_S / 3600 == 0.75
+    assert f"`HARD_S` ({rs.HARD_S:,} s)" in c and "`SESSION_S` plus 60 s" in c
+    k1 = (GAP / "kernel.log").read_text()
+    kp = (ROOT / "results" / "tp7b_gap" / "profile" / "kernel.log").read_text()
+    gaps = []
+    for k in (kp, k1):
+        stamps = [float(x) for x in re.findall(r'"time":([0-9.]+)', k)]
+        done = float(re.search(r'"time":([0-9.]+),"data":"ALL DONE', k).group(1))
+        gaps.append(stamps[-1] - done)
+    assert (
+        all(6 <= x <= 7.5 for x in gaps)
+        and "(6 to 7 s in this row's two\nsessions)" in c
+    )
+    assert "about 2,960 s, 0.82 session hours" in c and round(2960 / 3600, 2) == 0.82
+    assert "at\nmost about 1.76 of its 2.0" in c
+    assert "about 4,240 s\n(1.18 h)" in c and round(4240 / 3600, 2) == 1.18
+    assert "about 2.12 of its 2.0" in c and round(0.94 + 1.18, 2) == 2.12
+
+
+def test_the_band_sources_are_the_sessions():
+    pre = _sec("## The replication (pre-registered", "## Corrections before")
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    new = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+    rs_old = [x["ratio"] for x in old["rounds"].values()]
+    half = (max(rs_old) - min(rs_old)) / 2
+    assert f"its median of {old['ratio_median']:.3f} before the" in pre
+    assert f"(±{half:.3f})" in pre
+    prof = json.loads(
+        (ROOT / "results" / "tp7b_gap" / "profile" / "tp_stepprof.json").read_text()
+    )
+    step = prof["summary"]["0"]["clean_step_ms"]["median"]
+    assert f"1.8 ms of a {step:.0f} ms step (about {100 * 1.8 / step:.0f}%)" in pre
+    assert f"to about\n  {old['ratio_median'] * (1 + 1.8 / step):.2f}" in pre
+    assert (
+        f"primary\n  session's {new['ratio_min']:.3f} to {new['ratio_max']:.3f}" in pre
+    )
+    rn, ro = _ratios(GAP), _ratios(PR108)
+    assert f"(clock ratio {min(rn):.2f} to {max(rn):.2f})" in pre
+    assert f"PR 108's** ({min(ro):.2f} to {max(ro):.2f})" in pre
+
+
+def test_the_clocks_section_pins_nanoserves_clocks():
+    c = _sec("## The clocks (2026-12-23", "## The replication")
+    for sess, label in ((PR108, "1,209"), (GAP, "991")):
+        nv = [
+            r.cell_clock(json.loads((sess / f"{k}.json").read_text()), v.NV)
+            for k in g.ROUNDS
+        ]
+        assert f"{statistics.fmean(nv):,.0f}" == label
+    assert "nanoserve at 1,209 and 991" in c
+
+
+def test_item_5_needs_both_rounds():
+    rounds, logs = _inputs()
+    d = copy.deepcopy(rounds["round_2"])
+    for c in d["cells"]:
+        if v.arm(c["server"]) == v.VL:
+            for run in c["runs"]:
+                run["tpot_p50_ms"] *= 1.2  # vLLM slower per token in round 2
+    rounds["round_2"] = d
+    res = r.score(rounds, logs, ON)
+    assert res["tpot_gaps_ms"]["round_1"] > 0 > res["tpot_gaps_ms"]["round_2"]
+    assert not res["items"]["5_nanoserve_tpot_above_vllm_both_rounds"]

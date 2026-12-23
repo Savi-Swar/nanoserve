@@ -552,3 +552,75 @@ mean of the round's per-run means.
 - **Worst case:** with the tails (the parts after the cap and Kaggle's own
   seconds), about 2,950 s, 0.82 session hours (2×T4).
 - **The row:** with the 0.94 used, at most about 1.76 of its 2.0.
+
+## Corrections before the replication (2026-12-23)
+
+Verifier 2 reviewed the sections above at `4211468`. These corrections
+replace the sentences they name. The text above stays as pushed.
+
+**1. "That is a property of the GPU: its leakage and voltage at
+temperature"** (in "The clocks") is withdrawn. No session measured a
+mechanism, and the power data argue against any host property that
+scales both engines alike.
+- **On this host,** the two engines drew the same mean power, 64.6 W
+  each, with vLLM at 653 MHz and nanoserve at 991.
+- **In PR 108's session,** nanoserve drew 67.0 W at 1,209 MHz and vLLM
+  66.1 W at 1,138.
+- **What fails:** suppose each engine's power follows its own curve of
+  clock, the same on both hosts, plus a constant that depends on the host
+  (P = S + a·f^p, with a > 0 and any p from 0.5 to 3).
+  - Equal power here then needs vLLM's a to be (991/653)^p times
+    nanoserve's.
+  - With that, vLLM would have drawn more than nanoserve in PR 108's
+    session, not 0.8 W less.
+  - So no change on the host that scales both engines alike can produce
+    the shift in the clock ratio from 0.92–0.95 to 0.64–0.69.
+- **What is left:** either power per clock changed for one engine on this
+  chip, or the samples mislead. They are GPU 0 only, about every 0.5 s,
+  with no memory clock.
+- **The replication logs** both GPUs every second, with memory clocks. It
+  may tell these apart; nothing recorded so far does.
+
+**2. "The fix itself, by the step A/B, is worth about 1.4 to 1.8 ms of a 55
+to 57 ms step"** (in "The outcome") is withdrawn. It is a step-time
+framing, and the step times do not support it.
+- **The step medians:** the step saved 6.84 ms against the first
+  replicated run and 1.42 ms against the second. The two replicated runs
+  themselves differ by 5.42 ms.
+- **What the A/B does support** is a GPU-time figure: the split head saves
+  about 1.8 ms of GPU (kernel) time per step. That is 3.36 ms of GEMM less
+  the 1.56 ms gather. Against each replicated run alone it is 2.17 and
+  1.42 ms, so about 1.4 to 2.2.
+- **"The gap closed further than it allowed"** compares this host's TPOT
+  gap (2.54 ms) with a band set from PR 108's host. Part of the closing is
+  the host's clocks, so it is not a measure of the fix.
+- **Item 8 missed** on the gather: 1.56 ms, above the 0.2 to 1.2 ms band.
+  The GEMM saving was in its band.
+
+**3. The replication's session, as run** (two corrections to "The
+session"):
+- **When the sampler starts:** after the tests part ends, not after the
+  tests start. So it covers both rounds.
+- **Missing clock samples:** if a round has no clock samples for either
+  arm, its clock ratio is missing and item 4 is false. That is how the
+  frozen scorer already reads it.
+
+**4. The replication's worst case.** The stated "about 2,950 s, 0.82
+session hours" was wrong. The setup steps had fixed timeouts that the cap
+did not clip: the model download alone could wait 1,200 s. Setup alone
+could take about 4,200 s, so the session could have reached about 4,240 s
+(1.18 h) and the row about 2.12 of its 2.0.
+
+The script now bounds it three ways:
+- **Setup:** each step's timeout is cut to what is left of `SETUP_S`,
+  0.75 h. A step that runs out fails setup, and the session stops with no
+  rounds: not called.
+- **The parts:** the tests and the rounds are cut to what is left of
+  `SESSION_S`, as before.
+- **The backstop:** at `HARD_S`, `SESSION_S` plus 60 s, a timer bundles
+  what the session has and ends the process, whatever is still running.
+
+**The new worst case:** `HARD_S` (2,940 s), plus the bundle's few
+seconds, plus Kaggle's own start and stop (6 to 7 s in this row's two
+sessions). That is about 2,960 s, 0.82 session hours (2×T4), and the row at
+most about 1.76 of its 2.0.
