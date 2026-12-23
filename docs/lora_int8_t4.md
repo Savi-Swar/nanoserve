@@ -206,9 +206,9 @@ Profile v1, pinned to `2a09da5`, started at 19:16:51Z; its quality step
 failed (rc 1, a KeyError: the bank was read before its async copies
 landed), so it showed no quality figures. Profile v2, pinned to `72c4b62`,
 started at 19:45:04Z and ran both the kernel profile and the quality step;
-neither profile measured item 7's token agreement. After profile v2, every
-band and the kernel config (4 warps to 16) were changed, and the changed
-set was pushed with this doc at `e475cb6` at 20:00:54Z, before the scored
+neither profile measured item 7's token agreement. After profile v2, the kernel
+config (4 warps to 16) and every band except the 0.97 per-adapter top-1
+floor and the 5% target were changed, and the changed set was pushed with this doc at `e475cb6` at 20:00:54Z, before the scored
 session. The moved bands were set after seeing a GPU result, so they are
 not a pre-registration.
 
@@ -248,7 +248,10 @@ time is off the decode step. With every row on its own adapter, 24 of 32
 rows decoded the same 128 tokens under int8 as under fp16, the earliest
 difference at token 14.
 
-**What stays.** The row stays closed as missed. The int8 bank stays as a
+**What stays.** The roadmap row stays closed as missed. That is not at
+odds with the primary call, "not called": the registered scorer could not
+call the row because the session ran a different kernel config, and the
+session met neither band set's row rule. The int8 bank stays as a
 memory option, off by default (`serve.py --lora-quant int8`): it halves a
 slot, 4.37 MB against 8.72 MB, so the same memory holds twice the
 adapters, at 0.999 top-1 agreement with fp16. It makes no speed claim. The served kernel config stays at 4 warps; this

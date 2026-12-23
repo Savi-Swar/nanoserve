@@ -630,8 +630,8 @@ def _summary():
 
 
 # the bands pushed first, in the scorer at 39a5f50 (19:08:25Z, before any GPU
-# run for this row): git show 39a5f50:bench/lora_int8_t4_summary.py
-REGISTERED = {
+# run for this row), as written here and as read from git below
+REGISTERED_AS_WRITTEN = {
     "KERNEL_WARPS": 4,
     "MIXED_GAIN": (1.0, 3.5),
     "SWAP_GAIN": (0.8, 3.8),
@@ -642,6 +642,57 @@ REGISTERED = {
     "KL_SHARE": 0.01,
     "IDENTICAL": 24,
 }
+
+
+REGISTERED_NAMES = (
+    "MIXED_GAIN", "SWAP_GAIN", "MIXED_K8", "KAT8", "TOP1", "TOP1_MIN", "KL_SHARE",
+    "IDENTICAL", "TARGET",
+)  # fmt: skip
+
+
+def _constants_at(rev: str) -> dict:
+    """The scorer's band constants at rev, parsed (git show + ast)."""
+    import ast
+    import subprocess
+
+    src = subprocess.run(
+        ["git", "show", f"{rev}:bench/lora_int8_t4_summary.py"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    out = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name in REGISTERED_NAMES or name == "KERNEL_CFG":
+                out[name] = ast.literal_eval(node.value)
+    out["KERNEL_WARPS"] = out.pop("KERNEL_CFG")["num_warps"]
+    return out
+
+
+REGISTERED = _constants_at("39a5f50")
+
+
+def test_the_registered_bands_are_39a5f50s():
+    assert {k: REGISTERED[k] for k in REGISTERED_AS_WRITTEN} == REGISTERED_AS_WRITTEN
+    moved = _constants_at("e475cb6")
+    same = sorted(k for k in REGISTERED if REGISTERED[k] == moved[k])
+    assert same == ["TARGET", "TOP1_MIN"]
+    assert (REGISTERED["TOP1_MIN"], REGISTERED["TARGET"]) == (0.97, 0.05)
+
+
+def test_the_registered_summary_scores_the_same_session():
+    r, s = _registered(), _summary()
+    assert r["session"] == s["session"]
+    d = RES / "session"
+    files = {
+        "setup": json.loads((d / "setup.result.json").read_text()),
+        "tests": json.loads((d / "tests.result.json").read_text()),
+        "env": json.loads((d / "lora_study_t4_int8.json").read_text())["env"],
+    }
+    for name, f in files.items():
+        kept = r["session"][name]
+        assert kept and {k: f[k] for k in kept} == kept, name
+    assert r["session"]["env"]["lora_kernel_cfg"]["num_warps"] == 16
 
 
 def _registered():
@@ -814,9 +865,15 @@ def test_the_outcome_and_readme_state_both_departures():
         "Profile v2, pinned to `72c4b62`, started at 19:45:04Z and ran both the "
         "kernel profile and the quality step; neither profile measured item 7's "
         "token agreement.",
-        "After profile v2, every band and the kernel config (4 warps to 16) were "
-        "changed, and the changed set was pushed with this doc at `e475cb6` at "
-        "20:00:54Z, before the scored session.",
+        "After profile v2, the kernel config (4 warps to 16) and every band except "
+        "the 0.97 per-adapter top-1 floor and the 5% target were changed, and the "
+        "changed set was pushed with this doc at `e475cb6` at 20:00:54Z, before "
+        "the scored session.",
+        "The session's scorer was first pushed at `39a5f50` (19:08:25Z on "
+        "2026-12-22), before any GPU run for this row, with bands for the 4-warp "
+        "kernel config. That is the pre-registration.",
+        "The roadmap row stays closed as missed. That is not at odds with the "
+        'primary call, "not called"',
         "The moved bands were set after seeing a GPU result, so they are not a "
         "pre-registration.",
         f"Its scorer, run unchanged on this session, hits {len(hits)} of 8 items "
