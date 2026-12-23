@@ -478,7 +478,8 @@ def test_the_readme_states_the_files():
         f"perplexity {q8['int8']['perplexity']:.3f} against {q8['none']['perplexity']:.3f} "
         f"and top-1 agreement {summ['items']['2']['agreement']:.3f}",
         "0 of 196 projections converted",
-        "The roadmap's 7B to 8B row at concurrency 32 against vLLM stays open: a 7B "
-        "model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.",
+        # since 2026-12-23 (the 7B row's replication): not met on two T4s
+        "A 7B model in fp16 does not fit a 16 GB T4, so the roadmap's 7B to 8B row at "
+        "concurrency 32 against vLLM was run on two T4s, where it is not met",
     ):
         assert text in readme, text
