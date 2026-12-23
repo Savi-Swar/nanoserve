@@ -624,6 +624,17 @@ LATER = {
         " tok/s per round, for the T4 sessions (docs/weight_quant_t4.md);"
         " rewrites its file after every round since session 2",
     ),
+    "server/weight_quant.py": (
+        "ad840704c6f72f73e5d7f9000e275e39c451eed4",
+        "Int8Linear runs server/kernels/int8_gemv.linear (kernel 'gemv');"
+        " quant mode int8_aten keeps torch's int8pack_mm, the path the pinned"
+        " sessions and PR 105 ran; int4 unchanged (docs/int8_gemv_t4.md)",
+    ),
+    "server/kernels/int8_gemv.py": (
+        "8ea4efafcee5ab06978b1542b1f9b5a0bf54f15e",
+        "added: the Triton weight-only int8 decode GEMV; only Int8Linear calls"
+        " it, and only quantized runs build Int8Linear (docs/int8_gemv_t4.md)",
+    ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 
