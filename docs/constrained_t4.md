@@ -131,8 +131,9 @@ pass's counts. The ratios themselves fell inside the band in the mean and
 in each order (rounds 0.554 to 0.782). Per token, constrained over plain
 decode rate was 0.657 in the mean (0.597 constrained first, 0.716 plain
 first), because the constrained arm did less work in the same rounds. The
-CPU test of equal tokens passed on the tiny byte-level model, whose outputs
-never reached the budget. The constrained arm now gets the suite's
+CPU test of equal tokens passed on the tiny byte-level model: the old code
+gave its constrained outputs the same exact budget, but there the narrowing
+never shortened a document. The constrained arm now gets the suite's
 `max_tokens`, and a stand-in service that models the budget fails the old
 code (`tests/test_constrained_suite_ab.py`). That fix came after this run
 and applies to later runs only: these figures are from the old code, and
@@ -140,8 +141,9 @@ item 4 stays scored as a miss.
 
 **Item 5 missed: the Kaggle CPU was slower than allowed for.** The same 200
 cases took 1,892 us per constrained token there (`apply` 1,885 us,
-`advance` 7 us), 3.2 times this Mac's 593. The band assumed 1.0 to 2.5
-times, so item 5 is a miss.
+`advance` 7 us), 3.2 times this Mac's 593. That is above the band's cap of
+1,600 us; the estimate behind the band took a Kaggle core as 1.0 to 2.5
+times slower than this Mac. Item 5 is a miss.
 
 **What the row now says.** `Qwen/Qwen2.5-1.5B-Instruct` in fp16 on a T4,
 the `paged_fused_graph` engine, 8 requests at a time: 0 violations and 0

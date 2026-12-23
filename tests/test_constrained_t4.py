@@ -50,6 +50,7 @@ def _session(
     args=None,
     host_args=None,
     cases=1000,
+    per_case=None,
     setup=None,
     tests_ok=True,
     rc=None,
@@ -71,7 +72,7 @@ def _session(
             "length_stops": length_stops,
             "constrained_tok_s": 300.0,
         },
-        "per_case": [{"id": i} for i in range(cases)],
+        "per_case": [{"id": i} for i in range(cases if per_case is None else per_case)],
         "ab": {
             "rounds": rounds,
             "ratio_mean": sum(x["ratio"] for x in rounds) / len(rounds),
@@ -129,6 +130,7 @@ def test_a_session_as_predicted_hits_every_item(tmp_path):
         ({"args": {"engine": "paged"}}, "as_written"),
         ({"args": {"device": "mps"}}, "as_written"),
         ({"cases": 999}, "cases"),
+        ({"per_case": 999}, "cases"),
         ({"ratios": [0.67] * 7}, "rounds"),
         ({"host_args": {"host_cost": 20}}, "host"),
         ({"drop": (qs.HOST_JSON,)}, "host"),
@@ -316,6 +318,8 @@ def test_the_docs_estimate_follows_from_the_committed_files():
 
 PREDICTION_BYTES = 6996
 PUSHED = "826cb0479be861ac7dbca6a4d38bd292b6f49123"
+# sha256 of the doc at PUSHED (git show PUSHED:docs/constrained_t4.md | shasum -a 256)
+PREDICTION_SHA256 = "4ee3695cce3bc2775c7fe169876469fcfe5adac3e2adaacf370e40445a4adf99"
 RES = ROOT / "results" / "constrained_t4"
 
 
@@ -325,8 +329,11 @@ def _outcome() -> str:
 
 
 def test_the_prediction_is_the_pushed_bytes_and_the_outcome_follows_it():
+    import hashlib
+
     data = DOC.read_bytes()
     assert data.index(b"\n## 2026-12-23: the outcome") == PREDICTION_BYTES
+    assert hashlib.sha256(data[:PREDICTION_BYTES]).hexdigest() == PREDICTION_SHA256
     s = json.loads((RES / "session" / "setup.result.json").read_text())
     assert s["sha"] == s["sha_pinned"] == PUSHED and s["dirty"] == ""
 
@@ -412,10 +419,76 @@ def test_the_outcomes_figures_are_the_sessions():
     assert "3.7% to 6.0% fewer tokens than plain in each round" in readme
 
 
+ITEM4 = (
+    "That fix came after this run and applies to later runs only: these figures "
+    "are from the old code, and item 4 stays scored as a miss."
+)
+ITEM5 = (
+    "That is above the band's cap of 1,600 us; the estimate behind the band took a "
+    "Kaggle core as 1.0 to 2.5 times slower than this Mac. Item 5 is a miss."
+)
+
+
 def test_the_outcome_keeps_items_4_and_5_as_misses():
     o = _outcome()
-    assert "item 4 stays scored as a miss" in o
-    assert "applies to later runs only" in o
-    assert "times, so item 5 is a miss." in o
-    for soft in ("would have", "not on the ratio", "counts as met", "as a hit"):
-        assert soft not in o.lower(), soft
+    assert "**Item 4 missed, and the cause was a harness defect.**" in o
+    assert ITEM4 in o and ITEM5 in o
+    assert f"cap of {qs.HOST_US[1]:,.0f} us" in ITEM5
+    assert "taken here as 1.0 to 2.5 times" in " ".join(_prediction().split())
+    soft = (
+        "would", "though", "only on", "narrowly", "in substance", "not on the ratio",
+        "counts as met", "as a hit", "nearly", "almost", "effectively",
+    )  # fmt: skip
+    for w in soft:
+        assert w not in o.lower(), w
+
+
+def test_the_outcomes_counts_and_terms_are_the_files():
+    got = json.loads((RES / "summary.json").read_text())
+    it = got["items"]
+    hits = [k for k, v in it.items() if v["hit"]]
+    misses = [k for k, v in it.items() if not v["hit"]]
+    words = {3: "Three", 4: "Four", 5: "Five", 6: "Six"}
+    suite = json.loads((RES / "session" / qs.SUITE_JSON).read_text())
+    summ, args = suite["summary"], suite["args"]
+    res = json.loads((RES / "session" / "suite.result.json").read_text())
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    host = json.loads((RES / "session" / qs.HOST_JSON).read_text())["host_cost"]
+    n_tests = tests["last"].split()[0]
+    o = _outcome()
+    for text in (
+        f"all parts in {res['minutes']} minutes",
+        f"{words[len(hits)]} of six items hit, items {misses[0]} and {misses[1]} missed.",
+        f"{n_tests} tests passed, the suite returned rc {res['rc']} with all "
+        f"{summ['cases']:,} cases and {args['ab_rounds']} rounds in order, the host "
+        f"run covered {host['cases']} cases | hit |",
+        f"| 2 | {summ['violations']} schema violations and {summ['errors']} errors "
+        f"over the {summ['cases']:,} cases | hit |",
+        f"| 3 | {summ['length_stops']} output cut by `max_tokens` | hit |",
+        f"| 6 | the row: {got['row']['row']} | hit |",
+        f"the `{args['engine']}` engine, {args['concurrency']} requests at a time: "
+        f"{summ['violations']} violations and {summ['errors']} errors over the "
+        f"suite's {summ['cases']:,} random nested schemas",
+        f"{summ['length_stops']} output cut by `max_tokens`. The suite pass decoded",
+        f"across the {args['max_batch']} rows",
+        f"about {res['minutes'] / 60:.1f} GPU-hours of Kaggle quota",
+        f"The same {host['cases']} cases took",
+    ):
+        assert text in o, text
+    assert (hits, misses) == (["1", "2", "3", "6"], ["4", "5"])
+    assert res["rc"] == 0 and tests["rc"] == 0
+
+
+def test_the_readmes_t4_sentence_is_the_files():
+    suite = json.loads((RES / "session" / qs.SUITE_JSON).read_text())
+    summ, args = suite["summary"], suite["args"]
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    text = (
+        f"On a T4 with the served engine (`{args['engine']}`, CUDA graphs and the "
+        f"Triton attention kernel), {args['concurrency']} requests at a time, the "
+        f"same {summ['cases']:,} schemas give {summ['violations']} violations and "
+        f"{summ['errors']} errors, with {summ['length_stops']} output cut by "
+        "`max_tokens` ([docs/constrained_t4.md](docs/constrained_t4.md)"
+    )
+    assert text in readme, text
+    assert args["device"] == "cuda" and args["engine"] == "paged_fused_graph"

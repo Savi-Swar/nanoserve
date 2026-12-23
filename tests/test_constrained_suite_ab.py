@@ -55,9 +55,10 @@ class Stub:
     unless its budget (max_tokens) leaves fewer than 2 to spare, when the
     budget closes the document early, as TokenConstraint's does."""
 
-    def __init__(self, clock, natural=None):
+    def __init__(self, clock, natural=None, factor=None):
         self.clock, self.live, self.peak = clock, 0, 0
         self.natural = natural or {}
+        self.factor = factor or (lambda prompt: 2.0)
         self.calls, self.budgets = [], []
         self.lock = threading.Lock()
 
@@ -73,7 +74,7 @@ class Stub:
                     n = self.natural[prompt]
                     if max_tokens < n + 2:
                         n = max(1, max_tokens - 2)
-            self.clock[0] += n * (2.0 if schema is not None else 1.0)
+            self.clock[0] += n * (self.factor(prompt) if schema is not None else 1.0)
         time.sleep(0.01)
         with self.lock:
             self.live -= 1
@@ -118,6 +119,37 @@ def test_the_constrained_arm_keeps_the_suites_budget(clock):
     assert ab["tokens_equal"]
     for x in ab["rounds"]:
         assert x["constrained"]["tokens"] == sum(lengths[i] for i in x["cases"])
+
+
+def test_a_budget_under_the_natural_length_reads_as_unequal(clock):
+    # what the T4 session hit: the constrained arm comes out shorter
+    lengths = {i: 20 + i for i in range(4)}
+    st = Stub(clock, {str(i): n for i, n in lengths.items()})
+    cases = [
+        {"id": i, "prompt": str(i), "schema": {"type": "object"}} for i in range(4)
+    ]
+    ab = cs.ab_rounds(st, cases, lengths, rounds=2, k=2, concurrency=1, max_tokens=10)
+    for x in ab["rounds"]:
+        assert x["constrained"]["tokens"] < x["plain"]["tokens"]
+    assert ab["tokens_equal"] is False
+
+
+def test_the_ratio_by_first_arm_keeps_the_orders_apart(clock):
+    # one case per round; odd cases (plain-first rounds) cost 4x per
+    # constrained token, even cases (constrained-first rounds) 2x
+    lengths = {i: 10 for i in range(4)}
+    st = Stub(
+        clock,
+        {str(i): 10 for i in range(4)},
+        factor=lambda prompt: 4.0 if int(prompt) % 2 else 2.0,
+    )
+    cases = [
+        {"id": i, "prompt": str(i), "schema": {"type": "object"}} for i in range(4)
+    ]
+    ab = cs.ab_rounds(st, cases, lengths, rounds=4, k=1, concurrency=1, max_tokens=160)
+    assert [x["ratio"] for x in ab["rounds"]] == [0.5, 0.25, 0.5, 0.25]
+    assert ab["ratio_by_first"] == {"constrained": 0.5, "plain": 0.25}
+    assert ab["ratio_mean"] == 0.375
 
 
 def test_concurrency_overlaps_that_many_requests(clock):
