@@ -619,7 +619,7 @@ LATER = {
         " constrained-decoding session (docs/constrained_t4.md)",
     ),
     "bench/weight_quant_served.py": (
-        "a0828c6943704a4f5ad9e871a4a2ebd0341adea1",
+        "749a65ab0e46a691adb06cc1d7a42fe292d8915d",
         "added: weight-only int8 against fp16 on the served engine, paired"
         " tok/s per round, for the T4 sessions (docs/weight_quant_t4.md);"
         " rewrites its file after every round since session 2; records the"
