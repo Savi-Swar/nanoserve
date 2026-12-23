@@ -706,3 +706,20 @@ Two wordings are softened for the record:
   holding within that model;
 - in correction 2, read "part of the closing is the host's clocks" as
   "some or all of the closing may be".
+
+## The row's status (2026-12-23, after the replication)
+
+Control's ruling on the replication's outcome:
+- **The wording:** "The primary hit was the host" in the section above is
+  softened to "the primary hit is consistent with the host". The two
+  sessions show the ratio follows the host's clocks; they don't prove what
+  set it.
+- **The status:** outside the README's results table, the 7B row's 90% of
+  vLLM counts as not met. That covers the roadmap status, the site, and any
+  summary or resume line.
+- **Citing it:** no one cites the primary session's 0.947 to 0.956 without
+  "not replicated" in the same sentence.
+- **No further 7B sessions** go to this row. Its remaining 0.73 of 2.0
+  session hours (2×T4) go back to the week's pool.
+- **The local argmax** (PR 110, code only) needs its own approval and
+  prediction before any GPU session.

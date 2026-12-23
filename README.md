@@ -1370,20 +1370,19 @@ generated or mapped to a committed result.
   scheduling, which were not timed one by one, and the two GPUs' link is
   unknown (`nvidia-smi topo -m` failed on the host). Reopening the row
   needs that part cut by about two thirds, or GPUs joined by a faster link.
-- **The 7B row's 90% of vLLM is met on one host and not replicated on a
-  second.** With the LM head split by vocabulary, nanoserve served 0.947 to
-  0.956 of vLLM's tok/s at concurrency 32 on Kaggle's two T4s in the
-  primary session, in both orders
-  ([docs/tp7b_gap.md](docs/tp7b_gap.md#the-outcome-2026-12-23)). A
-  secondary replication on another Kaggle host, at the same code, gave
-  0.871 and 0.886
-  ([replication](docs/tp7b_gap.md#the-replications-outcome-2026-12-23-secondary)).
+- **The 7B row's 90% of vLLM is not met.** On Kaggle's two T4s at
+  concurrency 32, with the LM head split by vocabulary, nanoserve served
+  0.947 to 0.956 of vLLM's tok/s on one host, in both orders, and that was
+  not replicated on a second host at the same code, where it served 0.871
+  and 0.886 ([outcome](docs/tp7b_gap.md#the-outcome-2026-12-23),
+  [replication](docs/tp7b_gap.md#the-replications-outcome-2026-12-23-secondary)).
+  No further 7B sessions are planned for this row.
   - **The hosts:** on the primary host the 70 W power cap held vLLM's GPU 0
     at much lower clocks than nanoserve's (653 against 991 MHz;
     [the clocks](docs/tp7b_gap.md#the-clocks-2026-12-23-after-the-outcome)).
     On the replication's host the two engines' clocks were close, and the
     ratio stayed near an earlier session's level before the split (median
-    0.883). So the hit was that host's.
+    0.883). So the first host's hit is consistent with the host.
   - **The fix alone:** on the primary host, the split head saves about 1.80
     ms of GPU (kernel) time per step (1.42 and 2.17 ms against the two
     replicated runs alone).

@@ -704,3 +704,28 @@ def test_both_engines_ran_faster_per_token_than_on_pr108s_host():
     for a, arm in (("nanoserve", v.NV), ("vllm", v.VL)):
         assert tpot(new, a) < tpot(old, a)
         assert clock(REP, arm) <= clock(PR108, arm) * 1.02
+
+
+def test_the_readme_never_cites_the_primary_ratio_without_not_replicated():
+    """Control: outside the results table the row is not met, and the
+    primary session's ratio is never cited without 'not replicated' in the
+    same sentence (a table cell counts as one sentence up to its period)."""
+    readme = (ROOT / "README.md").read_text()
+    pat = re.compile(r"0\.9(?:47|53|56)|0\.95x|95% of vLLM")
+    hits = list(pat.finditer(readme))
+    assert hits
+    for m in hits:
+        start = max(readme.rfind(". ", 0, m.start()), readme.rfind("|", 0, m.start()),
+                    readme.rfind("\n- ", 0, m.start()))  # fmt: skip
+        end = min(
+            x
+            for x in (readme.find(". ", m.end()), readme.find("|", m.end()))
+            if x != -1
+        )
+        sentence = readme[start:end].replace("\n", " ").replace("  ", " ")
+        assert "not replicated" in sentence, sentence
+    assert "- **The 7B row's 90% of vLLM is not met.**" in readme
+    assert "consistent with the host" in readme and "hit was that host's" not in readme
+    status = DOC[DOC.index("## The row's status (2026-12-23, after the replication)") :]
+    assert "counts as not met" in status and "0.73 of 2.0" in status
+    assert round(2.0 - 1.27, 2) == 0.73
