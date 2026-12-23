@@ -31,7 +31,7 @@ partials go through skinny_gemm's fixed-order reduce.
 `Int8Linear` (quant mode `int8`) now dispatches through
 `int8_gemv.linear`:
 
-- on CUDA with Triton, up to 32 rows run the kernel at the config the table
+- on CUDA with Triton, up to 16 rows run the kernel at the config the table
   gives for the shape (`NANOSERVE_INT8_GEMV_TABLE`), else a default;
 - more rows (prefill) dequantize the weight and call `F.linear`;
 - CPU, MPS and machines without Triton keep torch's kernel;
@@ -53,7 +53,7 @@ only; CI runs it):
 - the seven projection shapes (q and o 1536 by 1536; k and v 256 by 1536,
   q, k and v with bias; gate and up 8960 by 1536; down 1536 by 8960) at 1
   and 8 rows;
-- odd shapes: 37 by 100, 129 by 257, 1 by 31, 300 by 1000 at 32 rows;
+- odd shapes: 37 by 100, 129 by 257, 1 by 31, 300 by 1000 at 16 rows;
 - split-K configs whose splits end inside a block.
 
 The tolerance is a worst-case bound, not a fitted one (`int8_gemv.tolerance`).
@@ -109,7 +109,7 @@ inform the scored session's bands; the prediction will say which.
 
 1. **tests** (8 min): `tests/test_int8_gemv.py`, where the CUDA tests run:
    the kernel against torch's CUDA kernel on every model shape and odd
-   shapes at 1, 8 and 32 rows, a CUDA-graph replay, the prefill path; and
+   shapes at 1, 8 and 16 rows, a CUDA-graph replay, the prefill path; and
    the weight-quant tests.
 2. **bench** (15 min): `bench/int8_gemv_bench.py`. For every projection
    shape at 1, 4 and 8 rows it times fp16 cuBLAS, torch's int8 kernel and
@@ -124,3 +124,20 @@ Expected about 0.35 GPU-hours (setup about 4 minutes, then about 2, 10 and
 8); at most about 0.65 if every part runs to its cap. Control's cap for the
 row is 1.2 GPU-hours: the profile, one scored session of about 0.5, and the
 rest for host failures only.
+
+## 2026-12-23: the first profile session failed on my bug
+
+Kaggle version 1 ran at cba670d9 for about 9 minutes (about 0.2 GPU-hours)
+and stopped in its tests part, at the 8-minute cap (rc 124), after 11 tests
+had passed: the CPU tests and the kernel against torch's CUDA kernel at 1 and
+8 rows on the q shape. The twelfth, the same check at 32 rows, did not
+finish: at the default config a program's broadcast product was 32 by 64 by
+128 fp32 elements, eight times what the bench allowed itself, and Triton
+apparently did not finish compiling it on the T4 within the cap. No bench and
+no served figures were written. It was not a host failure.
+
+The fix: the kernel takes at most 16 rows (more go to the dequantize-and-
+cuBLAS path), the default config narrows its columns until the tile is at
+most 2^15 fp32 elements (64 columns up to 4 rows, 32 at 8, 16 at 16), and
+the kernel refuses a config over that bound instead of compiling it. The
+tests and the interpreter cases use 16 rows where they used 32.

@@ -20,7 +20,7 @@ summed by skinny_gemm's fixed-order reduce, deterministic run to run).
 
 linear() is the dispatch Int8Linear calls: on CUDA with Triton, M <= MAX_M
 rows run the kernel at cfg (the table entry for the shape if one is
-loaded, else DEFAULT_CFG); more rows (prefill) dequantize q to x's dtype
+loaded, else default_cfg(M)); more rows (prefill) dequantize q to x's dtype
 and call F.linear, which reads the weights twice but runs on cuBLAS; CPU,
 MPS, and a machine without Triton keep aten._weight_int8pack_mm.
 
@@ -48,8 +48,28 @@ try:
 except ImportError:  # macOS dev box: no triton wheels
     HAS_TRITON = False
 
-MAX_M = 32  # rows the kernel takes; more is prefill
+MAX_M = 16  # rows the kernel takes; more is prefill
+# fp32 elements of a program's broadcast product [rows, block_n, block_k]:
+# beyond this Triton spills or (32 x 64 x 128 on a T4) does not finish
+# compiling in 8 minutes (the first profile session, docs/int8_gemv_t4.md)
+MAX_TILE = 1 << 15
 DEFAULT_CFG = {"block_n": 64, "block_k": 128, "split_k": 1, "num_warps": 4}
+
+
+def fits(M: int, cfg: dict) -> bool:
+    """The config's tile at M rows is within MAX_TILE."""
+    return block_m(M, False) * cfg["block_n"] * cfg["block_k"] <= MAX_TILE
+
+
+def default_cfg(M: int) -> dict:
+    """DEFAULT_CFG with block_n narrowed (to 16 at least) until the tile at
+    M rows fits: 64 up to 4 rows, 32 at 8, 16 at 16."""
+    cfg = dict(DEFAULT_CFG)
+    while not fits(M, cfg) and cfg["block_n"] > 16:
+        cfg["block_n"] //= 2
+    return cfg
+
+
 # (M, N, K) -> config; filled by load_table(), or on the first kernel call
 # from the file NANOSERVE_INT8_GEMV_TABLE names
 _TABLE: dict[tuple[int, int, int], dict] = {}
@@ -168,13 +188,15 @@ def int8_gemv(x, q, scale, bias, cfg: dict, out=None) -> torch.Tensor:
     Returns [M, N] in x's dtype, written into out (an [M, N] view with a
     contiguous last dim) when given."""
     global KERNEL_CALLS
-    from .skinny_gemm import _splitk_reduce
-
     if x.stride(-1) != 1:
         x = x.contiguous()
     M, K = x.shape
     N = q.shape[0]
     S, BN, BK = cfg["split_k"], cfg["block_n"], cfg["block_k"]
+    if M > MAX_M or not fits(M, cfg):
+        raise ValueError(f"{M} rows at {cfg}: more than MAX_M or MAX_TILE")
+    from .skinny_gemm import _splitk_reduce
+
     y = torch.empty(M, N, dtype=x.dtype, device=x.device) if out is None else out
     ws = torch.empty(S, M, N, dtype=torch.float32, device=x.device) if S > 1 else y
     b = bias if bias is not None else scale
@@ -251,11 +273,11 @@ def table_from_env() -> int:
 
 def cfg_for(M: int, N: int, K: int) -> dict:
     """The table entry for the shape, else the nearest row count at or
-    above M with the same N and K, else DEFAULT_CFG."""
+    above M with the same N and K, else default_cfg(M)."""
     if (M, N, K) in _TABLE:
         return _TABLE[(M, N, K)]
     above = sorted(m for (m, n, k) in _TABLE if n == N and k == K and m >= M)
-    return _TABLE[(above[0], N, K)] if above else DEFAULT_CFG
+    return _TABLE[(above[0], N, K)] if above else default_cfg(M)
 
 
 def enabled(x: torch.Tensor) -> bool:

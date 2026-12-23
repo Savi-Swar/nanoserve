@@ -7,8 +7,8 @@ on Linux only: CI runs this, a Mac skips it.
 The cases: every projection shape of Qwen/Qwen2.5-1.5B-Instruct's decoder
 blocks (q and o 1536x1536, k and v 256x1536 with q, k and v biased, gate
 and up 8960x1536, down 1536x8960) at 1 and 8 rows, and odd shapes (N and K
-not multiples of any block, K not a multiple of 16, one output column, 32
-rows), at the default config and at split-K configs whose splits end
+not multiples of any block, K not a multiple of 16, one output column, 16
+rows, the most the kernel takes), at the default config and at split-K configs whose splits end
 inside a block.
 
 What makes each part of the kernel observable:
@@ -70,10 +70,10 @@ CASES += [
     ("odd-37x100", 3, 37, 100, True, None),
     ("odd-129x257", 5, 129, 257, False, None),
     ("odd-1x31", 1, 1, 31, True, None),
-    ("odd-300x1000-M32", 32, 300, 1000, True, None),
+    ("odd-300x1000-M16", 16, 300, 1000, True, None),
     ("split-37x100", 3, 37, 100, True, SPLIT),
     ("split-129x257", 8, 129, 257, True, SPLIT),
-    ("split-down-M8", 8, 1536, 8960, False, {**SPLIT, "block_n": 64, "block_k": 128}),
+    ("split-down-M8", 8, 1536, 8960, False, {**SPLIT, "block_k": 128}),
     ("split2-o-M1", 1, 1536, 1536, False, {**SPLIT, "split_k": 2, "block_k": 256}),
 ]
 
@@ -118,7 +118,7 @@ for name, M, N, K, has_bias, cfg in cases:
     yw = torch.full((M + 2, N + 5), SENT, dtype=torch.float16)
     y = yw[:M, :N]
     calls = ig.KERNEL_CALLS
-    cfg = cfg or ig.DEFAULT_CFG
+    cfg = cfg or ig.default_cfg(M)
     ig.int8_gemv(x, q, scale, bias, cfg, out=y)
     assert ig.KERNEL_CALLS == calls + 1, name
     pad = torch.ones_like(yw, dtype=torch.bool)

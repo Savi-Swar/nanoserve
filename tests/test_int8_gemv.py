@@ -116,11 +116,22 @@ def test_the_config_table(tmp_path):
         assert ig.load_table(str(p)) == 2
         assert ig.cfg_for(1, 256, 1536) == {"block_n": 16}
         assert ig.cfg_for(2, 256, 1536) == {"block_n": 32}  # nearest rows above
-        assert ig.cfg_for(16, 256, 1536) is ig.DEFAULT_CFG
-        assert ig.cfg_for(1, 1536, 1536) is ig.DEFAULT_CFG
+        assert ig.cfg_for(16, 256, 1536) == ig.default_cfg(16)
+        assert ig.cfg_for(1, 1536, 1536) == ig.DEFAULT_CFG
     finally:
         assert ig.load_table(None) == 0
-    assert ig.cfg_for(1, 256, 1536) is ig.DEFAULT_CFG
+    assert ig.cfg_for(1, 256, 1536) == ig.DEFAULT_CFG
+    assert [ig.default_cfg(m)["block_n"] for m in (1, 2, 4, 8, 16)] == [64] * 3 + [
+        32,
+        16,
+    ]
+    assert all(ig.fits(m, ig.default_cfg(m)) for m in range(1, ig.MAX_M + 1))
+    # the config the first T4 profile could not compile is refused
+    assert not ig.fits(32, ig.DEFAULT_CFG) and ig.MAX_M == 16
+    with pytest.raises(ValueError):
+        ig.int8_gemv(*_case(8, 64, 128)[:3], None, {**ig.DEFAULT_CFG, "block_n": 128})
+    with pytest.raises(ValueError):
+        ig.int8_gemv(*_case(17, 64, 128)[:3], None, ig.default_cfg(16))
 
 
 def test_the_table_loads_once_from_the_environment(tmp_path, monkeypatch):
@@ -171,7 +182,7 @@ SHAPES = [
 
 
 @_CUDA
-@pytest.mark.parametrize("M", [1, 8, 32])
+@pytest.mark.parametrize("M", [1, 8, 16])
 @pytest.mark.parametrize("N,K,bias", SHAPES)
 def test_the_kernel_matches_torchs_cuda_kernel(M, N, K, bias):
     x, q, s, b = (t.cuda() if t is not None else None for t in _case(M, N, K, bias, M))

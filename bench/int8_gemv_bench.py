@@ -40,7 +40,6 @@ GRID = {
     "split_k": [1, 2],
     "num_warps": [4, 8],
 }
-MAX_TILE = 1 << 15  # fp32 elements of the broadcast product per program
 
 
 def model_shapes(model: str) -> list[dict]:
@@ -78,9 +77,9 @@ def unique_shapes(shapes: list[dict]) -> list[dict]:
 
 
 def fits(M: int, cfg: dict) -> bool:
-    from server.kernels.skinny_gemm import block_m
+    from server.kernels.int8_gemv import fits as kernel_fits
 
-    return block_m(M, False) * cfg["block_n"] * cfg["block_k"] <= MAX_TILE
+    return kernel_fits(M, cfg)
 
 
 def candidates(M: int, N: int, K: int, quick: bool = False) -> list[dict]:
