@@ -346,3 +346,32 @@ def test_the_outcome_states_the_scored_session():
         "The kernel and the scorer are unchanged.",
     ):
         assert text in out, text
+
+
+def test_the_addendum_states_the_order_check_and_the_only_change():
+    doc = _flat(DOC.read_text())
+    add = doc[doc.index("## 2026-12-23 addendum: a second registered session") :]
+    o = ROOT / "results" / "int8_gemv_t4" / "order_check"
+    plain, dirty = (o / "plain.log").read_text(), (o / "dirty.log").read_text()
+    old = (o / "dirty_on_5dce0c05_harness.log").read_text()
+    assert plain.strip().splitlines()[-1].startswith("27 passed, 26 skipped")
+    assert dirty.strip().splitlines()[-1].startswith("27 passed, 26 skipped")
+    assert "dirty counters set" in dirty
+    assert old.strip().splitlines()[-1].startswith("1 failed, 26 passed, 26 skipped")
+    assert "{'kernel_calls': 27} != {'kernel_calls': 0}" in old
+    # the Kaggle tests part ran the same 53 tests (52 passed, 1 failed)
+    s1 = json.loads(
+        (ROOT / "results/int8_gemv_t4/session/tests.result.json").read_text()
+    )
+    assert s1["last"].startswith("1 failed, 52 passed")
+    for text in (
+        "Session 1's outcome above stays as written and stays primary: it is not "
+        "called.",
+        "`test_the_file_records_the_int8_gemv_launches`, now sets the counter to 27",
+        f"concurrency 1: {sm.C1[0]} to {sm.C1[1]}; concurrency 8: {sm.C8[0]} to "
+        f"{sm.C8[1]}",
+        f"row prediction, **{sm.PREDICTED_ROW}**",
+        "27 passed, 26 skipped",
+        "If session 2 fails on a harness or test bug, it is recorded as not called.",
+    ):
+        assert text in add, text

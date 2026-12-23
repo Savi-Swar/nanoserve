@@ -257,3 +257,41 @@ session. That is 2.8 times torch's kernel one request at a time in the same
 profile session, still slower than fp16, and far under the 1.74 times the
 smaller weights would allow if decode were a pure weight stream. On this
 card weight-only int8 stays a memory option.
+
+## 2026-12-23 addendum: a second registered session
+
+Control approved one more scored session for this row, with the row's GPU
+total staying at or under 1.2 hours (about 0.36 before it). Session 1's
+outcome above stays as written and stays primary: it is not called. Session
+2 is a second registered attempt, and the README reports both.
+
+**The only change since the prediction commit (5dce0c05)** is the
+`int8_gemv.kernel_calls` field the served harness writes: it now counts the
+launches in its own run, the counter less its value when the run starts,
+instead of the process's total. The test that failed in session 1,
+`test_the_file_records_the_int8_gemv_launches`, now sets the counter to 27
+before the run. In the session's served part, its own process, the starting
+value is 0, so the field means the same there as before. The kernel, the
+scorer (`bench/int8_gemv_t4_summary.py`), the session script and the table
+are byte-identical to 5dce0c05's.
+
+**Session 2 is predicted exactly as session 1:** the same items 1 to 5, the
+same bands (concurrency 1: 0.56 to 0.68; concurrency 8: 0.11 to 0.16;
+quality at session 1's gates), the same rule for the row, and the same row
+prediction, **missed**. It is scored by the same scorer at the new commit.
+
+**Before the push, the tests part was run in the exact order and the single
+pytest process it uses on Kaggle**, on this Mac (the CUDA tests skip): 27
+passed, 26 skipped. It was run again with a pytest plugin that gives every
+kernel's process-wide counter the value 27 before any test, as the CUDA
+tests leave them on Kaggle; it also passed. With that plugin, 5dce0c05's
+harness and test fail exactly as session 1 did (`{'kernel_calls': 27} !=
+{'kernel_calls': 0}`). Plugin and logs: `results/int8_gemv_t4/order_check/`.
+A grep found no other process-wide counter or state read by the served or
+quality parts. The served harness reads only the int8 GEMV's counter and
+table; the quality study reads none. The table tests reset the table in a
+`finally`.
+
+**No third session.** If session 2 fails on a harness or test bug, it is
+recorded as not called. Only a host failure (Kaggle never starting the
+session, the GPU or the network failing outside the harness) reruns it.
