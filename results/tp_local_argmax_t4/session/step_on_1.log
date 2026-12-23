@@ -1,0 +1,145 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:03<18:05,  3.21s/it]Loading weights:   1%|          | 2/339 [00:03<09:18,  1.66s/it]Loading weights:   5%|▍         | 16/339 [00:03<00:45,  7.13it/s]Loading weights:   6%|▌         | 21/339 [00:05<00:52,  6.06it/s]Loading weights:   8%|▊         | 28/339 [00:06<00:52,  5.89it/s]Loading weights:   9%|▉         | 30/339 [00:07<01:00,  5.07it/s]Loading weights:  12%|█▏        | 40/339 [00:07<00:44,  6.76it/s]Loading weights:  12%|█▏        | 42/339 [00:08<00:44,  6.69it/s]Loading weights:  15%|█▌        | 52/339 [00:09<00:45,  6.36it/s]Loading weights:  16%|█▌        | 54/339 [00:10<00:44,  6.38it/s]Loading weights:  19%|█▉        | 64/339 [00:11<00:35,  7.72it/s]Loading weights:  19%|█▉        | 65/339 [00:11<00:45,  6.02it/s]Loading weights:  22%|██▏       | 76/339 [00:13<00:37,  7.05it/s]Loading weights:  23%|██▎       | 78/339 [00:14<00:44,  5.88it/s]Loading weights:  26%|██▌       | 88/339 [00:14<00:33,  7.44it/s]Loading weights:  26%|██▋       | 89/339 [00:15<00:36,  6.83it/s]Loading weights:  29%|██▉       | 100/339 [00:16<00:35,  6.71it/s]Loading weights:  30%|███       | 102/339 [00:17<00:36,  6.55it/s]Loading weights:  33%|███▎      | 112/339 [00:18<00:28,  7.89it/s]Loading weights:  33%|███▎      | 113/339 [00:19<00:38,  5.93it/s]Loading weights:  37%|███▋      | 124/339 [00:20<00:30,  7.08it/s]Loading weights:  37%|███▋      | 126/339 [00:21<00:35,  5.96it/s]Loading weights:  40%|████      | 136/339 [00:22<00:27,  7.27it/s]Loading weights:  40%|████      | 137/339 [00:22<00:29,  6.82it/s]Loading weights:  44%|████▎     | 148/339 [00:23<00:27,  6.93it/s]Loading weights:  44%|████▍     | 150/339 [00:24<00:27,  6.79it/s]Loading weights:  47%|████▋     | 160/339 [00:25<00:21,  8.40it/s]Loading weights:  47%|████▋     | 161/339 [00:25<00:27,  6.53it/s]Loading weights:  48%|████▊     | 162/339 [00:25<00:26,  6.68it/s]Loading weights:  51%|█████     | 172/339 [00:26<00:21,  7.85it/s]Loading weights:  51%|█████     | 173/339 [00:27<00:21,  7.84it/s]Loading weights:  51%|█████▏    | 174/339 [00:27<00:28,  5.69it/s]Loading weights:  54%|█████▍    | 184/339 [00:28<00:22,  6.94it/s]Loading weights:  55%|█████▍    | 186/339 [00:29<00:21,  7.09it/s]Loading weights:  58%|█████▊    | 196/339 [00:30<00:21,  6.76it/s]Loading weights:  58%|█████▊    | 197/339 [00:30<00:21,  6.49it/s]Loading weights:  58%|█████▊    | 198/339 [00:31<00:21,  6.60it/s]Loading weights:  61%|██████▏   | 208/339 [00:32<00:16,  7.90it/s]Loading weights:  62%|██████▏   | 209/339 [00:32<00:20,  6.38it/s]Loading weights:  62%|██████▏   | 210/339 [00:32<00:21,  5.96it/s]Loading weights:  65%|██████▍   | 220/339 [00:33<00:14,  7.99it/s]Loading weights:  65%|██████▌   | 221/339 [00:34<00:15,  7.75it/s]Loading weights:  65%|██████▌   | 222/339 [00:34<00:19,  5.93it/s]Loading weights:  68%|██████▊   | 232/339 [00:35<00:15,  7.05it/s]Loading weights:  69%|██████▉   | 234/339 [00:36<00:14,  7.25it/s]Loading weights:  72%|███████▏  | 244/339 [00:37<00:12,  7.38it/s]Loading weights:  72%|███████▏  | 245/339 [00:37<00:13,  6.80it/s]Loading weights:  76%|███████▌  | 256/339 [00:38<00:09,  8.39it/s]Loading weights:  76%|███████▌  | 257/339 [00:39<00:12,  6.81it/s]Loading weights:  76%|███████▌  | 258/339 [00:39<00:13,  6.18it/s]Loading weights:  79%|███████▉  | 268/339 [00:40<00:08,  8.57it/s]Loading weights:  79%|███████▉  | 269/339 [00:40<00:08,  7.98it/s]Loading weights:  80%|███████▉  | 270/339 [00:41<00:10,  6.28it/s]Loading weights:  83%|████████▎ | 280/339 [00:42<00:08,  7.25it/s]Loading weights:  83%|████████▎ | 281/339 [00:42<00:07,  7.40it/s]Loading weights:  83%|████████▎ | 282/339 [00:42<00:07,  7.48it/s]Loading weights:  86%|████████▌ | 292/339 [00:43<00:06,  7.62it/s]Loading weights:  86%|████████▋ | 293/339 [00:44<00:06,  6.84it/s]Loading weights:  87%|████████▋ | 294/339 [00:44<00:06,  6.80it/s]Loading weights:  90%|████████▉ | 304/339 [00:45<00:04,  8.33it/s]Loading weights:  90%|████████▉ | 305/339 [00:45<00:04,  7.26it/s]Loading weights:  90%|█████████ | 306/339 [00:46<00:05,  6.02it/s]Loading weights:  93%|█████████▎| 316/339 [00:47<00:02,  7.84it/s]Loading weights:  94%|█████████▍| 318/339 [00:47<00:02,  7.17it/s]Loading weights:  97%|█████████▋| 328/339 [00:48<00:01,  7.71it/s]Loading weights: 100%|██████████| 339/339 [00:48<00:00,  6.94it/s]
+nanoserve tp rank 0/2: lm_head VocabParallelHead [76032, 3584]
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:03<18:06,  3.22s/it]Loading weights:   1%|          | 2/339 [00:03<08:58,  1.60s/it]Loading weights:   5%|▌         | 17/339 [00:04<00:57,  5.64it/s]Loading weights:   5%|▌         | 18/339 [00:04<01:00,  5.34it/s]Loading weights:   8%|▊         | 28/339 [00:06<00:45,  6.89it/s]Loading weights:   9%|▉         | 30/339 [00:06<00:49,  6.28it/s]Loading weights:  12%|█▏        | 40/339 [00:07<00:42,  7.05it/s]Loading weights:  12%|█▏        | 41/339 [00:07<00:42,  6.95it/s]Loading weights:  15%|█▌        | 52/339 [00:09<00:38,  7.36it/s]Loading weights:  16%|█▌        | 53/339 [00:09<00:42,  6.69it/s]Loading weights:  16%|█▌        | 54/339 [00:09<00:42,  6.67it/s]Loading weights:  19%|█▉        | 64/339 [00:10<00:33,  8.15it/s]Loading weights:  19%|█▉        | 65/339 [00:11<00:37,  7.25it/s]Loading weights:  19%|█▉        | 66/339 [00:11<00:42,  6.48it/s]Loading weights:  22%|██▏       | 76/339 [00:12<00:37,  7.10it/s]Loading weights:  23%|██▎       | 78/339 [00:13<00:37,  6.96it/s]Loading weights:  26%|██▌       | 88/339 [00:13<00:22, 11.35it/s]Loading weights:  30%|███       | 102/339 [00:13<00:12, 18.67it/s]Loading weights:  33%|███▎      | 113/339 [00:14<00:09, 22.97it/s]Loading weights:  37%|███▋      | 124/339 [00:15<00:16, 13.40it/s]Loading weights:  37%|███▋      | 127/339 [00:16<00:18, 11.69it/s]Loading weights:  40%|████      | 136/339 [00:17<00:19, 10.58it/s]Loading weights:  41%|████      | 138/339 [00:17<00:21,  9.34it/s]Loading weights:  44%|████▎     | 148/339 [00:18<00:22,  8.44it/s]Loading weights:  44%|████▍     | 150/339 [00:19<00:24,  7.80it/s]Loading weights:  47%|████▋     | 160/339 [00:20<00:20,  8.77it/s]Loading weights:  47%|████▋     | 161/339 [00:20<00:23,  7.65it/s]Loading weights:  48%|████▊     | 162/339 [00:20<00:22,  7.71it/s]Loading weights:  51%|█████     | 172/339 [00:21<00:21,  7.90it/s]Loading weights:  51%|█████     | 173/339 [00:22<00:21,  7.66it/s]Loading weights:  51%|█████▏    | 174/339 [00:22<00:25,  6.42it/s]Loading weights:  54%|█████▍    | 184/339 [00:23<00:19,  7.84it/s]Loading weights:  55%|█████▍    | 185/339 [00:23<00:21,  7.13it/s]Loading weights:  58%|█████▊    | 196/339 [00:24<00:16,  8.55it/s]Loading weights:  58%|█████▊    | 197/339 [00:25<00:17,  8.25it/s]Loading weights:  58%|█████▊    | 198/339 [00:25<00:19,  7.28it/s]Loading weights:  61%|██████▏   | 208/339 [00:26<00:15,  8.63it/s]Loading weights:  62%|██████▏   | 209/339 [00:26<00:16,  7.73it/s]Loading weights:  62%|██████▏   | 210/339 [00:26<00:18,  7.12it/s]Loading weights:  65%|██████▍   | 220/339 [00:28<00:14,  7.95it/s]Loading weights:  65%|██████▌   | 222/339 [00:28<00:15,  7.68it/s]Loading weights:  68%|██████▊   | 232/339 [00:29<00:11,  8.93it/s]Loading weights:  69%|██████▊   | 233/339 [00:29<00:13,  7.84it/s]Loading weights:  69%|██████▉   | 234/339 [00:29<00:13,  7.71it/s]Loading weights:  72%|███████▏  | 244/339 [00:31<00:11,  8.21it/s]Loading weights:  72%|███████▏  | 245/339 [00:31<00:11,  8.07it/s]Loading weights:  73%|███████▎  | 246/339 [00:31<00:14,  6.56it/s]Loading weights:  76%|███████▌  | 256/339 [00:32<00:09,  8.81it/s]Loading weights:  76%|███████▌  | 257/339 [00:32<00:10,  7.49it/s]Loading weights:  76%|███████▌  | 258/339 [00:33<00:11,  7.06it/s]Loading weights:  79%|███████▉  | 268/339 [00:34<00:08,  8.00it/s]Loading weights:  79%|███████▉  | 269/339 [00:34<00:08,  7.97it/s]Loading weights:  80%|███████▉  | 270/339 [00:34<00:10,  6.80it/s]Loading weights:  83%|████████▎ | 280/339 [00:35<00:07,  7.87it/s]Loading weights:  83%|████████▎ | 281/339 [00:36<00:07,  7.27it/s]Loading weights:  83%|████████▎ | 282/339 [00:36<00:08,  7.05it/s]Loading weights:  86%|████████▌ | 292/339 [00:37<00:05,  7.98it/s]Loading weights:  86%|████████▋ | 293/339 [00:37<00:06,  7.33it/s]Loading weights:  87%|████████▋ | 294/339 [00:37<00:06,  6.65it/s]Loading weights:  90%|████████▉ | 304/339 [00:39<00:04,  7.74it/s]Loading weights:  90%|████████▉ | 305/339 [00:39<00:04,  6.93it/s]Loading weights:  90%|█████████ | 306/339 [00:39<00:04,  6.70it/s]Loading weights:  93%|█████████▎| 316/339 [00:40<00:03,  7.31it/s]Loading weights:  94%|█████████▎| 317/339 [00:41<00:03,  7.22it/s]Loading weights:  94%|█████████▍| 318/339 [00:41<00:03,  6.02it/s]Loading weights:  97%|█████████▋| 328/339 [00:42<00:01,  7.71it/s]Loading weights:  97%|█████████▋| 329/339 [00:42<00:01,  7.32it/s]Loading weights: 100%|██████████| 339/339 [00:42<00:00,  7.93it/s]
+nanoserve tp rank 1/2: lm_head VocabParallelHead [76032, 3584]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[decode_gemm] gemv default off: tensor parallel
+nanoserve tp rank 0/2: lm_head LocalArgmaxHead [76032, 3584]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+nanoserve tp rank 1/2: lm_head LocalArgmaxHead [76032, 3584]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+USDT:2026-12-23 23:29:24 1041:1041 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 23:29:24 1042:1042 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 23:29:25 1041:1041 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-23 23:29:25 1042:1042 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{
+ "1": {
+  "clean_steps": 126,
+  "clean_step_ms": {
+   "n": 126,
+   "mean": 49.28062100793705,
+   "median": 49.278539999932036,
+   "p10": 47.35339199999089,
+   "p90": 51.08485000005203,
+   "min": 46.87660100000812,
+   "max": 51.53226300001279
+  },
+  "control_step_op_ms": null,
+  "window_steps": 20,
+  "window_inside_decode": true,
+  "window_wall_ms": {
+   "n": 20,
+   "mean": 50.086449449999996,
+   "median": 50.10513900000002,
+   "p10": 49.01587600000002,
+   "p90": 51.05263699999999,
+   "min": 48.88075,
+   "max": 51.16382899999991
+  },
+  "window_busy_ms": {
+   "n": 20,
+   "mean": 48.40025090000001,
+   "median": 48.62420100000018,
+   "p10": 47.38154499999984,
+   "p90": 49.57021999999858,
+   "min": 44.93089999999997,
+   "max": 49.648490000000336
+  },
+  "window_idle_ms": {
+   "n": 20,
+   "mean": 1.68619854999999,
+   "median": 1.5123190000004252,
+   "p10": 1.4105159999993047,
+   "p90": 1.6391590000000433,
+   "min": 1.3375899999996763,
+   "max": 5.176051000000029
+  },
+  "window_kind_ms": {
+   "allgather": 0.026447199999990335,
+   "allreduce": 5.5581627499999815,
+   "attention": 3.2630561000000435,
+   "gemm": 38.840443549999925,
+   "memcpy": 0.042770250000034635,
+   "other": 0.09832530000000919,
+   "sampling": 0.05517915000000466,
+   "triton": 0.5158666000000158
+  }
+ },
+ "0": {
+  "clean_steps": 126,
+  "clean_step_ms": {
+   "n": 126,
+   "mean": 50.26564235714027,
+   "median": 50.2043524999749,
+   "p10": 48.53284499995425,
+   "p90": 52.05021200004012,
+   "min": 47.68285499994818,
+   "max": 54.18636799993237
+  },
+  "control_step_op_ms": {
+   "n": 126,
+   "mean": 0.7684022380902077,
+   "median": 0.7595219999529945,
+   "p10": 0.6779940000569695,
+   "p90": 0.8690779999369624,
+   "min": 0.6244880000849662,
+   "max": 1.192134999996597
+  },
+  "window_steps": 20,
+  "window_inside_decode": true,
+  "window_wall_ms": {
+   "n": 20,
+   "mean": 52.8275801,
+   "median": 51.29920149999995,
+   "p10": 50.344757000000044,
+   "p90": 52.378802999999955,
+   "min": 50.16175899999996,
+   "max": 82.777773
+  },
+  "window_busy_ms": {
+   "n": 20,
+   "mean": 49.94184619999998,
+   "median": 48.92371999999939,
+   "p10": 47.79867999999871,
+   "p90": 49.81267499999958,
+   "min": 47.4658269999998,
+   "max": 72.46954299999976
+  },
+  "window_idle_ms": {
+   "n": 20,
+   "mean": 2.8857339000000204,
+   "median": 2.442643499999016,
+   "p10": 2.332694999998552,
+   "p90": 3.0342560000002123,
+   "min": 2.2718440000005065,
+   "max": 10.308230000000243
+  },
+  "window_kind_ms": {
+   "allgather": 0.013191549999978453,
+   "allreduce": 6.372835750000026,
+   "attention": 3.5893924999999443,
+   "gemm": 39.177812399999965,
+   "memcpy": 0.04417519999994702,
+   "other": 0.10688220000005821,
+   "sampling": 0.059196649999975495,
+   "triton": 0.5783599500000906
+  }
+ }
+}

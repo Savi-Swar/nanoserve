@@ -700,3 +700,232 @@ def test_the_addendums_figures():
     assert "should read 152,064, Qwen2.5-7B's head (2 × 76,032 on two ranks)" in add
     assert f"a tok/s ratio of about {57.5 / (57.5 - 0.5):.3f}" in add
     assert f"a little under item 7's {s.TOKS_RATIO_BAND[0]}" in add
+
+
+# --- the outcome ---------------------------------------------------------------
+
+SESS = ROOT / "results" / "tp_local_argmax_t4" / "session"
+CLEARED = "4257aec1a8c82d69dddac5d1c9782132baca8b16"
+
+
+def _summary():
+    return json.loads(
+        (ROOT / "results" / "tp_local_argmax_t4" / "summary.json").read_text()
+    )
+
+
+def _out():
+    return DOC[DOC.index("## The outcome (2026-12-23)") :]
+
+
+def test_the_scorer_script_and_prediction_are_the_cleared_bytes():
+    import hashlib
+
+    def sha(b):
+        return hashlib.sha256(b).hexdigest()
+
+    assert sha((ROOT / "bench" / "tp_local_argmax_summary.py").read_bytes()) == (
+        "31c9573667bb0cdb3eebb335e9768f24a0e2c13978790b02849cb156a010ac83"
+    )
+    assert sha(SCRIPT.read_bytes()) == (
+        "242157cf88efc743bee3a6fb746debd6249ab5adb8259fa8d88433e27a5b71d4"
+    )
+    raw = (ROOT / "docs" / "tp_local_argmax_t4.md").read_bytes()
+    assert sha(raw[:10830]) == (
+        "2ea813828e4ef1a2ed8b3eacb4ce5d17d4cdb290d8007a4abb9a454e71e6e430"
+    )
+    assert raw[10830:].startswith(b"\n## The outcome (2026-12-23)")
+
+
+def test_the_committed_summary_is_the_scorers_output_on_the_session():
+    got = s.score(*s.load_dir(str(SESS)))
+    assert json.loads(json.dumps(got, sort_keys=True)) == _summary()
+
+
+def test_the_session_ran_the_cleared_commit_to_the_end():
+    st = json.loads((SESS / "setup.result.json").read_text())
+    assert st["sha"] == st["sha_pinned"] == CLEARED and st["dirty"] == ""
+    assert st["gpus"] == "2" and st["gpu"] == "Tesla T4"
+    t = json.loads((SESS / "tests.result.json").read_text())
+    assert t["ok"] and t["last"].startswith("162 passed")
+    for k in (*s.STEPS, *s.ROUNDS):
+        d = json.loads((SESS / f"{k}.result.json").read_text())
+        assert d["rc"] == 0 and d["gpu_left_after"] == ""
+    k = (SESS / "kernel.log").read_text()
+    assert "HARD STOP" not in k and "ALL DONE in 33.8 min" in k
+    stamps = [float(x) for x in re.findall(r'"time":([0-9.]+)', k)]
+    out = " ".join(_out().split())
+    assert f"it ran {stamps[-1]:,.1f} s, {stamps[-1] / 3600:.2f} session hours" in out
+    assert "162 passed" in out
+
+
+def test_the_outcome_table_as_scored():
+    sm, out = _summary(), " ".join(_out().split())
+    assert sm["called"] and sm["verdict"] == "no measurable saving"
+    assert sm["served_verdict"] == "faster served" and sm["items_hit"] == 3
+    assert [k for k, v in sm["items"].items() if v] == [
+        "1_called",
+        "6_tpot_saved_in_band_and_both_rounds",
+        "7_tok_s_ratio_in_band",
+    ]
+    t = {}
+    for line in _out().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 5 and cells[0].isdigit():
+            t[int(cells[0])] = cells
+    assert sorted(t) == list(range(1, 8))
+    for i, (k, v) in enumerate(sm["items"].items(), 1):
+        assert t[i][4] == ("yes" if v else "no"), i
+    g = sm["allgather_ms"]
+    assert t[2][3] == (
+        f"A {g['step_off_1']:.3f} and {g['step_off_2']:.3f} ms; "
+        f"B {g['step_on_1']:.3f} and {g['step_on_2']:.3f} ms"
+    )
+    assert t[3][3] == f"{sm['busy_saved_ms']:.2f} ms"
+    p1, p2 = (
+        sm["busy_pairs_ms"]["step_off_1-step_on_1"],
+        sm["busy_pairs_ms"]["step_off_2-step_on_2"],
+    )
+    assert max(p1.values()) < 0 < min(p2.values())
+    assert t[4][3] == (
+        f"first pair {-p1['0']:.2f} and {-p1['1']:.2f} ms above; "
+        f"second {p2['0']:.2f} and {p2['1']:.2f} ms below"
+    )
+    assert t[5][3] == f"{sm['wall_saved_ms']:.2f} ms"
+    r = sm["tpot_saved_by_round_ms"]
+    assert (
+        t[6][3]
+        == f"{sm['tpot_saved_ms']:.2f} ms ({r['round_1']:.2f} and {r['round_2']:.2f})"
+    )
+    assert t[7][3] == f"{sm['tok_s_ratio']:.3f}"
+    i1, i2 = (sm["rounds"][k]["gate"]["identical"] for k in s.ROUNDS)
+    assert f"({i1} and {i2} of 32 identical)" in out
+    assert f"on all {s.IDS_STEPS} decode steps" in out
+    for k in s.STEPS:
+        assert sm["steps"][k]["ids_steps"] == sm["steps"][k]["alt_steps"]
+
+
+def _served(sm, key):
+    return {
+        a: [x for r in sm["rounds"].values() for x in r[key][a]] for a in (s.OFF, s.ON)
+    }
+
+
+def test_the_served_ranges_and_clocks_as_quoted():
+    import statistics
+
+    sm, out = _summary(), " ".join(_out().split())
+    tp, ts, ck = (
+        _served(sm, k) for k in ("tpot_runs_ms", "tok_s_runs", "gpu0_sm_mhz_runs")
+    )
+    assert max(tp[s.ON]) < min(tp[s.OFF]) and max(ts[s.OFF]) < min(ts[s.ON])
+    assert (
+        f"B's six runs ranged {min(tp[s.ON]):.2f} to {max(tp[s.ON]):.2f} ms against A's "
+        f"{min(tp[s.OFF]):.2f} to {max(tp[s.OFF]):.2f}"
+    ) in out
+    assert (
+        f"B ranged {min(ts[s.ON]):.1f} to {max(ts[s.ON]):.1f} against A's "
+        f"{min(ts[s.OFF]):.1f} to {max(ts[s.OFF]):.1f}"
+    ) in out
+    a, b = statistics.fmean(ck[s.OFF]), statistics.fmean(ck[s.ON])
+    assert b < a and f"({b:,.0f} against {a:,.0f} MHz)" in out
+    for v in sm["tpot_saved_by_round_ms"].values():
+        assert v > 0
+
+
+def test_the_kernel_reading_outside_the_scorer():
+    import statistics
+
+    out = " ".join(_out().split())
+    K = {k: json.loads((SESS / f"{k}.json").read_text())["summary"] for k in s.STEPS}
+
+    def arm_mean(runs, f):
+        return statistics.fmean(
+            statistics.fmean(f(K[k][rk]) for rk in ("0", "1")) for k in runs
+        )
+
+    def kind(x):
+        return lambda v: v["window_kind_ms"].get(x, 0.0)
+
+    saved = {
+        x: arm_mean(s.OFF_STEPS, kind(x)) - arm_mean(s.ON_STEPS, kind(x))
+        for x in ("allgather", "other", "sampling")
+    }
+    changed = sum(saved.values())
+    rest_kinds = sorted(
+        {x for k in K for rk in K[k] for x in K[k][rk]["window_kind_ms"]} - set(saved)
+    )
+
+    def rest(v):
+        return sum(v["window_kind_ms"].get(x, 0.0) for x in rest_kinds)
+
+    per_run = {
+        k: statistics.fmean(rest(K[k][rk]) for rk in ("0", "1")) for k in s.STEPS
+    }
+    drift = arm_mean(s.ON_STEPS, rest) - arm_mean(s.OFF_STEPS, rest)
+    sm = _summary()
+    assert (
+        f"{arm_mean(s.OFF_STEPS, kind('allgather')):.2f} to {arm_mean(s.ON_STEPS, kind('allgather')):.2f} ms a step"
+        in out
+    )
+    assert (
+        f'"other" kernels fell by {saved["other"]:.2f} ms and the argmax by {saved["sampling"]:.2f} ms'
+        in out
+    )
+    assert f"cost {changed:.2f} ms a step less in B" in out
+    order = ("step_off_1", "step_on_1", "step_on_2", "step_off_2")
+    assert (
+        f"took {per_run[order[0]]:.2f} ms a step in the first A run, then "
+        f"{per_run[order[1]]:.2f}, {per_run[order[2]]:.2f} and {per_run[order[3]]:.2f}"
+    ) in out
+    assert (
+        f"{drift:.2f} ms a step slower than A's, and {changed:.2f} less {drift:.2f} is the measured {sm['busy_saved_ms']:.2f}"
+        in out
+    )
+    assert changed - drift == pytest.approx(sm["busy_saved_ms"], abs=0.005)
+    assert (
+        round(saved["allgather"], 1) == 0.9 and "about 0.9 ms of GPU time a step" in out
+    )
+    # temperatures and busy clocks per run, from gpu.csv
+    rows = s.read_gpu_csv((SESS / "gpu.csv").read_text())
+    peaks, busy0 = [], {}
+    for k in order:
+        d = json.loads((SESS / f"{k}.result.json").read_text())
+        w = [x for x in rows if d["smi_start"] <= x["t"] <= d["smi_end"]]
+        peaks.append(max(x["temp_c"] for x in w if x["gpu"] == 0))
+        b = [
+            x for x in w if x["gpu"] == 0 and x["pstate"] == "P0" and x["power_w"] > 40
+        ]
+        busy0[k] = statistics.fmean(x["sm_mhz"] for x in b)
+    assert peaks[:3] == [68.0, 76.0, 80.0] and peaks[3] == 80.0
+    assert "peak 68 °C in the first run, 76 °C in the second, 80 °C after" in out
+    later = [busy0[k] for k in order[1:]]
+    assert (
+        f"{busy0[order[0]]:,.0f} MHz in the first run and {min(later):,.0f} to {max(later):,.0f} after"
+    ) in out
+
+
+def test_the_readme_states_both_verdicts():
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    sm = _summary()
+    tp, ts = _served(sm, "tpot_runs_ms"), _served(sm, "tok_s_runs")
+    g = sm["allgather_ms"]
+    assert (
+        "The local argmax for greedy steps under tensor parallel is off by default"
+        in readme
+    )
+    assert (
+        f"TPOT p50 fell {sm['tpot_saved_ms']:.2f} ms in both orders, to "
+        f"{min(tp[s.ON]):.2f} to {max(tp[s.ON]):.2f} ms from {min(tp[s.OFF]):.2f} to "
+        f"{max(tp[s.OFF]):.2f}, and tok/s rose {sm['tok_s_ratio']:.3f}x"
+    ) in readme
+    a = (g["step_off_1"] + g["step_off_2"]) / 2
+    b = (g["step_on_1"] + g["step_on_2"]) / 2
+    assert f"the gather's kernel time fell from {a:.2f} to {b:.2f} ms" in readme
+    assert (
+        f'frozen verdict is "{sm["verdict"]}", with {sm["busy_saved_ms"]:.2f} ms of GPU time saved'
+    ) in readme
+    assert (
+        f"The prediction held {sm['items_hit']} of {len(sm['items'])} items" in readme
+    )
+    assert min(ts[s.ON]) > max(ts[s.OFF])
