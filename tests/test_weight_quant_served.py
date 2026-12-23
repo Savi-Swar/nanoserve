@@ -194,6 +194,11 @@ def test_the_file_counts_every_launch_inside_the_run(tmp_path, monkeypatch):
     monkeypatch.setattr(ig, "KERNEL_CALLS", 27)
     monkeypatch.setattr(ig, "enabled", lambda x: True)
     monkeypatch.setattr(ig, "int8_gemv", fake)
+    # a loaded table: the file records its size (the scorer's kernel_ran
+    # needs it above 0)
+    table = {(1, 8, 16): {"block_n": 16}, (4, 8, 16): {"block_n": 16}}
+    monkeypatch.setattr(ig, "_TABLE", dict(table))
+    monkeypatch.setattr(ig, "_TABLE_ENV_READ", True)
     out = tmp_path / "w.json"
     wq.main(
         "--tiny --device cpu --rounds 2 --modes int8 --concurrency 1 "
@@ -202,4 +207,5 @@ def test_the_file_counts_every_launch_inside_the_run(tmp_path, monkeypatch):
     d = json.loads(out.read_text())
     assert len(seen) > 0 and all(m <= ig.MAX_M for m in seen)
     assert d["int8_gemv"]["kernel_calls"] == len(seen)
+    assert d["int8_gemv"]["table_entries"] == len(table)
     assert ig.KERNEL_CALLS == 27 + len(seen)

@@ -1,9 +1,15 @@
 """Every GPU-host script written from now on (scripts/kaggle_*.py,
-scripts/l4_*.py) runs pytest with -rfEs, so a failing test is named in its
+scripts/l4_*.py) runs pytest with -rfE (f and E among the -r letters, such as
+-rfEs), so a failing test is named in its
 log's short summary (and in the tests part's "failed" list), not only as a
 count: the int8 GEMV row's scored session 1 logged "1 failed" with an empty
 list under -rs (docs/int8_gemv_t4.md). The scripts below were pinned to
-their commits and run before this rule; they stay as they ran."""
+their commits and run before this rule; they stay as they ran.
+
+The check reads "-m pytest" with its flags inside one string piece, the way
+these scripts build their commands; a pytest started from a list of
+arguments (["python", "-m", "pytest", ...]) is not seen, and a script that
+does that must be checked by hand."""
 
 from __future__ import annotations
 
@@ -64,6 +70,8 @@ def _scripts():
         ('TESTS = ".venv/bin/python -m pytest -q -rfEs tests/a.py"', 0),
         ('TESTS = ".venv/bin/python -m pytest -q -rsfE tests/a.py"', 0),
         ('TESTS = ".venv/bin/python -m pytest -q -rs tests/a.py"', 1),
+        ('TESTS = ".venv/bin/python -m pytest -q -rfs tests/a.py"', 1),
+        ('TESTS = ".venv/bin/python -m pytest -q -rEs tests/a.py"', 1),
         ('TESTS = ".venv/bin/python -m pytest -q tests/a.py"', 1),
         ('a = "python -m pytest -rfE x"\nb = "python -m pytest -q y"', 1),
         ("no tests here", 0),
@@ -75,6 +83,9 @@ def test_the_check_finds_a_pytest_without_the_flag(text, bad):
 
 def test_every_script_after_the_rule_names_its_failures():
     names = {p.name for p in _scripts()}
+    # both kinds of GPU-host script are read
+    assert any(n.startswith("l4_") for n in names)
+    assert any(n.startswith("kaggle_") for n in names)
     assert BEFORE_THE_RULE <= names, "a listed script is gone; drop it from the list"
     late = {
         p.name: missing_flags(p.read_text())
