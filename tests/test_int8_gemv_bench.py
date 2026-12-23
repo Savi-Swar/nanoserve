@@ -84,7 +84,15 @@ def test_the_profile_script_runs_the_kernels_tests_bench_and_served_arms():
     tests = [w for w in shlex.split(c["TESTS"]) if w.startswith("tests/")]
     assert "tests/test_int8_gemv.py" in tests
     assert all((ROOT / t).exists() for t in tests)
-    assert c["CAPS_S"] == {"tests": 480, "bench": 900, "served": 720}
+    assert c["CAPS_S"] == {"tests": 300, "bench": 480, "served": 540}
+    # control's 0.4 GPU-h hard cap: setup (about 2 min) plus every cap fits it
+    assert c["SESSION_S"] <= 0.4 * 3600 - 30
+    assert 120 + sum(c["CAPS_S"].values()) <= 0.4 * 3600
+    # every part's cap goes through cap(), which cuts it to SESSION_S
+    assert text.count('cap("') == 3 and text.count("CAPS_S[") == 1
+    bench = shlex.split(c["BENCH_ARGS"])
+    assert bench[bench.index("--compile-timeout") + 1] == "30"
+    assert int(bench[bench.index("--deadline") + 1]) < c["CAPS_S"]["bench"]
     served = shlex.split(c["SERVED_ARGS"])
     i = served.index("--modes")
     assert served[i + 1 : i + 3] == ["int8", "int8_aten"]
@@ -128,3 +136,60 @@ def test_the_docs_gate_outcome_is_the_committed_runs():
         "The gate passed on Linux runners (Triton 3.9.0's interpreter) at bf042919",
     ):
         assert text in doc, text
+
+
+FAKE_CHILD = r"""
+import json, os, sys, time
+jobs = json.load(open(sys.argv[1]))
+for i in range(int(os.environ.get("INT8_GEMV_START", "0")), len(jobs)):
+    kind = json.loads(jobs[i])[2]["kind"]
+    if kind == "hang":
+        time.sleep(60)
+    if kind == "crash":
+        sys.exit(3)
+    print(f"COMPILED {i} 0.01", flush=True)
+"""
+
+
+def test_precompile_times_out_and_skips_a_config_and_restarts_after_it(
+    tmp_path, monkeypatch
+):
+    import sys
+    import time
+
+    child = tmp_path / "child.py"
+    child.write_text(FAKE_CHILD)
+    monkeypatch.setattr(b, "START_S", 0.5)
+    kinds = ["ok", "hang", "ok", "crash", "ok", "ok", "hang", "ok"]
+    jobs = [b.compile_key(1, False, {"kind": k, "i": i}) for i, k in enumerate(kinds)]
+    got = {}
+    t = time.time()
+    b.precompile(
+        jobs,
+        1.0,
+        2,
+        lambda k, r: got.__setitem__(k, r),
+        log=lambda *_: None,
+        cmd=[sys.executable, str(child)],
+    )
+    assert time.time() - t < 20  # the hangs were killed, not waited out
+    assert set(got) == set(jobs)
+    for k, kind in zip(jobs, kinds):
+        want = {"hang": {"timeout": 1.0}, "crash": {"error": 3}}.get(
+            kind, {"seconds": 0.01}
+        )
+        assert got[k] == want, (kind, got[k])
+
+
+def test_compile_keys_separate_rows_bias_and_config():
+    c = {"block_n": 32, "block_k": 64, "split_k": 1, "num_warps": 4}
+    keys = {
+        b.compile_key(m, bias, dict(c, block_n=n))
+        for m in (1, 4)
+        for bias in (True, False)
+        for n in (32, 64)
+    }
+    assert len(keys) == 8
+    assert b.compile_key(1, True, c) == b.compile_key(
+        1, True, dict(reversed(c.items()))
+    )

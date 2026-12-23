@@ -121,10 +121,15 @@ def test_the_config_table(tmp_path):
     finally:
         assert ig.load_table(None) == 0
     assert ig.cfg_for(1, 256, 1536) == ig.DEFAULT_CFG
-    assert [ig.default_cfg(m)["block_n"] for m in (1, 2, 4, 8, 16)] == [64] * 3 + [
-        32,
-        16,
-    ]
+    assert [
+        (ig.default_cfg(m)["block_n"], ig.default_cfg(m)["block_k"])
+        for m in (1, 2, 4, 8, 16)
+    ] == [(64, 128), (64, 128), (32, 128), (16, 128), (16, 64)]
+    assert all(
+        ig.block_m(m, False) * c["block_n"] * c["block_k"] <= ig.DEFAULT_TILE
+        for m in range(1, ig.MAX_M + 1)
+        for c in [ig.default_cfg(m)]
+    )
     assert all(ig.fits(m, ig.default_cfg(m)) for m in range(1, ig.MAX_M + 1))
     # the config the first T4 profile could not compile is refused
     assert not ig.fits(32, ig.DEFAULT_CFG) and ig.MAX_M == 16

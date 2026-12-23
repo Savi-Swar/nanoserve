@@ -53,6 +53,7 @@ MAX_M = 16  # rows the kernel takes; more is prefill
 # beyond this Triton spills or (32 x 64 x 128 on a T4) does not finish
 # compiling in 8 minutes (the first profile session, docs/int8_gemv_t4.md)
 MAX_TILE = 1 << 15
+DEFAULT_TILE = 1 << 14  # default_cfg's target: half the bound, cheap to compile
 DEFAULT_CFG = {"block_n": 64, "block_k": 128, "split_k": 1, "num_warps": 4}
 
 
@@ -62,11 +63,18 @@ def fits(M: int, cfg: dict) -> bool:
 
 
 def default_cfg(M: int) -> dict:
-    """DEFAULT_CFG with block_n narrowed (to 16 at least) until the tile at
-    M rows fits: 64 up to 4 rows, 32 at 8, 16 at 16."""
+    """DEFAULT_CFG with block_n narrowed (to 16 at least), then block_k (to
+    64 at least), until the tile at M rows is at most DEFAULT_TILE: 64
+    columns up to 2 rows, 32 at 4, 16 at 8, and 16 by 64 at 16."""
     cfg = dict(DEFAULT_CFG)
-    while not fits(M, cfg) and cfg["block_n"] > 16:
+
+    def tile():
+        return block_m(M, False) * cfg["block_n"] * cfg["block_k"]
+
+    while tile() > DEFAULT_TILE and cfg["block_n"] > 16:
         cfg["block_n"] //= 2
+    while tile() > DEFAULT_TILE and cfg["block_k"] > 64:
+        cfg["block_k"] //= 2
     return cfg
 
 

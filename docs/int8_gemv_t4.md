@@ -138,6 +138,7 @@ no served figures were written. It was not a host failure.
 
 The fix: the kernel takes at most 16 rows (more go to the dequantize-and-
 cuBLAS path), the default config narrows its columns until the tile is at
-most 2^15 fp32 elements (64 columns up to 4 rows, 32 at 8, 16 at 16), and
+most 2^14 fp32 elements, half of a 2^15 bound (64 columns up to 2 rows, 32
+at 4, 16 at 8, and 16 by 64 at 16), and
 the kernel refuses a config over that bound instead of compiling it. The
 tests and the interpreter cases use 16 rows where they used 32.

@@ -169,3 +169,69 @@ def test_the_kernel_matches_the_exact_result_and_torch_in_the_interpreter():
         if not name.startswith(("odd", "split-37", "split-129")):
             assert "vs_torch_over_tol" in got[name], name
     print(json.dumps(got, indent=1, sort_keys=True))
+
+
+def test_the_bench_runs_end_to_end_in_the_interpreter(tmp_path):
+    """The T4 profile's bench (bench/int8_gemv_bench.py), every part of it
+    but the CUDA timing: its compile children (the real ones, each under its
+    timeout), the tuning, the three arms, the numerics check and the table,
+    on CPU through the interpreter. The profile has no third try
+    (docs/int8_gemv_t4.md), so its harness runs here first."""
+    shapes = [
+        {"name": "qkv", "N": 48, "K": 128, "bias": True, "count": 3},
+        {"name": "down", "N": 64, "K": 256, "bias": False, "count": 1},
+    ]
+    sj = tmp_path / "shapes.json"
+    sj.write_text(json.dumps(shapes))
+    out, table = tmp_path / "bench.json", tmp_path / "table.json"
+    env = {**os.environ, "TRITON_INTERPRET": "1", "INT8_GEMV_DEVICE": "cpu"}
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "bench.int8_gemv_bench",
+            "--shapes-json",
+            str(sj),
+            "--rows",
+            "1",
+            "4",
+            "--repeats",
+            "2",
+            "--quick",
+            "--compile-timeout",
+            "120",
+            "--compile-workers",
+            "2",
+            "--deadline",
+            "600",
+            "--out",
+            str(out),
+            "--table",
+            str(table),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=1200,
+        cwd=ROOT,
+    )
+    assert r.returncode == 0, (r.stdout[-2000:], r.stderr[-3000:])
+    d = json.loads(out.read_text())
+    assert d["complete"] is True and d["device"] == "cpu"
+    comp = d["compile"]
+    assert comp["jobs"] == len(comp["done"]) > 0
+    assert all("seconds" in v for v in comp["done"].values()), comp
+    assert not comp["timeouts"] and not comp["errors"]
+    assert [(x["shape"], x["M"]) for x in d["rows"]] == [
+        ("qkv", 1),
+        ("down", 1),
+        ("qkv", 4),
+        ("down", 4),
+    ]
+    for row in d["rows"]:
+        assert row["best_cfg"] is not None and row["n_failed"] == 0
+        assert set(row["ms"]) == {"fp16", "aten", "kernel"}
+        assert row["numerics"]["ok"], row["numerics"]
+    t = json.loads(table.read_text())
+    assert len(t["entries"]) == 4
+    assert set(d["step_ms"]) == {"1", "4"}

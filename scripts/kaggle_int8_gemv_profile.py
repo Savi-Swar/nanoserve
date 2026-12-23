@@ -1,22 +1,29 @@
 """Kaggle GPU kernel (T4, internet on): the unscored profile of the Triton
 int8 decode GEMV (server/kernels/int8_gemv.py, docs/int8_gemv_t4.md).
 Exploration, not a scored session: its figures may inform the bands of the
-scored session's prediction, and that prediction says so. Clones nanoserve
-at SHA, syncs the pinned deps, then runs, in order and each under its own
-cap:
+scored session's prediction, and that prediction says so. The second
+profile (the first stopped on my bug, docs/int8_gemv_t4.md); control's hard
+cap is 0.4 GPU-hours, so the whole session stops at SESSION_S (23.5 min from
+the kernel's start) and each part's cap is cut to what is left. Clones
+nanoserve at SHA, syncs the pinned deps, then runs, in order:
 
     tests     the int8 GEMV tests (the CUDA ones run here: the kernel against
               torch's CUDA kernel on every model shape and odd shapes, a
               CUDA-graph replay, the prefill path) and the weight-quant
-              tests; if any fails the session stops                 (cap 8 min)
-    bench     bench.int8_gemv_bench: fp16 cuBLAS, torch's int8pack_mm and the
-              kernel at each candidate config, every projection shape at 1,
-              4 and 8 rows; rewrites its file and the table of the best
-              config per shape after every shape                  (cap 15 min)
+              tests; first, small configs only (default_cfg, at most 16
+              rows); if any fails the session stops                 (cap 5 min)
+    bench     bench.int8_gemv_bench: compiles every candidate config first,
+              each under a 30 s compile timeout (a config that times out is
+              killed, recorded and skipped; compile seconds are logged and
+              the file rewritten per config), then times fp16 cuBLAS, torch's
+              int8pack_mm and the kernel at each compiled config, every
+              projection shape at 1, 4 and 8 rows; rewrites its file and the
+              table of the best config per shape after every shape; starts no
+              new shape after 7 min                                (cap 8 min)
     served    bench.weight_quant_served with that table: fp16, int8 (the
               kernel) and int8_aten (torch's kernel) on the paged_fused_graph
               engine, 2 rounds at concurrency 1 and 8, 2 x concurrency
-              requests of 48 tokens per arm per round              (cap 12 min)
+              requests of 48 tokens per arm per round               (cap 9 min)
 
 Every file lands in OUT, bundled into a tar.gz rewritten after each part;
 each part prints a compact JSON between ===RESULT <name>=== and ===END===.
@@ -48,14 +55,26 @@ TESTS = (
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 BENCH_JSON = "int8_gemv_bench_t4.json"
 TABLE_JSON = "int8_gemv_table_t4.json"
-BENCH_ARGS = f"--model {MODEL} --rows 1 4 8 --repeats 5"
+BENCH_ARGS = (
+    f"--model {MODEL} --rows 1 4 8 --repeats 5 --compile-timeout 30 "
+    "--compile-workers 3 --deadline 420"
+)
 SERVED_ARGS = (
     f"--model {MODEL} --device cuda --engine paged_fused_graph "
     "--modes int8 int8_aten --concurrency 1 8 --rounds 2 --waves 2 "
     "--max-tokens 48 --max-batch 8"
 )
 SERVED_JSON = "int8_gemv_served_profile.json"
-CAPS_S = {"tests": 480, "bench": 900, "served": 720}
+CAPS_S = {"tests": 300, "bench": 480, "served": 540}
+SESSION_S = 1410  # 23.5 min: control's 0.4 GPU-h cap, less 30 s
+
+
+def cap(name: str) -> float:
+    """The part's cap, cut to what is left of SESSION_S; at least 1 s, so a
+    part with nothing left stops at once with rc 124."""
+    return max(1.0, min(CAPS_S[name], SESSION_S - (time.time() - T0)))
+
+
 UNSET = ("VIRTUAL_ENV", "PIP_TARGET", "NANOSERVE_FUSED_ATTN", "NANOSERVE_GRAPH_PREFILL")
 
 
@@ -170,7 +189,7 @@ def main() -> int:
 
     t = time.time()
     log = f"{OUT}/tests.log"
-    r = sh(TESTS, CAPS_S["tests"], log=log)
+    r = sh(TESTS, cap("tests"), log=log)
     try:
         lines = open(log).read().splitlines()
     except OSError:
@@ -195,7 +214,7 @@ def main() -> int:
     r = sh(
         f".venv/bin/python -m bench.int8_gemv_bench {BENCH_ARGS} "
         f"--out {OUT}/{BENCH_JSON} --table {OUT}/{TABLE_JSON}",
-        CAPS_S["bench"],
+        cap("bench"),
         log=f"{OUT}/bench.log",
     )
     b = load(f"{OUT}/{BENCH_JSON}")
@@ -233,7 +252,7 @@ def main() -> int:
     r = sh(
         f".venv/bin/python -m bench.weight_quant_served {SERVED_ARGS} "
         f"--out {OUT}/{SERVED_JSON}",
-        CAPS_S["served"],
+        cap("served"),
         env={"NANOSERVE_INT8_GEMV_TABLE": f"{OUT}/{TABLE_JSON}"},
         log=f"{OUT}/served.log",
     )
