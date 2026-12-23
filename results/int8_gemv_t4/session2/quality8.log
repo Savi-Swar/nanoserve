@@ -1,0 +1,36 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:58,  1.41it/s]Loading weights:  54%|█████▍    | 183/338 [00:00<00:00, 296.72it/s]Loading weights:  80%|████████  | 272/338 [00:01<00:00, 286.42it/s]Loading weights:  99%|█████████▊| 333/338 [00:01<00:00, 296.05it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 251.57it/s]
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+environment: {"date": "2026-12-23T08:56+00:00", "model": "Qwen/Qwen2.5-1.5B-Instruct", "device": "cuda", "dtype": "torch.float16", "torch": "2.15.0+cu132", "git": "fc1be1b1", "git_dirty": false, "bench_lock": null, "bg_work": null, "fused_attn": "0", "load_avg": [2.9990234375, 1.36572265625, 0.55126953125], "foreign_cpu": [], "foreign_mem": [], "swap_used_mb": 0.0, "mem_available_mb": 0.0, "isolated_loads": true}
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<02:35,  2.16it/s]Loading weights:  37%|███▋      | 124/338 [00:00<00:00, 276.12it/s]Loading weights:  54%|█████▍    | 183/338 [00:00<00:00, 286.52it/s]Loading weights:  68%|██████▊   | 229/338 [00:00<00:00, 263.66it/s]Loading weights:  79%|███████▊  | 266/338 [00:01<00:00, 272.53it/s]Loading weights:  89%|████████▉ | 301/338 [00:01<00:00, 269.40it/s]Loading weights:  99%|█████████▊| 333/338 [00:01<00:00, 265.66it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 246.85it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+none: 2944 MiB, ppl 13.350, agreement 0.996
+USDT:2026-12-23 08:56:31 435:435 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 08:56:32 435:435 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  rep 0 none B=1: 36.7 ms/step (36.5-37.0), 27.2 tok/s, load 2.6
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<02:58,  1.89it/s]Loading weights:  40%|███▉      | 135/338 [00:00<00:00, 284.32it/s]Loading weights:  63%|██████▎   | 212/338 [00:00<00:00, 281.10it/s]Loading weights:  79%|███████▉  | 267/338 [00:01<00:00, 280.10it/s]Loading weights:  92%|█████████▏| 311/338 [00:01<00:00, 284.98it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 254.30it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+int8: 1696 MiB, ppl 13.357, agreement 0.984
+USDT:2026-12-23 08:56:57 459:459 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 08:56:57 459:459 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  rep 0 int8 B=1: 59.0 ms/step (58.6-59.5), 16.9 tok/s, load 2.1
+
+| mode | weights MiB | perplexity | top-1 agreement | B=1 tok/s |
+|---|---|---|---|---|
+| none | 2944 | 13.350 | 0.996 | 27.2 (27.2–27.2) |
+| int8 | 1696 | 13.357 (+0.1%) | 0.984 | 16.9 (16.9–16.9) |
+wrote /tmp/nanoserve/results/weight_quant_int8_gemv_t4.json

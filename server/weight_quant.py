@@ -27,7 +27,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-QUANT_MODES = ("int8", "int4")
+QUANT_MODES = ("int8", "int4", "int8_aten")
 
 
 def _device_kind(device) -> str:
@@ -89,8 +89,17 @@ def int4_dequantize(q, scale, zero, group_size: int):
 
 
 class Int8Linear(nn.Module):
-    def __init__(self, linear: nn.Linear, dtype: torch.dtype):
+    """kernel "gemv": server/kernels/int8_gemv.linear (Triton on CUDA for
+    decode rows, dequantize + F.linear for prefill, torch's
+    aten._weight_int8pack_mm elsewhere); "aten": torch's kernel on every
+    device, the path every int8 figure before this kernel measured (quant mode
+    "int8_aten")."""
+
+    def __init__(self, linear: nn.Linear, dtype: torch.dtype, kernel: str = "gemv"):
         super().__init__()
+        if kernel not in ("gemv", "aten"):
+            raise ValueError(f"kernel must be gemv or aten, got {kernel!r}")
+        self.kernel = kernel
         q, scale = int8_quantize(linear.weight)
         self.in_features, self.out_features = linear.in_features, linear.out_features
         self.register_buffer("weight_int8", q.to(linear.weight.device))
@@ -102,6 +111,10 @@ class Int8Linear(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.kernel == "gemv":
+            from .kernels import int8_gemv
+
+            return int8_gemv.linear(x, self.weight_int8, self.scales, self.bias)
         shape = x.shape
         x2 = x.reshape(-1, shape[-1])
         if x2.dtype != self.scales.dtype:
@@ -183,8 +196,10 @@ def quantize_model(
                 continue
             nbytes = child.weight.numel() * child.weight.element_size()
             try:
-                if mode == "int8":
-                    new = Int8Linear(child, dtype)
+                if mode in ("int8", "int8_aten"):
+                    new = Int8Linear(
+                        child, dtype, "aten" if mode == "int8_aten" else "gemv"
+                    )
                     nb = (
                         new.weight_int8.numel()
                         + new.scales.numel() * new.scales.element_size()

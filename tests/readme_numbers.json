@@ -200,7 +200,8 @@
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['vllm_first']['equal']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['nanoserve_first']['equal']",
     "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
-    "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']"
+    "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']",
+    "rx('server/kernels/int8_gemv.py', r'\\nMAX_M = (\\d+)')"
    ],
    "fmt": "{:.0f}"
   },
@@ -4727,12 +4728,18 @@
   },
   {
    "text": "13.350",
-   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['perplexity']",
+   "expr": [
+    "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['perplexity']",
+    "j('results/int8_gemv_t4/summary2.json')['items']['2']['ppl_fp16']"
+   ],
    "fmt": "{:.3f}"
   },
   {
    "text": "0.984",
-   "expr": "j('results/weight_quant_t4/summary.json')['items']['2']['agreement']",
+   "expr": [
+    "j('results/weight_quant_t4/summary.json')['items']['2']['agreement']",
+    "j('results/int8_gemv_t4/summary2.json')['items']['2']['agreement']"
+   ],
    "fmt": "{:.3f}"
   },
   {
@@ -4778,6 +4785,56 @@
   {
    "text": "440.4",
    "expr": "sum(j('results/weight_quant_t4b/session/weight_quant_served_t4b.json')['cells']['8']['tok_s']['fp16'])/6",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.74",
+   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['bytes']/j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['int8']['bytes']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.617",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['3']['mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.612",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['3']['min']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.621",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['3']['max']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.131",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['4']['mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.128",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['4']['min']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.133",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['4']['max']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "13.357",
+   "expr": "j('results/int8_gemv_t4/summary2.json')['items']['2']['ppl']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "39.2",
+   "expr": "sum(j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['cells']['1']['tok_s']['int8'])/6",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "63.5",
+   "expr": "sum(j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['cells']['1']['tok_s']['fp16'])/6",
    "fmt": "{:.1f}"
   }
  ]

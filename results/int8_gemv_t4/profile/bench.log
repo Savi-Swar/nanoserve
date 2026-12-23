@@ -1,0 +1,36 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+compiled 144 of 144; 0 timed out, 0 failed
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+q M=1: fp16 23.0 us, aten 103.5 us, kernel 35.4 us; best {'block_n': 64, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+k+v M=1: fp16 5.8 us, aten 50.5 us, kernel 12.5 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+o M=1: fp16 22.5 us, aten 99.1 us, kernel 28.0 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+gate+up M=1: fp16 114.2 us, aten 648.5 us, kernel 124.8 us; best {'block_n': 64, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+down M=1: fp16 111.0 us, aten 597.0 us, kernel 145.2 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+q M=4: fp16 22.6 us, aten 207.1 us, kernel 75.3 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+k+v M=4: fp16 9.7 us, aten 70.6 us, kernel 27.0 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+o M=4: fp16 22.4 us, aten 200.4 us, kernel 75.1 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+gate+up M=4: fp16 117.3 us, aten 1162.4 us, kernel 348.0 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+down M=4: fp16 117.5 us, aten 1200.5 us, kernel 452.6 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+q M=8: fp16 22.9 us, aten 398.2 us, kernel 226.4 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 8}; 0 configs failed
+k+v M=8: fp16 8.9 us, aten 98.6 us, kernel 73.3 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 8}; 0 configs failed
+o M=8: fp16 22.7 us, aten 387.5 us, kernel 226.4 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 8}; 0 configs failed
+gate+up M=8: fp16 119.4 us, aten 2028.6 us, kernel 1233.6 us; best {'block_n': 32, 'block_k': 64, 'split_k': 1, 'num_warps': 4}; 0 configs failed
+down M=8: fp16 118.2 us, aten 2175.0 us, kernel 1464.2 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 4}; 0 configs failed
+{
+ "1": {
+  "fp16": 11.104933989427307,
+  "aten": 61.53158447005532,
+  "kernel": 13.529677673036403
+ },
+ "4": {
+  "fp16": 11.664549837004055,
+  "aten": 114.072069569501,
+  "kernel": 37.88639347509905
+ },
+ "8": {
+  "fp16": 11.770825000459498,
+  "aten": 202.0213953044198,
+  "kernel": 126.86628506573766
+ }
+}

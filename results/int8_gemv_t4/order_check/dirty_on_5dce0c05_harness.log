@@ -1,0 +1,48 @@
+dirty counters set
+.........ssssssssssssssssssssssssss.................F                    [100%]
+=================================== FAILURES ===================================
+_________________ test_the_file_records_the_int8_gemv_launches _________________
+
+tmp_path = PosixPath('<tmp>/pytest-15999/test_the_file_records_the_int80')
+
+    def test_the_file_records_the_int8_gemv_launches(tmp_path):
+        """Off CUDA the kernel never runs, so the CPU file says 0 launches; the
+        T4 scorer reads the same field and needs it above 0."""
+        out = tmp_path / "w.json"
+        wq.main(
+            "--tiny --device cpu --rounds 2 --modes int8 --concurrency 1 "
+            f"--waves 1 --max-tokens 4 --out {out}".split()
+        )
+        d = json.loads(out.read_text())
+>       assert d["int8_gemv"] == {"kernel_calls": 0, "table_entries": 0}
+E       AssertionError: assert {'kernel_call...e_entries': 0} == {'kernel_call...e_entries': 0}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'kernel_calls': 27} != {'kernel_calls': 0}
+E         Use -v to get more diff
+
+tests/test_weight_quant_served.py:173: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[    0.0s] built fp16
+[    0.0s] built int8
+[    0.0s] c1 warm round done: ['fp16', 'int8']
+[    0.1s] c1 round 0 fp16/int8: tok/s fp16 815.9, int8 675.9
+[    0.1s] c1 round 1 int8/fp16: tok/s int8 691.6, fp16 871.3
+c1 int8/fp16: {"mean": 0.81110293615056, "min": 0.7938230127235916, "max": 0.8283828595775283, "mode_first": 0.7938230127235916, "mode_second": 0.8283828595775283, "n_mode_first": 1}
+wrote <tmp>/pytest-15999/test_the_file_records_the_int80/w.json
+=============================== warnings summary ===============================
+tests/test_weight_quant_served.py::test_a_mode_that_fails_to_load_is_recorded_and_left_out
+tests/test_weight_quant_served.py::test_the_tiny_model_through_the_service
+tests/test_weight_quant_served.py::test_a_run_cut_short_leaves_the_rounds_it_finished
+tests/test_weight_quant_served.py::test_a_finished_run_is_marked_complete
+tests/test_weight_quant_served.py::test_the_file_records_the_int8_gemv_launches
+  <repo>/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [24] tests/test_int8_gemv.py:189: needs CUDA and Triton
+SKIPPED [1] tests/test_int8_gemv.py:206: needs CUDA and Triton
+SKIPPED [1] tests/test_int8_gemv.py:220: needs CUDA and Triton
+1 failed, 26 passed, 26 skipped, 5 warnings in 2.09s

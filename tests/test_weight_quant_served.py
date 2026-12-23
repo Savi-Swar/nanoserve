@@ -159,3 +159,20 @@ def test_a_finished_run_is_marked_complete(tmp_path):
     d = json.loads(out.read_text())
     assert d["complete"] is True and d["seconds"] > 0
     assert len(d["cells"]["1"]["rounds"]) == 2
+
+
+def test_the_file_records_the_int8_gemv_launches(tmp_path, monkeypatch):
+    """Off CUDA the kernel never runs, so the CPU file says 0 launches in the
+    run, whatever the process launched before it (the scored T4 session's
+    tests part failed when the CUDA tests ran first and this read the
+    process's total, 27); the T4 scorer needs the field above 0."""
+    from server.kernels import int8_gemv
+
+    monkeypatch.setattr(int8_gemv, "KERNEL_CALLS", 27)
+    out = tmp_path / "w.json"
+    wq.main(
+        "--tiny --device cpu --rounds 2 --modes int8 --concurrency 1 "
+        f"--waves 1 --max-tokens 4 --out {out}".split()
+    )
+    d = json.loads(out.read_text())
+    assert d["int8_gemv"] == {"kernel_calls": 0, "table_entries": 0}

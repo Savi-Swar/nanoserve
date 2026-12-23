@@ -1,0 +1,93 @@
+{
+ "ref": "5dce0c05",
+ "items": {
+  "1": {
+   "hit": false,
+   "checks": {
+    "sha": true,
+    "clean": true,
+    "setup_rc": true,
+    "tests": false,
+    "quality_rc": false,
+    "quality_as_written": false,
+    "served_rc": false,
+    "served_as_written": false,
+    "int8_served": false,
+    "kernel_ran": false,
+    "complete": false,
+    "rounds": false
+   }
+  },
+  "2": {
+   "hit": false,
+   "ppl_ratio": null,
+   "agreement": null
+  },
+  "3": {
+   "hit": false,
+   "mean": null,
+   "min": null,
+   "max": null,
+   "mode_first": null,
+   "mode_second": null,
+   "n_mode_first": null
+  },
+  "4": {
+   "hit": false,
+   "mean": null,
+   "min": null,
+   "max": null,
+   "mode_first": null,
+   "mode_second": null,
+   "n_mode_first": null
+  },
+  "5": {
+   "hit": false,
+   "row": "not called"
+  }
+ },
+ "row": {
+  "row": "not called",
+  "quality_bar": false,
+  "c1_every_round_faster": false,
+  "c1_min": null,
+  "c1_max": null,
+  "c8_min": null,
+  "c8_max": null
+ },
+ "unscored": {
+  "tok_s": {},
+  "rounds_written": {},
+  "int8_gemv": null,
+  "complete": null,
+  "gpu": null,
+  "capability": null
+ },
+ "session": {
+  "setup": {
+   "sha": "5dce0c0540742d9d0e8cacef3486815434ddc849",
+   "sha_pinned": "5dce0c0540742d9d0e8cacef3486815434ddc849",
+   "dirty": "",
+   "rc_uv": 0,
+   "rc_clone": 0,
+   "rc_checkout": 0,
+   "rc_sync": 0,
+   "torch": "2.15.0+cu132",
+   "triton": "3.9.0",
+   "gpu": "Tesla T4",
+   "capability": "(7, 5)",
+   "nproc": "4",
+   "minutes": 0.9
+  },
+  "tests": {
+   "rc": 1,
+   "ok": false,
+   "last": "1 failed, 52 passed, 6 warnings in 49.57s",
+   "failed": [],
+   "minutes": 1.8,
+   "part_minutes": 0.9
+  },
+  "quality8": null,
+  "served": null
+ }
+}

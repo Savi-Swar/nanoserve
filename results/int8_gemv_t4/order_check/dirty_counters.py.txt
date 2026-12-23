@@ -1,0 +1,21 @@
+"""pytest plugin: before any test, give every kernel's process-wide counter
+a nonzero value, as CUDA tests earlier in the same process would on Kaggle."""
+import importlib
+
+MODS = {
+    "server.kernels.int8_gemv": ["KERNEL_CALLS"],
+    "server.kernels.skinny_gemm": ["KERNEL_CALLS"],
+    "server.kernels.paged_attention_triton": ["KERNEL_CALLS"],
+    "server.kernels.fused_rope_attention": ["FUSED_CALLS", "FALLBACK_CALLS", "WARM_CALLS"],
+    "server.kernels.lora_delta": ["KERNEL_CALLS", "REFERENCE_CALLS", "QKV_CALLS", "QKV_REFERENCE_CALLS"],
+}
+
+
+def pytest_sessionstart(session):
+    for m, names in MODS.items():
+        mod = importlib.import_module(m)
+        for n in names:
+            setattr(mod, n, 27)
+    import server.kernels.int8_gemv as ig
+    ig._TABLE_ENV_READ = True
+    print("dirty counters set", flush=True)

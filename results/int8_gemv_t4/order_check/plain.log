@@ -1,0 +1,16 @@
+.........ssssssssssssssssssssssssss..................                    [100%]
+=============================== warnings summary ===============================
+tests/test_weight_quant_served.py::test_a_mode_that_fails_to_load_is_recorded_and_left_out
+tests/test_weight_quant_served.py::test_the_tiny_model_through_the_service
+tests/test_weight_quant_served.py::test_a_run_cut_short_leaves_the_rounds_it_finished
+tests/test_weight_quant_served.py::test_a_finished_run_is_marked_complete
+tests/test_weight_quant_served.py::test_the_file_records_the_int8_gemv_launches
+  <repo>/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [24] tests/test_int8_gemv.py:189: needs CUDA and Triton
+SKIPPED [1] tests/test_int8_gemv.py:206: needs CUDA and Triton
+SKIPPED [1] tests/test_int8_gemv.py:220: needs CUDA and Triton
+27 passed, 26 skipped, 5 warnings in 9.93s

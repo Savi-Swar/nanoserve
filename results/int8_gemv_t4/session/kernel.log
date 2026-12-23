@@ -1,0 +1,107 @@
+[{"stream_name":"stdout","time":0.781599038,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":0.781640953,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":0.781644863,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":0.781647457,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":0.781660418,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":0.782519894,"data":"\n"}
+,{"stream_name":"stdout","time":0.782535036,"data":"$ nvidia-smi  [0.0 min]\n"}
+,{"stream_name":"stdout","time":0.821659917,"data":"Wed Dec 23 08:09:18 2026       \n"}
+,{"stream_name":"stdout","time":0.821680511,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":0.821685754,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":0.8216902,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":0.821693688,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":0.82169772,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":0.82170179,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":0.821705253,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":0.869513288,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":0.869533006,"data":"| N/A   56C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":0.869537228,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":0.869542588,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":0.869549299,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":0.869551666,"data":"| N/A   57C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":0.869554008,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":0.869556471,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":0.870216401,"data":"\n"}
+,{"stream_name":"stdout","time":0.870230469,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":0.870234983,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":0.870238973,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":0.870243134,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":0.87024723,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":0.871762524,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":0.87178495,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.198392235,"data":"\n"}
+,{"stream_name":"stdout","time":1.198428737,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":6.326904656,"data":"\n"}
+,{"stream_name":"stdout","time":6.32694772,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":8.948074773,"data":"\n"}
+,{"stream_name":"stdout","time":8.948101768,"data":"$ git checkout -q 5dce0c0540742d9d0e8cacef3486815434ddc849 \u0026\u0026 git log --oneline -1  [0.1 min]\n"}
+,{"stream_name":"stdout","time":9.21427158,"data":"5dce0c05 LATER: the served harness records the int8 GEMV's launches\n"}
+,{"stream_name":"stdout","time":9.263391506,"data":"\n"}
+,{"stream_name":"stdout","time":9.263414041,"data":"$ uv sync -q --python 3.12  [0.1 min]\n"}
+,{"stream_name":"stdout","time":55.728847309,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":55.728881902,"data":"{\"sha\":\"5dce0c0540742d9d0e8cacef3486815434ddc849\",\"sha_pinned\":\"5dce0c0540742d9d0e8cacef3486815434ddc849\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"capability\":\"(7, 5)\",\"nproc\":\"4\",\"minutes\":0.9}\n"}
+,{"stream_name":"stdout","time":55.728891532,"data":"===END===\n"}
+,{"stream_name":"stdout","time":55.731648877,"data":"bundle /kaggle/working/nanoserve_int8_gemv_t4.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":55.731666841,"data":"\n"}
+,{"stream_name":"stdout","time":55.731670907,"data":"$ .venv/bin/python -m pytest -q -rs tests/test_int8_gemv.py tests/test_weight_quant.py tests/test_weight_quant_served.py  [0.9 min]\n"}
+,{"stream_name":"stdout","time":106.682634932,"data":"....................................................F                    [100%]\n"}
+,{"stream_name":"stdout","time":106.682666377,"data":"=================================== FAILURES ===================================\n"}
+,{"stream_name":"stdout","time":106.682671594,"data":"_________________ test_the_file_records_the_int8_gemv_launches _________________\n"}
+,{"stream_name":"stdout","time":106.682676404,"data":"\n"}
+,{"stream_name":"stdout","time":106.682686201,"data":"tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_the_file_records_the_int80')\n"}
+,{"stream_name":"stdout","time":106.682689574,"data":"\n"}
+,{"stream_name":"stdout","time":106.68269266,"data":"    def test_the_file_records_the_int8_gemv_launches(tmp_path):\n"}
+,{"stream_name":"stdout","time":106.682695854,"data":"        \"\"\"Off CUDA the kernel never runs, so the CPU file says 0 launches; the\n"}
+,{"stream_name":"stdout","time":106.682699031,"data":"        T4 scorer reads the same field and needs it above 0.\"\"\"\n"}
+,{"stream_name":"stdout","time":106.682702047,"data":"        out = tmp_path / \"w.json\"\n"}
+,{"stream_name":"stdout","time":106.68270501,"data":"        wq.main(\n"}
+,{"stream_name":"stdout","time":106.682707975,"data":"            \"--tiny --device cpu --rounds 2 --modes int8 --concurrency 1 \"\n"}
+,{"stream_name":"stdout","time":106.682710963,"data":"            f\"--waves 1 --max-tokens 4 --out {out}\".split()\n"}
+,{"stream_name":"stdout","time":106.682713965,"data":"        )\n"}
+,{"stream_name":"stdout","time":106.682716768,"data":"        d = json.loads(out.read_text())\n"}
+,{"stream_name":"stdout","time":106.682732076,"data":"\u003e       assert d[\"int8_gemv\"] == {\"kernel_calls\": 0, \"table_entries\": 0}\n"}
+,{"stream_name":"stdout","time":106.682736346,"data":"E       AssertionError: assert {'kernel_call...e_entries': 0} == {'kernel_call...e_entries': 0}\n"}
+,{"stream_name":"stdout","time":106.682739615,"data":"E         \n"}
+,{"stream_name":"stdout","time":106.682741748,"data":"E         Omitting 1 identical items, use -vv to show\n"}
+,{"stream_name":"stdout","time":106.682744069,"data":"E         Differing items:\n"}
+,{"stream_name":"stdout","time":106.682746231,"data":"E         {'kernel_calls': 27} != {'kernel_calls': 0}\n"}
+,{"stream_name":"stdout","time":106.682748429,"data":"E         Use -v to get more diff\n"}
+,{"stream_name":"stdout","time":106.682750607,"data":"\n"}
+,{"stream_name":"stdout","time":106.682752756,"data":"tests/test_weight_quant_served.py:173: AssertionError\n"}
+,{"stream_name":"stdout","time":106.68275495500001,"data":"----------------------------- Captured stdout call -----------------------------\n"}
+,{"stream_name":"stdout","time":106.682757225,"data":"[    0.0s] built fp16\n"}
+,{"stream_name":"stdout","time":106.682759371,"data":"[    0.1s] built int8\n"}
+,{"stream_name":"stdout","time":106.682761794,"data":"[    0.1s] c1 warm round done: ['fp16', 'int8']\n"}
+,{"stream_name":"stdout","time":106.682763961,"data":"[    0.1s] c1 round 0 fp16/int8: tok/s fp16 324.9, int8 237.1\n"}
+,{"stream_name":"stdout","time":106.682766174,"data":"[    0.2s] c1 round 1 int8/fp16: tok/s int8 246.0, fp16 324.3\n"}
+,{"stream_name":"stdout","time":106.682768448,"data":"c1 int8/fp16: {\"mean\": 0.7441263619105372, \"min\": 0.729705894766828, \"max\": 0.7585468290542464, \"mode_first\": 0.7585468290542464, \"mode_second\": 0.729705894766828, \"n_mode_first\": 1}\n"}
+,{"stream_name":"stdout","time":106.68277214,"data":"wrote /tmp/pytest-of-root/pytest-0/test_the_file_records_the_int80/w.json\n"}
+,{"stream_name":"stdout","time":106.682774411,"data":"----------------------------- Captured stderr call -----------------------------\n"}
+,{"stream_name":"stdout","time":106.682776743,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":106.682778951,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":106.682781202,"data":"tests/test_int8_gemv.py::test_the_kernel_matches_torchs_cuda_kernel[1536-1536-True-1]\n"}
+,{"stream_name":"stdout","time":106.682784888,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":106.682787805,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":106.682790035,"data":"\n"}
+,{"stream_name":"stdout","time":106.682792326,"data":"tests/test_weight_quant_served.py::test_a_mode_that_fails_to_load_is_recorded_and_left_out\n"}
+,{"stream_name":"stdout","time":106.682794629,"data":"tests/test_weight_quant_served.py::test_the_tiny_model_through_the_service\n"}
+,{"stream_name":"stdout","time":106.682796877,"data":"tests/test_weight_quant_served.py::test_a_run_cut_short_leaves_the_rounds_it_finished\n"}
+,{"stream_name":"stdout","time":106.682799134,"data":"tests/test_weight_quant_served.py::test_a_finished_run_is_marked_complete\n"}
+,{"stream_name":"stdout","time":106.682801363,"data":"tests/test_weight_quant_served.py::test_the_file_records_the_int8_gemv_launches\n"}
+,{"stream_name":"stdout","time":106.682806653,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":106.682809326,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":106.682811496,"data":"\n"}
+,{"stream_name":"stdout","time":106.682813567,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":106.682815836,"data":"1 failed, 52 passed, 6 warnings in 49.57s\n"}
+,{"stream_name":"stdout","time":107.710433771,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":107.710465326,"data":"{\"rc\":1,\"ok\":false,\"last\":\"1 failed, 52 passed, 6 warnings in 49.57s\",\"failed\":[],\"minutes\":1.8,\"part_minutes\":0.9}\n"}
+,{"stream_name":"stdout","time":107.710472094,"data":"===END===\n"}
+,{"stream_name":"stdout","time":107.712978622,"data":"bundle /kaggle/working/nanoserve_int8_gemv_t4.tar.gz: 2 KB\n"}
+,{"stream_name":"stderr","time":107.713118727,"data":"the int8 GEMV tests did not pass\n"}
+,{"stream_name":"stderr","time":109.859555609,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":109.859583448,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":110.091396923,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":110.091424067,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":110.975384388,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":111.972767366,"data":"[NbConvertApp] Writing 322007 bytes to __results__.html\n"}
+]

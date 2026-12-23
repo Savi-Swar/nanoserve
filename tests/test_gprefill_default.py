@@ -619,10 +619,27 @@ LATER = {
         " constrained-decoding session (docs/constrained_t4.md)",
     ),
     "bench/weight_quant_served.py": (
-        "0479bf7f197658ba0c02ee48ce823c5120c059bd",
+        "749a65ab0e46a691adb06cc1d7a42fe292d8915d",
         "added: weight-only int8 against fp16 on the served engine, paired"
         " tok/s per round, for the T4 sessions (docs/weight_quant_t4.md);"
-        " rewrites its file after every round since session 2",
+        " rewrites its file after every round since session 2; records the"
+        " int8 GEMV's launches and table size (docs/int8_gemv_t4.md)",
+    ),
+    "server/weight_quant.py": (
+        "ad840704c6f72f73e5d7f9000e275e39c451eed4",
+        "Int8Linear runs server/kernels/int8_gemv.linear (kernel 'gemv');"
+        " quant mode int8_aten keeps torch's int8pack_mm, the path the pinned"
+        " sessions and PR 105 ran; int4 unchanged (docs/int8_gemv_t4.md)",
+    ),
+    "server/kernels/int8_gemv.py": (
+        "74846ce12ea3c5563edc182a5faf72339b5af624",
+        "added: the Triton weight-only int8 decode GEMV; only Int8Linear calls"
+        " it, and only quantized runs build Int8Linear (docs/int8_gemv_t4.md)",
+    ),
+    "bench/int8_gemv_bench.py": (
+        "9cbfc71ac3472a9e339e6244467c5ae4b65f0378",
+        "added: the int8 GEMV microbench for the T4 profile session"
+        " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
     ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")

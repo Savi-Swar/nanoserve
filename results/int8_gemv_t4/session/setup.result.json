@@ -1,0 +1,1 @@
+{"sha": "5dce0c0540742d9d0e8cacef3486815434ddc849", "sha_pinned": "5dce0c0540742d9d0e8cacef3486815434ddc849", "dirty": "", "rc_uv": 0, "rc_clone": 0, "rc_checkout": 0, "rc_sync": 0, "torch": "2.15.0+cu132", "triton": "3.9.0", "gpu": "Tesla T4", "capability": "(7, 5)", "nproc": "4", "minutes": 0.9}
