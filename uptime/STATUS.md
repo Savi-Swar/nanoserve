@@ -4,16 +4,16 @@ Endpoint: `https://nanoserve.tail0904da.ts.net`. Probed from a GitHub runner eve
 
 The endpoint runs on a laptop (a MacBook), not always-on hardware, and is down while the laptop sleeps. No availability is claimed beyond the measured figures below.
 
-**Current: up at 2026-12-23 17:21 UTC**
+**Current: up at 2026-12-23 17:36 UTC**
 
 ![90-day uptime](status.svg)
 
 | window | probes | uptime | outages | longest outage | largest probe gap |
 |---|---|---|---|---|---|
-| 24 hours | 106 | 79.245% | 3 | 195 min | 15 min |
-| 7 days | 730 | 53.699% | 25 | 764 min | 30 min |
-| 30 days | 1944 | 59.053% | 105 | 764 min | 907 min |
-| 90 days | 1944 | 59.053% | 105 | 764 min | 907 min |
+| 24 hours | 106 | 80.189% | 3 | 195 min | 15 min |
+| 7 days | 730 | 53.836% | 25 | 764 min | 30 min |
+| 30 days | 1945 | 59.075% | 105 | 764 min | 907 min |
+| 90 days | 1945 | 59.075% | 105 | 764 min | 907 min |
 
 ## By the host's state
 
@@ -21,9 +21,9 @@ The endpoint runs on a laptop (a MacBook), not always-on hardware, and is down w
 |---|---|---|---|---|---|---|
 | 24 hours | 0 | 0 | - | 0 | 0 | 106 |
 | 7 days | 0 | 0 | - | 0 | 0 | 730 |
-| 30 days | 391 | 382 | 97.698% | 321 | 70 | 1232 |
-| 90 days | 391 | 382 | 97.698% | 321 | 70 | 1232 |
+| 30 days | 391 | 382 | 97.698% | 321 | 70 | 1233 |
+| 90 days | 391 | 382 | 97.698% | 321 | 70 | 1233 |
 
 Host state comes from the Mac's `pmset -g log`, exported 2026-12-13 03:54 UTC and covering 2026-12-06 04:04 UTC onward. A probe within 90 s of a sleep interval counts as host-asleep; probes outside the record are unknown, not awake.
 
-Record: 1944 probes over 19.8 days since 2026-12-03 22:46 UTC.
+Record: 1945 probes over 19.8 days since 2026-12-03 22:46 UTC.
