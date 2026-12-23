@@ -54,3 +54,143 @@ the CUDA launch-count test held from the int8 row
 If vLLM's tensor parallel does not run there, the row is written up as not
 measured: vLLM TP=2 on Kaggle 2xT4. There is no hunt for workarounds past
 the cap.
+
+## The rehearsal's outcome (unscored, 2026-12-23)
+
+The rehearsal ran at 82cb93982402ea1bb6108e0173f8f6293b71aba8 and took
+about 0.36 session hours (2×T4): 1,282 s by the kernel log. Its files are
+in `results/tp7b_vllm/rehearsal/`.
+
+- **vLLM's tensor parallel runs on Kaggle's two T4s.** vLLM 0.34.0 used
+  NCCL with its custom all-reduce, compiled with torch.compile and captured
+  CUDA graphs (piecewise for 11 sizes up to 64 tokens). Its whole startup config is in
+  `logs/round_*/vllm_tp_nopc_c32.log`.
+- **Setup:** every step rc 0, in 3.0 minutes. Both engines read the model
+  at the pinned revision.
+- **Tests:** 52 passed, none skipped, including the int8 CUDA launch-count
+  test.
+- **Start time:** nanoserve was ready in 216 s and 144 s; vLLM in 197 s
+  and 103 s. The first load of each round read a cold page cache.
+- **Errors:** none. Every run produced 8,192 tokens.
+
+| round | arm | tok/s, run 0 and run 1 | TPOT p50 (ms) |
+|---|---|---|---|
+| a (nanoserve first) | nanoserve | 520.6, 531.3 | 59.1, 57.9 |
+| a | vLLM | 550.5, 617.0 | 49.5, 49.9 |
+| b (vLLM first) | vLLM | 555.9, 620.4 | 49.5, 49.5 |
+| b | nanoserve | 530.8, 530.0 | 58.0, 58.0 |
+
+**vLLM's first timed run pays a one-time cost.** The rehearsal's warm-up
+sent its 8 requests one at a time, as `bench.compare` does by default. So
+vLLM met its first 32-sequence batch in timed run 0:
+- its last first token came at 1.98 s and 1.95 s, against 0.39 s and
+  0.40 s in run 1;
+- its TPOT was the same in both runs.
+
+nanoserve's two runs are within 2.1% of each other. With both runs counted,
+nanoserve over vLLM is 0.901 and 0.902. Over the second runs alone it is
+0.861 and 0.854. That decode gap (58 ms against 49.5 ms a step) is the
+steady state.
+
+**Text agreement:** the two engines' greedy texts agree closely.
+- 29 of 32 prompts gave the same 128-token text in round a, and 30 of 32 in
+  round b.
+- Every prompt shares its first 64 characters. The shortest common prefix
+  is 343 characters.
+- The splits come late. That is what fp16 sums taken in a different order
+  (the two engines' all-reduce and kernels) do when they tip a near tie;
+  this run does not show the cause.
+
+## The prediction (frozen before the scored session)
+
+Written on 2026-12-23, before `scripts/kaggle_tp7b_vllm.py` runs.
+`bench/tp7b_vllm_summary.py` scores it. This text, the script and the
+scorer are frozen at the commit that adds them.
+
+### The session
+
+The script runs on Kaggle's two T4s at that commit, with the same setup and
+tests part as the rehearsal. Then come four rounds:
+- **Order:** round 1 runs nanoserve first, round 2 vLLM first, round 3 as
+  round 1, round 4 as round 2.
+- **Each round** is one `bench.compare` run over both arms: short prompts,
+  concurrency 32, 3 timed runs of 64 requests of 128 tokens.
+- **Warm-up:** each arm first gets 64 warm-up requests sent at concurrency
+  32 (`--warmup-at-concurrency`, new here). Neither arm's timed runs then
+  include a first-time batch shape. The rehearsal showed that cost in vLLM's
+  run 0.
+- **This change favours vLLM.** On the rehearsal's runs it moves the ratio
+  from about 0.90 to about 0.86.
+
+Everything in "Like for like" holds unchanged:
+- the same model revision and fp16;
+- the same 576-block pool of 16 tokens per GPU;
+- no prefix cache;
+- at most 32 sequences;
+- the same client, prompts, lengths and greedy sampling;
+- vLLM's `--max-model-len` 2048 (never reached);
+- vLLM 0.34.0, with its config in the committed server logs.
+
+### What is measured
+
+- **R_k:** for round k, nanoserve's mean tok/s over its 3 timed runs
+  divided by vLLM's.
+- **Validity:** a round counts when both cells have 3 runs, every run has
+  no error and 8,192 tokens, and the compare run is complete. The row is
+  called only when all four rounds are valid.
+- **The correctness gate**, per round, on the texts of each arm's first
+  timed run:
+  - all 32 prompts answered;
+  - at least 24 of 32 give the same text from both engines;
+  - at least 30 of 32 share their first 64 characters.
+
+  The rehearsal gave 29 and 30 identical and 32 of 32, so the gate leaves
+  room for nondeterminism, not for a wrong engine. It must pass in every
+  round.
+- **Hit:** the gate passes and every R_k is at least 0.90, so both orders
+  are at the target.
+- **Miss:** the gate fails in a round, or every R_k is below 0.90.
+- **Neither:** any other result is "straddles the target", which is not a
+  hit.
+
+### The prediction
+
+The row misses. It is decode-bound: nanoserve's two-GPU step at batch 32 is
+about 17% slower than vLLM's.
+
+| # | item | band |
+|---|---|---|
+| 1 | the verdict | miss |
+| 2 | median R_k over the four rounds | 0.83 to 0.89 |
+| 3 | mean R_k of the nanoserve-first rounds, and of the vLLM-first rounds | each 0.83 to 0.89 |
+| 4 | the correctness gate | passes in every round |
+| 5 | nanoserve's mean TPOT p50 | above vLLM's in every round |
+| 6 | (max − min) / mean tok/s over a cell's 3 runs | at most 5% in every cell |
+
+**Bands taken from the rehearsal:**
+- the ratio band in items 2 and 3, centred on its second runs (0.854 and
+  0.861), widened for a different Kaggle host;
+- the gate levels;
+- item 5, from its TPOTs;
+- the warm-up change, which item 6 checks.
+
+### Budget and reruns
+
+- **Session cap:** `SESSION_S` is 1.5 session hours (2×T4), twice a
+  pessimistic 0.75. The rehearsal's rounds took 9.9 and 7.3 minutes; each
+  scored round adds a run and a 64-request warm-up per arm.
+- **Part caps:** 8 minutes for the tests and 18 per round.
+- **Row total:** with the rehearsal at most 0.50 session hours (2×T4), the
+  row stays within its 2.0.
+- **Rerun clause, host failures only:**
+  - **What counts:** Kaggle never starts the kernel, a setup step fails for
+    the host (the clone, a package or the model download), the host has
+    fewer than two GPUs, or Kaggle ends the session before the rounds
+    finish with no error from this code in the log.
+  - **What follows:** one rerun at the same commit, logged in the ledger.
+  - **What does not count:** a slow or wrong result, a failing test, or a
+    part reaching its cap.
+
+At the outcome the README row names this the two-GPU form of the 7B row. It
+also says the one-GPU form cannot run: 15.2 GB of fp16 weights do not fit a
+16 GB T4.

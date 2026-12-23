@@ -1588,6 +1588,13 @@ def parse_args(argv=None):
         "--max-tokens 256)",
     )
     p.add_argument("--warmup", type=int, default=4)
+    p.add_argument(
+        "--warmup-at-concurrency",
+        action="store_true",
+        help="send the warm-up requests at the cell's concurrency instead of"
+        " one at a time, so the first timed run meets no first-time batch"
+        " shape (docs/tp7b_vllm.md)",
+    )
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--gguf", default=DEFAULT_GGUF)
     p.add_argument("--engine", default="paged", help="nanoserve engine")
@@ -1985,7 +1992,7 @@ def main(argv=None) -> int:
                     closed_loop(
                         spec.port,
                         args.model,
-                        1,
+                        C if args.warmup_at_concurrency else 1,
                         args.warmup,
                         args.max_tokens,
                         args.timeout,

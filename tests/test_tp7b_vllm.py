@@ -1,0 +1,191 @@
+"""The 7B two-GPU row (docs/tp7b_vllm.md): the scored script's settings and
+the scorer, bench/tp7b_vllm_summary.py, on made-up rounds and on the
+committed rehearsal."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import pathlib
+import shlex
+
+import pytest
+
+from bench import compare
+from bench import tp7b_vllm_summary as s
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+REH = ROOT / "results" / "tp7b_vllm" / "rehearsal"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+sc = _load("kaggle_tp7b_vllm")
+
+NV_NAME = "nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2"
+VL_NAME = "vllm/cuda+tp2+kv576-nopc"
+
+
+def _cell(name, tok_s, tpot, texts):
+    runs = []
+    for i, t in enumerate(tok_s):
+        samples = (
+            [{"prompt_id": k, "text": texts[k]} for k in range(s.PROMPTS)]
+            if i == 0
+            else []
+        )
+        runs.append(
+            {
+                "tokens_per_s": t,
+                "tpot_p50_ms": tpot,
+                "errors": 0,
+                "completion_tokens": s.REQUESTS * s.MAX_TOKENS,
+                "samples": samples,
+            }
+        )
+    return {"server": name, "runs": runs, "ready_s": 100.0}
+
+
+TEXT = {k: f"prompt {k} " + "x" * 600 for k in range(s.PROMPTS)}
+
+
+def _round(nv=(500.0,) * 3, vl=(600.0,) * 3, nv_texts=TEXT, order="nanoserve_first"):
+    cells = [_cell(NV_NAME, nv, 58.0, nv_texts), _cell(VL_NAME, vl, 49.5, TEXT)]
+    if order == "vllm_first":
+        cells.reverse()
+    return {"complete": True, "cells": cells}
+
+
+def _rounds(**kw):
+    return {k: _round(order=o, **kw) for k, o in s.ROUNDS.items()}
+
+
+def test_the_scored_script_matches_the_scorer_and_the_prediction():
+    assert list(sc.ROUNDS) == list(s.ROUNDS)
+    for k, order in s.ROUNDS.items():
+        first = sc.ROUNDS[k].split()[0]
+        assert first == (s.NV if order == "nanoserve_first" else s.VL)
+        assert sorted(sc.ROUNDS[k].split()) == sorted([s.NV, s.VL])
+    argv = ["--servers", *sc.ROUNDS["round_1"].split(), *shlex.split(sc.AB_ARGS)]
+    a = compare.parse_args(argv + ["--engine", sc.ENGINE, "--model", "m"])
+    assert a.runs == s.RUNS and a.max_tokens == s.MAX_TOKENS
+    assert a.concurrency == [32] and a.tp == 2 and a.save_texts
+    assert a.warmup == 64 and a.warmup_at_concurrency
+    assert len(compare.WORKLOADS[a.workload]) == s.PROMPTS
+    # 64 requests per timed run (bench.compare: 2 per slot)
+    assert a.requests is None and compare.default_requests(32) == s.REQUESTS
+    # 1.5 session hours (2xT4): twice the pessimistic 0.75 h; the rehearsal's
+    # at most 0.50 plus this stays inside the row's 2.0
+    assert sc.SESSION_S == 5400 and sc.SESSION_S / 3600 + 0.50 <= 2.0
+    assert sum(sc.CAPS_S.values()) <= sc.SESSION_S
+    assert sc.REVISION == _load("kaggle_tp7b_rehearsal").REVISION
+    assert "-rfEs" in sc.TESTS
+
+
+def test_only_the_two_arms_are_read():
+    assert s.arm(NV_NAME) == s.NV and s.arm(VL_NAME) == s.VL
+    assert s.arm("nanoserve/paged_fused_graph_compiled+prefill_first") is None
+    assert s.arm("vllm/cuda+tp2+kv576") is None
+    assert s.arm("vllm/cuda-nopc") is None
+
+
+def test_a_slower_nanoserve_misses_and_the_items_read_the_rounds():
+    r = s.score(_rounds(nv=(510.0, 515.0, 520.0), vl=(600.0, 600.0, 600.0)))
+    assert r["verdict"] == "miss" and r["called"]
+    assert r["ratio_median"] == pytest.approx(515 / 600)
+    assert r["items"] == {
+        "1_row_missed": True,
+        "2_median_ratio_in_band": True,
+        "3_each_order_in_band": True,
+        "4_gate_passes_every_round": True,
+        "5_nanoserve_tpot_above_vllm_every_round": True,
+        "6_run_spread_at_most_5pct": True,
+    }
+    assert r["items_hit"] == 6
+
+
+def test_hit_needs_every_round_at_the_target_and_the_gate():
+    assert s.score(_rounds(nv=(540.0,) * 3))["verdict"] == "hit"
+    assert s.score(_rounds(nv=(539.0,) * 3))["verdict"] == "miss"
+    rs = _rounds(nv=(545.0,) * 3)
+    rs["round_2"] = _round(nv=(530.0,) * 3, order="vllm_first")
+    r = s.score(rs)
+    assert r["verdict"] == "straddles the target"
+    assert r["by_order"]["vllm_first"] < r["by_order"]["nanoserve_first"]
+
+
+def test_a_wrong_engine_cannot_hit():
+    bad = dict(TEXT)
+    for k in range(s.PROMPTS - s.GATE_IDENTICAL + 1):
+        bad[k] = TEXT[k][:100] + "y" * 500
+    r = s.score(_rounds(nv=(700.0,) * 3, nv_texts=bad))
+    assert r["gate_ok"] is False and r["verdict"] == "miss"
+    # the prefix test alone also fails it
+    early = {k: ("z" + v if k < 3 else v) for k, v in TEXT.items()}
+    g = s.gate(early, TEXT)
+    assert g["prefix_equal"] == s.PROMPTS - 3 and not g["ok"]
+    assert s.gate(TEXT, TEXT)["ok"]
+
+
+def test_an_invalid_or_missing_round_is_not_called():
+    rs = _rounds()
+    del rs["round_4"]
+    assert s.score(rs)["verdict"] == "not called"
+    rs = _rounds()
+    rs["round_3"] = copy.deepcopy(rs["round_3"])
+    rs["round_3"]["cells"][0]["runs"][1]["errors"] = 1
+    assert s.score(rs)["verdict"] == "not called"
+    rs = _rounds()
+    rs["round_1"]["cells"][1]["runs"].pop()
+    assert s.score(rs)["verdict"] == "not called"
+    rs = _rounds()
+    rs["round_2"]["complete"] = False
+    assert s.score(rs)["verdict"] == "not called"
+
+
+def test_the_spread_item_reads_every_cell():
+    r = s.score(_rounds(vl=(560.0, 600.0, 620.0)))
+    assert r["max_run_spread_pct"] == pytest.approx(100 * 60 / 593.333, rel=1e-3)
+    assert r["items"]["6_run_spread_at_most_5pct"] is False
+
+
+def test_the_rehearsal_as_committed():
+    """The numbers the prediction quotes from the unscored rehearsal."""
+    a = json.loads((REH / "round_a.json").read_text())
+    b = json.loads((REH / "round_b.json").read_text())
+    tok = {}
+    for name, d in (("a", a), ("b", b)):
+        for c in d["cells"]:
+            tok[name, s.arm(c["server"])] = [r["tokens_per_s"] for r in c["runs"]]
+            assert all(r["errors"] == 0 for r in c["runs"])
+    # vLLM's first timed run pays a one-time cost the second does not
+    for k in "ab":
+        v = tok[k, s.VL]
+        assert v[0] < 0.92 * v[1]
+        n = tok[k, s.NV]
+        assert abs(n[0] - n[1]) / n[1] < 0.025
+    # second runs only: nanoserve over vLLM
+    steady = [tok[k, s.NV][1] / tok[k, s.VL][1] for k in "ab"]
+    assert [round(x, 3) for x in steady] == [0.861, 0.854]
+    # with both runs, as the rehearsal measured them
+    both = [sum(tok[k, s.NV]) / sum(tok[k, s.VL]) for k in "ab"]
+    assert [round(x, 3) for x in both] == [0.901, 0.902]
+    g = [
+        s.gate(
+            s.first_texts(next(c for c in d["cells"] if s.arm(c["server"]) == s.NV)),
+            s.first_texts(next(c for c in d["cells"] if s.arm(c["server"]) == s.VL)),
+        )
+        for d in (a, b)
+    ]
+    assert [(x["identical"], x["prefix_equal"]) for x in g] == [(29, 32), (30, 32)]
+    setup = json.loads((REH / "setup.result.json").read_text())
+    assert setup["vllm"] == "0.34.0" and setup["revision_in_path"]
+    assert json.loads((REH / "tests.result.json").read_text())["last"].startswith(
+        "52 passed"
+    )

@@ -85,3 +85,35 @@ def test_save_texts_keeps_the_text_and_the_default_does_not():
     assert all(s.text is None for s in plain)
     assert kept[0].text_sha == plain[0].text_sha
     assert _args("--save-texts").save_texts and not _args().save_texts
+
+
+def test_warmup_at_concurrency_sends_the_warmup_at_the_cells_concurrency(
+    tmp_path, monkeypatch
+):
+    from tests.test_compare_settle import _harness
+
+    def argv(name, *extra):
+        return [
+            "--servers",
+            "nanoserve",
+            "--concurrency",
+            "4",
+            "--runs",
+            "1",
+            "--warmup",
+            "8",
+            "--out",
+            str(tmp_path / f"{name}.json"),
+            "--md",
+            str(tmp_path / f"{name}.md"),
+            *extra,
+        ]
+
+    loops, _ = _harness(monkeypatch, [1000.0])
+    assert compare.main(argv("one")) == 0
+    # the warm-up first (8 requests), then the timed run, both at index 2
+    assert [(a[2], a[3]) for a in loops][0] == (1, 8)
+    loops.clear()
+    assert compare.main(argv("at_c", "--warmup-at-concurrency")) == 0
+    assert [(a[2], a[3]) for a in loops][0] == (4, 8)
+    assert compare.parse_args([]).warmup_at_concurrency is False
