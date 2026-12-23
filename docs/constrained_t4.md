@@ -120,7 +120,7 @@ predicted.
 | 5 | 1,892 us per constrained token, no broken constraint | miss |
 | 6 | the row: met | hit |
 
-**Item 4 missed on a harness defect, not on the ratio.** The A/B rounds
+**Item 4 missed, and the cause was a harness defect.** The A/B rounds
 gave the constrained arm `max_tokens` equal to the case's own token count
 from the suite pass, where the suite had used 160. That number is also the
 constraint's budget, and near the end of a budget the constraint narrows
@@ -134,13 +134,14 @@ first), because the constrained arm did less work in the same rounds. The
 CPU test of equal tokens passed on the tiny byte-level model, whose outputs
 never reached the budget. The constrained arm now gets the suite's
 `max_tokens`, and a stand-in service that models the budget fails the old
-code (`tests/test_constrained_suite_ab.py`). That fix came after this run;
-these figures are from the old code.
+code (`tests/test_constrained_suite_ab.py`). That fix came after this run
+and applies to later runs only: these figures are from the old code, and
+item 4 stays scored as a miss.
 
 **Item 5 missed: the Kaggle CPU was slower than allowed for.** The same 200
 cases took 1,892 us per constrained token there (`apply` 1,885 us,
 `advance` 7 us), 3.2 times this Mac's 593. The band assumed 1.0 to 2.5
-times. The ratio still fell inside its band.
+times, so item 5 is a miss.
 
 **What the row now says.** `Qwen/Qwen2.5-1.5B-Instruct` in fp16 on a T4,
 the `paged_fused_graph` engine, 8 requests at a time: 0 violations and 0

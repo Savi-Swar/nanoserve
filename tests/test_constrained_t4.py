@@ -410,3 +410,12 @@ def test_the_outcomes_figures_are_the_sessions():
         "(0.630 and 0.748 by first arm)" in readme
     )
     assert "3.7% to 6.0% fewer tokens than plain in each round" in readme
+
+
+def test_the_outcome_keeps_items_4_and_5_as_misses():
+    o = _outcome()
+    assert "item 4 stays scored as a miss" in o
+    assert "applies to later runs only" in o
+    assert "times, so item 5 is a miss." in o
+    for soft in ("would have", "not on the ratio", "counts as met", "as a hit"):
+        assert soft not in o.lower(), soft
