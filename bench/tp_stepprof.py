@@ -319,6 +319,13 @@ def _drive(runner, a) -> dict:
         tokens.append([list(r.output_tokens) for r in reqs])
     return {
         "graph_steps": st.graph_steps,
+        # the local argmax (server/tp_argmax.py): whether the state took it,
+        # its steps, the alternate recording's replays, and pass 1's tokens,
+        # so two runs can be compared token for token
+        "local_argmax": bool(getattr(st, "local_argmax", False)),
+        "ids_steps": getattr(st, "ids_steps", 0),
+        "alt_steps": getattr(st, "alt_steps", 0),
+        "tokens": tokens[1],
         "decode_gemm": repr(getattr(eng, "decode_gemm", None)),
         "passes_equal": tokens[0] == tokens[1] == tokens[2],
         "prompt_tokens": [len(x) for x in prompts],
@@ -372,6 +379,8 @@ def _rank(rank, a, port, q):
         else:
             worker_loop(r)
             res["mismatches"] = tp.mismatches
+        # the head as the engine left it (LocalArgmaxHead with the switch on)
+        res["lm_head_after"] = type(r.model.lm_head).__name__
         res.update(clock.result())
         res["control"] = ctl.calls
     except Exception:  # noqa: BLE001

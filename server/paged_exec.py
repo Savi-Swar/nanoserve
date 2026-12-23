@@ -441,6 +441,9 @@ class PagedBatchState:
         # and graph_fill); a bench reads it to show a graphed run replayed
         # rather than falling back to the eager fused step
         self.graph_steps = 0
+        # graphed steps that replayed the alternate recording (the ids-mode
+        # one under the local argmax, the all-base one under LoRA skip-idle)
+        self.alt_steps = 0
         # decode steps that took the local argmax (server/tp_argmax.py)
         self.ids_steps = 0
         # a worker's step: rank 0's decision, set by worker_loop per step
@@ -954,6 +957,7 @@ class PagedBatchState:
             )
             logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t, alt=alt)
             self.graph_steps += 1
+            self.alt_steps += bool(alt)
             lens_t += 1
             for i in range(B):
                 self.true_len[i] += 1
