@@ -200,7 +200,8 @@
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['vllm_first']['equal']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['nanoserve_first']['equal']",
     "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
-    "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']"
+    "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']",
+    "rx('server/kernels/int8_gemv.py', r'\\nMAX_M = (\\d+)')"
    ],
    "fmt": "{:.0f}"
   },
