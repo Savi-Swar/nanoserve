@@ -319,3 +319,36 @@ reached the target and the other three fell short of it.
   fit its 16 GB. On a 24 GB L4, nanoserve already reached 1.01x vLLM on one
   GPU at this model and concurrency, with prefix caching on in both servers.
   That is a different setup from this row.
+
+## Corrections to the outcome (2026-12-23, after Verifier 2's review)
+
+The outcome section above stays as pushed. These notes correct three of
+its sentences.
+
+- **Power cap and clocks.** "Every run in the session was power-capped"
+  says more than was measured. `bench.compare` samples only GPU 0 (the first
+  line of `nvidia-smi`). On GPU 0, the only one sampled:
+  - `sw_power_cap` was among the throttle reasons in all 24 runs;
+  - mean power was 64.8 to 68.6 W per run;
+  - vLLM's mean SM clock was 1,108 to 1,162 MHz.
+
+  GPU 1 was not sampled.
+- **Slower than the rehearsal, on average.** "Both engines ran slower than
+  in the rehearsal" holds on the means, not run by run.
+  - nanoserve's mean TPOT p50 was 60.24 ms against the rehearsal's 58.27
+    (+3.4%). Its fastest session run (round 1, run 0: 57.7 ms, 534.0 tok/s)
+    beat every rehearsal run.
+  - vLLM's mean was 53.67 ms against 49.59 (+8.2%), and all 12 of its
+    session runs were slower than all 4 of its rehearsal runs.
+
+  vLLM lost more, so R_k rose.
+- **Why one T4 cannot hold the model.** "15.2 GB of fp16 weights do not
+  fit its 16 GB" is the wrong arithmetic.
+  - The card shows 15,360 MiB (15.0 GiB), and 15.2 GB is 14.2 GiB, so the
+    weights alone would fit.
+  - What does not fit is the weights plus a KV pool and the CUDA context.
+    The 14.2 GiB of weights leave less than 1 GiB of the card. vLLM loaded
+    7.16 GiB of weights on each GPU here.
+
+  The same wording appears in "Why, and which form of the row" and in "The
+  prediction"; this note covers those too.

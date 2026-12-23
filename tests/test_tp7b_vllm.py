@@ -449,3 +449,77 @@ def test_the_doc_quotes_the_session():
         f"{min(tp['nanoserve']):.1f} to {max(tp['nanoserve']):.1f} ms against "
         f"{min(tp['vllm']):.1f} to {max(tp['vllm']):.1f} ms"
     ) in out
+
+
+def _runs(path):
+    for k in sorted(path.glob("round_*.json")):
+        if k.name.endswith(".result.json"):
+            continue
+        for c in json.loads(k.read_text())["cells"]:
+            for r in c["runs"]:
+                yield s.arm(c["server"]), r
+
+
+def test_the_doc_quotes_the_gpu_logs_and_the_rehearsal():
+    import re
+    import statistics
+
+    doc = " ".join((ROOT / "docs" / "tp7b_vllm.md").read_text().split())
+    out = doc[
+        doc.index("## The outcome (2026-12-23)") : doc.index(
+            "## Corrections to the outcome"
+        )
+    ]
+    fix = doc[doc.index("## Corrections to the outcome") :]
+    runs = list(_runs(SESSION))
+    reh = list(_runs(REH))
+    assert len(runs) == 24 and len(reh) == 8
+    g = [r["gpu_during"] for _, r in runs]
+    assert all(x["throttle_seen"] == ["sw_power_cap"] for x in g)
+    pw = [x["power_w_mean"] for x in g]
+    clk = [r["gpu_during"]["sm_mhz_mean"] for a, r in runs if a == s.VL]
+    for text in (out, fix):
+        assert f"{min(pw):.1f} to {max(pw):.1f} W" in text
+    assert f"between {min(clk):,.0f} and {max(clk):,.0f} MHz" in out
+    assert f"{min(clk):,.0f} to {max(clk):,.0f} MHz" in fix
+    # TPOT ranges and means against the rehearsal
+    tp = {a: [r["tpot_p50_ms"] for b, r in runs if b == a] for a in (s.NV, s.VL)}
+    th = {a: [r["tpot_p50_ms"] for b, r in reh if b == a] for a in (s.NV, s.VL)}
+    assert (
+        f"{min(tp[s.VL]):.1f} to {max(tp[s.VL]):.1f} ms against {min(th[s.VL]):.1f} to {max(th[s.VL]):.1f}"
+        in out
+    )
+    assert (
+        f"{min(tp[s.NV]):.1f} to {max(tp[s.NV]):.1f} ms against {min(th[s.NV]):.1f} to {max(th[s.NV]):.1f}"
+        in out
+    )
+    for a, more in ((s.NV, "+3.4%"), (s.VL, "+8.2%")):
+        m, h = statistics.fmean(tp[a]), statistics.fmean(th[a])
+        assert (
+            f"{m:.2f} ms against {h:.2f}" in fix
+            or f"{m:.2f} ms against the rehearsal's {h:.2f}" in fix
+        )
+        assert f"{100 * (m / h - 1):+.1f}%" == more and more in fix
+    assert min(tp[s.VL]) > max(th[s.VL])
+    assert min(tp[s.NV]) < min(th[s.NV])
+    fastest = max((r for a, r in runs if a == s.NV), key=lambda r: r["tokens_per_s"])
+    assert (
+        f"{fastest['tpot_p50_ms']:.1f} ms, {fastest['tokens_per_s']:.1f} tok/s" in fix
+    )
+    # prose figures
+    d = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    assert (
+        f"the median is {d['ratio_median']:.3f}, and the range is {d['ratio_min']:.3f} to {d['ratio_max']:.3f}"
+        in out
+    )
+    short = min(v["gate"]["min_prefix_chars"] for v in d["rounds"].values())
+    assert f"part after {short} characters" in out
+    log = (SESSION / "kernel.log").read_text()
+    secs = max(float(x) for x in re.findall(r'"time":([0-9.]+)', log))
+    assert f"({secs:,.0f} s)" in out
+    assert (
+        "7.16 GiB" in fix
+        and "Model loading took 7.16 GiB"
+        in (SESSION / "logs" / "round_1" / "vllm_tp_nopc_c32.log").read_text()
+    )
+    assert f"15.2 GB is {15.2e9 / 2**30:.1f} GiB" in fix
