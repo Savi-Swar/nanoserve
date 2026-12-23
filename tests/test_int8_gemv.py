@@ -107,15 +107,17 @@ def test_the_config_table(tmp_path):
             {
                 "entries": [
                     {"M": 1, "N": 256, "K": 1536, "cfg": {"block_n": 16}},
+                    {"M": 4, "N": 256, "K": 1536, "cfg": {"block_n": 24}},
                     {"M": 8, "N": 256, "K": 1536, "cfg": {"block_n": 32}},
                 ]
             }
         )
     )
     try:
-        assert ig.load_table(str(p)) == 2
+        assert ig.load_table(str(p)) == 3
         assert ig.cfg_for(1, 256, 1536) == {"block_n": 16}
-        assert ig.cfg_for(2, 256, 1536) == {"block_n": 32}  # nearest rows above
+        assert ig.cfg_for(2, 256, 1536) == {"block_n": 24}  # nearest rows above
+        assert ig.cfg_for(5, 256, 1536) == {"block_n": 32}
         assert ig.cfg_for(16, 256, 1536) == ig.default_cfg(16)
         assert ig.cfg_for(1, 1536, 1536) == ig.DEFAULT_CFG
     finally:

@@ -295,3 +295,47 @@ table; the quality study reads none. The table tests reset the table in a
 **No third session.** If session 2 fails on a harness or test bug, it is
 recorded as not called. Only a host failure (Kaggle never starting the
 session, the GPU or the network failing outside the harness) reruns it.
+
+## 2026-12-23: session 2's outcome (secondary): missed, as predicted
+
+**Session 1's "not called" stays the row's scored outcome.** The frozen
+rule allowed a rerun for a host failure only, and session 1 failed on my
+bug. Session 2 ran outside that clause, on control's approval given after
+session 1. It was registered in the dated addendum above and paid from the
+GPU reserve the prediction kept for host failures. Its result is a
+secondary registered attempt: it hitting item 5 does not make the frozen
+prediction's item 5 hit.
+
+Kaggle `nanoserve-int8-gemv-t4` version 2 ran at fc1be1b1, the addendum's
+commit. Its kernel log ends at 374 s, about 0.10 GPU-hours. Every part
+returned rc 0: tests 53 passed, quality, then the served A/B. Files are in
+`results/int8_gemv_t4/session2/`. It was scored by the unchanged scorer at
+`--ref fc1be1b1`, in `results/int8_gemv_t4/summary2.json`:
+
+| item | prediction | session 2 | hit |
+| ---- | ---------- | --------- | --- |
+| 1 | runs as written | every check holds: 6 rounds per concurrency in alternating orders, every round all its tokens, the kernel launched 2,940 times at the 12-shape table | yes |
+| 2 | perplexity 0.99 to 1.01 times fp16's, agreement at least 0.97 | 1.0005 (13.357 against 13.350), agreement 0.984 | yes |
+| 3 | concurrency 1: 0.56 to 0.68, the mean and each order | 0.617 (0.612 to 0.621); int8 first 0.618, fp16 first 0.617 | yes |
+| 4 | concurrency 8: 0.11 to 0.16 | 0.131 (0.128 to 0.133); int8 first 0.131, fp16 first 0.131 | yes |
+| 5 | the row missed | missed: int8 slower than fp16 in every round | yes |
+
+"Session 1's gates" in item 2 means PR 105's weight-quant session 1:
+perplexity 0.99 to 1.01 times fp16's and top-1 agreement at least 0.97.
+They are the scorer's `PPL_RATIO` and `AGREE`. It does not mean this row's
+session 1, which took no quality figures.
+
+One request at a time, int8 through the kernel decoded at 39.2 tokens/s
+against fp16's 63.5; 8 at a time, at 56.3 against 429.6. Against PR 105's
+scored figures with torch's kernel (0.222 times at concurrency 1, 0.068 at
+8), the kernel is faster, still slower than fp16, and far under the 1.74
+ceiling. On this card weight-only int8 is a memory option: 1,779 MB of
+weights against fp16's 3,087 MB, at quality within the gates.
+
+The quality file records no launch count, so I cannot show from it that its
+decode steps ran through the kernel. The served file can, and does.
+
+Correction: the section on the first profile says it ran "about 0.2
+GPU-hours". Its kernel log ends at 543 s, which is 0.15. The row's GPU
+total by kernel logs is 0.15 + 0.16 + 0.03 + 0.10 = 0.45 hours of the 1.2
+cap.

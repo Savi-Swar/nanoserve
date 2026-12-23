@@ -1595,15 +1595,20 @@ the load rose to 2.9).
   16 rows; `--quant int8_aten` keeps torch's kernel) was tried next. Its
   scored session was not called: the tests part failed on a bug in a test
   the row added, which read the kernel's launch counter for the whole
-  pytest process, and the prediction allows no rerun for a harness bug.
-  The unscored profile before it measured int8 through the kernel at 0.618
-  times fp16's tokens/s one request at a time (40.1 against 64.8) and
-  0.132 times at 8, against 0.222 and 0.068 with torch's kernel above:
-  faster than torch's kernel, still slower than fp16, and far under the
-  1.74 times the smaller weights would allow
-  ([docs/int8_gemv_t4.md](docs/int8_gemv_t4.md), prediction pushed before
-  the session; [summary](results/int8_gemv_t4/summary.json),
-  [profile](results/int8_gemv_t4/profile/int8_gemv_served_profile.json)). The roadmap's 7B
+  pytest process, and the prediction allows no rerun for a harness bug;
+  that stays the row's scored outcome. A second session, secondary, ran
+  outside that host-failure clause by control's approval, registered in a
+  dated addendum with the same bands, and missed the row as predicted:
+  int8 through the kernel decoded at 0.617 times fp16's tokens/s one
+  request at a time (39.2 against 63.5; 0.612 to 0.621 over 6 rounds in
+  both orders) and 0.131 times at 8 (0.128 to 0.133), at perplexity
+  13.357 against 13.350 and top-1 agreement 0.984. Against 0.222 and
+  0.068 with torch's kernel above, that is faster than torch's kernel,
+  still slower than fp16, and far under the 1.74 times the smaller weights
+  would allow ([docs/int8_gemv_t4.md](docs/int8_gemv_t4.md), prediction
+  and addendum pushed before their sessions;
+  [session 1](results/int8_gemv_t4/summary.json),
+  [session 2](results/int8_gemv_t4/summary2.json)). The roadmap's 7B
   to 8B row at concurrency 32 against vLLM stays open: a 7B model in fp16
   does not fit a 16 GB T4, and the Modal spend limit is $0.
 - **JSON-schema constrained decoding.** 1,000 random nested schemas,

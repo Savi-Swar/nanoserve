@@ -1,0 +1,110 @@
+{
+  "environment": {
+    "date": "2026-12-23T08:56+00:00",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "device": "cuda",
+    "dtype": "torch.float16",
+    "torch": "2.15.0+cu132",
+    "git": "fc1be1b1",
+    "git_dirty": false,
+    "bench_lock": null,
+    "bg_work": null,
+    "fused_attn": "0",
+    "load_avg": [
+      2.9990234375,
+      1.36572265625,
+      0.55126953125
+    ],
+    "foreign_cpu": [],
+    "foreign_mem": [],
+    "swap_used_mb": 0.0,
+    "mem_available_mb": 0.0,
+    "isolated_loads": true,
+    "load_avg_end": [
+      2.06005859375,
+      1.36767578125,
+      0.59716796875
+    ]
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "device": "cuda",
+    "modes": [
+      "none",
+      "int8"
+    ],
+    "group_size": 128,
+    "batches": [
+      1
+    ],
+    "steps": 5,
+    "reps": 1,
+    "gen": 64,
+    "label": "int8_gemv_t4",
+    "isolate": true,
+    "_role": null,
+    "_mode": null,
+    "_rep": 0,
+    "_state": null,
+    "_out": null
+  },
+  "results": {
+    "none": {
+      "speed": {
+        "1": [
+          {
+            "step_ms_mean": 36.747215400009736,
+            "step_ms_min": 36.50571700001137,
+            "step_ms_max": 36.977702999990925,
+            "tok_s": 27.212946317552404,
+            "load_avg": 2.61083984375,
+            "gate": {
+              "load_1m_at_start": 2.75146484375
+            }
+          }
+        ]
+      },
+      "bytes": 3087429120,
+      "quant_report": null,
+      "perplexity": 13.350250244140625,
+      "top1_agreement": [
+        0.984375,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "int8": {
+      "speed": {
+        "1": [
+          {
+            "step_ms_mean": 59.04387119999228,
+            "step_ms_min": 58.613100000002305,
+            "step_ms_max": 59.4611849999751,
+            "tok_s": 16.936558861677938,
+            "load_avg": 2.06005859375,
+            "gate": {
+              "load_1m_at_start": 2.15283203125
+            }
+          }
+        ]
+      },
+      "bytes": 1778523648,
+      "quant_report": {
+        "mode": "int8",
+        "layers": 196,
+        "skipped": [],
+        "linear_bytes_before": 2620391424,
+        "linear_bytes_after": 1311485952,
+        "group_size": null
+      },
+      "perplexity": 13.357183456420898,
+      "top1_agreement": [
+        0.96875,
+        0.984375,
+        0.984375,
+        1.0
+      ]
+    }
+  }
+}

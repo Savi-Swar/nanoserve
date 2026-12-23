@@ -375,3 +375,123 @@ def test_the_addendum_states_the_order_check_and_the_only_change():
         "If session 2 fails on a harness or test bug, it is recorded as not called.",
     ):
         assert text in add, text
+
+
+def _break(d, what):
+    sv = d / sm.SERVED_JSON
+    j = json.loads(sv.read_text())
+    if what == "table":
+        j["int8_gemv"]["table_entries"] = 0
+    elif what == "not_done":
+        j["cells"]["8"]["not_done"] = 1
+    elif what == "rounds":
+        j["cells"]["1"]["rounds"].pop()
+    elif what == "tokens":
+        j["cells"]["8"]["rounds"][0]["arms"]["int8"]["tokens"] -= 1
+    elif what == "complete":
+        j["complete"] = False
+    elif what == "arm":
+        j["cells"]["1"]["rounds"][0]["arms"].pop("fp16")
+    elif what == "errors":
+        j["errors"] = {"int8": "boom"}
+    elif what in ("sha", "clean"):
+        st_ = json.loads((d / "setup.result.json").read_text())
+        st_.update({"sha": "f" * 40} if what == "sha" else {"dirty": " M x"})
+        (d / "setup.result.json").write_text(json.dumps(st_))
+        return
+    elif what == "served_args":
+        j["args"]["rounds"] = 5
+    elif what == "quality_args":
+        q = d / sm.QUALITY8_JSON
+        qj = json.loads(q.read_text())
+        qj["args"]["gen"] = 32
+        q.write_text(json.dumps(qj))
+        return
+    sv.write_text(json.dumps(j))
+
+
+@pytest.mark.parametrize(
+    "what",
+    [
+        "table",
+        "not_done",
+        "rounds",
+        "tokens",
+        "complete",
+        "arm",
+        "errors",
+        "sha",
+        "clean",
+        "served_args",
+        "quality_args",
+    ],
+)
+def test_each_item_1_check_fails_the_session(tmp_path, what):
+    d = _write_session(tmp_path)
+    _break(d, what)
+    res = sm.summarize(str(d), REF)
+    assert not res["items"]["1"]["hit"]
+    assert res["row"]["row"] == "not called"
+
+
+def test_item_3_needs_the_second_order_in_band(tmp_path):
+    res = sm.summarize(str(_write_session(tmp_path, c1=_ratio(0.62, second=0.50))), REF)
+    assert not res["items"]["3"]["hit"]
+    res = sm.summarize(
+        str(_write_session(tmp_path / "b", c8=_ratio(0.13, second=0.20))), REF
+    )
+    assert not res["items"]["4"]["hit"] and res["items"]["3"]["hit"]
+
+
+def test_session_2s_outcome_is_the_scorers_and_stays_secondary():
+    doc = _flat(DOC.read_text())
+    out = doc[doc.index("## 2026-12-23: session 2's outcome (secondary)") :]
+    base = ROOT / "results" / "int8_gemv_t4"
+    sess = base / "session2"
+    s = json.loads((base / "summary2.json").read_text())
+    assert sm.summarize(str(sess), "fc1be1b1") == s
+    setup = json.loads((sess / "setup.result.json").read_text())
+    assert setup["sha"] == "fc1be1b181dfd1b4a2e3abcfc505e3a8fda0f98b"
+    assert setup["dirty"] == ""
+    # session 1 stays primary and unchanged
+    s1 = json.loads((base / "summary.json").read_text())
+    assert s1["row"]["row"] == "not called"
+    it = s["items"]
+    q, c1, c8 = it["2"], it["3"], it["4"]
+    sv = json.loads((sess / sm.SERVED_JSON).read_text())
+    t = {c: {a: st.fmean(v) for a, v in sv["cells"][c]["tok_s"].items()} for c in "18"}
+    kl = (sess / "kernel.log").read_text()
+    end = max(
+        float(x.split(",")[0])
+        for x in kl.split('"time":')[1:]
+        if x.split(",")[0].replace(".", "").isdigit()
+    )
+    tests = json.loads((sess / "tests.result.json").read_text())
+    assert {k: v["hit"] for k, v in it.items()} == dict.fromkeys("12345", True)
+    assert s["row"]["row"] == "missed"
+    assert all(r["arms"] for r in sv["cells"]["1"]["rounds"])
+    for text in (
+        "**Session 1's \"not called\" stays the row's scored outcome.**",
+        "it hitting item 5 does not make the frozen prediction's item 5 hit",
+        f"Its kernel log ends at {end:.0f} s, about {end / 3600:.2f} GPU-hours",
+        f"tests {tests['last'].split()[0]} passed",
+        f"the kernel launched {s['unscored']['int8_gemv']['kernel_calls']:,} times at "
+        f"the {s['unscored']['int8_gemv']['table_entries']}-shape table",
+        f"| {q['ppl_ratio']:.4f} ({q['ppl']:.3f} against {q['ppl_fp16']:.3f}), "
+        f"agreement {q['agreement']:.3f} | yes |",
+        f"| {c1['mean']:.3f} ({c1['min']:.3f} to {c1['max']:.3f}); int8 first "
+        f"{c1['mode_first']:.3f}, fp16 first {c1['mode_second']:.3f} | yes |",
+        f"| {c8['mean']:.3f} ({c8['min']:.3f} to {c8['max']:.3f}); int8 first "
+        f"{c8['mode_first']:.3f}, fp16 first {c8['mode_second']:.3f} | yes |",
+        f"decoded at {t['1']['int8']:.1f} tokens/s against fp16's {t['1']['fp16']:.1f}; "
+        f"8 at a time, at {t['8']['int8']:.1f} against {t['8']['fp16']:.1f}",
+        f"{q['bytes'] / 1e6:,.0f} MB of weights against fp16's "
+        f"{q['bytes_fp16'] / 1e6:,.0f} MB",
+        f"perplexity {sm.PPL_RATIO[0]} to {sm.PPL_RATIO[1]} times fp16's and top-1 "
+        f"agreement at least {sm.AGREE}",
+        "Its kernel log ends at 543 s, which is 0.15.",
+    ):
+        assert text in out, text
+    # the row's GPU total by kernel logs
+    logs = [543, 577, 112, end]
+    assert f"0.15 + 0.16 + 0.03 + 0.10 = {sum(logs) / 3600:.2f} hours" in out
