@@ -385,11 +385,9 @@ RES = ROOT / "results" / "weight_quant_t4"
 
 def _outcome_flat() -> str:
     text = DOC.read_text()
-    return re.sub(
-        r" +\|",
-        " |",
-        " ".join(text[text.index("## 2026-12-23: the outcome") :].split()),
-    )
+    i = text.index("## 2026-12-23: the outcome")
+    j = text.find("## 2026-12-23: session 2", i)
+    return re.sub(r" +\|", " |", " ".join(text[i : j if j > 0 else None].split()))
 
 
 def test_the_summary_is_the_frozen_scorers_output_on_the_session():

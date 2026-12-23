@@ -168,3 +168,90 @@ round, so a cap leaves the rounds it finished; this one did not. The
 README names this a 1.5B result on a T4, not called. The roadmap's row for
 a 7B to 8B model at concurrency 32 against vLLM stays open: a 7B model in
 fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.
+
+## 2026-12-23: session 2, the prediction
+
+Written after session 1's outcome above and pushed before session 2
+starts. Session 1 stays the primary result for this row: not called.
+Session 2 is a second registered attempt at the same row with a fixed
+harness, scored on its own by `bench/weight_quant_t4b_summary.py`, which
+is pushed with this addendum and frozen with it, as is the script
+(`scripts/kaggle_weight_quant_t4b.py`). The README reports both sessions.
+
+**What was seen before these bands were set.** Session 1's outcome,
+including the unscored eager figure: int8 decoded at 14.5 tokens/s and
+fp16 at 25.1 at batch 1 in the quality step, 0.58 times. The bands below
+were set after seeing it, and are sized from what is expected, not from
+what would pass: int8 serving is expected to be slower than fp16 on this
+card, so the row is predicted missed.
+
+**Why slower.** torch 2.15's CUDA kernel for `aten._weight_int8pack_mm`
+is a plain one: one thread per output element in 16 x 16 blocks, each
+thread walking its weight row one byte at a time (neighbouring threads
+read rows K bytes apart, so the reads do not coalesce), and the input and
+the scales are cast to fp32 on every call and the output cast back. At
+batch 1 only 16 of each block's 256 threads have work.
+
+**From session 1's eager figure to the graphed engine.** In the eager
+engine an fp16 step took 39.77 ms and an int8 step 69.08 ms, 29.3 ms more.
+Part of that is launch cost the CUDA graphs remove: three extra casts on
+each of 196 projections, 588 small kernels, about 6 ms at roughly 10 µs
+each. The rest, about 23.3 ms, is kernel time the graph keeps. The served
+engine's fp16 step at concurrency 1 takes 13.80 ms
+(`results/gemv_c1/summary.json`), so an int8 step should take about
+37.1 ms: 0.37 times fp16's tokens/s, in a band of 0.25 to 0.60. At
+concurrency 8 (fp16 16.3 ms a step) the kernel's per-row work grows
+while the weight reads are shared through the cache, so the int8 step
+should take about 40 to 65 ms: 0.32 times, in a band of 0.15 to 0.55.
+
+## Session 2
+
+One Kaggle T4 session at the commit that adds this addendum:
+
+1. setup: clone at the pinned commit, `uv sync`; the tree must be clean.
+2. tests: `tests/test_weight_quant.py` and
+   `tests/test_weight_quant_served.py`. If any fails, the session stops.
+3. served: `bench.weight_quant_served` with `--device cuda`,
+   `--engine paged_fused_graph`, `--modes int8`, `--concurrency 1 8`,
+   `--rounds 6`, `--waves 2`, `--max-tokens 48` and `--max-batch 8`: both
+   arms alive, one untimed warm round per concurrency, then 6 rounds with
+   the two orders alternating, fp16 first in round 1; each arm sends 2 x
+   concurrency requests of exactly 48 tokens per round. The harness now
+   rewrites its file and prints a line after every build, warm-up and
+   round, and marks the file complete only after the last round.
+
+No quality step (session 1 measured int8's quality, and it held) and no
+int4 (not run: sm75; not retried).
+
+**The cap.** If int8 ran no faster than its eager batch-1 rate (14.5
+tokens/s) at both concurrencies and fp16 no faster than its eager rate
+(25.1), the 6 rounds would take 564 s; with 5 minutes to load both models
+and capture the graphs, 14.4 minutes. The served cap is 30 minutes, a
+2.1 times margin. With setup and the tests (cap 12 minutes) the session
+should take under 0.55 GPU-hours, so the two sessions stay under the 1.2
+GPU-hour cap for this row. Before the push the round loop was run end to
+end at these settings on the tests' tiny model on CPU, and a run cut off
+mid-way was checked to leave the rounds it had finished.
+
+| item | prediction |
+| ---- | ---------- |
+| 1 | session 2 runs as written: setup at the pinned commit with a clean tree, the tests pass, the served run returns rc 0 with the arguments above, serves int8, marks its file complete, and every round at concurrency 1 and 8 is complete (both arms, every request done, every arm 2 x concurrency x 48 tokens) |
+| 2 | at concurrency 1, int8 over fp16 tok/s is 0.25 to 0.60 in the mean and in each order (point estimate 0.37) |
+| 3 | at concurrency 8, the same ratio is 0.15 to 0.55 in the mean and in each order (point estimate 0.32) |
+| 4 | the row: missed |
+
+## The rule for the row, session 2
+
+- **met**: item 1 holds and at concurrency 1 int8 is faster than fp16 in
+  every one of the 6 rounds (the smallest paired ratio above 1.0); the
+  quality bar is session 1's, which int8 passed;
+- **missed**: item 1 holds and some round at concurrency 1 has int8 at or
+  below fp16;
+- **not called**: item 1 fails.
+
+Items 2 and 3 are predictions of size; they do not decide the row. A
+session 2 that fails in setup or in a step for a reason in the host (no
+GPU, a quota stop, a network failure) may be rerun once at the same
+commit, with a dated addendum before its results are read. A harness cap
+or a harness bug is not a host failure: it is recorded as a miss for this
+attempt, and there is no third session.
