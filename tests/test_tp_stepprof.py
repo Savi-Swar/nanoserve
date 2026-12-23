@@ -38,6 +38,10 @@ kp = _script("kaggle_tp7b_profile")
             "void at::native::reduce_kernel<512, 1, ReduceOp<c10::Half, ArgMaxOps<c10::Half>>>",
             "sampling",
         ),
+        (
+            "ncclDevKernel_AllGather_RING_LL(ncclDevKernelArgsStorage<4096ul>)",
+            "allgather",
+        ),
         ("_fused_rope_kv_attn_gqa_kernel", "attention"),
         ("_paged_decode_attn_split_kernel", "attention"),
         ("_merge_partials_kernel", "attention"),
@@ -96,6 +100,8 @@ def test_the_profiler_runs_two_ranks_on_cpu(tmp_path):
     r0, r1 = d["ranks"]["0"], d["ranks"]["1"]
     assert d["exitcodes"] == [0, 0] and r1["mismatches"] == 0
     assert r0["passes_equal"] is True
+    # the tiny model's 258-row head, split by vocabulary by default
+    assert r0["lm_head"] == r1["lm_head"] == ["VocabParallelHead", [129, 64]]
     for r in (r0, r1):
         # three passes of 11 decode steps (the first token comes from the
         # prefill), the window's 4 inside the third pass's decode
@@ -151,3 +157,28 @@ def test_the_kaggle_script():
     assert (d.batch, d.max_tokens, d.num_blocks) == (32, 128, 576)
     assert (d.window_start, d.window_steps) == (40, 20)
     assert compare.nanoserve_blocks(a, 32) == d.num_blocks
+
+
+def test_the_step_mark_on_the_gpu_timeline_is_not_a_kernel():
+    from types import SimpleNamespace as NS
+
+    def ev(name, dev, a, b):
+        return NS(name=name, device_type=dev, time_range=NS(start=a, end=b))
+
+    GPU, CPU = "cuda", "cpu"
+    events = [
+        ev(tsp.STEP_MARK, CPU, 0, 100),  # the host range: a step
+        ev(tsp.STEP_MARK, GPU, 5, 95),  # its GPU annotation: neither
+        ev("turing_fp16_s1688gemm_tn", GPU, 10, 50),
+        ev("ncclDevKernel_AllReduce", GPU, 50, 60),
+        ev("empty", GPU, 70, 70),  # no duration: dropped
+        ev("aten::linear", CPU, 10, 20),  # other host ops: dropped
+    ]
+    kernels, ranges = tsp.split_events(events, GPU)
+    assert ranges == [(0.0, 100.0)]
+    assert [k[0] for k in kernels] == [
+        "turing_fp16_s1688gemm_tn",
+        "ncclDevKernel_AllReduce",
+    ]
+    (s,) = tsp.per_step(ranges, kernels)
+    assert s["busy_us"] == 50 and s["idle_us"] == 50 and "other" not in s["by_kind_us"]

@@ -70,3 +70,190 @@ What it measures:
 Every part writes its raw JSON, and the bundle is rewritten after each part.
 The session's cap is 0.8 session hours (2×T4), twice a pessimistic 0.4. The
 row's total cap is 2.0.
+
+## The profile (2026-12-23, exploratory, unscored)
+
+The session ran at commit `f6e5862` on Kaggle's two T4s: torch 2.15.0+cu132,
+NCCL 2.30.7. It took 12.4 minutes, about 0.21 session hours (2×T4). Every
+part passed, and its files are in
+[results/tp7b_gap/profile/](../results/tp7b_gap/profile/). None of this is a
+README result.
+
+**The link.** `nvidia-smi topo -m` shows the two GPUs joined through the
+CPU's PCIe host bridge (PHB), with peer-to-peer reads reported OK.
+
+**The step** (`bench.tp_stepprof`). On rank 0, the median clean decode step
+at batch 32 was 56.82 ms (mean 59.28, over 126 steps). The control send
+took a median 0.78 ms of it. Rank 1's median step was 55.83 ms. Over
+the profiled window (decode steps 40 to 59, inside the decode phase on both
+ranks), the GPU time per step by kind was:
+
+| kind | rank 0 (ms) | rank 1 (ms) |
+|---|---|---|
+| GEMM (cuBLAS) | 42.93 | 41.34 |
+| all-reduce (56 NCCL kernels) | 7.52 | 9.01 |
+| attention | 4.21 | 2.92 |
+| compiled small ops (Triton) | 0.61 | 0.48 |
+| sampling (argmax) | 0.08 | 0.07 |
+
+**A flaw in the profiler.** Its busy, idle and "other" figures are wrong
+for this session. The step's `record_function` also shows on the GPU
+timeline, as an annotation spanning the step's kernels. The profiler counted
+it as a kernel: 56.86 ms per step on rank 0, which fills almost all of the
+56.92 ms it filed as "other", and it made busy time equal the step. The
+kinds above are kernels and are unaffected. Without the annotation, rank 0's
+kernels sum to about 55.5 ms per step against a mean window step of
+58.47 ms. `split_events` now leaves the annotation out, and a test pins
+that.
+
+**The GEMMs are about 177 GB/s of weight reads.** A rank reads 6.53 GB
+of layer weights per step (its half of every projection, unmerged) plus the
+whole LM head: 152,064 × 3,584 fp16 values, 1.09 GB, because the head is
+replicated on both ranks. That is 7.62 GB in 42.93 ms. At the same rate the
+head alone is about 6 ms of every step, on each rank. vLLM splits the head
+by vocabulary across the two GPUs. Its 7.16 GiB of weights per GPU (PR
+108's server logs) fits that: half of the 15.2 GB checkpoint is 7.1 GiB,
+while half the layers with a whole head and embedding would be 8.1 GiB.
+
+**The all-reduce** (`bench.nccl_ar`).
+- **In the bench:** a [32, 3584] fp16 all-reduce (229 KB) took 98.7 µs
+  inside a CUDA graph of 56, and 91.9 µs one at a time. 56 of them come to
+  5.5 ms.
+- **In the step:** 7.52 ms on rank 0. The rest is the ranks waiting on each
+  other.
+- **NCCL settings:** none helped. `NCCL_PROTO=LL` gave 138.4 µs,
+  `NCCL_PROTO=Simple` 99.5 and `NCCL_P2P_DISABLE=1` 97.9.
+- **vLLM:** PR 108's server logs show vLLM choosing its own custom
+  all-reduce first (backends CUSTOM, then PYNCCL). This session did not
+  measure it.
+
+**The served loop** (`NANOSERVE_LOOP_PROF`, nanoserve alone at concurrency
+32, 524 and 531 tok/s). Over 762 loop passes at batch 32, a pass took
+61.36 ms:
+- the step: 57.74 ms;
+- admission: 2.41 ms, which holds the prefill of the requests that replace
+  finished ones;
+- token delivery: 1.20 ms.
+
+### What the profile says about the 6.57 ms gap
+
+PR 108's session had nanoserve's mean TPOT p50 6.57 ms above vLLM's (60.24
+against 53.67 ms).
+- **The replicated LM head** is the largest piece found that vLLM does
+  differently. It is cheap to fix: split the head by vocabulary, as vLLM
+  does. That saves about half of its 6 ms, less the cost of gathering the
+  logits.
+- **Not fixed in this row:**
+  - **the all-reduce:** vLLM's custom kernel is a larger change, and its
+    gain on these GPUs is not measured;
+  - **unmerged projections:** merging gained 1.4% at 1.5B and batch 32
+    (README);
+  - **the loop's host work:** the step does not overlap under tensor
+    parallel, and delivery and the control send sit on its critical path.
+
+## The fix: the LM head split by vocabulary
+
+`server/tensor_parallel.py` now replaces the head with `VocabParallelHead`
+under tensor parallel. Each rank holds half the head's rows and computes
+half the logits. An all-gather (NCCL, recorded in the CUDA graphs like the
+all-reduces) joins them in rank order, so every rank holds the full,
+identical logits and sampling is unchanged. A tied head gets its own copy
+of its rows, and the embedding keeps the full table.
+
+`NANOSERVE_TP_VOCAB_HEAD=0` keeps the head replicated, as before.
+
+**Tests:**
+- Two-rank CPU runs match the unsharded model with the head split and with
+  it replicated.
+- The two halves join to the full head's logits, an odd vocabulary
+  included.
+- Reversing the gather's rank order fails three of the four two-rank cases
+  (a hand mutant; the replicated case cannot see it).
+
+**The cost of the gather.** At batch 32 it moves 4.9 MB from each rank
+over the PCIe link. It is not measured yet; the estimate is 0.5 to 1 ms.
+
+## The prediction (frozen before the scored session)
+
+Written on 2026-12-23, before `scripts/kaggle_tp7b_gap.py` runs.
+`bench/tp7b_gap_summary.py` scores it.
+
+### The session
+
+**Rounds:** the same four as PR 108's scored session
+([tp7b_vllm.md](tp7b_vllm.md#the-prediction-frozen-before-the-scored-session)),
+unchanged:
+- the arms, nanoserve's engine defaults on two GPUs against vLLM 0.34.0 on
+  two GPUs with the same 576-block pool and no prefix cache;
+- the order: nanoserve first in rounds 1 and 3, vLLM first in rounds 2
+  and 4;
+- per round, 64 warm-up requests at concurrency 32, then 3 timed runs of
+  64 requests of 128 tokens;
+- the validity rules and the correctness gate;
+- the target, 0.90.
+
+The scorer imports PR 108's round scoring. The only change on nanoserve's
+side is the split head, now the default.
+
+**The step A/B:** after the rounds, two `bench.tp_stepprof` runs on the
+same host, first with the head replicated (`NANOSERVE_TP_VOCAB_HEAD=0`),
+then split. The split head runs second, on GPUs as warm or warmer. A run
+counts when:
+- both ranks finish with no sampling mismatch;
+- the window lies inside decode on both ranks;
+- both ranks hold the head form that run asks for.
+
+### What is measured
+
+- **R_k, the gate and the verdict:** as in PR 108.
+  - **Hit:** the gate passes and every R_k is at least 0.90.
+  - **Miss:** the gate fails in a round, or every R_k is below 0.90.
+  - **Straddles the target:** anything else, which is not a hit.
+- **The TPOT gap:** per round, nanoserve's mean TPOT p50 over its 3 runs
+  minus vLLM's; the item reads the mean over the four rounds. PR 108's was
+  6.57 ms.
+- **From the step A/B:**
+  - **step saved:** rank 0's median clean step, replicated minus split;
+  - **GEMM saved:** rank 0's GEMM time per window step, replicated minus
+    split;
+  - **gather:** the all-gather's time per window step with the head split.
+
+### The prediction
+
+The split head closes about a third of the gap, which leaves the row
+straddling the target.
+
+| # | item | band |
+|---|---|---|
+| 1 | the verdict | straddles the target |
+| 2 | median R_k over the four rounds | 0.89 to 0.94 |
+| 3 | mean R_k of the nanoserve-first rounds, and of the vLLM-first rounds | each 0.88 to 0.95 |
+| 4 | the correctness gate | passes in every round |
+| 5 | the mean TPOT gap over the four rounds | 2.5 to 5.5 ms |
+| 6 | nanoserve's mean TPOT p50 | above vLLM's in every round |
+| 7 | step saved | 1.0 to 3.0 ms |
+| 8 | GEMM saved, and the gather | 2.0 to 3.5 ms, and 0.2 to 1.2 ms |
+
+**Where the bands come from:**
+- **Item 8:** half of the head's estimated 6 ms (3.1 ms at 177 GB/s) for
+  the GEMM, and the gather estimate above, both widened.
+- **Item 7:** the GEMM saving less the gather.
+- **Item 5:** PR 108's 6.57 ms less about 1.9 ms, widened by its rounds'
+  spread (4.50 to 7.72 ms).
+- **Items 2 and 3:** PR 108's median 0.883, raised by the step saving (about
+  3% at a 60 ms TPOT), widened by its rounds' spread (0.872 to 0.923).
+- **Item 1:** with the median near 0.91 and rounds that spread by 0.05, the
+  lowest round likely falls below 0.90.
+
+### Budget and reruns
+
+- **Session cap:** `SESSION_S` is 1.6 session hours (2×T4), twice a
+  pessimistic 0.8. PR 108's scored session took 0.55; the two step runs add
+  about 4 minutes each (the profile's step part took 4.2).
+- **Part caps:** 8 minutes for the tests, 18 per round, 10 per step run.
+- **Row total:** with the profile's 0.21, the row stays within its 2.0
+  session hours (2×T4).
+- **Reruns:** PR 108's rerun clause, unchanged. Host failures only: Kaggle
+  never starts the kernel, setup fails for the host, the host has fewer than
+  two GPUs, or Kaggle ends the session early with no error from this code.
+  Then there is one rerun at the same commit, logged in the ledger.

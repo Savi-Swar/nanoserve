@@ -49,6 +49,8 @@ import torch.multiprocessing as mp
 
 # kernel kinds, first match wins; everything else is "other"
 KINDS = (
+    # the vocab-split LM head's logits all-gather (server/tensor_parallel.py)
+    ("allgather", re.compile(r"allgather|all_gather", re.I)),
     ("allreduce", re.compile(r"nccl|allreduce|all_reduce|cross_device_reduce", re.I)),
     ("sampling", re.compile(r"argmax|argmin|\barg_?max|topk|sort", re.I)),
     (
@@ -66,6 +68,9 @@ KINDS = (
     ("memcpy", re.compile(r"memcpy|memset|Memcpy|Memset")),
     ("triton", re.compile(r"^triton_|_kernel$", re.I)),
 )
+
+
+STEP_MARK = "tp_stepprof.step"
 
 
 def kind(name: str) -> str:
@@ -113,6 +118,23 @@ def per_step(steps: list[tuple[float, float]], kernels: list[tuple[str, float, f
             }
         )
     return out
+
+
+def split_events(events, cuda_type) -> tuple[list, list]:
+    """(kernels, step ranges) from profiler events: every GPU event with a
+    duration is a kernel, except the step's record_function, which also
+    shows on the GPU timeline as a user annotation spanning the step's
+    kernels (the profiling session counted it; docs/tp7b_gap.md). The step
+    ranges are that record_function's host ranges."""
+    kernels, ranges = [], []
+    for e in events:
+        r = e.time_range
+        if e.device_type == cuda_type:
+            if r.end > r.start and e.name != STEP_MARK:
+                kernels.append((e.name, float(r.start), float(r.end)))
+        elif e.name == STEP_MARK:
+            ranges.append((float(r.start), float(r.end)))
+    return kernels, ranges
 
 
 def top_kernels(kernels: list[tuple[str, float, float]], n: int = 40) -> list[dict]:
@@ -169,7 +191,7 @@ class Clock:
         prof_step = self.prof is not None and self.in_window()
         t0 = time.perf_counter()
         if prof_step:
-            with torch.profiler.record_function("tp_stepprof.step"):
+            with torch.profiler.record_function(STEP_MARK):
                 out = fn()
         else:
             out = fn()
@@ -195,13 +217,9 @@ class Clock:
 
         self.sync()
         self.prof.__exit__(None, None, None)
-        for e in self.prof.events():
-            r = e.time_range
-            if e.device_type == DeviceType.CUDA:
-                if r.end > r.start:
-                    self.kernels.append((e.name, float(r.start), float(r.end)))
-            elif e.name == "tp_stepprof.step":
-                self.prof_ranges.append((float(r.start), float(r.end)))
+        kernels, ranges = split_events(self.prof.events(), DeviceType.CUDA)
+        self.kernels += kernels
+        self.prof_ranges += ranges
         self.prof = None
 
     def result(self) -> dict:
@@ -337,7 +355,13 @@ def _rank(rank, a, port, q):
     clock = Clock(a, cuda, sync)
     clock.install()
     ctl = ControlTimer(tp)
-    res = {"rank": rank, "device": dev}
+    head = r.model.lm_head
+    res = {
+        "rank": rank,
+        "device": dev,
+        # split by vocabulary unless NANOSERVE_TP_VOCAB_HEAD=0
+        "lm_head": [type(head).__name__, list(head.weight.shape)],
+    }
     try:
         if rank == 0:
             try:

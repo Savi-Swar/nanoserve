@@ -1,0 +1,41 @@
+{
+ "env": {
+  "NCCL_PROTO": "LL"
+ },
+ "summary": {
+  "1": {
+   "1": {
+    "bytes": 7168,
+    "eager_us_median": 62.759199142456055,
+    "graph_us_median": 40.07037026541574
+   },
+   "8": {
+    "bytes": 57344,
+    "eager_us_median": 64.70240116119385,
+    "graph_us_median": 50.37354401179722
+   },
+   "32": {
+    "bytes": 229376,
+    "eager_us_median": 133.5091209411621,
+    "graph_us_median": 138.42569078717912
+   }
+  },
+  "0": {
+   "1": {
+    "bytes": 7168,
+    "eager_us_median": 62.65664100646973,
+    "graph_us_median": 40.126143183027
+   },
+   "8": {
+    "bytes": 57344,
+    "eager_us_median": 64.7057580947876,
+    "graph_us_median": 50.268544469560894
+   },
+   "32": {
+    "bytes": 229376,
+    "eager_us_median": 133.5001564025879,
+    "graph_us_median": 138.4265082223075
+   }
+  }
+ }
+}
