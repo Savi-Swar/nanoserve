@@ -565,6 +565,16 @@ LATER = {
         " rank ends through close_process, not destroy_process_group;"
         " --lora-quant (LoRA only, default fp16)",
     ),
+    # the two-GPU step profiler and the all-reduce bench (docs/tp7b_gap.md),
+    # added for the profiling session; no served path imports them
+    "bench/tp_stepprof.py": (
+        "adb3998f45474d4f52f6b02bc2b7a3fec129830d",
+        "added for a later session",
+    ),
+    "bench/nccl_ar.py": (
+        "60869f5745fa5fcb826933061232ca18a224b878",
+        "added for a later session",
+    ),
     "bench/tp_check.py": (
         "555d7f1a85a7f835e3e09b8fcac6024b03cfa149",
         "--graphs and --compile added, off by default; without them each run"
