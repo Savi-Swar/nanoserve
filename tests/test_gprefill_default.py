@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "9e090e09f2ccf72b3ece364a586bebb83e8df3b9",
+        "fb0284e4ee2db92050f03030c8e69816858dd56d",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -572,12 +572,12 @@ LATER = {
     # long tensor (token ids) takes the new branch, which only --tp states
     # with NANOSERVE_TP_LOCAL_ARGMAX=1 produce
     "server/batched.py": (
-        "193bef5c90c0d3a4198f0db62fb93b8801b395e1",
+        "ab7329db24865dfc9c42deb23813c8d98c5bb316",
         "_sample_batch takes token ids (a long tensor) from the local argmax"
         " as the step's tokens; logits are sampled as before",
     ),
     "server/tp_argmax.py": (
-        "46a79d3de7504f57df80c7127a51104a8b9b4d68",
+        "23699f00c44b0a8d0e5d27dcf3d08c8d74420fd5",
         "new: the local argmax for tensor parallel, off by default; no"
         " single-device path imports it",
     ),
