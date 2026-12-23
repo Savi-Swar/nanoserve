@@ -29,6 +29,12 @@ is this kernel's arithmetic in plain torch, used on devices without Triton
 (so the wiring is tested on CPU) and as the oracle for the kernel on CUDA.
 
 Behind NANOSERVE_LORA_KERNEL=1 (default off) until it is measured on a GPU.
+
+int8 banks (LoRABank(quant="int8")): A and B held as int8 with one fp32
+scale per rank component, for A over its K inputs and for B over its N
+outputs (quantize_int8). Both scales are per rank index r, so the kernel
+folds them into t (t_r *= a_scale[r] * b_scale[r]) and reads half the bytes
+for the same products; reference_delta does the same in torch.
 """
 
 from __future__ import annotations
@@ -50,6 +56,8 @@ except ImportError:  # macOS dev box: no triton wheels
 KERNEL_CALLS = 0
 # calls that took the torch reference (no Triton, CPU, or an unsupported shape)
 REFERENCE_CALLS = 0
+# Triton launches on an int8 bank (a subset of KERNEL_CALLS)
+INT8_CALLS = 0
 
 DEFAULT_CFG = {"block_k": 256, "block_n": 256, "n_split": 0, "num_warps": 4}
 
@@ -93,6 +101,25 @@ def split_len(N: int, n_split: int, block_n: int) -> int:
     return _cdiv(n_split, block_n) * block_n
 
 
+def quantize_int8(w: torch.Tensor, dim: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """Symmetric int8 with one fp32 scale per slice along `dim`: returns
+    (q, scale) with q int8 shaped as w, scale shaped as w without `dim`, and
+    q * scale (scale broadcast back along `dim`) the dequantized w. A
+    [.., R, K] takes dim -1 (a scale per rank row over K), B [.., N, R] dim
+    -2 (a scale per rank column over N). An all-zero slice gets scale 0 and
+    q 0, so a padded rank or the empty slot 0 adds exactly zero."""
+    w = w.float()
+    scale = w.abs().amax(dim=dim) / 127.0
+    div = torch.where(scale > 0, scale, torch.ones_like(scale)).unsqueeze(dim)
+    q = torch.round(w / div).clamp_(-127, 127).to(torch.int8)
+    return q, scale
+
+
+def dequantize_int8(q: torch.Tensor, scale: torch.Tensor, dim: int) -> torch.Tensor:
+    """quantize_int8's inverse, in fp32."""
+    return q.float() * scale.unsqueeze(dim)
+
+
 def reference_delta(
     y: torch.Tensor,
     x: torch.Tensor,
@@ -100,16 +127,22 @@ def reference_delta(
     B: torch.Tensor,
     scale: torch.Tensor,
     slots: torch.Tensor,
+    a_scale: torch.Tensor | None = None,
+    b_scale: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """y [M, N] + scale[s] * B[s] (A[s] x) for each row's slot s, with the
     kernel's arithmetic: both products and the sum in fp32 (or wider), one
     rounding to y's dtype. x [M, K], A [S, R, K], B [S, N, R], scale [S],
-    slots [M]."""
+    slots [M]. On an int8 bank a_scale and b_scale [S, R] multiply t, in
+    the kernel's order: t = (A x) * scale * a_scale * b_scale."""
     acc = torch.promote_types(y.dtype, torch.float32)
     a = A.index_select(0, slots).to(acc)  # [M, R, K]
     b = B.index_select(0, slots).to(acc)  # [M, N, R]
     s = scale.index_select(0, slots).to(acc)
     t = torch.bmm(a, x.to(acc).unsqueeze(2)) * s[:, None, None]  # [M, R, 1]
+    if a_scale is not None:
+        t = t * a_scale.index_select(0, slots).to(acc)[:, :, None]
+        t = t * b_scale.index_select(0, slots).to(acc)[:, :, None]
     return (y.to(acc) + torch.bmm(b, t).squeeze(2)).to(y.dtype)
 
 
@@ -123,6 +156,8 @@ if HAS_TRITON:
         b_ptr,
         scale_ptr,
         slot_ptr,
+        as_ptr,
+        bs_ptr,
         N,
         K,
         stride_ym,
@@ -135,6 +170,7 @@ if HAS_TRITON:
         R: tl.constexpr,
         BLOCK_K: tl.constexpr,
         BLOCK_N: tl.constexpr,
+        QUANT: tl.constexpr = False,
     ):
         m = tl.program_id(0)
         pid_n = tl.program_id(1)
@@ -154,6 +190,10 @@ if HAS_TRITON:
             av = tl.load(a_rows + kk[None, :], mask=k_ok[None, :], other=0.0)
             t += tl.sum(av.to(tl.float32) * xv[None, :], axis=1)
         t = t * s
+        if QUANT:
+            # int8 bank: A's and B's per-rank scales ([S, R], contiguous)
+            t = t * tl.load(as_ptr + slot * R + rr)
+            t = t * tl.load(bs_ptr + slot * R + rr)
         # y[cols] += B[slot][cols] t: B[slot] is [N, R] with R contiguous
         b_slot = b_ptr + slot * stride_bs
         y_row = y_ptr + m * stride_ym
@@ -188,19 +228,31 @@ def kernel_ok(y, x, A, B, slots) -> bool:
     )
 
 
-def check_shapes(y, x, A, B, scale, slots) -> None:
+def check_shapes(y, x, A, B, scale, slots, a_scale=None, b_scale=None) -> None:
     """Raise on shapes that do not fit together. The kernel itself checks
     nothing and would read out of bounds; this looks at sizes only (no device
     sync). The slots' values are bounded where they are set
-    (LoRABank.set_rows)."""
+    (LoRABank.set_rows). An int8 bank needs both scales, contiguous
+    [S, R] fp32; a float bank takes none."""
     M, N = y.shape
     S, R, K = A.shape
+    if (A.dtype == torch.int8) != (a_scale is not None) or (a_scale is None) != (
+        b_scale is None
+    ):
+        raise ValueError(
+            f"lora_delta_: A {A.dtype} needs a_scale and b_scale exactly when int8"
+        )
     want = {
         "x": ((M, K), tuple(x.shape)),
         "B": ((S, N, R), tuple(B.shape)),
         "scale": ((S,), tuple(scale.shape)),
         "slots": ((M,), tuple(slots.shape)),
     }
+    for name, t in (("a_scale", a_scale), ("b_scale", b_scale)):
+        if t is not None:
+            want[name] = ((S, R), tuple(t.shape))
+            if t.dtype != torch.float32 or not t.is_contiguous():
+                raise ValueError(f"lora_delta_: {name} must be contiguous fp32")
     bad = {k: v for k, v in want.items() if v[0] != v[1]}
     if bad:
         detail = ", ".join(f"{k} {got} (want {w})" for k, (w, got) in bad.items())
@@ -215,15 +267,20 @@ def lora_delta_(
     scale: torch.Tensor,
     slots: torch.Tensor,
     cfg: dict | None = None,
+    a_scale: torch.Tensor | None = None,
+    b_scale: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """In place: y [M, N] += scale[s] * B[s] (A[s] x) for each row's slot s.
-    x [M, K], A [S, R, K], B [S, N, R], scale [S] fp32, slots [M] int64."""
-    global KERNEL_CALLS, REFERENCE_CALLS
-    check_shapes(y, x, A, B, scale, slots)
+    x [M, K], A [S, R, K], B [S, N, R], scale [S] fp32, slots [M] int64.
+    An int8 bank (A and B int8) passes its scales, a_scale and b_scale
+    [S, R] fp32 (quantize_int8)."""
+    global KERNEL_CALLS, REFERENCE_CALLS, INT8_CALLS
+    check_shapes(y, x, A, B, scale, slots, a_scale, b_scale)
     if not kernel_ok(y, x, A, B, slots):
         REFERENCE_CALLS += 1
-        y.copy_(reference_delta(y, x, A, B, scale, slots))
+        y.copy_(reference_delta(y, x, A, B, scale, slots, a_scale, b_scale))
         return y
+    quant = a_scale is not None
     c = {**DEFAULT_CFG, **(cfg or {})}
     M, N = y.shape
     K = x.shape[1]
@@ -235,6 +292,8 @@ def lora_delta_(
         B,
         scale,
         slots,
+        a_scale if quant else scale,  # unread unless QUANT
+        b_scale if quant else scale,
         N,
         K,
         y.stride(0),
@@ -247,9 +306,11 @@ def lora_delta_(
         R=A.shape[1],
         BLOCK_K=c["block_k"],
         BLOCK_N=c["block_n"],
+        QUANT=quant,
         num_warps=c["num_warps"],
     )
     KERNEL_CALLS += 1
+    INT8_CALLS += quant
     return y
 
 
@@ -527,6 +588,8 @@ SIGNATURE = {
     "b_ptr": "*fp16",
     "scale_ptr": "*fp32",
     "slot_ptr": "*i64",
+    "as_ptr": "*fp32",
+    "bs_ptr": "*fp32",
     "N": "i32",
     "K": "i32",
     "stride_ym": "i32",
@@ -539,17 +602,28 @@ SIGNATURE = {
 }
 
 
-def compile_only(capability: int = 75, R: int = 16, cfg: dict | None = None):
+def compile_only(
+    capability: int = 75, R: int = 16, cfg: dict | None = None, quant: bool = False
+):
     """Compile the kernel for a CUDA target without a GPU (the T4 is sm_75):
     Triton lowers to PTX and assembles it with its bundled ptxas on the
-    host. Returns the compiled kernel (asm["ptx"], asm["cubin"])."""
+    host. Returns the compiled kernel (asm["ptx"], asm["cubin"]). quant:
+    the int8 bank's variant (int8 A and B, the scales read)."""
     from triton.backends.compiler import GPUTarget
 
     c = {**DEFAULT_CFG, **(cfg or {})}
+    sig = dict(SIGNATURE)
+    if quant:
+        sig.update(a_ptr="*i8", b_ptr="*i8")
     src = triton.compiler.ASTSource(
         fn=_lora_delta_kernel,
-        signature=SIGNATURE,
-        constexprs={"R": R, "BLOCK_K": c["block_k"], "BLOCK_N": c["block_n"]},
+        signature=sig,
+        constexprs={
+            "R": R,
+            "BLOCK_K": c["block_k"],
+            "BLOCK_N": c["block_n"],
+            "QUANT": quant,
+        },
     )
     return triton.compile(
         src,

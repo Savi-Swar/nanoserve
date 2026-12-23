@@ -1,0 +1,447 @@
+{
+ "env": {
+  "date": "2026-12-22T20:20+00:00",
+  "load_avg": [
+   1.56640625,
+   1.2978515625,
+   0.9560546875
+  ],
+  "git": "e475cb61",
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132"
+ },
+ "args": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "adapters": 50,
+  "rank": 16,
+  "tokens": 256,
+  "std": 0.02,
+  "chunk": 5,
+  "label": "t4",
+  "out": "/kaggle/working/out/lora_int8_quality_t4.json"
+ },
+ "pooled": {
+  "top1_int8": 0.998984375,
+  "top1_adapter": 0.909296875,
+  "kl_int8": 2.522048158425605e-05,
+  "kl_adapter": 0.0700480767339468,
+  "max_logit_diff": 0.3162841796875,
+  "min_top1_int8": 0.984375,
+  "slot_bytes": {
+   "fp": 8716288,
+   "int8": 4372480
+  }
+ },
+ "adapters": [
+  {
+   "adapter": "a0",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.723554462136235e-05,
+   "kl_adapter": 0.05964722856879234,
+   "max_logit_diff": 0.1728515625
+  },
+  {
+   "adapter": "a1",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.6666297344490886e-05,
+   "kl_adapter": 0.05922287330031395,
+   "max_logit_diff": 0.13671875
+  },
+  {
+   "adapter": "a2",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.91796875,
+   "kl_int8": 2.3048900402500294e-05,
+   "kl_adapter": 0.07577617466449738,
+   "max_logit_diff": 0.171875
+  },
+  {
+   "adapter": "a3",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.6510300813242793e-05,
+   "kl_adapter": 0.06182052195072174,
+   "max_logit_diff": 0.203125
+  },
+  {
+   "adapter": "a4",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.7702053557732143e-05,
+   "kl_adapter": 0.09002186357975006,
+   "max_logit_diff": 0.12109375
+  },
+  {
+   "adapter": "a5",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.91796875,
+   "kl_int8": 2.2167736460687593e-05,
+   "kl_adapter": 0.07178258895874023,
+   "max_logit_diff": 0.1484375
+  },
+  {
+   "adapter": "a6",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.235632018710021e-05,
+   "kl_adapter": 0.0715222880244255,
+   "max_logit_diff": 0.1318359375
+  },
+  {
+   "adapter": "a7",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9453125,
+   "kl_int8": 2.3616385078639723e-05,
+   "kl_adapter": 0.06894835829734802,
+   "max_logit_diff": 0.171875
+  },
+  {
+   "adapter": "a8",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.4948538339231163e-05,
+   "kl_adapter": 0.05164957791566849,
+   "max_logit_diff": 0.2734375
+  },
+  {
+   "adapter": "a9",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.5786113837966695e-05,
+   "kl_adapter": 0.07958479225635529,
+   "max_logit_diff": 0.2353515625
+  },
+  {
+   "adapter": "a10",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.92578125,
+   "kl_int8": 2.882018088712357e-05,
+   "kl_adapter": 0.08776046335697174,
+   "max_logit_diff": 0.2890625
+  },
+  {
+   "adapter": "a11",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.1723992176703177e-05,
+   "kl_adapter": 0.07441241294145584,
+   "max_logit_diff": 0.2265625
+  },
+  {
+   "adapter": "a12",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.607536589493975e-05,
+   "kl_adapter": 0.07106431573629379,
+   "max_logit_diff": 0.3162841796875
+  },
+  {
+   "adapter": "a13",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.91796875,
+   "kl_int8": 2.8455349820433185e-05,
+   "kl_adapter": 0.07518895715475082,
+   "max_logit_diff": 0.158203125
+  },
+  {
+   "adapter": "a14",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.89453125,
+   "kl_int8": 2.2993066522758454e-05,
+   "kl_adapter": 0.08351574838161469,
+   "max_logit_diff": 0.125
+  },
+  {
+   "adapter": "a15",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.91796875,
+   "kl_int8": 2.4266581021947786e-05,
+   "kl_adapter": 0.05727974325418472,
+   "max_logit_diff": 0.3076171875
+  },
+  {
+   "adapter": "a16",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9140625,
+   "kl_int8": 2.7071939257439226e-05,
+   "kl_adapter": 0.06126750260591507,
+   "max_logit_diff": 0.192626953125
+  },
+  {
+   "adapter": "a17",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9140625,
+   "kl_int8": 2.3965705622686073e-05,
+   "kl_adapter": 0.04972999542951584,
+   "max_logit_diff": 0.24609375
+  },
+  {
+   "adapter": "a18",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.8984375,
+   "kl_int8": 2.7530633815331385e-05,
+   "kl_adapter": 0.06900906562805176,
+   "max_logit_diff": 0.12109375
+  },
+  {
+   "adapter": "a19",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.87890625,
+   "kl_int8": 2.240937465103343e-05,
+   "kl_adapter": 0.06333853304386139,
+   "max_logit_diff": 0.234375
+  },
+  {
+   "adapter": "a20",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9140625,
+   "kl_int8": 2.2338444978231564e-05,
+   "kl_adapter": 0.05633147060871124,
+   "max_logit_diff": 0.15625
+  },
+  {
+   "adapter": "a21",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9140625,
+   "kl_int8": 2.24775867536664e-05,
+   "kl_adapter": 0.07962460815906525,
+   "max_logit_diff": 0.1328125
+  },
+  {
+   "adapter": "a22",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.549895907577593e-05,
+   "kl_adapter": 0.06582407653331757,
+   "max_logit_diff": 0.22265625
+  },
+  {
+   "adapter": "a23",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.93359375,
+   "kl_int8": 2.095137460855767e-05,
+   "kl_adapter": 0.06259223818778992,
+   "max_logit_diff": 0.2283935546875
+  },
+  {
+   "adapter": "a24",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9140625,
+   "kl_int8": 2.3725397113594227e-05,
+   "kl_adapter": 0.06542626023292542,
+   "max_logit_diff": 0.212890625
+  },
+  {
+   "adapter": "a25",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.91015625,
+   "kl_int8": 4.4997275836067274e-05,
+   "kl_adapter": 0.06460682302713394,
+   "max_logit_diff": 0.306640625
+  },
+  {
+   "adapter": "a26",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9296875,
+   "kl_int8": 2.5697705495986156e-05,
+   "kl_adapter": 0.06328466534614563,
+   "max_logit_diff": 0.12890625
+  },
+  {
+   "adapter": "a27",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.5727602405822836e-05,
+   "kl_adapter": 0.08094937354326248,
+   "max_logit_diff": 0.15625
+  },
+  {
+   "adapter": "a28",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.93359375,
+   "kl_int8": 2.6236648409394547e-05,
+   "kl_adapter": 0.07923045754432678,
+   "max_logit_diff": 0.2880859375
+  },
+  {
+   "adapter": "a29",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.921875,
+   "kl_int8": 2.4520290025975555e-05,
+   "kl_adapter": 0.06049805134534836,
+   "max_logit_diff": 0.1640625
+  },
+  {
+   "adapter": "a30",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.93359375,
+   "kl_int8": 2.215139102190733e-05,
+   "kl_adapter": 0.05985623598098755,
+   "max_logit_diff": 0.130859375
+  },
+  {
+   "adapter": "a31",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.7780963137047365e-05,
+   "kl_adapter": 0.066164031624794,
+   "max_logit_diff": 0.171875
+  },
+  {
+   "adapter": "a32",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.91015625,
+   "kl_int8": 2.231947291875258e-05,
+   "kl_adapter": 0.06860161572694778,
+   "max_logit_diff": 0.13671875
+  },
+  {
+   "adapter": "a33",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.4686876713531092e-05,
+   "kl_adapter": 0.09420917928218842,
+   "max_logit_diff": 0.2581787109375
+  },
+  {
+   "adapter": "a34",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.5488974642939866e-05,
+   "kl_adapter": 0.04336254298686981,
+   "max_logit_diff": 0.125
+  },
+  {
+   "adapter": "a35",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.9140625,
+   "kl_int8": 2.6348308892920613e-05,
+   "kl_adapter": 0.0684681311249733,
+   "max_logit_diff": 0.140625
+  },
+  {
+   "adapter": "a36",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.8984375,
+   "kl_int8": 2.4425224182778038e-05,
+   "kl_adapter": 0.07318821549415588,
+   "max_logit_diff": 0.2529296875
+  },
+  {
+   "adapter": "a37",
+   "top1_int8": 0.984375,
+   "top1_adapter": 0.89453125,
+   "kl_int8": 2.4406432203250006e-05,
+   "kl_adapter": 0.07230488955974579,
+   "max_logit_diff": 0.193115234375
+  },
+  {
+   "adapter": "a38",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.91015625,
+   "kl_int8": 2.228114681201987e-05,
+   "kl_adapter": 0.05794217437505722,
+   "max_logit_diff": 0.18994140625
+  },
+  {
+   "adapter": "a39",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.875,
+   "kl_int8": 2.3507425794377923e-05,
+   "kl_adapter": 0.11165709793567657,
+   "max_logit_diff": 0.224609375
+  },
+  {
+   "adapter": "a40",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.8984375,
+   "kl_int8": 2.150852742488496e-05,
+   "kl_adapter": 0.060185838490724564,
+   "max_logit_diff": 0.228515625
+  },
+  {
+   "adapter": "a41",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.93359375,
+   "kl_int8": 2.9182057915022597e-05,
+   "kl_adapter": 0.07184509932994843,
+   "max_logit_diff": 0.2109375
+  },
+  {
+   "adapter": "a42",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.91015625,
+   "kl_int8": 2.270306140417233e-05,
+   "kl_adapter": 0.07576818764209747,
+   "max_logit_diff": 0.1953125
+  },
+  {
+   "adapter": "a43",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.87109375,
+   "kl_int8": 2.3952497940626927e-05,
+   "kl_adapter": 0.0825907289981842,
+   "max_logit_diff": 0.1328125
+  },
+  {
+   "adapter": "a44",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.87890625,
+   "kl_int8": 2.160039366572164e-05,
+   "kl_adapter": 0.06976919621229172,
+   "max_logit_diff": 0.1981201171875
+  },
+  {
+   "adapter": "a45",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90234375,
+   "kl_int8": 2.743623554124497e-05,
+   "kl_adapter": 0.06812664866447449,
+   "max_logit_diff": 0.17578125
+  },
+  {
+   "adapter": "a46",
+   "top1_int8": 0.99609375,
+   "top1_adapter": 0.91015625,
+   "kl_int8": 2.2783968233852647e-05,
+   "kl_adapter": 0.06648649275302887,
+   "max_logit_diff": 0.193359375
+  },
+  {
+   "adapter": "a47",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.8984375,
+   "kl_int8": 3.3891716157086194e-05,
+   "kl_adapter": 0.10404829680919647,
+   "max_logit_diff": 0.17578125
+  },
+  {
+   "adapter": "a48",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.90625,
+   "kl_int8": 2.6835718017537147e-05,
+   "kl_adapter": 0.06773154437541962,
+   "max_logit_diff": 0.28125
+  },
+  {
+   "adapter": "a49",
+   "top1_int8": 1.0,
+   "top1_adapter": 0.94140625,
+   "kl_int8": 2.221202157670632e-05,
+   "kl_adapter": 0.0591866597533226,
+   "max_logit_diff": 0.158905029296875
+  }
+ ]
+}

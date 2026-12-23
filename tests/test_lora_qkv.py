@@ -473,7 +473,8 @@ _INTERP = textwrap.dedent(
         per = [y.clone() for y in y0]
         for y, A_, B_ in zip(per, As, Bs):
             ld._lora_delta_kernel[(M, 1)](
-                y, x, A_, B_, scale, slots, y.shape[1], K, y.stride(0),
+                y, x, A_, B_, scale, slots, scale, scale, y.shape[1], K,
+                y.stride(0),
                 x.stride(0), A_.stride(0), A_.stride(1), B_.stride(0),
                 B_.stride(1), ld.split_len(y.shape[1], 0, bn),
                 R=R, BLOCK_K=32, BLOCK_N=bn,

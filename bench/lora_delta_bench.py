@@ -26,7 +26,8 @@ per step x ms per call), eager and graphed.
 
     python -m bench.lora_delta_bench --model Qwen/Qwen2.5-1.5B-Instruct --label t4
 
---qkv-profile instead runs the fused q/k/v step profile (QKV_DOC below).
+--qkv-profile instead runs the fused q/k/v step profile (QKV_DOC below),
+--int8-profile the int8 bank's step against fp16 (INT8_DOC).
 """
 
 from __future__ import annotations
@@ -460,11 +461,220 @@ def qkv_main(argv=None) -> int:
     return 0 if all(c["bitwise_equal"] for c in cells) else 1
 
 
+INT8_DOC = """The LoRA delta step on an int8 bank against fp16, on a GPU.
+
+One decode step's delta launches (every layer's q, k, v and o, one launch
+each, as the served graphed engine runs them) over M rows, captured in one
+CUDA graph and replayed, for a bank packed as LoRABank packs it: fp16 (the
+served bank) and int8 (LoRABank(quant="int8"): the same adapters through
+quantize_int8, half the weight bytes plus per-rank fp32 scales). Rows are
+"mixed" (every row on a different adapter) or "idle" (every row on slot 0).
+
+- every config in INT8_GRID is timed once on mixed rows at the largest
+  batch, on each bank, and each bank's fastest kept (fp16_best, int8_best):
+  the served config was chosen from a grid without 8 or 16 warps, so the
+  fp16 bank gets the same search as the int8 one;
+- then --repeats times, in the order INT8_ORDER (fp16, fp16_best, int8,
+  int8_best, then the same reversed), each arm's step time (the mean of
+  its two timings); fp16 and int8 run the served config (DEFAULT_CFG);
+- bytes_per_step is what the mixed step reads of adapter weights (and
+  scales), from which an effective read rate per arm.
+
+    python -m bench.lora_delta_bench --int8-profile --label t4
+"""
+
+INT8_GRID = {
+    "block_k": (128, 256, 512),
+    "block_n": (128, 256),
+    "n_split": (0, 512),
+    "num_warps": (4, 8, 16),
+}
+
+
+def int8_configs(quick: bool = False) -> list[dict]:
+    from server.kernels.lora_delta import DEFAULT_CFG
+
+    if quick:
+        return [dict(DEFAULT_CFG)]
+    keys = list(INT8_GRID)
+    return [
+        {**DEFAULT_CFG, **dict(zip(keys, v))}
+        for v in itertools.product(*INT8_GRID.values())
+    ]
+
+
+class Int8Bank:
+    """A QKVBank's adapters as an int8 LoRABank holds them: A per rank row
+    over K, B per rank column over N (lora_delta.quantize_int8)."""
+
+    def __init__(self, bank: QKVBank):
+        from server.kernels.lora_delta import quantize_int8
+
+        self.sh, self.scale = bank.sh, bank.scale
+        self.A, self.As = quantize_int8(bank.A, -1)
+        self.Bw, self.Bws = quantize_int8(bank.Bw, -2)
+        self.Bn, self.Bns = quantize_int8(bank.Bn, -2)
+
+    def layer(self, li: int):
+        A = [self.A[4 * li + j] for j in range(4)]
+        As = [self.As[4 * li + j] for j in range(4)]
+        B = [self.Bw[2 * li], self.Bn[2 * li], self.Bn[2 * li + 1], self.Bw[2 * li + 1]]
+        Bs = [
+            self.Bws[2 * li],
+            self.Bns[2 * li],
+            self.Bns[2 * li + 1],
+            self.Bws[2 * li + 1],
+        ]
+        return A, B, As, Bs
+
+
+def per_proj_int8(step: QKVStep, ib: Int8Bank, cfg=None) -> None:
+    """QKVStep.per_proj on the int8 bank: one launch per projection."""
+    from server.kernels.lora_delta import lora_delta_
+
+    for li, ys in enumerate(step.y):
+        A, B, As, Bs = ib.layer(li)
+        for j in range(4):
+            x = step.xo if j == 3 else step.x
+            lora_delta_(ys[j], x, A[j], B[j], ib.scale, step.slots, cfg, As[j], Bs[j])
+
+
+def step_bytes(sh: dict, R: int, M: int, int8: bool) -> int:
+    """Adapter bytes a mixed step reads: per row and layer, A for q/k/v/o
+    (R x K each) and B (widths x R), at 2 bytes (fp16) or 1 plus 4 bytes per
+    rank component for each of the 8 scale vectors (int8)."""
+    per_layer = 4 * R * sh["K"] + R * (sh["NQ"] + 2 * sh["NKV"] + sh["NO"])
+    if int8:
+        return M * sh["layers"] * (per_layer + 8 * 4 * R)
+    return M * sh["layers"] * per_layer * 2
+
+
+INT8_ARMS = ("fp16", "fp16_best", "int8", "int8_best")
+INT8_ORDER = INT8_ARMS + INT8_ARMS[::-1]
+
+
+def try_cfg(timer, fn, cfg: dict) -> dict:
+    """One tuning timing; a config the card cannot compile or launch (the
+    grid is wider than any config tried on a T4 before) is kept with its
+    error and left out of the search."""
+    try:
+        return {"cfg": cfg, "ms": timer(fn)}
+    except Exception as e:  # noqa: BLE001 - recorded, not hidden
+        return {"cfg": cfg, "ms": None, "error": repr(e)[:300]}
+
+
+def int8_main(argv=None, timer=None) -> int:
+    p = argparse.ArgumentParser(description=INT8_DOC.splitlines()[0])
+    p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    p.add_argument("--batch", type=int, nargs="+", default=[8, 32])
+    p.add_argument("--rank", type=int, default=16)
+    p.add_argument("--adapters", type=int, default=50)
+    p.add_argument("--repeats", type=int, default=10)
+    p.add_argument("--quick", action="store_true")
+    p.add_argument("--device", default="cuda")
+    p.add_argument("--label", default=None)
+    p.add_argument("--out", default=None)
+    a = p.parse_args(argv)
+    from transformers import AutoConfig
+
+    from bench.spec_draft_study import environment
+
+    timer = timer or step_graph_ms
+    sh = qkv_shapes(AutoConfig.from_pretrained(a.model))
+    gen = torch.Generator(device=a.device).manual_seed(0)
+    bank = QKVBank(sh, a.adapters + 1, a.rank, gen, dev=a.device)
+    ib = Int8Bank(bank)
+    Mx = max(a.batch)
+
+    tune = QKVStep(bank, Mx, "mixed", gen, dev=a.device)
+    cfgs = int8_configs(a.quick)
+    tried = {
+        "fp16": [try_cfg(timer, lambda c=c: tune.per_proj(c), c) for c in cfgs],
+        "int8": [
+            try_cfg(timer, lambda c=c: per_proj_int8(tune, ib, c), c) for c in cfgs
+        ],
+    }
+    best = {
+        k: min((t for t in v if t["ms"] is not None), key=lambda t: t["ms"])["cfg"]
+        for k, v in tried.items()
+    }
+
+    cells = []
+    for M, rows in itertools.product(a.batch, ("mixed", "idle")):
+        st = QKVStep(bank, M, rows, gen, dev=a.device)
+        fns = {
+            "fp16": st.per_proj,
+            "fp16_best": lambda: st.per_proj(best["fp16"]),
+            "int8": lambda: per_proj_int8(st, ib),
+            "int8_best": lambda: per_proj_int8(st, ib, best["int8"]),
+        }
+        runs = {k: [] for k in INT8_ARMS}
+        for _ in range(a.repeats):
+            for arm in INT8_ORDER:
+                runs[arm].append(timer(fns[arm]))
+        # two timings per arm per repeat: their mean is the repeat's value
+        per = {
+            k: [statistics.fmean(v[i : i + 2]) for i in range(0, len(v), 2)]
+            for k, v in runs.items()
+        }
+        cell = {
+            "M": M,
+            "rows": rows,
+            **{f"{k}_ms": spread(v) for k, v in per.items()},
+            # each arm against the served fp16 step, per repeat
+            "over_fp16": {k: paired(per["fp16"], per[k]) for k in INT8_ARMS[1:]},
+            "saved_ms": {
+                k: statistics.median(x - y for x, y in zip(per["fp16"], per[k]))
+                for k in INT8_ARMS[1:]
+            },
+            # int8 at its best against fp16 at its best: what int8 adds
+            "int8_best_over_fp16_best": paired(per["fp16_best"], per["int8_best"]),
+        }
+        if rows == "mixed":
+            fb, ib8 = step_bytes(sh, a.rank, M, False), step_bytes(sh, a.rank, M, True)
+            cell["bytes_per_step"] = {"fp16": fb, "int8": ib8}
+            cell["gb_per_s"] = {
+                k: (ib8 if k.startswith("int8") else fb)
+                / statistics.median(per[k])
+                / 1e6
+                for k in INT8_ARMS
+            }
+        cells.append(cell)
+        print(
+            f"M={M} {rows}: "
+            + ", ".join(f"{k} {statistics.fmean(per[k]):.3f}" for k in INT8_ARMS)
+            + " ms per step",
+            flush=True,
+        )
+    env = environment(a)
+    env.update(model=a.model, torch=torch.__version__, shapes=sh)
+    if a.device == "cuda":
+        env["gpu"] = torch.cuda.get_device_name(0)
+    try:
+        import triton
+
+        env["triton"] = triton.__version__
+    except ImportError:
+        env["triton"] = None
+    out = {"env": env, "args": vars(a), "tried": tried, "best": best, "cells": cells}
+    name = "lora_int8_profile" + (f"_{a.label}" if a.label else "")
+    path = a.out or os.path.join(
+        os.path.dirname(__file__), "..", "results", f"{name}.json"
+    )
+    with open(path, "w") as f:
+        json.dump(out, f, indent=1)
+    print(f"best configs {best}\nwrote {os.path.normpath(path)}")
+    return 0
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--qkv-profile" in argv:
         argv.remove("--qkv-profile")
         return qkv_main(argv)
+    if "--int8-profile" in argv:
+        argv.remove("--int8-profile")
+        return int8_main(argv)
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
     p.add_argument("--batch", type=int, nargs="+", default=[8, 32])

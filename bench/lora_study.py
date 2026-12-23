@@ -59,6 +59,21 @@ Each timed run also records the GPU clock over its timed part alone
 from gpu_during (the whole window, graph capture included).
 --only runs a subset of the conditions (base always included).
 
+With --int8-ab (needs --swap-ab) two more arms run the same adapters from a
+second bank, LoRABank(quant="int8") (int8 weights, per-rank fp32 scales:
+half the bytes a row reads), on the same model in the same process; the two
+banks take turns wrapping its projections:
+
+    mixed_k8      mixed_k on the int8 bank
+    hotswap_kat8  hotswap_kat on the int8 bank (its loads quantize on the
+                  worker thread as they stage)
+
+Every condition's output tokens from its first timed run are written
+(tokens), so an int8 arm's rows can be compared with its fp16 arm's, and
+each run checks that its rows' tokens equal that first run's
+(tokens_stable). An int8 arm must launch the int8 kernel and no other arm
+may (refusal, on CUDA).
+
 With --graphs every condition, base included, runs on the state engine
 paged_fused_graph serves with (fused attention, CUDA-graph decode bucketed up
 to --batch), so the cost is graphed-with-adapters against graphed-plain.
@@ -80,6 +95,9 @@ condition's cost vs base, marked "within noise" when the ranges overlap.
     uv run python -m bench.lora_study --model Qwen/Qwen2.5-0.5B-Instruct \\
         --batch 4 --adapters 6 --runs 1 --max-tokens 16 --label smoke
     uv run python -m bench.lora_study --device cuda --graphs --label t4_graphs
+
+--quality instead measures what int8 adapter weights cost in output
+(QUALITY_DOC below).
 """
 
 from __future__ import annotations
@@ -88,6 +106,7 @@ import argparse
 import json
 import os
 import statistics
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -101,14 +120,21 @@ KERNEL_CONDITIONS = ("idle_k", "mixed_k", "hotswap_k")
 
 SWAP_CONDITIONS = ("hotswap_kt", "hotswap_ka", "hotswap_kat")
 FIXED_CONDITIONS = ("idle_ks", "mixed_kq", "hotswap_kq", "hotswap_katq")
+INT8_CONDITIONS = ("mixed_k8", "hotswap_kat8")
+# each int8 arm against the fp16 arm it repeats on the int8 bank
+INT8_VS = {"mixed_k8": "mixed_k", "hotswap_kat8": "hotswap_kat"}
 
 
 def conditions(
-    kernel_ab: bool, swap_ab: bool = False, fixed_ab: bool = False
+    kernel_ab: bool,
+    swap_ab: bool = False,
+    fixed_ab: bool = False,
+    int8_ab: bool = False,
 ) -> tuple[str, ...]:
     out = CONDITIONS + (KERNEL_CONDITIONS if kernel_ab else ())
     out += SWAP_CONDITIONS if swap_ab else ()
-    return out + (FIXED_CONDITIONS if fixed_ab else ())
+    out += FIXED_CONDITIONS if fixed_ab else ()
+    return out + (INT8_CONDITIONS if int8_ab else ())
 
 
 def only(conds: tuple[str, ...], names: str | None) -> tuple[str, ...]:
@@ -129,6 +155,11 @@ def arm(cond: str) -> tuple[str, bool, bool, bool]:
     return name, "k" in suf, "a" in suf, "t" in suf
 
 
+def int8(cond: str) -> bool:
+    """Does the condition run on the int8 bank?"""
+    return "8" in cond.partition("_")[2]
+
+
 def levers(cond: str) -> tuple[bool, bool]:
     """(q/k/v deltas in one launch, all-base skip) for a condition."""
     suf = cond.partition("_")[2]
@@ -138,6 +169,8 @@ def levers(cond: str) -> tuple[bool, bool]:
 # host seconds inside the bank's load() and apply_pending() during the last
 # run_once's timed window (load() on the worker thread too, for a _t arm)
 LAST_HOST: dict = {}
+# every row's output tokens from the last run_once, in prompt order
+LAST_TOKENS: list = []
 
 
 def _swap(bank, k: int, pool) -> None:
@@ -191,6 +224,17 @@ def condition_rows(tps: dict[str, list[float]], launches: dict) -> dict[str, dic
     for c, r in kernel_vs_matmul(tps).items():
         rows[c]["vs_matmul"] = r
     return rows
+
+
+def token_agreement(want: list[list[int]], got: list[list[int]]) -> dict:
+    """Rows of got whose tokens equal want's, and per row the index of the
+    first token that differs (its length when none does)."""
+    first = []
+    for w, g in zip(want, got, strict=True):
+        n = next((i for i, (x, y) in enumerate(zip(w, g)) if x != y), None)
+        first.append(min(len(w), len(g)) if n is None else n)
+    same = sum(w == g for w, g in zip(want, got))
+    return {"rows": len(want), "identical": same, "first_diff": first}
 
 
 def rotation(conds: tuple[str, ...], run: int) -> tuple[str, ...]:
@@ -334,11 +378,14 @@ def run_once(runner, bank, cond, prompts, a, pool):
         bank.drain()
     bank.async_copy = False
     bank.skip_idle = False
+    LAST_TOKENS[:] = [list(r.output_tokens) for r in reqs]
     toks = sum(len(r.output_tokens) for r in reqs)
     return toks / wall, swaps, steps
 
 
-def refusal(steps: dict[str, dict], captured: bool) -> str | None:
+def refusal(
+    steps: dict[str, dict], captured: bool, launches: dict | None = None
+) -> str | None:
     """Why a --graphs result is not the graphed path, or None. Only when the
     state captured: off CUDA every step is eager by design. A condition that
     replayed no graph measured the eager fused step instead, and one with
@@ -369,6 +416,15 @@ def refusal(steps: dict[str, dict], captured: bool) -> str | None:
     ]
     if stray:
         why.append("all-base replays in an arm without the skip: " + ", ".join(stray))
+    # the int8 arms launch the int8 kernel and only it; no other arm does
+    for c, n in (launches or {}).items():
+        if int8(c) and (n.get("int8", 0) == 0 or n["int8"] != n["kernel"]):
+            why.append(
+                f"{c} did not launch only the int8 kernel "
+                f"({n.get('int8', 0)} of {n['kernel']}, {n['reference']} reference)"
+            )
+        elif not int8(c) and n.get("int8", 0):
+            why.append(f"{c} launched the int8 kernel {n['int8']} times")
     return "; ".join(why) or None
 
 
@@ -397,6 +453,11 @@ def parse_args(argv=None):
         action="store_true",
         help="also run idle_ks, mixed_kq, hotswap_kq, hotswap_katq",
     )
+    p.add_argument(
+        "--int8-ab",
+        action="store_true",
+        help="also run mixed_k8 and hotswap_kat8 on an int8 bank",
+    )
     p.add_argument("--only", default=None, help="comma-separated conditions")
     p.add_argument(
         "--graphs",
@@ -410,10 +471,176 @@ def parse_args(argv=None):
         p.error("--swap-ab compares against hotswap_k: it needs --kernel-ab")
     if a.fixed_ab and not a.swap_ab:
         p.error("--fixed-ab compares against hotswap_kat: it needs --swap-ab")
+    if a.int8_ab and not a.swap_ab:
+        p.error("--int8-ab compares against hotswap_kat: it needs --swap-ab")
     return a
 
 
+QUALITY_DOC = """What int8 adapter weights cost in output: each adapter's next-token
+logits from the fp16 bank against the same adapter from the int8 bank
+(LoRABank(quant="int8")), teacher-forced over one fixed text.
+
+The adapters are the study's (bench/lora_study.py: rank --rank on q/k/v/o,
+alpha 2 x rank, seed k, std 0.02). For every adapter, one row per adapter
+in chunks of --chunk, the model reads the same --tokens tokens three ways:
+the plain model, the fp16 bank and the int8 bank. Per adapter and pooled:
+
+    top1_int8      share of positions where int8's argmax equals fp16's
+    top1_adapter   share where fp16's argmax equals the plain model's: how
+                   much the adapter itself moves the output, the scale
+                   top1_int8 is read against
+    kl_int8        mean KL(fp16 || int8) over positions, in nats
+    kl_adapter     mean KL(fp16 || plain)
+    max_logit_diff the largest |fp16 - int8| logit
+
+The forward is the prefill path (the bank's gather, int8 dequantized to the
+model's dtype), not the decode kernel; the kernel's arithmetic against the
+same dequantized weights is tests/test_lora_int8.py's.
+
+    python -m bench.lora_study --quality --device cuda --label t4
+"""
+
+
+def quality_text(runner, n: int) -> list[int]:
+    """The first n tokens of the study's prompts, joined: held-out text no
+    adapter was fitted to (the adapters are random)."""
+    from bench.spec_draft_study import PROMPTS
+
+    flat = " ".join(p for g in PROMPTS.values() for p in g)
+    ids = list(runner.encode(flat))
+    while len(ids) < n:
+        ids += ids
+    return ids[:n]
+
+
+def pool_quality(rows: list[dict]) -> dict:
+    """The quality run's pooled figures over its adapters: means of top-1
+    and KL, the largest logit difference, the lowest int8 top-1."""
+    pooled = {
+        k: statistics.fmean(r[k] for r in rows)
+        for k in ("top1_int8", "top1_adapter", "kl_int8", "kl_adapter")
+    }
+    pooled["max_logit_diff"] = max(r["max_logit_diff"] for r in rows)
+    pooled["min_top1_int8"] = min(r["top1_int8"] for r in rows)
+    return pooled
+
+
+def logit_compare(ref: torch.Tensor, got: torch.Tensor) -> dict:
+    """ref, got: [rows, T, V] logits. Per row: top-1 agreement, mean KL(ref
+    || got) and the largest |ref - got|."""
+    ref, got = ref.float(), got.float()
+    lr, lg = ref.log_softmax(-1), got.log_softmax(-1)
+    kl = (lr.exp() * (lr - lg)).sum(-1).mean(-1)  # [rows]
+    top1 = (ref.argmax(-1) == got.argmax(-1)).float().mean(-1)
+    diff = (ref - got).abs().amax(dim=(1, 2))
+    return {"top1": top1.tolist(), "kl": kl.tolist(), "max_diff": diff.tolist()}
+
+
+def quality(runner, a) -> dict:
+    from server.lora import LoRABank, random_adapter
+
+    model = runner.model
+    pool = [
+        random_adapter(model, r=a.rank, alpha=2.0 * a.rank, seed=k, std=a.std)
+        for k in range(a.adapters)
+    ]
+    banks = {}
+    for q in (None, "int8"):
+        b = LoRABank(
+            model, max_adapters=a.adapters, max_rank=a.rank, kernel=False, quant=q
+        )
+        for k in range(a.adapters):
+            b.load(f"a{k}", pool[k])
+        # drain, not apply_pending: on CUDA the first loads copy async
+        # and land in slots only once their copy completes
+        b.drain()
+        b.detach()
+        banks[q] = b
+    ids = torch.tensor(quality_text(runner, a.tokens), device=runner.device)
+    rows = []
+    with torch.no_grad():
+        for lo in range(0, a.adapters, a.chunk):
+            names = [f"a{k}" for k in range(lo, min(lo + a.chunk, a.adapters))]
+            x = ids.expand(len(names), -1)
+            plain = model(input_ids=x, use_cache=False).logits
+            out = {}
+            for q, b in banks.items():
+                b.attach()
+                runner.lora = b
+                b.set_rows([b.slots[n] for n in names])
+                out[q] = model(input_ids=x, use_cache=False).logits
+                b.set_rows([0] * len(names))
+                b.detach()
+                runner.lora = None
+            i8 = logit_compare(out[None], out["int8"])
+            ad = logit_compare(out[None], plain)
+            for j, n in enumerate(names):
+                rows.append(
+                    {
+                        "adapter": n,
+                        "top1_int8": i8["top1"][j],
+                        "top1_adapter": ad["top1"][j],
+                        "kl_int8": i8["kl"][j],
+                        "kl_adapter": ad["kl"][j],
+                        "max_logit_diff": i8["max_diff"][j],
+                    }
+                )
+            del plain, out
+    pooled = pool_quality(rows)
+    pooled["slot_bytes"] = {
+        "fp": banks[None].slot_bytes(),
+        "int8": banks["int8"].slot_bytes(),
+    }
+    return {"pooled": pooled, "adapters": rows}
+
+
+def quality_main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=QUALITY_DOC.splitlines()[0])
+    p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    p.add_argument("--device", default=None)
+    p.add_argument("--adapters", type=int, default=50)
+    p.add_argument("--rank", type=int, default=16)
+    p.add_argument("--tokens", type=int, default=256)
+    p.add_argument("--std", type=float, default=0.02, help="the study's adapters")
+    p.add_argument("--chunk", type=int, default=5)
+    p.add_argument("--label", default=None)
+    p.add_argument("--out", default=None)
+    a = p.parse_args(argv)
+    from bench.spec_draft_study import environment
+    from server.model import ModelRunner
+
+    runner = ModelRunner(a.model, device=a.device)
+    res = quality(runner, a)
+    env = environment(a)
+    env.update(
+        model=a.model,
+        device=str(runner.device),
+        dtype=str(runner.dtype),
+        torch=torch.__version__,
+    )
+    out = {"env": env, "args": vars(a), **res}
+    name = "lora_int8_quality" + (f"_{a.label}" if a.label else "")
+    path = a.out or os.path.join(
+        os.path.dirname(__file__), "..", "results", f"{name}.json"
+    )
+    with open(path, "w") as f:
+        json.dump(out, f, indent=1)
+    pooled = res["pooled"]
+    print(
+        f"{a.adapters} adapters, {a.tokens} tokens: top-1 int8 vs fp16 "
+        f"{pooled['top1_int8']:.4f} (min {pooled['min_top1_int8']:.4f}), "
+        f"fp16 adapter vs plain {pooled['top1_adapter']:.4f}; KL int8 "
+        f"{pooled['kl_int8']:.2e}, adapter {pooled['kl_adapter']:.2e}"
+    )
+    print(f"wrote {os.path.normpath(path)}")
+    return 0
+
+
 def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--quality" in argv:
+        argv.remove("--quality")
+        return quality_main(argv)
     a = parse_args(argv)
     from server.lora import LoRABank, random_adapter
     from server.model import ModelRunner
@@ -425,14 +652,33 @@ def main(argv=None) -> int:
     bank = LoRABank(
         runner.model, max_adapters=a.adapters + spare, max_rank=a.rank, kernel=False
     )
-    conds = only(conditions(a.kernel_ab, a.swap_ab, a.fixed_ab), a.only)
+    conds = only(conditions(a.kernel_ab, a.swap_ab, a.fixed_ab, a.int8_ab), a.only)
     pool = [
         random_adapter(runner.model, r=a.rank, alpha=2.0 * a.rank, seed=k, std=0.02)
         for k in range(a.adapters)
     ]
     for k in range(a.adapters):
         bank.load(f"a{k}", pool[k])
-    bank.apply_pending()
+    # every load landed in its slot (on CUDA the first ones copy async)
+    bank.drain()
+    banks = {False: bank}
+    if any(int8(c) for c in conds):
+        # the int8 bank wraps the plain projections: built while the fp16
+        # bank is off the model, then the fp16 bank goes back on. Each
+        # condition attaches the bank it runs (run_once)
+        bank.detach()
+        banks[True] = LoRABank(
+            runner.model,
+            max_adapters=a.adapters + spare,
+            max_rank=a.rank,
+            kernel=False,
+            quant="int8",
+        )
+        for k in range(a.adapters):
+            banks[True].load(f"a{k}", pool[k])
+        banks[True].drain()
+        banks[True].detach()
+        bank.attach()
     from server.kernels import fused_rope_attention as fra
 
     if a.graphs:
@@ -474,18 +720,24 @@ def main(argv=None) -> int:
         env["graphs_captured"] = _graphs_on(runner)
         env["fused_attn"] = fra.served_flag(runner.model)
 
+    env["slot_bytes"] = {
+        ("int8" if q else "fp"): b.slot_bytes() for q, b in banks.items()
+    }
+
     small = argparse.Namespace(**{**vars(a), "max_tokens": 4})
     for cond in conds:  # warm every condition (MPS graph caches, Triton JIT)
-        run_once(runner, bank, cond, prompts[:2], small, pool)
-    if any(arm(c)[2] for c in conds):
+        run_once(runner, banks[int8(cond)], cond, prompts[:2], small, pool)
+    for q, b in banks.items():
+        if not any(arm(c)[2] and int8(c) == q for c in conds):
+            continue
         # the warmups swap nothing (4 tokens < --swap-every): fill the bank's
         # pinned pool once here, so no timed run pays for pinned allocation
-        bank.async_copy = True
-        bank.load("warm", pool[0])
-        bank.drain()
-        bank.unload("warm")
-        bank.drain()
-        bank.async_copy = False
+        b.async_copy = True
+        b.load("warm", pool[0])
+        b.drain()
+        b.unload("warm")
+        b.drain()
+        b.async_copy = False
 
     from bench.compare import GpuWatch, foreign_processes
     from bench.quiet import gate
@@ -493,8 +745,11 @@ def main(argv=None) -> int:
 
     tps = {c: [] for c in conds}
     launches = {
-        c: {"kernel": 0, "reference": 0, "qkv": 0, "qkv_reference": 0} for c in conds
+        c: {"kernel": 0, "reference": 0, "qkv": 0, "qkv_reference": 0, "int8": 0}
+        for c in conds
     }
+    tokens: dict[str, list] = {}
+    stable = {c: True for c in conds}
     steps = {c: {"graph": 0, "eager": 0, "alt": 0} for c in conds}
     attn = {}
     gates = []
@@ -507,11 +762,16 @@ def main(argv=None) -> int:
                 lora_delta.REFERENCE_CALLS,
                 lora_delta.QKV_CALLS,
                 lora_delta.QKV_REFERENCE_CALLS,
+                lora_delta.INT8_CALLS,
             )
             # the GPU's clock while it ran (None without nvidia-smi); the
             # samples include the state's graph capture before the timed loop
             with GpuWatch() as watch:
-                t, s, n = run_once(runner, bank, cond, prompts, a, pool)
+                t, s, n = run_once(runner, banks[int8(cond)], cond, prompts, a, pool)
+            if cond not in tokens:
+                tokens[cond] = [list(r) for r in LAST_TOKENS]
+            elif LAST_TOKENS != tokens[cond]:
+                stable[cond] = False
             gates[-1]["gpu_during"] = watch.summary()
             # the clock over the timed part alone (no capture, no restore)
             gates[-1]["gpu_timed"] = watch.summary_between(
@@ -536,6 +796,7 @@ def main(argv=None) -> int:
             launches[cond]["qkv_reference"] += (
                 lora_delta.QKV_REFERENCE_CALLS - before[3]
             )
+            launches[cond]["int8"] += lora_delta.INT8_CALLS - before[4]
             tps[cond].append(t)
             swaps = max(swaps, s)
         print(f"run {run}: " + "  ".join(f"{c} {tps[c][-1]:.1f}" for c in conds))
@@ -550,7 +811,7 @@ def main(argv=None) -> int:
     ab = {c: r["vs_matmul"] for c, r in rows.items() if "vs_matmul" in r}
     env["lora_kernel_cfg"] = bank.cfg
     env["lora_qkv_cfg"] = bank.qkv_cfg
-    why = refusal(steps, a.graphs and env["graphs_captured"])
+    why = refusal(steps, a.graphs and env["graphs_captured"], launches)
     out = {
         "valid": why is None,
         "invalid_reason": why,
@@ -558,6 +819,13 @@ def main(argv=None) -> int:
         "args": vars(a),
         "swaps_per_run": swaps,
         "conditions": rows,
+        "tokens": tokens,
+        "tokens_stable": stable,
+        "int8_vs_fp16": {
+            c: token_agreement(tokens[f], tokens[c])
+            for c, f in INT8_VS.items()
+            if c in tokens and f in tokens
+        },
     }
     name = "lora_study" + (f"_{a.label}" if a.label else "")
     path = a.out or os.path.join(
