@@ -297,3 +297,35 @@ def test_the_addendums_figures_are_the_committed_files():
     ):
         assert text in flat, text
     assert qb.C1[0] < 1e3 / c1 / graphed < qb.C1[1]
+
+
+# --- frozen at the push ---------------------------------------------------------
+
+ADDENDUM_END = (
+    16491  # the doc's bytes at PUSHED, session 1's outcome and session 2's prediction
+)
+PUSHED = "f2b120eb61d5efc2702a2e4af2606566974cccf4"
+# sha256 of the doc at PUSHED (git show PUSHED:docs/weight_quant_t4.md | shasum -a 256)
+ADDENDUM_SHA256 = "d711a061c8cbaa82e26f31164043f818e424409fdc9e9044fa26f3e8b6d5840c"
+
+
+def test_the_addendum_scorer_and_script_are_the_pushed_bytes():
+    import hashlib
+    import subprocess
+
+    data = DOC.read_bytes()
+    assert hashlib.sha256(data[:ADDENDUM_END]).hexdigest() == ADDENDUM_SHA256
+    assert len(data) == ADDENDUM_END or data[ADDENDUM_END:].startswith(
+        b"\n## 2026-12-2"
+    )
+    for path in (
+        "bench/weight_quant_t4b_summary.py",
+        "scripts/kaggle_weight_quant_t4b.py",
+    ):
+        pushed = subprocess.run(
+            ["git", "show", f"{PUSHED}:{path}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout
+        assert (ROOT / path).read_bytes() == pushed, path
