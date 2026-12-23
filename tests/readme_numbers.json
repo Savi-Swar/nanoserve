@@ -3213,7 +3213,10 @@
   },
   {
    "text": "25.1",
-   "expr": "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
+   "expr": [
+    "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
+    "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['speed']['1'][0]['tok_s']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -4710,6 +4713,31 @@
    "text": "6.0",
    "expr": "max(100*(1-r['constrained']['tokens']/r['plain']['tokens']) for r in j('results/constrained_t4/session/constrained_suite_t4.json')['ab']['rounds'])",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "13.360",
+   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['int8']['perplexity']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "13.350",
+   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['perplexity']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.984",
+   "expr": "j('results/weight_quant_t4/summary.json')['items']['2']['agreement']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "14.5",
+   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['int8']['speed']['1'][0]['tok_s']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "196",
+   "expr": "len(j('results/weight_quant_t4/session/weight_quant_t4_int4.json')['results']['int4']['quant_report']['skipped'])",
+   "fmt": "{:d}"
   }
  ]
 }

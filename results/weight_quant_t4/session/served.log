@@ -1,0 +1,10 @@
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<02:28,  2.27it/s]Loading weights:  33%|███▎      | 111/338 [00:00<00:00, 264.51it/s]Loading weights:  50%|█████     | 170/338 [00:00<00:00, 277.74it/s]Loading weights:  64%|██████▍   | 216/338 [00:00<00:00, 266.00it/s]Loading weights:  75%|███████▌  | 254/338 [00:01<00:00, 269.91it/s]Loading weights:  85%|████████▌ | 288/338 [00:01<00:00, 260.77it/s]Loading weights:  94%|█████████▍| 319/338 [00:01<00:00, 260.52it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 244.92it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:46,  1.49it/s]Loading weights:  47%|████▋     | 159/338 [00:00<00:00, 268.94it/s]Loading weights:  70%|███████   | 237/338 [00:01<00:00, 272.58it/s]Loading weights:  86%|████████▋ | 292/338 [00:01<00:00, 267.16it/s]Loading weights:  99%|█████████▉| 336/338 [00:01<00:00, 281.10it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 237.93it/s]

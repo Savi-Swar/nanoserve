@@ -1,0 +1,172 @@
+[{"stream_name":"stdout","time":1.269157239,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":1.269204137,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.2692085450000001,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.2692111,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":1.2692135580000001,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":1.270618422,"data":"\n"}
+,{"stream_name":"stdout","time":1.270633462,"data":"$ nvidia-smi  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.308388597,"data":"Wed Dec 23 04:32:04 2026       \n"}
+,{"stream_name":"stdout","time":1.308408598,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.3084150700000001,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.308418822,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.308422625,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.3084282219999999,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.308432743,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.308437064,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.3681456619999999,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.36816637,"data":"| N/A   48C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.368169756,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.368173043,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.368191696,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.368196435,"data":"| N/A   46C    P8              9W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.368204362,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.36820843,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.368904682,"data":"\n"}
+,{"stream_name":"stdout","time":1.368914926,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.368918649,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.3689223799999999,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.368926493,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.368930587,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.370494889,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.37051502,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.737357155,"data":"\n"}
+,{"stream_name":"stdout","time":1.737391552,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":8.117894885,"data":"\n"}
+,{"stream_name":"stdout","time":8.117932269,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":10.137774086,"data":"\n"}
+,{"stream_name":"stdout","time":10.13779986,"data":"$ git checkout -q 18e64fe6e46d0a1ee2388416c66476170469e572 \u0026\u0026 git log --oneline -1  [0.1 min]\n"}
+,{"stream_name":"stdout","time":10.404002806,"data":"18e64fe6 weight quant on the T4: int4 recorded, not scored; control's terms\n"}
+,{"stream_name":"stdout","time":10.452645276,"data":"\n"}
+,{"stream_name":"stdout","time":10.452664886,"data":"$ uv sync -q --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":62.668752299,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":62.668784389,"data":"{\"sha\":\"18e64fe6e46d0a1ee2388416c66476170469e572\",\"sha_pinned\":\"18e64fe6e46d0a1ee2388416c66476170469e572\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"capability\":\"(7, 5)\",\"nproc\":\"4\",\"minutes\":1.0}\n"}
+,{"stream_name":"stdout","time":62.668813534,"data":"===END===\n"}
+,{"stream_name":"stdout","time":62.671735213,"data":"bundle /kaggle/working/nanoserve_weight_quant_t4.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":62.671753915,"data":"\n"}
+,{"stream_name":"stdout","time":62.671759147,"data":"$ .venv/bin/python -m pytest -q -rs tests/test_weight_quant.py tests/test_weight_quant_served.py tests/test_engines_tiny.py  [1.0 min]\n"}
+,{"stream_name":"stdout","time":83.228493777,"data":"...............................................                          [100%]\n"}
+,{"stream_name":"stdout","time":83.22853643,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":83.228545796,"data":"tests/test_weight_quant_served.py: 2 warnings\n"}
+,{"stream_name":"stdout","time":83.228549408,"data":"tests/test_engines_tiny.py: 26 warnings\n"}
+,{"stream_name":"stdout","time":83.228552476,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":83.228574755,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":83.228578413,"data":"\n"}
+,{"stream_name":"stdout","time":83.22858169,"data":"tests/test_engines_tiny.py::test_burst_is_admitted_atomically_and_the_rest_shed\n"}
+,{"stream_name":"stdout","time":83.228585206,"data":"  /tmp/nanoserve/tests/test_engines_tiny.py:322: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":83.228588978,"data":"    return real(*a, **k)\n"}
+,{"stream_name":"stdout","time":83.228592333,"data":"\n"}
+,{"stream_name":"stdout","time":83.228595584,"data":"tests/test_engines_tiny.py::test_eos_ends_a_request_when_not_ignored\n"}
+,{"stream_name":"stdout","time":83.228598909,"data":"  /tmp/nanoserve/tests/test_engines_tiny.py:415: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":83.22861603,"data":"    out = real(*a, **k)\n"}
+,{"stream_name":"stdout","time":83.228618753,"data":"\n"}
+,{"stream_name":"stdout","time":83.228621235,"data":"tests/test_engines_tiny.py::test_stream_never_emits_a_split_character_placeholder\n"}
+,{"stream_name":"stdout","time":83.228623888,"data":"  /tmp/nanoserve/tests/test_engines_tiny.py:440: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":83.228626766,"data":"    out = real(*a, **k)\n"}
+,{"stream_name":"stdout","time":83.228629244,"data":"\n"}
+,{"stream_name":"stdout","time":83.228631663,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":83.228634245,"data":"47 passed, 31 warnings in 19.42s\n"}
+,{"stream_name":"stdout","time":84.198291768,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":84.198327238,"data":"{\"rc\":0,\"ok\":true,\"last\":\"47 passed, 31 warnings in 19.42s\",\"failed\":[],\"minutes\":1.4,\"part_minutes\":0.4}\n"}
+,{"stream_name":"stdout","time":84.198334738,"data":"===END===\n"}
+,{"stream_name":"stdout","time":84.200482573,"data":"bundle /kaggle/working/nanoserve_weight_quant_t4.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":84.201417723,"data":"\n"}
+,{"stream_name":"stdout","time":84.201441525,"data":"$ .venv/bin/python -m bench.weight_quant_study --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --batches 1 --steps 5 --reps 1 --gen 64 --modes none int8 --label t4_int8  [1.4 min]\n"}
+,{"stream_name":"stdout","time":89.276056541,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":90.445466005,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":114.51439003,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:16,  1.72it/s]\rLoading weights:  43%|████▎     | 147/338 [00:00\u003c00:00, 278.27it/s]\rLoading weights:  65%|██████▍   | 219/338 [00:00\u003c00:00, 266.50it/s]\rLoading weights:  80%|███████▉  | 270/338 [00:01\u003c00:00, 271.85it/s]\rLoading weights:  92%|█████████▏| 312/338 [00:01\u003c00:00, 278.76it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 243.52it/s]\n"}
+,{"stream_name":"stdout","time":115.874328421,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":115.895777668,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":115.89580318,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":116.215462792,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":126.528591626,"data":"environment: {\"date\": \"2026-12-23T04:33+00:00\", \"model\": \"Qwen/Qwen2.5-1.5B-Instruct\", \"device\": \"cuda\", \"dtype\": \"torch.float16\", \"torch\": \"2.15.0+cu132\", \"git\": \"18e64fe6\", \"git_dirty\": false, \"bench_lock\": null, \"bg_work\": null, \"fused_attn\": \"0\", \"load_avg\": [2.5537109375, 1.0087890625, 0.42333984375], \"foreign_cpu\": [], \"foreign_mem\": [], \"swap_used_mb\": 0.0, \"mem_available_mb\": 0.0, \"isolated_loads\": true}\n"}
+,{"stream_name":"stdout","time":130.33847282,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":133.72545723,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:56,  1.91it/s]\rLoading weights:  40%|███▉      | 135/338 [00:00\u003c00:00, 264.73it/s]\rLoading weights:  57%|█████▋    | 191/338 [00:00\u003c00:00, 276.85it/s]\rLoading weights:  70%|██████▉   | 235/338 [00:01\u003c00:00, 267.12it/s]\rLoading weights:  80%|████████  | 272/338 [00:01\u003c00:00, 263.82it/s]\rLoading weights:  90%|█████████ | 305/338 [00:01\u003c00:00, 260.82it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 243.11it/s]\n"}
+,{"stream_name":"stdout","time":135.07915683,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":135.079181294,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":135.439152748,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":136.393341928,"data":"none: 2944 MiB, ppl 13.350, agreement 0.996\n"}
+,{"stream_name":"stdout","time":137.115123014,"data":"USDT:2026-12-23 04:34:19 401:401 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":137.499350897,"data":"USDT:2026-12-23 04:34:20 401:401 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":140.734459526,"data":"  rep 0 none B=1: 39.8 ms/step (39.1-41.9), 25.1 tok/s, load 2.0\n"}
+,{"stream_name":"stdout","time":146.076049783,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":149.363188564,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:19,  1.69it/s]\rLoading weights:  40%|████      | 136/338 [00:00\u003c00:00, 260.10it/s]\rLoading weights:  62%|██████▏   | 211/338 [00:00\u003c00:00, 262.96it/s]\rLoading weights:  78%|███████▊  | 264/338 [00:01\u003c00:00, 271.35it/s]\rLoading weights:  91%|█████████ | 308/338 [00:01\u003c00:00, 264.69it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 236.90it/s]\n"}
+,{"stream_name":"stdout","time":151.105847703,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":151.105870315,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":151.517758923,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":167.167885657,"data":"int8: 1696 MiB, ppl 13.360, agreement 0.984\n"}
+,{"stream_name":"stdout","time":169.752101305,"data":"USDT:2026-12-23 04:34:52 425:425 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":170.233546364,"data":"USDT:2026-12-23 04:34:53 425:425 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":174.717420586,"data":"  rep 0 int8 B=1: 69.1 ms/step (69.0-69.3), 14.5 tok/s, load 1.6\n"}
+,{"stream_name":"stdout","time":176.365170689,"data":"\n"}
+,{"stream_name":"stdout","time":176.365210612,"data":"| mode | weights MiB | perplexity | top-1 agreement | B=1 tok/s |\n"}
+,{"stream_name":"stdout","time":176.365228125,"data":"|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":176.365232788,"data":"| none | 2944 | 13.350 | 0.996 | 25.1 (25.1–25.1) |\n"}
+,{"stream_name":"stdout","time":176.36523804,"data":"| int8 | 1696 | 13.360 (+0.1%) | 0.984 | 14.5 (14.5–14.5) |\n"}
+,{"stream_name":"stdout","time":176.365242323,"data":"wrote /tmp/nanoserve/results/weight_quant_t4_int8.json\n"}
+,{"stream_name":"stdout","time":176.736063663,"data":"===RESULT quality8===\n"}
+,{"stream_name":"stdout","time":176.736089813,"data":"{\"rc\":0,\"tail\":[],\"none\":{\"perplexity\":13.350250244140625,\"top1_agreement\":[0.984375,1.0,1.0,1.0],\"bytes\":3087429120},\"int8\":{\"perplexity\":13.359658241271973,\"top1_agreement\":[0.96875,0.984375,0.984375,1.0],\"bytes\":1778523648},\"minutes\":2.9,\"part_minutes\":1.5}\n"}
+,{"stream_name":"stdout","time":176.736100392,"data":"===END===\n"}
+,{"stream_name":"stdout","time":176.738932925,"data":"bundle /kaggle/working/nanoserve_weight_quant_t4.tar.gz: 3 KB\n"}
+,{"stream_name":"stdout","time":176.738945744,"data":"\n"}
+,{"stream_name":"stdout","time":176.738953811,"data":"$ .venv/bin/python -m bench.weight_quant_study --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --batches 1 --steps 5 --reps 1 --gen 64 --modes none int4 --label t4_int4  [2.9 min]\n"}
+,{"stream_name":"stdout","time":182.39023913,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":185.721167416,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:44,  2.05it/s]\rLoading weights:  33%|███▎      | 113/338 [00:00\u003c00:00, 253.73it/s]\rLoading weights:  53%|█████▎    | 178/338 [00:00\u003c00:00, 262.86it/s]\rLoading weights:  67%|██████▋   | 226/338 [00:01\u003c00:00, 258.97it/s]\rLoading weights:  78%|███████▊  | 265/338 [00:01\u003c00:00, 265.86it/s]\rLoading weights:  89%|████████▉ | 301/338 [00:01\u003c00:00, 265.66it/s]\rLoading weights:  99%|█████████▉| 334/338 [00:01\u003c00:00, 264.84it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 238.60it/s]\n"}
+,{"stream_name":"stdout","time":187.163272283,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":187.184074021,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":187.184096767,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":187.504178523,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":197.499737098,"data":"environment: {\"date\": \"2026-12-23T04:35+00:00\", \"model\": \"Qwen/Qwen2.5-1.5B-Instruct\", \"device\": \"cuda\", \"dtype\": \"torch.float16\", \"torch\": \"2.15.0+cu132\", \"git\": \"18e64fe6\", \"git_result_paths\": [\"results/weight_quant_t4_int8.json\"], \"git_dirty\": false, \"bench_lock\": null, \"bg_work\": null, \"fused_attn\": \"0\", \"load_avg\": [2.0419921875, 1.11865234375, 0.5068359375], \"foreign_cpu\": [[\"python\", 20.4]], \"foreign_mem\": [], \"swap_used_mb\": 0.0, \"mem_available_mb\": 0.0, \"isolated_loads\": true}\n"}
+,{"stream_name":"stdout","time":201.348195546,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":204.666188635,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:40,  2.10it/s]\rLoading weights:  37%|███▋      | 126/338 [00:00\u003c00:00, 289.67it/s]\rLoading weights:  59%|█████▉    | 200/338 [00:00\u003c00:00, 276.06it/s]\rLoading weights:  75%|███████▍  | 252/338 [00:01\u003c00:00, 282.76it/s]\rLoading weights:  88%|████████▊ | 296/338 [00:01\u003c00:00, 273.25it/s]\rLoading weights:  99%|█████████▊| 333/338 [00:01\u003c00:00, 275.35it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 251.97it/s]\n"}
+,{"stream_name":"stdout","time":206.03884669,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":206.038873498,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":206.407892206,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":207.357386999,"data":"none: 2944 MiB, ppl 13.350, agreement 0.996\n"}
+,{"stream_name":"stdout","time":208.068244072,"data":"USDT:2026-12-23 04:35:30 484:484 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":208.443604132,"data":"USDT:2026-12-23 04:35:31 484:484 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":211.782651026,"data":"  rep 0 none B=1: 39.3 ms/step (38.8-40.2), 25.4 tok/s, load 2.1\n"}
+,{"stream_name":"stdout","time":217.105845718,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":220.424239747,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:01,  1.86it/s]\rLoading weights:  37%|███▋      | 124/338 [00:00\u003c00:00, 253.97it/s]\rLoading weights:  56%|█████▌    | 190/338 [00:00\u003c00:00, 261.99it/s]\rLoading weights:  71%|███████   | 239/338 [00:01\u003c00:00, 268.24it/s]\rLoading weights:  83%|████████▎ | 280/338 [00:01\u003c00:00, 256.49it/s]\rLoading weights:  93%|█████████▎| 315/338 [00:01\u003c00:00, 256.76it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 237.73it/s]\n"}
+,{"stream_name":"stdout","time":222.669558324,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":222.669584961,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":222.934916186,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":223.885947424,"data":"int4: 2944 MiB, ppl 13.350, agreement 0.996\n"}
+,{"stream_name":"stdout","time":224.581782381,"data":"USDT:2026-12-23 04:35:47 508:508 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":224.959769913,"data":"USDT:2026-12-23 04:35:47 508:508 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":228.17190844,"data":"  rep 0 int4 B=1: 39.4 ms/step (38.7-40.1), 25.4 tok/s, load 2.2\n"}
+,{"stream_name":"stdout","time":229.728165577,"data":"\n"}
+,{"stream_name":"stdout","time":229.728194511,"data":"| mode | weights MiB | perplexity | top-1 agreement | B=1 tok/s |\n"}
+,{"stream_name":"stdout","time":229.728198704,"data":"|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":229.728201756,"data":"| none | 2944 | 13.350 | 0.996 | 25.4 (25.4–25.4) |\n"}
+,{"stream_name":"stdout","time":229.728214588,"data":"| int4 | 2944 | 13.350 (+0.0%) | 0.996 | 25.4 (25.4–25.4) |\n"}
+,{"stream_name":"stdout","time":229.728231554,"data":"wrote /tmp/nanoserve/results/weight_quant_t4_int4.json\n"}
+,{"stream_name":"stdout","time":230.107791457,"data":"===RESULT quality4===\n"}
+,{"stream_name":"stdout","time":230.107815198,"data":"{\"rc\":0,\"tail\":[],\"none\":{\"perplexity\":13.350250244140625,\"top1_agreement\":[0.984375,1.0,1.0,1.0],\"bytes\":3087429120},\"int4\":{\"perplexity\":13.350250244140625,\"top1_agreement\":[0.984375,1.0,1.0,1.0],\"bytes\":3087429120},\"minutes\":3.8,\"part_minutes\":0.9}\n"}
+,{"stream_name":"stdout","time":230.107822491,"data":"===END===\n"}
+,{"stream_name":"stdout","time":230.111705202,"data":"bundle /kaggle/working/nanoserve_weight_quant_t4.tar.gz: 6 KB\n"}
+,{"stream_name":"stdout","time":230.111739452,"data":"\n"}
+,{"stream_name":"stdout","time":230.111746963,"data":"$ .venv/bin/python -m bench.weight_quant_served --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engine paged_fused_graph --modes int8 --concurrency 1 8 --rounds 6 --waves 8 --max-tokens 128 --max-batch 8 --out /kaggle/working/out/weight_quant_served_t4.json  [3.8 min]\n"}
+,{"stream_name":"stdout","time":233.368513374,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":234.447836208,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":237.689569024,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:28,  2.27it/s]\rLoading weights:  33%|███▎      | 111/338 [00:00\u003c00:00, 264.51it/s]\rLoading weights:  50%|█████     | 170/338 [00:00\u003c00:00, 277.74it/s]\rLoading weights:  64%|██████▍   | 216/338 [00:00\u003c00:00, 266.00it/s]\rLoading weights:  75%|███████▌  | 254/338 [00:01\u003c00:00, 269.91it/s]\rLoading weights:  85%|████████▌ | 288/338 [00:01\u003c00:00, 260.77it/s]\rLoading weights:  94%|█████████▍| 319/338 [00:01\u003c00:00, 260.52it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 244.92it/s]\n"}
+,{"stream_name":"stdout","time":240.401402952,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":240.401430094,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":264.43325507,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":264.433291326,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":265.183544323,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":265.183573379,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":270.31969131,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:46,  1.49it/s]\rLoading weights:  47%|████▋     | 159/338 [00:00\u003c00:00, 268.94it/s]\rLoading weights:  70%|███████   | 237/338 [00:01\u003c00:00, 272.58it/s]\rLoading weights:  86%|████████▋ | 292/338 [00:01\u003c00:00, 267.16it/s]\rLoading weights:  99%|█████████▉| 336/338 [00:01\u003c00:00, 281.10it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 237.93it/s]\n"}
+,{"stream_name":"stdout","time":2030.112947786,"data":"TIMEOUT after 1800 s: set -o pipefail; ( .venv/bin/python -m bench.weight_quant_served --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engine paged_fused_graph --modes int8 --concurrency 1 8 --rounds 6 --waves 8 --max-tokens 128 --max-batch 8 --out /kaggle/working/out/weight_quant_served_t4.json ) 2\u003e\u00261 | tee /kaggle/working/out/served.log\n"}
+,{"stream_name":"stdout","time":2030.114621687,"data":"===RESULT served===\n"}
+,{"stream_name":"stdout","time":2030.114643757,"data":"{\"rc\":124,\"arms\":null,\"errors\":null,\"ratio\":{},\"minutes\":33.8,\"part_minutes\":30.0,\"missing\":\"FileNotFoundError(2, 'No such file or directory')\"}\n"}
+,{"stream_name":"stdout","time":2030.114650738,"data":"===END===\n"}
+,{"stream_name":"stdout","time":2030.119815851,"data":"bundle /kaggle/working/nanoserve_weight_quant_t4.tar.gz: 6 KB\n"}
+,{"stream_name":"stdout","time":2030.119831568,"data":"\n"}
+,{"stream_name":"stdout","time":2030.119837053,"data":"ALL DONE in 33.8 min; bundle at /kaggle/working/nanoserve_weight_quant_t4.tar.gz\n"}
+,{"stream_name":"stderr","time":2032.665448643,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":2032.665491155,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":2033.015221336,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":2033.015256598,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":2034.358211965,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":2035.570102375,"data":"[NbConvertApp] Writing 317584 bytes to __results__.html\n"}
+]

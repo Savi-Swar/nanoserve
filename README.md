@@ -1558,6 +1558,17 @@ the load rose to 2.9).
   with perplexity 11.340 against 11.329, and int4 to 2000 MiB for 13.127,
   15.8% more ([results/weight_quant_3b.json](results/weight_quant_3b.json)).
   The 3B speeds are not reported: the machine swapped during that run.
+  On a T4 (`Qwen/Qwen2.5-1.5B-Instruct`, a scored Kaggle session) the row
+  was not called: the served A/B against fp16 ran into its 30-minute cap
+  and wrote no figures. int8 held quality on CUDA, perplexity 13.360
+  against 13.350 and top-1 agreement 0.984; int4 did not run (torch has no
+  int4 kernel for the T4's compute capability 7.5; 0 of 196 projections
+  converted); and in the quality step's eager engine int8 decoded at 14.5
+  tok/s against fp16's 25.1 at batch 1, one unpredicted repetition
+  ([docs/weight_quant_t4.md](docs/weight_quant_t4.md), predicted before
+  the session; [results](results/weight_quant_t4/summary.json)). The
+  roadmap's 7B to 8B row at concurrency 32 against vLLM stays open: a 7B
+  model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.
 - **JSON-schema constrained decoding.** 1,000 random nested schemas,
   every output validated with jsonschema:
   0 violations, constrained decoding at 24.8 tok/s

@@ -1,0 +1,31 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<02:44,  2.05it/s]Loading weights:  33%|███▎      | 113/338 [00:00<00:00, 253.73it/s]Loading weights:  53%|█████▎    | 178/338 [00:00<00:00, 262.86it/s]Loading weights:  67%|██████▋   | 226/338 [00:01<00:00, 258.97it/s]Loading weights:  78%|███████▊  | 265/338 [00:01<00:00, 265.86it/s]Loading weights:  89%|████████▉ | 301/338 [00:01<00:00, 265.66it/s]Loading weights:  99%|█████████▉| 334/338 [00:01<00:00, 264.84it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 238.60it/s]
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+environment: {"date": "2026-12-23T04:35+00:00", "model": "Qwen/Qwen2.5-1.5B-Instruct", "device": "cuda", "dtype": "torch.float16", "torch": "2.15.0+cu132", "git": "18e64fe6", "git_result_paths": ["results/weight_quant_t4_int8.json"], "git_dirty": false, "bench_lock": null, "bg_work": null, "fused_attn": "0", "load_avg": [2.0419921875, 1.11865234375, 0.5068359375], "foreign_cpu": [["python", 20.4]], "foreign_mem": [], "swap_used_mb": 0.0, "mem_available_mb": 0.0, "isolated_loads": true}
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<02:40,  2.10it/s]Loading weights:  37%|███▋      | 126/338 [00:00<00:00, 289.67it/s]Loading weights:  59%|█████▉    | 200/338 [00:00<00:00, 276.06it/s]Loading weights:  75%|███████▍  | 252/338 [00:01<00:00, 282.76it/s]Loading weights:  88%|████████▊ | 296/338 [00:01<00:00, 273.25it/s]Loading weights:  99%|█████████▊| 333/338 [00:01<00:00, 275.35it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 251.97it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+none: 2944 MiB, ppl 13.350, agreement 0.996
+USDT:2026-12-23 04:35:30 484:484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 04:35:31 484:484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  rep 0 none B=1: 39.3 ms/step (38.8-40.2), 25.4 tok/s, load 2.1
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:01,  1.86it/s]Loading weights:  37%|███▋      | 124/338 [00:00<00:00, 253.97it/s]Loading weights:  56%|█████▌    | 190/338 [00:00<00:00, 261.99it/s]Loading weights:  71%|███████   | 239/338 [00:01<00:00, 268.24it/s]Loading weights:  83%|████████▎ | 280/338 [00:01<00:00, 256.49it/s]Loading weights:  93%|█████████▎| 315/338 [00:01<00:00, 256.76it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 237.73it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+int4: 2944 MiB, ppl 13.350, agreement 0.996
+USDT:2026-12-23 04:35:47 508:508 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 04:35:47 508:508 SyncActivityProfilerHandler.cpp:46] profiler_stop
+  rep 0 int4 B=1: 39.4 ms/step (38.7-40.1), 25.4 tok/s, load 2.2
+
+| mode | weights MiB | perplexity | top-1 agreement | B=1 tok/s |
+|---|---|---|---|---|
+| none | 2944 | 13.350 | 0.996 | 25.4 (25.4–25.4) |
+| int4 | 2944 | 13.350 (+0.0%) | 0.996 | 25.4 (25.4–25.4) |
+wrote /tmp/nanoserve/results/weight_quant_t4_int4.json

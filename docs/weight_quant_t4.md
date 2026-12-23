@@ -118,3 +118,53 @@ limit is $0.
 A session that fails in setup or in a step for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at the
 same commit. A dated addendum says so before the rerun's results are read.
+
+## 2026-12-23: the outcome
+
+The session ran at `18e64fe6` on one Kaggle T4 (compute capability 7.5,
+torch 2.15.0+cu132) for 33.8 minutes (`results/weight_quant_t4/session/`).
+Setup was clean, 47 tests passed, and both quality runs returned rc 0. The
+served run did not finish: it loaded both models and then ran into its
+30-minute cap (rc 124). The harness wrote its results file only at the
+end, so the served run left no figures. Scored by the frozen scorer
+(`results/weight_quant_t4/summary.json`), the row is **not called**.
+
+| item | prediction | result | hit |
+| ---- | ---------- | ------ | --- |
+| 1 | the session runs as written | the served run hit its cap, rc 124, no file | no |
+| 2 | int8 perplexity 0.99 to 1.01 times fp16's, top-1 agreement at least 0.97 | 1.0007 times (13.360 against 13.350), agreement 0.984 | yes |
+| 3 | at concurrency 1, int8 over fp16 0.85 to 1.65 | no data | no |
+| 4 | at concurrency 8, the same 0.45 to 1.30 | no data | no |
+| 5 | the row: met | not called | no |
+
+int8 passes the quality bar on CUDA: perplexity 1.0007 times fp16's, and
+mean top-1 agreement 0.984 against fp16's own 0.996 on its reference. The
+row needed a speed result as well, and the session has none.
+
+**int4: not run: sm75.** The int4 quality run returned rc 0, but it did not
+measure int4. Each of the 196 projections failed to convert with "CUDA
+error: named symbol not found" (torch 2.15 has no int4 kernel for compute
+capability 7.5), `quantize_model` skipped all of them, and the "int4"
+model was the fp16 one: the same bytes and the same perplexity, 13.350
+(`weight_quant_t4_int4.json`, `quant_report`: 0 layers, 196 skipped). The
+frozen scorer's `int4.status` reads "ran" because it looks at the rc only;
+the status recorded here is "not run: sm75". int4 decides nothing.
+
+**Why the served run ran out of time (not scored).** The quality step also
+times decode in the eager paged engine, at batch 1, one repetition of 5
+steps. There, int8 decoded at 14.5 tokens/s and fp16 at 25.1, 0.58 times.
+That suggests torch's int8 kernel (`aten._weight_int8pack_mm`) costs more
+per step on this card than reading the fp16 weights it replaces, the
+opposite of the Mac. The served run decodes about 55,000 tokens per arm over both
+concurrencies, about 110,000 in all; at that speed, and slower still at concurrency 8 where the
+Mac already lost, the int8 arm alone could take most of the 30 minutes.
+That is a likely cause, not a measured one: the served run printed
+nothing until its end. The eager figure is one repetition and was not
+predicted, so it makes no claim. It points away from the speedup at
+concurrency 1 that the row needed.
+
+**What changes.** A served run should write its file and print after every
+round, so a cap leaves the rounds it finished; this one did not. The
+README names this a 1.5B result on a T4, not called. The roadmap's row for
+a 7B to 8B model at concurrency 32 against vLLM stays open: a 7B model in
+fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.

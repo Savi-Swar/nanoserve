@@ -376,3 +376,113 @@ def test_the_prediction_scorer_and_script_are_the_pushed_bytes():
             check=True,
         ).stdout
         assert (ROOT / path).read_bytes() == pushed, path
+
+
+# --- the outcome ----------------------------------------------------------------
+
+RES = ROOT / "results" / "weight_quant_t4"
+
+
+def _outcome_flat() -> str:
+    text = DOC.read_text()
+    return re.sub(
+        r" +\|",
+        " |",
+        " ".join(text[text.index("## 2026-12-23: the outcome") :].split()),
+    )
+
+
+def test_the_summary_is_the_frozen_scorers_output_on_the_session():
+    got = qs.summarize(str(RES / "session"), PUSHED[:12])
+    assert json.loads(json.dumps(got)) == json.loads((RES / "summary.json").read_text())
+    s = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert s["sha"] == s["sha_pinned"] == PUSHED and s["dirty"] == ""
+    assert {k: v["hit"] for k, v in got["items"].items()} == {
+        "1": False, "2": True, "3": False, "4": False, "5": False,
+    }  # fmt: skip
+    assert got["row"]["row"] == "not called" and got["row"]["quality_bar"]
+    bad = [k for k, ok in got["items"]["1"]["checks"].items() if not ok]
+    assert bad == ["served_rc", "served_as_written", "int8_served", "rounds"]
+
+
+def test_the_outcome_states_the_files():
+    d = RES / "session"
+    setup = json.loads((d / "setup.result.json").read_text())
+    tests = json.loads((d / "tests.result.json").read_text())
+    served = json.loads((d / "served.result.json").read_text())
+    q8 = json.loads((d / qs.QUALITY8_JSON).read_text())["results"]
+    q4 = json.loads((d / qs.QUALITY4_JSON).read_text())["results"]
+    summ = json.loads((RES / "summary.json").read_text())
+    i2 = summ["items"]["2"]
+    rep = q4["int4"]["quant_report"]
+    errs = {x.split(": ", 1)[1].splitlines()[0] for x in rep["skipped"]}
+    assert rep["layers"] == 0 and errs == {"CUDA error: named symbol not found"}
+    assert q4["int4"]["bytes"] == q4["none"]["bytes"]
+    assert q4["int4"]["perplexity"] == q4["none"]["perplexity"]
+    assert summ["unscored"]["int4"]["status"] == "ran"  # the rc only
+    e8, e16 = q8["int8"]["speed"]["1"][0]["tok_s"], q8["none"]["speed"]["1"][0]["tok_s"]
+    agree16 = sum(q8["none"]["top1_agreement"]) / len(q8["none"]["top1_agreement"])
+    per_arm = sum(
+        max(c, 2) * 16 + qs.SERVED_ARGS["rounds"] * qs.SERVED_ARGS["waves"] * c * 128
+        for c in qs.SERVED_ARGS["concurrency"]
+    )
+    assert (served["rc"], served["part_minutes"], served["minutes"]) == (
+        124,
+        30.0,
+        33.8,
+    )
+    assert setup["capability"] == "(7, 5)" and setup["torch"] == "2.15.0+cu132"
+    flat = _outcome_flat()
+    for text in (
+        f"(compute capability 7.5, torch {setup['torch']}) for {served['minutes']} minutes",
+        f"{tests['last'].split()[0]} tests passed, and both quality runs returned rc 0",
+        "ran into its 30-minute cap (rc 124)",
+        "Scored by the frozen scorer (`results/weight_quant_t4/summary.json`), the row "
+        "is **not called**.",
+        f"| 2 | int8 perplexity 0.99 to 1.01 times fp16's, top-1 agreement at least 0.97 | "
+        f"{i2['ppl_ratio']:.4f} times ({q8['int8']['perplexity']:.3f} against "
+        f"{q8['none']['perplexity']:.3f}), agreement {i2['agreement']:.3f} | yes |",
+        "| 1 | the session runs as written | the served run hit its cap, rc 124, no file | no |",
+        "| 5 | the row: met | not called | no |",
+        f"mean top-1 agreement {i2['agreement']:.3f} against fp16's own {agree16:.3f}",
+        f'Each of the {len(rep["skipped"])} projections failed to convert with "CUDA '
+        'error: named symbol not found"',
+        f"the same bytes and the same perplexity, {q4['none']['perplexity']:.3f}",
+        f"`quant_report`: 0 layers, {len(rep['skipped'])} skipped",
+        'the status recorded here is "not run: sm75". int4 decides nothing.',
+        f"int8 decoded at {e8:.1f} tokens/s and fp16 at {e16:.1f}, {e8 / e16:.2f} times",
+        f"about {round(per_arm, -3):,.0f} tokens per arm over both concurrencies, about "
+        f"{round(2 * per_arm, -4):,.0f} in all",
+        "That is a likely cause, not a measured one",
+        "The eager figure is one repetition and was not predicted, so it makes no claim.",
+        "It points away from the speedup at concurrency 1 that the row needed.",
+        "a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.",
+    ):
+        assert text in flat, text
+    for word in (
+        "would have",
+        "row met",
+        "is met",
+        "int8 is a speedup",
+        "is faster than fp16",
+    ):
+        assert word not in flat, word
+
+
+def test_the_readme_states_the_files():
+    q8 = json.loads((RES / "session" / qs.QUALITY8_JSON).read_text())["results"]
+    summ = json.loads((RES / "summary.json").read_text())
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    for text in (
+        "On a T4 (`Qwen/Qwen2.5-1.5B-Instruct`, a scored Kaggle session) the row was "
+        "not called: the served A/B against fp16 ran into its 30-minute cap and wrote "
+        "no figures.",
+        f"perplexity {q8['int8']['perplexity']:.3f} against {q8['none']['perplexity']:.3f} "
+        f"and top-1 agreement {summ['items']['2']['agreement']:.3f}",
+        "0 of 196 projections converted",
+        f"int8 decoded at {q8['int8']['speed']['1'][0]['tok_s']:.1f} tok/s against fp16's "
+        f"{q8['none']['speed']['1'][0]['tok_s']:.1f} at batch 1, one unpredicted repetition",
+        "The roadmap's 7B to 8B row at concurrency 32 against vLLM stays open: a 7B "
+        "model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.",
+    ):
+        assert text in readme, text
