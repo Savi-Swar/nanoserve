@@ -501,6 +501,10 @@ def test_the_doc_quotes_the_gpu_logs_and_the_rehearsal():
         )
         assert f"{100 * (m / h - 1):+.1f}%" == more and more in fix
     assert min(tp[s.VL]) > max(th[s.VL])
+    assert (
+        f"all {len(tp[s.VL])} of its session runs were slower than all "
+        f"{len(th[s.VL])} of its rehearsal runs"
+    ) in fix
     assert min(tp[s.NV]) < min(th[s.NV])
     fastest = max((r for a, r in runs if a == s.NV), key=lambda r: r["tokens_per_s"])
     assert (
