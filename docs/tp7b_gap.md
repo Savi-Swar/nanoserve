@@ -433,3 +433,122 @@ about 1.4 to 1.8 ms of a 55 to 57 ms step.
   greedy-only local argmax would move 32 × 2 values, not 4.9 MB.
 - **The all-reduce and the loop's host work:** both stand as the profile
   found them.
+
+## The clocks (2026-12-23, after the outcome)
+
+Control asked what set vLLM's 653 MHz:
+- **The power cap biting on vLLM's own kernels:** a property of the
+  workload on a 70 W T4.
+- **Thermal or host throttling:** a property of this host.
+
+**What the logs show.** `bench.compare` samples GPU 0 during every timed
+run and decodes every throttle reason nvidia-smi reports. This covers the
+four sessions on these GPUs: PR 108's rehearsal and scored session, and
+this row's profile and scored session.
+- **Throttle reasons:** in every sampled run, the only reason active was
+  `sw_power_cap`. Not one run showed `hw_slowdown`, `sw_thermal`,
+  `hw_thermal` or `hw_power_brake`.
+- **Power:** the mean per run was 63.3 to 66.4 W here and 64.8 to 68.6 W in
+  PR 108's scored session, against a 70 W limit in both.
+- **Temperature:** the maximum per run was 75 to 82 °C here and 74 to
+  80 °C in PR 108's session.
+- **At session start:** on both hosts GPU 0 idled at 10 to 11 W and 58 to
+  59 °C, with the same 70 W limit.
+- **Clock ratio:** vLLM's GPU 0 clock over nanoserve's, per round, was 0.92
+  to 0.95 in PR 108's session and 0.64 to 0.69 here.
+
+**What that answers.**
+- **The cap set the clocks.** In both sessions, for both engines, the clocks
+  were what the power cap left. No thermal or other host throttle shows.
+- **It bit harder on vLLM.** At about the same power, vLLM ran at lower
+  clocks than nanoserve on both hosts. That fits kernels that draw more
+  power per clock, but no session measured it.
+- **The same watts bought fewer MHz on this host.** vLLM ran at a mean
+  1,138 MHz in PR 108's session and 653 here; nanoserve at 1,209 and 991.
+  That is a property of the GPU: its leakage and voltage at temperature.
+  nvidia-smi did not record those here; this GPU's peaks ran up to 2 °C
+  hotter (82 against 80 °C).
+- **Not answered:** why this GPU cut vLLM's clocks so much more than
+  nanoserve's.
+
+So the mechanism is the workload under a 70 W cap, and how hard it bites
+depends on the host. A host like this one favours nanoserve in the ratio.
+
+### How the README states the result
+
+Following Control: "met on this host; vLLM ran at much lower clocks than
+nanoserve; the split head alone saves about X ms of GPU time per step on
+the same host", without crediting the change from PR 108's 0.883 to the
+fix. X is 1.8 ms: the GEMM saving averaged over both replicated runs
+(3.36 ms), less the gather (1.56 ms). The step medians are both given,
+6.84 and 1.42 ms against the two replicated runs, not only the lower one.
+
+## The replication (pre-registered 2026-12-23, secondary)
+
+Written before `scripts/kaggle_tp7b_gap_rep.py` runs;
+`bench/tp7b_gap_rep_summary.py` scores it. Control approved one
+confirmation session, labelled secondary. The primary result above stands
+whatever it shows, and the README reports both.
+
+### The session
+
+- **The code:** the primary session's engine, compare harness, arms and
+  scoring (`server/`, `bench/compare.py`, `bench/tp7b_vllm_summary.py`,
+  `bench/tp7b_gap_summary.py`). Only the script and this scorer are new.
+- **The kernel:** a new Kaggle kernel, so a fresh host. Setup and the tests
+  part are as the primary session's.
+- **The rounds:** two of them, nanoserve first then vLLM first, each with
+  PR 108's settings: 64 warm-up requests at concurrency 32, then 3 timed
+  runs of 64 requests of 128 tokens. No step runs.
+- **The logging:**
+  - `bench.compare`'s per-run samples of GPU 0, as before;
+  - an nvidia-smi sampler on both GPUs, once a second for the whole
+    session after the tests start: SM and memory clocks, power,
+    temperature, throttle reasons and performance state (`gpu.csv`);
+  - each round's start and end stamps, so the scorer reads both GPUs per
+    round.
+
+### What counts
+
+- **Replicates:** the session is called, the gate passes in both rounds,
+  and both R_k are at least 0.90.
+- **Called** means: both rounds valid by PR 108's rules, setup reporting
+  the switch on, and the split head served on both ranks in both rounds
+  (the primary session's check).
+- **Does not replicate:** called, but an R_k is below 0.90 or the gate
+  fails.
+- **Not called:** anything else. There is no rerun, since a second session
+  would pass the row's 2.0 hours.
+
+### The prediction
+
+The hit replicates. Where it lands depends on the host's clocks.
+
+| # | item | band |
+|---|---|---|
+| 1 | the verdict | replicates |
+| 2 | each R_k | 0.88 to 0.97 |
+| 3 | the correctness gate | passes in both rounds |
+| 4 | each R_k, by that round's clock ratio | 0.89 to 0.93 if the clock ratio is at least 0.90; 0.93 to 0.97 if at most 0.75; 0.89 to 0.97 between |
+| 5 | nanoserve's mean TPOT p50 | above vLLM's in both rounds |
+
+The clock ratio is vLLM's mean GPU 0 SM clock over nanoserve's, each the
+mean of the round's per-run means.
+
+**Where the bands come from:**
+- **A host like this one** (clock ratio 0.64 to 0.69): the primary
+  session's 0.947 to 0.956.
+- **A host like PR 108's** (0.92 to 0.95): its median of 0.883 before the
+  split, raised by the fix's 1.8 ms of a 57 ms step (about 3%) to about
+  0.91, widened by PR 108's spread across rounds (±0.025).
+- **Item 1** follows from those: on a host like PR 108's, one round may
+  fall just below 0.90.
+
+### Budget
+
+- **Session cap:** `SESSION_S` is 0.8 session hours (2×T4), twice a
+  pessimistic 0.4. The primary session's setup, tests and first two rounds
+  took 21.8 minutes.
+- **Worst case:** with the tails (the parts after the cap and Kaggle's own
+  seconds), about 2,950 s, 0.82 session hours (2×T4).
+- **The row:** with the 0.94 used, at most about 1.76 of its 2.0.

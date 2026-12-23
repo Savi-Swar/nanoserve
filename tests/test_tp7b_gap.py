@@ -383,7 +383,8 @@ def test_the_session_scripts_steps_caps_and_tests():
 
 
 def test_the_scorers_constants_are_the_predictions():
-    rows = dict(re.findall(r"^\| (\d) \| [^|]+ \| ([^|]+) \|$", DOC, re.M))
+    pred = DOC[DOC.index("## The prediction (frozen") : DOC.index("### Budget and reruns")]
+    rows = dict(re.findall(r"^\| (\d) \| [^|]+ \| ([^|]+) \|$", pred, re.M))
     assert rows["1"].strip() == "straddles the target"
     assert rows["2"].strip() == "{} to {}".format(*g.RATIO_BAND)
     assert rows["3"].strip() == "each {} to {}".format(*g.ORDER_BAND)

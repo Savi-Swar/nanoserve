@@ -4861,11 +4861,6 @@
    "fmt": "{:.3f}"
   },
   {
-   "text": "0.883",
-   "expr": "j('results/tp7b_vllm/summary.json')['ratio_median']",
-   "fmt": "{:.3f}"
-  },
-  {
    "text": "0.947",
    "expr": "j('results/tp7b_gap/summary.json')['ratio_min']",
    "fmt": "{:.3f}"
@@ -4899,19 +4894,19 @@
    "fmt": "{:.0f}"
   },
   {
-   "text": "1,138",
-   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_1.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_2.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_3.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_4.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']))/12",
-   "fmt": "{:,.0f}"
-  },
-  {
-   "text": "1,209",
-   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_1.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_2.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_3.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_vllm/session/round_4.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']))/12",
-   "fmt": "{:,.0f}"
-  },
-  {
    "text": "2.3",
    "expr": "min(j('results/tp7b_gap/summary.json')['tpot_gaps_ms'].values())",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.36",
+   "expr": "j('results/tp7b_gap/summary.json')['gemm_saved_ms']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.56",
+   "expr": "j('results/tp7b_gap/summary.json')['steps']['step_on']['allgather_ms']",
+   "fmt": "{:.2f}"
   }
  ]
 }
