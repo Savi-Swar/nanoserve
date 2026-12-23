@@ -322,3 +322,18 @@ def test_the_session_scripts_pins_and_setup_check():
     assert sc.ENV == {"NANOSERVE_GRAPH_PREFILL": "1", "NANOSERVE_FUSED_ATTN": "3"}
     assert sc.MODEL_ID == "Qwen/Qwen2.5-7B-Instruct"
     assert sc.REVISION == "a09a35458c702b33eeacc393d103063234e8bc28"
+
+
+def test_item_2_is_the_true_median_of_four():
+    # median 0.85 (in the band); the lower middle value, 0.82, is not
+    r = s.score(_with_ratios([0.80, 0.82, 0.88, 0.90]))
+    assert r["ratio_median"] == pytest.approx(0.85)
+    assert r["items"]["2_median_ratio_in_band"] is True
+
+
+def test_item_3_reads_the_vllm_first_order_too():
+    # nanoserve-first rounds (1, 3) in the band, vLLM-first (2, 4) not
+    r = s.score(_with_ratios([0.86, 0.70, 0.86, 0.86]))
+    assert r["by_order"]["nanoserve_first"] == pytest.approx(0.86)
+    assert r["by_order"]["vllm_first"] == pytest.approx(0.78)
+    assert r["items"]["3_each_order_in_band"] is False
