@@ -1,0 +1,312 @@
+"""The scored T4 session of the int8 GEMV (docs/int8_gemv_t4.md): the
+scorer (bench/int8_gemv_t4_summary.py) on hand-made sessions, the Kaggle
+script (scripts/kaggle_int8_gemv_t4.py) read without running it, and every
+figure the doc states about the second profile, built from its files."""
+
+from __future__ import annotations
+
+import ast
+import json
+import pathlib
+import shlex
+import statistics as st
+
+import pytest
+
+from bench import int8_gemv_t4_summary as sm
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+DOC = ROOT / "docs" / "int8_gemv_t4.md"
+SCRIPT = ROOT / "scripts" / "kaggle_int8_gemv_t4.py"
+PROF = ROOT / "results" / "int8_gemv_t4" / "profile"
+REF = "abcdef123456"
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _consts(path) -> dict:
+    out = {}
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            try:
+                out[node.targets[0].id] = ast.literal_eval(node.value)
+            except ValueError:
+                if isinstance(node.value, ast.JoinedStr):
+                    out[node.targets[0].id] = "".join(
+                        v.value if isinstance(v, ast.Constant) else "{MODEL}"
+                        for v in node.value.values
+                    )
+    return out
+
+
+# --- the scorer on hand-made sessions -------------------------------------------
+
+
+def _ratio(mean, lo=None, hi=None, first=None, second=None):
+    return {
+        "mean": mean,
+        "min": mean if lo is None else lo,
+        "max": mean if hi is None else hi,
+        "mode_first": mean if first is None else first,
+        "mode_second": mean if second is None else second,
+        "n_mode_first": 3,
+        "per_round": [],
+    }
+
+
+def _write_session(tmp_path, c1=0.62, c8=0.13, calls=500, ppl=13.36, agree=0.984):
+    d = tmp_path / "out"
+    d.mkdir(parents=True)
+
+    def w(name, obj):
+        (d / name).write_text(json.dumps(obj))
+
+    w(
+        "setup.result.json",
+        {"sha": REF + "0" * 28, "dirty": "", **dict.fromkeys(sm.SETUP_RCS, 0)},
+    )
+    w("tests.result.json", {"rc": 0, "ok": True})
+    w("quality8.result.json", {"rc": 0})
+    w("served.result.json", {"rc": 0})
+    w(
+        sm.QUALITY8_JSON,
+        {
+            "args": dict(sm.QUALITY8_ARGS, batches=1),
+            "results": {
+                "none": {"perplexity": 13.35, "top1_agreement": [0.996]},
+                "int8": {"perplexity": ppl, "top1_agreement": [agree]},
+            },
+        },
+    )
+
+    def cell(c, r):
+        want = sm.SERVED_ARGS["waves"] * c * sm.SERVED_ARGS["max_tokens"]
+        rounds = [
+            {"arms": {a: {"tokens": want} for a in ("fp16", "int8")}}
+            for _ in range(sm.SERVED_ARGS["rounds"])
+        ]
+        return {"rounds": rounds, "not_done": 0, "ratio": {"int8": r}, "tok_s": {}}
+
+    w(
+        sm.SERVED_JSON,
+        {
+            "args": dict(sm.SERVED_ARGS, label=None),
+            "info": {"fp16": {"quant": None}, "int8": {"quant": "int8"}},
+            "errors": {},
+            "complete": True,
+            "int8_gemv": {"kernel_calls": calls, "table_entries": 15},
+            "cells": {
+                "1": cell(1, c1 if isinstance(c1, dict) else _ratio(c1)),
+                "8": cell(8, c8 if isinstance(c8, dict) else _ratio(c8)),
+            },
+        },
+    )
+    return d
+
+
+def _hits(res):
+    return {k: v["hit"] for k, v in res["items"].items()}
+
+
+def test_the_predicted_session_hits_every_item(tmp_path):
+    res = sm.summarize(str(_write_session(tmp_path)), REF)
+    assert _hits(res) == dict.fromkeys("12345", True)
+    assert res["row"]["row"] == "missed"
+
+
+def test_int8_faster_in_every_c1_round_meets_the_row(tmp_path):
+    res = sm.summarize(str(_write_session(tmp_path, c1=_ratio(1.2, lo=1.05))), REF)
+    assert res["row"]["row"] == "met" and not res["items"]["5"]["hit"]
+    assert not res["items"]["3"]["hit"]  # 1.2 is outside the band
+    # one round at or below 1 is not faster in every round
+    res = sm.summarize(str(_write_session(tmp_path / "b", c1=_ratio(1.2, lo=1.0))), REF)
+    assert res["row"]["row"] == "missed"
+
+
+def test_quality_outside_the_bar_misses_the_row_even_when_fast(tmp_path):
+    res = sm.summarize(
+        str(_write_session(tmp_path, c1=_ratio(1.2, lo=1.1), ppl=13.35 * 1.04)), REF
+    )
+    assert res["row"]["row"] == "missed" and not res["row"]["quality_bar"]
+    assert not res["items"]["2"]["hit"]
+
+
+def test_no_kernel_launch_means_not_called(tmp_path):
+    res = sm.summarize(str(_write_session(tmp_path, calls=0)), REF)
+    assert not res["items"]["1"]["checks"]["kernel_ran"]
+    assert res["row"]["row"] == "not called" and not res["items"]["5"]["hit"]
+
+
+@pytest.mark.parametrize(
+    "c1,hit",
+    [
+        (_ratio(0.62, first=0.70), False),  # one order outside
+        (_ratio(0.55), False),
+        (_ratio(0.56), True),
+        (_ratio(0.68), True),
+    ],
+)
+def test_item_3_needs_the_mean_and_both_orders_in_band(tmp_path, c1, hit):
+    res = sm.summarize(str(_write_session(tmp_path, c1=c1)), REF)
+    assert res["items"]["3"]["hit"] is hit
+
+
+def test_a_missing_session_is_not_called(tmp_path):
+    (tmp_path / "out").mkdir()
+    res = sm.summarize(str(tmp_path / "out"), REF)
+    assert res["row"]["row"] == "not called"
+    assert not any(_hits(res).values())
+
+
+# --- the script -----------------------------------------------------------------
+
+
+def test_the_script_runs_what_the_scorer_scores():
+    c, sc = _consts(SCRIPT), sm
+    assert c["QUALITY8_JSON"] == sc.QUALITY8_JSON
+    assert c["SERVED_JSON"] == sc.SERVED_JSON
+    served = shlex.split(c["SERVED_ARGS"])
+
+    def arg(name):
+        return served[served.index(name) + 1]
+
+    assert arg("--engine") == sc.SERVED_ARGS["engine"]
+    assert arg("--rounds") == str(sc.SERVED_ARGS["rounds"])
+    assert arg("--waves") == str(sc.SERVED_ARGS["waves"])
+    assert arg("--max-tokens") == str(sc.SERVED_ARGS["max_tokens"])
+    assert arg("--max-batch") == str(sc.SERVED_ARGS["max_batch"])
+    assert (
+        served[served.index("--modes") + 1 : served.index("--concurrency")]
+        == (sc.SERVED_ARGS["modes"])
+    )
+    i = served.index("--concurrency")
+    assert [int(x) for x in served[i + 1 : i + 3]] == sc.SERVED_ARGS["concurrency"]
+    q = shlex.split(c["QUALITY_ARGS"])
+    assert q[q.index("--gen") + 1] == str(sc.QUALITY8_ARGS["gen"])
+    # the table is the profile's, as the bench wrote it
+    assert json.loads((ROOT / c["TABLE"]).read_text()) == json.loads(
+        (PROF / "int8_gemv_table_t4.json").read_text()
+    )
+    assert c["CAPS_S"] == {"tests": 300, "quality8": 360, "served": 900}
+    # the served cap is at least 2x a pessimistic estimate: int8 at torch's
+    # kernel's speed, which took 6.4 min in PR 105's session 2
+    s2 = json.loads(
+        (ROOT / "results/weight_quant_t4b/session/served.result.json").read_text()
+    )
+    assert c["CAPS_S"]["served"] >= 2 * s2["part_minutes"] * 60
+    assert c["SESSION_S"] <= 0.5 * 3600
+    text = SCRIPT.read_text()
+    assert 'ENV = {"NANOSERVE_INT8_GEMV_TABLE": TABLE}' in text
+    assert 'SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")' in text
+    assert text.count('cap("') == 2 and "cap(name)" in text
+    assert "env=ENV" in text.split("def quality_part")[1].split("def main")[0]
+    assert text.split("def main")[1].count("env=ENV") == 1
+
+
+# --- the doc --------------------------------------------------------------------
+
+
+def test_the_prediction_states_the_scorers_bands():
+    doc = _flat(DOC.read_text())
+    pred = doc[doc.index("## The prediction") :]
+    for text in (
+        f"int8 over fp16 tokens/s {sm.C1[0]} to {sm.C1[1]}: the mean and each "
+        "order's mean",
+        f"at concurrency 8, the same {sm.C8[0]} to {sm.C8[1]} |",
+        f"int8 perplexity {sm.PPL_RATIO[0]} to {sm.PPL_RATIO[1]} times fp16's, mean "
+        f"top-1 agreement at least {sm.AGREE}",
+        f"perplexity at most {sm.BAR_PPL} times fp16's, agreement at least "
+        f"{sm.BAR_AGREE}",
+        f"| 5 | the row: **{sm.PREDICTED_ROW}** |",
+        "These bands were set after the profile, and the profile's figures inform them",
+        "A harness cap or a harness bug is a recorded miss with no rerun.",
+        "(0.222 times fp16 at concurrency 1, 0.068 at 8) and against the 1.74 "
+        "ceiling, whatever the outcome",
+    ):
+        assert text in pred, text
+
+
+def test_the_profile_outcome_states_the_files():
+    doc = _flat(DOC.read_text())
+    out = doc[doc.index("## 2026-12-23: the second profile's outcome") :]
+    out = out[: out.index("## The prediction")]
+    setup = json.loads((PROF / "setup.result.json").read_text())
+    tests = json.loads((PROF / "tests.result.json").read_text())
+    b = json.loads((PROF / "int8_gemv_bench_t4.json").read_text())
+    sv = json.loads((PROF / "int8_gemv_served_profile.json").read_text())
+    comp = b["compile"]
+    secs = sorted(v["seconds"] for v in comp["done"].values())
+    kernel_log = (PROF / "kernel.log").read_text()
+    end = max(
+        float(x.split(",")[0])
+        for x in kernel_log.split('"time":')[1:]
+        if x.split(",")[0].replace(".", "").isdigit()
+    )
+    step = b["step_ms"]
+    rows = b["rows"]
+
+    def gbs(arm, M):
+        v = [r["gbs_best"][arm] for r in rows if r["M"] == M]
+        return min(v), max(v)
+
+    t = {
+        c: {a: st.fmean(v) for a, v in sv["cells"][c]["tok_s"].items()}
+        for c in sv["cells"]
+    }
+    r1, r8 = sv["cells"]["1"]["ratio"], sv["cells"]["8"]["ratio"]
+    assert setup["sha"].startswith("4403abbb") and setup["dirty"] == ""
+    k1, f1, k8 = gbs("kernel", 1), gbs("fp16", 1), gbs("kernel", 8)
+    for text in (
+        f"the kernel log ends at {end:.0f} s",
+        f"**tests:** {tests['last'].split()[0]} passed",
+        f"{comp['jobs']} (rows, bias, config) jobs, each under a "
+        f"{comp['timeout_s']:.0f} s timeout: {len(comp['timeouts'])} timed out, "
+        f"{len(comp['errors'])} failed; the median took "
+        f"{secs[len(secs) // 2]:.1f} s and the slowest {secs[-1]:.1f} s",
+        *(
+            f"| {M} | {step[str(M)]['fp16']:.1f} ms | {step[str(M)]['aten']:.1f} ms | "
+            f"{step[str(M)]['kernel']:.1f} ms |"
+            for M in (1, 4, 8)
+        ),
+        f"streamed its int8 weights at {k1[0]:.0f} to {k1[1]:.0f} GB/s, where fp16 "
+        f"cuBLAS read its weights at {f1[0]:.0f} to {f1[1]:.0f} GB/s (a device copy "
+        f"ran at {b['copy_bandwidth']['gbs']['mean']:.0f})",
+        f"At 8 rows the kernel fell to {k8[0]:.0f} to {k8[1]:.0f} GB/s",
+        f"int8 decoded at {t['1']['int8']:.1f} tokens/s against fp16's "
+        f"{t['1']['fp16']:.1f}, {r1['int8']['mean']:.3f} times "
+        f"({r1['int8']['min']:.3f} to {r1['int8']['max']:.3f}), and torch's kernel "
+        f"at {t['1']['int8_aten']:.1f}, {r1['int8_aten']['mean']:.3f} times",
+        f"8 at a time, {t['8']['int8']:.1f} against {t['8']['fp16']:.1f}, "
+        f"{r8['int8']['mean']:.3f} times ({r8['int8']['min']:.3f} to "
+        f"{r8['int8']['max']:.3f}), and torch's kernel {r8['int8_aten']['mean']:.3f} "
+        "times",
+        f"the kernel is {t['1']['int8'] / t['1']['int8_aten']:.1f} times torch's "
+        f"kernel one request at a time and {t['8']['int8'] / t['8']['int8_aten']:.1f} "
+        "times at 8",
+        "2 rounds, fp16 first in both, so no order split",
+    ):
+        assert text in out, text
+    assert all(r["numerics"]["ok"] for r in rows)
+    assert all(
+        x["arms"] and next(iter(x["arms"])) == "fp16"
+        for x in sv["cells"]["1"]["rounds"]
+    )
+    assert sum(s["count"] for s in rows if s["M"] == 1) == 196
+    # the prediction quotes the same served ratios
+    pred = doc[doc.index("## The prediction") :]
+    assert (
+        f"the served ratios {r1['int8']['mean']:.3f} at concurrency 1 and "
+        f"{r8['int8']['mean']:.3f} at 8"
+    ) in pred
+
+
+def test_the_doc_states_the_ceiling_from_session_1s_bytes():
+    q8 = json.loads(
+        (ROOT / "results/weight_quant_t4/session/weight_quant_t4_int8.json").read_text()
+    )["results"]
+    a, b = q8["none"]["bytes"], q8["int8"]["bytes"]
+    doc = _flat(DOC.read_text())
+    assert f"{b / 1e6:,.0f} MB of weights against fp16's {a / 1e6:,.0f} MB" in doc
+    assert f"{a / 1e6:,.0f} / {b / 1e6:,.0f} = {a / b:.2f} times" in doc

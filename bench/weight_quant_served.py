@@ -251,7 +251,16 @@ def main(argv=None) -> int:
     }
 
     def save():
+        from server.kernels import int8_gemv
+
         report["seconds"] = time.perf_counter() - t0
+        # the int8 GEMV's launches so far in this process and its table's
+        # shapes: 0 launches after an int8 round on CUDA means the kernel
+        # did not run (torch's kernel or the prefill path did)
+        report["int8_gemv"] = {
+            "kernel_calls": int8_gemv.KERNEL_CALLS,
+            "table_entries": len(int8_gemv._TABLE),
+        }
         tmp = out + ".tmp"
         with open(tmp, "w") as f:
             f.write(json.dumps(report, indent=1) + "\n")

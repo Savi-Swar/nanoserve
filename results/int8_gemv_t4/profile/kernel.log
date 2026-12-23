@@ -1,0 +1,157 @@
+[{"stream_name":"stdout","time":1.317415005,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":1.317454293,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.317463695,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.317466548,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":1.317468956,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":1.319172675,"data":"\n"}
+,{"stream_name":"stdout","time":1.3191864,"data":"$ nvidia-smi  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.356598539,"data":"Wed Dec 23 07:35:36 2026       \n"}
+,{"stream_name":"stdout","time":1.356619992,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.356625582,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.3566292629999999,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.356633543,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.356637039,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.3566406610000001,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.356644878,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.414929485,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.414947386,"data":"| N/A   58C    P8             10W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.414952876,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.4149574569999999,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.414961516,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.414965885,"data":"| N/A   60C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.4149696440000001,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.41497345,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.41567404,"data":"\n"}
+,{"stream_name":"stdout","time":1.41568191,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.415686435,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.415690352,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.415694082,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.415697865,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.417236714,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.417258925,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.7867979790000001,"data":"\n"}
+,{"stream_name":"stdout","time":1.786830257,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":9.018391142,"data":"\n"}
+,{"stream_name":"stdout","time":9.018427161,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":10.837208861,"data":"\n"}
+,{"stream_name":"stdout","time":10.837237031,"data":"$ git checkout -q 4403abbbe69dabd62079f3ed7112a35f362cd1f4 \u0026\u0026 git log --oneline -1  [0.2 min]\n"}
+,{"stream_name":"stdout","time":11.118211214,"data":"4403abbb int8 GEMV: the gate's evidence on 5a2e6b34's tree, 17 of 17 killed\n"}
+,{"stream_name":"stdout","time":11.151919076,"data":"\n"}
+,{"stream_name":"stdout","time":11.152542622,"data":"$ uv sync -q --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":64.853789064,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":64.853830129,"data":"{\"sha\":\"4403abbbe69dabd62079f3ed7112a35f362cd1f4\",\"sha_pinned\":\"4403abbbe69dabd62079f3ed7112a35f362cd1f4\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"capability\":\"(7, 5)\",\"nproc\":\"4\",\"minutes\":1.1}\n"}
+,{"stream_name":"stdout","time":64.853844553,"data":"===END===\n"}
+,{"stream_name":"stdout","time":64.856832597,"data":"bundle /kaggle/working/nanoserve_int8_gemv_profile.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":64.856846573,"data":"\n"}
+,{"stream_name":"stdout","time":64.856851419,"data":"$ .venv/bin/python -m pytest -q -rs tests/test_int8_gemv.py tests/test_weight_quant.py tests/test_weight_quant_served.py  [1.1 min]\n"}
+,{"stream_name":"stdout","time":114.832832222,"data":"....................................................                     [100%]\n"}
+,{"stream_name":"stdout","time":114.832872296,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":114.832876972,"data":"tests/test_int8_gemv.py::test_the_kernel_matches_torchs_cuda_kernel[1536-1536-True-1]\n"}
+,{"stream_name":"stdout","time":114.832881084,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":114.832885699,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":114.83288869,"data":"\n"}
+,{"stream_name":"stdout","time":114.832891634,"data":"tests/test_weight_quant_served.py::test_a_mode_that_fails_to_load_is_recorded_and_left_out\n"}
+,{"stream_name":"stdout","time":114.832894654,"data":"tests/test_weight_quant_served.py::test_the_tiny_model_through_the_service\n"}
+,{"stream_name":"stdout","time":114.83289768,"data":"tests/test_weight_quant_served.py::test_a_run_cut_short_leaves_the_rounds_it_finished\n"}
+,{"stream_name":"stdout","time":114.832900674,"data":"tests/test_weight_quant_served.py::test_a_finished_run_is_marked_complete\n"}
+,{"stream_name":"stdout","time":114.832903702,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":114.832918253,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":114.832920876,"data":"\n"}
+,{"stream_name":"stdout","time":114.832923103,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":114.832925549,"data":"52 passed, 5 warnings in 48.87s\n"}
+,{"stream_name":"stdout","time":115.972513612,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":115.97254806,"data":"{\"rc\":0,\"ok\":true,\"last\":\"52 passed, 5 warnings in 48.87s\",\"failed\":[],\"minutes\":1.9,\"part_minutes\":0.9}\n"}
+,{"stream_name":"stdout","time":115.972555128,"data":"===END===\n"}
+,{"stream_name":"stdout","time":115.974378055,"data":"bundle /kaggle/working/nanoserve_int8_gemv_profile.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":115.974390113,"data":"\n"}
+,{"stream_name":"stdout","time":115.974394071,"data":"$ .venv/bin/python -m bench.int8_gemv_bench --model Qwen/Qwen2.5-1.5B-Instruct --rows 1 4 8 --repeats 5 --compile-timeout 30 --compile-workers 3 --deadline 420 --out /kaggle/working/out/int8_gemv_bench_t4.json --table /kaggle/working/out/int8_gemv_table_t4.json  [1.9 min]\n"}
+,{"stream_name":"stdout","time":119.3051613,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":272.295693427,"data":"compiled 144 of 144; 0 timed out, 0 failed\n"}
+,{"stream_name":"stdout","time":272.470384422,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":272.470415674,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":287.752559543,"data":"q M=1: fp16 23.0 us, aten 103.5 us, kernel 35.4 us; best {'block_n': 64, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752586915,"data":"k+v M=1: fp16 5.8 us, aten 50.5 us, kernel 12.5 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752607507,"data":"o M=1: fp16 22.5 us, aten 99.1 us, kernel 28.0 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752612776,"data":"gate+up M=1: fp16 114.2 us, aten 648.5 us, kernel 124.8 us; best {'block_n': 64, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752617712,"data":"down M=1: fp16 111.0 us, aten 597.0 us, kernel 145.2 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752622757,"data":"q M=4: fp16 22.6 us, aten 207.1 us, kernel 75.3 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752627491,"data":"k+v M=4: fp16 9.7 us, aten 70.6 us, kernel 27.0 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752632369,"data":"o M=4: fp16 22.4 us, aten 200.4 us, kernel 75.1 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752637929,"data":"gate+up M=4: fp16 117.3 us, aten 1162.4 us, kernel 348.0 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752653037,"data":"down M=4: fp16 117.5 us, aten 1200.5 us, kernel 452.6 us; best {'block_n': 32, 'block_k': 256, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752657262,"data":"q M=8: fp16 22.9 us, aten 398.2 us, kernel 226.4 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 8}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752661249,"data":"k+v M=8: fp16 8.9 us, aten 98.6 us, kernel 73.3 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 8}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752665306,"data":"o M=8: fp16 22.7 us, aten 387.5 us, kernel 226.4 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 8}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752669359,"data":"gate+up M=8: fp16 119.4 us, aten 2028.6 us, kernel 1233.6 us; best {'block_n': 32, 'block_k': 64, 'split_k': 1, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752674731,"data":"down M=8: fp16 118.2 us, aten 2175.0 us, kernel 1464.2 us; best {'block_n': 32, 'block_k': 64, 'split_k': 2, 'num_warps': 4}; 0 configs failed\n"}
+,{"stream_name":"stdout","time":287.752678901,"data":"{\n"}
+,{"stream_name":"stdout","time":287.752682638,"data":" \"1\": {\n"}
+,{"stream_name":"stdout","time":287.752686334,"data":"  \"fp16\": 11.104933989427307,\n"}
+,{"stream_name":"stdout","time":287.75268988,"data":"  \"aten\": 61.53158447005532,\n"}
+,{"stream_name":"stdout","time":287.752693512,"data":"  \"kernel\": 13.529677673036403\n"}
+,{"stream_name":"stdout","time":287.752697731,"data":" },\n"}
+,{"stream_name":"stdout","time":287.752701136,"data":" \"4\": {\n"}
+,{"stream_name":"stdout","time":287.752704782,"data":"  \"fp16\": 11.664549837004055,\n"}
+,{"stream_name":"stdout","time":287.752708645,"data":"  \"aten\": 114.072069569501,\n"}
+,{"stream_name":"stdout","time":287.75271181,"data":"  \"kernel\": 37.88639347509905\n"}
+,{"stream_name":"stdout","time":287.752715332,"data":" },\n"}
+,{"stream_name":"stdout","time":287.75273107,"data":" \"8\": {\n"}
+,{"stream_name":"stdout","time":287.752736873,"data":"  \"fp16\": 11.770825000459498,\n"}
+,{"stream_name":"stdout","time":287.752741247,"data":"  \"aten\": 202.0213953044198,\n"}
+,{"stream_name":"stdout","time":287.752745032,"data":"  \"kernel\": 126.86628506573766\n"}
+,{"stream_name":"stdout","time":287.752748664,"data":" }\n"}
+,{"stream_name":"stdout","time":287.752752189,"data":"}\n"}
+,{"stream_name":"stdout","time":288.656784018,"data":"===RESULT bench 1/4===\n"}
+,{"stream_name":"stdout","time":288.656809069,"data":"{\"rc\":0,\"complete\":true,\"copy_gbs\":241.59347110533113,\"step_ms\":{\"1\":{\"fp16\":11.104933989427307,\"aten\":61.53158447005532,\"kernel\":13.529677673036403},\"4\":{\"fp16\":11.664549837004055,\"aten\":114.072069569501,\"kernel\":37.88639347509905},\"8\":{\"fp16\":11.770825000459498,\"aten\":202.0213953044198,\"kernel\":126.86628506573766}},\"rows\":[{\"shape\":\"q\",\"M\":1,\"best_cfg\":{\"block_n\":64,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":1.5370058892776084,\"kernel_over_aten_time\":0.3422801857582026,\"n_failed\":0,\"ok\":true},{\"shape\":\"k+v\",\"M\":1,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":2.1631111198783457,\"kernel_over_aten_time\":0.24774326789400497,\"n_failed\":0,\"ok\":true},{\"shape\":\"o\",\"M\":1,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":1.2462491100330375,\"kernel_over_aten_time\":0.2829284500148942,\"n_failed\n"}
+,{"stream_name":"stdout","time":288.656820905,"data":"===END===\n"}
+,{"stream_name":"stdout","time":288.65683457,"data":"===RESULT bench 2/4===\n"}
+,{"stream_name":"stdout","time":288.656864185,"data":"\":0,\"ok\":true},{\"shape\":\"gate+up\",\"M\":1,\"best_cfg\":{\"block_n\":64,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":1.092226389814319,\"kernel_over_aten_time\":0.19238217082195203,\"n_failed\":0,\"ok\":true},{\"shape\":\"down\",\"M\":1,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":1.307634239540734,\"kernel_over_aten_time\":0.24323291839714276,\"n_failed\":0,\"ok\":true},{\"shape\":\"q\",\"M\":4,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":3.337853585802253,\"kernel_over_aten_time\":0.3636311111597147,\"n_failed\":0,\"ok\":true},{\"shape\":\"k+v\",\"M\":4,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":2.7874351222528198,\"kernel_over_aten_time\":0.38269159059653374,\"n_failed\":0,\"ok\":true},{\"shape\":\"o\",\"M\":4,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_o\n"}
+,{"stream_name":"stdout","time":288.656874444,"data":"===END===\n"}
+,{"stream_name":"stdout","time":288.656878678,"data":"===RESULT bench 3/4===\n"}
+,{"stream_name":"stdout","time":288.656884198,"data":"ver_fp16_time\":3.346650619421077,\"kernel_over_aten_time\":0.37454770464449816,\"n_failed\":0,\"ok\":true},{\"shape\":\"gate+up\",\"M\":4,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":2.9661393472072293,\"kernel_over_aten_time\":0.2994110984991289,\"n_failed\":0,\"ok\":true},{\"shape\":\"down\",\"M\":4,\"best_cfg\":{\"block_n\":32,\"block_k\":256,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":3.850668294191802,\"kernel_over_aten_time\":0.37701891887202643,\"n_failed\":0,\"ok\":true},{\"shape\":\"q\",\"M\":8,\"best_cfg\":{\"block_n\":32,\"block_k\":64,\"split_k\":2,\"num_warps\":8},\"kernel_over_fp16_time\":9.870594855484393,\"kernel_over_aten_time\":0.5686818683026594,\"n_failed\":0,\"ok\":true},{\"shape\":\"k+v\",\"M\":8,\"best_cfg\":{\"block_n\":32,\"block_k\":64,\"split_k\":2,\"num_warps\":8},\"kernel_over_fp16_time\":8.20611852415492,\"kernel_over_aten_time\":0.7440027325631544,\"n_failed\":0,\"ok\":true},{\"shape\":\"o\",\n"}
+,{"stream_name":"stdout","time":288.656892716,"data":"===END===\n"}
+,{"stream_name":"stdout","time":288.656895928,"data":"===RESULT bench 4/4===\n"}
+,{"stream_name":"stdout","time":288.656901073,"data":"\"M\":8,\"best_cfg\":{\"block_n\":32,\"block_k\":64,\"split_k\":2,\"num_warps\":8},\"kernel_over_fp16_time\":9.992455477301974,\"kernel_over_aten_time\":0.5842347479096527,\"n_failed\":0,\"ok\":true},{\"shape\":\"gate+up\",\"M\":8,\"best_cfg\":{\"block_n\":32,\"block_k\":64,\"split_k\":1,\"num_warps\":4},\"kernel_over_fp16_time\":10.336082426737649,\"kernel_over_aten_time\":0.6081194354802238,\"n_failed\":0,\"ok\":true},{\"shape\":\"down\",\"M\":8,\"best_cfg\":{\"block_n\":32,\"block_k\":64,\"split_k\":2,\"num_warps\":4},\"kernel_over_fp16_time\":12.385948028463112,\"kernel_over_aten_time\":0.6731781980580513,\"n_failed\":0,\"ok\":true}],\"minutes\":4.8,\"part_minutes\":2.9}\n"}
+,{"stream_name":"stdout","time":288.656909958,"data":"===END===\n"}
+,{"stream_name":"stdout","time":288.664310714,"data":"bundle /kaggle/working/nanoserve_int8_gemv_profile.tar.gz: 12 KB\n"}
+,{"stream_name":"stdout","time":288.664333277,"data":"\n"}
+,{"stream_name":"stdout","time":288.66433701,"data":"$ .venv/bin/python -m bench.weight_quant_served --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engine paged_fused_graph --modes int8 int8_aten --concurrency 1 8 --rounds 2 --waves 2 --max-tokens 48 --max-batch 8 --out /kaggle/working/out/int8_gemv_served_profile.json  [4.8 min]\n"}
+,{"stream_name":"stdout","time":291.812233401,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":292.160312378,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":293.233660204,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":316.151326497,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:31,  1.59it/s]\rLoading weights:  44%|████▍     | 149/338 [00:00\u003c00:00, 273.00it/s]\rLoading weights:  69%|██████▊   | 232/338 [00:01\u003c00:00, 278.13it/s]\rLoading weights:  86%|████████▌ | 291/338 [00:01\u003c00:00, 275.05it/s]\rLoading weights: 100%|█████████▉| 337/338 [00:01\u003c00:00, 291.09it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 245.64it/s]\n"}
+,{"stream_name":"stdout","time":317.307801368,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":317.30783472,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":339.800652003,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":339.800694562,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":340.514857755,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":340.514884792,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":343.339894757,"data":"[   51.3s] built fp16\n"}
+,{"stream_name":"stdout","time":345.391457588,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:54,  1.44it/s]\rLoading weights:  51%|█████     | 172/338 [00:00\u003c00:00, 282.96it/s]\rLoading weights:  76%|███████▌  | 257/338 [00:01\u003c00:00, 297.80it/s]\rLoading weights:  94%|█████████▍| 318/338 [00:01\u003c00:00, 296.77it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 254.58it/s]\n"}
+,{"stream_name":"stdout","time":354.753789011,"data":"[   62.8s] built int8\n"}
+,{"stream_name":"stdout","time":356.82378651,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:59,  1.40it/s]\rLoading weights:  54%|█████▍    | 183/338 [00:00\u003c00:00, 293.13it/s]\rLoading weights:  80%|███████▉  | 269/338 [00:01\u003c00:00, 274.58it/s]\rLoading weights:  97%|█████████▋| 328/338 [00:01\u003c00:00, 279.09it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 243.29it/s]\n"}
+,{"stream_name":"stdout","time":453.400149584,"data":"[  161.4s] built int8_aten\n"}
+,{"stream_name":"stdout","time":457.731352619,"data":"[  165.7s] c1 warm round done: ['fp16', 'int8', 'int8_aten']\n"}
+,{"stream_name":"stdout","time":468.337273076,"data":"[  176.3s] c1 round 0 fp16/int8/int8_aten: tok/s fp16 64.8, int8 40.0, int8_aten 14.3\n"}
+,{"stream_name":"stdout","time":478.917244004,"data":"[  186.9s] c1 round 1 fp16/int8_aten/int8: tok/s fp16 64.9, int8_aten 14.3, int8 40.2\n"}
+,{"stream_name":"stdout","time":488.110500868,"data":"[  196.1s] c8 warm round done: ['fp16', 'int8', 'int8_aten']\n"}
+,{"stream_name":"stdout","time":529.399755093,"data":"[  237.4s] c8 round 0 fp16/int8/int8_aten: tok/s fp16 437.9, int8 58.3, int8_aten 29.1\n"}
+,{"stream_name":"stdout","time":570.272006229,"data":"[  278.3s] c8 round 1 fp16/int8_aten/int8: tok/s fp16 444.2, int8_aten 29.6, int8 58.4\n"}
+,{"stream_name":"stdout","time":570.287512417,"data":"c1 int8/fp16: {\"mean\": 0.6184216855179986, \"min\": 0.6165870253238549, \"max\": 0.6202563457121423, \"mode_first\": null, \"mode_second\": 0.6184216855179986, \"n_mode_first\": 0}\n"}
+,{"stream_name":"stdout","time":570.287531897,"data":"c1 int8_aten/fp16: {\"mean\": 0.22039652722452485, \"min\": 0.2203299742892117, \"max\": 0.22046308015983798, \"mode_first\": null, \"mode_second\": 0.22039652722452485, \"n_mode_first\": 0}\n"}
+,{"stream_name":"stdout","time":570.28754432,"data":"c8 int8/fp16: {\"mean\": 0.1322962742181117, \"min\": 0.13136782644881292, \"max\": 0.13322472198741042, \"mode_first\": null, \"mode_second\": 0.1322962742181117, \"n_mode_first\": 0}\n"}
+,{"stream_name":"stdout","time":570.287548111,"data":"c8 int8_aten/fp16: {\"mean\": 0.06653236889210373, \"min\": 0.06651354365705682, \"max\": 0.06655119412715065, \"mode_first\": null, \"mode_second\": 0.06653236889210373, \"n_mode_first\": 0}\n"}
+,{"stream_name":"stdout","time":570.287551729,"data":"wrote /kaggle/working/out/int8_gemv_served_profile.json\n"}
+,{"stream_name":"stdout","time":572.139392559,"data":"===RESULT served===\n"}
+,{"stream_name":"stdout","time":572.139427995,"data":"{\"rc\":0,\"arms\":[\"fp16\",\"int8\",\"int8_aten\"],\"errors\":{},\"complete\":true,\"rounds_written\":{\"1\":2,\"8\":2},\"tok_s\":{\"1\":{\"fp16\":64.84,\"int8\":40.1,\"int8_aten\":14.29},\"8\":{\"fp16\":441.03,\"int8\":58.34,\"int8_aten\":29.34}},\"ratio\":{\"1\":{\"int8\":{\"mean\":0.6184216855179986,\"min\":0.6165870253238549,\"max\":0.6202563457121423,\"mode_first\":null,\"mode_second\":0.6184216855179986},\"int8_aten\":{\"mean\":0.22039652722452485,\"min\":0.2203299742892117,\"max\":0.22046308015983798,\"mode_first\":null,\"mode_second\":0.22039652722452485}},\"8\":{\"int8\":{\"mean\":0.1322962742181117,\"min\":0.13136782644881292,\"max\":0.13322472198741042,\"mode_first\":null,\"mode_second\":0.1322962742181117},\"int8_aten\":{\"mean\":0.06653236889210373,\"min\":0.06651354365705682,\"max\":0.06655119412715065,\"mode_first\":null,\"mode_second\":0.06653236889210373}}},\"minutes\":9.5,\"part_minutes\":4.7}\n"}
+,{"stream_name":"stdout","time":572.139442966,"data":"===END===\n"}
+,{"stream_name":"stdout","time":572.148549376,"data":"bundle /kaggle/working/nanoserve_int8_gemv_profile.tar.gz: 14 KB\n"}
+,{"stream_name":"stdout","time":572.148565674,"data":"\n"}
+,{"stream_name":"stdout","time":572.148570645,"data":"ALL DONE in 9.5 min; bundle at /kaggle/working/nanoserve_int8_gemv_profile.tar.gz\n"}
+,{"stream_name":"stderr","time":574.606154153,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":574.606187679,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":574.943298976,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":574.943326382,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":576.178840518,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":577.326080955,"data":"[NbConvertApp] Writing 322104 bytes to __results__.html\n"}
+]

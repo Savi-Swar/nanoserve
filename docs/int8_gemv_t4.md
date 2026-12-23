@@ -149,3 +149,79 @@ most 2^14 fp32 elements, half of a 2^15 bound (64 columns up to 2 rows, 32
 at 4, 16 at 8, and 16 by 64 at 16), and
 the kernel refuses a config over that bound instead of compiling it. The
 tests and the interpreter cases use 16 rows where they used 32.
+
+## 2026-12-23: the second profile's outcome (unscored)
+
+Kaggle version 2 ran at 4403abbb for about 10 minutes (the kernel log ends
+at 577 s; about 0.16 GPU-hours), every part rc 0, under control's 0.4 cap.
+Files: `results/int8_gemv_t4/profile/`.
+
+- **tests:** 52 passed, the CUDA ones included: the kernel inside its bound
+  against torch's CUDA kernel on every model shape and the odd shapes at 1,
+  8 and 16 rows, the CUDA-graph replay and the prefill path.
+- **compile:** 144 (rows, bias, config) jobs, each under a 30 s timeout: 0
+  timed out, 0 failed; the median took 1.6 s and the slowest 12.1 s.
+- **bench:** every shape's best config passed the numerics check. Summed
+  over the 196 projections of a step, the decoder blocks' projections took:
+
+  | rows | fp16 cuBLAS | torch's int8 kernel | the int8 GEMV |
+  | ---- | ----------- | ------------------- | ------------- |
+  | 1 | 11.1 ms | 61.5 ms | 13.5 ms |
+  | 4 | 11.7 ms | 114.1 ms | 37.9 ms |
+  | 8 | 11.8 ms | 202.0 ms | 126.9 ms |
+
+  At 1 row the kernel streamed its int8 weights at 32 to 112 GB/s, where
+  fp16 cuBLAS read its weights at 142 to 250 GB/s (a device copy ran at
+  242). At 8 rows the kernel fell to 6 to 11 GB/s. It is not a weight
+  stream: the GEMV form's broadcast multiply and its reduction over each K
+  block cost more than the bytes, and that cost grows with the rows.
+- **served** (2 rounds, fp16 first in both, so no order split): one request
+  at a time, int8 decoded at 40.1 tokens/s against fp16's 64.8, 0.618 times
+  (0.617 to 0.620), and torch's kernel at 14.3, 0.220 times; 8 at a time,
+  58.3 against 441.0, 0.132 times (0.131 to 0.133), and torch's kernel 0.067
+  times.
+
+So the kernel is 2.8 times torch's kernel one request at a time and 2.0
+times at 8, and still slower than fp16 at both: far from the 1.74 ceiling.
+
+## The prediction
+
+The scored session, `scripts/kaggle_int8_gemv_t4.py`, runs the kernel at the
+profile's table (`results/int8_gemv_t4/table.json`, the best config per shape
+at 1, 4 and 8 rows; other row counts take the table's next row count up):
+tests, then quality (perplexity and top-1 agreement through the kernel for
+decode rows and the dequantize path for prefill), then fp16 against int8 on
+`paged_fused_graph`, 6 rounds at concurrency 1 and 8 in both orders, 2 x
+concurrency requests of 48 tokens per arm per round.
+`bench/int8_gemv_t4_summary.py` scores it.
+
+**These bands were set after the profile, and the profile's figures inform
+them:** the served ratios 0.618 at concurrency 1 and 0.132 at 8, and the
+bench's step times. The scored session runs the same kernel at the same
+table on the same kind of card, so I expect its ratios near the profile's.
+The bands allow for another T4 host and for the order split the profile did
+not have: about 10% around 0.618, and about 20% around 0.132, where the
+tokens/s at 8 depends more on how the requests batch.
+
+| item | prediction |
+| ---- | ---------- |
+| 1 | the session runs as written: setup, tests, quality and the served A/B rc 0, the served file complete with 6 rounds per concurrency, every round all its tokens, and the Triton kernel ran at the table (its launches above 0, the table loaded) |
+| 2 | quality, at session 1's gates: int8 perplexity 0.99 to 1.01 times fp16's, mean top-1 agreement at least 0.97 |
+| 3 | at concurrency 1, int8 over fp16 tokens/s 0.56 to 0.68: the mean and each order's mean |
+| 4 | at concurrency 8, the same 0.11 to 0.16 |
+| 5 | the row: **missed** |
+
+The row is met when item 1 holds, int8's quality is within the committed
+bar (perplexity at most 1.03 times fp16's, agreement at least 0.95) and int8
+is faster than fp16 in every round at concurrency 1 (the smallest per-round
+ratio above 1). Otherwise it is missed; if item 1 fails it is not called.
+I predict it missed: at 0.62 times fp16 one request at a time, int8 weight-
+only decode through this kernel is a memory option on a T4, not a speed one.
+
+A rerun is allowed for a host failure only (Kaggle never starting the
+session, the GPU or the network failing outside the harness). A harness cap
+or a harness bug is a recorded miss with no rerun.
+
+The README will report the result against PR 105's figures with torch's
+kernel (0.222 times fp16 at concurrency 1, 0.068 at 8) and against the 1.74
+ceiling, whatever the outcome.

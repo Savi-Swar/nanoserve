@@ -159,3 +159,15 @@ def test_a_finished_run_is_marked_complete(tmp_path):
     d = json.loads(out.read_text())
     assert d["complete"] is True and d["seconds"] > 0
     assert len(d["cells"]["1"]["rounds"]) == 2
+
+
+def test_the_file_records_the_int8_gemv_launches(tmp_path):
+    """Off CUDA the kernel never runs, so the CPU file says 0 launches; the
+    T4 scorer reads the same field and needs it above 0."""
+    out = tmp_path / "w.json"
+    wq.main(
+        "--tiny --device cpu --rounds 2 --modes int8 --concurrency 1 "
+        f"--waves 1 --max-tokens 4 --out {out}".split()
+    )
+    d = json.loads(out.read_text())
+    assert d["int8_gemv"] == {"kernel_calls": 0, "table_entries": 0}

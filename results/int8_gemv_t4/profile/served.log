@@ -1,0 +1,26 @@
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:31,  1.59it/s]Loading weights:  44%|████▍     | 149/338 [00:00<00:00, 273.00it/s]Loading weights:  69%|██████▊   | 232/338 [00:01<00:00, 278.13it/s]Loading weights:  86%|████████▌ | 291/338 [00:01<00:00, 275.05it/s]Loading weights: 100%|█████████▉| 337/338 [00:01<00:00, 291.09it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 245.64it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[   51.3s] built fp16
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:54,  1.44it/s]Loading weights:  51%|█████     | 172/338 [00:00<00:00, 282.96it/s]Loading weights:  76%|███████▌  | 257/338 [00:01<00:00, 297.80it/s]Loading weights:  94%|█████████▍| 318/338 [00:01<00:00, 296.77it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 254.58it/s]
+[   62.8s] built int8
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:59,  1.40it/s]Loading weights:  54%|█████▍    | 183/338 [00:00<00:00, 293.13it/s]Loading weights:  80%|███████▉  | 269/338 [00:01<00:00, 274.58it/s]Loading weights:  97%|█████████▋| 328/338 [00:01<00:00, 279.09it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 243.29it/s]
+[  161.4s] built int8_aten
+[  165.7s] c1 warm round done: ['fp16', 'int8', 'int8_aten']
+[  176.3s] c1 round 0 fp16/int8/int8_aten: tok/s fp16 64.8, int8 40.0, int8_aten 14.3
+[  186.9s] c1 round 1 fp16/int8_aten/int8: tok/s fp16 64.9, int8_aten 14.3, int8 40.2
+[  196.1s] c8 warm round done: ['fp16', 'int8', 'int8_aten']
+[  237.4s] c8 round 0 fp16/int8/int8_aten: tok/s fp16 437.9, int8 58.3, int8_aten 29.1
+[  278.3s] c8 round 1 fp16/int8_aten/int8: tok/s fp16 444.2, int8_aten 29.6, int8 58.4
+c1 int8/fp16: {"mean": 0.6184216855179986, "min": 0.6165870253238549, "max": 0.6202563457121423, "mode_first": null, "mode_second": 0.6184216855179986, "n_mode_first": 0}
+c1 int8_aten/fp16: {"mean": 0.22039652722452485, "min": 0.2203299742892117, "max": 0.22046308015983798, "mode_first": null, "mode_second": 0.22039652722452485, "n_mode_first": 0}
+c8 int8/fp16: {"mean": 0.1322962742181117, "min": 0.13136782644881292, "max": 0.13322472198741042, "mode_first": null, "mode_second": 0.1322962742181117, "n_mode_first": 0}
+c8 int8_aten/fp16: {"mean": 0.06653236889210373, "min": 0.06651354365705682, "max": 0.06655119412715065, "mode_first": null, "mode_second": 0.06653236889210373, "n_mode_first": 0}
+wrote /kaggle/working/out/int8_gemv_served_profile.json

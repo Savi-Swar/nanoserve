@@ -1,0 +1,176 @@
+{
+ "model": "Qwen/Qwen2.5-1.5B-Instruct",
+ "gpu": "Tesla T4",
+ "capability": [
+  7,
+  5
+ ],
+ "source": "int8_gemv_bench_t4.json",
+ "entries": [
+  {
+   "M": 1,
+   "N": 1536,
+   "K": 1536,
+   "cfg": {
+    "block_n": 64,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 1,
+   "N": 256,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 1,
+   "N": 1536,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 1,
+   "N": 8960,
+   "K": 1536,
+   "cfg": {
+    "block_n": 64,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 1,
+   "N": 1536,
+   "K": 8960,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 4,
+   "N": 1536,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 4,
+   "N": 256,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 4,
+   "N": 1536,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 4,
+   "N": 8960,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 4,
+   "N": 1536,
+   "K": 8960,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 256,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 8,
+   "N": 1536,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 64,
+    "split_k": 2,
+    "num_warps": 8
+   }
+  },
+  {
+   "M": 8,
+   "N": 256,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 64,
+    "split_k": 2,
+    "num_warps": 8
+   }
+  },
+  {
+   "M": 8,
+   "N": 1536,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 64,
+    "split_k": 2,
+    "num_warps": 8
+   }
+  },
+  {
+   "M": 8,
+   "N": 8960,
+   "K": 1536,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 64,
+    "split_k": 1,
+    "num_warps": 4
+   }
+  },
+  {
+   "M": 8,
+   "N": 1536,
+   "K": 8960,
+   "cfg": {
+    "block_n": 32,
+    "block_k": 64,
+    "split_k": 2,
+    "num_warps": 4
+   }
+  }
+ ]
+}
