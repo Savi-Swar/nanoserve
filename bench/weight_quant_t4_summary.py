@@ -1,6 +1,6 @@
 """Score the T4 session of weight-only int8/int4 on the served engine
 (scripts/kaggle_weight_quant_t4.py) against its prediction
-(docs/weight_quant_t4.md): items 1 to 6 and the row, by the rules stated
+(docs/weight_quant_t4.md): items 1 to 5 (item 5 is the row), by the rules stated
 before the run.
 
 Reads the session's out directory: setup.result.json, tests.result.json,
@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import statistics
 
 SETUP_RCS = ("rc_uv", "rc_clone", "rc_checkout", "rc_sync")
@@ -152,7 +153,6 @@ def items(s: dict, ref: str) -> tuple[dict, dict]:
     q = quality(s["q8"], "int8")
     sv = s["sv"] or {}
     c1, c8 = _ratio(sv, 1, "int8"), _ratio(sv, 8, "int8")
-    rc4 = (s["quality4"] or {}).get("rc")
     it = {
         "1": {"hit": all(checks.values()), "checks": checks},
         "2": {
@@ -164,10 +164,6 @@ def items(s: dict, ref: str) -> tuple[dict, dict]:
         },
         "3": _order_item(c1, C1),
         "4": _order_item(c8, C8),
-        "5": {
-            "hit": rc4 is not None and rc4 != 0,
-            "quality4_rc": rc4,
-        },
     }
     bar = (
         q["ppl_ratio"] is not None
@@ -182,7 +178,7 @@ def items(s: dict, ref: str) -> tuple[dict, dict]:
         row = "met"
     else:
         row = "missed"
-    it["6"] = {"hit": row == PREDICTED_ROW, "row": row}
+    it["5"] = {"hit": row == PREDICTED_ROW, "row": row}
     return it, {
         "row": row,
         "quality_bar": bar,
@@ -191,12 +187,30 @@ def items(s: dict, ref: str) -> tuple[dict, dict]:
     }
 
 
+def int4_status(s: dict) -> str:
+    """int4 decides nothing: "ran" with its quality, or "not run: smXY" when
+    its quality run failed on a card below compute capability 8.0 (torch's
+    CUDA int4 kernels need 8.0), or "failed: rc N" otherwise."""
+    rc = (s["quality4"] or {}).get("rc")
+    if rc is None:
+        return "missing"
+    if rc == 0:
+        return "ran"
+    cap = [
+        int(x) for x in re.findall(r"\d+", str((s["setup"] or {}).get("capability")))
+    ]
+    if len(cap) == 2 and cap[0] < 8:
+        return f"not run: sm{cap[0]}{cap[1]}"
+    return f"failed: rc {rc}"
+
+
 def unscored(s: dict) -> dict:
     """Each arm's tok/s per concurrency, int4's quality if it ran, and the GPU."""
     sv = s["sv"] or {}
     out = {
         "tok_s": {c: cell.get("tok_s") for c, cell in (sv.get("cells") or {}).items()},
         "int4": {
+            "status": int4_status(s),
             "quality": quality(s["q4"], "int4"),
             "quality_rc": (s["quality4"] or {}).get("rc"),
         },

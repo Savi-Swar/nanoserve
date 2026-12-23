@@ -46,8 +46,9 @@ pinned here, the CUDA int4 kernels (`aten._convert_weight_to_int4pack`,
 `aten._weight_int4pack_mm`) are compiled only for compute capability 8.0
 and later, and the matmul takes bfloat16 input, while the engine runs fp16
 on CUDA; the T4 is 7.5. So int4 is attempted only in the quality step,
-where each mode loads in its own process, and a failure there is recorded,
-not a stop. It stays out of the served run, so that a failed int4 kernel
+where each mode loads in its own process. If it fails there on this card,
+it is recorded as "not run: sm75": not a miss and not a pass, and no item
+predicts it. It stays out of the served run, so that a failed int4 kernel
 cannot leave an error behind in the process that times fp16 and int8.
 
 ## The session
@@ -83,8 +84,7 @@ bound it at about 1.2. It is logged in the GPU ledger before the push.
 | 2    | int8's perplexity is 0.99 to 1.01 times fp16's, and its mean top-1 agreement is at least 0.97                                                                                                                                                                                                                                                                       |
 | 3    | at concurrency 1, int8 over fp16 tok/s is 0.85 to 1.65 in the mean and in each order (int8 before fp16, int8 after) (point estimate 1.25)                                                                                                                                                                                                                           |
 | 4    | at concurrency 8, the same ratio is 0.45 to 1.30 in the mean and in each order (point estimate 0.90)                                                                                                                                                                                                                                                                |
-| 5    | int4 is refused on the T4: the quality4 run exits non-zero                                                                                                                                                                                                                                                                                                          |
-| 6    | the row: met                                                                                                                                                                                                                                                                                                                                                        |
+| 5    | the row: met                                                                                                                                                                                                                                                                                                                                                        |
 
 ## The rule for the row
 
@@ -97,12 +97,23 @@ bound it at about 1.2. It is logged in the GPU ledger before the push.
   concurrency 1 has int8 at or below fp16;
 - **not called**: item 1 fails.
 
-Items 2 to 5 are predictions of size; they do not decide the row. A met
+Items 2 to 4 are predictions of size; they do not decide the row. A met
 row is stated with its terms: `Qwen/Qwen2.5-1.5B-Instruct` in fp16 against
 weight-only int8 on a T4, the `paged_fused_graph` engine, one request at a
 time, at the quality bar above. Concurrency 8 is reported whichever way it
 goes and makes no claim either way unless its rounds are all on one side
 of 1.0.
+
+The speed bands are part of this prediction and frozen with it. If int8
+comes out slower than fp16 at concurrency 1 (the dequantization in
+torch's kernel costing more than the bytes it saves), the row is missed
+and that is a valid negative result: the outcome says plainly that
+weight-only int8 does not speed up decode on this engine and card.
+
+Whichever way it goes, the README names it a 1.5B result on a T4. The
+roadmap's row for a 7B to 8B model at concurrency 32 against vLLM stays
+open: a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend
+limit is $0.
 
 A session that fails in setup or in a step for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at the

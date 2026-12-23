@@ -108,7 +108,7 @@ def _score(tmp_path, **kw):
 def test_a_session_as_predicted_hits_every_item(tmp_path):
     res = _score(tmp_path)
     assert {k: v["hit"] for k, v in res["items"].items()} == {
-        str(i): True for i in range(1, 7)
+        str(i): True for i in range(1, 6)
     }, res["items"]
     assert res["row"]["row"] == qs.PREDICTED_ROW == "met"
 
@@ -135,12 +135,17 @@ def test_each_check_of_item_1_fails_alone(tmp_path, kw, check):
     assert res["row"]["row"] == "not called"
 
 
-def test_item_5_reads_the_int4_quality_run(tmp_path):
-    assert _score(tmp_path, rc4=1)["items"]["5"]["hit"]
-    assert not _score(tmp_path / "b", rc4=0)["items"]["5"]["hit"]
-    assert not _score(tmp_path / "c", drop=("quality4.result.json",))["items"]["5"][
-        "hit"
-    ]
+def test_int4_is_recorded_not_scored(tmp_path):
+    def status(sub, **kw):
+        res = _score(tmp_path / sub, **kw)
+        assert set(res["items"]) == {"1", "2", "3", "4", "5"}
+        assert res["row"]["row"] == "met"  # int4 never moves the row
+        return res["unscored"]["int4"]["status"]
+
+    assert status("a", rc4=1, setup={"capability": "(7, 5)"}) == "not run: sm75"
+    assert status("b", rc4=1, setup={"capability": "(8, 9)"}) == "failed: rc 1"
+    assert status("c", rc4=0) == "ran"
+    assert status("d", drop=("quality4.result.json",)) == "missing"
 
 
 def test_a_missing_served_file_is_not_called(tmp_path):
@@ -152,7 +157,7 @@ def test_one_round_at_or_below_fp16_misses_the_row(tmp_path):
     per = [1.3, 1.3, 1.3, 1.0, 1.3, 1.3]
     res = _score(tmp_path, c1_rounds=per)
     assert res["items"]["3"]["hit"]  # the mean and both orders are in band
-    assert res["row"]["row"] == "missed" and not res["items"]["6"]["hit"]
+    assert res["row"]["row"] == "missed" and not res["items"]["5"]["hit"]
     per[3] = 1.0001
     assert _score(tmp_path / "b", c1_rounds=per)["row"]["row"] == "met"
 
@@ -171,7 +176,7 @@ def test_the_quality_bar_holds_at_its_edges(tmp_path):
 
 def test_the_size_items_do_not_decide_the_row(tmp_path):
     res = _score(tmp_path, c1=1.8, c8=0.3, rc4=0)
-    assert not any(res["items"][k]["hit"] for k in ("3", "4", "5"))
+    assert not any(res["items"][k]["hit"] for k in ("3", "4"))
     assert res["row"]["row"] == "met"
 
 
@@ -241,7 +246,7 @@ def _flat() -> str:
 
 def test_the_docs_table_has_the_scorers_items():
     assert re.findall(r"^\| (\d+) +\|", _prediction(), re.M) == [
-        str(i) for i in range(1, 7)
+        str(i) for i in range(1, 6)
     ]
 
 
@@ -255,7 +260,11 @@ def test_the_doc_states_the_scorers_bands():
         f"at concurrency 8, the same ratio is {qs.C8[0]:.2f} to {qs.C8[1]:.2f} in the "
         "mean and in each order (point estimate 0.90)",
         "(point estimate 1.25)",
-        f"| 6 | the row: {qs.PREDICTED_ROW} |",
+        f"| 5 | the row: {qs.PREDICTED_ROW} |",
+        "not a miss and not a pass, and no item predicts it",
+        "the row is missed and that is a valid negative result",
+        "the README names it a 1.5B result on a T4",
+        "a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0",
         f"(perplexity at most {qs.BAR_PPL:.2f} times fp16's and mean top-1 agreement "
         f"at least {qs.BAR_AGREE:.2f}",
         "the smallest paired ratio above 1.0",

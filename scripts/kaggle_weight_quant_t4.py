@@ -54,7 +54,7 @@ QUALITY8_JSON = "weight_quant_t4_int8.json"
 QUALITY4_JSON = "weight_quant_t4_int4.json"
 SERVED_JSON = "weight_quant_served_t4.json"
 CAPS_S = {"tests": 720, "quality8": 600, "quality4": 600, "served": 1800}
-UNSET = ("VIRTUAL_ENV", "PIP_TARGET")
+UNSET = ("VIRTUAL_ENV", "PIP_TARGET", "NANOSERVE_FUSED_ATTN", "NANOSERVE_GRAPH_PREFILL")
 
 
 def minutes(since: float = T0) -> float:
@@ -134,10 +134,15 @@ def quality_part(name: str, mode: str, out_json: str) -> None:
     if os.path.exists(src):
         shutil.copy(src, f"{OUT}/{out_json}")
     q = load(f"{OUT}/{out_json}").get("results") or {}
+    try:
+        tail = open(f"{OUT}/{name}.log").read().splitlines()[-4:]
+    except OSError:
+        tail = []
     emit(
         name,
         {
             "rc": r,
+            "tail": [x[:300] for x in tail] if r else [],
             **{
                 m: {
                     k: q.get(m, {}).get(k)
