@@ -238,3 +238,84 @@ in this addendum changes the scorer, the session script or a band.
   - With `SESSION_S` at 1.5, the worst case is 2.0 plus the tens of
     seconds the kernel spends outside `SESSION_S` (boot, the final bundle).
   - By the kernel log, the margin is about 0.14.
+
+## The outcome (2026-12-23)
+
+The scored session ran at the cleared head,
+981cf06dc8cb9e1a0c47f98cb4137fd1fcda76b0, and took about 0.55 session hours
+(2×T4) by the kernel log (1,965 s). With the rehearsal that makes about 0.91
+of the row's 2.0. Its files are in `results/tp7b_vllm/session/`, and
+`bench/tp7b_vllm_summary.py` wrote `results/tp7b_vllm/summary.json`. No host
+failed, so the rerun clause does not apply.
+
+**The addendum's hand checks all pass.**
+- `setup.result.json`:
+  - the SHA is the dispatch SHA and the tree is clean;
+  - every setup step returned rc 0;
+  - vLLM 0.34.0, two Tesla T4s, and the model path holds the pinned
+    revision.
+- **Tests:** 56 passed.
+- **Cells:** in all four rounds the nanoserve cell ran
+  `paged_fused_graph_compiled` with `--tp 2` and `--num-blocks 576`, and no
+  prefix cache.
+- **vLLM:** every cell ran `--tensor-parallel-size 2 --block-size 16
+  --num-gpu-blocks-override 576 --no-enable-prefix-caching` on the same
+  snapshot. Its log shows the pool overridden from 11,425 blocks to 576.
+
+**The verdict is "straddles the target", which is not a hit.** Round 1
+reached the target and the other three fell short of it.
+
+| round | order | nanoserve tok/s (3 runs) | vLLM tok/s (3 runs) | R_k | texts identical | prefix equal |
+|---|---|---|---|---|---|---|
+| 1 | nanoserve first | 534.0, 525.5, 516.4 | 589.0, 557.7, 560.1 | 0.923 | 27 | 32 |
+| 2 | vLLM first | 500.2, 500.4, 512.1 | 586.1, 554.1, 557.8 | 0.891 | 27 | 31 |
+| 3 | nanoserve first | 502.9, 499.4, 512.1 | 600.8, 580.0, 550.8 | 0.875 | 27 | 32 |
+| 4 | vLLM first | 500.6, 501.5, 513.3 | 602.9, 579.9, 554.4 | 0.872 | 28 | 31 |
+
+- **R_k:** the median is 0.883, and the range is 0.872 to 0.923.
+- **By order:** the nanoserve-first rounds average 0.899 and the vLLM-first
+  rounds 0.882.
+- **Runs:** every run had no error and 8,192 tokens.
+- **The gate passes in every round.** Where a prompt shares fewer than 64
+  characters (one prompt in rounds 2 and 4), its texts part after 25
+  characters.
+
+**The prediction hits 3 of 6 items.**
+
+| # | item | band | result | hit |
+|---|---|---|---|---|
+| 1 | the verdict | miss | straddles the target | no |
+| 2 | median R_k | 0.83 to 0.89 | 0.883 | yes |
+| 3 | mean R_k per order | each 0.83 to 0.89 | 0.899 nanoserve first, 0.882 vLLM first | no |
+| 4 | the correctness gate | passes in every round | passes (27 to 28 identical, 31 to 32 prefix) | yes |
+| 5 | nanoserve's TPOT above vLLM's | every round | 58.6 to 60.9 ms against 53.0 to 54.4 ms | yes |
+| 6 | spread over a cell's 3 runs | at most 5% | nanoserve 2.4% to 3.4%; vLLM 5.5% to 8.7% | no |
+
+**What the session shows beyond the score:**
+- **vLLM slows within every round.** Its first timed run is the fastest of
+  its three: 586.1 to 602.9 tok/s, against 550.8 to 557.7 for the slowest.
+  nanoserve's runs stay within 3.4%.
+- **Every run in the session was power-capped**, with `sw_power_cap` in
+  the throttle reasons and 64.8 to 68.6 W mean power per run on 70 W cards.
+  The mean SM clock stayed between 1,108 and 1,162 MHz across vLLM's runs,
+  so the clock log does not show why vLLM slows. This session does not show
+  the cause.
+- **Both engines ran slower than in the rehearsal**, which was a separate
+  Kaggle session:
+  - vLLM's TPOT p50 was 50.9 to 55.7 ms against 49.5 to 49.9;
+  - nanoserve's was 57.7 to 61.4 ms against 57.9 to 59.1;
+  - vLLM lost more, so R_k rose from the rehearsal's second-run 0.854 and
+    0.861.
+- **Round 1 has nanoserve's three fastest runs** (516.4 to 534.0 tok/s).
+  Round 1 is the session's first cell. nanoserve's other nine runs are
+  499.4 to 513.3.
+
+**For the row:** the two-GPU form of the 7B row is not met on Kaggle's T4s.
+- nanoserve serves 0.872 to 0.923 of vLLM's tok/s, with the same KV pool
+  and no prefix cache on either side.
+- Only one round of four reaches 0.90.
+- nanoserve's decode step is the slower one in every round.
+- The one-GPU form cannot run on a T4, since 15.2 GB of fp16 weights do not
+  fit its 16 GB. On a 24 GB L4, nanoserve already reached 1.01x vLLM on one
+  GPU at this model and concurrency, with prefix caching on in both servers.
+  That is a different setup from this row.

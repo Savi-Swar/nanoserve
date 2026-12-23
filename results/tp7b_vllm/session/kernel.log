@@ -1,0 +1,455 @@
+[{"stream_name":"stdout","time":1.311072708,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":1.311115019,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.311119378,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.3111219,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":1.311124365,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":1.3127646720000001,"data":"\n"}
+,{"stream_name":"stdout","time":1.312776501,"data":"$ nvidia-smi; nvidia-smi topo -m  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.348305452,"data":"Wed Dec 23 12:13:22 2026       \n"}
+,{"stream_name":"stdout","time":1.348325665,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.348330493,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.348334271,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.348338561,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.34834264,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.348347,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.348351107,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.405961689,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.405978335,"data":"| N/A   59C    P8             10W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.405984172,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.4059892999999999,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.4059945329999999,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.4059995299999999,"data":"| N/A   53C    P8             10W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.406004715,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.406009938,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.406760185,"data":"\n"}
+,{"stream_name":"stdout","time":1.406775007,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.406779693,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.406784745,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.406789952,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.4067951349999999,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.4083386629999999,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.408363278,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.7872452399999998,"data":"\t\u001b[4mGPU0\tGPU1\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\n"}
+,{"stream_name":"stdout","time":1.7969830340000001,"data":"GPU0\t X \tPHB\t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":1.7970166010000002,"data":"GPU1\tPHB\t X \t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":1.797021153,"data":"\n"}
+,{"stream_name":"stdout","time":1.79702459,"data":"Legend:\n"}
+,{"stream_name":"stdout","time":1.797029571,"data":"\n"}
+,{"stream_name":"stdout","time":1.797036477,"data":"  X    = Self\n"}
+,{"stream_name":"stdout","time":1.7970389089999999,"data":"  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n"}
+,{"stream_name":"stdout","time":1.797041312,"data":"  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n"}
+,{"stream_name":"stdout","time":1.797044039,"data":"  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n"}
+,{"stream_name":"stdout","time":1.797046457,"data":"  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n"}
+,{"stream_name":"stdout","time":1.797049439,"data":"  PIX  = Connection traversing at most a single PCIe bridge\n"}
+,{"stream_name":"stdout","time":1.797065916,"data":"  NV#  = Connection traversing a bonded set of # NVLinks\n"}
+,{"stream_name":"stdout","time":1.829495837,"data":"\n"}
+,{"stream_name":"stdout","time":1.829511704,"data":"$ nproc; free -g; df -h / /tmp /kaggle/working  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.835730165,"data":"4\n"}
+,{"stream_name":"stdout","time":1.8626811939999999,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":1.862704027,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":1.862709407,"data":"Swap:              0           0           0\n"}
+,{"stream_name":"stdout","time":1.8714538250000001,"data":"Filesystem      Size  Used Avail Use% Mounted on\n"}
+,{"stream_name":"stdout","time":1.8714714940000001,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":1.871477461,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":1.8714822949999999,"data":"/dev/loop2       20G  140K   20G   1% /kaggle/working\n"}
+,{"stream_name":"stdout","time":1.893790569,"data":"\n"}
+,{"stream_name":"stdout","time":1.893808227,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":8.322353889,"data":"\n"}
+,{"stream_name":"stdout","time":8.322391365,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":10.290914573,"data":"\n"}
+,{"stream_name":"stdout","time":10.290940696,"data":"$ git checkout -q 981cf06dc8cb9e1a0c47f98cb4137fd1fcda76b0 \u0026\u0026 git log --oneline -1  [0.1 min]\n"}
+,{"stream_name":"stdout","time":10.551035546,"data":"981cf06d tests: item 2 is the true median, item 3 reads the vLLM-first order\n"}
+,{"stream_name":"stdout","time":10.555567912,"data":"\n"}
+,{"stream_name":"stdout","time":10.555585722,"data":"$ uv sync -q --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":55.214958643,"data":"\n"}
+,{"stream_name":"stdout","time":55.215887354,"data":"$ uv venv -q --python 3.12 /tmp/venv-vllm  [0.9 min]\n"}
+,{"stream_name":"stdout","time":55.430437146,"data":"\n"}
+,{"stream_name":"stdout","time":55.430464691,"data":"$ uv pip install -q --python /tmp/venv-vllm/bin/python vllm==0.34.0  [0.9 min]\n"}
+,{"stream_name":"stdout","time":193.568557841,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":193.56859312,"data":"{\"sha\":\"981cf06dc8cb9e1a0c47f98cb4137fd1fcda76b0\",\"sha_pinned\":\"981cf06dc8cb9e1a0c47f98cb4137fd1fcda76b0\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"rc_vllm_venv\":0,\"rc_vllm\":0,\"rc_model\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"gpus\":\"2\",\"vllm\":\"0.34.0\",\"vllm_torch\":\"2.14.0+cu130\",\"model_path\":\"/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28\",\"revision_in_path\":true,\"model_dl_s\":138,\"vllm_install_s\":111,\"minutes\":3.2}\n"}
+,{"stream_name":"stdout","time":193.568609145,"data":"===END===\n"}
+,{"stream_name":"stdout","time":193.573728477,"data":"bundle /kaggle/working/nanoserve_tp7b_vllm.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":193.573749839,"data":"\n"}
+,{"stream_name":"stdout","time":193.573754727,"data":"$ .venv/bin/python -m pytest -q -rfEs tests/test_int8_gemv.py tests/test_tp_graph.py tests/test_compare_tp7b.py  [3.2 min]\n"}
+,{"stream_name":"stdout","time":253.94968325,"data":"........................................................                 [100%]\n"}
+,{"stream_name":"stdout","time":253.949744949,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":253.949751705,"data":"tests/test_int8_gemv.py::test_the_kernel_matches_torchs_cuda_kernel[1536-1536-True-1]\n"}
+,{"stream_name":"stdout","time":253.949758999,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":253.949766012,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":253.949770996,"data":"\n"}
+,{"stream_name":"stdout","time":253.949775666,"data":"tests/test_tp_graph.py::test_tp2_with_graphs_asked_matches_unsharded_on_cpu\n"}
+,{"stream_name":"stdout","time":253.949780683,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":253.949792668,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":253.949796636,"data":"\n"}
+,{"stream_name":"stdout","time":253.949799902,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":253.949803377,"data":"56 passed, 2 warnings in 59.22s\n"}
+,{"stream_name":"stdout","time":255.002304207,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":255.00232877,"data":"{\"rc\":0,\"ok\":true,\"last\":\"56 passed, 2 warnings in 59.22s\",\"failed\":[],\"minutes\":4.2,\"part_minutes\":1.0}\n"}
+,{"stream_name":"stdout","time":255.002335342,"data":"===END===\n"}
+,{"stream_name":"stdout","time":255.004631937,"data":"bundle /kaggle/working/nanoserve_tp7b_vllm.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":255.004649669,"data":"\n"}
+,{"stream_name":"stdout","time":255.004663045,"data":"$ .venv/bin/python -m bench.compare --servers nanoserve_default_tp vllm_tp_nopc --vllm-python /tmp/venv-vllm/bin/python --engine paged_fused_graph_compiled --device cuda --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --workload short --concurrency 32 --runs 3 --warmup 64 --warmup-at-concurrency --max-tokens 128 --tp 2 --save-texts --wait-quiet 0 --max-swap-gb 0 --out /kaggle/working/out/round_1.json --md /kaggle/working/out/round_1.md  [4.2 min]\n"}
+,{"stream_name":"stdout","time":258.004491536,"data":"sysctl: cannot stat /proc/sys/machdep/cpu/brand_string: No such file or directory\n"}
+,{"stream_name":"stdout","time":258.005883128,"data":"sysctl: cannot stat /proc/sys/hw/ncpu: No such file or directory\n"}
+,{"stream_name":"stdout","time":258.007321059,"data":"sysctl: cannot stat /proc/sys/hw/memsize: No such file or directory\n"}
+,{"stream_name":"stdout","time":260.163761446,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":260.170202082,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":260.174875475,"data":"WARNING: 1-minute load average is 4.3 before any server started; the table will be flagged as contended. Quiet the machine first.\n"}
+,{"stream_name":"stdout","time":490.830738091,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":506.260868865,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":506.268326651,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":521.929062413,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":521.93628684,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":537.852643447,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":765.958345681,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":779.965260342,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":779.975586461,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":794.797128547,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":794.807233562,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":809.523283563,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":810.784759155,"data":"environment: {\n"}
+,{"stream_name":"stdout","time":810.78481007,"data":"  \"platform\": \"Linux-6.18.67+-x86_64-with-glibc2.39\",\n"}
+,{"stream_name":"stdout","time":810.784829109,"data":"  \"python\": \"3.12.3\",\n"}
+,{"stream_name":"stdout","time":810.784834327,"data":"  \"chip\": \"x86_64\",\n"}
+,{"stream_name":"stdout","time":810.78483864,"data":"  \"cores\": 4,\n"}
+,{"stream_name":"stdout","time":810.784843318,"data":"  \"memory_gb\": 31.346481323242188,\n"}
+,{"stream_name":"stdout","time":810.784847713,"data":"  \"gpu\": \"2x Tesla T4, 15360 MiB, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":810.784852149,"data":"  \"model\": \"/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28\",\n"}
+,{"stream_name":"stdout","time":810.784874031,"data":"  \"gguf\": \"qwen2.5-1.5b-instruct-fp16.gguf\",\n"}
+,{"stream_name":"stdout","time":810.784877086,"data":"  \"max_tokens\": 128,\n"}
+,{"stream_name":"stdout","time":810.784879336,"data":"  \"workload\": \"short\",\n"}
+,{"stream_name":"stdout","time":810.784881655,"data":"  \"git\": \"981cf06d\",\n"}
+,{"stream_name":"stdout","time":810.784883889,"data":"  \"torch\": \"2.15.0+cu132\",\n"}
+,{"stream_name":"stdout","time":810.784886148,"data":"  \"transformers\": \"5.25.1\",\n"}
+,{"stream_name":"stdout","time":810.784888464,"data":"  \"llama_cpp\": null,\n"}
+,{"stream_name":"stdout","time":810.784890622,"data":"  \"vllm\": \"0.34.0\",\n"}
+,{"stream_name":"stdout","time":810.784892859,"data":"  \"git_dirty\": false,\n"}
+,{"stream_name":"stdout","time":810.78489504,"data":"  \"bench_lock\": null,\n"}
+,{"stream_name":"stdout","time":810.784897934,"data":"  \"bg_work\": null,\n"}
+,{"stream_name":"stdout","time":810.784915132,"data":"  \"nanoserve_env\": {\n"}
+,{"stream_name":"stdout","time":810.784919435,"data":"    \"NANOSERVE_FUSED_ATTN\": \"3\",\n"}
+,{"stream_name":"stdout","time":810.784923464,"data":"    \"NANOSERVE_GRAPH_PREFILL\": \"1\",\n"}
+,{"stream_name":"stdout","time":810.784927144,"data":"    \"NANOSERVE_READY_TIMEOUT\": \"900\"\n"}
+,{"stream_name":"stdout","time":810.784931353,"data":"  },\n"}
+,{"stream_name":"stdout","time":810.784934711,"data":"  \"load_avg_at_start\": [\n"}
+,{"stream_name":"stdout","time":810.784938022,"data":"    4.3203125,\n"}
+,{"stream_name":"stdout","time":810.784941551,"data":"    5.01416015625,\n"}
+,{"stream_name":"stdout","time":810.78494485,"data":"    2.30322265625\n"}
+,{"stream_name":"stdout","time":810.784948131,"data":"  ],\n"}
+,{"stream_name":"stdout","time":810.784951218,"data":"  \"date\": \"2026-12-23T12:17+00:00\",\n"}
+,{"stream_name":"stdout","time":810.784954574,"data":"  \"swap_used_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":810.784958039,"data":"  \"mem_available_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":810.784961377,"data":"  \"foreign_cpu_at_start\": [],\n"}
+,{"stream_name":"stdout","time":810.784964633,"data":"  \"foreign_mem_at_start\": [],\n"}
+,{"stream_name":"stdout","time":810.784967833,"data":"  \"memory_free_pct_at_start\": 95.27377145658204\n"}
+,{"stream_name":"stdout","time":810.784971209,"data":"}\n"}
+,{"stream_name":"stdout","time":810.784974423,"data":"\n"}
+,{"stream_name":"stdout","time":810.784977718,"data":"=== nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":810.784985751,"data":"    /tmp/nanoserve/.venv/bin/python serve.py --engine paged_fused_graph_compiled --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --port 8711 --max-batch 32 --num-blocks 576 --max-queue 136 --device cuda --tp 2\n"}
+,{"stream_name":"stdout","time":810.784992316,"data":"    run 0:   534.0 tok/s  TTFT p50    368 ms  p99    378 ms  TPOT p50  57.7 ms  tokens 8192  errors 0  wall 15.3s  load 3.2-\u003e3.1  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":810.784995105,"data":"    run 1:   525.5 tok/s  TTFT p50    367 ms  p99    403 ms  TPOT p50  58.4 ms  tokens 8192  errors 0  wall 15.6s  load 3.1-\u003e2.8  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":810.784997826,"data":"    run 2:   516.4 tok/s  TTFT p50    385 ms  p99    406 ms  TPOT p50  59.6 ms  tokens 8192  errors 0  wall 15.9s  load 2.8-\u003e2.6  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":810.785014046,"data":"\n"}
+,{"stream_name":"stdout","time":810.78501764,"data":"=== vllm/cuda+tp2+kv576-nopc  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":810.785028484,"data":"    /tmp/venv-vllm/bin/python -m vllm.entrypoints.openai.api_server --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --host 127.0.0.1 --port 8713 --dtype float16 --max-num-seqs 32 --max-model-len 2048 --gpu-memory-utilization 0.85 --seed 0 --generation-config vllm --tensor-parallel-size 2 --block-size 16 --num-gpu-blocks-override 576 --no-enable-prefix-caching\n"}
+,{"stream_name":"stdout","time":810.785033451,"data":"    run 0:   589.0 tok/s  TTFT p50    311 ms  p99    412 ms  TPOT p50  52.2 ms  tokens 8192  errors 0  wall 13.9s  load 2.7-\u003e2.8  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":810.785037121,"data":"    run 1:   557.7 tok/s  TTFT p50    352 ms  p99    444 ms  TPOT p50  55.1 ms  tokens 8192  errors 0  wall 14.7s  load 2.8-\u003e2.8  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":810.785040676,"data":"    run 2:   560.1 tok/s  TTFT p50    339 ms  p99    459 ms  TPOT p50  54.9 ms  tokens 8192  errors 0  wall 14.6s  load 2.8-\u003e2.9  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":810.785044321,"data":"\n"}
+,{"stream_name":"stdout","time":810.785047499,"data":"| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |\n"}
+,{"stream_name":"stdout","time":810.785051735,"data":"|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":810.785055009,"data":"| 32 | nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 | 525.3 (516.4–534.0) | 373 (367–385) | 396 (378–406) | 58.6 (57.7–59.6) |\n"}
+,{"stream_name":"stdout","time":810.785058669,"data":"| 32 | vllm/cuda+tp2+kv576-nopc | 568.9 (557.7–589.0) | 334 (311–352) | 439 (412–459) | 54.1 (52.2–55.1) |\n"}
+,{"stream_name":"stdout","time":810.785062154,"data":"\n"}
+,{"stream_name":"stdout","time":810.785065244,"data":"Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.2) and no other process above 50% CPU or holding 1 GB or more (swap used at most 0.0 GB).\n"}
+,{"stream_name":"stdout","time":810.785068823,"data":"GPU during the runs (6 sampled): SM clock 945 to 1590 MHz, at most 80 C; a throttle reason other than idle in 6 run(s): sw_power_cap.\n"}
+,{"stream_name":"stdout","time":810.785072276,"data":"Best against best, concurrency 32: nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 / vllm/cuda+tp2+kv576-nopc = 92% of mean tokens/s.\n"}
+,{"stream_name":"stdout","time":810.785075876,"data":"Output agreement, concurrency 32 (prompts with identical text in every run): nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 vs vllm/cuda+tp2+kv576-nopc 22/32.\n"}
+,{"stream_name":"stdout","time":810.785079521,"data":"Token-count check passed: every run generated max_tokens=128 per request on every server.\n"}
+,{"stream_name":"stdout","time":810.785082863,"data":"\n"}
+,{"stream_name":"stdout","time":810.785085993,"data":"wrote /kaggle/working/out/round_1.json\n"}
+,{"stream_name":"stdout","time":810.785089441,"data":"wrote /kaggle/working/out/round_1.md\n"}
+,{"stream_name":"stdout","time":811.461777841,"data":"\n"}
+,{"stream_name":"stdout","time":811.462991765,"data":"$ mkdir -p /kaggle/working/out/logs/round_1 \u0026\u0026 cp -r results/compare_logs/. /kaggle/working/out/logs/round_1/  [13.5 min]\n"}
+,{"stream_name":"stdout","time":811.520632272,"data":"\n"}
+,{"stream_name":"stdout","time":811.52066495,"data":"$ rm -rf results/compare_logs  [13.5 min]\n"}
+,{"stream_name":"stdout","time":811.537029741,"data":"===RESULT round_1===\n"}
+,{"stream_name":"stdout","time":811.537054511,"data":"{\"rc\":0,\"complete\":true,\"gpu_left_after\":\"\",\"cells\":{\"nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2\":{\"ready_s\":215.19764253000005,\"tok_s\":[534.0,525.5,516.4],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[368,367,385]},\"vllm/cuda+tp2+kv576-nopc\":{\"ready_s\":196.67982680900002,\"tok_s\":[589.0,557.7,560.1],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[311,352,339]}},\"agreement\":{\"prompts\":32,\"identical\":27,\"prefix_chars\":[630,588,741,613,625,435,563,592,690,261,648,343,644,625,597,663,592,522,563,136,750,611,589,638,657,663,724,611,484,466,616,689],\"first_64_equal\":32},\"minutes\":13.5,\"part_minutes\":9.3}\n"}
+,{"stream_name":"stdout","time":811.537087634,"data":"===END===\n"}
+,{"stream_name":"stdout","time":811.558583039,"data":"bundle /kaggle/working/nanoserve_tp7b_vllm.tar.gz: 56 KB\n"}
+,{"stream_name":"stdout","time":811.558854347,"data":"\n"}
+,{"stream_name":"stdout","time":811.558865074,"data":"$ .venv/bin/python -m bench.compare --servers vllm_tp_nopc nanoserve_default_tp --vllm-python /tmp/venv-vllm/bin/python --engine paged_fused_graph_compiled --device cuda --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --workload short --concurrency 32 --runs 3 --warmup 64 --warmup-at-concurrency --max-tokens 128 --tp 2 --save-texts --wait-quiet 0 --max-swap-gb 0 --out /kaggle/working/out/round_2.json --md /kaggle/working/out/round_2.md  [13.5 min]\n"}
+,{"stream_name":"stdout","time":815.327259244,"data":"sysctl: cannot stat /proc/sys/machdep/cpu/brand_string: No such file or directory\n"}
+,{"stream_name":"stdout","time":815.328597079,"data":"sysctl: cannot stat /proc/sys/hw/ncpu: No such file or directory\n"}
+,{"stream_name":"stdout","time":815.329830762,"data":"sysctl: cannot stat /proc/sys/hw/memsize: No such file or directory\n"}
+,{"stream_name":"stdout","time":817.889770644,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":817.897128988,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":939.526342786,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":953.627906648,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":953.635377582,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":968.480647744,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":968.489950237,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":983.24288993,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1140.433047933,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1156.895675067,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1156.903049378,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1173.330602093,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1173.338323049,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1189.403316688,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1203.838560923,"data":"environment: {\n"}
+,{"stream_name":"stdout","time":1203.838591033,"data":"  \"platform\": \"Linux-6.18.67+-x86_64-with-glibc2.39\",\n"}
+,{"stream_name":"stdout","time":1203.838631482,"data":"  \"python\": \"3.12.3\",\n"}
+,{"stream_name":"stdout","time":1203.838636347,"data":"  \"chip\": \"x86_64\",\n"}
+,{"stream_name":"stdout","time":1203.838640491,"data":"  \"cores\": 4,\n"}
+,{"stream_name":"stdout","time":1203.838643896,"data":"  \"memory_gb\": 31.346481323242188,\n"}
+,{"stream_name":"stdout","time":1203.838647675,"data":"  \"gpu\": \"2x Tesla T4, 15360 MiB, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":1203.838651838,"data":"  \"model\": \"/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28\",\n"}
+,{"stream_name":"stdout","time":1203.838655662,"data":"  \"gguf\": \"qwen2.5-1.5b-instruct-fp16.gguf\",\n"}
+,{"stream_name":"stdout","time":1203.838659026,"data":"  \"max_tokens\": 128,\n"}
+,{"stream_name":"stdout","time":1203.838662282,"data":"  \"workload\": \"short\",\n"}
+,{"stream_name":"stdout","time":1203.838665609,"data":"  \"git\": \"981cf06d\",\n"}
+,{"stream_name":"stdout","time":1203.83866889,"data":"  \"torch\": \"2.15.0+cu132\",\n"}
+,{"stream_name":"stdout","time":1203.838672188,"data":"  \"transformers\": \"5.25.1\",\n"}
+,{"stream_name":"stdout","time":1203.838675507,"data":"  \"llama_cpp\": null,\n"}
+,{"stream_name":"stdout","time":1203.83867875,"data":"  \"vllm\": \"0.34.0\",\n"}
+,{"stream_name":"stdout","time":1203.838682007,"data":"  \"git_dirty\": false,\n"}
+,{"stream_name":"stdout","time":1203.838685203,"data":"  \"bench_lock\": null,\n"}
+,{"stream_name":"stdout","time":1203.838688465,"data":"  \"bg_work\": null,\n"}
+,{"stream_name":"stdout","time":1203.838691662,"data":"  \"nanoserve_env\": {\n"}
+,{"stream_name":"stdout","time":1203.83869503,"data":"    \"NANOSERVE_FUSED_ATTN\": \"3\",\n"}
+,{"stream_name":"stdout","time":1203.838700071,"data":"    \"NANOSERVE_GRAPH_PREFILL\": \"1\",\n"}
+,{"stream_name":"stdout","time":1203.838706614,"data":"    \"NANOSERVE_READY_TIMEOUT\": \"900\"\n"}
+,{"stream_name":"stdout","time":1203.83870898,"data":"  },\n"}
+,{"stream_name":"stdout","time":1203.838711076,"data":"  \"load_avg_at_start\": [\n"}
+,{"stream_name":"stdout","time":1203.838713257,"data":"    2.62939453125,\n"}
+,{"stream_name":"stdout","time":1203.83871546,"data":"    3.29052734375,\n"}
+,{"stream_name":"stdout","time":1203.838717607,"data":"    2.7587890625\n"}
+,{"stream_name":"stdout","time":1203.83871972,"data":"  ],\n"}
+,{"stream_name":"stdout","time":1203.83872188,"data":"  \"date\": \"2026-12-23T12:26+00:00\",\n"}
+,{"stream_name":"stdout","time":1203.838724194,"data":"  \"swap_used_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":1203.838726399,"data":"  \"mem_available_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":1203.838728583,"data":"  \"foreign_cpu_at_start\": [],\n"}
+,{"stream_name":"stdout","time":1203.838730747,"data":"  \"foreign_mem_at_start\": [],\n"}
+,{"stream_name":"stdout","time":1203.83873293,"data":"  \"memory_free_pct_at_start\": 94.71059322219534\n"}
+,{"stream_name":"stdout","time":1203.838735131,"data":"}\n"}
+,{"stream_name":"stdout","time":1203.838737215,"data":"\n"}
+,{"stream_name":"stdout","time":1203.838739305,"data":"=== vllm/cuda+tp2+kv576-nopc  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":1203.838742653,"data":"    /tmp/venv-vllm/bin/python -m vllm.entrypoints.openai.api_server --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --host 127.0.0.1 --port 8713 --dtype float16 --max-num-seqs 32 --max-model-len 2048 --gpu-memory-utilization 0.85 --seed 0 --generation-config vllm --tensor-parallel-size 2 --block-size 16 --num-gpu-blocks-override 576 --no-enable-prefix-caching\n"}
+,{"stream_name":"stdout","time":1203.838749708,"data":"    run 0:   586.1 tok/s  TTFT p50    314 ms  p99    383 ms  TPOT p50  52.4 ms  tokens 8192  errors 0  wall 14.0s  load 2.7-\u003e2.8  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1203.838752609,"data":"    run 1:   554.1 tok/s  TTFT p50    372 ms  p99    449 ms  TPOT p50  55.6 ms  tokens 8192  errors 0  wall 14.8s  load 2.8-\u003e2.9  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1203.838754944,"data":"    run 2:   557.8 tok/s  TTFT p50    376 ms  p99    442 ms  TPOT p50  55.1 ms  tokens 8192  errors 0  wall 14.7s  load 2.9-\u003e2.9  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1203.838757285,"data":"\n"}
+,{"stream_name":"stdout","time":1203.838760503,"data":"=== nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":1203.838763009,"data":"    /tmp/nanoserve/.venv/bin/python serve.py --engine paged_fused_graph_compiled --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --port 8711 --max-batch 32 --num-blocks 576 --max-queue 136 --device cuda --tp 2\n"}
+,{"stream_name":"stdout","time":1203.838765535,"data":"    run 0:   500.2 tok/s  TTFT p50    412 ms  p99    425 ms  TPOT p50  61.3 ms  tokens 8192  errors 0  wall 16.4s  load 3.2-\u003e2.9  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1203.83876787,"data":"    run 1:   500.4 tok/s  TTFT p50    411 ms  p99    422 ms  TPOT p50  61.3 ms  tokens 8192  errors 0  wall 16.4s  load 2.9-\u003e2.7  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1203.838770638,"data":"    run 2:   512.1 tok/s  TTFT p50    375 ms  p99    405 ms  TPOT p50  60.1 ms  tokens 8192  errors 0  wall 16.0s  load 2.7-\u003e2.5  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1203.838773338,"data":"\n"}
+,{"stream_name":"stdout","time":1203.83877541,"data":"| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |\n"}
+,{"stream_name":"stdout","time":1203.83877824,"data":"|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":1203.838780355,"data":"| 32 | vllm/cuda+tp2+kv576-nopc | 566.0 (554.1–586.1) | 354 (314–376) | 424 (383–449) | 54.4 (52.4–55.6) |\n"}
+,{"stream_name":"stdout","time":1203.838782803,"data":"| 32 | nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 | 504.2 (500.2–512.1) | 400 (375–412) | 417 (405–425) | 60.9 (60.1–61.3) |\n"}
+,{"stream_name":"stdout","time":1203.838785176,"data":"\n"}
+,{"stream_name":"stdout","time":1203.838787203,"data":"Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.2) and no other process above 50% CPU or holding 1 GB or more (swap used at most 0.0 GB).\n"}
+,{"stream_name":"stdout","time":1203.838789572,"data":"GPU during the runs (6 sampled): SM clock 1005 to 1575 MHz, at most 79 C; a throttle reason other than idle in 6 run(s): sw_power_cap.\n"}
+,{"stream_name":"stdout","time":1203.838791915,"data":"Best against best, concurrency 32: nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 / vllm/cuda+tp2+kv576-nopc = 89% of mean tokens/s.\n"}
+,{"stream_name":"stdout","time":1203.838794245,"data":"Output agreement, concurrency 32 (prompts with identical text in every run): vllm/cuda+tp2+kv576-nopc vs nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 19/32.\n"}
+,{"stream_name":"stdout","time":1203.838796598,"data":"Token-count check passed: every run generated max_tokens=128 per request on every server.\n"}
+,{"stream_name":"stdout","time":1203.838798814,"data":"\n"}
+,{"stream_name":"stdout","time":1203.838800933,"data":"wrote /kaggle/working/out/round_2.json\n"}
+,{"stream_name":"stdout","time":1203.838803146,"data":"wrote /kaggle/working/out/round_2.md\n"}
+,{"stream_name":"stdout","time":1204.485634609,"data":"\n"}
+,{"stream_name":"stdout","time":1204.486882586,"data":"$ mkdir -p /kaggle/working/out/logs/round_2 \u0026\u0026 cp -r results/compare_logs/. /kaggle/working/out/logs/round_2/  [20.1 min]\n"}
+,{"stream_name":"stdout","time":1204.535029382,"data":"\n"}
+,{"stream_name":"stdout","time":1204.535057072,"data":"$ rm -rf results/compare_logs  [20.1 min]\n"}
+,{"stream_name":"stdout","time":1204.550123023,"data":"===RESULT round_2===\n"}
+,{"stream_name":"stdout","time":1204.550179476,"data":"{\"rc\":0,\"complete\":true,\"gpu_left_after\":\"\",\"cells\":{\"vllm/cuda+tp2+kv576-nopc\":{\"ready_s\":105.10290044400006,\"tok_s\":[586.1,554.1,557.8],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[314,372,376]},\"nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2\":{\"ready_s\":139.15452457699985,\"tok_s\":[500.2,500.4,512.1],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[412,411,375]}},\"agreement\":{\"prompts\":32,\"identical\":27,\"prefix_chars\":[630,588,741,151,625,435,25,592,690,525,648,343,644,625,597,663,592,522,563,594,750,210,589,638,657,663,724,611,637,466,616,689],\"first_64_equal\":31},\"minutes\":20.1,\"part_minutes\":6.5}\n"}
+,{"stream_name":"stdout","time":1204.550195889,"data":"===END===\n"}
+,{"stream_name":"stdout","time":1204.606503853,"data":"bundle /kaggle/working/nanoserve_tp7b_vllm.tar.gz: 110 KB\n"}
+,{"stream_name":"stdout","time":1204.60682514,"data":"\n"}
+,{"stream_name":"stdout","time":1204.60684603,"data":"$ .venv/bin/python -m bench.compare --servers nanoserve_default_tp vllm_tp_nopc --vllm-python /tmp/venv-vllm/bin/python --engine paged_fused_graph_compiled --device cuda --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --workload short --concurrency 32 --runs 3 --warmup 64 --warmup-at-concurrency --max-tokens 128 --tp 2 --save-texts --wait-quiet 0 --max-swap-gb 0 --out /kaggle/working/out/round_3.json --md /kaggle/working/out/round_3.md  [20.1 min]\n"}
+,{"stream_name":"stdout","time":1209.186852607,"data":"sysctl: cannot stat /proc/sys/machdep/cpu/brand_string: No such file or directory\n"}
+,{"stream_name":"stdout","time":1209.188411127,"data":"sysctl: cannot stat /proc/sys/hw/ncpu: No such file or directory\n"}
+,{"stream_name":"stdout","time":1209.189758699,"data":"sysctl: cannot stat /proc/sys/hw/memsize: No such file or directory\n"}
+,{"stream_name":"stdout","time":1217.697400197,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1217.704219247,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1377.145923392,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1393.51346705,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1393.521034737,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1409.982283622,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1409.989712825,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1426.047258774,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1564.940261841,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1578.654579794,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1578.664286003,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1592.858991019,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1592.866661701,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1607.818947409,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1610.433688856,"data":"environment: {\n"}
+,{"stream_name":"stdout","time":1610.433721393,"data":"  \"platform\": \"Linux-6.18.67+-x86_64-with-glibc2.39\",\n"}
+,{"stream_name":"stdout","time":1610.434655378,"data":"  \"python\": \"3.12.3\",\n"}
+,{"stream_name":"stdout","time":1610.434662341,"data":"  \"chip\": \"x86_64\",\n"}
+,{"stream_name":"stdout","time":1610.434666677,"data":"  \"cores\": 4,\n"}
+,{"stream_name":"stdout","time":1610.434670983,"data":"  \"memory_gb\": 31.346481323242188,\n"}
+,{"stream_name":"stdout","time":1610.434675137,"data":"  \"gpu\": \"2x Tesla T4, 15360 MiB, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":1610.434679575,"data":"  \"model\": \"/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28\",\n"}
+,{"stream_name":"stdout","time":1610.434684009,"data":"  \"gguf\": \"qwen2.5-1.5b-instruct-fp16.gguf\",\n"}
+,{"stream_name":"stdout","time":1610.434688181,"data":"  \"max_tokens\": 128,\n"}
+,{"stream_name":"stdout","time":1610.43469224,"data":"  \"workload\": \"short\",\n"}
+,{"stream_name":"stdout","time":1610.434696592,"data":"  \"git\": \"981cf06d\",\n"}
+,{"stream_name":"stdout","time":1610.43470373,"data":"  \"torch\": \"2.15.0+cu132\",\n"}
+,{"stream_name":"stdout","time":1610.43470723,"data":"  \"transformers\": \"5.25.1\",\n"}
+,{"stream_name":"stdout","time":1610.43472213,"data":"  \"llama_cpp\": null,\n"}
+,{"stream_name":"stdout","time":1610.434727313,"data":"  \"vllm\": \"0.34.0\",\n"}
+,{"stream_name":"stdout","time":1610.434732069,"data":"  \"git_dirty\": false,\n"}
+,{"stream_name":"stdout","time":1610.43473722,"data":"  \"bench_lock\": null,\n"}
+,{"stream_name":"stdout","time":1610.434741478,"data":"  \"bg_work\": null,\n"}
+,{"stream_name":"stdout","time":1610.434745633,"data":"  \"nanoserve_env\": {\n"}
+,{"stream_name":"stdout","time":1610.434749814,"data":"    \"NANOSERVE_FUSED_ATTN\": \"3\",\n"}
+,{"stream_name":"stdout","time":1610.434754045,"data":"    \"NANOSERVE_GRAPH_PREFILL\": \"1\",\n"}
+,{"stream_name":"stdout","time":1610.434758356,"data":"    \"NANOSERVE_READY_TIMEOUT\": \"900\"\n"}
+,{"stream_name":"stdout","time":1610.434762569,"data":"  },\n"}
+,{"stream_name":"stdout","time":1610.434766518,"data":"  \"load_avg_at_start\": [\n"}
+,{"stream_name":"stdout","time":1610.434770722,"data":"    2.04638671875,\n"}
+,{"stream_name":"stdout","time":1610.434774744,"data":"    3.03857421875,\n"}
+,{"stream_name":"stdout","time":1610.434778792,"data":"    2.8642578125\n"}
+,{"stream_name":"stdout","time":1610.43478279,"data":"  ],\n"}
+,{"stream_name":"stdout","time":1610.434786853,"data":"  \"date\": \"2026-12-23T12:33+00:00\",\n"}
+,{"stream_name":"stdout","time":1610.434791092,"data":"  \"swap_used_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":1610.434798472,"data":"  \"mem_available_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":1610.434801287,"data":"  \"foreign_cpu_at_start\": [],\n"}
+,{"stream_name":"stdout","time":1610.434804817,"data":"  \"foreign_mem_at_start\": [],\n"}
+,{"stream_name":"stdout","time":1610.434817505,"data":"  \"memory_free_pct_at_start\": 95.02757112683838\n"}
+,{"stream_name":"stdout","time":1610.434822519,"data":"}\n"}
+,{"stream_name":"stdout","time":1610.43483631,"data":"\n"}
+,{"stream_name":"stdout","time":1610.434839845,"data":"=== nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":1610.434845017,"data":"    /tmp/nanoserve/.venv/bin/python serve.py --engine paged_fused_graph_compiled --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --port 8711 --max-batch 32 --num-blocks 576 --max-queue 136 --device cuda --tp 2\n"}
+,{"stream_name":"stdout","time":1610.43485337,"data":"    run 0:   502.9 tok/s  TTFT p50    394 ms  p99    427 ms  TPOT p50  61.1 ms  tokens 8192  errors 0  wall 16.3s  load 3.2-\u003e3.0  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1610.434857443,"data":"    run 1:   499.4 tok/s  TTFT p50    419 ms  p99    430 ms  TPOT p50  61.4 ms  tokens 8192  errors 0  wall 16.4s  load 3.0-\u003e3.2  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1610.43486111,"data":"    run 2:   512.1 tok/s  TTFT p50    385 ms  p99    402 ms  TPOT p50  60.0 ms  tokens 8192  errors 0  wall 16.0s  load 3.2-\u003e2.9  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1610.434864796,"data":"\n"}
+,{"stream_name":"stdout","time":1610.434867868,"data":"=== vllm/cuda+tp2+kv576-nopc  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":1610.434875043,"data":"    /tmp/venv-vllm/bin/python -m vllm.entrypoints.openai.api_server --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --host 127.0.0.1 --port 8713 --dtype float16 --max-num-seqs 32 --max-model-len 2048 --gpu-memory-utilization 0.85 --seed 0 --generation-config vllm --tensor-parallel-size 2 --block-size 16 --num-gpu-blocks-override 576 --no-enable-prefix-caching\n"}
+,{"stream_name":"stdout","time":1610.434879438,"data":"    run 0:   600.8 tok/s  TTFT p50    362 ms  p99    412 ms  TPOT p50  50.9 ms  tokens 8192  errors 0  wall 13.6s  load 3.3-\u003e3.2  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1610.434883376,"data":"    run 1:   580.0 tok/s  TTFT p50    364 ms  p99    394 ms  TPOT p50  53.1 ms  tokens 8192  errors 0  wall 14.1s  load 3.2-\u003e3.5  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1610.434886977,"data":"    run 2:   550.8 tok/s  TTFT p50    335 ms  p99    424 ms  TPOT p50  55.7 ms  tokens 8192  errors 0  wall 14.9s  load 3.5-\u003e3.9  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1610.434893664,"data":"\n"}
+,{"stream_name":"stdout","time":1610.434896418,"data":"| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |\n"}
+,{"stream_name":"stdout","time":1610.434908823,"data":"|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":1610.43491261,"data":"| 32 | nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 | 504.8 (499.4–512.1) | 399 (385–419) | 420 (402–430) | 60.8 (60.0–61.4) |\n"}
+,{"stream_name":"stdout","time":1610.434916988,"data":"| 32 | vllm/cuda+tp2+kv576-nopc | 577.2 (550.8–600.8) | 354 (335–364) | 410 (394–424) | 53.2 (50.9–55.7) |\n"}
+,{"stream_name":"stdout","time":1610.434921267,"data":"\n"}
+,{"stream_name":"stdout","time":1610.434924992,"data":"Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.5) and no other process above 50% CPU or holding 1 GB or more (swap used at most 0.0 GB).\n"}
+,{"stream_name":"stdout","time":1610.434928867,"data":"GPU during the runs (6 sampled): SM clock 960 to 1575 MHz, at most 80 C; a throttle reason other than idle in 6 run(s): sw_power_cap.\n"}
+,{"stream_name":"stdout","time":1610.434932367,"data":"Best against best, concurrency 32: nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 / vllm/cuda+tp2+kv576-nopc = 87% of mean tokens/s.\n"}
+,{"stream_name":"stdout","time":1610.434940594,"data":"Output agreement, concurrency 32 (prompts with identical text in every run): nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 vs vllm/cuda+tp2+kv576-nopc 22/32.\n"}
+,{"stream_name":"stdout","time":1610.434944376,"data":"Token-count check passed: every run generated max_tokens=128 per request on every server.\n"}
+,{"stream_name":"stdout","time":1610.434947807,"data":"\n"}
+,{"stream_name":"stdout","time":1610.434950815,"data":"wrote /kaggle/working/out/round_3.json\n"}
+,{"stream_name":"stdout","time":1610.434954122,"data":"wrote /kaggle/working/out/round_3.md\n"}
+,{"stream_name":"stdout","time":1611.102376109,"data":"\n"}
+,{"stream_name":"stdout","time":1611.103745476,"data":"$ mkdir -p /kaggle/working/out/logs/round_3 \u0026\u0026 cp -r results/compare_logs/. /kaggle/working/out/logs/round_3/  [26.8 min]\n"}
+,{"stream_name":"stdout","time":1611.123858723,"data":"\n"}
+,{"stream_name":"stdout","time":1611.123876297,"data":"$ rm -rf results/compare_logs  [26.8 min]\n"}
+,{"stream_name":"stdout","time":1611.136379737,"data":"===RESULT round_3===\n"}
+,{"stream_name":"stdout","time":1611.136397421,"data":"{\"rc\":0,\"complete\":true,\"gpu_left_after\":\"\",\"cells\":{\"nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2\":{\"ready_s\":143.15046164699993,\"tok_s\":[502.9,499.4,512.1],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[394,419,385]},\"vllm/cuda+tp2+kv576-nopc\":{\"ready_s\":111.10913220499992,\"tok_s\":[600.8,580.0,550.8],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[362,364,335]}},\"agreement\":{\"prompts\":32,\"identical\":27,\"prefix_chars\":[630,588,741,151,625,435,598,592,690,525,648,343,644,625,597,475,592,522,563,594,750,210,589,638,657,663,724,611,484,637,616,689],\"first_64_equal\":32},\"minutes\":26.8,\"part_minutes\":6.8}\n"}
+,{"stream_name":"stdout","time":1611.136409034,"data":"===END===\n"}
+,{"stream_name":"stdout","time":1611.212958443,"data":"bundle /kaggle/working/nanoserve_tp7b_vllm.tar.gz: 161 KB\n"}
+,{"stream_name":"stdout","time":1611.213783511,"data":"\n"}
+,{"stream_name":"stdout","time":1611.213803002,"data":"$ .venv/bin/python -m bench.compare --servers vllm_tp_nopc nanoserve_default_tp --vllm-python /tmp/venv-vllm/bin/python --engine paged_fused_graph_compiled --device cuda --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --workload short --concurrency 32 --runs 3 --warmup 64 --warmup-at-concurrency --max-tokens 128 --tp 2 --save-texts --wait-quiet 0 --max-swap-gb 0 --out /kaggle/working/out/round_4.json --md /kaggle/working/out/round_4.md  [26.8 min]\n"}
+,{"stream_name":"stdout","time":1615.516200896,"data":"sysctl: cannot stat /proc/sys/machdep/cpu/brand_string: No such file or directory\n"}
+,{"stream_name":"stdout","time":1615.517431981,"data":"sysctl: cannot stat /proc/sys/hw/ncpu: No such file or directory\n"}
+,{"stream_name":"stdout","time":1615.518806156,"data":"sysctl: cannot stat /proc/sys/hw/memsize: No such file or directory\n"}
+,{"stream_name":"stdout","time":1618.029974384,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1618.037247698,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1707.523565572,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1721.187177372,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1721.197086822,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1735.41671877,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1735.426208819,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1750.283148829,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1901.01421136,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1917.455049694,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1917.464041694,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1933.861601462,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1933.86878143,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1949.892853316,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":1956.902497126,"data":"environment: {\n"}
+,{"stream_name":"stdout","time":1956.902558014,"data":"  \"platform\": \"Linux-6.18.67+-x86_64-with-glibc2.39\",\n"}
+,{"stream_name":"stdout","time":1956.902566167,"data":"  \"python\": \"3.12.3\",\n"}
+,{"stream_name":"stdout","time":1956.902570827,"data":"  \"chip\": \"x86_64\",\n"}
+,{"stream_name":"stdout","time":1956.902575084,"data":"  \"cores\": 4,\n"}
+,{"stream_name":"stdout","time":1956.902579308,"data":"  \"memory_gb\": 31.346481323242188,\n"}
+,{"stream_name":"stdout","time":1956.902583602,"data":"  \"gpu\": \"2x Tesla T4, 15360 MiB, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":1956.902592618,"data":"  \"model\": \"/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28\",\n"}
+,{"stream_name":"stdout","time":1956.902596817,"data":"  \"gguf\": \"qwen2.5-1.5b-instruct-fp16.gguf\",\n"}
+,{"stream_name":"stdout","time":1956.902599728,"data":"  \"max_tokens\": 128,\n"}
+,{"stream_name":"stdout","time":1956.902602519,"data":"  \"workload\": \"short\",\n"}
+,{"stream_name":"stdout","time":1956.902605325,"data":"  \"git\": \"981cf06d\",\n"}
+,{"stream_name":"stdout","time":1956.902608145,"data":"  \"torch\": \"2.15.0+cu132\",\n"}
+,{"stream_name":"stdout","time":1956.902610981,"data":"  \"transformers\": \"5.25.1\",\n"}
+,{"stream_name":"stdout","time":1956.902613763,"data":"  \"llama_cpp\": null,\n"}
+,{"stream_name":"stdout","time":1956.902616599,"data":"  \"vllm\": \"0.34.0\",\n"}
+,{"stream_name":"stdout","time":1956.902619419,"data":"  \"git_dirty\": false,\n"}
+,{"stream_name":"stdout","time":1956.902622175,"data":"  \"bench_lock\": null,\n"}
+,{"stream_name":"stdout","time":1956.902624928,"data":"  \"bg_work\": null,\n"}
+,{"stream_name":"stdout","time":1956.902627678,"data":"  \"nanoserve_env\": {\n"}
+,{"stream_name":"stdout","time":1956.90263056,"data":"    \"NANOSERVE_FUSED_ATTN\": \"3\",\n"}
+,{"stream_name":"stdout","time":1956.902633599,"data":"    \"NANOSERVE_GRAPH_PREFILL\": \"1\",\n"}
+,{"stream_name":"stdout","time":1956.902636422,"data":"    \"NANOSERVE_READY_TIMEOUT\": \"900\"\n"}
+,{"stream_name":"stdout","time":1956.902639267,"data":"  },\n"}
+,{"stream_name":"stdout","time":1956.902642165,"data":"  \"load_avg_at_start\": [\n"}
+,{"stream_name":"stdout","time":1956.902645728,"data":"    3.4765625,\n"}
+,{"stream_name":"stdout","time":1956.902649804,"data":"    3.2802734375,\n"}
+,{"stream_name":"stdout","time":1956.902653018,"data":"    3.07568359375\n"}
+,{"stream_name":"stdout","time":1956.902655757,"data":"  ],\n"}
+,{"stream_name":"stdout","time":1956.902658469,"data":"  \"date\": \"2026-12-23T12:40+00:00\",\n"}
+,{"stream_name":"stdout","time":1956.902669177,"data":"  \"swap_used_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":1956.902671569,"data":"  \"mem_available_mb_at_start\": 0.0,\n"}
+,{"stream_name":"stdout","time":1956.902673775,"data":"  \"foreign_cpu_at_start\": [],\n"}
+,{"stream_name":"stdout","time":1956.902675945,"data":"  \"foreign_mem_at_start\": [],\n"}
+,{"stream_name":"stdout","time":1956.902678126,"data":"  \"memory_free_pct_at_start\": 95.29057747978288\n"}
+,{"stream_name":"stdout","time":1956.902680429,"data":"}\n"}
+,{"stream_name":"stdout","time":1956.902682504,"data":"\n"}
+,{"stream_name":"stdout","time":1956.902684834,"data":"=== vllm/cuda+tp2+kv576-nopc  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":1956.902687807,"data":"    /tmp/venv-vllm/bin/python -m vllm.entrypoints.openai.api_server --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --host 127.0.0.1 --port 8713 --dtype float16 --max-num-seqs 32 --max-model-len 2048 --gpu-memory-utilization 0.85 --seed 0 --generation-config vllm --tensor-parallel-size 2 --block-size 16 --num-gpu-blocks-override 576 --no-enable-prefix-caching\n"}
+,{"stream_name":"stdout","time":1956.902691484,"data":"    run 0:   602.9 tok/s  TTFT p50    308 ms  p99    371 ms  TPOT p50  50.9 ms  tokens 8192  errors 0  wall 13.6s  load 3.1-\u003e3.2  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1956.902694284,"data":"    run 1:   579.9 tok/s  TTFT p50    346 ms  p99    410 ms  TPOT p50  53.1 ms  tokens 8192  errors 0  wall 14.1s  load 3.2-\u003e3.2  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1956.902696662,"data":"    run 2:   554.4 tok/s  TTFT p50    389 ms  p99    494 ms  TPOT p50  54.9 ms  tokens 8192  errors 0  wall 14.8s  load 3.2-\u003e3.2  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1956.902699033,"data":"\n"}
+,{"stream_name":"stdout","time":1956.902702214,"data":"=== nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2  concurrency=32  requests/run=64  runs=3\n"}
+,{"stream_name":"stdout","time":1956.902704612,"data":"    /tmp/nanoserve/.venv/bin/python serve.py --engine paged_fused_graph_compiled --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --port 8711 --max-batch 32 --num-blocks 576 --max-queue 136 --device cuda --tp 2\n"}
+,{"stream_name":"stdout","time":1956.902707167,"data":"    run 0:   500.6 tok/s  TTFT p50    388 ms  p99    436 ms  TPOT p50  61.3 ms  tokens 8192  errors 0  wall 16.4s  load 3.7-\u003e3.6  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1956.902709512,"data":"    run 1:   501.5 tok/s  TTFT p50    425 ms  p99    436 ms  TPOT p50  61.1 ms  tokens 8192  errors 0  wall 16.3s  load 3.6-\u003e3.3  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1956.902712026,"data":"    run 2:   513.3 tok/s  TTFT p50    379 ms  p99    396 ms  TPOT p50  59.8 ms  tokens 8192  errors 0  wall 16.0s  load 3.3-\u003e3.0  swap 0.0G avail 0.0G\n"}
+,{"stream_name":"stdout","time":1956.9027147,"data":"\n"}
+,{"stream_name":"stdout","time":1956.902716865,"data":"| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |\n"}
+,{"stream_name":"stdout","time":1956.902719684,"data":"|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":1956.90272185,"data":"| 32 | vllm/cuda+tp2+kv576-nopc | 579.0 (554.4–602.9) | 348 (308–389) | 425 (371–494) | 53.0 (50.9–54.9) |\n"}
+,{"stream_name":"stdout","time":1956.902724375,"data":"| 32 | nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 | 505.2 (500.6–513.3) | 397 (379–425) | 423 (396–436) | 60.7 (59.8–61.3) |\n"}
+,{"stream_name":"stdout","time":1956.902727099,"data":"\n"}
+,{"stream_name":"stdout","time":1956.902731532,"data":"Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.7) and no other process above 50% CPU or holding 1 GB or more (swap used at most 0.0 GB).\n"}
+,{"stream_name":"stdout","time":1956.902734031,"data":"GPU during the runs (6 sampled): SM clock 990 to 1575 MHz, at most 79 C; a throttle reason other than idle in 6 run(s): sw_power_cap.\n"}
+,{"stream_name":"stdout","time":1956.902736385,"data":"Best against best, concurrency 32: nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 / vllm/cuda+tp2+kv576-nopc = 87% of mean tokens/s.\n"}
+,{"stream_name":"stdout","time":1956.902738842,"data":"Output agreement, concurrency 32 (prompts with identical text in every run): vllm/cuda+tp2+kv576-nopc vs nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 20/32.\n"}
+,{"stream_name":"stdout","time":1956.902741316,"data":"Token-count check passed: every run generated max_tokens=128 per request on every server.\n"}
+,{"stream_name":"stdout","time":1956.902743557,"data":"\n"}
+,{"stream_name":"stdout","time":1956.902745597,"data":"wrote /kaggle/working/out/round_4.json\n"}
+,{"stream_name":"stdout","time":1956.902747803,"data":"wrote /kaggle/working/out/round_4.md\n"}
+,{"stream_name":"stdout","time":1957.588930306,"data":"\n"}
+,{"stream_name":"stdout","time":1957.590003441,"data":"$ mkdir -p /kaggle/working/out/logs/round_4 \u0026\u0026 cp -r results/compare_logs/. /kaggle/working/out/logs/round_4/  [32.6 min]\n"}
+,{"stream_name":"stdout","time":1957.632993325,"data":"\n"}
+,{"stream_name":"stdout","time":1957.633019918,"data":"$ rm -rf results/compare_logs  [32.6 min]\n"}
+,{"stream_name":"stdout","time":1957.654844498,"data":"===RESULT round_4===\n"}
+,{"stream_name":"stdout","time":1957.654870645,"data":"{\"rc\":0,\"complete\":true,\"gpu_left_after\":\"\",\"cells\":{\"vllm/cuda+tp2+kv576-nopc\":{\"ready_s\":76.08648844599998,\"tok_s\":[602.9,579.9,554.4],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[308,346,389]},\"nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2\":{\"ready_s\":133.65052404100015,\"tok_s\":[500.6,501.5,513.3],\"errors\":[0,0,0],\"tokens\":[8192,8192,8192],\"ttft_p50_ms\":[388,425,379]}},\"agreement\":{\"prompts\":32,\"identical\":28,\"prefix_chars\":[630,588,741,613,625,435,25,592,690,525,648,570,644,625,597,475,592,522,563,594,750,611,589,638,657,663,724,611,484,637,616,689],\"first_64_equal\":31},\"minutes\":32.6,\"part_minutes\":5.8}\n"}
+,{"stream_name":"stdout","time":1957.654882841,"data":"===END===\n"}
+,{"stream_name":"stdout","time":1957.744219182,"data":"bundle /kaggle/working/nanoserve_tp7b_vllm.tar.gz: 215 KB\n"}
+,{"stream_name":"stdout","time":1957.744438071,"data":"\n"}
+,{"stream_name":"stdout","time":1957.744447327,"data":"ALL DONE in 32.6 min; bundle at /kaggle/working/nanoserve_tp7b_vllm.tar.gz\n"}
+,{"stream_name":"stderr","time":1960.820090497,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1960.820126495,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1961.195146412,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1961.195173286,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1963.570213649,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1964.7102972,"data":"[NbConvertApp] Writing 333315 bytes to __results__.html\n"}
+]

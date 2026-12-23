@@ -232,7 +232,9 @@
     "max(j('results/plain_t4_short_nanoserve_first.json')['args']['concurrency'])",
     "len({s['prompt_id'] for r in j('results/plain_t4_parity_vllm_first.json')['cells'][0]['runs'] for s in r['samples']})",
     "j('results/repro_t4/headline_vllm_first.json')['args']['concurrency'][-1]",
-    "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][-1]"
+    "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][-1]",
+    "j('results/tp7b_vllm/session/round_1.json')['args']['concurrency'][0]",
+    "j('results/tp7b_vllm/summary.json')['rounds']['round_1']['gate']['prompts']"
    ],
    "fmt": "{:.0f}"
   },
@@ -539,7 +541,8 @@
     "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
     "rx('tests/test_cancel.py', r'engine_chaos\\(\\s*cycles=(\\d+),')",
     "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus \\d+ to (\\d+)')",
-    "j('results/lora_kernel_check_t4.json')['cells'][0]['rows_equal']"
+    "j('results/lora_kernel_check_t4.json')['cells'][0]['rows_equal']",
+    "len(j('results/tp7b_vllm/summary.json')['items'])"
    ],
    "fmt": "{:.0f}"
   },
@@ -1129,7 +1132,8 @@
    "text": "3",
    "expr": [
     "j('results/spec_draft_hybrid.json')['args']['lookup']",
-    "j('results/stepprof_t4_spec.json')['args']['repeats']"
+    "j('results/stepprof_t4_spec.json')['args']['repeats']",
+    "j('results/tp7b_vllm/summary.json')['items_hit']"
    ],
    "fmt": "{:.0f}"
   },
@@ -2702,7 +2706,8 @@
    "text": "0.90",
    "expr": [
     "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs']]))",
-    "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs']]))"
+    "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs']]))",
+    "rx('bench/tp7b_vllm_summary.py', r'\\nTARGET = ([\\d.]+)')"
    ],
    "fmt": "{:.2f}"
   },
@@ -3154,7 +3159,10 @@
   },
   {
    "text": "28",
-   "expr": "j('results/soak_causes_20261204T1834Z.json')['excluded_windows'][0]['failures']",
+   "expr": [
+    "j('results/soak_causes_20261204T1834Z.json')['excluded_windows'][0]['failures']",
+    "max(v['gate']['identical'] for v in j('results/tp7b_vllm/summary.json')['rounds'].values())"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -4141,7 +4149,10 @@
   },
   {
    "text": "0.899",
-   "expr": "j('results/fused_default/summary.json')['session']['cells']['8']['nanoserve_first']['unfused_over_vllm']",
+   "expr": [
+    "j('results/fused_default/summary.json')['session']['cells']['8']['nanoserve_first']['unfused_over_vllm']",
+    "j('results/tp7b_vllm/summary.json')['by_order']['nanoserve_first']"
+   ],
    "fmt": "{:.3f}"
   },
   {
@@ -4836,6 +4847,31 @@
    "text": "63.5",
    "expr": "sum(j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['cells']['1']['tok_s']['fp16'])/6",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.872",
+   "expr": "j('results/tp7b_vllm/summary.json')['ratio_min']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.923",
+   "expr": "j('results/tp7b_vllm/summary.json')['ratio_max']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.883",
+   "expr": "j('results/tp7b_vllm/summary.json')['ratio_median']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.882",
+   "expr": "j('results/tp7b_vllm/summary.json')['by_order']['vllm_first']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "27",
+   "expr": "min(v['gate']['identical'] for v in j('results/tp7b_vllm/summary.json')['rounds'].values())",
+   "fmt": "{:.0f}"
   }
  ]
 }

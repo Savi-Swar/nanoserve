@@ -337,3 +337,115 @@ def test_item_3_reads_the_vllm_first_order_too():
     assert r["by_order"]["nanoserve_first"] == pytest.approx(0.86)
     assert r["by_order"]["vllm_first"] == pytest.approx(0.78)
     assert r["items"]["3_each_order_in_band"] is False
+
+
+# --- the outcome (docs/tp7b_vllm.md, "The outcome (2026-12-23)") ------------
+
+SESSION = ROOT / "results" / "tp7b_vllm" / "session"
+DISPATCH = "981cf06dc8cb9e1a0c47f98cb4137fd1fcda76b0"
+
+
+def test_the_committed_summary_is_the_scorers_output_on_the_session():
+    want = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    got = json.loads(json.dumps(s.score(*s.load_dir(str(SESSION)))))
+    assert got == want
+
+
+def test_the_outcome_as_scored():
+    d = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    assert d["called"] and d["verdict"] == "straddles the target"
+    assert {k: round(v, 3) for k, v in d["ratios"].items()} == {
+        "round_1": 0.923,
+        "round_2": 0.891,
+        "round_3": 0.875,
+        "round_4": 0.872,
+    }
+    assert round(d["ratio_median"], 3) == 0.883
+    assert {k: round(v, 3) for k, v in d["by_order"].items()} == {
+        "nanoserve_first": 0.899,
+        "vllm_first": 0.882,
+    }
+    assert d["items"] == {
+        "1_row_missed": False,
+        "2_median_ratio_in_band": True,
+        "3_each_order_in_band": False,
+        "4_gate_passes_every_round": True,
+        "5_nanoserve_tpot_above_vllm_every_round": True,
+        "6_run_spread_at_most_5pct": False,
+    }
+    assert d["items_hit"] == 3 and d["tests_ok"] is True
+    ident = [v["gate"]["identical"] for v in d["rounds"].values()]
+    pre = [v["gate"]["prefix_equal"] for v in d["rounds"].values()]
+    assert ident == [27, 27, 27, 28] and pre == [32, 31, 32, 31]
+
+
+def test_the_addendums_hand_checks():
+    setup = json.loads((SESSION / "setup.result.json").read_text())
+    assert setup["sha"] == setup["sha_pinned"] == DISPATCH and setup["dirty"] == ""
+    assert setup["vllm"] == "0.34.0" and setup["gpus"] == "2"
+    assert setup["revision_in_path"] and sc.REVISION in setup["model_path"]
+    assert all(v == 0 for k, v in setup.items() if k.startswith("rc_"))
+    for k in s.ROUNDS:
+        d = json.loads((SESSION / f"{k}.json").read_text())
+        for c in d["cells"]:
+            cmd = c["cmd"]
+            if s.arm(c["server"]) == s.NV:
+                assert cmd[cmd.index("--tp") + 1] == "2"
+                assert cmd[cmd.index("--engine") + 1] == sc.ENGINE
+                assert cmd[cmd.index("--num-blocks") + 1] == "576"
+                assert "--prefix-cache" not in cmd
+            else:
+                assert s.arm(c["server"]) == s.VL
+                assert cmd[cmd.index("--tensor-parallel-size") + 1] == "2"
+                assert cmd[cmd.index("--num-gpu-blocks-override") + 1] == "576"
+                assert "--no-enable-prefix-caching" in cmd
+
+
+def test_the_doc_quotes_the_session():
+    doc = (ROOT / "docs" / "tp7b_vllm.md").read_text()
+    out = doc[doc.index("## The outcome (2026-12-23)") :]
+    d = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    for k, v in d["rounds"].items():
+        n = k[-1]
+        nv = ", ".join(f"{x:.1f}" for x in v["nanoserve"]["tok_s"])
+        vl = ", ".join(f"{x:.1f}" for x in v["vllm"]["tok_s"])
+        assert f"| {n} | " in out and nv in out and vl in out, k
+        assert f"| {v['ratio']:.3f} |" in out
+    runs = {
+        a: [x for v in d["rounds"].values() for x in v[a]["tok_s"]]
+        for a in ("nanoserve", "vllm")
+    }
+    first = [v["vllm"]["tok_s"][0] for v in d["rounds"].values()]
+    slowest = [min(v["vllm"]["tok_s"]) for v in d["rounds"].values()]
+    assert all(
+        v["vllm"]["tok_s"][0] == max(v["vllm"]["tok_s"]) for v in d["rounds"].values()
+    )
+    assert f"{min(first):.1f} to {max(first):.1f} tok/s" in out
+    assert f"{min(slowest):.1f} to {max(slowest):.1f} for the slowest" in out
+    r1 = d["rounds"]["round_1"]["nanoserve"]["tok_s"]
+    rest = [
+        x
+        for k, v in d["rounds"].items()
+        if k != "round_1"
+        for x in v["nanoserve"]["tok_s"]
+    ]
+    assert min(r1) > max(rest)
+    assert f"({min(r1):.1f} to {max(r1):.1f} tok/s)" in out
+    assert f"{min(rest):.1f} to {max(rest):.1f}" in out
+    assert min(runs["nanoserve"]) == min(rest)
+    sp = {
+        a: [v[a]["spread_pct"] for v in d["rounds"].values()]
+        for a in ("nanoserve", "vllm")
+    }
+    assert (
+        f"nanoserve {min(sp['nanoserve']):.1f}% to {max(sp['nanoserve']):.1f}%" in out
+    )
+    assert f"vLLM {min(sp['vllm']):.1f}% to {max(sp['vllm']):.1f}%" in out
+    tp = {
+        a: [v[a]["tpot_p50_ms"] for v in d["rounds"].values()]
+        for a in ("nanoserve", "vllm")
+    }
+    assert (
+        f"{min(tp['nanoserve']):.1f} to {max(tp['nanoserve']):.1f} ms against "
+        f"{min(tp['vllm']):.1f} to {max(tp['vllm']):.1f} ms"
+    ) in out
