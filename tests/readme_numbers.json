@@ -182,7 +182,8 @@
     "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][0]",
     "min([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
     "j('results/gemv_c1/summary.json')['reported']['c1_text'][0]['prompts']",
-    "j('results/gemv_c1/summary.json')['reported']['c1_text'][1]['prompts']"
+    "j('results/gemv_c1/summary.json')['reported']['c1_text'][1]['prompts']",
+    "j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['args']['concurrency'][1]"
    ],
    "fmt": "{:.0f}"
   },
@@ -539,7 +540,8 @@
     "100*rx(S, r'\"distinct\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
     "rx('tests/test_cancel.py', r'engine_chaos\\(\\s*cycles=(\\d+),')",
     "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus \\d+ to (\\d+)')",
-    "j('results/lora_kernel_check_t4.json')['cells'][0]['rows_equal']"
+    "j('results/lora_kernel_check_t4.json')['cells'][0]['rows_equal']",
+    "j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['args']['rounds']"
    ],
    "fmt": "{:.0f}"
   },

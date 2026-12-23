@@ -176,3 +176,30 @@ def test_the_file_records_the_int8_gemv_launches(tmp_path, monkeypatch):
     )
     d = json.loads(out.read_text())
     assert d["int8_gemv"] == {"kernel_calls": 0, "table_entries": 0}
+
+
+def test_the_file_counts_every_launch_inside_the_run(tmp_path, monkeypatch):
+    """The kernel launching inside the run (a stand-in for the Triton call on
+    the CPU) is counted: every launch from build, warm-up and the rounds,
+    none from before the run."""
+    from server.kernels import int8_gemv as ig
+
+    seen = []
+
+    def fake(x, q, scale, bias, cfg):
+        seen.append(x.shape[0])
+        ig.KERNEL_CALLS += 1
+        return ig.reference(x, q, scale, bias).to(scale.dtype)
+
+    monkeypatch.setattr(ig, "KERNEL_CALLS", 27)
+    monkeypatch.setattr(ig, "enabled", lambda x: True)
+    monkeypatch.setattr(ig, "int8_gemv", fake)
+    out = tmp_path / "w.json"
+    wq.main(
+        "--tiny --device cpu --rounds 2 --modes int8 --concurrency 1 "
+        f"--waves 1 --max-tokens 4 --out {out}".split()
+    )
+    d = json.loads(out.read_text())
+    assert len(seen) > 0 and all(m <= ig.MAX_M for m in seen)
+    assert d["int8_gemv"]["kernel_calls"] == len(seen)
+    assert ig.KERNEL_CALLS == 27 + len(seen)
