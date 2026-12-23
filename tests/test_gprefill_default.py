@@ -607,6 +607,11 @@ LATER = {
         "the engines that accept LoRA adapters; decode_gemm in the server's"
         " info (what the merge and the skinny-GEMM table applied)",
     ),
+    "bench/constrained_suite.py": (
+        "b9aa48a1a3a344c7bf243b971eaf42cfe8aee525",
+        "--concurrency, constrained-vs-plain rounds and --host-cost for the T4"
+        " constrained-decoding session (docs/constrained_t4.md)",
+    ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 

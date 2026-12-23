@@ -280,7 +280,13 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
    `[[`, `{"`) at budgets down to the exact minimum
    (`tests/test_constrained.py`). The remaining work is a
    per-token mask for `additionalProperties`/free-form objects, and
-   `minLength`/`pattern`, none of which the roadmap row needs.
+   `minLength`/`pattern`, none of which the roadmap row needs. On
+   2026-12-23 the row was also met on the served T4 engine
+   (`paged_fused_graph`, 8 requests at a time): 0 violations and 0 errors
+   over the same 1,000 cases, predicted before one Kaggle session
+   (`docs/constrained_t4.md`). The budget matters to benchmarks too: that
+   session's A/B rounds gave constrained requests a budget equal to their
+   own earlier length, and the budget closed documents early.
 7. **Speculative decoding with a draft model, in the serving path** (built
    2026-12-03, `server/spec_draft.py`; roadmap row "1.8x or better on
    greedy generation"). The earlier speculative work used prompt lookup
