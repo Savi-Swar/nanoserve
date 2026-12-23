@@ -316,3 +316,26 @@ only in the step runs.
   head's GEMM shapes, so the low bits of the logits can differ from PR
   108's runs. The gate needs 24 of 32 identical texts; PR 108 had 27 to 28.
 - **`tests_ok`** is recorded but does not gate the verdict, as in PR 108.
+
+## Second addendum (2026-12-23, before the scored session)
+
+Verifier 2's review of commit `a45a7047` found one false sentence above.
+
+**"The row comes to at most 1.97 of its 2.0 session hours"** is not a
+bound. `cap()` clips each part to what is left of `SESSION_S`, but some
+time runs after it:
+- **Each remaining part** still takes about a second to start and be
+  stopped, then the GPU clear, the log copy and the bundle rewrite: about
+  a minute over all the parts.
+- **Kaggle's own time** adds about 8 seconds around the script. PR 108's
+  scored session ran 1,957.7 s of script inside 1,964.7 s of kernel time.
+
+So the worst case is about 6,400 s, 1.78 session hours (2×T4). With the
+profile's 0.21 (745.7 s of kernel time), the row comes to about 1.99 of its
+2.0 in that worst case. It reaches it only if the session runs to its cap.
+`SESSION_S` stays at 1.76 session hours, twice the pessimistic 0.88.
+
+**What off, on, off controls.** Reading the split run against a
+replicated run on either side cancels a drift that is linear in time,
+such as the GPUs warming steadily. It does not cancel a drift that is not
+linear, nor the noise of a single run per arm.

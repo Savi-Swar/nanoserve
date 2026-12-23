@@ -518,3 +518,56 @@ def test_the_addendum_quotes():
     lo, hi = g.GAP_BEFORE_MS - g.GAP_BAND_MS[1], g.GAP_BEFORE_MS - g.GAP_BAND_MS[0]
     assert f"from {lo:.2f} to\n  {hi:.2f} ms" in add
     assert round(0.21 + ks.SESSION_S / 3600, 2) == 1.97 and "at most 1.97" in add
+    # the second addendum: the cap plus the parts' tails and Kaggle's own time
+    add2 = DOC[
+        DOC.index("## Second addendum (2026-12-23, before the scored session)") :
+    ]
+    profile_s = 745.650482235  # ALL DONE's time stamp in the profile's kernel log
+    assert "ALL DONE in 12.4 min" in (PROFILE / "kernel.log").read_text()
+    assert f'"time":{profile_s}' in (PROFILE / "kernel.log").read_text()
+    worst = ks.SESSION_S + 60 + 8
+    assert round(worst, -2) == 6400 and round(worst / 3600, 2) == 1.78
+    assert round(profile_s / 3600 + worst / 3600, 2) == 1.99
+    assert (
+        "about 6,400 s, 1.78 session hours" in add2 and "about 1.99 of its\n2.0" in add2
+    )
+    assert f"({profile_s:.1f} s of kernel time)" in add2
+    k108 = (PR108 / "session" / "kernel.log").read_text()
+    assert '"time":1957.744447327,"data":"ALL DONE' in k108
+    assert '"time":1964.7102972,' in k108
+    assert "1,957.7 s of script inside 1,964.7 s of kernel time" in add2
+
+
+def _session_dir(tmp_path, nv_log=True):
+    """A session directory as scripts/kaggle_tp7b_gap.py leaves it, with the
+    real file names: the head lines in nanoserve's server log only."""
+    d = tmp_path / "session"
+    for k, r in _rounds().items():
+        (d / "logs" / k).mkdir(parents=True)
+        (d / f"{k}.json").write_text(json.dumps(r))
+        if nv_log or k != "round_2":
+            (d / "logs" / k / "nanoserve_default_tp_c32.log").write_text(LOGS[k])
+        (d / "logs" / k / "vllm_tp_nopc_c32.log").write_text("INFO vllm boot\n")
+    for k, st in _steps().items():
+        (d / f"{k}.json").write_text(json.dumps(st))
+    (d / "setup.result.json").write_text(json.dumps({"vocab_head_on": "True"}))
+    (d / "tests.result.json").write_text(json.dumps({"ok": True}))
+    return d
+
+
+def test_a_session_dir_with_the_real_file_names_is_called(tmp_path):
+    # the names the arms' server logs had in PR 108's session
+    for k in g.ROUNDS:
+        names = sorted(p.name for p in (PR108 / "session" / "logs" / k).iterdir())
+        assert names == [g.NV_LOG, "vllm_tp_nopc_c32.log"]
+    r = g.score(*g.load_dir(str(_session_dir(tmp_path))))
+    assert (
+        r["called"] and r["verdict"] == "straddles the target" and r["items_hit"] == 8
+    )
+    assert r["tests_ok"] is True
+
+
+def test_a_session_dir_missing_a_nanoserve_log_is_not_called(tmp_path):
+    r = g.score(*g.load_dir(str(_session_dir(tmp_path, nv_log=False))))
+    assert r["verdict"] == "not called"
+    assert not r["served_heads"]["round_2"]["split"]
