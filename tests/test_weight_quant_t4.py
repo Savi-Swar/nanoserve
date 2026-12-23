@@ -345,3 +345,34 @@ def test_the_docs_figures_are_the_committed_files():
         assert text in flat, text
     # the c1 band spans the estimate's cases; the point is the middle one
     assert qs.C1[0] < step / t8(0.55) and step / t8(1.0) < qs.C1[1]
+
+
+# --- frozen at the push ---------------------------------------------------------
+
+PREDICTION_BYTES = 8535
+PUSHED = "18e64fe6e46d0a1ee2388416c66476170469e572"
+# sha256 of the doc at PUSHED (git show PUSHED:docs/weight_quant_t4.md | shasum -a 256)
+PREDICTION_SHA256 = "e3c60d1232bdf015c13a2ef0935cc0c6f0fa8afdbf44a69fc697f6df5bf3156d"
+
+
+def test_the_prediction_scorer_and_script_are_the_pushed_bytes():
+    import hashlib
+    import subprocess
+
+    data = DOC.read_bytes()
+    assert hashlib.sha256(data[:PREDICTION_BYTES]).hexdigest() == PREDICTION_SHA256
+    assert len(data) == PREDICTION_BYTES or data[PREDICTION_BYTES:].startswith(
+        b"\n## 2026-12-2"
+    )
+    # the scorer and the script are frozen with the prediction
+    for path in (
+        "bench/weight_quant_t4_summary.py",
+        "scripts/kaggle_weight_quant_t4.py",
+    ):
+        pushed = subprocess.run(
+            ["git", "show", f"{PUSHED}:{path}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout
+        assert (ROOT / path).read_bytes() == pushed, path
