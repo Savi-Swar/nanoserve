@@ -391,6 +391,8 @@ def test_setup_is_clipped_and_a_backstop_ends_the_session(monkeypatch):
     assert len(calls) == 8 and all("left(" in c for c in calls), calls
     assert "dl.communicate(timeout=left(1200))" in setup
     assert "stop.daemon = True" in setup and "hard_stop" in setup
+    # armed before setup's first command
+    assert setup.index("stop.start()") < setup.index("sh(")
     monkeypatch.setattr(rs, "T0", rs.time.time() - 2600)
     assert rs.left(1200) == pytest.approx(100, abs=2)
     assert rs.left(60) == 60
@@ -411,7 +413,8 @@ def test_setup_is_clipped_and_a_backstop_ends_the_session(monkeypatch):
 
 
 def test_out_gives_up_after_its_timeout():
-    assert rs.out("sleep 5", cwd="/", timeout=0.2) == ""
+    # prints only after the timeout: without it, out() returns "late"
+    assert rs.out("sleep 2; echo late", cwd="/", timeout=0.2) == ""
     assert rs.out("echo hi", cwd="/") == "hi"
 
 
@@ -542,3 +545,348 @@ def test_item_5_needs_both_rounds():
     res = r.score(rounds, logs, ON)
     assert res["tpot_gaps_ms"]["round_1"] > 0 > res["tpot_gaps_ms"]["round_2"]
     assert not res["items"]["5_nanoserve_tpot_above_vllm_both_rounds"]
+
+
+# --- the replication's outcome -----------------------------------------------
+
+REP = ROOT / "results" / "tp7b_gap" / "replication"
+CLEARED = "a00fe9c94769bb0ccea22021e4ea2db36b9f1483"
+
+
+def test_the_replications_scorer_script_and_doc_are_the_cleared_bytes():
+    import hashlib
+
+    def sha(b):
+        return hashlib.sha256(b).hexdigest()
+
+    assert sha((ROOT / "bench" / "tp7b_gap_rep_summary.py").read_bytes()) == (
+        "4c532c205736e6ef9b78f2c7288c8eef5395d560677109b7fbdb32a0360d583e"
+    )
+    assert sha((ROOT / "scripts" / "kaggle_tp7b_gap_rep.py").read_bytes()) == (
+        "4f00cad6d9d84c5e07602c90a3f57f2041454c5b2290a92cbfaa0c819eee75a8"
+    )
+    raw = (ROOT / "docs" / "tp7b_gap.md").read_bytes()
+    assert sha(raw[:30518]) == (
+        "67b0b79556b6802e6c7c7b4fd5599acd599363a4af8408b2d5bf7285f0a2b5be"
+    )
+
+
+def _rep_summary():
+    return json.loads(
+        (ROOT / "results" / "tp7b_gap" / "replication_summary.json").read_text()
+    )
+
+
+def test_the_committed_summary_is_the_scorers_output_on_the_session():
+    got = r.score(*r.load_dir(str(REP)))
+    assert json.loads(json.dumps(got, sort_keys=True)) == _rep_summary()
+
+
+def test_the_replication_ran_the_cleared_commit_to_the_end():
+    s = json.loads((REP / "setup.result.json").read_text())
+    assert s["sha"] == s["sha_pinned"] == CLEARED and s["dirty"] == ""
+    assert s["vllm"] == "0.34.0" and s["gpus"] == "2" and s["vocab_head_on"] == "True"
+    assert not any(v for k, v in s.items() if k.startswith("rc_"))
+    t = json.loads((REP / "tests.result.json").read_text())
+    assert t["ok"] and t["last"].startswith("52 passed")
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.result.json").read_text())
+        assert d["rc"] == 0 and d["complete"] and d["gpu_left_after"] == ""
+    k = (REP / "kernel.log").read_text()
+    assert "HARD STOP" not in k and "ALL DONE" in k
+
+
+def _rep_out():
+    return DOC[DOC.index("## The replication's outcome (2026-12-23, secondary)") :]
+
+
+def test_the_replications_outcome_as_scored():
+    s, out = _rep_summary(), _rep_out()
+    assert s["called"] and s["verdict"] == "does not replicate" and s["items_hit"] == 2
+    assert [k for k, v in s["items"].items() if v] == [
+        "3_gate_passes_both_rounds",
+        "5_nanoserve_tpot_above_vllm_both_rounds",
+    ]
+    r1, r2 = s["ratios"]["round_1"], s["ratios"]["round_2"]
+    assert max(r1, r2) < r.TARGET
+    assert (
+        f"R_k is {r1:.3f} with nanoserve first and {r2:.3f} with vLLM\n  first" in out
+    )
+    i1, i2 = (s["rounds"][k]["gate"]["identical"] for k in r.ROUNDS)
+    assert f"{i1} and {i2} of 32 prompts gave\n  identical texts" in out
+    assert f"| {r1:.3f}, {r2:.3f} | no |" in out
+    assert f"| {i1} and {i2} of 32 | yes |" in out
+    g1, g2 = (s["tpot_gaps_ms"][k] for k in r.ROUNDS)
+    assert f"| {g1:.2f} and {g2:.2f} ms above | yes |" in out
+    c1, c2 = (s["clocks"][k]["ratio"] for k in r.ROUNDS)
+    assert r.clock_band(c1) == r.BAND_MID and r.clock_band(c2) == r.BAND_CLOSE
+    assert f"(ratio {c1:.2f}), 0.89 to 0.93 (ratio {c2:.2f})" in out
+    assert f"was {c1:.2f} in round 1 and {c2:.2f} in\n  round 2" in out
+    heads = s["served_heads"]
+    assert all(h["split"] for h in heads.values()) and s["setup_vocab_head_on"]
+    k = (REP / "kernel.log").read_text()
+    stamps = [float(x) for x in re.findall(r'"time":([0-9.]+)', k)]
+    done = float(re.search(r'"time":([0-9.]+),"data":"ALL DONE', k).group(1))
+    assert f"ran {stamps[-1]:,.1f} s (the script's ALL DONE at {done:,.1f} s)" in out
+    assert f"{stamps[-1] / 3600:.2f} session hours" in out
+    row = (752.0 + 2615.9 + stamps[-1]) / 3600
+    assert f"used {row:.2f}\n  of its 2.0" in out
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    assert f"(median {old['ratio_median']:.3f})" in out
+
+
+def test_the_replications_hosts_as_quoted():
+    out = _rep_out()
+    nv, vl, power, temps = [], [], [], []
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.json").read_text())
+        for c in d["cells"]:
+            for run in c["runs"]:
+                gd = run["gpu_during"]
+                assert gd["throttle_seen"] == ["sw_power_cap"]
+                (nv if v.arm(c["server"]) == v.NV else vl).append(gd["sm_mhz_mean"])
+                power.append(gd["power_w_mean"])
+                temps.append(gd["temp_c_max"])
+            if v.arm(c["server"]) == v.VL:
+                xs = [round(run["gpu_during"]["sm_mhz_mean"]) for run in c["runs"]]
+                assert xs == sorted(xs, reverse=True)  # falls run by run
+    assert (
+        f"nanoserve's GPU 0 mean SM clock was {min(nv):,.0f} to\n  {max(nv):,.0f} MHz and vLLM's {min(vl):,.0f} to {max(vl):,.0f}"
+        in out
+    )
+    assert f"{min(power):.1f} to {max(power):.1f} W" in out
+    assert f"peaked at {min(temps):.0f} to {max(temps):.0f} °C" in out
+    assert "(1,099\n  → 1,042 MHz, then 1,068 → 962)" in out
+    smi = (REP / "nvidia-smi.log").read_text()
+    idle = [int(t) for t in re.findall(r"\|\s+N/A\s+(\d+)C\s+P8", smi)]
+    assert idle == [49, 49] and "both GPUs idled at 49 °C at session start" in out
+    rows = r.read_gpu_csv((REP / "gpu.csv").read_text())
+    gaps = []
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.result.json").read_text())
+        w = [x for x in rows if d["smi_start"] <= x["t"] <= d["smi_end"]]
+        busy = {
+            gpu: [
+                x
+                for x in w
+                if x["gpu"] == gpu and x["pstate"] == "P0" and x["power_w"] > 40
+            ]
+            for gpu in (0, 1)
+        }
+        for gpu in (0, 1):
+            assert busy[gpu] and {x["mem_mhz"] for x in busy[gpu]} == {5000.0}
+        m = {gpu: statistics.fmean(x["sm_mhz"] for x in busy[gpu]) for gpu in (0, 1)}
+        gaps.append(round(m[1]) - round(m[0]))
+        assert set(r.gpu_window(rows, d["smi_start"], d["smi_end"])) == {"0", "1"}
+        for gw in r.gpu_window(rows, d["smi_start"], d["smi_end"]).values():
+            assert gw["throttle_seen"] == ["sw_power_cap"]
+    assert f"GPU 1 ran\n  {min(gaps)} to {max(gaps)} MHz above GPU 0" in out
+
+
+def test_both_engines_ran_faster_per_token_than_on_pr108s_host():
+    """'on this one both engines ran faster per token than on PR 108's at
+    similar or lower SM clocks'."""
+    assert (
+        "both engines ran faster per\n  token than on PR 108's at similar or lower SM clocks"
+        in _rep_out()
+    )
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    new = _rep_summary()
+
+    def tpot(s, a):
+        return statistics.fmean(x[a]["tpot_p50_ms"] for x in s["rounds"].values())
+
+    def clock(sess, arm):
+        xs = [r.cell_clock(json.loads((sess / f"{k}.json").read_text()), arm) for k in g.ROUNDS
+              if (sess / f"{k}.json").exists()]  # fmt: skip
+        return statistics.fmean(xs)
+
+    for a, arm in (("nanoserve", v.NV), ("vllm", v.VL)):
+        assert tpot(new, a) < tpot(old, a)
+        assert clock(REP, arm) <= clock(PR108, arm) * 1.02
+
+
+# The primary session's ratio, 0.947 to 0.956, with or without "x", a bare
+# "0.95 of vLLM" or "95% of vLLM"; not "0.95 ms" or 0.9561
+CITE = re.compile(
+    r"(?<![\d.])(?:0\.9(?:4[7-9]|5[0-6])x?|0\.95x|0\.95 of vLLM|95% of vLLM)(?![\d])"
+)
+# sentences that hold a number in that range and are not this row (other
+# rows' measurements), quoted whole so any edit to them is checked again
+NOT_THIS_ROW = (
+    "Without the prefix cache nanoserve serves 0.714 of the full configuration "
+    "at 32, and without torch.compile 0.952, both apart.",
+    "Nanoserve serves 0.971 and 0.973 of vLLM's tokens per second at concurrency "
+    "1 (66.2 and 66.3 against 68.2 and 68.2), 0.969 and 0.974 at 8 (490.6 and "
+    "491.7 against 506.1 and 504.7) and 0.963 and 0.952 at 32 (1,389.0 and "
+    "1,374.1 against 1,442.3 and 1,443.0).",
+)
+
+
+def readme_sentences(text):
+    """Table cells and prose sentences: bold markers dropped, lines joined,
+    a sentence ending at [.!?] then whitespace (so "0.956x." ends one and
+    "0.956" does not), and a table cell never running into the next."""
+    out = []
+    for block in re.split(r"\n\s*\n", text.replace("**", "")):
+        for cell in block.split("|"):
+            flat = " ".join(cell.split())
+            out += [x for x in re.split(r"(?<=[.!?])\s+", flat) if x]
+    return out
+
+
+def uncited(text):
+    return [
+        x
+        for x in readme_sentences(text)
+        if CITE.search(x)
+        and "not replicated" not in x.lower()
+        and x not in NOT_THIS_ROW
+    ]
+
+
+def test_the_readme_never_cites_the_primary_ratio_without_not_replicated():
+    """Control: outside the results table the row is not met, and the
+    primary session's ratio is never cited without 'not replicated' in the
+    same sentence."""
+    readme = (ROOT / "README.md").read_text()
+    assert uncited(readme) == []
+    sents = readme_sentences(readme)
+    assert sum(bool(CITE.search(x)) for x in sents) == 4  # 2 cited, 2 other rows
+    for x in NOT_THIS_ROW:
+        assert x in sents, x
+    assert "- **The 7B row's 90% of vLLM is not met.**" in readme
+    assert "consistent with the host" in readme and "hit was that host's" not in readme
+    status = DOC[DOC.index("## The row's status (2026-12-23, after the replication)") :]
+    assert "counts as not met" in status and "0.73 of 2.0" in status
+    assert round(2.0 - 1.27, 2) == 0.73
+
+
+BULLET = "- **The 7B row's 90% of vLLM is not met.**"
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        # Verifier 2's eleven, and the "0.95 ms" that must not count
+        ("bullet", "\n- A new bullet: nanoserve serves 0.956x of vLLM."),
+        ("bullet_sentence", " It serves 0.953 of vLLM's tok/s."),
+        ("bullet_sentence", " That is 0.95 of vLLM's tok/s."),
+        (
+            "bullet_sentence",
+            " Here it served 0.951.\n  It was not replicated on\n  another host.",
+        ),
+        ("bullet_sentence", " It was not replicated. It served 0.947."),
+        ("bullet_sentence", " It served 0.956x. Later it was slower."),
+        ("bullet_sentence", " That is 95% of vLLM's tok/s."),
+        ("bullet_sentence", " It served 0.950x."),
+        ("other_cell", "0.947x"),
+        ("row24_caveat", " It served 0.953x"),
+        ("heading", None),
+    ],
+)
+def test_the_citation_check_catches_planted_citations(plant):
+    readme = (ROOT / "README.md").read_text()
+    where, text = plant
+    if where == "bullet":
+        i = readme.index(BULLET)
+        bad = readme[:i] + text.lstrip("\n") + "\n" + readme[i:]
+    elif where == "bullet_sentence":
+        i = readme.index("No further 7B sessions are planned for this row.")
+        i += len("No further 7B sessions are planned for this row.")
+        bad = readme[:i] + text + readme[i:]
+    elif where == "other_cell":
+        i = readme.index("| Short prompts vs vLLM")
+        j = readme.index(" | ", i + 3)
+        bad = readme[: j + 3] + text + " " + readme[j + 3 :]
+    elif where == "row24_caveat":
+        i = readme.index("| vLLM `0.34.0`, same session each time;")
+        j = readme.index(" |", i + 3)
+        bad = readme[:j] + text + readme[j:]
+    else:
+        bad = readme.replace(BULLET, "- **The 7B row's 90% of vLLM is met.**")
+        assert BULLET not in bad
+        return
+    assert bad != readme and uncited(bad)
+
+
+def test_the_citation_check_ignores_other_numbers():
+    readme = (ROOT / "README.md").read_text()
+    i = readme.index("No further 7B sessions are planned for this row.")
+    for ok in (" The gather takes 0.95 ms.", " It served 0.9561 of nothing.",
+               " It served 0.946x.", " It served 0.957x."):  # fmt: skip
+        assert uncited(readme[:i] + ok + readme[i:]) == []
+
+
+WORDS = {2: "two", 3: "three", 4: "four"}
+
+
+def test_row_24_and_the_bullet_state_both_sessions_as_measured():
+    """Every figure in the README's row 24 and the 7B bullet, formatted from
+    the committed summaries, so a figure off by one digit fails here even
+    where the positional registry would let it pass."""
+    readme = (ROOT / "README.md").read_text()
+    row = next(
+        x for x in readme.splitlines() if x.startswith("| 7B on two T4s vs vLLM")
+    )
+    bullet = readme[readme.index(BULLET) : readme.index("- **On a 7B model on one L4")]
+    flat = " ".join(bullet.split())
+    p = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    s = _rep_summary()
+    lo, hi = sorted(s["ratios"].values())
+    assert (
+        f"**Met on one host, not replicated on a second: {p['ratio_min']:.3f}x to "
+        f"{p['ratio_max']:.3f}x vLLM's tok/s over {WORDS[len(p['ratios'])]} rounds (median "
+        f"{p['ratio_median']:.3f}x) in the primary session; {lo:.3f}x and {hi:.3f}x in "
+        "the secondary replication**"
+    ) in row
+    ident = [v["gate"]["identical"] for v in p["rounds"].values()] + [
+        v["gate"]["identical"] for v in s["rounds"].values()
+    ]
+    assert all(v["gate"]["prompts"] == 32 for v in s["rounds"].values())
+    assert (
+        f"greedy texts identical on {min(ident)} to {max(ident)} of 32 prompts" in row
+    )
+    c1, c2 = (s["clocks"][k]["ratio"] for k in r.ROUNDS)
+    assert f"(vLLM at {c1:.2f} and {c2:.2f} of nanoserve's)" in row
+    assert (
+        f"({old['ratio_min']:.3f}x to {old['ratio_max']:.3f}x, median "
+        f"{old['ratio_median']:.3f}x)"
+    ) in row
+    assert (
+        f"Predictions: primary {p['items_hit']} of {len(p['items'])} items, "
+        f"replication {s['items_hit']} of {len(s['items'])}"
+    ) in row
+    assert (
+        f"{p['ratio_min']:.3f} to {p['ratio_max']:.3f} of vLLM's tok/s on one host, in "
+        f"both orders, and that was not replicated on a second host at the same "
+        f"code, where it served {lo:.3f} and {hi:.3f}"
+    ) in flat
+    assert f"(median {old['ratio_median']:.3f})" in flat
+    g = sorted(s["tpot_gaps_ms"].values())
+    assert f"{g[0]:.1f} to {g[1]:.1f} ms above it on the replication's" in flat
+    pg = sorted(p["tpot_gaps_ms"].values())
+    assert f"{pg[0]:.1f} to {pg[-1]:.1f} ms above vLLM's on the primary host" in flat
+
+
+def test_the_temperature_correction():
+    rows = r.read_gpu_csv((REP / "gpu.csv").read_text())
+    peaks = []
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.result.json").read_text())
+        w = [x for x in rows if d["smi_start"] <= x["t"] <= d["smi_end"]]
+        peaks.append([max(x["temp_c"] for x in w if x["gpu"] == gpu) for gpu in (0, 1)])
+    (a0, a1), (b0, b1) = peaks
+    tail = DOC[DOC.index("**Additions after Verifier 2's review (2026-12-23):**") :]
+    assert (
+        f"GPU 1 peaked at {a1:.0f} and {b1:.0f} °C in\n  the two rounds, against GPU 0's {a0:.0f} and {b0:.0f}."
+        in tail
+    )
+    assert "written before the ruling and stay as pushed" in tail
+
+
+def test_the_readme_no_longer_calls_the_7b_row_open():
+    readme = (ROOT / "README.md").read_text()
+    assert "stays open: a 7B model in fp16" not in readme
+    assert "against vLLM was run on two T4s, where it is not met" in readme

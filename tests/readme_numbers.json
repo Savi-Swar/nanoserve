@@ -362,7 +362,8 @@
    "text": "0.86",
    "expr": [
     "j('results/match.json')['ratio']",
-    "j('results/spec_graph_t4/summary.json')['items']['6']['code']['eager1']"
+    "j('results/spec_graph_t4/summary.json')['items']['6']['code']['eager1']",
+    "j('results/tp7b_gap/replication_summary.json')['clocks']['round_1']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -2714,7 +2715,8 @@
    "expr": [
     "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs']]))",
     "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==4 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==4 for r in c['runs']]))",
-    "rx('bench/tp7b_vllm_summary.py', r'\\nTARGET = ([\\d.]+)')"
+    "rx('bench/tp7b_vllm_summary.py', r'\\nTARGET = ([\\d.]+)')",
+    "j('results/tp7b_gap/replication_summary.json')['clocks']['round_2']['ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -3614,7 +3616,8 @@
    "text": "29",
    "expr": [
     "j('results/lora_kernel_check_t4.json')['cells'][1]['rows_equal']",
-    "100*(1-j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve']['ttft_ms_warm_mean']/j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean'])"
+    "100*(1-j('results/ttft_t4_kaggle_summary.json')['served']['c1']['nanoserve']['ttft_ms_warm_mean']/j('results/ttft_t4_kaggle_summary.json')['served']['c1']['vllm_nopc']['ttft_ms_warm_mean'])",
+    "max(v['gate']['identical'] for v in j('results/tp7b_gap/replication_summary.json')['rounds'].values())"
    ],
    "fmt": "{:.0f}"
   },
@@ -4888,11 +4891,6 @@
    "fmt": "{:.3f}"
   },
   {
-   "text": "0.951",
-   "expr": "j('results/tp7b_gap/summary.json')['by_order']['nanoserve_first']",
-   "fmt": "{:.3f}"
-  },
-  {
    "text": "653",
    "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_1.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_2.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_3.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_4.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']))/12",
    "fmt": "{:.0f}"
@@ -4926,6 +4924,31 @@
    "text": "2.17",
    "expr": "(j('results/tp7b_gap/summary.json')['gemm_saved_each_ms'][0] - j('results/tp7b_gap/summary.json')['steps']['step_on']['allgather_ms'])",
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.871",
+   "expr": "min(j('results/tp7b_gap/replication_summary.json')['ratios'].values())",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.886",
+   "expr": "max(j('results/tp7b_gap/replication_summary.json')['ratios'].values())",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.883",
+   "expr": "j('results/tp7b_vllm/summary.json')['ratio_median']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "6.2",
+   "expr": "min(j('results/tp7b_gap/replication_summary.json')['tpot_gaps_ms'].values())",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "7.4",
+   "expr": "max(j('results/tp7b_gap/replication_summary.json')['tpot_gaps_ms'].values())",
+   "fmt": "{:.1f}"
   }
  ]
 }
