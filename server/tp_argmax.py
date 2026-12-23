@@ -24,12 +24,13 @@ from __future__ import annotations
 
 import contextlib
 import os
+import sys
 
 import torch
 import torch.distributed as dist
 import torch.nn.functional as F
 
-from .tensor_parallel import VocabParallelHead
+from .tensor_parallel import VocabParallelHead, head_log_line
 
 ENV = "NANOSERVE_TP_LOCAL_ARGMAX"
 _ON = ("1", "true", "on", "yes")
@@ -127,7 +128,10 @@ def enable(model, rank: int) -> bool:
         return True
     if type(head) is not VocabParallelHead:
         return False
+    if head.out_features >= 1 << 24:
+        raise ValueError("indices travel as float32: vocabulary must be < 2**24")
     model.lm_head = LocalArgmaxHead(head, rank)
+    print(head_log_line(model, rank, head.world), file=sys.stderr, flush=True)
     return True
 
 

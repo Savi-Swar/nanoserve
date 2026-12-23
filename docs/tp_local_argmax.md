@@ -76,7 +76,15 @@ step's tokens. It refuses one if any row samples or is constrained.
     padding;
   - NaNs on one or both ranks, all -inf rows, and +inf ties.
 - **Two and three gloo processes:** `gathered_argmax` on split random
-  logits equals the full argmax, and every rank gets the same tokens.
+  logits equals the full argmax, and every rank gets the same tokens. That
+  includes vocabularies of 4,099 and 151,936 (Qwen's) with every winner at
+  an odd index above 2,048. fp16 holds integers exactly only to 2,048 and
+  bf16 to 256, so an index carried in either would round those away.
+- **The split head in ids mode:** on two gloo processes, its token ids
+  equal the full head's argmax, with a large bias that decides most rows.
+- **The graph-replay choice, with a stub graph on CPU:** the ids recording
+  is replayed on exactly the all-greedy steps, and the logits recording
+  while a sampled row is live.
 - **Serving on two gloo processes, the tiny model:**
   - with the switch on, both decode paths (gather and fused) give the
     unsharded model's tokens, with a request admitted mid-decode. Every
@@ -85,10 +93,14 @@ step's tokens. It refuses one if any row samples or is constrained.
   - with a sampled request in the batch, the output equals the switch-off
     run under the same seed. The local argmax was skipped for exactly the 3
     steps the sampled row was live.
-- **The switch's parsing** and the guards on the state and the sampler.
+- **The switch's parsing** and the guards: the state, the sampler (it
+  takes token ids only as one column), and `enable`, which refuses a
+  vocabulary of 2**24 or more at startup and logs the head it installed.
 
-Not tested on CPU: the CUDA-graph recording in ids mode, and NCCL's
-`all_gather_into_tensor` path. Both are exercised only by the GPU session.
+Not tested on CPU: the CUDA-graph recording itself in ids mode, and
+NCCL's `all_gather_into_tensor` path. Both are exercised only by the GPU
+session, which should also check that the ids recording's replays equal
+the ids steps.
 
 ## Limits
 

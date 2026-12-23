@@ -186,7 +186,18 @@ def _gather_proc(rank, world, port, q, V, rows):
         n = -(-V // world)
         near[:, 1] = 1.0
         near[:, n + 1] = torch.nextafter(torch.tensor(1.0), torch.tensor(2.0))
-        for x in (full, coarse, -torch.rand(rows, V, generator=g) - 1, near):
+        # maxima at odd indices on every rank, above 2,048 when the vocabulary
+        # allows (fp16 holds integers exactly only to 2,048, bf16 to 256):
+        # the index must travel as float32
+        spread = torch.full((rows, V), -1.0)
+        for j in range(rows):
+            if V > 4096:
+                at = 2049 + 2 * ((j * 977) % ((V - 2050) // 2))  # odd, > 2,048
+            else:
+                at = (2 * j + 1) % V
+            spread[j, at] = 3.0
+        cases = (full, coarse, -torch.rand(rows, V, generator=g) - 1, near, spread)
+        for x in cases:
             y = _shards(x, world)[rank].reshape(rows // 2, 2, -1)  # [..., n]
             tok = ta.gathered_argmax(y, group, world, rank, V)
             out.append((tok.reshape(-1).tolist(), x.argmax(-1).tolist()))
@@ -195,12 +206,20 @@ def _gather_proc(rank, world, port, q, V, rows):
         dist.destroy_process_group()
 
 
-@pytest.mark.parametrize("world,V", [(2, 258), (2, 7), (3, 100)])
+@pytest.mark.parametrize(
+    "world,V", [(2, 258), (2, 7), (3, 100), (2, 151936), (3, 4099)]
+)
 def test_the_gathered_argmax_on_gloo_ranks(world, V):
     got = _spawn(_gather_proc, (V, 16), n=world)
     for rank in range(world):
         for tok, ref in got[rank]:
             assert tok == ref
+    if V > 4096:
+        # the case the float32 index exists for: winners past fp16's 2,048
+        # and odd, so a narrower index type rounds them away
+        spread = got[0][-1][1]
+        assert all(t > 2048 and t % 2 for t in spread)
+        assert len(set(spread)) == len(spread)
     assert all(got[r] == got[0] for r in range(world))
 
 
@@ -343,3 +362,125 @@ def test_a_constrained_row_falls_back_and_the_workers_follow(monkeypatch):
     # the constrained row (10 tokens: its prefill, then 9 decode steps)
     # held the batch on the full gather for those 9 steps
     assert ids_steps == total - 9 > 0
+
+
+def _head_proc(rank, world, port, q, V, bias):
+    import torch.distributed as dist
+    from torch import nn
+
+    from server.tensor_parallel import VocabParallelHead, init_process
+
+    torch.set_num_threads(1)
+    group, _ = init_process(rank, world, port, "cpu")
+    try:
+        torch.manual_seed(3)
+        full = nn.Linear(16, V, bias=bias)
+        if bias:
+            with torch.no_grad():
+                full.bias.mul_(40.0)  # the bias decides most rows
+        x = torch.randn(4, 2, 16)
+        head = ta.LocalArgmaxHead(VocabParallelHead(full, rank, world, group), rank)
+        with torch.no_grad():
+            logits = head(x)
+            head.ids = True
+            ids = head(x)
+        q.put((rank, (ids.squeeze(-1).tolist(), full(x).argmax(-1).tolist(),
+                      logits.argmax(-1).tolist(), ids.dtype == torch.long)))  # fmt: skip
+    finally:
+        dist.destroy_process_group()
+
+
+@pytest.mark.parametrize("V,bias", [(258, True), (7, True), (100, False)])
+def test_the_head_in_ids_mode_on_gloo_ranks(V, bias):
+    """The split head's own forward: its bias goes into the local argmax,
+    and ids mode gives the full head's argmax on every rank."""
+    got = _spawn(_head_proc, (V, bias))
+    for rank in range(2):
+        ids, ref, via_logits, is_long = got[rank]
+        assert is_long and ids == ref == via_logits
+
+
+def test_enable_refuses_big_vocabularies_and_logs_the_head(capsys):
+    from torch import nn
+
+    from server.tensor_parallel import VocabParallelHead
+
+    class M(nn.Module):
+        pass
+
+    m = M()
+    m.lm_head = VocabParallelHead(nn.Linear(4, 6), 0, 2, None)
+    m.lm_head.out_features = 1 << 24
+    with pytest.raises(ValueError, match=r"< 2\*\*24"):
+        ta.enable(m, 0)
+    m.lm_head.out_features = (1 << 24) - 1
+    assert ta.enable(m, 0)
+    err = capsys.readouterr().err
+    assert "nanoserve tp rank 0/2: lm_head LocalArgmaxHead [3, 4]" in err
+
+
+def test_the_sampler_refuses_wide_long_logits():
+    from server.batched import _sample_batch
+    from server.request import Request, SamplingParams
+
+    reqs = [Request(i, "", SamplingParams(temperature=0.0)) for i in range(2)]
+    with pytest.raises(RuntimeError, match="width 5"):
+        _sample_batch(torch.zeros(2, 5, dtype=torch.long), reqs)
+
+
+class StubGraphs:
+    """Stands in for GraphedDecode on CPU: records which recording each step
+    asked for, and returns what that recording returns (token ids from the
+    ids-mode recording, logits from the other)."""
+
+    cap = 1 << 20
+
+    def __init__(self, vocab):
+        self.vocab, self.alts = vocab, []
+
+    def bucket_for(self, B):
+        return B
+
+    def step(self, B, last, pos, tables, lens, alt=False):
+        self.alts.append(alt)
+        if alt:
+            return torch.full((B, 1, 1), 7, dtype=torch.long)
+        out = torch.zeros(B, 1, self.vocab)
+        out[..., 9] = 1.0
+        return out
+
+
+def test_the_graphed_step_replays_the_ids_recording_only_on_ids_steps():
+    """forward_async picks the ids-mode recording exactly when the step runs
+    in ids mode: all-greedy steps get token ids (7), steps with a sampled row
+    get logits (argmax 9 for the greedy rows)."""
+    from torch import nn
+
+    from server.kernels import paged_attention_triton as pat
+    from server.paged_exec import PagedBatchState
+    from server.request import Request, SamplingParams
+    from server.tensor_parallel import VocabParallelHead
+
+    runner = tiny_runner()
+    pat.use_triton_attention(runner.model)
+    st = PagedBatchState(runner, num_blocks=64, block_size=4, fused=True)
+    mk = lambda i, t, n: Request(  # noqa: E731
+        i, "hello there", SamplingParams(max_tokens=n, temperature=t, ignore_eos=True)
+    )
+    reqs = [mk(0, 0.0, 6), mk(1, 0.9, 3), mk(2, 0.0, 6)]
+    st.add(reqs)  # the prefill runs the real head
+    V = runner.model.lm_head.out_features
+    lin = nn.Linear(runner.model.lm_head.in_features, V, bias=False)
+    runner.model.lm_head = ta.LocalArgmaxHead(VocabParallelHead(lin, 0, 1, None), 0)
+    st.local_argmax = True
+    st._graphed = StubGraphs(V)
+    while st.size:
+        done = sorted(st.step())
+        if done:
+            st.evict(done)
+    # the sampled row (3 tokens: its prefill, then 2 decode steps) holds the
+    # first 2 steps on the logits recording; the other 3 replay ids
+    assert st._graphed.alts == [False, False, True, True, True]
+    assert st.ids_steps == 3 and not runner.model.lm_head.ids
+    for r in (reqs[0], reqs[2]):
+        assert r.output_tokens[1:] == [9, 9, 7, 7, 7]

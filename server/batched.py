@@ -229,6 +229,10 @@ def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
     which the batch state uses only when every row is greedy and
     unconstrained."""
     if logits.dtype == torch.long:
+        if logits.shape[-1] != 1:
+            raise RuntimeError(
+                f"long logits of width {logits.shape[-1]}: token ids are [B, 1]"
+            )
         if any(
             not r.sampling.greedy or getattr(r, "constraint", None) is not None
             for r in reqs

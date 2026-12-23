@@ -856,8 +856,6 @@ class PagedBatchState:
                 self.alloc.note(L, 0)
             self._admit_row(r, ids, sid, int(first[j]), t)
 
-    # --- one decode iteration ------------------------------------------
-    @torch.no_grad()
     def _ids_capture(self):
         from .tp_argmax import ids_mode
 
@@ -872,6 +870,8 @@ class PagedBatchState:
             for r in self.reqs
         )
 
+    # --- one decode iteration ------------------------------------------
+    @torch.no_grad()
     def step(self, ids: bool | None = None) -> list[int]:
         """One decode step. ids: take the local argmax (server/tp_argmax.py);
         None takes rank 0's decision on a worker (ids_from_lead) or decides
@@ -950,7 +950,7 @@ class PagedBatchState:
             alt = (
                 self.lora.rows is None
                 if self.lora is not None
-                else getattr(self.m.model.lm_head, "ids", False)
+                else getattr(getattr(self.m.model, "lm_head", None), "ids", False)
             )
             logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t, alt=alt)
             self.graph_steps += 1
