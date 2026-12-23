@@ -94,8 +94,9 @@ def main():
     p.add_argument(
         "--quant",
         default=None,
-        choices=["int8", "int4"],
-        help="weight-only quantization of the decoder blocks (not token-exact)",
+        choices=["int8", "int4", "int8_aten"],
+        help="weight-only quantization of the decoder blocks (not token-exact); "
+        "int8_aten keeps torch's int8 kernel on CUDA instead of the Triton GEMV",
     )
     p.add_argument(
         "--draft-model",
