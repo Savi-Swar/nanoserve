@@ -635,6 +635,11 @@ LATER = {
         "added: the Triton weight-only int8 decode GEMV; only Int8Linear calls"
         " it, and only quantized runs build Int8Linear (docs/int8_gemv_t4.md)",
     ),
+    "bench/int8_gemv_bench.py": (
+        "0000000000000000000000000000000000000000",
+        "added: the int8 GEMV microbench for the T4 profile session"
+        " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
+    ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 

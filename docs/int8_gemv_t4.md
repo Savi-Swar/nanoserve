@@ -1,0 +1,100 @@
+# A Triton int8 decode GEMV for the T4
+
+## Why
+
+[docs/weight_quant_t4.md](weight_quant_t4.md) measured weight-only int8 on
+the served T4 engine (`Qwen/Qwen2.5-1.5B-Instruct`, `paged_fused_graph`)
+through torch 2.15's `aten._weight_int8pack_mm`. Session 2 found int8
+decoding at 0.222 times fp16's tokens/s at concurrency 1 and 0.068 times at 8. Read from torch's source, its CUDA kernel computes one output element per
+thread and walks the weight row a byte at a time, which fits those figures.
+
+Decode reads every weight once per step, so an int8 projection should be a
+weight stream at about half of fp16's bytes. Session 1 measured the
+quantized model at 1,779 MB of weights against fp16's 3,087 MB (the
+embedding, shared with the output head, stays fp16). The weight bytes alone
+put the ceiling at 3,087 / 1,779 = 1.74 times fp16's tokens/s, if a step
+were nothing but weight reads at the same bandwidth. My message to control
+proposing this row said 1.6 times; 1.74 is the figure the bytes give, and
+this doc and the README use it. A step also does attention, the sampler and
+launches, so the real ceiling is lower.
+
+## The kernel
+
+`server/kernels/int8_gemv.py` is `server/kernels/skinny_gemm.py`'s GEMV
+form with int8 weights. One program per (block of output columns, K split)
+streams its slab of the int8 weight once, K-contiguous, converts it to fp32
+in registers, multiplies it by the few input rows (fp16 in, fp32
+accumulate) and reduces over K. The per-channel scale factors out of the K
+sum, so it is applied once to the accumulator, then the bias. Split-K
+partials go through skinny_gemm's fixed-order reduce.
+
+`Int8Linear` (quant mode `int8`) now dispatches through
+`int8_gemv.linear`:
+
+- on CUDA with Triton, up to 32 rows run the kernel at the config the table
+  gives for the shape (`NANOSERVE_INT8_GEMV_TABLE`), else a default;
+- more rows (prefill) dequantize the weight and call `F.linear`;
+- CPU, MPS and machines without Triton keep torch's kernel;
+- `NANOSERVE_INT8_GEMV=0` turns the kernel path off.
+
+Quant mode `int8_aten` keeps torch's kernel on every device: the path
+PR 105 measured. It is the reference arm.
+
+## The correctness gate, before any GPU time
+
+Control's condition: on Triton's CPU interpreter, the kernel matches torch's
+`int8pack_mm` within a stated tolerance across shapes, including every
+Qwen2.5-1.5B projection shape, odd K and N, and 1 and 8 rows; hand mutants
+on the dequant scale, the K-loop bound and the masking are killed.
+
+`tests/test_int8_gemv_interpret.py` runs 22 cases in the interpreter (Linux
+only; CI runs it):
+
+- the seven projection shapes (q and o 1536 by 1536; k and v 256 by 1536,
+  q, k and v with bias; gate and up 8960 by 1536; down 1536 by 8960) at 1
+  and 8 rows;
+- odd shapes: 37 by 100, 129 by 257, 1 by 31, 300 by 1000 at 32 rows;
+- split-K configs whose splits end inside a block.
+
+The tolerance is a worst-case bound, not a fitted one (`int8_gemv.tolerance`).
+Each product of an fp16 input and an int8 weight is exact in fp32. The
+error is the fp32 additions (at most BLOCK_K - 1 inside a block in any
+order, one per block step, one per split, then the scale and the bias), each
+off by at most 2^-24 of the magnitudes it adds, plus the output's rounding
+to fp16 (2^-10 of the result is allowed against half an ulp's 2^-11). Against
+torch, the bound is the kernel's plus torch's (a sum over K in any order).
+
+Two things make the masks observable. The input is a view into a wider
+buffer whose extra columns are NaN, so an unmasked load past K turns outputs
+into NaN. The output is a view into a larger buffer filled with a sentinel,
+so a store outside it shows.
+
+torch's CPU `int8pack_mm` is not a reference for every shape: with K not a
+multiple of 16 its fp16 output is off by 10 to 30% of the result at K = 100,
+and NaN in fp32. So the comparison with torch covers the shapes whose K is a
+multiple of 16, which are all of the model's. The CUDA test compares against
+torch's CUDA kernel on every shape, odd ones included.
+
+## The profile session (unscored)
+
+One Kaggle T4 session, logged in the ledger as exploration. Its figures may
+inform the scored session's bands; the prediction will say which.
+`scripts/kaggle_int8_gemv_profile.py` runs, each part under its own cap:
+
+1. **tests** (8 min): `tests/test_int8_gemv.py`, where the CUDA tests run:
+   the kernel against torch's CUDA kernel on every model shape and odd
+   shapes at 1, 8 and 32 rows, a CUDA-graph replay, the prefill path; and
+   the weight-quant tests.
+2. **bench** (15 min): `bench/int8_gemv_bench.py`. For every projection
+   shape at 1, 4 and 8 rows it times fp16 cuBLAS, torch's int8 kernel and
+   the Triton kernel at each candidate config, from DRAM, the three arms in a
+   rotating order inside each repeat. It writes the best config per shape as
+   a table after every shape.
+3. **served** (12 min): `bench/weight_quant_served.py` with that table:
+   fp16, int8 (the kernel) and int8_aten (torch's kernel) on
+   `paged_fused_graph`, 2 rounds at concurrency 1 and 8.
+
+Expected about 0.35 GPU-hours (setup about 4 minutes, then about 2, 10 and
+8); at most about 0.65 if every part runs to its cap. Control's cap for the
+row is 1.2 GPU-hours: the profile, one scored session of about 0.5, and the
+rest for host failures only.

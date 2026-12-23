@@ -50,8 +50,10 @@ except ImportError:  # macOS dev box: no triton wheels
 
 MAX_M = 32  # rows the kernel takes; more is prefill
 DEFAULT_CFG = {"block_n": 64, "block_k": 128, "split_k": 1, "num_warps": 4}
-# (M, N, K) -> config; filled by load_table()
+# (M, N, K) -> config; filled by load_table(), or on the first kernel call
+# from the file NANOSERVE_INT8_GEMV_TABLE names
 _TABLE: dict[tuple[int, int, int], dict] = {}
+_TABLE_ENV_READ = False
 # bumped on every launch of the Triton path, so tests can assert it ran
 KERNEL_CALLS = 0
 
@@ -235,6 +237,18 @@ def load_table(path: str | None) -> int:
     return len(_TABLE)
 
 
+def table_from_env() -> int:
+    """Once per process: load the table NANOSERVE_INT8_GEMV_TABLE names, if
+    it names one; returns the number of shapes in the table."""
+    global _TABLE_ENV_READ
+    if not _TABLE_ENV_READ:
+        _TABLE_ENV_READ = True
+        path = os.environ.get("NANOSERVE_INT8_GEMV_TABLE", "")
+        if path and path.lower() not in ("0", "off", "none"):
+            load_table(path)
+    return len(_TABLE)
+
+
 def cfg_for(M: int, N: int, K: int) -> dict:
     """The table entry for the shape, else the nearest row count at or
     above M with the same N and K, else DEFAULT_CFG."""
@@ -265,6 +279,7 @@ def linear(x, q, scale, bias=None) -> torch.Tensor:
         x2 = x2.to(scale.dtype)
     M = x2.shape[0]
     if enabled(x2) and M <= MAX_M:
+        table_from_env()
         y = int8_gemv(x2, q, scale, bias, cfg_for(M, q.shape[0], q.shape[1]))
     elif enabled(x2):
         y = dequant_linear(x2, q, scale, bias)

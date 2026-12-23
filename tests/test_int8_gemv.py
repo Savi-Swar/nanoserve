@@ -123,6 +123,22 @@ def test_the_config_table(tmp_path):
     assert ig.cfg_for(1, 256, 1536) is ig.DEFAULT_CFG
 
 
+def test_the_table_loads_once_from_the_environment(tmp_path, monkeypatch):
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"entries": [{"M": 1, "N": 8, "K": 16, "cfg": {"x": 1}}]}))
+    monkeypatch.setattr(ig, "_TABLE_ENV_READ", False)
+    monkeypatch.setenv("NANOSERVE_INT8_GEMV_TABLE", str(p))
+    try:
+        assert ig.table_from_env() == 1 and ig.cfg_for(1, 8, 16) == {"x": 1}
+        ig.load_table(None)
+        assert ig.table_from_env() == 0  # read once per process
+        monkeypatch.setattr(ig, "_TABLE_ENV_READ", False)
+        monkeypatch.setenv("NANOSERVE_INT8_GEMV_TABLE", "off")
+        assert ig.table_from_env() == 0
+    finally:
+        ig.load_table(None)
+
+
 def test_the_kernel_path_needs_cuda_and_can_be_turned_off(monkeypatch):
     assert not ig.enabled(torch.zeros(1))
     monkeypatch.setattr(ig, "HAS_TRITON", True)
