@@ -192,6 +192,7 @@ def nanoserve_spec(
     fused_attn: str | None = None,
     graph_prefill: str | None = None,
     gemv_table: str | None = None,
+    local_argmax: bool | None = None,
 ) -> ServerSpec:
     blocks = nanoserve_blocks(args, concurrency)
     engine = args.spec_engine if speculative else args.engine
@@ -288,6 +289,11 @@ def nanoserve_spec(
         # what each server applied from its info)
         env["NANOSERVE_GEMV_TABLE"] = gemv_table
         name += "+gemv"
+    if local_argmax is not None:
+        # NANOSERVE_TP_LOCAL_ARGMAX for this server alone (server/tp_argmax.py);
+        # unset, the server takes the variable from this process, or off
+        env["NANOSERVE_TP_LOCAL_ARGMAX"] = "1" if local_argmax else "0"
+        name += "+local_argmax" if local_argmax else "+full_gather"
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
 
@@ -1751,6 +1757,7 @@ SERVERS = (
     "nanoserve_prefix_pp",
     "nanoserve_tp",
     "nanoserve_default_tp",
+    "nanoserve_default_tp_la",
     "nanoserve_spec",
     "llamacpp",
     "vllm",
@@ -1872,6 +1879,11 @@ def server_spec(which: str, args, C: int):
         # nanoserve_default (docs/tp_graph.md)
         "nanoserve_default_tp": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True, tp=a.tp
+        ),
+        # nanoserve_default_tp with the local argmax on (server/tp_argmax.py,
+        # docs/tp_local_argmax_t4.md)
+        "nanoserve_default_tp_la": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True, tp=a.tp, local_argmax=True
         ),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
         "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),

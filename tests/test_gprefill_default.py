@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "fb0284e4ee2db92050f03030c8e69816858dd56d",
+        "e44356ad2cddbf93395e89b4ec7b905e93ab308d",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -591,7 +591,7 @@ LATER = {
     # the two-GPU step profiler and the all-reduce bench (docs/tp7b_gap.md),
     # added for the profiling session; no served path imports them
     "bench/tp_stepprof.py": (
-        "4a868c6774abf6a5931e0ce813f9326fe67351c0",
+        "5318d1fd8978002379b8b5cf5e5ecfdf8a34c62f",
         "added for a later session; the step mark left out of the"
         " kernels (split_events), the all-gather kind and the head's form"
         " in the result",
@@ -619,7 +619,7 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "b6fdc34d26645727a623d244c41c6a513a3526d4",
+        "64c19f700500bbc7a9c80ff06b59f4f1546ed8d8",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
