@@ -40,7 +40,7 @@ def test_ab_arms_decode_the_same_tokens_per_case(svc):
     cases = cs.make_cases(8, 1)
     res = cs.run_suite(svc, cases, 40, concurrency=4)
     lengths = {r["id"]: max(1, r["tokens"]) for r in res["per_case"]}
-    ab = cs.ab_rounds(svc, cases, lengths, rounds=2, k=4, concurrency=4)
+    ab = cs.ab_rounds(svc, cases, lengths, rounds=2, k=4, concurrency=4, max_tokens=40)
     assert ab["tokens_equal"]
     assert [x["first"] for x in ab["rounds"]] == ["constrained", "plain"]
     assert [x["cases"] for x in ab["rounds"]] == [[0, 1, 2, 3], [4, 5, 6, 7]]
@@ -50,11 +50,15 @@ def test_ab_arms_decode_the_same_tokens_per_case(svc):
 
 class Stub:
     """A service whose constrained requests take twice the time per token,
-    on a clock the test owns; it records how many requests overlap."""
+    on a clock the test owns; it records how many requests overlap. With
+    natural[prompt] set, a constrained request decodes that many tokens
+    unless its budget (max_tokens) leaves fewer than 2 to spare, when the
+    budget closes the document early, as TokenConstraint's does."""
 
-    def __init__(self, clock):
+    def __init__(self, clock, natural=None):
         self.clock, self.live, self.peak = clock, 0, 0
-        self.calls = []
+        self.natural = natural or {}
+        self.calls, self.budgets = [], []
         self.lock = threading.Lock()
 
     def generate(self, prompt, max_tokens=64, schema=None, ignore_eos=False):
@@ -62,11 +66,18 @@ class Stub:
             self.live += 1
             self.peak = max(self.peak, self.live)
             self.calls.append("c" if schema is not None else "p")
-            self.clock[0] += max_tokens * (2.0 if schema is not None else 1.0)
+            n = max_tokens
+            if schema is not None:
+                self.budgets.append(max_tokens)
+                if prompt in self.natural:
+                    n = self.natural[prompt]
+                    if max_tokens < n + 2:
+                        n = max(1, max_tokens - 2)
+            self.clock[0] += n * (2.0 if schema is not None else 1.0)
         time.sleep(0.01)
         with self.lock:
             self.live -= 1
-        return {"status": "done", "text": "{}", "tokens": max_tokens}
+        return {"status": "done", "text": "{}", "tokens": n}
 
 
 @pytest.fixture
@@ -77,10 +88,12 @@ def clock(monkeypatch):
 
 
 def test_the_ratio_is_plain_over_constrained_wall_time_per_order(clock):
-    st = Stub(clock)
-    cases = [{"id": i, "prompt": "p", "schema": {"type": "object"}} for i in range(12)]
     lengths = {i: 10 + i for i in range(12)}
-    ab = cs.ab_rounds(st, cases, lengths, rounds=4, k=3, concurrency=3)
+    st = Stub(clock, {str(i): n for i, n in lengths.items()})
+    cases = [
+        {"id": i, "prompt": str(i), "schema": {"type": "object"}} for i in range(12)
+    ]
+    ab = cs.ab_rounds(st, cases, lengths, rounds=4, k=3, concurrency=3, max_tokens=160)
     assert [x["ratio"] for x in ab["rounds"]] == [0.5] * 4
     assert ab["ratio_mean"] == 0.5
     assert ab["ratio_by_first"] == {"constrained": 0.5, "plain": 0.5}
@@ -89,6 +102,22 @@ def test_the_ratio_is_plain_over_constrained_wall_time_per_order(clock):
     assert st.calls[:6] == ["c"] * 3 + ["p"] * 3
     assert st.calls[6:12] == ["p"] * 3 + ["c"] * 3
     assert ab["tokens_equal"]
+
+
+def test_the_constrained_arm_keeps_the_suites_budget(clock):
+    # The T4 session at 826cb04 gave the constrained arm max_tokens equal to
+    # the case's own length; the budget then closed documents early and the
+    # arms decoded different token counts (results/constrained_t4).
+    lengths = {i: 20 + i for i in range(8)}
+    st = Stub(clock, {str(i): n for i, n in lengths.items()})
+    cases = [
+        {"id": i, "prompt": str(i), "schema": {"type": "object"}} for i in range(8)
+    ]
+    ab = cs.ab_rounds(st, cases, lengths, rounds=2, k=4, concurrency=2, max_tokens=160)
+    assert st.budgets == [160] * 8
+    assert ab["tokens_equal"]
+    for x in ab["rounds"]:
+        assert x["constrained"]["tokens"] == sum(lengths[i] for i in x["cases"])
 
 
 def test_concurrency_overlaps_that_many_requests(clock):
@@ -104,7 +133,8 @@ def test_concurrency_overlaps_that_many_requests(clock):
 def test_rounds_wrap_around_the_cases(clock):
     st = Stub(clock)
     cases = [{"id": i, "prompt": "p", "schema": {"type": "object"}} for i in range(5)]
-    ab = cs.ab_rounds(st, cases, {i: 4 for i in range(5)}, rounds=3, k=2, concurrency=1)
+    lengths = {i: 4 for i in range(5)}
+    ab = cs.ab_rounds(st, cases, lengths, rounds=3, k=2, concurrency=1, max_tokens=4)
     assert [x["cases"] for x in ab["rounds"]] == [[0, 1], [2, 3], [4]]
 
 

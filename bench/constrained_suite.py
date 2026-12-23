@@ -173,15 +173,22 @@ def run_suite(svc, cases: list[dict], max_tokens: int, concurrency: int = 1) -> 
     return out
 
 
-def _arm(svc, cases: list[dict], lengths: dict, constrained: bool, concurrency: int):
-    """One timed pass over cases: constrained with the schema, or plain with
-    ignore_eos for exactly the tokens the case's constrained output had."""
+def _arm(
+    svc,
+    cases: list[dict],
+    lengths: dict,
+    constrained: bool,
+    concurrency: int,
+    max_tokens: int,
+):
+    """One timed pass over cases: constrained with the schema and the suite's
+    max_tokens (the constraint's budget, so it decodes what the suite did),
+    or plain with ignore_eos for exactly the tokens that output had."""
 
     def one(c):
-        n = lengths[c["id"]]
         if constrained:
-            return svc.generate(c["prompt"], max_tokens=n, schema=c["schema"])
-        return svc.generate(c["prompt"], max_tokens=n, ignore_eos=True)
+            return svc.generate(c["prompt"], max_tokens=max_tokens, schema=c["schema"])
+        return svc.generate(c["prompt"], max_tokens=lengths[c["id"]], ignore_eos=True)
 
     t0 = time.perf_counter()
     rs = _map(one, cases, concurrency)
@@ -194,7 +201,13 @@ AB_ORDER = (("constrained", "plain"), ("plain", "constrained"))
 
 
 def ab_rounds(
-    svc, cases: list[dict], lengths: dict, rounds: int, k: int, concurrency: int
+    svc,
+    cases: list[dict],
+    lengths: dict,
+    rounds: int,
+    k: int,
+    concurrency: int,
+    max_tokens: int,
 ) -> dict:
     """Constrained against plain over the same cases, round r on cases
     [r*k, (r+1)*k), the first arm alternating by round. ratio is plain wall
@@ -204,7 +217,8 @@ def ab_rounds(
         part = cases[(r * k) % len(cases) :][:k]
         order = AB_ORDER[r % 2]
         arms = {
-            a: _arm(svc, part, lengths, a == "constrained", concurrency) for a in order
+            a: _arm(svc, part, lengths, a == "constrained", concurrency, max_tokens)
+            for a in order
         }
         out.append(
             {
@@ -325,7 +339,15 @@ def main(argv=None) -> int:
         )
         if a.ab_rounds:
             lengths = {r["id"]: max(1, r["tokens"]) for r in res["per_case"]}
-            ab = ab_rounds(svc, cases, lengths, a.ab_rounds, a.ab_cases, a.concurrency)
+            ab = ab_rounds(
+                svc,
+                cases,
+                lengths,
+                a.ab_rounds,
+                a.ab_cases,
+                a.concurrency,
+                a.max_tokens,
+            )
             print(
                 f"ab: plain/constrained wall {ab['ratio_mean']:.3f} "
                 f"(by first arm {ab['ratio_by_first']}), tokens equal "
