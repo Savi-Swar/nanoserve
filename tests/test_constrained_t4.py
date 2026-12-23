@@ -492,3 +492,34 @@ def test_the_readmes_t4_sentence_is_the_files():
     )
     assert text in readme, text
     assert args["device"] == "cuda" and args["engine"] == "paged_fused_graph"
+
+
+ITEMS_4_AND_5 = (
+    "**Item 4 missed, and the cause was a harness defect.** The A/B rounds gave the "
+    "constrained arm `max_tokens` equal to the case's own token count from the suite "
+    "pass, where the suite had used 160. That number is also the constraint's budget, "
+    "and near the end of a budget the constraint narrows the mask to tokens that close "
+    "the document. With no room to spare it closed documents early: the constrained "
+    "arm decoded 3.7% to 6.0% fewer tokens than the plain arm in every round, while "
+    "the plain arm decoded exactly the suite pass's counts. The ratios themselves fell "
+    "inside the band in the mean and in each order (rounds 0.554 to 0.782). Per token, "
+    "constrained over plain decode rate was 0.657 in the mean (0.597 constrained "
+    "first, 0.716 plain first), because the constrained arm did less work in the same "
+    "rounds. The CPU test of equal tokens passed on the tiny byte-level model: the old "
+    "code gave its constrained outputs the same exact budget, but there the narrowing "
+    "never shortened a document. The constrained arm now gets the suite's "
+    "`max_tokens`, and a stand-in service that models the budget fails the old code "
+    "(`tests/test_constrained_suite_ab.py`). " + ITEM4 + " **Item 5 missed: the "
+    "Kaggle CPU was slower than allowed for.** The same 200 cases took 1,892 us per "
+    "constrained token there (`apply` 1,885 us, `advance` 7 us), 3.2 times this Mac's "
+    "593. " + ITEM5 + " **What the row now says.**"
+)
+
+
+def test_the_item_4_and_5_paragraphs_are_pinned_whole():
+    # nothing may be added to, or reworded in, the two paragraphs: each runs
+    # from its heading straight to the next one
+    o = _outcome()
+    i = o.index("**Item 4 missed")
+    j = o.index("**What the row now says.**") + len("**What the row now says.**")
+    assert o[i:j] == ITEMS_4_AND_5
