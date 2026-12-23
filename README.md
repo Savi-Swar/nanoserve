@@ -1336,14 +1336,17 @@ generated or mapped to a committed result.
   saves nothing here, since no two rows share an adapter. Quantized adapter
   weights were tried next and did not reopen it. With an int8 bank the
   served costs were 5.1% with every row on its own adapter and 5.5% while
-  hot-swapping. int8's paired gains over fp16 were within noise and changed
-  sign between run orders
+  hot-swapping. int8's paired gains over fp16 were within noise, and the mixed
+  gain changed sign between run orders
   ([docs/lora_int8_t4.md](docs/lora_int8_t4.md#2026-12-22-the-outcome)).
   That session departed from the comparison that closed the row in two
   ways. Its arms ran a tuned kernel config (16 warps) against the unfused
   fp16 path, not the closing session's fused arms or the served 4-warp
-  config. And its quality bands were set after two unscored GPU profiles
-  had already shown the quality figures. The int8 bank
+  config. And its bands were set twice: a first set, pushed before any GPU
+  run, assumed the 4-warp config, and every band and the config were revised
+  after two unscored GPU profiles. Under the first set the session hits 2 of
+  8 items and the row is not called (3 of 8 with the config check set
+  aside). The int8 bank
   (`serve.py --lora-quant int8`) stays as a memory option, off by default:
   it halves the adapter bytes, and its top-1 token agrees with fp16's 0.999
   of the time. It makes no speed claim. Reopening the row

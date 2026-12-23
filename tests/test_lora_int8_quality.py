@@ -104,3 +104,33 @@ def test_a_bank_whose_loads_copy_async_is_drained_before_rows_name_it(monkeypatc
     res = lq.quality(tiny_runner(), _args())
     assert len(res["adapters"]) == 3
     assert any(e.syncs for e in FakeEvent.made)  # copies did go async
+
+
+def test_logit_compare_is_kl_of_ref_from_got():
+    # ref [0, 0] -> p = (.5, .5); got [0, ln 3] -> q = (.25, .75):
+    # KL(p || q) = 0.5 ln(4/3) = 0.1438, KL(q || p) = 0.1308
+    import math
+
+    ref = torch.zeros(1, 1, 2)
+    got = torch.tensor([[[0.0, math.log(3.0)]]])
+    r = lq.logit_compare(ref, got)
+    assert r["kl"][0] == pytest.approx(0.5 * math.log(4 / 3), rel=1e-5)
+    assert r["kl"][0] != pytest.approx(0.25 * math.log(0.5) + 0.75 * math.log(1.5))
+    assert r["top1"] == [0.0] and r["max_diff"][0] == pytest.approx(math.log(3.0))
+
+
+def test_pool_quality_takes_the_lowest_top1_and_the_largest_diff():
+    rows = [
+        {"top1_int8": t, "top1_adapter": 0.5, "kl_int8": k, "kl_adapter": 0.1,
+         "max_logit_diff": d}
+        for t, k, d in ((1.0, 0.001, 0.2), (0.96, 0.003, 0.9), (0.99, 0.002, 0.4))
+    ]  # fmt: skip
+    p = lq.pool_quality(rows)
+    assert p["min_top1_int8"] == 0.96 and p["max_logit_diff"] == 0.9
+    assert p["top1_int8"] == pytest.approx((1.0 + 0.96 + 0.99) / 3)
+    assert p["kl_int8"] == pytest.approx(0.002)
+
+
+def test_token_agreement_counts_whole_rows_only():
+    a = lq.token_agreement([[1, 2, 3], [4, 5], [6, 7]], [[1, 2], [4, 5], [6, 9]])
+    assert a == {"rows": 3, "identical": 1, "first_diff": [2, 2, 1]}

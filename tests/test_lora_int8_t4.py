@@ -726,10 +726,39 @@ def test_the_outcome_spreads_and_clocks_are_the_session():
 
 def test_the_outcome_and_readme_state_both_departures():
     out = _outcome()
+    first = json.loads((RES / "summary_first_bands.json").read_text())
+    hits = [k for k, v in first["items"].items() if v["hit"]]
+    one = first["items"]["1"]["checks"]
+    assert [k for k, ok in one.items() if not ok] == ["as_written"]
+    assert hits == ["6", "7"] and first["row"]["row"] == "not called"
+    k8, kat8 = first["row"]["mixed_k8"], first["row"]["hotswap_kat8"]
+    # the first set's cost bands, as pushed at 39a5f50 (19:08:25Z)
+    first_k8, first_kat8 = (0.020, 0.045), (0.023, 0.049)
+    assert k8 > first_k8[1] and kat8 > first_kat8[1]
+    assert not first["items"]["4"]["hit"] and not first["items"]["5"]["hit"]
     for text in (
-        "the quality bands (items 6 and 7) were set after the two unscored GPU "
-        "profiles had already shown the quality figures",
-        "frozen before the scored session, but not before any GPU run",
+        "A first set, for the 4-warp kernel config, was pushed in the session's "
+        "scorer at `39a5f50` (19:08Z), before any GPU run for this row; the "
+        "prediction doc did not exist yet.",
+        "Two unscored GPU profiles then ran (19:16Z and 19:45Z). Only the second "
+        "reached its quality step (the first stopped there on a KeyError), and "
+        "neither measured item 7's token agreement.",
+        "After them every band and the kernel config were revised, and the second "
+        "set was pushed with this doc at `e475cb6` (20:00Z), before the scored "
+        "session.",
+        "| item 4, mixed_k8 cost | 2.0% to 4.5% | 3.4% to 5.2% |",
+        "| item 5, hotswap_kat8 cost | 2.3% to 4.9% | 4.0% to 5.8% |",
+        "| item 2, mixed gain | 1.0 to 3.5 points | 0.6 to 1.8 points |",
+        "| item 3, hot-swap gain | 0.8 to 3.8 points | 0.5 to 2.2 points |",
+        "| item 6, pooled top-1, KL share | 0.99, 1% | 0.995, 0.2% |",
+        "| item 7, identical rows | 24 | 20 |",
+        "| kernel config | 4 warps | 16 warps |",
+        f"the session hits {len(hits)} of 8 items and the row is not called, "
+        "because that scorer's item 1 expects the 4-warp config",
+        f"items 4 and 5 miss as well ({100 * k8:.2f}% above "
+        f"{100 * first_k8[1]:.1f}%, {100 * kat8:.2f}% above {100 * first_kat8[1]:.1f}%): "
+        f"{len(hits) + 1} of 8 with item 1 set aside",
+        "this is not a like-for-like score",
         "the scored arms ran the tuned kernel config (16 warps) on both banks, "
         "against the unfused fp16 path",
         "the closing session's fused q/k/v arms",
@@ -738,19 +767,110 @@ def test_the_outcome_and_readme_state_both_departures():
         "It makes no speed claim.",
     ):
         assert text in out, text
+    assert "quality bands (items 6 and 7) were set after the two" not in out
+    # the profiles: v1 failed its quality step, v2 at 72c4b62 ran it
+    p1 = ROOT / "results" / "lora_int8_profile_t4"
+    v1 = json.loads((p1 / "session_v1" / "quality.result.json").read_text())
+    v2 = json.loads((p1 / "session_v2" / "quality.result.json").read_text())
+    assert v1["rc"] == 1 and v1["pooled"] is None and v2["rc"] == 0
     readme = " ".join((ROOT / "README.md").read_text().split())
     for text in (
         "Its arms ran a tuned kernel config (16 warps) against the unfused fp16 "
         "path, not the closing session's fused arms or the served 4-warp config",
-        "its quality bands were set after two unscored GPU profiles had already "
-        "shown the quality figures",
+        "its bands were set twice: a first set, pushed before any GPU run, assumed "
+        "the 4-warp config, and every band and the config were revised after two "
+        "unscored GPU profiles.",
+        f"Under the first set the session hits {len(hits)} of 8 items and the row "
+        f"is not called ({len(hits) + 1} of 8 with the config check set aside).",
+        "int8's paired gains over fp16 were within noise, and the mixed gain "
+        "changed sign between run orders",
         "stays as a memory option, off by default",
         "It makes no speed claim.",
     ):
         assert text in readme, text
+    assert "gains over fp16 were within noise and changed sign" not in readme
     assert "0.745x" not in readme
     s = _summary()["session"]["env"]["lora_kernel_cfg"]
     assert s["num_warps"] == 16 and qs.KERNEL_CFG == s
     from server.kernels.lora_delta import DEFAULT_CFG
 
     assert DEFAULT_CFG["num_warps"] == 4
+
+
+def test_the_hot_swap_gain_kept_its_sign_and_the_mixed_did_not():
+    it = _summary()["items"]
+    assert it["2"]["first"] > 0 > it["2"]["second"]
+    assert it["3"]["first"] > 0 and it["3"]["second"] > 0
+    assert "The mixed gain changed sign between run orders." in _outcome()
+
+
+def test_the_outcomes_and_readmes_remaining_figures_are_the_files():
+    summ = _summary()
+    out = _outcome()
+    it, rw = summ["items"], summ["row"]
+    k8, kat8 = rw["mixed_k8"], rw["hotswap_kat8"]
+    assert k8 >= qs.TARGET and kat8 >= qs.TARGET and rw["row"] == "missed"
+    q = json.loads((RES / "session" / qs.QUALITY_JSON).read_text())["pooled"]
+    sb = q["slot_bytes"]
+    u = summ["unscored"]
+    lora = [
+        u["clock"][k]["timed_mhz"]
+        for k in ("base",) + qs.INT8_ARMS + ("mixed_k", "hotswap_kat")
+    ]
+    prof = json.loads(
+        (
+            ROOT / "results" / "lora_int8_profile_t4" / "session_v2"
+            / "lora_int8_profile_t4.json"
+        ).read_text()
+    )  # fmt: skip
+    m = next(c for c in prof["cells"] if c["M"] == 32 and c["rows"] == "mixed")
+    saved = m["fp16_best_ms"]["mean"] - m["int8_best_ms"]["mean"]
+    for text in (
+        f"| 4 | mixed_k8's cost 3.4% to 5.2% | {100 * k8:.2f}% | yes |",
+        f"| 5 | hotswap_kat8's cost 4.0% to 5.8% | {100 * kat8:.2f}% | yes |",
+        f"0.745x of fp16's at the same config, {saved:.3f} ms less per step",
+        f"arms ran their timed parts at {min(lora):.0f} to {max(lora):.0f} MHz",
+        f"it halves a slot, {sb['int8'] / 1e6:.2f} MB against {sb['fp'] / 1e6:.2f} MB",
+        f"at {q['top1_int8']:.3f} top-1 agreement with fp16",
+        "the row needed both costs under 5.0%, and neither was.",
+    ):
+        assert text in out, text
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    for text in (
+        f"the served costs were {100 * k8:.1f}% with every row on its own adapter "
+        f"and {100 * kat8:.1f}% while hot-swapping",
+        f"its top-1 token agrees with fp16's {q['top1_int8']:.3f} of the time",
+    ):
+        assert text in readme, text
+    assert it["6"]["hit"]
+
+
+def test_the_committed_agreement_is_recomputed_from_the_tokens():
+    st = json.loads((RES / "session" / qs.STUDY_JSON).read_text())
+    t = st["tokens"]
+    for c in ("mixed_k8", "hotswap_kat8"):
+        a = ls.token_agreement(t[c.replace("8", "")], t[c])
+        assert (a["rows"], a["identical"], min(a["first_diff"])) == (32, 24, 14)
+        got = st["int8_vs_fp16"][c]
+        assert (got["identical"], min(got["first_diff"])) == (24, 14)
+
+
+def test_the_target_is_strict():
+    s = {
+        "conditions": {"mixed_k8": {"cost": 0.01}, "hotswap_kat8": {"cost": qs.TARGET}},
+        "quality": dict(QUALITY),
+    }
+    assert qs.row(s, {"hit": True})["row"] == "missed"
+    s["conditions"]["hotswap_kat8"]["cost"] = 0.049
+    assert qs.row(s, {"hit": True})["row"] == "met"
+
+
+@pytest.mark.parametrize("off", ["mean", "first", "second"])
+def test_a_gain_out_of_band_in_one_place_misses(off):
+    band = qs.MIXED_GAIN
+    g = {"mean": mid(band), "first": mid(band), "second": mid(band), "n_first": 9}
+    assert qs._gain_item(dict(g), band)["hit"]
+    g[off] = band[1] + 0.5
+    assert not qs._gain_item(g, band)["hit"]
+    g[off] = band[0] - 0.5
+    assert not qs._gain_item(g, band)["hit"]

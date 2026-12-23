@@ -513,6 +513,18 @@ def quality_text(runner, n: int) -> list[int]:
     return ids[:n]
 
 
+def pool_quality(rows: list[dict]) -> dict:
+    """The quality run's pooled figures over its adapters: means of top-1
+    and KL, the largest logit difference, the lowest int8 top-1."""
+    pooled = {
+        k: statistics.fmean(r[k] for r in rows)
+        for k in ("top1_int8", "top1_adapter", "kl_int8", "kl_adapter")
+    }
+    pooled["max_logit_diff"] = max(r["max_logit_diff"] for r in rows)
+    pooled["min_top1_int8"] = min(r["top1_int8"] for r in rows)
+    return pooled
+
+
 def logit_compare(ref: torch.Tensor, got: torch.Tensor) -> dict:
     """ref, got: [rows, T, V] logits. Per row: top-1 agreement, mean KL(ref
     || got) and the largest |ref - got|."""
@@ -574,12 +586,7 @@ def quality(runner, a) -> dict:
                     }
                 )
             del plain, out
-    pooled = {
-        k: statistics.fmean(r[k] for r in rows)
-        for k in ("top1_int8", "top1_adapter", "kl_int8", "kl_adapter")
-    }
-    pooled["max_logit_diff"] = max(r["max_logit_diff"] for r in rows)
-    pooled["min_top1_int8"] = min(r["top1_int8"] for r in rows)
+    pooled = pool_quality(rows)
     pooled["slot_bytes"] = {
         "fp": banks[None].slot_bytes(),
         "int8": banks["int8"].slot_bytes(),

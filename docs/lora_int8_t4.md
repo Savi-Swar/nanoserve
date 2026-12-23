@@ -186,9 +186,31 @@ is **missed**, against a prediction of met.
 | 8 | the row: met | missed | no |
 
 **Two departures from the comparison that closed the row.** First, the
-quality bands (items 6 and 7) were set after the two unscored GPU profiles
-had already shown the quality figures. They were frozen before the scored
-session, but not before any GPU run. Second, the scored arms ran the tuned
+bands were set twice. A first set, for the 4-warp kernel config, was pushed
+in the session's scorer at `39a5f50` (19:08Z), before any GPU run for this
+row; the prediction doc did not exist yet. Two unscored GPU profiles then
+ran (19:16Z and 19:45Z). Only the second reached its quality step (the
+first stopped there on a KeyError), and neither measured item 7's token
+agreement. After them every band and the kernel config were revised, and
+the second set was pushed with this doc at `e475cb6` (20:00Z), before the
+scored session.
+
+| band | first set (`39a5f50`) | second set (`e475cb6`) |
+| ---- | --------------------- | ---------------------- |
+| item 2, mixed gain | 1.0 to 3.5 points | 0.6 to 1.8 points |
+| item 3, hot-swap gain | 0.8 to 3.8 points | 0.5 to 2.2 points |
+| item 4, mixed_k8 cost | 2.0% to 4.5% | 3.4% to 5.2% |
+| item 5, hotswap_kat8 cost | 2.3% to 4.9% | 4.0% to 5.8% |
+| item 6, pooled top-1, KL share | 0.99, 1% | 0.995, 0.2% |
+| item 7, identical rows | 24 | 20 |
+| kernel config | 4 warps | 16 warps |
+
+Scored by `39a5f50`'s own scorer, the session hits 2 of 8 items and the row
+is not called, because that scorer's item 1 expects the 4-warp config the
+session did not run (`results/lora_int8_t4/summary_first_bands.json`). On
+its bands alone, items 4 and 5 miss as well (5.11% above 4.5%, 5.51% above
+4.9%): 3 of 8 with item 1 set aside. The first set assumed a config the
+session did not run, so this is not a like-for-like score. Second, the scored arms ran the tuned
 kernel config (16 warps) on both banks, against the unfused fp16 path. They
 were not compared with the closing session's fused q/k/v arms, which have
 no int8 version, or with the served 4-warp config. Neither changes the
