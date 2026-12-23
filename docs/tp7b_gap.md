@@ -624,3 +624,85 @@ The script now bounds it three ways:
 seconds, plus Kaggle's own start and stop (6 to 7 s in this row's two
 sessions). That is about 2,960 s, 0.82 session hours (2×T4), and the row at
 most about 1.76 of its 2.0.
+
+## The replication's outcome (2026-12-23, secondary)
+
+**It does not replicate.** The session ran at the cleared commit
+`a00fe9c` on a fresh Kaggle host. The frozen scorer
+(`bench/tp7b_gap_rep_summary.py`, `results/tp7b_gap/replication_summary.json`)
+calls it, and the verdict is "does not replicate":
+- **The ratios:** R_k is 0.886 with nanoserve first and 0.871 with vLLM
+  first, both below the 0.90 target.
+- **The gate:** it passed in both rounds; 29 and 28 of 32 prompts gave
+  identical texts.
+- **The split head:** both ranks logged it in both rounds, and setup
+  reported the switch on.
+- **The tests:** 52 passed.
+- **The kernel:** it ran 1,206.3 s (the script's ALL DONE at 1,199.8 s),
+  0.34 session hours (2×T4), with no hard stop. The row has now used 1.27
+  of its 2.0.
+
+The primary result above stands by its frozen rules: the target was met on
+that host. On this one it was not.
+
+**The prediction held 2 of 5 items.**
+
+| # | item | band | measured | held |
+|---|---|---|---|---|
+| 1 | the verdict | replicates | does not replicate | no |
+| 2 | each R_k | 0.88 to 0.97 | 0.886, 0.871 | no |
+| 3 | the correctness gate | passes in both rounds | 29 and 28 of 32 | yes |
+| 4 | each R_k, by its clock ratio | 0.89 to 0.97 (ratio 0.86), 0.89 to 0.93 (ratio 0.90) | 0.886, 0.871 | no |
+| 5 | nanoserve's TPOT above vLLM's | both rounds | 6.24 and 7.38 ms above | yes |
+
+**The host's clocks.**
+- **Clock ratio:** vLLM's GPU 0 clock over nanoserve's, from
+  `bench.compare`'s per-run samples, was 0.86 in round 1 and 0.90 in
+  round 2. That is close to PR 108's host (0.92 to 0.95), far from the
+  primary session's (0.64 to 0.69).
+- **The clocks:** per run, nanoserve's GPU 0 mean SM clock was 1,114 to
+  1,281 MHz and vLLM's 962 to 1,099.
+- **The cap:** `sw_power_cap` was again the only throttle reason in every
+  run. Mean power per run was 63.5 to 67.7 W.
+- **Temperature:** both GPUs idled at 49 °C at session start (against
+  58 to 59 °C on the earlier hosts) and peaked at 66 to 80 °C.
+  Within each round vLLM's clock fell run by run as the GPU warmed (1,099
+  → 1,042 MHz, then 1,068 → 962).
+- **Both GPUs:** the nvidia-smi log covers both, once a second. Over each
+  round's window (server start-up and idle included), both ran
+  `sw_power_cap` only. A look outside the scorer, at samples in P0 above
+  40 W, has both GPUs' memory clocks at their 5,000 MHz maximum. GPU 1 ran
+  37 to 42 MHz above GPU 0. So GPU 0, the one `bench.compare` samples,
+  stands for both.
+
+**What this means for the row.**
+- **The primary hit was the host.** On a host whose clocks favoured
+  neither engine much, nanoserve with the split head served 0.871 to
+  0.886 of vLLM. That is PR 108's level before the split (median 0.883).
+- **Two cautions** on reading it as "the split head did nothing". The
+  hosts differ in more than clocks: on this one both engines ran faster per
+  token than on PR 108's at similar or lower SM clocks. And there are two
+  rounds here against PR 108's four.
+- **What the row can claim:** the split head's saving stands only as the
+  primary session's same-host step A/B measured it, about 1.8 ms of GPU
+  time per step.
+- **The 90% target on two T4s** is met on one Kaggle host and missed on
+  another, by the same code and the same scoring.
+
+**Changes after Verifier 2's last review.** The script and the scorer
+stay as cleared, and tests pin their bytes. These suggestions are left for
+the next GPU script:
+- a HARD_STOP marker written into the bundle;
+- killing the running process groups before the hard stop's exit;
+- reading a half-written result file as "not called".
+
+Two of Verifier 2's test suggestions are in:
+- the timeout test now prints after its timeout;
+- a test checks that the backstop timer starts before setup's first
+  command.
+
+Two wordings are softened for the record:
+- in correction 1, read "so no change on the host … can produce" as
+  holding within that model;
+- in correction 2, read "part of the closing is the host's clocks" as
+  "some or all of the closing may be".

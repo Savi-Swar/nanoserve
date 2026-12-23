@@ -391,6 +391,8 @@ def test_setup_is_clipped_and_a_backstop_ends_the_session(monkeypatch):
     assert len(calls) == 8 and all("left(" in c for c in calls), calls
     assert "dl.communicate(timeout=left(1200))" in setup
     assert "stop.daemon = True" in setup and "hard_stop" in setup
+    # armed before setup's first command
+    assert setup.index("stop.start()") < setup.index("sh(")
     monkeypatch.setattr(rs, "T0", rs.time.time() - 2600)
     assert rs.left(1200) == pytest.approx(100, abs=2)
     assert rs.left(60) == 60
@@ -411,7 +413,8 @@ def test_setup_is_clipped_and_a_backstop_ends_the_session(monkeypatch):
 
 
 def test_out_gives_up_after_its_timeout():
-    assert rs.out("sleep 5", cwd="/", timeout=0.2) == ""
+    # prints only after the timeout: without it, out() returns "late"
+    assert rs.out("sleep 2; echo late", cwd="/", timeout=0.2) == ""
     assert rs.out("echo hi", cwd="/") == "hi"
 
 
@@ -542,3 +545,162 @@ def test_item_5_needs_both_rounds():
     res = r.score(rounds, logs, ON)
     assert res["tpot_gaps_ms"]["round_1"] > 0 > res["tpot_gaps_ms"]["round_2"]
     assert not res["items"]["5_nanoserve_tpot_above_vllm_both_rounds"]
+
+
+# --- the replication's outcome -----------------------------------------------
+
+REP = ROOT / "results" / "tp7b_gap" / "replication"
+CLEARED = "a00fe9c94769bb0ccea22021e4ea2db36b9f1483"
+
+
+def test_the_replications_scorer_script_and_doc_are_the_cleared_bytes():
+    import hashlib
+
+    def sha(b):
+        return hashlib.sha256(b).hexdigest()
+
+    assert sha((ROOT / "bench" / "tp7b_gap_rep_summary.py").read_bytes()) == (
+        "4c532c205736e6ef9b78f2c7288c8eef5395d560677109b7fbdb32a0360d583e"
+    )
+    assert sha((ROOT / "scripts" / "kaggle_tp7b_gap_rep.py").read_bytes()) == (
+        "4f00cad6d9d84c5e07602c90a3f57f2041454c5b2290a92cbfaa0c819eee75a8"
+    )
+    raw = (ROOT / "docs" / "tp7b_gap.md").read_bytes()
+    assert sha(raw[:30518]) == (
+        "67b0b79556b6802e6c7c7b4fd5599acd599363a4af8408b2d5bf7285f0a2b5be"
+    )
+
+
+def _rep_summary():
+    return json.loads(
+        (ROOT / "results" / "tp7b_gap" / "replication_summary.json").read_text()
+    )
+
+
+def test_the_committed_summary_is_the_scorers_output_on_the_session():
+    got = r.score(*r.load_dir(str(REP)))
+    assert json.loads(json.dumps(got, sort_keys=True)) == _rep_summary()
+
+
+def test_the_replication_ran_the_cleared_commit_to_the_end():
+    s = json.loads((REP / "setup.result.json").read_text())
+    assert s["sha"] == s["sha_pinned"] == CLEARED and s["dirty"] == ""
+    assert s["vllm"] == "0.34.0" and s["gpus"] == "2" and s["vocab_head_on"] == "True"
+    assert not any(v for k, v in s.items() if k.startswith("rc_"))
+    t = json.loads((REP / "tests.result.json").read_text())
+    assert t["ok"] and t["last"].startswith("52 passed")
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.result.json").read_text())
+        assert d["rc"] == 0 and d["complete"] and d["gpu_left_after"] == ""
+    k = (REP / "kernel.log").read_text()
+    assert "HARD STOP" not in k and "ALL DONE" in k
+
+
+def _rep_out():
+    return DOC[DOC.index("## The replication's outcome (2026-12-23, secondary)") :]
+
+
+def test_the_replications_outcome_as_scored():
+    s, out = _rep_summary(), _rep_out()
+    assert s["called"] and s["verdict"] == "does not replicate" and s["items_hit"] == 2
+    assert [k for k, v in s["items"].items() if v] == [
+        "3_gate_passes_both_rounds",
+        "5_nanoserve_tpot_above_vllm_both_rounds",
+    ]
+    r1, r2 = s["ratios"]["round_1"], s["ratios"]["round_2"]
+    assert max(r1, r2) < r.TARGET
+    assert (
+        f"R_k is {r1:.3f} with nanoserve first and {r2:.3f} with vLLM\n  first" in out
+    )
+    i1, i2 = (s["rounds"][k]["gate"]["identical"] for k in r.ROUNDS)
+    assert f"{i1} and {i2} of 32 prompts gave\n  identical texts" in out
+    assert f"| {r1:.3f}, {r2:.3f} | no |" in out
+    assert f"| {i1} and {i2} of 32 | yes |" in out
+    g1, g2 = (s["tpot_gaps_ms"][k] for k in r.ROUNDS)
+    assert f"| {g1:.2f} and {g2:.2f} ms above | yes |" in out
+    c1, c2 = (s["clocks"][k]["ratio"] for k in r.ROUNDS)
+    assert r.clock_band(c1) == r.BAND_MID and r.clock_band(c2) == r.BAND_CLOSE
+    assert f"(ratio {c1:.2f}), 0.89 to 0.93 (ratio {c2:.2f})" in out
+    assert f"was {c1:.2f} in round 1 and {c2:.2f} in\n  round 2" in out
+    heads = s["served_heads"]
+    assert all(h["split"] for h in heads.values()) and s["setup_vocab_head_on"]
+    k = (REP / "kernel.log").read_text()
+    stamps = [float(x) for x in re.findall(r'"time":([0-9.]+)', k)]
+    done = float(re.search(r'"time":([0-9.]+),"data":"ALL DONE', k).group(1))
+    assert f"ran {stamps[-1]:,.1f} s (the script's ALL DONE at {done:,.1f} s)" in out
+    assert f"{stamps[-1] / 3600:.2f} session hours" in out
+    row = (752.0 + 2615.9 + stamps[-1]) / 3600
+    assert f"used {row:.2f}\n  of its 2.0" in out
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    assert f"(median {old['ratio_median']:.3f})" in out
+
+
+def test_the_replications_hosts_as_quoted():
+    out = _rep_out()
+    nv, vl, power, temps = [], [], [], []
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.json").read_text())
+        for c in d["cells"]:
+            for run in c["runs"]:
+                gd = run["gpu_during"]
+                assert gd["throttle_seen"] == ["sw_power_cap"]
+                (nv if v.arm(c["server"]) == v.NV else vl).append(gd["sm_mhz_mean"])
+                power.append(gd["power_w_mean"])
+                temps.append(gd["temp_c_max"])
+            if v.arm(c["server"]) == v.VL:
+                xs = [round(run["gpu_during"]["sm_mhz_mean"]) for run in c["runs"]]
+                assert xs == sorted(xs, reverse=True)  # falls run by run
+    assert (
+        f"nanoserve's GPU 0 mean SM clock was {min(nv):,.0f} to\n  {max(nv):,.0f} MHz and vLLM's {min(vl):,.0f} to {max(vl):,.0f}"
+        in out
+    )
+    assert f"{min(power):.1f} to {max(power):.1f} W" in out
+    assert f"peaked at {min(temps):.0f} to {max(temps):.0f} °C" in out
+    assert "(1,099\n  → 1,042 MHz, then 1,068 → 962)" in out
+    smi = (REP / "nvidia-smi.log").read_text()
+    idle = [int(t) for t in re.findall(r"\|\s+N/A\s+(\d+)C\s+P8", smi)]
+    assert idle == [49, 49] and "both GPUs idled at 49 °C at session start" in out
+    rows = r.read_gpu_csv((REP / "gpu.csv").read_text())
+    gaps = []
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.result.json").read_text())
+        w = [x for x in rows if d["smi_start"] <= x["t"] <= d["smi_end"]]
+        busy = {
+            gpu: [
+                x
+                for x in w
+                if x["gpu"] == gpu and x["pstate"] == "P0" and x["power_w"] > 40
+            ]
+            for gpu in (0, 1)
+        }
+        for gpu in (0, 1):
+            assert busy[gpu] and {x["mem_mhz"] for x in busy[gpu]} == {5000.0}
+        m = {gpu: statistics.fmean(x["sm_mhz"] for x in busy[gpu]) for gpu in (0, 1)}
+        gaps.append(round(m[1]) - round(m[0]))
+        assert set(r.gpu_window(rows, d["smi_start"], d["smi_end"])) == {"0", "1"}
+        for gw in r.gpu_window(rows, d["smi_start"], d["smi_end"]).values():
+            assert gw["throttle_seen"] == ["sw_power_cap"]
+    assert f"GPU 1 ran\n  {min(gaps)} to {max(gaps)} MHz above GPU 0" in out
+
+
+def test_both_engines_ran_faster_per_token_than_on_pr108s_host():
+    """'on this one both engines ran faster per token than on PR 108's at
+    similar or lower SM clocks'."""
+    assert (
+        "both engines ran faster per\n  token than on PR 108's at similar or lower SM clocks"
+        in _rep_out()
+    )
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    new = _rep_summary()
+
+    def tpot(s, a):
+        return statistics.fmean(x[a]["tpot_p50_ms"] for x in s["rounds"].values())
+
+    def clock(sess, arm):
+        xs = [r.cell_clock(json.loads((sess / f"{k}.json").read_text()), arm) for k in g.ROUNDS
+              if (sess / f"{k}.json").exists()]  # fmt: skip
+        return statistics.fmean(xs)
+
+    for a, arm in (("nanoserve", v.NV), ("vllm", v.VL)):
+        assert tpot(new, a) < tpot(old, a)
+        assert clock(REP, arm) <= clock(PR108, arm) * 1.02
