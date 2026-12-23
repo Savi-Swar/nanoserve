@@ -1,0 +1,41 @@
+{
+ "env": {
+  "NCCL_P2P_DISABLE": "1"
+ },
+ "summary": {
+  "1": {
+   "1": {
+    "bytes": 7168,
+    "eager_us_median": 62.05632209777832,
+    "graph_us_median": 36.86765602656773
+   },
+   "8": {
+    "bytes": 57344,
+    "eager_us_median": 63.472161293029785,
+    "graph_us_median": 48.75634397779192
+   },
+   "32": {
+    "bytes": 229376,
+    "eager_us_median": 91.77056312561035,
+    "graph_us_median": 97.84776823861259
+   }
+  },
+  "0": {
+   "1": {
+    "bytes": 7168,
+    "eager_us_median": 62.34943866729736,
+    "graph_us_median": 36.89897060394287
+   },
+   "8": {
+    "bytes": 57344,
+    "eager_us_median": 63.60032081604004,
+    "graph_us_median": 48.775713784354075
+   },
+   "32": {
+    "bytes": 229376,
+    "eager_us_median": 91.8006420135498,
+    "graph_us_median": 97.86591529846191
+   }
+  }
+ }
+}

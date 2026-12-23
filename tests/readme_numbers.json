@@ -394,7 +394,10 @@
   },
   {
    "text": "3.0",
-   "expr": "rx(S, r'continuous ([\\d.]+), paged')",
+   "expr": [
+    "rx(S, r'continuous ([\\d.]+), paged')",
+    "max(j('results/tp7b_gap/summary.json')['tpot_gaps_ms'].values())"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -531,7 +534,8 @@
    "text": "70",
    "expr": [
     "100*rx(S, r'\"shared\": \\{[^}]*\"prefill_saved\": ([\\d.]+)')",
-    "j('results/plain_t4_summary.json')['cells']['short']['nanoserve_first']['vllm_genconfig']['32']['temp_c_first']"
+    "j('results/plain_t4_summary.json')['cells']['short']['nanoserve_first']['vllm_genconfig']['32']['temp_c_first']",
+    "rx('results/tp7b_gap/session/nvidia-smi.log', r'\\|\\s+N/A\\s+\\d+C\\s+P\\d+\\s+\\d+W\\s+/\\s+(\\d+)W')"
    ],
    "fmt": "{:.0f}"
   },
@@ -1748,7 +1752,8 @@
    "expr": [
     "100*(j('results/match.json')['vllm']['runs'][0]/(sum(j('results/match.json')['vllm']['runs'][1:])/4)-1)",
     "j('results/fused_attn_serve_t4_v1.json')['engines']['paged_fused_graph']['rows_token_exact']",
-    "rx('scripts/t4_vllm_plain.py', r'\"short_vllm_first\", \"vllm vllm_genconfig nanoserve\", SHORT, (\\d+)') / 60"
+    "rx('scripts/t4_vllm_plain.py', r'\"short_vllm_first\", \"vllm vllm_genconfig nanoserve\", SHORT, (\\d+)') / 60",
+    "min(v['gate']['identical'] for v in j('results/tp7b_gap/summary.json')['rounds'].values())"
    ],
    "fmt": "{:.0f}"
   },
@@ -3163,7 +3168,8 @@
    "text": "28",
    "expr": [
     "j('results/soak_causes_20261204T1834Z.json')['excluded_windows'][0]['failures']",
-    "max(v['gate']['identical'] for v in j('results/tp7b_vllm/summary.json')['rounds'].values())"
+    "max(v['gate']['identical'] for v in j('results/tp7b_vllm/summary.json')['rounds'].values())",
+    "max(v['gate']['identical'] for v in j('results/tp7b_gap/summary.json')['rounds'].values())"
    ],
    "fmt": "{:.0f}"
   },
@@ -3637,7 +3643,10 @@
   },
   {
    "text": "1.80",
-   "expr": "j('results/lora_delta_bench_t4.json')['step_ms']['32']['graph']['kernel']",
+   "expr": [
+    "j('results/lora_delta_bench_t4.json')['step_ms']['32']['graph']['kernel']",
+    "(j('results/tp7b_gap/summary.json')['gemm_saved_ms'] - j('results/tp7b_gap/summary.json')['steps']['step_on']['allgather_ms'])"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -4861,19 +4870,62 @@
    "fmt": "{:.3f}"
   },
   {
-   "text": "0.883",
-   "expr": "j('results/tp7b_vllm/summary.json')['ratio_median']",
+   "text": "0.947",
+   "expr": "j('results/tp7b_gap/summary.json')['ratio_min']",
    "fmt": "{:.3f}"
   },
   {
-   "text": "0.882",
-   "expr": "j('results/tp7b_vllm/summary.json')['by_order']['vllm_first']",
+   "text": "0.956",
+   "expr": "j('results/tp7b_gap/summary.json')['ratio_max']",
    "fmt": "{:.3f}"
   },
   {
-   "text": "27",
-   "expr": "min(v['gate']['identical'] for v in j('results/tp7b_vllm/summary.json')['rounds'].values())",
+   "text": "0.953",
+   "expr": [
+    "j('results/tp7b_gap/summary.json')['ratio_median']",
+    "j('results/tp7b_gap/summary.json')['by_order']['vllm_first']"
+   ],
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.951",
+   "expr": "j('results/tp7b_gap/summary.json')['by_order']['nanoserve_first']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "653",
+   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_1.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_2.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_3.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_4.json')['cells'] if c['server'].startswith('vllm/') for r in c['runs']))/12",
    "fmt": "{:.0f}"
+  },
+  {
+   "text": "991",
+   "expr": "(sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_1.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_2.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_3.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']) + sum(r['gpu_during']['sm_mhz_mean'] for c in j('results/tp7b_gap/session/round_4.json')['cells'] if c['server'].startswith('nanoserve/') for r in c['runs']))/12",
+   "fmt": "{:.0f}"
+  },
+  {
+   "text": "2.3",
+   "expr": "min(j('results/tp7b_gap/summary.json')['tpot_gaps_ms'].values())",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "3.36",
+   "expr": "j('results/tp7b_gap/summary.json')['gemm_saved_ms']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.56",
+   "expr": "j('results/tp7b_gap/summary.json')['steps']['step_on']['allgather_ms']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.42",
+   "expr": "(j('results/tp7b_gap/summary.json')['gemm_saved_each_ms'][1] - j('results/tp7b_gap/summary.json')['steps']['step_on']['allgather_ms'])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "2.17",
+   "expr": "(j('results/tp7b_gap/summary.json')['gemm_saved_each_ms'][0] - j('results/tp7b_gap/summary.json')['steps']['step_on']['allgather_ms'])",
+   "fmt": "{:.2f}"
   }
  ]
 }

@@ -552,11 +552,16 @@ LATER = {
     # moved into a helper, the same in-place call, and a graph break under
     # dynamo; the eager --tp engines run the same ops
     "server/tensor_parallel.py": (
-        "9cc674344628524862f0a95e8c33efa15a21c71a",
+        "df06686c69f4093d733050979f9cd5765585602b",
         "RowParallelLinear's all-reduce through _all_reduce, the same"
         " dist.all_reduce, wrapped in torch.compiler.disable; docstring;"
         " TPControl.register/drop_graphs and close_process, the ranks'"
-        " teardown (graphs dropped, then a watched destroy_process_group)",
+        " teardown (graphs dropped, then a watched destroy_process_group);"
+        " the LM head split by vocabulary under tensor parallel"
+        " (VocabParallelHead, NANOSERVE_TP_VOCAB_HEAD=0 keeps it replicated),"
+        " which only --tp sessions load (docs/tp7b_gap.md); each rank prints"
+        " its head (HEAD_LOG) once sharded, and NANOSERVE_TP_VOCAB_HEAD is"
+        " parsed explicitly",
     ),
     "serve.py": (
         "8eeabd294f2190e6124abfbee26f32ea51d20558",
@@ -564,6 +569,18 @@ LATER = {
         " paged_fused_graph_compiled; paged and paged_fused unchanged; a TP"
         " rank ends through close_process, not destroy_process_group;"
         " --lora-quant (LoRA only, default fp16)",
+    ),
+    # the two-GPU step profiler and the all-reduce bench (docs/tp7b_gap.md),
+    # added for the profiling session; no served path imports them
+    "bench/tp_stepprof.py": (
+        "4a868c6774abf6a5931e0ce813f9326fe67351c0",
+        "added for a later session; the step mark left out of the"
+        " kernels (split_events), the all-gather kind and the head's form"
+        " in the result",
+    ),
+    "bench/nccl_ar.py": (
+        "60869f5745fa5fcb826933061232ca18a224b878",
+        "added for a later session",
     ),
     "bench/tp_check.py": (
         "555d7f1a85a7f835e3e09b8fcac6024b03cfa149",

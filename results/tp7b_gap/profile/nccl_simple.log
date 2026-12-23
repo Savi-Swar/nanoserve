@@ -1,0 +1,41 @@
+{
+ "env": {
+  "NCCL_PROTO": "Simple"
+ },
+ "summary": {
+  "0": {
+   "1": {
+    "bytes": 7168,
+    "eager_us_median": 64.40383911132812,
+    "graph_us_median": 55.25714329310826
+   },
+   "8": {
+    "bytes": 57344,
+    "eager_us_median": 61.8507194519043,
+    "graph_us_median": 52.95165606907436
+   },
+   "32": {
+    "bytes": 229376,
+    "eager_us_median": 93.60495567321777,
+    "graph_us_median": 99.46834019252232
+   }
+  },
+  "1": {
+   "1": {
+    "bytes": 7168,
+    "eager_us_median": 64.377760887146,
+    "graph_us_median": 55.20580155508859
+   },
+   "8": {
+    "bytes": 57344,
+    "eager_us_median": 61.78815841674805,
+    "graph_us_median": 53.03919996534075
+   },
+   "32": {
+    "bytes": 229376,
+    "eager_us_median": 93.4340763092041,
+    "graph_us_median": 99.4706290108817
+   }
+  }
+ }
+}

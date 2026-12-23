@@ -471,9 +471,12 @@ OpenAI-compatible API for this quarter. Two of those already exist (section
 13. **Tensor parallel** (2026-12-03, `server/tensor_parallel.py`; roadmap
     row "2-GPU 8B serving at 1.7x single-GPU throughput"). Megatron
     split: q/k/v and gate/up column-parallel, o_proj and down_proj
-    row-parallel with one all-reduce each, embeddings and LM head
-    replicated, so each rank holds 1/N of the layer weights and of the KV
-    heads and computes identical logits. HF's Qwen2 modules run unchanged
+    row-parallel with one all-reduce each, embeddings replicated, so each
+    rank holds 1/N of the layer weights and of the KV heads and computes
+    identical logits. The LM head was replicated too until 2026-12-23; it
+    is now split by vocabulary, and an all-gather gives every rank the full
+    logits (`VocabParallelHead`, `NANOSERVE_TP_VOCAB_HEAD=0` for the old
+    form; [docs/tp7b_gap.md](docs/tp7b_gap.md)). HF's Qwen2 modules run unchanged
     on the shards. Only rank 0 serves and schedules: its paged batch state
     broadcasts each operation (init, add, step, evict) over a gloo group,
     and workers replay them, so every all-reduce lines up; each step
