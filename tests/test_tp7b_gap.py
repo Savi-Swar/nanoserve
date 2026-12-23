@@ -531,7 +531,14 @@ def test_the_addendum_quotes():
     assert (
         "about 6,400 s, 1.78 session hours" in add2 and "about 1.99 of its\n2.0" in add2
     )
-    assert f"({profile_s:.1f} s of kernel time)" in add2
+    # the profile's kernel time is its log's last stamp, after ALL DONE
+    klog = (PROFILE / "kernel.log").read_text()
+    kernel_s = float(re.findall(r'"time":([0-9.]+)', klog)[-1])
+    assert round(kernel_s, 1) == 752.0 and kernel_s > profile_s
+    fix = DOC[DOC.index("**Correction (2026-12-23, before the scored session).**") :]
+    assert f"{profile_s:.1f} s of script,\n{kernel_s:.1f} s of kernel time" in fix
+    assert round(kernel_s + 6400) == 7152 and round((kernel_s + 6400) / 3600, 2) == 1.99
+    assert "7,152 s, about 1.99 session hours" in fix
     k108 = (PR108 / "session" / "kernel.log").read_text()
     assert '"time":1957.744447327,"data":"ALL DONE' in k108
     assert '"time":1964.7102972,' in k108

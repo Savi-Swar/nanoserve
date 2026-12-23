@@ -339,3 +339,9 @@ profile's 0.21 (745.7 s of kernel time), the row comes to about 1.99 of its
 replicated run on either side cancels a drift that is linear in time,
 such as the GPUs warming steadily. It does not cancel a drift that is not
 linear, nor the noise of a single run per arm.
+
+**Correction (2026-12-23, before the scored session).** In the second
+addendum, "745.7 s of kernel time" should read "745.7 s of script,
+752.0 s of kernel time". 745.7 s is the profile's ALL DONE stamp; its
+kernel log ends at 752.0 s. The row is unchanged: 752.0 s plus the worst
+case of about 6,400 s is 7,152 s, about 1.99 session hours (2×T4).
