@@ -95,3 +95,36 @@ def test_the_profile_script_runs_the_kernels_tests_bench_and_served_arms():
     assert 'env={"NANOSERVE_INT8_GEMV_TABLE": f"{OUT}/{TABLE_JSON}"}' in text
     assert 'SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")' in text
     assert "unscored" in text.split('"""')[1]
+
+
+GATE = ROOT / "results" / "int8_gemv_t4" / "interpret"
+
+
+def test_the_docs_gate_outcome_is_the_committed_runs():
+    import json
+
+    recs = [json.loads(x) for x in (GATE / "mutants.jsonl").read_text().splitlines()]
+    base = [r for r in recs if r["mutant"] == "base"]
+    muts = [r for r in recs if r["mutant"] != "base"]
+    assert [r["verdict"] for r in base] == ["PASS"]
+    assert len(muts) == 17 and all(r["verdict"] == "KILLED" for r in muts)
+    assert {r["kernel_sha"] for r in recs} == {
+        "bf042919e89a4980534c74ccbf4d5caa921d54eb"
+    }
+    # the runner's mutant table is the one committed
+    runner = (GATE / "mutants_int8_gemv.py.txt").read_text()
+    for r in muts:
+        assert f'"{r["mutant"]}": (' in runner, r["mutant"]
+    t = (GATE / "base.log").read_text()
+    cases, _ = json.JSONDecoder().raw_decode(t[t.index('{\n "') :])
+    worst = max(v["worst_err_over_tol"] for v in cases.values())
+    vs = [v["vs_torch_over_tol"] for v in cases.values() if "vs_torch_over_tol" in v]
+    doc = " ".join((ROOT / "docs" / "int8_gemv_t4.md").read_text().split())
+    for text in (
+        f"all {len(cases)} cases inside the bound, the worst at {worst:.2f} of it",
+        f"the {len(vs)} cases whose K is a multiple of 16 inside the kernel's bound "
+        f"plus torch's against torch's `int8pack_mm`, the worst at {max(vs):.2f} of it",
+        f"{len(muts)} of {len(muts)} hand mutants killed",
+        "The gate passed on Linux runners (Triton 3.9.0's interpreter) at bf042919",
+    ):
+        assert text in doc, text

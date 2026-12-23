@@ -75,6 +75,32 @@ and NaN in fp32. So the comparison with torch covers the shapes whose K is a
 multiple of 16, which are all of the model's. The CUDA test compares against
 torch's CUDA kernel on every shape, odd ones included.
 
+### The gate's outcome
+
+The gate passed on Linux runners (Triton 3.9.0's interpreter) at bf042919:
+- all 22 cases inside the bound, the worst at 0.47 of it, which is about
+  the fp16 output rounding alone (half an ulp is half the allowed 2^-10);
+- the 16 cases whose K is a multiple of 16 inside the kernel's bound plus
+  torch's against torch's `int8pack_mm`, the worst at 0.28 of it;
+- 17 of 17 hand mutants killed: the scale left off, applied twice, or read
+  one channel over; the K loop one block short or starting a block late; a
+  split's start offset; the K mask loosened, off by one, or dropped from the
+  input load or the weight load; the weight load's N mask dropped; the
+  store's N or M mask dropped; the split-K partial's offset; the split
+  length; the bias left off; and the accumulator rounded to fp16 after every
+  block.
+
+A first round at f6a2eb4 left three survivors. Two were weight-load masks
+whose removal changes no stored value (the extra products meet a masked-off
+zero input or land in columns that are not stored); they are killed since
+the weight ends at a page with no access. The third set the accumulator's
+initial dtype to fp16, which the interpreter promotes back to fp32 at the
+first add (compiled Triton would refuse the change in type), so it was
+replaced by rounding the accumulator to fp16 after every block.
+
+The runner, its log and the verdicts are in `results/int8_gemv_t4/interpret/`
+(`mutants.jsonl` names the offload run of each).
+
 ## The profile session (unscored)
 
 One Kaggle T4 session, logged in the ledger as exploration. Its figures may
