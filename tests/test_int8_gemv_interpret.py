@@ -12,6 +12,10 @@ rows), at the default config and at split-K configs whose splits end
 inside a block.
 
 What makes each part of the kernel observable:
+- the int8 weight ends at the last byte before a page with no access, so a
+  weight load past its last row or past K on its last row (masks whose
+  removal changes no stored value: the extra products meet a masked-off 0
+  input or land in columns that are not stored) kills the process;
 - x is a view into a wider buffer whose extra columns are NaN, so a load
   past K that is not masked turns the row's outputs into NaN (an fp16 NaN
   times a masked-off 0 weight is NaN);
@@ -74,10 +78,31 @@ CASES += [
 ]
 
 CHILD = r"""
-import json, os, sys, zlib
+import ctypes, json, mmap, os, sys, zlib
 os.environ["TRITON_INTERPRET"] = "1"
 import torch
 from server.kernels import int8_gemv as ig
+
+PAGE = mmap.PAGESIZE
+libc = ctypes.CDLL(None, use_errno=True)
+libc.mprotect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+KEEP = []
+
+
+def guarded(src):
+    # a copy of int8 src ending at the last byte before a PROT_NONE page, so
+    # a read past its end faults (the process dies with SIGSEGV)
+    n = src.numel()
+    pages = -(-n // PAGE)
+    m = mmap.mmap(-1, (pages + 1) * PAGE)
+    buf = (ctypes.c_char * len(m)).from_buffer(m)
+    assert libc.mprotect(ctypes.addressof(buf) + pages * PAGE, PAGE, 0) == 0
+    t = torch.frombuffer(m, dtype=torch.int8, count=n, offset=pages * PAGE - n)
+    t = t.view(src.shape)
+    t.copy_(src)
+    KEEP.append((m, buf))
+    return t
+
 
 cases = json.loads(sys.argv[1])
 SENT = 7.0
@@ -87,7 +112,7 @@ for name, M, N, K, has_bias, cfg in cases:
     xw = torch.full((M, K + 9), float("nan"), dtype=torch.float16)
     xw[:, :K] = torch.randn(M, K, generator=g).half()
     x = xw[:, :K]
-    q = torch.randint(-127, 128, (N, K), generator=g, dtype=torch.int8)
+    q = guarded(torch.randint(-127, 128, (N, K), generator=g, dtype=torch.int8))
     scale = (torch.rand(N, generator=g) * 0.02 + 1e-3).half()
     bias = (torch.randn(N, generator=g) * 0.1).half() if has_bias else None
     yw = torch.full((M + 2, N + 5), SENT, dtype=torch.float16)
