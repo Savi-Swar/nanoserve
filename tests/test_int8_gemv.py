@@ -227,3 +227,23 @@ def test_prefill_rows_take_the_dequantized_cublas_path():
     assert ig.KERNEL_CALLS == calls
     ref = ig.reference(x, q, s, b)
     assert float((got.double() - ref).abs().max()) < 2e-2 * float(ref.abs().max())
+
+
+@_CUDA
+def test_int8linear_launches_the_kernel_once_per_decode_call_on_cuda():
+    """W1 (docs/int8_gemv_t4.md, held for a GPU session): on CUDA a decode
+    call through Int8Linear (kernel "gemv") launches the Triton kernel once,
+    and kernel "aten" and a prefill-sized call launch none."""
+    torch.manual_seed(7)
+    lin = torch.nn.Linear(256, 128, bias=True).half().cuda()
+    a = Int8Linear(lin, torch.float16, kernel="gemv")
+    t = Int8Linear(lin, torch.float16, kernel="aten")
+    x = torch.randn(1, 256, dtype=torch.float16, device="cuda")
+    calls = ig.KERNEL_CALLS
+    a(x)
+    torch.cuda.synchronize()
+    assert ig.KERNEL_CALLS == calls + 1
+    t(x)
+    a(torch.randn(ig.MAX_M + 1, 256, dtype=torch.float16, device="cuda"))
+    torch.cuda.synchronize()
+    assert ig.KERNEL_CALLS == calls + 1

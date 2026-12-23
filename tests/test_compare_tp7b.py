@@ -1,0 +1,87 @@
+"""bench.compare's arms for the 7B row on two GPUs (docs/tp7b_vllm.md):
+vllm_tp_nopc gets nanoserve_default_tp's KV pool, tensor parallel and no
+prefix cache, and --save-texts keeps each timed request's text."""
+
+from __future__ import annotations
+
+import http.server
+import json
+import threading
+
+from bench import compare
+
+
+def _args(*extra):
+    return compare.parse_args(
+        ["--servers", "nanoserve_default_tp", "vllm_tp_nopc", *extra]
+    )
+
+
+def _flag(cmd, name):
+    return cmd[cmd.index(name) + 1]
+
+
+def test_vllm_tp_nopc_has_nanoserves_kv_pool_tp_and_no_prefix_cache():
+    for c in (8, 32):
+        a = _args("--workload", "short", "--max-tokens", "128", "--tp", "2")
+        v = compare.server_spec("vllm_tp_nopc", a, c)
+        n = compare.server_spec("nanoserve_default_tp", a, c)
+        blocks = compare.nanoserve_blocks(a, c)
+        assert _flag(n.cmd, "--num-blocks") == str(blocks)
+        assert _flag(v.cmd, "--num-gpu-blocks-override") == str(blocks)
+        assert _flag(v.cmd, "--block-size") == "16"
+        assert _flag(v.cmd, "--tensor-parallel-size") == "2"
+        assert _flag(n.cmd, "--tp") == "2"
+        assert _flag(v.cmd, "--max-num-seqs") == _flag(n.cmd, "--max-batch") == str(c)
+        assert _flag(v.cmd, "--dtype") == "float16"
+        assert _flag(v.cmd, "--generation-config") == "vllm"
+        assert "--no-enable-prefix-caching" in v.cmd and "--prefix-cache" not in n.cmd
+        assert v.name == f"vllm/cuda+tp2+kv{blocks}-nopc"
+        assert v.request_extra == {"repetition_penalty": 1.0}
+    # 128-token prompt room plus 128 tokens: 17 blocks a slot, 32 of slack
+    assert compare.nanoserve_blocks(a, 32) == 17 * 32 + 32
+
+
+def test_the_plain_vllm_arms_are_unchanged():
+    a = _args()
+    for which, name in (("vllm", "vllm/cuda"), ("vllm_ngram", "vllm/cuda+ngram")):
+        spec = compare.server_spec(which, a, 8)
+        assert spec.name == name
+        for flag in (
+            "--tensor-parallel-size",
+            "--num-gpu-blocks-override",
+            "--block-size",
+        ):
+            assert flag not in spec.cmd
+    assert compare.vllm_spec(a, 1, prefix_cache=False).name == "vllm/cuda"
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for piece in ("Hello", ", ", "world"):
+            obj = {"choices": [{"text": piece}]}
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+        usage = {"choices": [], "usage": {"completion_tokens": 3, "prompt_tokens": 2}}
+        self.wfile.write(f"data: {json.dumps(usage)}\n\ndata: [DONE]\n\n".encode())
+
+    def log_message(self, *a):
+        pass
+
+
+def test_save_texts_keeps_the_text_and_the_default_does_not():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        port = srv.server_address[1]
+        kept, _ = compare.closed_loop(port, "m", 2, 4, 3, 10.0, ["a", "b"], None, True)
+        plain, _ = compare.closed_loop(port, "m", 2, 4, 3, 10.0, ["a", "b"])
+    finally:
+        srv.shutdown()
+    assert [s.text for s in kept] == ["Hello, world"] * 4
+    assert all(s.text is None for s in plain)
+    assert kept[0].text_sha == plain[0].text_sha
+    assert _args("--save-texts").save_texts and not _args().save_texts
