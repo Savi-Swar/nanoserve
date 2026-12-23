@@ -310,3 +310,103 @@ def test_the_docs_estimate_follows_from_the_committed_files():
         assert text in flat, text
     assert qs.RATIO[0] < slow and fast < qs.RATIO[1]
     assert qs.HOST_US[0] < us < qs.HOST_US[1] and qs.HOST_US[1] > us * 2.5
+
+
+# --- the outcome ----------------------------------------------------------------
+
+PREDICTION_BYTES = 6996
+PUSHED = "826cb0479be861ac7dbca6a4d38bd292b6f49123"
+RES = ROOT / "results" / "constrained_t4"
+
+
+def _outcome() -> str:
+    text = DOC.read_text()
+    return " ".join(text[text.index("## 2026-12-23: the outcome") :].split())
+
+
+def test_the_prediction_is_the_pushed_bytes_and_the_outcome_follows_it():
+    data = DOC.read_bytes()
+    assert data.index(b"\n## 2026-12-23: the outcome") == PREDICTION_BYTES
+    s = json.loads((RES / "session" / "setup.result.json").read_text())
+    assert s["sha"] == s["sha_pinned"] == PUSHED and s["dirty"] == ""
+
+
+def test_the_committed_summary_is_the_scorers_output():
+    got = qs.summarize(str(RES / "session"), PUSHED[:12])
+    assert json.loads((RES / "summary.json").read_text()) == json.loads(json.dumps(got))
+    hits = {k: v["hit"] for k, v in got["items"].items()}
+    assert hits == {"1": True, "2": True, "3": True, "4": False, "5": False, "6": True}
+    assert got["row"]["row"] == "met"
+
+
+def test_the_outcomes_figures_are_the_sessions():
+    got = qs.summarize(str(RES / "session"), PUSHED[:12])
+    it = got["items"]
+    suite = json.loads((RES / "session" / qs.SUITE_JSON).read_text())
+    rounds = suite["ab"]["rounds"]
+    gap = [
+        100 * (1 - r["constrained"]["tokens"] / r["plain"]["tokens"]) for r in rounds
+    ]
+    per_tok = [r["constrained"]["tok_s"] / r["plain"]["tok_s"] for r in rounds]
+    host = json.loads((RES / "session" / qs.HOST_JSON).read_text())["host_cost"]
+    mac = json.loads((ROOT / "results" / "constrained_host_cost_mac.json").read_text())
+    tests = json.loads((RES / "session" / "tests.result.json").read_text())
+    assert tests["last"].startswith("60 passed")
+    # the plain arm decoded exactly the suite pass's counts
+    lengths = {c["id"]: c["tokens"] for c in suite["per_case"]}
+    assert all(
+        r["plain"]["tokens"] == sum(lengths[i] for i in r["cases"]) for r in rounds
+    )
+    assert all(g > 0 for g in gap)
+    fig = {
+        "ratio_mean": f"{it['4']['ratio_mean']:.3f}",
+        "cf": f"{it['4']['constrained_first']:.3f}",
+        "pf": f"{it['4']['plain_first']:.3f}",
+        "gap": (f"{min(gap):.1f}", f"{max(gap):.1f}"),
+        "wall": (
+            f"{min(r['ratio'] for r in rounds):.3f}",
+            f"{max(r['ratio'] for r in rounds):.3f}",
+        ),
+        "per_tok": (
+            f"{sum(per_tok) / 8:.3f}",
+            f"{sum(per_tok[0::2]) / 4:.3f}",
+            f"{sum(per_tok[1::2]) / 4:.3f}",
+        ),
+        "host": (
+            f"{host['per_token_us']:,.0f}",
+            f"{host['apply_us']:,.0f}",
+            f"{host['advance_us']:.0f}",
+        ),
+        "times": f"{host['per_token_us'] / mac['host_cost']['per_token_us']:.1f}",
+        "tok_s": f"{suite['summary']['constrained_tok_s']:.1f}",
+    }
+    assert fig == {
+        "ratio_mean": "0.689",
+        "cf": "0.630",
+        "pf": "0.748",
+        "gap": ("3.7", "6.0"),
+        "wall": ("0.554", "0.782"),
+        "per_tok": ("0.657", "0.597", "0.716"),
+        "host": ("1,892", "1,885", "7"),
+        "times": "3.2",
+        "tok_s": "114.4",
+    }
+    o = _outcome()
+    for text in (
+        "plain over constrained wall time 0.689 in the mean, 0.630 constrained first and 0.748 plain first | miss |",
+        "| 5 | 1,892 us per constrained token, no broken constraint | miss |",
+        "decoded 3.7% to 6.0% fewer tokens than the plain arm in every round",
+        "(rounds 0.554 to 0.782)",
+        "0.657 in the mean (0.597 constrained first, 0.716 plain first)",
+        "(`apply` 1,885 us, `advance` 7 us), 3.2 times this Mac's 593",
+        "decoded 114.4 constrained tokens/s",
+        "60 tests passed",
+        "The row is **met on the served T4 engine**, as predicted.",
+    ):
+        assert text in o, text
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        "plain decoding took 0.689 of the constrained wall time in the mean "
+        "(0.630 and 0.748 by first arm)" in readme
+    )
+    assert "3.7% to 6.0% fewer tokens than plain in each round" in readme

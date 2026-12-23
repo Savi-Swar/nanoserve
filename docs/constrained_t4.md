@@ -100,3 +100,53 @@ stated with its terms: `Qwen/Qwen2.5-1.5B-Instruct` in fp16 on a T4,
 A session that fails in setup or in a step for a reason in the host, not in
 the code (no GPU, a quota stop, a network failure), may be rerun once at the
 same commit. A dated addendum says so before the rerun's results are read.
+
+## 2026-12-23: the outcome
+
+The session ran once, at `826cb04`, on a Kaggle T4 (torch 2.15.0+cu132,
+triton 3.9.0, a 4-core Intel Xeon at 2.00GHz), all parts in 6.1 minutes
+([results/constrained_t4](../results/constrained_t4), scored by
+`bench/constrained_t4_summary.py` into
+[summary.json](../results/constrained_t4/summary.json)). Four of six items
+hit, items 4 and 5 missed. The row is **met on the served T4 engine**, as
+predicted.
+
+| item | result | |
+| ---- | ------ | --- |
+| 1 | the session ran as written: clean tree at the pinned commit, 60 tests passed, the suite returned rc 0 with all 1,000 cases and 8 rounds in order, the host run covered 200 cases | hit |
+| 2 | 0 schema violations and 0 errors over the 1,000 cases | hit |
+| 3 | 1 output cut by `max_tokens` | hit |
+| 4 | the arms decoded different token counts; plain over constrained wall time 0.689 in the mean, 0.630 constrained first and 0.748 plain first | miss |
+| 5 | 1,892 us per constrained token, no broken constraint | miss |
+| 6 | the row: met | hit |
+
+**Item 4 missed on a harness defect, not on the ratio.** The A/B rounds
+gave the constrained arm `max_tokens` equal to the case's own token count
+from the suite pass, where the suite had used 160. That number is also the
+constraint's budget, and near the end of a budget the constraint narrows
+the mask to tokens that close the document. With no room to spare it closed
+documents early: the constrained arm decoded 3.7% to 6.0% fewer tokens than
+the plain arm in every round, while the plain arm decoded exactly the suite
+pass's counts. The ratios themselves fell inside the band in the mean and
+in each order (rounds 0.554 to 0.782). Per token, constrained over plain
+decode rate was 0.657 in the mean (0.597 constrained first, 0.716 plain
+first), because the constrained arm did less work in the same rounds. The
+CPU test of equal tokens passed on the tiny byte-level model, whose outputs
+never reached the budget. The constrained arm now gets the suite's
+`max_tokens`, and a stand-in service that models the budget fails the old
+code (`tests/test_constrained_suite_ab.py`). That fix came after this run;
+these figures are from the old code.
+
+**Item 5 missed: the Kaggle CPU was slower than allowed for.** The same 200
+cases took 1,892 us per constrained token there (`apply` 1,885 us,
+`advance` 7 us), 3.2 times this Mac's 593. The band assumed 1.0 to 2.5
+times. The ratio still fell inside its band.
+
+**What the row now says.** `Qwen/Qwen2.5-1.5B-Instruct` in fp16 on a T4,
+the `paged_fused_graph` engine, 8 requests at a time: 0 violations and 0
+errors over the suite's 1,000 random nested schemas, every output validated
+with jsonschema, 1 output cut by `max_tokens`. The suite pass decoded 114.4
+constrained tokens/s across the 8 rows. Constraints cost throughput there:
+plain decoding was faster in every round, in wall time and per token. The
+ratio is stated with the defect above and makes no claim finer than that.
+The session used about 0.1 GPU-hours of Kaggle quota.

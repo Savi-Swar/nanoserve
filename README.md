@@ -1566,7 +1566,16 @@ the load rose to 2.9).
   first run had one violation, a document cut mid-number by
   `max_tokens` ([before](results/constrained_suite_before_budget.json));
   the constraint now knows the token budget and only allows tokens after
-  which the document can still be closed in the tokens left.
+  which the document can still be closed in the tokens left. On a T4 with
+  the served engine (`paged_fused_graph`, CUDA graphs and the Triton
+  attention kernel), 8 requests at a time, the same 1,000 schemas give 0
+  violations and 0 errors, with 1 output cut by `max_tokens`
+  ([docs/constrained_t4.md](docs/constrained_t4.md), predicted before the
+  Kaggle session; [results](results/constrained_t4/summary.json)).
+  Constraints cost throughput there: plain decoding took 0.689 of the
+  constrained wall time in the mean (0.630 and 0.748 by first arm), though
+  through a harness defect the doc describes the constrained arm decoded
+  3.7% to 6.0% fewer tokens than plain in each round.
 - **Many LoRA adapters in one batch.** 50 rank-16 adapters on q/k/v/o, a
   batch of 32 with every row on a different adapter: throughput falls from
   284.0 tok/s (280.1 to 287.8) for the plain model to 241.1 (236.7 to
