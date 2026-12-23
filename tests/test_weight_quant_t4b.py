@@ -375,6 +375,7 @@ def test_session_2s_outcome_states_the_files():
     t = {c: {a: v for a, v in sv["cells"][c]["tok_s"].items()} for c in ("1", "8")}
     m = {c: {a: st.fmean(v) for a, v in t[c].items()} for c in t}
     eager8 = 1e3 / q8["int8"]["speed"]["1"][0]["tok_s"]
+    s1_minutes = json.loads((S1 / "served.result.json").read_text())["minutes"]
     s1_load = sum(max(c, 2) * 16 + 6 * 8 * c * 128 for c in (1, 8))
     s1_min = (
         (2 * 16 + 6 * 8 * 128) / m["1"]["int8"]
@@ -412,6 +413,8 @@ def test_session_2s_outcome_states_the_files():
         f"session 1's served load (about {round(s1_load, -3):,.0f} tokens per arm) would "
         f"have needed about {s1_min:.0f} minutes for the int8 arm alone",
         "it is an estimate from session 2's rates, not a measurement in session 1",
+        f"The two sessions ran for {s1_minutes} and {srv['minutes']} minutes, about "
+        f"{(s1_minutes + srv['minutes']) / 60:.1f} GPU-hours together, under the 1.2 cap",
         "a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.",
     ):
         assert text in flat, text
@@ -438,6 +441,10 @@ def test_the_readme_states_session_2():
         f"{i2['max']:.3f} over 6 rounds in both orders) and {i3['mean']:.3f} times at 8 "
         f"({mean('8', 'int8'):.1f} against {mean('8', 'fp16'):.1f})",
         "weight-only int8 saves memory and costs speed",
+        "Read from its source, torch 2.15's CUDA int8 kernel computes one output per "
+        "thread, which fits these figures; on this card",
+        "and int4 not running at all (torch has no int4 kernel for the T4's compute "
+        "capability 7.5; 0 of 196 projections converted)",
         "[session 2](results/weight_quant_t4b/summary.json)",
     ):
         assert text in readme, text

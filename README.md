@@ -1584,8 +1584,9 @@ the load rose to 2.9).
   written and missed the row, as it predicted: int8 decoded at 0.222
   times fp16's tokens/s one request at a time (14.3 against 64.6; 0.221
   to 0.223 over 6 rounds in both orders) and 0.068 times at 8 (29.8
-  against 440.4). torch 2.15's CUDA int8 kernel computes one output per
-  thread, so on this card weight-only int8 saves memory and costs speed
+  against 440.4). Read from its source, torch 2.15's CUDA int8 kernel
+  computes one output per thread, which fits these figures; on this card
+  weight-only int8 saves memory and costs speed
   ([docs/weight_quant_t4.md](docs/weight_quant_t4.md), both predictions
   pushed before their sessions;
   [session 1](results/weight_quant_t4/summary.json),

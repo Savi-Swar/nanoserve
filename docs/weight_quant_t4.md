@@ -300,7 +300,7 @@ minutes for the int8 arm alone, past its 30-minute cap. That fits the
 cap as the cause of session 1's failure; it is an estimate from session
 2's rates, not a measurement in session 1.
 
-The two sessions used about 0.8 GPU-hours together, under the 1.2 cap for
-this row. The roadmap's 7B to 8B row at concurrency 32 against vLLM stays
+The two sessions ran for 33.8 and 8.8 minutes, about 0.7 GPU-hours
+together, under the 1.2 cap for this row. The roadmap's 7B to 8B row at concurrency 32 against vLLM stays
 open: a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend
 limit is $0.
