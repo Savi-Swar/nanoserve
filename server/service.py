@@ -219,6 +219,7 @@ class InferenceService:
         max_lora_rank=16,
         lora_admin=False,
         trace_file=None,
+        lora_quant=None,
     ):
         self.m = model
         self.engine_name = engine
@@ -257,8 +258,13 @@ class InferenceService:
                 raise ValueError("LoRA adapters and --prefix-cache are exclusive")
             from .lora import LoRABank
 
+            # lora_quant "int8": the slot bank holds adapters as int8 with
+            # per-rank scales (half the bytes a decode row reads; lossy)
             self.lora = LoRABank(
-                model.model, max(max_loras, len(loras or {})), max_lora_rank
+                model.model,
+                max(max_loras, len(loras or {})),
+                max_lora_rank,
+                quant=lora_quant,
             )
             for name, path in (loras or {}).items():
                 self.lora.load(name, path)

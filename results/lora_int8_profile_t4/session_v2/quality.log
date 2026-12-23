@@ -1,0 +1,6 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<02:56,  1.91it/s]Loading weights:  40%|████      | 136/338 [00:00<00:00, 279.86it/s]Loading weights:  60%|██████    | 204/338 [00:00<00:00, 296.87it/s]Loading weights:  76%|███████▌  | 256/338 [00:01<00:00, 274.77it/s]Loading weights:  88%|████████▊ | 297/338 [00:01<00:00, 288.90it/s]Loading weights:  99%|█████████▉| 335/338 [00:01<00:00, 292.05it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 256.18it/s]
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+50 adapters, 256 tokens: top-1 int8 vs fp16 0.9990 (min 0.9844), fp16 adapter vs plain 0.9093; KL int8 2.52e-05, adapter 7.00e-02
+wrote /kaggle/working/out/lora_int8_quality_t4.json

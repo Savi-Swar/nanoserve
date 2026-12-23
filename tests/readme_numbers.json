@@ -153,7 +153,8 @@
     "j('results/served_text_probe.json')['cases'][1]['summary']['prompts']",
     "j('results/plain_t4_session.json')['nproc']",
     "max(j('results/plain_t4_parity_vllm_first.json')['args']['concurrency'])",
-    "j('results/draftk/score_v3/draftk_score_t4_c4_vllm_first.json')['args']['concurrency'][0]"
+    "j('results/draftk/score_v3/draftk_score_t4_c4_vllm_first.json')['args']['concurrency'][0]",
+    "rx('server/kernels/lora_delta.py', r'DEFAULT_CFG = \\{[^}]*\"num_warps\": (\\d+)')"
    ],
    "fmt": "{:.0f}"
   },
@@ -198,7 +199,8 @@
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['vllm_first']['stable_both']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['vllm_first']['equal']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['nanoserve_first']['equal']",
-    "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])"
+    "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
+    "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']"
    ],
    "fmt": "{:.0f}"
   },
@@ -2856,7 +2858,10 @@
   },
   {
    "text": "5.1",
-   "expr": "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']",
+   "expr": [
+    "j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_ms']",
+    "100*j('results/lora_int8_t4/summary.json')['session']['conditions']['mixed_k8']['cost']"
+   ],
    "fmt": "{:.1f}"
   },
   {
@@ -3878,7 +3883,10 @@
   },
   {
    "text": "0.999",
-   "expr": "j('results/repro_t4/summary.json')['ablate']['no_gprefill']['32']['vs_full']['ratio']",
+   "expr": [
+    "j('results/repro_t4/summary.json')['ablate']['no_gprefill']['32']['vs_full']['ratio']",
+    "j('results/lora_int8_t4/summary.json')['session']['quality']['top1_int8']"
+   ],
    "fmt": "{:.3f}"
   },
   {
@@ -4479,7 +4487,8 @@
    "expr": [
     "100*j('results/lora_graphs_t4/session/lora_study_t4_graphs.json')['conditions']['mixed_k']['cost_vs_base']",
     "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['mixed_k']['cost']",
-    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']"
+    "100*j('results/lora_qkv_t4/summary.json')['session']['conditions']['mixed_kq']['cost']",
+    "100*j('results/lora_int8_t4/summary.json')['session']['conditions']['hotswap_kat8']['cost']"
    ],
    "fmt": "{:.1f}"
   },

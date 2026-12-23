@@ -1,0 +1,19 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:54,  1.44it/s]Loading weights:  54%|█████▍    | 183/338 [00:00<00:00, 302.44it/s]Loading weights:  81%|████████▏ | 275/338 [00:01<00:00, 299.87it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 255.64it/s]
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/tmp/nanoserve/bench/lora_study.py", line 855, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/tmp/nanoserve/bench/lora_study.py", line 634, in main
+    return quality_main(argv)
+           ^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve/bench/lora_study.py", line 604, in quality_main
+    res = quality(runner, a)
+          ^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve/bench/lora_study.py", line 556, in quality
+    b.set_rows([b.slots[n] for n in names])
+                ~~~~~~~^^^
+KeyError: 'a0'

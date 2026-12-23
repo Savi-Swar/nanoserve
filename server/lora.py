@@ -79,6 +79,7 @@ from .kernels.lora_delta import (
     lora_delta_,
     lora_qkv_delta_,
     qkv_cfg_from_env,
+    quantize_int8,
 )
 
 DEFAULT_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj")
@@ -95,6 +96,10 @@ class LoRALinear(nn.Module):
         # tensors, set by LoRABank._pack once every projection is wrapped
         self.A: torch.Tensor | None = None
         self.B: torch.Tensor | None = None
+        # an int8 bank's per-rank scales, [S + 1, R] fp32 each; None on a
+        # float bank (lora_delta.quantize_int8)
+        self.As: torch.Tensor | None = None
+        self.Bs: torch.Tensor | None = None
         self._epoch = -1
         self._aT: torch.Tensor | None = None  # [B, in, R]
         self._bT: torch.Tensor | None = None  # [B, R, out], scale folded in
@@ -117,7 +122,15 @@ class LoRALinear(nn.Module):
             idx = st[: x.shape[0]]
             if bank.kernel:
                 lora_delta_(
-                    y[:, 0], x[:, 0], self.A, self.B, bank.scale_t, idx, bank.cfg
+                    y[:, 0],
+                    x[:, 0],
+                    self.A,
+                    self.B,
+                    bank.scale_t,
+                    idx,
+                    bank.cfg,
+                    self.As,
+                    self.Bs,
                 )
                 return y
             aT, bT = self._gather(idx)
@@ -127,7 +140,17 @@ class LoRALinear(nn.Module):
             return y
         if bank.kernel and decode:
             # decode: one launch, the bank read by slot, added in place
-            lora_delta_(y[:, 0], x[:, 0], self.A, self.B, bank.scale_t, idx, bank.cfg)
+            lora_delta_(
+                y[:, 0],
+                x[:, 0],
+                self.A,
+                self.B,
+                bank.scale_t,
+                idx,
+                bank.cfg,
+                self.As,
+                self.Bs,
+            )
             return y
         if self._epoch != bank.epoch:
             # per-row adapter weights gathered by slot, once per epoch
@@ -139,10 +162,16 @@ class LoRALinear(nn.Module):
     def _gather(self, idx: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Per-row A^T [B, in, R] and scale * B^T [B, R, out] by slot. One
         function for the cached and the capturable path, so both do the
-        same arithmetic."""
-        s = self.bank.scale_t.index_select(0, idx).to(self.B.dtype)[:, None, None]
-        aT = self.A.index_select(0, idx).transpose(1, 2).contiguous()
-        bT = (self.B.index_select(0, idx) * s).transpose(1, 2).contiguous()
+        same arithmetic. An int8 bank's rows are dequantized to the base
+        weight's dtype first."""
+        a, b = self.A.index_select(0, idx), self.B.index_select(0, idx)
+        if self.As is not None:
+            dt = self.base.weight.dtype
+            a = (a.float() * self.As.index_select(0, idx)[:, :, None]).to(dt)
+            b = (b.float() * self.Bs.index_select(0, idx)[:, None, :]).to(dt)
+        s = self.bank.scale_t.index_select(0, idx).to(b.dtype)[:, None, None]
+        aT = a.transpose(1, 2).contiguous()
+        bT = (b * s).transpose(1, 2).contiguous()
         return aT, bT
 
 
@@ -201,8 +230,16 @@ class LoRABank:
         async_copy: bool = True,
         skip_idle: bool = True,
         pinned_sets: int = 2,
+        quant: str | None = None,
     ):
         self.max_adapters = max_adapters
+        # quant="int8": the slot banks hold A and B as int8 with per-rank
+        # fp32 scales (lora_delta.quantize_int8), quantized when an adapter
+        # is staged; half the bytes a decode step reads per adapter row.
+        # Lossy: off by default (None keeps the base weights' dtype)
+        if quant not in (None, "int8"):
+            raise ValueError(f"quant must be None or 'int8', not {quant!r}")
+        self.quant = quant
         # async_copy (CUDA only; on by default since docs/lora_swap_t4.md):
         # load() stages into pinned host buffers and apply_pending() copies on
         # a side stream, committing the slot once the copy's event has
@@ -310,28 +347,40 @@ class LoRABank:
 
     def _pack(self) -> None:
         """Allocate the slot banks: one tensor per (A or B, width, device,
-        dtype), each projection's bank a slice of it."""
+        dtype), each projection's bank a slice of it. An int8 bank adds one
+        fp32 scale tensor per A and B group ("As", "Bs": [L, S, R])."""
         S, R = self.max_adapters + 1, self.max_rank
         groups: dict[tuple, list[tuple[int, str]]] = {}
         for key, lin in self.layers.items():
             w = lin.base.weight
-            groups.setdefault(
-                ("A", lin.base.in_features, w.device, w.dtype), []
-            ).append(key)
-            groups.setdefault(
-                ("B", lin.base.out_features, w.device, w.dtype), []
-            ).append(key)
+            dt = torch.int8 if self.quant else w.dtype
+            for kind, width in (
+                ("A", lin.base.in_features),
+                ("B", lin.base.out_features),
+            ):
+                groups.setdefault((kind, width, w.device, dt), []).append(key)
+                if self.quant:
+                    groups.setdefault(
+                        (kind + "s", width, w.device, torch.float32), []
+                    ).append(key)
         # (kind, width, device, dtype) -> (packed tensor, its projections in order)
         self._packs: dict[tuple, tuple[torch.Tensor, list[tuple[int, str]]]] = {}
         for g, keys in groups.items():
             kind, width, dev, dt = g
-            shape = (
-                (len(keys), S, R, width) if kind == "A" else (len(keys), S, width, R)
-            )
+            shape = {
+                "A": (len(keys), S, R, width),
+                "B": (len(keys), S, width, R),
+            }.get(kind, (len(keys), S, R))
             t = torch.zeros(shape, device=dev, dtype=dt)
             self._packs[g] = (t, keys)
             for i, key in enumerate(keys):
                 setattr(self.layers[key], kind, t[i])
+
+    def slot_bytes(self) -> int:
+        """Bytes one adapter slot holds across every packed tensor (weights,
+        and an int8 bank's scales): what a decode row on that adapter reads
+        through the delta kernel."""
+        return sum(t[:, 0].numel() * t.element_size() for t, _ in self._packs.values())
 
     def _stage(self, parsed: dict) -> dict:
         """An adapter's weights on the host in the packed layout, zero-padded
@@ -340,9 +389,13 @@ class LoRABank:
         r, weights = parsed["r"], parsed["weights"]
         pinned = self._take_pinned()
         staged = {}
+        # int8 bank: (A or B, width) -> (int8 weights, scales), quantized
+        # once for the weight group and its scale group
+        quantized: dict[tuple, tuple[torch.Tensor, torch.Tensor]] = {}
         try:
             for g, (t, keys) in self._packs.items():
-                j = 0 if g[0] == "A" else 1
+                kind = g[0]
+                j = 0 if kind[0] == "A" else 1
                 if pinned is None:
                     buf = torch.zeros((t.shape[0], *t.shape[2:]), dtype=t.dtype)
                 else:
@@ -350,10 +403,18 @@ class LoRABank:
                 rows = [i for i, key in enumerate(keys) if key in weights]
                 if rows:
                     # one stack and one cast for the whole group
-                    w = torch.stack([weights[keys[i]][j] for i in rows]).to(t.dtype)
+                    w = torch.stack([weights[keys[i]][j] for i in rows])
+                    if self.quant:
+                        qk = (kind[0], g[1])
+                        if qk not in quantized:
+                            # A [n, r, K]: a scale per rank row over K;
+                            # B [n, N, r]: a scale per rank column over N
+                            quantized[qk] = quantize_int8(w, -1 if j == 0 else -2)
+                        w = quantized[qk][1 if kind.endswith("s") else 0]
+                    w = w.to(t.dtype)
                     if len(rows) == len(keys):
                         rows = slice(None)
-                    if j == 0:
+                    if j == 0 or kind.endswith("s"):
                         buf[rows, :r] = w
                     else:
                         buf[rows, :, :r] = w
@@ -426,6 +487,8 @@ class LoRABank:
         its forward on the instance. Returns the layers switched. Do it
         before a state captures its graphs: a recording keeps the kernels
         it saw."""
+        if on and self.quant:
+            raise ValueError("the fused q/k/v delta has no int8 path")
         self.qkv_fused = bool(on)
         if not on:
             self._unfuse_qkv()

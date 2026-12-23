@@ -491,13 +491,14 @@ LATER = {
     # the multi-LoRA graph path: every change is under `self.lora is not
     # None` or in the LoRA engine list; the session served no adapters
     "server/lora.py": (
-        "9327d2ff07992ff70bb23710313c247ab3f4d9fc",
+        "ac8057c48d2af7f3094f33519737617f06506591",
         "LoRA only; the kernel as the graphed default, set in make_static;"
         " async_copy (pinned staging, side-stream copy) on by default, its"
         " pinned buffers reserved when the bank is built; drain();"
         " unload() accepts a queued load; q/k/v deltas in one launch"
         " (set_qkv_fused, off by default) and the all-base skip (skip_idle,"
-        " on by default)",
+        " on by default); int8 banks (quant='int8', off by default) and"
+        " slot_bytes; a float bank's packs, staging and deltas unchanged",
     ),
     # a hook before each bucket's capture, None by default (the merged
     # catch-up records its two-row bucket without the fused launch)
@@ -522,15 +523,16 @@ LATER = {
     # the LoRA delta kernel: a fused q/k/v launcher added beside the
     # per-projection one, which is unchanged; only LoRA forwards call either
     "server/kernels/lora_delta.py": (
-        "23afdf1fcb68d1293ba1221c979ca1e27d7b5f85",
-        "lora_qkv_delta_, its kernel and per_projection_cfg added; lora_delta_"
-        " unchanged",
+        "bf02b00e685326f410b156e3917b53766039d697",
+        "lora_qkv_delta_, its kernel and per_projection_cfg added; the int8"
+        " bank's format (quantize_int8) and its QUANT branch in the delta"
+        " kernel, off for a float bank, whose arithmetic is unchanged",
     ),
     # the LoRA delta microbench gains a --qkv-profile mode; the session ran
     # no microbench
     "bench/lora_delta_bench.py": (
-        "4df0a3af7220504555e05e50050e6c9c11781d80",
-        "LoRA microbench only: --qkv-profile added",
+        "b8872c639dec4750ecb794407854f581ee5eaca0",
+        "LoRA microbench only: --qkv-profile and --int8-profile added",
     ),
     "server/spec_graph.py": (
         "44f3e339a7cd0e475a0989e4052a7dd564df20f0",
@@ -557,10 +559,11 @@ LATER = {
         " teardown (graphs dropped, then a watched destroy_process_group)",
     ),
     "serve.py": (
-        "a03a49aa74696ea7d658f6454e70a2df3b625654",
+        "8eeabd294f2190e6124abfbee26f32ea51d20558",
         "TP_ENGINES: --tp also accepts paged_fused_graph and"
         " paged_fused_graph_compiled; paged and paged_fused unchanged; a TP"
-        " rank ends through close_process, not destroy_process_group",
+        " rank ends through close_process, not destroy_process_group;"
+        " --lora-quant (LoRA only, default fp16)",
     ),
     "bench/tp_check.py": (
         "555d7f1a85a7f835e3e09b8fcac6024b03cfa149",
@@ -572,9 +575,11 @@ LATER = {
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "b6506e0a460819fbef450e1fffa7b6d296f447d5",
+        "a33c1f90fa2d066cfe68480d281e09d931bbfb9d",
         "LoRA study only (idle_k added; --swap-ab arms and host time added;"
-        " --fixed-ab arms, --only and the timed-part clock added)",
+        " --fixed-ab arms, --only and the timed-part clock added; --int8-ab"
+        " arms, tokens and their agreement added; --quality, int8 vs fp16"
+        " adapters' logits)",
     ),
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
@@ -603,9 +608,10 @@ LATER = {
         " unchanged",
     ),
     "server/service.py": (
-        "ff028b6e7e12a725fe9bf669dfd04c01926c8dc3",
+        "03a1fdcb3d3e6995199c9e283e0829c99e50de4d",
         "the engines that accept LoRA adapters; decode_gemm in the server's"
-        " info (what the merge and the skinny-GEMM table applied)",
+        " info (what the merge and the skinny-GEMM table applied); lora_quant"
+        " (LoRA only, None by default)",
     ),
     "bench/constrained_suite.py": (
         "b9aa48a1a3a344c7bf243b971eaf42cfe8aee525",

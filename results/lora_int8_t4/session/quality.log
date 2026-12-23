@@ -1,0 +1,5 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:22,  1.66it/s]Loading weights:  41%|████      | 137/338 [00:00<00:00, 261.92it/s]Loading weights:  64%|██████▍   | 217/338 [00:00<00:00, 272.56it/s]Loading weights:  81%|████████  | 274/338 [00:01<00:00, 256.01it/s]Loading weights:  94%|█████████▍| 317/338 [00:01<00:00, 254.25it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 234.08it/s]
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+50 adapters, 256 tokens: top-1 int8 vs fp16 0.9990 (min 0.9844), fp16 adapter vs plain 0.9093; KL int8 2.52e-05, adapter 7.00e-02
+wrote /kaggle/working/out/lora_int8_quality_t4.json
