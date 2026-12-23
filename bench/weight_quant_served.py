@@ -215,6 +215,7 @@ def main(argv=None) -> int:
         info[arm] = {
             "quant": getattr(m, "quant", None),
             "device": str(getattr(m, "device", None)),
+            "dtype": str(getattr(m, "dtype", None)),
         }
     report = {
         "args": vars(a),

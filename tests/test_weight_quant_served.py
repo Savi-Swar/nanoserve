@@ -109,6 +109,7 @@ def test_the_tiny_model_through_the_service(tmp_path):
     d = json.loads(out.read_text())
     assert d["arms"] == ["fp16", "int8", "int4"] and not d["errors"]
     assert d["info"]["int8"]["quant"] == "int8" and d["info"]["fp16"]["quant"] is None
+    assert d["info"]["fp16"]["dtype"] == "torch.float32"  # the tiny model on CPU
     for c in ("1", "3"):
         cell = d["cells"][c]
         assert len(cell["rounds"]) == 6 and cell["not_done"] == 0
