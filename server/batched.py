@@ -224,7 +224,17 @@ def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
     """Vectorized greedy; per-row temperature falls back to a small loop only
     when a request actually samples (benchmarks default to greedy). Rows with
     a decoding constraint (JSON schema) get their logits masked first and the
-    constraint advanced with the chosen token."""
+    constraint advanced with the chosen token. A long tensor [B, 1] is the
+    step's token ids from the split head's local argmax (server/tp_argmax.py),
+    which the batch state uses only when every row is greedy and
+    unconstrained."""
+    if logits.dtype == torch.long:
+        if any(
+            not r.sampling.greedy or getattr(r, "constraint", None) is not None
+            for r in reqs
+        ):
+            raise RuntimeError("token ids from the local argmax on a non-greedy step")
+        return logits.reshape(len(reqs), -1)[:, 0]
     cons = [getattr(r, "constraint", None) for r in reqs]
     constrained = any(c is not None for c in cons)
     if constrained:
