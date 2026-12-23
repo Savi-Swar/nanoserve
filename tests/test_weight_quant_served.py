@@ -117,3 +117,45 @@ def test_the_tiny_model_through_the_service(tmp_path):
             assert all(v["tokens"] == int(c) * 6 for v in x["arms"].values())
         assert set(cell["ratio"]) == {"int8", "int4"}
         assert cell["ratio"]["int8"]["n_mode_first"] == 3
+
+
+def test_a_run_cut_short_leaves_the_rounds_it_finished(monkeypatch, tmp_path, capsys):
+    real = wq.run_arm
+    calls = {"n": 0}
+
+    def run_arm(svc, prompts, n, c, mt):
+        # warm rounds use at most 16 tokens; count timed arms at c=2 only
+        if c == 2 and mt == 20:
+            calls["n"] += 1
+            if calls["n"] == 5:  # the third round's first arm
+                raise KeyboardInterrupt("the cap")
+        return real(svc, prompts, n, c, mt)
+
+    monkeypatch.setattr(wq, "run_arm", run_arm)
+    out = tmp_path / "w.json"
+    argv = ["--tiny", "--device", "cpu", "--modes", "int8", "--rounds", "6",
+            "--waves", "1", "--max-tokens", "20", "--concurrency", "1", "2",
+            "--out", str(out)]  # fmt: skip
+    with pytest.raises(KeyboardInterrupt):
+        wq.main(argv)
+    d = json.loads(out.read_text())
+    assert d["complete"] is False and d["arms"] == ["fp16", "int8"]
+    assert len(d["cells"]["1"]["rounds"]) == 6
+    assert len(d["cells"]["2"]["rounds"]) == 2
+    assert d["cells"]["2"]["ratio"]["int8"]["n_mode_first"] == 1
+    printed = capsys.readouterr().out
+    assert printed.count("] c1 round ") == 6 and printed.count("] c2 round ") == 2
+    assert "] built fp16" in printed and "] built int8" in printed
+    assert "] c2 warm round done" in printed
+    assert not (tmp_path / "w.json.tmp").exists()
+
+
+def test_a_finished_run_is_marked_complete(tmp_path):
+    out = tmp_path / "w.json"
+    argv = ["--tiny", "--device", "cpu", "--modes", "int8", "--rounds", "2",
+            "--waves", "1", "--max-tokens", "4", "--concurrency", "1",
+            "--out", str(out)]  # fmt: skip
+    assert wq.main(argv) == 0
+    d = json.loads(out.read_text())
+    assert d["complete"] is True and d["seconds"] > 0
+    assert len(d["cells"]["1"]["rounds"]) == 2

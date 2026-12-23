@@ -14,8 +14,14 @@ out --concurrency at a time, each decoding exactly --max-tokens tokens
 For each mode and concurrency: the paired ratio, mode tok/s over fp16 tok/s
 in the same round, per round; its mean, min and max; its mean over the
 rounds where the mode ran before fp16 and over those where it ran after;
-and each arm's tok/s per round. A mode whose load, warm-up or a round
-raises is recorded with its error and left out of the ratios.
+and each arm's tok/s per round. A mode whose load or warm-up raises
+is recorded with its error and left out of the ratios; an error in a
+timed round ends the run.
+
+The report is written before the first build, then rewritten after every
+build, warm-up and round, with "complete": false until the last round;
+each of those steps also prints one line with the seconds since start.
+A run cut short (a cap, a crash) leaves the rounds it finished.
 
     uv run python -m bench.weight_quant_served --device cuda \\
         --engine paged_fused_graph --modes int8 int4 --concurrency 1 8
@@ -28,6 +34,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import os
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -92,9 +99,11 @@ def run_arm(svc, prompts: list[str], n: int, concurrency: int, max_tokens: int) 
     }
 
 
-def rounds_for(services: dict, a, concurrency: int, prompts: list[str]) -> list[dict]:
+def rounds_for(
+    services: dict, a, concurrency: int, prompts: list[str], on_round=None
+) -> list[dict]:
     """The timed rounds at one concurrency; services maps arm -> service,
-    fp16 first."""
+    fp16 first. on_round(rounds so far) runs after every round."""
     arms = tuple(services)
     perms = orders(arms)
     out = []
@@ -106,6 +115,8 @@ def rounds_for(services: dict, a, concurrency: int, prompts: list[str]) -> list[
                 services[arm], prompts, a.waves * concurrency, concurrency, a.max_tokens
             )
         out.append({"round": r, "order": list(order), "arms": res})
+        if on_round is not None:
+            on_round(out)
     return out
 
 
@@ -149,7 +160,7 @@ def _runner(a, mode):
     return ModelRunner(a.model, a.device, quant=mode, group_size=a.group_size)
 
 
-def build(a) -> tuple[dict, dict]:
+def build(a, log=print) -> tuple[dict, dict]:
     """arm -> service for every arm that loads and warms up; arm -> error
     for the others. fp16 must load."""
     from server.service import InferenceService
@@ -164,15 +175,29 @@ def build(a) -> tuple[dict, dict]:
             svc.generate(PROMPTS[0], max_tokens=4, ignore_eos=True)
             services[arm] = svc
             svc._wq_runner = m
+            log(f"built {arm}")
         except Exception as ex:  # noqa: BLE001
             if arm == "fp16":
                 raise
             errors[arm] = f"{type(ex).__name__}: {ex}"[:400]
+            log(f"{arm} failed to build: {errors[arm][:120]}")
     return services, errors
 
 
-def measure(a, services: dict, errors: dict) -> dict:
-    cells = {}
+def cell_of(rs: list[dict], live) -> dict:
+    return {
+        "rounds": rs,
+        "ratio": {m: ratios(rs, m) for m in live if m != "fp16"},
+        "tok_s": {arm: [x["arms"][arm]["tok_s"] for x in rs] for arm in live},
+        "not_done": sum(v["not_done"] for x in rs for v in x["arms"].values()),
+    }
+
+
+def measure(a, services: dict, errors: dict, cells=None, save=None, log=print) -> dict:
+    """cells is filled in place and save() runs after every warm-up and
+    round, so a run cut short leaves the rounds it finished."""
+    cells = {} if cells is None else cells
+    save = save or (lambda: None)
     for c in a.concurrency:
         live = dict(services)
         for arm in list(live):  # warm round: graphs for this batch size
@@ -183,13 +208,17 @@ def measure(a, services: dict, errors: dict) -> dict:
                     raise
                 errors[f"{arm}@c{c}"] = f"{type(ex).__name__}: {ex}"[:400]
                 del live[arm]
-        rs = rounds_for(live, a, c, PROMPTS)
-        cells[str(c)] = {
-            "rounds": rs,
-            "ratio": {m: ratios(rs, m) for m in live if m != "fp16"},
-            "tok_s": {arm: [x["arms"][arm]["tok_s"] for x in rs] for arm in live},
-            "not_done": sum(v["not_done"] for x in rs for v in x["arms"].values()),
-        }
+        log(f"c{c} warm round done: {list(live)}")
+        save()
+
+        def on_round(rs, c=c, live=live):
+            cells[str(c)] = cell_of(rs, live)
+            x = rs[-1]
+            toks = ", ".join(f"{k} {v['tok_s']:.1f}" for k, v in x["arms"].items())
+            log(f"c{c} round {x['round']} {'/'.join(x['order'])}: tok/s {toks}")
+            save()
+
+        rounds_for(live, a, c, PROMPTS, on_round)
     return cells
 
 
@@ -203,38 +232,55 @@ def main(argv=None) -> int:
     if torch.cuda.is_available():
         env["gpu"] = torch.cuda.get_device_name(0)
         env["capability"] = list(torch.cuda.get_device_capability(0))
-    services, errors = build(a)
-    try:
-        cells = measure(a, services, errors)
-    finally:
-        for s in services.values():
-            s.stop()
-    info = {}
+    out = a.out or (
+        "results/weight_quant_served" + (f"_{a.label}" if a.label else "") + ".json"
+    )
+    t0 = time.perf_counter()
+
+    def log(msg):
+        print(f"[{time.perf_counter() - t0:7.1f}s] {msg}", flush=True)
+
+    report = {
+        "args": vars(a),
+        "environment": env,
+        "complete": False,
+        "arms": [],
+        "errors": {},
+        "info": {},
+        "cells": {},
+    }
+
+    def save():
+        report["seconds"] = time.perf_counter() - t0
+        tmp = out + ".tmp"
+        with open(tmp, "w") as f:
+            f.write(json.dumps(report, indent=1) + "\n")
+        os.replace(tmp, out)
+
+    save()
+    services, errors = build(a, log)
+    report["errors"] = errors
+    report["arms"] = list(services)
     for arm, s in services.items():
         m = s._wq_runner
-        info[arm] = {
+        report["info"][arm] = {
             "quant": getattr(m, "quant", None),
             "device": str(getattr(m, "device", None)),
             "dtype": str(getattr(m, "dtype", None)),
         }
-    report = {
-        "args": vars(a),
-        "environment": env,
-        "arms": list(services),
-        "errors": errors,
-        "info": info,
-        "cells": cells,
-    }
-    out = a.out or (
-        "results/weight_quant_served" + (f"_{a.label}" if a.label else "") + ".json"
-    )
-    with open(out, "w") as f:
-        f.write(json.dumps(report, indent=1) + "\n")
+    save()
+    try:
+        cells = measure(a, services, errors, report["cells"], save, log)
+    finally:
+        for s in services.values():
+            s.stop()
+    report["complete"] = True
+    save()
     for c, cell in cells.items():
         for m, r in cell["ratio"].items():
             print(
-                f"c{c} {m}/fp16: {r['mean']:.3f} ({r['min']:.3f} to {r['max']:.3f}); "
-                f"{m} first {r['mode_first']:.3f}, after {r['mode_second']:.3f}"
+                f"c{c} {m}/fp16: "
+                + json.dumps({k: r[k] for k in r if k != "per_round"})
             )
     if errors:
         print("errors:", json.dumps(errors))
