@@ -170,51 +170,54 @@ same commit. A dated addendum says so before the rerun's results are read.
 
 The session ran at `e475cb6` on one Kaggle T4, as written: setup clean, 173
 CUDA tests passed, and the study and quality runs returned rc 0
-(`results/lora_int8_t4/session/`, scored by `bench/lora_int8_t4_summary.py`
-into `results/lora_int8_t4/summary.json`). Five of eight items hit. The row
-is **missed**, against a prediction of met.
+(`results/lora_int8_t4/session/`). It is scored twice, and the row is not
+met under either.
 
-| item | predicted | measured | hit |
-| ---- | --------- | -------- | --- |
-| 1 | runs as written | every check holds | yes |
-| 2 | mixed_k8 over mixed_k 0.6 to 1.8 points, in each order | 0.05 points; 0.29 with int8 first, -0.18 with fp16 first | no |
-| 3 | hotswap_kat8 over hotswap_kat 0.5 to 2.2 points, in each order | 0.25 points; 0.43 with int8 first, 0.06 with fp16 first | no |
-| 4 | mixed_k8's cost 3.4% to 5.2% | 5.11% | yes |
-| 5 | hotswap_kat8's cost 4.0% to 5.8% | 5.51% | yes |
-| 6 | top-1 at least 0.995 pooled, 0.97 per adapter; KL at most 0.2% of the adapter's | 0.999 pooled, 0.984 at least; 0.04% | yes |
-| 7 | at least 20 of 32 rows identical to mixed_k's | 24 | yes |
-| 8 | the row: met | missed | no |
+**Primary score: the bands registered first.** The session's scorer was
+first pushed at `39a5f50` (19:08:25Z on 2026-12-22), before any GPU run for
+this row, with bands for the 4-warp kernel config. That is the
+pre-registration. Its scorer, run unchanged on this session, hits 2 of 8
+items and does not call the row: its item 1 requires the registered 4-warp
+config, and the session ran 16 warps
+(`results/lora_int8_t4/summary_registered_39a5f50.json`). With only that
+config check set aside, its bands give 3 of 8 (items 1, 6 and 7). Items 4
+and 5 miss under them: mixed_k8 cost 5.11% against a band of 2.0% to 4.5%,
+hotswap_kat8 5.51% against 2.3% to 4.9%.
 
-**Two departures from the comparison that closed the row.** First, the
-bands were set twice. A first set, for the 4-warp kernel config, was pushed
-in the session's scorer at `39a5f50` (19:08Z), before any GPU run for this
-row; the prediction doc did not exist yet. Two unscored GPU profiles then
-ran (19:16Z and 19:45Z). Only the second reached its quality step (the
-first stopped there on a KeyError), and neither measured item 7's token
-agreement. After them every band and the kernel config were revised, and
-the second set was pushed with this doc at `e475cb6` (20:00Z), before the
-scored session.
+**Secondary score: bands moved after profile v2.** This doc's bands, pushed
+with it at `e475cb6`, give 5 of 8 and call the row **missed**, against a
+prediction of met (`results/lora_int8_t4/summary.json`, scored by
+`bench/lora_int8_t4_summary.py` as it stands).
 
-| band | first set (`39a5f50`) | second set (`e475cb6`) |
-| ---- | --------------------- | ---------------------- |
-| item 2, mixed gain | 1.0 to 3.5 points | 0.6 to 1.8 points |
-| item 3, hot-swap gain | 0.8 to 3.8 points | 0.5 to 2.2 points |
-| item 4, mixed_k8 cost | 2.0% to 4.5% | 3.4% to 5.2% |
-| item 5, hotswap_kat8 cost | 2.3% to 4.9% | 4.0% to 5.8% |
-| item 6, pooled top-1, KL share | 0.99, 1% | 0.995, 0.2% |
-| item 7, identical rows | 24 | 20 |
-| kernel config | 4 warps | 16 warps |
+| item | registered band (`39a5f50`) | moved band (`e475cb6`) | measured | registered | moved |
+| ---- | --------------------------- | ---------------------- | -------- | ---------- | ----- |
+| 1 | runs as written, 4-warp config | runs as written, 16-warp config | ran as written at 16 warps | no | yes |
+| 2 | mixed gain 1.0 to 3.5 points, in each order | 0.6 to 1.8 points, in each order | 0.05 points; 0.29 with int8 first, -0.18 with fp16 first | no | no |
+| 3 | hot-swap gain 0.8 to 3.8 points, in each order | 0.5 to 2.2 points, in each order | 0.25 points; 0.43 with int8 first, 0.06 with fp16 first | no | no |
+| 4 | mixed_k8's cost 2.0% to 4.5% | 3.4% to 5.2% | 5.11% | no | yes |
+| 5 | hotswap_kat8's cost 2.3% to 4.9% | 4.0% to 5.8% | 5.51% | no | yes |
+| 6 | top-1 at least 0.99 pooled, 0.97 per adapter; KL at most 1% of the adapter's | 0.995, 0.97; 0.2% | 0.999 pooled, 0.984 at least; 0.04% | yes | yes |
+| 7 | at least 24 of 32 rows identical to mixed_k's | at least 20 | 24 | yes | yes |
+| 8 | the row: met | the row: met | not called; missed | no | no |
 
-Scored by `39a5f50`'s own scorer, the session hits 2 of 8 items and the row
-is not called, because that scorer's item 1 expects the 4-warp config the
-session did not run (`results/lora_int8_t4/summary_first_bands.json`). On
-its bands alone, items 4 and 5 miss as well (5.11% above 4.5%, 5.51% above
-4.9%): 3 of 8 with item 1 set aside. The first set assumed a config the
-session did not run, so this is not a like-for-like score. Second, the scored arms ran the tuned
-kernel config (16 warps) on both banks, against the unfused fp16 path. They
-were not compared with the closing session's fused q/k/v arms, which have
-no int8 version, or with the served 4-warp config. Neither changes the
-call: the row needed both costs under 5.0%, and neither was.
+**What happened between the two band sets.** The first set was pushed in
+the scorer at `39a5f50` at 19:08:25Z; the prediction doc did not exist yet.
+Profile v1, pinned to `2a09da5`, started at 19:16:51Z; its quality step
+failed (rc 1, a KeyError: the bank was read before its async copies
+landed), so it showed no quality figures. Profile v2, pinned to `72c4b62`,
+started at 19:45:04Z and ran both the kernel profile and the quality step;
+neither profile measured item 7's token agreement. After profile v2, every
+band and the kernel config (4 warps to 16) were changed, and the changed
+set was pushed with this doc at `e475cb6` at 20:00:54Z, before the scored
+session. The moved bands were set after seeing a GPU result, so they are
+not a pre-registration.
+
+**A second departure, from the comparison that closed the row.** The
+scored arms ran the tuned kernel config (16 warps) on both banks, against
+the unfused fp16 path. They were not compared with the closing session's
+fused q/k/v arms, which have no int8 version, or with the served 4-warp
+config. Neither departure changes the call: the row needed both costs under
+5.0%, and neither was.
 
 **int8 did not speed up the served step.** In the profile, int8's delta
 launches took 0.745x of fp16's at the same config, 0.358 ms less per step.
@@ -222,8 +225,8 @@ In the session the paired gains were 0.05 points with every row on its own
 adapter and 0.25 while hot-swapping, against the 1.16 and 1.15 the profile
 implied. They were not steady from run to run: the per-run gains spread
 from -2.52 to 1.39 points and from -2.92 to 2.56. The mixed gain changed
-sign between run orders. Items 4 and 5 hit only because their bands were
-wide; the costs, 5.11% and 5.51%, are where fp16 sits too (below).
+sign between run orders. Items 4 and 5 hit under the moved bands only
+because those bands were wide, and miss under the registered ones; the costs, 5.11% and 5.51%, are where fp16 sits too (below).
 
 Why the profile's saving did not reach the step was not measured. The
 profile times the delta launches alone, replayed in a graph on an otherwise

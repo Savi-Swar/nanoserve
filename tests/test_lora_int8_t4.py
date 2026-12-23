@@ -629,17 +629,86 @@ def _summary():
     return json.loads((RES / "summary.json").read_text())
 
 
-def test_the_outcome_table_is_the_summary():
-    s = _summary()
+# the bands pushed first, in the scorer at 39a5f50 (19:08:25Z, before any GPU
+# run for this row): git show 39a5f50:bench/lora_int8_t4_summary.py
+REGISTERED = {
+    "KERNEL_WARPS": 4,
+    "MIXED_GAIN": (1.0, 3.5),
+    "SWAP_GAIN": (0.8, 3.8),
+    "MIXED_K8": (0.020, 0.045),
+    "KAT8": (0.023, 0.049),
+    "TOP1": 0.99,
+    "TOP1_MIN": 0.97,
+    "KL_SHARE": 0.01,
+    "IDENTICAL": 24,
+}
+
+
+def _registered():
+    return json.loads((RES / "summary_registered_39a5f50.json").read_text())
+
+
+def test_the_outcome_table_has_both_scores():
+    s, r = _summary(), _registered()
+    raw = DOC.read_text()
+    out = re.sub(r" +\|", " |", raw[raw.index("## 2026-12-22: the outcome") :])
+    rows = re.findall(
+        r"^\| (\d) \|(?:[^|\n]+\|){3} (yes|no) \| (yes|no) \|$", out, re.M
+    )
+    assert rows == [
+        (k, "yes" if r["items"][k]["hit"] else "no", "yes" if v["hit"] else "no")
+        for k, v in s["items"].items()
+    ]
+    assert sum(v["hit"] for v in r["items"].values()) == 2
+    assert sum(v["hit"] for v in s["items"].values()) == 5
+    assert (r["row"]["row"], s["row"]["row"]) == ("not called", "missed")
+    flat = " ".join(_outcome().split())
+    for text in (
+        "It is scored twice, and the row is not met under either.",
+        "**Primary score: the bands registered first.**",
+        "hits 2 of 8 items and does not call the row: its item 1 requires the "
+        "registered 4-warp config, and the session ran 16 warps",
+        "With only that config check set aside, its bands give 3 of 8 (items 1, 6 and 7).",
+        "**Secondary score: bands moved after profile v2.**",
+        "give 5 of 8 and call the row **missed**, against a prediction of met",
+        "| 8 | the row: met | the row: met | not called; missed | no | no |",
+    ):
+        assert text in flat, text
+
+
+def test_the_primary_score_is_the_registered_bands():
+    s, r = _summary(), _registered()
     it = s["items"]
-    out = re.sub(r" +\|", " |", _outcome())
-    hits = re.findall(r"\| (\d) \| [^|]+ \| [^|]+ \| (yes|no) \|", out)
-    assert hits == [(k, "yes" if v["hit"] else "no") for k, v in it.items()]
-    assert sum(v["hit"] for v in it.values()) == 5 and "Five of eight items hit" in out
-    assert s["row"]["row"] == "missed" and "The row is **missed**" in out
-    assert "| 8 | the row: met | missed | no |" in out
-    t = json.loads((RES / "session" / "tests.result.json").read_text())
-    assert t["last"].startswith("173 passed") and "173 CUDA tests passed" in out
+    m = s["row"]
+    reg = {
+        "2": all(
+            REGISTERED["MIXED_GAIN"][0] <= it["2"][k] <= REGISTERED["MIXED_GAIN"][1]
+            for k in ("mean", "first", "second")
+        ),
+        "3": all(
+            REGISTERED["SWAP_GAIN"][0] <= it["3"][k] <= REGISTERED["SWAP_GAIN"][1]
+            for k in ("mean", "first", "second")
+        ),
+        "4": REGISTERED["MIXED_K8"][0] <= m["mixed_k8"] <= REGISTERED["MIXED_K8"][1],
+        "5": REGISTERED["KAT8"][0] <= m["hotswap_kat8"] <= REGISTERED["KAT8"][1],
+        "6": it["6"]["top1_int8"] >= REGISTERED["TOP1"]
+        and it["6"]["min_top1_int8"] >= REGISTERED["TOP1_MIN"]
+        and it["6"]["kl_int8"] <= REGISTERED["KL_SHARE"] * it["6"]["kl_adapter"],
+        "7": it["7"]["identical"] >= REGISTERED["IDENTICAL"],
+    }
+    assert reg == {k: r["items"][k]["hit"] for k in reg}
+    assert reg == {"2": False, "3": False, "4": False, "5": False, "6": True, "7": True}
+    checks = r["items"]["1"]["checks"]
+    assert [k for k, ok in checks.items() if not ok] == ["as_written"]
+    ran = s["session"]["env"]["lora_kernel_cfg"]["num_warps"]
+    assert (REGISTERED["KERNEL_WARPS"], ran) == (4, 16)
+    # with the config check set aside: items 1, 6, 7
+    assert 1 + sum(reg.values()) == 3
+    assert r["row"]["row"] == "not called" and not r["items"]["8"]["hit"]
+    assert (
+        r["row"]["mixed_k8"] == m["mixed_k8"]
+        and r["row"]["hotswap_kat8"] == m["hotswap_kat8"]
+    )
 
 
 def _p(x, n=2):
@@ -726,7 +795,7 @@ def test_the_outcome_spreads_and_clocks_are_the_session():
 
 def test_the_outcome_and_readme_state_both_departures():
     out = _outcome()
-    first = json.loads((RES / "summary_first_bands.json").read_text())
+    first = json.loads((RES / "summary_registered_39a5f50.json").read_text())
     hits = [k for k, v in first["items"].items() if v["hit"]]
     one = first["items"]["1"]["checks"]
     assert [k for k, ok in one.items() if not ok] == ["as_written"]
@@ -737,29 +806,29 @@ def test_the_outcome_and_readme_state_both_departures():
     assert k8 > first_k8[1] and kat8 > first_kat8[1]
     assert not first["items"]["4"]["hit"] and not first["items"]["5"]["hit"]
     for text in (
-        "A first set, for the 4-warp kernel config, was pushed in the session's "
-        "scorer at `39a5f50` (19:08Z), before any GPU run for this row; the "
+        "The first set was pushed in the scorer at `39a5f50` at 19:08:25Z; the "
         "prediction doc did not exist yet.",
-        "Two unscored GPU profiles then ran (19:16Z and 19:45Z). Only the second "
-        "reached its quality step (the first stopped there on a KeyError), and "
-        "neither measured item 7's token agreement.",
-        "After them every band and the kernel config were revised, and the second "
-        "set was pushed with this doc at `e475cb6` (20:00Z), before the scored "
-        "session.",
-        "| item 4, mixed_k8 cost | 2.0% to 4.5% | 3.4% to 5.2% |",
-        "| item 5, hotswap_kat8 cost | 2.3% to 4.9% | 4.0% to 5.8% |",
-        "| item 2, mixed gain | 1.0 to 3.5 points | 0.6 to 1.8 points |",
-        "| item 3, hot-swap gain | 0.8 to 3.8 points | 0.5 to 2.2 points |",
-        "| item 6, pooled top-1, KL share | 0.99, 1% | 0.995, 0.2% |",
-        "| item 7, identical rows | 24 | 20 |",
-        "| kernel config | 4 warps | 16 warps |",
-        f"the session hits {len(hits)} of 8 items and the row is not called, "
-        "because that scorer's item 1 expects the 4-warp config",
-        f"items 4 and 5 miss as well ({100 * k8:.2f}% above "
-        f"{100 * first_k8[1]:.1f}%, {100 * kat8:.2f}% above {100 * first_kat8[1]:.1f}%): "
-        f"{len(hits) + 1} of 8 with item 1 set aside",
-        "this is not a like-for-like score",
-        "the scored arms ran the tuned kernel config (16 warps) on both banks, "
+        "Profile v1, pinned to `2a09da5`, started at 19:16:51Z; its quality step "
+        "failed (rc 1, a KeyError: the bank was read before its async copies "
+        "landed), so it showed no quality figures.",
+        "Profile v2, pinned to `72c4b62`, started at 19:45:04Z and ran both the "
+        "kernel profile and the quality step; neither profile measured item 7's "
+        "token agreement.",
+        "After profile v2, every band and the kernel config (4 warps to 16) were "
+        "changed, and the changed set was pushed with this doc at `e475cb6` at "
+        "20:00:54Z, before the scored session.",
+        "The moved bands were set after seeing a GPU result, so they are not a "
+        "pre-registration.",
+        f"Its scorer, run unchanged on this session, hits {len(hits)} of 8 items "
+        "and does not call the row",
+        f"mixed_k8 cost {100 * k8:.2f}% against a band of {100 * first_k8[0]:.1f}% "
+        f"to {100 * first_k8[1]:.1f}%, hotswap_kat8 {100 * kat8:.2f}% against "
+        f"{100 * first_kat8[0]:.1f}% to {100 * first_kat8[1]:.1f}%",
+        f"its bands give {len(hits) + 1} of 8 (items 1, 6 and 7)",
+        "| 4 | mixed_k8's cost 2.0% to 4.5% | 3.4% to 5.2% | 5.11% | no | yes |",
+        "| 5 | hotswap_kat8's cost 2.3% to 4.9% | 4.0% to 5.8% | 5.51% | no | yes |",
+        "| 7 | at least 24 of 32 rows identical to mixed_k's | at least 20 | 24 | yes | yes |",
+        "The scored arms ran the tuned kernel config (16 warps) on both banks, "
         "against the unfused fp16 path",
         "the closing session's fused q/k/v arms",
         "the served 4-warp config",
@@ -768,6 +837,7 @@ def test_the_outcome_and_readme_state_both_departures():
     ):
         assert text in out, text
     assert "quality bands (items 6 and 7) were set after the two" not in out
+    assert "had shown the figures" not in out and "Five of eight" not in out
     # the profiles: v1 failed its quality step, v2 at 72c4b62 ran it
     p1 = ROOT / "results" / "lora_int8_profile_t4"
     v1 = json.loads((p1 / "session_v1" / "quality.result.json").read_text())
@@ -775,13 +845,15 @@ def test_the_outcome_and_readme_state_both_departures():
     assert v1["rc"] == 1 and v1["pooled"] is None and v2["rc"] == 0
     readme = " ".join((ROOT / "README.md").read_text().split())
     for text in (
-        "Its arms ran a tuned kernel config (16 warps) against the unfused fp16 "
-        "path, not the closing session's fused arms or the served 4-warp config",
-        "its bands were set twice: a first set, pushed before any GPU run, assumed "
-        "the 4-warp config, and every band and the config were revised after two "
-        "unscored GPU profiles.",
-        f"Under the first set the session hits {len(hits)} of 8 items and the row "
-        f"is not called ({len(hits) + 1} of 8 with the config check set aside).",
+        "its arms ran the 16-warp config against the unfused fp16 path, not the "
+        "closing session's fused arms or the served 4-warp config",
+        "Scored under the bands registered before any GPU run (`39a5f50`), that "
+        f"session hits {len(hits)} of 8 items and does not call the row, because it "
+        "ran a 16-warp kernel config where 4 warps were registered "
+        f"({len(hits) + 1} of 8 with that check set aside; both costs miss their "
+        "registered bands).",
+        "Its bands were then moved after a GPU profile; under the moved bands it "
+        "hits 5 of 8 and the row is missed.",
         "int8's paired gains over fp16 were within noise, and the mixed gain "
         "changed sign between run orders",
         "stays as a memory option, off by default",
@@ -826,8 +898,9 @@ def test_the_outcomes_and_readmes_remaining_figures_are_the_files():
     m = next(c for c in prof["cells"] if c["M"] == 32 and c["rows"] == "mixed")
     saved = m["fp16_best_ms"]["mean"] - m["int8_best_ms"]["mean"]
     for text in (
-        f"| 4 | mixed_k8's cost 3.4% to 5.2% | {100 * k8:.2f}% | yes |",
-        f"| 5 | hotswap_kat8's cost 4.0% to 5.8% | {100 * kat8:.2f}% | yes |",
+        f"| 4 | mixed_k8's cost 2.0% to 4.5% | 3.4% to 5.2% | {100 * k8:.2f}% | no | yes |",
+        f"| 5 | hotswap_kat8's cost 2.3% to 4.9% | 4.0% to 5.8% | {100 * kat8:.2f}% "
+        "| no | yes |",
         f"0.745x of fp16's at the same config, {saved:.3f} ms less per step",
         f"arms ran their timed parts at {min(lora):.0f} to {max(lora):.0f} MHz",
         f"it halves a slot, {sb['int8'] / 1e6:.2f} MB against {sb['fp'] / 1e6:.2f} MB",

@@ -1339,14 +1339,14 @@ generated or mapped to a committed result.
   hot-swapping. int8's paired gains over fp16 were within noise, and the mixed
   gain changed sign between run orders
   ([docs/lora_int8_t4.md](docs/lora_int8_t4.md#2026-12-22-the-outcome)).
-  That session departed from the comparison that closed the row in two
-  ways. Its arms ran a tuned kernel config (16 warps) against the unfused
-  fp16 path, not the closing session's fused arms or the served 4-warp
-  config. And its bands were set twice: a first set, pushed before any GPU
-  run, assumed the 4-warp config, and every band and the config were revised
-  after two unscored GPU profiles. Under the first set the session hits 2 of
-  8 items and the row is not called (3 of 8 with the config check set
-  aside). The int8 bank
+  Scored under the bands registered before any GPU run (`39a5f50`), that
+  session hits 2 of 8 items and does not call the row, because it ran a
+  16-warp kernel config where 4 warps were registered (3 of 8 with that
+  check set aside; both costs miss their registered bands). Its bands were
+  then moved after a GPU profile; under the moved bands it hits 5 of 8 and
+  the row is missed. It also departed from the comparison that closed the
+  row: its arms ran the 16-warp config against the unfused fp16 path, not
+  the closing session's fused arms or the served 4-warp config. The int8 bank
   (`serve.py --lora-quant int8`) stays as a memory option, off by default:
   it halves the adapter bytes, and its top-1 token agrees with fp16's 0.999
   of the time. It makes no speed claim. Reopening the row
