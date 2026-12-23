@@ -723,3 +723,13 @@ Control's ruling on the replication's outcome:
   session hours (2×T4) go back to the week's pool.
 - **The local argmax** (PR 110, code only) needs its own approval and
   prediction before any GPU session.
+
+**Additions after Verifier 2's review (2026-12-23):**
+- **Citations above:** the sections above this status note cite the
+  primary session's 0.947 to 0.956 without "not replicated". They were
+  written before the ruling and stay as pushed. This note governs how they
+  read.
+- **A temperature range corrected:** in "The replication's outcome",
+  "peaked at 66 to 80 °C" is GPU 0's range over the runs, from
+  `bench.compare`'s samples. In `gpu.csv` GPU 1 peaked at 77 and 81 °C in
+  the two rounds, against GPU 0's 75 and 80.

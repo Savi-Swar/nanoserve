@@ -1628,9 +1628,10 @@ the load rose to 2.9).
   would allow ([docs/int8_gemv_t4.md](docs/int8_gemv_t4.md), prediction
   and addendum pushed before their sessions;
   [session 1](results/int8_gemv_t4/summary.json),
-  [session 2](results/int8_gemv_t4/summary2.json)). The roadmap's 7B
-  to 8B row at concurrency 32 against vLLM stays open: a 7B model in fp16
-  does not fit a 16 GB T4, and the Modal spend limit is $0.
+  [session 2](results/int8_gemv_t4/summary2.json)). A 7B model in fp16
+  does not fit a 16 GB T4, so the roadmap's 7B to 8B row at concurrency 32
+  against vLLM was run on two T4s, where it is not met (the 7B row above;
+  [status](docs/tp7b_gap.md#the-rows-status-2026-12-23-after-the-replication)).
 - **JSON-schema constrained decoding.** 1,000 random nested schemas,
   every output validated with jsonschema:
   0 violations, constrained decoding at 24.8 tok/s

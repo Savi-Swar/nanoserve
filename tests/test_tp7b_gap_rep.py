@@ -706,26 +706,187 @@ def test_both_engines_ran_faster_per_token_than_on_pr108s_host():
         assert clock(REP, arm) <= clock(PR108, arm) * 1.02
 
 
+# The primary session's ratio, 0.947 to 0.956, with or without "x", a bare
+# "0.95 of vLLM" or "95% of vLLM"; not "0.95 ms" or 0.9561
+CITE = re.compile(
+    r"(?<![\d.])(?:0\.9(?:4[7-9]|5[0-6])x?|0\.95x|0\.95 of vLLM|95% of vLLM)(?![\d])"
+)
+# sentences that hold a number in that range and are not this row (other
+# rows' measurements), quoted whole so any edit to them is checked again
+NOT_THIS_ROW = (
+    "Without the prefix cache nanoserve serves 0.714 of the full configuration "
+    "at 32, and without torch.compile 0.952, both apart.",
+    "Nanoserve serves 0.971 and 0.973 of vLLM's tokens per second at concurrency "
+    "1 (66.2 and 66.3 against 68.2 and 68.2), 0.969 and 0.974 at 8 (490.6 and "
+    "491.7 against 506.1 and 504.7) and 0.963 and 0.952 at 32 (1,389.0 and "
+    "1,374.1 against 1,442.3 and 1,443.0).",
+)
+
+
+def readme_sentences(text):
+    """Table cells and prose sentences: bold markers dropped, lines joined,
+    a sentence ending at [.!?] then whitespace (so "0.956x." ends one and
+    "0.956" does not), and a table cell never running into the next."""
+    out = []
+    for block in re.split(r"\n\s*\n", text.replace("**", "")):
+        for cell in block.split("|"):
+            flat = " ".join(cell.split())
+            out += [x for x in re.split(r"(?<=[.!?])\s+", flat) if x]
+    return out
+
+
+def uncited(text):
+    return [
+        x
+        for x in readme_sentences(text)
+        if CITE.search(x)
+        and "not replicated" not in x.lower()
+        and x not in NOT_THIS_ROW
+    ]
+
+
 def test_the_readme_never_cites_the_primary_ratio_without_not_replicated():
     """Control: outside the results table the row is not met, and the
     primary session's ratio is never cited without 'not replicated' in the
-    same sentence (a table cell counts as one sentence up to its period)."""
+    same sentence."""
     readme = (ROOT / "README.md").read_text()
-    pat = re.compile(r"0\.9(?:47|53|56)|0\.95x|95% of vLLM")
-    hits = list(pat.finditer(readme))
-    assert hits
-    for m in hits:
-        start = max(readme.rfind(". ", 0, m.start()), readme.rfind("|", 0, m.start()),
-                    readme.rfind("\n- ", 0, m.start()))  # fmt: skip
-        end = min(
-            x
-            for x in (readme.find(". ", m.end()), readme.find("|", m.end()))
-            if x != -1
-        )
-        sentence = readme[start:end].replace("\n", " ").replace("  ", " ")
-        assert "not replicated" in sentence, sentence
+    assert uncited(readme) == []
+    sents = readme_sentences(readme)
+    assert sum(bool(CITE.search(x)) for x in sents) == 4  # 2 cited, 2 other rows
+    for x in NOT_THIS_ROW:
+        assert x in sents, x
     assert "- **The 7B row's 90% of vLLM is not met.**" in readme
     assert "consistent with the host" in readme and "hit was that host's" not in readme
     status = DOC[DOC.index("## The row's status (2026-12-23, after the replication)") :]
     assert "counts as not met" in status and "0.73 of 2.0" in status
     assert round(2.0 - 1.27, 2) == 0.73
+
+
+BULLET = "- **The 7B row's 90% of vLLM is not met.**"
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        # Verifier 2's eleven, and the "0.95 ms" that must not count
+        ("bullet", "\n- A new bullet: nanoserve serves 0.956x of vLLM."),
+        ("bullet_sentence", " It serves 0.953 of vLLM's tok/s."),
+        ("bullet_sentence", " That is 0.95 of vLLM's tok/s."),
+        (
+            "bullet_sentence",
+            " Here it served 0.951.\n  It was not replicated on\n  another host.",
+        ),
+        ("bullet_sentence", " It was not replicated. It served 0.947."),
+        ("bullet_sentence", " It served 0.956x. Later it was slower."),
+        ("bullet_sentence", " That is 95% of vLLM's tok/s."),
+        ("bullet_sentence", " It served 0.950x."),
+        ("other_cell", "0.947x"),
+        ("row24_caveat", " It served 0.953x"),
+        ("heading", None),
+    ],
+)
+def test_the_citation_check_catches_planted_citations(plant):
+    readme = (ROOT / "README.md").read_text()
+    where, text = plant
+    if where == "bullet":
+        i = readme.index(BULLET)
+        bad = readme[:i] + text.lstrip("\n") + "\n" + readme[i:]
+    elif where == "bullet_sentence":
+        i = readme.index("No further 7B sessions are planned for this row.")
+        i += len("No further 7B sessions are planned for this row.")
+        bad = readme[:i] + text + readme[i:]
+    elif where == "other_cell":
+        i = readme.index("| Short prompts vs vLLM")
+        j = readme.index(" | ", i + 3)
+        bad = readme[: j + 3] + text + " " + readme[j + 3 :]
+    elif where == "row24_caveat":
+        i = readme.index("| vLLM `0.34.0`, same session each time;")
+        j = readme.index(" |", i + 3)
+        bad = readme[:j] + text + readme[j:]
+    else:
+        bad = readme.replace(BULLET, "- **The 7B row's 90% of vLLM is met.**")
+        assert BULLET not in bad
+        return
+    assert bad != readme and uncited(bad)
+
+
+def test_the_citation_check_ignores_other_numbers():
+    readme = (ROOT / "README.md").read_text()
+    i = readme.index("No further 7B sessions are planned for this row.")
+    for ok in (" The gather takes 0.95 ms.", " It served 0.9561 of nothing.",
+               " It served 0.946x.", " It served 0.957x."):  # fmt: skip
+        assert uncited(readme[:i] + ok + readme[i:]) == []
+
+
+WORDS = {2: "two", 3: "three", 4: "four"}
+
+
+def test_row_24_and_the_bullet_state_both_sessions_as_measured():
+    """Every figure in the README's row 24 and the 7B bullet, formatted from
+    the committed summaries, so a figure off by one digit fails here even
+    where the positional registry would let it pass."""
+    readme = (ROOT / "README.md").read_text()
+    row = next(
+        x for x in readme.splitlines() if x.startswith("| 7B on two T4s vs vLLM")
+    )
+    bullet = readme[readme.index(BULLET) : readme.index("- **On a 7B model on one L4")]
+    flat = " ".join(bullet.split())
+    p = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
+    old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
+    s = _rep_summary()
+    lo, hi = sorted(s["ratios"].values())
+    assert (
+        f"**Met on one host, not replicated on a second: {p['ratio_min']:.3f}x to "
+        f"{p['ratio_max']:.3f}x vLLM's tok/s over {WORDS[len(p['ratios'])]} rounds (median "
+        f"{p['ratio_median']:.3f}x) in the primary session; {lo:.3f}x and {hi:.3f}x in "
+        "the secondary replication**"
+    ) in row
+    ident = [v["gate"]["identical"] for v in p["rounds"].values()] + [
+        v["gate"]["identical"] for v in s["rounds"].values()
+    ]
+    assert all(v["gate"]["prompts"] == 32 for v in s["rounds"].values())
+    assert (
+        f"greedy texts identical on {min(ident)} to {max(ident)} of 32 prompts" in row
+    )
+    c1, c2 = (s["clocks"][k]["ratio"] for k in r.ROUNDS)
+    assert f"(vLLM at {c1:.2f} and {c2:.2f} of nanoserve's)" in row
+    assert (
+        f"({old['ratio_min']:.3f}x to {old['ratio_max']:.3f}x, median "
+        f"{old['ratio_median']:.3f}x)"
+    ) in row
+    assert (
+        f"Predictions: primary {p['items_hit']} of {len(p['items'])} items, "
+        f"replication {s['items_hit']} of {len(s['items'])}"
+    ) in row
+    assert (
+        f"{p['ratio_min']:.3f} to {p['ratio_max']:.3f} of vLLM's tok/s on one host, in "
+        f"both orders, and that was not replicated on a second host at the same "
+        f"code, where it served {lo:.3f} and {hi:.3f}"
+    ) in flat
+    assert f"(median {old['ratio_median']:.3f})" in flat
+    g = sorted(s["tpot_gaps_ms"].values())
+    assert f"{g[0]:.1f} to {g[1]:.1f} ms above it on the replication's" in flat
+    pg = sorted(p["tpot_gaps_ms"].values())
+    assert f"{pg[0]:.1f} to {pg[-1]:.1f} ms above vLLM's on the primary host" in flat
+
+
+def test_the_temperature_correction():
+    rows = r.read_gpu_csv((REP / "gpu.csv").read_text())
+    peaks = []
+    for k in r.ROUNDS:
+        d = json.loads((REP / f"{k}.result.json").read_text())
+        w = [x for x in rows if d["smi_start"] <= x["t"] <= d["smi_end"]]
+        peaks.append([max(x["temp_c"] for x in w if x["gpu"] == gpu) for gpu in (0, 1)])
+    (a0, a1), (b0, b1) = peaks
+    tail = DOC[DOC.index("**Additions after Verifier 2's review (2026-12-23):**") :]
+    assert (
+        f"GPU 1 peaked at {a1:.0f} and {b1:.0f} °C in\n  the two rounds, against GPU 0's {a0:.0f} and {b0:.0f}."
+        in tail
+    )
+    assert "written before the ruling and stay as pushed" in tail
+
+
+def test_the_readme_no_longer_calls_the_7b_row_open():
+    readme = (ROOT / "README.md").read_text()
+    assert "stays open: a 7B model in fp16" not in readme
+    assert "against vLLM was run on two T4s, where it is not met" in readme
