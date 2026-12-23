@@ -575,7 +575,7 @@ LATER = {
     # bench.lora_study --graphs, its replay counts, and the refusal of a
     # captured run that did not replay; the session ran no LoRA study
     "bench/lora_study.py": (
-        "1bcfb9c270206244dc225cc62fb1742290dc4003",
+        "a33c1f90fa2d066cfe68480d281e09d931bbfb9d",
         "LoRA study only (idle_k added; --swap-ab arms and host time added;"
         " --fixed-ab arms, --only and the timed-part clock added; --int8-ab"
         " arms, tokens and their agreement added; --quality, int8 vs fp16"
