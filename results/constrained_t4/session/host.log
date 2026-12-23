@@ -1,0 +1,5 @@
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+environment: {"date": "2026-12-22T23:41+00:00", "load_avg": [2.3271484375, 0.95263671875, 0.412109375], "git": "826cb047", "git_dirty": false, "bench_lock": null, "bg_work": null, "foreign_cpu": [], "foreign_mem": [], "swap_used_mb": 0.0, "mem_available_mb": 0.0}
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+host cost over 200 cases, 3914 tokens: 1892 us per constrained token (apply 1885, advance 7); 0 broken
+wrote /kaggle/working/out/constrained_host_cost_t4.json

@@ -1,0 +1,21 @@
+............................................................             [100%]
+=============================== warnings summary ===============================
+tests/test_constrained_suite_ab.py: 3 warnings
+tests/test_engines_tiny.py: 26 warnings
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+tests/test_engines_tiny.py::test_burst_is_admitted_atomically_and_the_rest_shed
+  /tmp/nanoserve/tests/test_engines_tiny.py:322: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return real(*a, **k)
+
+tests/test_engines_tiny.py::test_eos_ends_a_request_when_not_ignored
+  /tmp/nanoserve/tests/test_engines_tiny.py:415: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    out = real(*a, **k)
+
+tests/test_engines_tiny.py::test_stream_never_emits_a_split_character_placeholder
+  /tmp/nanoserve/tests/test_engines_tiny.py:440: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    out = real(*a, **k)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+60 passed, 32 warnings in 25.20s

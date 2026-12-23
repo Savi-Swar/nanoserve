@@ -1,0 +1,1051 @@
+{
+  "environment": {
+    "date": "2026-12-22T23:41+00:00",
+    "load_avg": [
+      2.3271484375,
+      0.95263671875,
+      0.412109375
+    ],
+    "git": "826cb047",
+    "git_dirty": false,
+    "bench_lock": null,
+    "bg_work": null,
+    "foreign_cpu": [],
+    "foreign_mem": [],
+    "swap_used_mb": 0.0,
+    "mem_available_mb": 0.0,
+    "load_avg_end": [
+      2.1181640625,
+      0.97216796875,
+      0.42724609375
+    ],
+    "torch": "2.15.0+cu132",
+    "cpu": "x86_64"
+  },
+  "args": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "device": null,
+    "engine": "paged",
+    "cases": 1000,
+    "seed": 0,
+    "max_tokens": 160,
+    "baseline": 20,
+    "concurrency": 1,
+    "ab_rounds": 0,
+    "ab_cases": 64,
+    "max_batch": 8,
+    "host_cost": 200,
+    "label": null,
+    "out": "/kaggle/working/out/constrained_host_cost_t4.json"
+  },
+  "host_cost": {
+    "cases": 200,
+    "tokens": 3914,
+    "apply_us": 1885.0052279001923,
+    "advance_us": 6.518191364267287,
+    "per_token_us": 1891.5234192644596,
+    "broken": 0,
+    "per_case": [
+      {
+        "id": 0,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 1,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 2,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 3,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 4,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 5,
+        "tokens": 3,
+        "broken": false
+      },
+      {
+        "id": 6,
+        "tokens": 27,
+        "broken": false
+      },
+      {
+        "id": 7,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 8,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 9,
+        "tokens": 65,
+        "broken": false
+      },
+      {
+        "id": 10,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 11,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 12,
+        "tokens": 89,
+        "broken": false
+      },
+      {
+        "id": 13,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 14,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 15,
+        "tokens": 39,
+        "broken": false
+      },
+      {
+        "id": 16,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 17,
+        "tokens": 22,
+        "broken": false
+      },
+      {
+        "id": 18,
+        "tokens": 24,
+        "broken": false
+      },
+      {
+        "id": 19,
+        "tokens": 76,
+        "broken": false
+      },
+      {
+        "id": 20,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 21,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 22,
+        "tokens": 22,
+        "broken": false
+      },
+      {
+        "id": 23,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 24,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 25,
+        "tokens": 18,
+        "broken": false
+      },
+      {
+        "id": 26,
+        "tokens": 16,
+        "broken": false
+      },
+      {
+        "id": 27,
+        "tokens": 28,
+        "broken": false
+      },
+      {
+        "id": 28,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 29,
+        "tokens": 32,
+        "broken": false
+      },
+      {
+        "id": 30,
+        "tokens": 14,
+        "broken": false
+      },
+      {
+        "id": 31,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 32,
+        "tokens": 14,
+        "broken": false
+      },
+      {
+        "id": 33,
+        "tokens": 21,
+        "broken": false
+      },
+      {
+        "id": 34,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 35,
+        "tokens": 45,
+        "broken": false
+      },
+      {
+        "id": 36,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 37,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 38,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 39,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 40,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 41,
+        "tokens": 35,
+        "broken": false
+      },
+      {
+        "id": 42,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 43,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 44,
+        "tokens": 80,
+        "broken": false
+      },
+      {
+        "id": 45,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 46,
+        "tokens": 22,
+        "broken": false
+      },
+      {
+        "id": 47,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 48,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 49,
+        "tokens": 15,
+        "broken": false
+      },
+      {
+        "id": 50,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 51,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 52,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 53,
+        "tokens": 25,
+        "broken": false
+      },
+      {
+        "id": 54,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 55,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 56,
+        "tokens": 25,
+        "broken": false
+      },
+      {
+        "id": 57,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 58,
+        "tokens": 39,
+        "broken": false
+      },
+      {
+        "id": 59,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 60,
+        "tokens": 82,
+        "broken": false
+      },
+      {
+        "id": 61,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 62,
+        "tokens": 23,
+        "broken": false
+      },
+      {
+        "id": 63,
+        "tokens": 131,
+        "broken": false
+      },
+      {
+        "id": 64,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 65,
+        "tokens": 14,
+        "broken": false
+      },
+      {
+        "id": 66,
+        "tokens": 52,
+        "broken": false
+      },
+      {
+        "id": 67,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 68,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 69,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 70,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 71,
+        "tokens": 14,
+        "broken": false
+      },
+      {
+        "id": 72,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 73,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 74,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 75,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 76,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 77,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 78,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 79,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 80,
+        "tokens": 3,
+        "broken": false
+      },
+      {
+        "id": 81,
+        "tokens": 18,
+        "broken": false
+      },
+      {
+        "id": 82,
+        "tokens": 6,
+        "broken": false
+      },
+      {
+        "id": 83,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 84,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 85,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 86,
+        "tokens": 27,
+        "broken": false
+      },
+      {
+        "id": 87,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 88,
+        "tokens": 26,
+        "broken": false
+      },
+      {
+        "id": 89,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 90,
+        "tokens": 19,
+        "broken": false
+      },
+      {
+        "id": 91,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 92,
+        "tokens": 7,
+        "broken": false
+      },
+      {
+        "id": 93,
+        "tokens": 16,
+        "broken": false
+      },
+      {
+        "id": 94,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 95,
+        "tokens": 14,
+        "broken": false
+      },
+      {
+        "id": 96,
+        "tokens": 33,
+        "broken": false
+      },
+      {
+        "id": 97,
+        "tokens": 58,
+        "broken": false
+      },
+      {
+        "id": 98,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 99,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 100,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 101,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 102,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 103,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 104,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 105,
+        "tokens": 2,
+        "broken": false
+      },
+      {
+        "id": 106,
+        "tokens": 14,
+        "broken": false
+      },
+      {
+        "id": 107,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 108,
+        "tokens": 16,
+        "broken": false
+      },
+      {
+        "id": 109,
+        "tokens": 38,
+        "broken": false
+      },
+      {
+        "id": 110,
+        "tokens": 26,
+        "broken": false
+      },
+      {
+        "id": 111,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 112,
+        "tokens": 13,
+        "broken": false
+      },
+      {
+        "id": 113,
+        "tokens": 16,
+        "broken": false
+      },
+      {
+        "id": 114,
+        "tokens": 20,
+        "broken": false
+      },
+      {
+        "id": 115,
+        "tokens": 28,
+        "broken": false
+      },
+      {
+        "id": 116,
+        "tokens": 44,
+        "broken": false
+      },
+      {
+        "id": 117,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 118,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 119,
+        "tokens": 20,
+        "broken": false
+      },
+      {
+        "id": 120,
+        "tokens": 15,
+        "broken": false
+      },
+      {
+        "id": 121,
+        "tokens": 67,
+        "broken": false
+      },
+      {
+        "id": 122,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 123,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 124,
+        "tokens": 22,
+        "broken": false
+      },
+      {
+        "id": 125,
+        "tokens": 44,
+        "broken": false
+      },
+      {
+        "id": 126,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 127,
+        "tokens": 25,
+        "broken": false
+      },
+      {
+        "id": 128,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 129,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 130,
+        "tokens": 52,
+        "broken": false
+      },
+      {
+        "id": 131,
+        "tokens": 24,
+        "broken": false
+      },
+      {
+        "id": 132,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 133,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 134,
+        "tokens": 36,
+        "broken": false
+      },
+      {
+        "id": 135,
+        "tokens": 72,
+        "broken": false
+      },
+      {
+        "id": 136,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 137,
+        "tokens": 27,
+        "broken": false
+      },
+      {
+        "id": 138,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 139,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 140,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 141,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 142,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 143,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 144,
+        "tokens": 43,
+        "broken": false
+      },
+      {
+        "id": 145,
+        "tokens": 29,
+        "broken": false
+      },
+      {
+        "id": 146,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 147,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 148,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 149,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 150,
+        "tokens": 20,
+        "broken": false
+      },
+      {
+        "id": 151,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 152,
+        "tokens": 83,
+        "broken": false
+      },
+      {
+        "id": 153,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 154,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 155,
+        "tokens": 48,
+        "broken": false
+      },
+      {
+        "id": 156,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 157,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 158,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 159,
+        "tokens": 40,
+        "broken": false
+      },
+      {
+        "id": 160,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 161,
+        "tokens": 16,
+        "broken": false
+      },
+      {
+        "id": 162,
+        "tokens": 20,
+        "broken": false
+      },
+      {
+        "id": 163,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 164,
+        "tokens": 36,
+        "broken": false
+      },
+      {
+        "id": 165,
+        "tokens": 34,
+        "broken": false
+      },
+      {
+        "id": 166,
+        "tokens": 8,
+        "broken": false
+      },
+      {
+        "id": 167,
+        "tokens": 20,
+        "broken": false
+      },
+      {
+        "id": 168,
+        "tokens": 15,
+        "broken": false
+      },
+      {
+        "id": 169,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 170,
+        "tokens": 5,
+        "broken": false
+      },
+      {
+        "id": 171,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 172,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 173,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 174,
+        "tokens": 72,
+        "broken": false
+      },
+      {
+        "id": 175,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 176,
+        "tokens": 31,
+        "broken": false
+      },
+      {
+        "id": 177,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 178,
+        "tokens": 70,
+        "broken": false
+      },
+      {
+        "id": 179,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 180,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 181,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 182,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 183,
+        "tokens": 41,
+        "broken": false
+      },
+      {
+        "id": 184,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 185,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 186,
+        "tokens": 9,
+        "broken": false
+      },
+      {
+        "id": 187,
+        "tokens": 40,
+        "broken": false
+      },
+      {
+        "id": 188,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 189,
+        "tokens": 10,
+        "broken": false
+      },
+      {
+        "id": 190,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 191,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 192,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 193,
+        "tokens": 31,
+        "broken": false
+      },
+      {
+        "id": 194,
+        "tokens": 11,
+        "broken": false
+      },
+      {
+        "id": 195,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 196,
+        "tokens": 38,
+        "broken": false
+      },
+      {
+        "id": 197,
+        "tokens": 12,
+        "broken": false
+      },
+      {
+        "id": 198,
+        "tokens": 22,
+        "broken": false
+      },
+      {
+        "id": 199,
+        "tokens": 15,
+        "broken": false
+      }
+    ]
+  }
+}

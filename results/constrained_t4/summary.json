@@ -1,0 +1,146 @@
+{
+ "ref": "826cb0479be8",
+ "items": {
+  "1": {
+   "hit": true,
+   "checks": {
+    "sha": true,
+    "clean": true,
+    "setup_rc": true,
+    "tests": true,
+    "rc": true,
+    "file": true,
+    "as_written": true,
+    "cases": true,
+    "rounds": true,
+    "host": true
+   }
+  },
+  "2": {
+   "hit": true,
+   "violations": 0,
+   "errors": 0
+  },
+  "3": {
+   "hit": true,
+   "length_stops": 1
+  },
+  "4": {
+   "hit": false,
+   "ratio_mean": 0.6885946122824809,
+   "constrained_first": 0.6296281623239492,
+   "plain_first": 0.7475610622410125,
+   "tokens_equal": false
+  },
+  "5": {
+   "hit": false,
+   "per_token_us": 1891.5234192644596,
+   "broken": 0
+  },
+  "6": {
+   "hit": true,
+   "row": "met"
+  }
+ },
+ "row": {
+  "row": "met",
+  "violations": 0,
+  "errors": 0
+ },
+ "unscored": {
+  "constrained_tok_s": 114.39634199717904,
+  "rounds": [
+   {
+    "first": "constrained",
+    "ratio": 0.5536077014398915
+   },
+   {
+    "first": "plain",
+    "ratio": 0.7817785136406888
+   },
+   {
+    "first": "constrained",
+    "ratio": 0.6110282934372329
+   },
+   {
+    "first": "plain",
+    "ratio": 0.7228907674308898
+   },
+   {
+    "first": "constrained",
+    "ratio": 0.6872715965786462
+   },
+   {
+    "first": "plain",
+    "ratio": 0.7157875161549772
+   },
+   {
+    "first": "constrained",
+    "ratio": 0.6666050578400262
+   },
+   {
+    "first": "plain",
+    "ratio": 0.7697874517374943
+   }
+  ],
+  "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.00GHz",
+  "nproc": "4"
+ },
+ "session": {
+  "setup": {
+   "sha": "826cb0479be861ac7dbca6a4d38bd292b6f49123",
+   "sha_pinned": "826cb0479be861ac7dbca6a4d38bd292b6f49123",
+   "dirty": "",
+   "rc_uv": 0,
+   "rc_clone": 0,
+   "rc_checkout": 0,
+   "rc_sync": 0,
+   "torch": "2.15.0+cu132",
+   "triton": "3.9.0",
+   "gpu": "Tesla T4",
+   "nproc": "4",
+   "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.00GHz",
+   "minutes": 0.8
+  },
+  "tests": {
+   "rc": 0,
+   "ok": true,
+   "last": "60 passed, 32 warnings in 25.20s",
+   "failed": [],
+   "minutes": 1.3,
+   "part_minutes": 0.5
+  },
+  "host": {
+   "rc": 0,
+   "cases": 200,
+   "tokens": 3914,
+   "per_token_us": 1891.5234192644596,
+   "broken": 0,
+   "minutes": 1.6,
+   "part_minutes": 0.3
+  },
+  "suite": {
+   "rc": 0,
+   "summary": {
+    "cases": 1000,
+    "violations": 0,
+    "length_stops": 1,
+    "errors": 0,
+    "constrained_tok_s": 114.39634199717904,
+    "unconstrained_tok_s": null,
+    "mean_schema_chars": 88.221,
+    "engine": "paged_fused_graph"
+   },
+   "ab": {
+    "ratio_mean": 0.6885946122824809,
+    "ratio_by_first": {
+     "constrained": 0.6296281623239492,
+     "plain": 0.7475610622410125
+    },
+    "tokens_equal": false
+   },
+   "minutes": 6.1,
+   "part_minutes": 4.5
+  }
+ }
+}
