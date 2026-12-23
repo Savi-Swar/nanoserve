@@ -255,3 +255,52 @@ GPU, a quota stop, a network failure) may be rerun once at the same
 commit, with a dated addendum before its results are read. A harness cap
 or a harness bug is not a host failure: it is recorded as a miss for this
 attempt, and there is no third session.
+
+## 2026-12-23: session 2, the outcome
+
+Session 2 ran at `f2b120eb` on one Kaggle T4 for 8.8 minutes
+(`results/weight_quant_t4b/session/`): setup clean, 17 tests passed, and
+the served run returned rc 0 with its file complete, 6 rounds at each
+concurrency. Scored by its frozen scorer
+(`results/weight_quant_t4b/summary.json`), the row is **missed**, as
+predicted. Session 1 stays the primary result (not called); this is the
+second registered attempt.
+
+| item | prediction | result | hit |
+| ---- | ---------- | ------ | --- |
+| 1 | session 2 runs as written | as written, complete, 12 of 12 rounds | yes |
+| 2 | at concurrency 1, int8 over fp16 0.25 to 0.60 | 0.222 (0.221 to 0.223; int8 first 0.223, after 0.222) | no |
+| 3 | at concurrency 8, the same 0.15 to 0.55 | 0.068 (0.067 to 0.069; int8 first 0.068, after 0.067) | no |
+| 4 | the row: missed | missed | yes |
+
+One request at a time, int8 decoded at 14.3 tokens/s (14.2 to 14.5 over
+the rounds) against fp16's 64.6 (64.1 to 65.3); 8 at a time, 29.8 against
+440.4. int8 was slower than fp16 in every round, in both orders, so the
+row is missed. The ratios sit below both predicted bands: int8 is 4.5
+times slower than fp16 at concurrency 1 and 14.8 times slower at 8.
+
+**This is a negative result.** On a T4, weight-only int8 through torch
+2.15's CUDA kernel saves memory (1,779 MB of weights against 3,087 MB)
+and costs speed, a lot of it. `serve.py --quant int8` stays a memory
+option, off unless asked for; it makes no speed claim on CUDA.
+
+**Where the estimate went wrong.** The bands assumed the CUDA graphs would
+take about 6 ms of launch cost out of int8's eager step and keep about
+23.3 ms of kernel time. Instead, int8's time per token in the graphed
+engine, 69.7 ms at concurrency 1 (from its tokens/s, prefill included),
+is no shorter than its eager step in session 1 (69.08 ms): the kernel is the whole cost, and the graphs saved nothing.
+At concurrency 8 a step of 8 tokens takes 268.6 ms, 3.9 times the time at
+1, where fp16's grows from 15.5 to 18.2 ms; one thread per output element means the kernel's
+work grows with the rows, the opposite of a matrix product that reads
+the weights once for all of them.
+
+**Session 1, read again (not scored).** At session 2's int8 rates, session
+1's served load (about 55,000 tokens per arm) would have needed about 35
+minutes for the int8 arm alone, past its 30-minute cap. That fits the
+cap as the cause of session 1's failure; it is an estimate from session
+2's rates, not a measurement in session 1.
+
+The two sessions used about 0.8 GPU-hours together, under the 1.2 cap for
+this row. The roadmap's 7B to 8B row at concurrency 32 against vLLM stays
+open: a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend
+limit is $0.

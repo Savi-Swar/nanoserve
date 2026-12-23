@@ -192,7 +192,9 @@ def test_the_script_runs_what_the_scorer_expects():
 
 def _addendum() -> str:
     text = DOC.read_text()
-    return text[text.index("## 2026-12-23: session 2, the prediction") :]
+    i = text.index("## 2026-12-23: session 2, the prediction")
+    j = text.find("## 2026-12-23: session 2, the outcome", i)
+    return text[i : j if j > 0 else None]
 
 
 def _flat() -> str:
@@ -329,3 +331,113 @@ def test_the_addendum_scorer_and_script_are_the_pushed_bytes():
             check=True,
         ).stdout
         assert (ROOT / path).read_bytes() == pushed, path
+
+
+# --- the outcome ----------------------------------------------------------------
+
+RES2 = ROOT / "results" / "weight_quant_t4b"
+
+
+def _outcome2() -> str:
+    text = DOC.read_text()
+    return re.sub(
+        r" +\|",
+        " |",
+        " ".join(text[text.index("## 2026-12-23: session 2, the outcome") :].split()),
+    )
+
+
+def test_the_summary_is_the_frozen_scorers_output_on_session_2():
+    got = qb.summarize(str(RES2 / "session"), PUSHED[:12])
+    assert json.loads(json.dumps(got)) == json.loads(
+        (RES2 / "summary.json").read_text()
+    )
+    s = json.loads((RES2 / "session" / "setup.result.json").read_text())
+    assert s["sha"] == s["sha_pinned"] == PUSHED and s["dirty"] == ""
+    assert {k: v["hit"] for k, v in got["items"].items()} == {
+        "1": True,
+        "2": False,
+        "3": False,
+        "4": True,
+    }
+    assert got["row"]["row"] == "missed" and got["row"]["c1_max"] < 1.0
+
+
+def test_session_2s_outcome_states_the_files():
+    import statistics as st
+
+    summ = json.loads((RES2 / "summary.json").read_text())
+    sv = json.loads((RES2 / "session" / qb.SERVED_JSON).read_text())
+    srv = json.loads((RES2 / "session" / "served.result.json").read_text())
+    tests = json.loads((RES2 / "session" / "tests.result.json").read_text())
+    q8 = json.loads((S1 / "weight_quant_t4_int8.json").read_text())["results"]
+    i2, i3 = summ["items"]["2"], summ["items"]["3"]
+    t = {c: {a: v for a, v in sv["cells"][c]["tok_s"].items()} for c in ("1", "8")}
+    m = {c: {a: st.fmean(v) for a, v in t[c].items()} for c in t}
+    eager8 = 1e3 / q8["int8"]["speed"]["1"][0]["tok_s"]
+    s1_load = sum(max(c, 2) * 16 + 6 * 8 * c * 128 for c in (1, 8))
+    s1_min = (
+        (2 * 16 + 6 * 8 * 128) / m["1"]["int8"]
+        + (8 * 16 + 6 * 64 * 128) / m["8"]["int8"]
+    ) / 60
+    assert all(x < 1.0 for x in (i2["max"], i3["max"]))
+    assert sv["complete"] is True and srv["rc"] == 0
+    flat = _outcome2()
+    for text in (
+        f"for {srv['minutes']} minutes",
+        f"{tests['last'].split()[0]} tests passed",
+        "the row is **missed**, as predicted. Session 1 stays the primary result (not called)",
+        f"| 2 | at concurrency 1, int8 over fp16 0.25 to 0.60 | {i2['mean']:.3f} "
+        f"({i2['min']:.3f} to {i2['max']:.3f}; int8 first {i2['mode_first']:.3f}, after "
+        f"{i2['mode_second']:.3f}) | no |",
+        f"| 3 | at concurrency 8, the same 0.15 to 0.55 | {i3['mean']:.3f} "
+        f"({i3['min']:.3f} to {i3['max']:.3f}; int8 first {i3['mode_first']:.3f}, after "
+        f"{i3['mode_second']:.3f}) | no |",
+        "| 1 | session 2 runs as written | as written, complete, 12 of 12 rounds | yes |",
+        "| 4 | the row: missed | missed | yes |",
+        f"int8 decoded at {m['1']['int8']:.1f} tokens/s ({min(t['1']['int8']):.1f} to "
+        f"{max(t['1']['int8']):.1f} over the rounds) against fp16's {m['1']['fp16']:.1f} "
+        f"({min(t['1']['fp16']):.1f} to {max(t['1']['fp16']):.1f}); 8 at a time, "
+        f"{m['8']['int8']:.1f} against {m['8']['fp16']:.1f}",
+        f"int8 is {1 / i2['mean']:.1f} times slower than fp16 at concurrency 1 and "
+        f"{1 / i3['mean']:.1f} times slower at 8",
+        "**This is a negative result.**",
+        f"{q8['int8']['bytes'] / 1e6:,.0f} MB of weights against "
+        f"{q8['none']['bytes'] / 1e6:,.0f} MB",
+        f"{1e3 / m['1']['int8']:.1f} ms at concurrency 1 (from its tokens/s, prefill "
+        f"included), is no shorter than its eager step in session 1 ({eager8:.2f} ms)",
+        f"a step of 8 tokens takes {8e3 / m['8']['int8']:.1f} ms, "
+        f"{(8e3 / m['8']['int8']) / (1e3 / m['1']['int8']):.1f} times the time at 1, where "
+        f"fp16's grows from {1e3 / m['1']['fp16']:.1f} to {8e3 / m['8']['fp16']:.1f} ms",
+        f"session 1's served load (about {round(s1_load, -3):,.0f} tokens per arm) would "
+        f"have needed about {s1_min:.0f} minutes for the int8 arm alone",
+        "it is an estimate from session 2's rates, not a measurement in session 1",
+        "a 7B model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.",
+    ):
+        assert text in flat, text
+    assert 1e3 / m["1"]["int8"] >= eager8  # "no shorter"
+    for word in ("row met", "is met", "would have hit", "a speedup"):
+        assert word not in flat, word
+
+
+def test_the_readme_states_session_2():
+    summ = json.loads((RES2 / "summary.json").read_text())
+    sv = json.loads((RES2 / "session" / qb.SERVED_JSON).read_text())
+    i2, i3 = summ["items"]["2"], summ["items"]["3"]
+
+    def mean(c, a):
+        v = sv["cells"][c]["tok_s"][a]
+        return sum(v) / len(v)
+
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    for text in (
+        "The second, registered after seeing the first, ran as written and missed the "
+        "row, as it predicted",
+        f"int8 decoded at {i2['mean']:.3f} times fp16's tokens/s one request at a time "
+        f"({mean('1', 'int8'):.1f} against {mean('1', 'fp16'):.1f}; {i2['min']:.3f} to "
+        f"{i2['max']:.3f} over 6 rounds in both orders) and {i3['mean']:.3f} times at 8 "
+        f"({mean('8', 'int8'):.1f} against {mean('8', 'fp16'):.1f})",
+        "weight-only int8 saves memory and costs speed",
+        "[session 2](results/weight_quant_t4b/summary.json)",
+    ):
+        assert text in readme, text

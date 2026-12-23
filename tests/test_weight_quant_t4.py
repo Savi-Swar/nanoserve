@@ -472,14 +472,12 @@ def test_the_readme_states_the_files():
     summ = json.loads((RES / "summary.json").read_text())
     readme = " ".join((ROOT / "README.md").read_text().split())
     for text in (
-        "On a T4 (`Qwen/Qwen2.5-1.5B-Instruct`, a scored Kaggle session) the row was "
-        "not called: the served A/B against fp16 ran into its 30-minute cap and wrote "
-        "no figures.",
+        "On a T4 (`Qwen/Qwen2.5-1.5B-Instruct`, the served engine) the row took two "
+        "scored Kaggle sessions. The first was not called: the served A/B against fp16 "
+        "ran into its 30-minute cap and wrote no figures.",
         f"perplexity {q8['int8']['perplexity']:.3f} against {q8['none']['perplexity']:.3f} "
         f"and top-1 agreement {summ['items']['2']['agreement']:.3f}",
         "0 of 196 projections converted",
-        f"int8 decoded at {q8['int8']['speed']['1'][0]['tok_s']:.1f} tok/s against fp16's "
-        f"{q8['none']['speed']['1'][0]['tok_s']:.1f} at batch 1, one unpredicted repetition",
         "The roadmap's 7B to 8B row at concurrency 32 against vLLM stays open: a 7B "
         "model in fp16 does not fit a 16 GB T4, and the Modal spend limit is $0.",
     ):

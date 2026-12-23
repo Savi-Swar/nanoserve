@@ -1,0 +1,30 @@
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:17,  1.70it/s]Loading weights:  40%|███▉      | 135/338 [00:00<00:00, 256.40it/s]Loading weights:  60%|██████    | 204/338 [00:00<00:00, 262.97it/s]Loading weights:  75%|███████▌  | 254/338 [00:01<00:00, 266.65it/s]Loading weights:  88%|████████▊ | 296/338 [00:01<00:00, 259.35it/s]Loading weights:  98%|█████████▊| 331/338 [00:01<00:00, 259.64it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 233.89it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[   55.4s] built fp16
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:35,  1.22it/s]Loading weights:  54%|█████▍    | 183/338 [00:00<00:00, 263.80it/s]Loading weights:  81%|████████  | 273/338 [00:01<00:00, 264.08it/s]Loading weights:  99%|█████████▉| 334/338 [00:01<00:00, 269.69it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 226.38it/s]
+[  154.1s] built int8
+[  157.2s] c1 warm round done: ['fp16', 'int8']
+[  165.4s] c1 round 0 fp16/int8: tok/s fp16 65.3, int8 14.5
+[  173.5s] c1 round 1 int8/fp16: tok/s int8 14.5, fp16 64.8
+[  181.7s] c1 round 2 fp16/int8: tok/s fp16 64.7, int8 14.3
+[  189.9s] c1 round 3 int8/fp16: tok/s int8 14.3, fp16 64.1
+[  198.1s] c1 round 4 fp16/int8: tok/s fp16 64.2, int8 14.2
+[  206.3s] c1 round 5 int8/fp16: tok/s int8 14.3, fp16 64.5
+[  213.1s] c8 warm round done: ['fp16', 'int8']
+[  240.7s] c8 round 0 fp16/int8: tok/s fp16 441.5, int8 29.7
+[  267.9s] c8 round 1 int8/fp16: tok/s int8 30.2, fp16 436.9
+[  295.5s] c8 round 2 fp16/int8: tok/s fp16 436.7, int8 29.7
+[  323.1s] c8 round 3 int8/fp16: tok/s int8 29.7, fp16 443.0
+[  350.7s] c8 round 4 fp16/int8: tok/s fp16 442.9, int8 29.7
+[  378.3s] c8 round 5 int8/fp16: tok/s int8 29.7, fp16 441.8
+c1 int8/fp16: {"mean": 0.22216165985485944, "min": 0.22142970601171894, "max": 0.2233730785706892, "mode_first": 0.2225930134631794, "mode_second": 0.22173030624653944, "n_mode_first": 3}
+c8 int8/fp16: {"mean": 0.06763453780374391, "min": 0.06707087176671439, "max": 0.0691167223996847, "mode_first": 0.06780793624367605, "mode_second": 0.06746113936381178, "n_mode_first": 3}
+wrote /kaggle/working/out/weight_quant_served_t4b.json

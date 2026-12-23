@@ -3218,10 +3218,7 @@
   },
   {
    "text": "25.1",
-   "expr": [
-    "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
-    "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['speed']['1'][0]['tok_s']"
-   ],
+   "expr": "[c['graph_admit_ms_median'] for c in j('results/gprefill_check_t4.json')['cells'] if c['batch']==1 and c['workload']=='short'][0]",
    "fmt": "{:.1f}"
   },
   {
@@ -4739,14 +4736,49 @@
    "fmt": "{:.3f}"
   },
   {
-   "text": "14.5",
-   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['int8']['speed']['1'][0]['tok_s']",
-   "fmt": "{:.1f}"
-  },
-  {
    "text": "196",
    "expr": "len(j('results/weight_quant_t4/session/weight_quant_t4_int4.json')['results']['int4']['quant_report']['skipped'])",
    "fmt": "{:d}"
+  },
+  {
+   "text": "0.222",
+   "expr": "j('results/weight_quant_t4b/summary.json')['items']['2']['mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.221",
+   "expr": "j('results/weight_quant_t4b/summary.json')['items']['2']['min']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.223",
+   "expr": "j('results/weight_quant_t4b/summary.json')['items']['2']['max']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.068",
+   "expr": "j('results/weight_quant_t4b/summary.json')['items']['3']['mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "14.3",
+   "expr": "sum(j('results/weight_quant_t4b/session/weight_quant_served_t4b.json')['cells']['1']['tok_s']['int8'])/6",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "64.6",
+   "expr": "sum(j('results/weight_quant_t4b/session/weight_quant_served_t4b.json')['cells']['1']['tok_s']['fp16'])/6",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "29.8",
+   "expr": "sum(j('results/weight_quant_t4b/session/weight_quant_served_t4b.json')['cells']['8']['tok_s']['int8'])/6",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "440.4",
+   "expr": "sum(j('results/weight_quant_t4b/session/weight_quant_served_t4b.json')['cells']['8']['tok_s']['fp16'])/6",
+   "fmt": "{:.1f}"
   }
  ]
 }
