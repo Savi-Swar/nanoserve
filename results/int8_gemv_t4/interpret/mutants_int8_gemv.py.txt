@@ -1,27 +1,60 @@
 """Hand mutants of server/kernels/int8_gemv.py against the interpreter test.
 Usage: python mutants_int8_gemv.py OUTDIR NAME... ('base' = no mutation).
 Writes OUTDIR/mutants.jsonl after every mutant; restores from a copy."""
-import json, os, shutil, subprocess, sys, time
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
 
 P = "server/kernels/int8_gemv.py"
 M = {
     "scale_off": ("        acc = acc * scale[None, :]\n", "        acc = acc\n"),
-    "scale_twice": ("acc = acc * scale[None, :]", "acc = acc * scale[None, :] * scale[None, :]"),
+    "scale_twice": (
+        "acc = acc * scale[None, :]",
+        "acc = acc * scale[None, :] * scale[None, :]",
+    ),
     "scale_shift": ("scale = tl.load(s_ptr + rn,", "scale = tl.load(s_ptr + rn + 1,"),
-    "kloop_short": ("for k in range(0, K_SPLIT, BLOCK_K):", "for k in range(0, K_SPLIT - BLOCK_K, BLOCK_K):"),
-    "kloop_late": ("for k in range(0, K_SPLIT, BLOCK_K):", "for k in range(BLOCK_K, K_SPLIT, BLOCK_K):"),
+    "kloop_short": (
+        "for k in range(0, K_SPLIT, BLOCK_K):",
+        "for k in range(0, K_SPLIT - BLOCK_K, BLOCK_K):",
+    ),
+    "kloop_late": (
+        "for k in range(0, K_SPLIT, BLOCK_K):",
+        "for k in range(BLOCK_K, K_SPLIT, BLOCK_K):",
+    ),
     "k_lo": ("k_lo = pid_k * K_SPLIT", "k_lo = pid_k * BLOCK_K"),
-    "kmask_off": ("            k_ok = kk < K\n", "            k_ok = kk < K + BLOCK_K\n"),
+    "kmask_off": (
+        "            k_ok = kk < K\n",
+        "            k_ok = kk < K + BLOCK_K\n",
+    ),
     "kmask_le": ("            k_ok = kk < K\n", "            k_ok = kk <= K\n"),
     "x_kmask": ("mask=m_ok[:, None] & k_ok[None, :],", "mask=m_ok[:, None],"),
     "q_kmask": ("mask=n_ok[:, None] & k_ok[None, :],", "mask=n_ok[:, None],"),
     "q_nmask": ("mask=n_ok[:, None] & k_ok[None, :],", "mask=k_ok[None, :],"),
-    "store_n": ("out_ok = m_ok[:, None] & n_ok[None, :]", "out_ok = m_ok[:, None] & (rn >= 0)[None, :]"),
-    "store_m": ("out_ok = m_ok[:, None] & n_ok[None, :]", "out_ok = (rm >= 0)[:, None] & n_ok[None, :]"),
-    "split_ws": ("ws_ptr + (pid_k * M + rm[:, None]) * N", "ws_ptr + (pid_k + rm[:, None]) * N"),
+    "store_n": (
+        "out_ok = m_ok[:, None] & n_ok[None, :]",
+        "out_ok = m_ok[:, None] & (rn >= 0)[None, :]",
+    ),
+    "store_m": (
+        "out_ok = m_ok[:, None] & n_ok[None, :]",
+        "out_ok = (rm >= 0)[:, None] & n_ok[None, :]",
+    ),
+    "split_ws": (
+        "ws_ptr + (pid_k * M + rm[:, None]) * N",
+        "ws_ptr + (pid_k + rm[:, None]) * N",
+    ),
     "ksplit_len": ("        k_split_len(K, S, BK),\n", "        K // S,\n"),
-    "acc_round16": ("acc += tl.sum(xt[:, None, :] * qt[None, :, :], axis=2)", "acc = (acc + tl.sum(xt[:, None, :] * qt[None, :, :], axis=2)).to(tl.float16).to(tl.float32)"),
-    "bias_off": ("                acc += bias[None, :]\n", "                acc += 0 * bias[None, :]\n"),
+    "acc_round16": (
+        "acc += tl.sum(xt[:, None, :] * qt[None, :, :], axis=2)",
+        "acc = (acc + tl.sum(xt[:, None, :] * qt[None, :, :], axis=2)).to(tl.float16).to(tl.float32)",
+    ),
+    "bias_off": (
+        "                acc += bias[None, :]\n",
+        "                acc += 0 * bias[None, :]\n",
+    ),
 }
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
@@ -37,15 +70,34 @@ for name in sys.argv[2:]:
     open(P, "w").write(src)
     t = time.time()
     r = subprocess.run(
-        ["timeout", "900", sys.executable, "-B", "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
-         "tests/test_int8_gemv_interpret.py", "-s"],
-        capture_output=True, text=True,
+        [
+            "timeout",
+            "900",
+            sys.executable,
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-x",
+            "-p",
+            "no:cacheprovider",
+            "tests/test_int8_gemv_interpret.py",
+            "-s",
+        ],
+        capture_output=True,
+        text=True,
     )
     open(P, "w").write(orig)
     tail = (r.stdout + r.stderr)[-1500:]
-    rec = {"mutant": name, "rc": r.returncode, "seconds": round(time.time() - t, 1),
-           "verdict": ("PASS" if r.returncode == 0 else "FAIL") if name == "base"
-           else ("SURVIVED" if r.returncode == 0 else "KILLED"), "tail": tail}
+    rec = {
+        "mutant": name,
+        "rc": r.returncode,
+        "seconds": round(time.time() - t, 1),
+        "verdict": ("PASS" if r.returncode == 0 else "FAIL")
+        if name == "base"
+        else ("SURVIVED" if r.returncode == 0 else "KILLED"),
+        "tail": tail,
+    }
     with open(os.path.join(out, "mutants.jsonl"), "a") as f:
         f.write(json.dumps(rec) + "\n")
     if name == "base":

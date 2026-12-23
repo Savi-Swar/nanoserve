@@ -77,7 +77,9 @@ torch's CUDA kernel on every shape, odd ones included.
 
 ### The gate's outcome
 
-The gate passed on Linux runners (Triton 3.9.0's interpreter) at bf042919:
+The gate passed on Linux runners (Triton 3.9.0's interpreter) on the tree
+of 5a2e6b34 (the diff from the pushed 587631f3, applied in the runner; it
+was rerun after the row cap and the smaller default configs below):
 - all 22 cases inside the bound, the worst at 0.47 of it, which is about
   the fp16 output rounding alone (half an ulp is half the allowed 2^-10);
 - the 16 cases whose K is a multiple of 16 inside the kernel's bound plus
@@ -89,6 +91,11 @@ The gate passed on Linux runners (Triton 3.9.0's interpreter) at bf042919:
   store's N or M mask dropped; the split-K partial's offset; the split
   length; the bias left off; and the accumulator rounded to fp16 after every
   block.
+
+The same runs passed the end-to-end test of the profile's bench in the
+interpreter (`test_the_bench_runs_end_to_end_in_the_interpreter`): its real
+compile children, the tuning, the three arms, the numerics check and the
+table, everything but the CUDA timing.
 
 A first round at f6a2eb4 left three survivors. Two were weight-load masks
 whose removal changes no stored value (the extra products meet a masked-off

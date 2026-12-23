@@ -117,8 +117,9 @@ def test_the_docs_gate_outcome_is_the_committed_runs():
     assert [r["verdict"] for r in base] == ["PASS"]
     assert len(muts) == 17 and all(r["verdict"] == "KILLED" for r in muts)
     assert {r["kernel_sha"] for r in recs} == {
-        "bf042919e89a4980534c74ccbf4d5caa921d54eb"
+        "5a2e6b344879870e6977be3566c09ad6ce1ca502"
     }
+    assert {r["tree"] for r in recs} == {"431e600b5407c0009dfa02f9e379bee31d4435c4"}
     # the runner's mutant table is the one committed
     runner = (GATE / "mutants_int8_gemv.py.txt").read_text()
     for r in muts:
@@ -133,7 +134,8 @@ def test_the_docs_gate_outcome_is_the_committed_runs():
         f"the {len(vs)} cases whose K is a multiple of 16 inside the kernel's bound "
         f"plus torch's against torch's `int8pack_mm`, the worst at {max(vs):.2f} of it",
         f"{len(muts)} of {len(muts)} hand mutants killed",
-        "The gate passed on Linux runners (Triton 3.9.0's interpreter) at bf042919",
+        "The gate passed on Linux runners (Triton 3.9.0's interpreter) on the tree "
+        "of 5a2e6b34",
     ):
         assert text in doc, text
 
