@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "d7f8c9e448b019b2f24a63c6fcedc031f3d5d407",
+        "9e090e09f2ccf72b3ece364a586bebb83e8df3b9",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -556,7 +556,7 @@ LATER = {
     # moved into a helper, the same in-place call, and a graph break under
     # dynamo; the eager --tp engines run the same ops
     "server/tensor_parallel.py": (
-        "59937c952823099eebc510798c69221bb40dc591",
+        "b0b540cedd51b1105c531590a2797615836af00f",
         "RowParallelLinear's all-reduce through _all_reduce, the same"
         " dist.all_reduce, wrapped in torch.compiler.disable; docstring;"
         " TPControl.register/drop_graphs and close_process, the ranks'"
