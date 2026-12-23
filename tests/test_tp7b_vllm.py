@@ -189,3 +189,136 @@ def test_the_rehearsal_as_committed():
     assert json.loads((REH / "tests.result.json").read_text())["last"].startswith(
         "52 passed"
     )
+
+
+# --- pinned before the session (docs/tp7b_vllm.md, the addendum) -----------
+
+FROZEN_SHA256 = {
+    # the scorer and the session script as 49c4cd6d added them; the session
+    # runs at a later head whose copies must be these bytes
+    "bench/tp7b_vllm_summary.py": "d5ca1f6241191774dc890ed8a75e78fe15798bd2bc64639d02630a7b4cc76728",
+    "scripts/kaggle_tp7b_vllm.py": "b0d871cbdfe3c8aaf923a1fe6de3a24f56ffccdb7161216753a0efb47329f45a",
+}
+
+
+def test_the_scorer_and_the_script_are_the_frozen_bytes():
+    import hashlib
+
+    for path, digest in FROZEN_SHA256.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_the_scorers_constants_are_the_predictions():
+    assert s.TARGET == 0.90 and s.RATIO_BAND == (0.83, 0.89)
+    assert (s.GATE_IDENTICAL, s.GATE_PREFIX, s.PREFIX_CHARS) == (24, 30, 64)
+    assert (s.PROMPTS, s.RUNS, s.REQUESTS, s.MAX_TOKENS) == (32, 3, 64, 128)
+    assert s.SPREAD_MAX_PCT == 5.0
+    doc = (ROOT / "docs" / "tp7b_vllm.md").read_text()
+    for words in (
+        "| 2 | median R_k over the four rounds | 0.83 to 0.89 |",
+        "each 0.83 to 0.89",
+        "at least 24 of 32 give the same text",
+        "at least 30 of 32 share their first 64 characters",
+        "every R_k is at least 0.90",
+        "at most 5% in every cell",
+    ):
+        assert words in doc, words
+
+
+def _with_ratios(ratios):
+    """Rounds whose R_k are ratios (vLLM at 1000 tok/s)."""
+    return {
+        k: _round(nv=(1000 * r,) * 3, vl=(1000.0,) * 3, order=o)
+        for (k, o), r in zip(s.ROUNDS.items(), ratios)
+    }
+
+
+def test_item_2_is_the_median_and_item_3_each_order():
+    # rounds 1 and 3 run nanoserve first, 2 and 4 vLLM first
+    r = s.score(_with_ratios([0.70, 0.86, 0.86, 0.86]))
+    assert r["ratio_median"] == pytest.approx(0.86)
+    assert r["items"]["2_median_ratio_in_band"] is True  # the mean, 0.82, is not
+    assert r["by_order"]["nanoserve_first"] == pytest.approx(0.78)
+    assert r["items"]["3_each_order_in_band"] is False
+    r = s.score(_with_ratios([0.86, 0.86, 0.86, 0.86]))
+    assert r["items"]["2_median_ratio_in_band"] and r["items"]["3_each_order_in_band"]
+
+
+def test_the_band_edges():
+    for x, inside in ((0.825, False), (0.835, True), (0.885, True), (0.895, False)):
+        r = s.score(_with_ratios([x] * 4))
+        assert r["items"]["2_median_ratio_in_band"] is inside, x
+        assert r["items"]["3_each_order_in_band"] is inside, x
+
+
+def test_a_round_with_more_runs_or_a_short_run_is_not_valid():
+    rs = _rounds()
+    rs["round_1"]["cells"][0]["runs"].append(rs["round_1"]["cells"][0]["runs"][-1])
+    assert s.score(rs)["verdict"] == "not called"
+    rs = _rounds()
+    rs["round_4"]["cells"][1]["runs"][2]["completion_tokens"] -= 1
+    assert s.score(rs)["verdict"] == "not called"
+    assert s.score(_rounds())["called"]
+
+
+def test_the_gate_is_read_in_every_round():
+    for k in s.ROUNDS:
+        bad = {n: ("w" + t if n < 10 else t) for n, t in TEXT.items()}
+        rs = _rounds(nv=(700.0,) * 3)
+        rs[k] = _round(nv=(700.0,) * 3, nv_texts=bad, order=s.ROUNDS[k])
+        r = s.score(rs)
+        assert r["rounds"][k]["gate"]["ok"] is False
+        assert r["gate_ok"] is False and r["verdict"] == "miss", k
+
+
+def _split(n_late=0, n_early=0, at=None):
+    """Texts where n_late prompts differ after `at` characters (default
+    after 100) and n_early differ from the first character."""
+    t = dict(TEXT)
+    for k in range(n_late):
+        cut = 100 if at is None else at
+        t[k] = TEXT[k][:cut] + "#" * (len(TEXT[k]) - cut)
+    for k in range(n_late, n_late + n_early):
+        t[k] = "#" + TEXT[k][1:]
+    return t
+
+
+def test_the_gate_thresholds():
+    # 24 identical passes, 23 fails
+    assert s.gate(_split(n_late=8), TEXT)["ok"]
+    assert not s.gate(_split(n_late=9), TEXT)["ok"]
+    # 30 sharing the prefix passes, 29 fails (the rest identical)
+    assert s.gate(_split(n_early=2), TEXT)["ok"]
+    assert not s.gate(_split(n_early=3), TEXT)["ok"]
+    # a split at character 64 keeps the prefix; at 63 it does not
+    assert s.gate(_split(n_late=8, at=64), TEXT)["prefix_equal"] == 32
+    g = s.gate(_split(n_late=3, at=63), TEXT)
+    assert g["prefix_equal"] == 29 and not g["ok"]
+
+
+def test_the_gate_needs_all_32_prompts():
+    short = {k: v for k, v in TEXT.items() if k != 5}
+    g = s.gate(short, TEXT)
+    assert g["prompts"] == 31 and g["identical"] == 31 and not g["ok"]
+
+
+def test_cap_reads_the_session_left(monkeypatch):
+    import time
+
+    monkeypatch.setattr(sc, "T0", time.time() - sc.SESSION_S + 100)
+    assert 95 <= sc.cap("round_1") <= 100
+    monkeypatch.setattr(sc, "T0", time.time())
+    assert sc.cap("round_1") == sc.CAPS_S["round_1"] == 1080
+    monkeypatch.setattr(sc, "T0", time.time() - sc.SESSION_S - 10)
+    assert sc.cap("tests") == 1.0
+
+
+def test_the_session_scripts_pins_and_setup_check():
+    src = (ROOT / "scripts" / "kaggle_tp7b_vllm.py").read_text()
+    assert sc.VLLM_VERSION == "0.34.0"
+    assert "vllm=={VLLM_VERSION}" in src
+    assert "if any(rc.values()) or REVISION not in model_path:" in src
+    assert sc.ENGINE == "paged_fused_graph_compiled"
+    assert sc.ENV == {"NANOSERVE_GRAPH_PREFILL": "1", "NANOSERVE_FUSED_ATTN": "3"}
+    assert sc.MODEL_ID == "Qwen/Qwen2.5-7B-Instruct"
+    assert sc.REVISION == "a09a35458c702b33eeacc393d103063234e8bc28"

@@ -117,3 +117,78 @@ def test_warmup_at_concurrency_sends_the_warmup_at_the_cells_concurrency(
     assert compare.main(argv("at_c", "--warmup-at-concurrency")) == 0
     assert [(a[2], a[3]) for a in loops][0] == (4, 8)
     assert compare.parse_args([]).warmup_at_concurrency is False
+
+
+def _traced(monkeypatch):
+    """main() with fake servers; every closed_loop call is kept with its
+    arguments and returns a sample naming the call, and summarize keeps the
+    samples it is given."""
+    from tests.test_compare_settle import _harness
+
+    _harness(monkeypatch, [1000.0])
+    calls, summarized = [], []
+
+    def loop(*a, **k):
+        calls.append((a, k))
+        return [f"call{len(calls) - 1}"], 1.0
+
+    def summ(r, samples, *a, **k):
+        summarized.append(list(samples))
+        zeros = {f: 0 for f in compare.RunResult.__dataclass_fields__}
+        lists = {"foreign_cpu": [], "foreign_mem": [], "samples": []}
+        return compare.RunResult(**zeros | lists | {"run": r, "gpu": None})
+
+    monkeypatch.setattr(compare, "closed_loop", loop)
+    monkeypatch.setattr(compare, "summarize", summ)
+    return calls, summarized
+
+
+def _argv7(tmp_path, *extra):
+    # --warmup 5 differs from the timed runs' default_requests(4) == 8
+    return [
+        "--servers",
+        "nanoserve",
+        "--concurrency",
+        "4",
+        "--runs",
+        "2",
+        "--warmup",
+        "5",
+        "--out",
+        str(tmp_path / "r.json"),
+        "--md",
+        str(tmp_path / "r.md"),
+        *extra,
+    ]
+
+
+def test_the_warmup_runs_once_at_the_cells_concurrency_and_stays_out_of_the_runs(
+    tmp_path, monkeypatch
+):
+    assert compare.default_requests(4) == 8
+    calls, summarized = _traced(monkeypatch)
+    assert compare.main(_argv7(tmp_path, "--warmup-at-concurrency")) == 0
+    # the warm-up: 5 requests at concurrency 4; then two timed runs of 8
+    assert [(a[2], a[3]) for a, _ in calls] == [(4, 5), (4, 8), (4, 8)]
+    # each run is summarized from its own timed call alone
+    assert summarized == [["call1"], ["call2"]]
+
+
+def test_without_the_flag_the_warmup_is_serial(tmp_path, monkeypatch):
+    calls, _ = _traced(monkeypatch)
+    assert compare.main(_argv7(tmp_path)) == 0
+    assert [(a[2], a[3]) for a, _ in calls] == [(1, 5), (4, 8), (4, 8)]
+
+
+def _keeps(a, k):
+    return bool(k.get("keep_text", a[8] if len(a) > 8 else False))
+
+
+def test_save_texts_keeps_the_timed_texts_only(tmp_path, monkeypatch):
+    calls, _ = _traced(monkeypatch)
+    argv = _argv7(tmp_path, "--warmup-at-concurrency", "--save-texts")
+    assert compare.main(argv) == 0
+    assert [_keeps(a, k) for a, k in calls] == [False, True, True]
+    calls.clear()
+    assert compare.main(_argv7(tmp_path, "--warmup-at-concurrency")) == 0
+    assert [_keeps(a, k) for a, k in calls] == [False, False, False]

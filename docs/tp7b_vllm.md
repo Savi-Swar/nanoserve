@@ -194,3 +194,47 @@ about 17% slower than vLLM's.
 At the outcome the README row names this the two-GPU form of the 7B row. It
 also says the one-GPU form cannot run: 15.2 GB of fp16 weights do not fit a
 16 GB T4.
+
+## Addendum (2026-12-23, before the scored session)
+
+Verifier 2's pre-dispatch review found two false sentences above. Nothing
+in this addendum changes the scorer, the session script or a band.
+
+- **Page cache (correction).** "The first load of each round read a cold
+  page cache" is wrong. Each engine's first load, in round a, read the
+  weights cold: vLLM loaded them in 46.1 s in round a and 18.8 s in round
+  b, and nanoserve was ready in 216 s, then 144 s. Round b's first load
+  (vLLM) was the fastest of the four.
+- **The dispatch commit (correction).** The sentences "frozen at the commit
+  that adds them" and "runs ... at that commit" name 49c4cd6d. The session
+  runs at the head Verifier 2 clears, which adds this addendum and tests
+  only.
+  - The scorer and the session script there are the same bytes as at
+    49c4cd6d. `tests/test_tp7b_vllm.py` pins their sha256.
+  - The ledger row and the outcome record the dispatch SHA.
+  - The session script's own commit pin is that SHA.
+- **A scorer exception means "not called".** A cell whose runs are all at
+  0 tok/s, or a cell with no runs, makes the frozen scorer raise instead of
+  writing a summary. That reads as "not called", like an invalid round.
+- **Checked by hand at the outcome.** The scorer does not read
+  `setup.result.json`, and it accepts any `+tp2` nanoserve name and any
+  vLLM pool size. The outcome review checks them:
+  - the SHA is the dispatch SHA and the tree is clean;
+  - vLLM is 0.34.0;
+  - the model path holds the pinned revision;
+  - there are two GPUs;
+  - the nanoserve cell's command has `--tp 2` and the compiled engine, and
+    the vLLM cell is `kv576`.
+- **Missing from the rehearsal's outcome:**
+  - vLLM also captured full CUDA graphs (2 sizes, then 7), alongside the
+    11 piecewise sizes.
+  - Each engine also disagrees with itself between its two timed runs. Of
+    32 prompts, vLLM gave the same text in run 0 and run 1 for 28 (round a)
+    and 29 (round b); nanoserve for 31 and 30. The gate's 24 sits below
+    both.
+- **The budget's margin.**
+  - The rehearsal took at most 0.50 session hours (2×T4) by the 5-minute
+    polls, and 0.36 by the kernel log.
+  - With `SESSION_S` at 1.5, the worst case is 2.0 plus the tens of
+    seconds the kernel spends outside `SESSION_S` (boot, the final bundle).
+  - By the kernel log, the margin is about 0.14.
