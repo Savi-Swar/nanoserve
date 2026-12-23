@@ -1,0 +1,1 @@
+{"rc": 0, "tail": [], "none": {"perplexity": 13.350250244140625, "top1_agreement": [0.984375, 1.0, 1.0, 1.0], "bytes": 3087429120}, "int8": {"perplexity": 13.359658241271973, "top1_agreement": [0.96875, 0.984375, 0.984375, 1.0], "bytes": 1778523648}, "minutes": 2.9, "part_minutes": 1.5}

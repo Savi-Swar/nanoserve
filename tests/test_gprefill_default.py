@@ -618,6 +618,12 @@ LATER = {
         "--concurrency, constrained-vs-plain rounds and --host-cost for the T4"
         " constrained-decoding session (docs/constrained_t4.md)",
     ),
+    "bench/weight_quant_served.py": (
+        "0479bf7f197658ba0c02ee48ce823c5120c059bd",
+        "added: weight-only int8 against fp16 on the served engine, paired"
+        " tok/s per round, for the T4 sessions (docs/weight_quant_t4.md);"
+        " rewrites its file after every round since session 2",
+    ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 
@@ -625,11 +631,15 @@ SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 def pin_violations(changed, added, blob, later=LATER) -> list[str]:
     """What breaks the pin: a file the pinned session runs changed since and
     not listed in `later`, or listed with other content than its blob there;
-    an added file that is not a scorer one level under bench/. Parts added
-    to scripts/repro_t4.py are checked by line counts in the test."""
+    an added file that is neither a scorer one level under bench/ nor listed
+    in `later` with the blob it has now (a module the pinned session never
+    imports, added for a later session). Parts added to scripts/repro_t4.py
+    are checked by line counts in the test."""
     rest = [f for f in changed if f != "scripts/repro_t4.py"]
     bad = listed_violations(rest, blob, later)
-    bad += [f"{f}: added, not a scorer" for f in added if not SCORER.fullmatch(f)]
+    extra = [f for f in added if not SCORER.fullmatch(f)]
+    bad += [f"{f}: added, not a scorer" for f in extra if f not in later]
+    bad += listed_violations([f for f in extra if f in later], blob, later)
     return bad
 
 
@@ -678,6 +688,12 @@ def test_pin_violations_catches_each_unlisted_change():
         "bench/x_summary.py.orig",
     ):
         assert pin_violations([], [f], blob, later) == [f"{f}: added, not a scorer"]
+    # an added module passes only when listed with the blob it has now
+    listed = {**later, "bench/x.py": ("b1", "added for a later session")}
+    assert pin_violations([], ["bench/x.py"], lambda f: "b1", listed) == []
+    assert pin_violations([], ["bench/x.py"], lambda f: "b2", listed) == [
+        "bench/x.py: changed since it was listed"
+    ]
 
 
 def test_the_pin_is_an_ancestor_and_the_session_runs_its_code():

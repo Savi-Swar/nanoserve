@@ -1574,6 +1574,25 @@ the load rose to 2.9).
   with perplexity 11.340 against 11.329, and int4 to 2000 MiB for 13.127,
   15.8% more ([results/weight_quant_3b.json](results/weight_quant_3b.json)).
   The 3B speeds are not reported: the machine swapped during that run.
+  On a T4 (`Qwen/Qwen2.5-1.5B-Instruct`, the served engine) the row took
+  two scored Kaggle sessions. The first was not called: the served A/B
+  against fp16 ran into its 30-minute cap and wrote no figures. It did
+  show int8 holding quality on CUDA, perplexity 13.360 against 13.350 and
+  top-1 agreement 0.984, and int4 not running at all (torch has no int4
+  kernel for the T4's compute capability 7.5; 0 of 196 projections
+  converted). The second, registered after seeing the first, ran as
+  written and missed the row, as it predicted: int8 decoded at 0.222
+  times fp16's tokens/s one request at a time (14.3 against 64.6; 0.221
+  to 0.223 over 6 rounds in both orders) and 0.068 times at 8 (29.8
+  against 440.4). Read from its source, torch 2.15's CUDA int8 kernel
+  computes one output per thread, which fits these figures; on this card
+  weight-only int8 saves memory and costs speed
+  ([docs/weight_quant_t4.md](docs/weight_quant_t4.md), both predictions
+  pushed before their sessions;
+  [session 1](results/weight_quant_t4/summary.json),
+  [session 2](results/weight_quant_t4b/summary.json)). The roadmap's 7B
+  to 8B row at concurrency 32 against vLLM stays open: a 7B model in fp16
+  does not fit a 16 GB T4, and the Modal spend limit is $0.
 - **JSON-schema constrained decoding.** 1,000 random nested schemas,
   every output validated with jsonschema:
   0 violations, constrained decoding at 24.8 tok/s
