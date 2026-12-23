@@ -225,3 +225,35 @@ or a harness bug is a recorded miss with no rerun.
 The README will report the result against PR 105's figures with torch's
 kernel (0.222 times fp16 at concurrency 1, 0.068 at 8) and against the 1.74
 ceiling, whatever the outcome.
+
+## 2026-12-23: the outcome: not called, on my bug
+
+The scored session (Kaggle `nanoserve-int8-gemv-t4` version 1, at
+5dce0c05, the commit that froze the prediction above) ran about 2 minutes
+(its kernel log ends at 112 s; about 0.03 GPU-hours) and stopped after its
+tests part: 52 passed, 1 failed. The failure was mine, in a test this row
+added: `test_the_file_records_the_int8_gemv_launches` expected the served
+file to record 0 int8 GEMV launches on the CPU, but the file recorded the
+process's launch counter, and the CUDA tests earlier in the same pytest run
+had launched the kernel 27 times. No quality or served figures were taken.
+
+Scored by `bench/int8_gemv_t4_summary.py`
+(`results/int8_gemv_t4/summary.json`): item 1 missed (the tests part
+failed), items 2 to 4 have no figures, and the row is **not called**, so
+item 5 (missed predicted) is not hit either. Under the prediction's rule a
+harness bug is a recorded miss with no rerun, and the GPU reserve left in
+the row's 1.2 hours is for host failures only, so this session is the row's
+scored outcome.
+
+The fix, after the session: the served harness now records the launches in
+its own run (the counter less its value when the run starts), and the test
+sets the counter to 27 before the run; it fails on the old harness. The
+kernel and the scorer are unchanged.
+
+What the row did measure is the unscored profile above: through this kernel
+int8 decoded at 0.618 times fp16's tokens/s one request at a time and 0.132
+times at 8, against 0.222 and 0.068 with torch's kernel in PR 105's scored
+session. That is 2.8 times torch's kernel one request at a time in the same
+profile session, still slower than fp16, and far under the 1.74 times the
+smaller weights would allow if decode were a pure weight stream. On this
+card weight-only int8 stays a memory option.

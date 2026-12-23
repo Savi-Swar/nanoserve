@@ -1590,7 +1590,20 @@ the load rose to 2.9).
   ([docs/weight_quant_t4.md](docs/weight_quant_t4.md), both predictions
   pushed before their sessions;
   [session 1](results/weight_quant_t4/summary.json),
-  [session 2](results/weight_quant_t4b/summary.json)). The roadmap's 7B
+  [session 2](results/weight_quant_t4b/summary.json)). A Triton int8
+  decode GEMV (`server/kernels/int8_gemv.py`, now the int8 path for up to
+  16 rows; `--quant int8_aten` keeps torch's kernel) was tried next. Its
+  scored session was not called: the tests part failed on a bug in a test
+  the row added, which read the kernel's launch counter for the whole
+  pytest process, and the prediction allows no rerun for a harness bug.
+  The unscored profile before it measured int8 through the kernel at 0.618
+  times fp16's tokens/s one request at a time (40.1 against 64.8) and
+  0.132 times at 8, against 0.222 and 0.068 with torch's kernel above:
+  faster than torch's kernel, still slower than fp16, and far under the
+  1.74 times the smaller weights would allow
+  ([docs/int8_gemv_t4.md](docs/int8_gemv_t4.md), prediction pushed before
+  the session; [summary](results/int8_gemv_t4/summary.json),
+  [profile](results/int8_gemv_t4/profile/int8_gemv_served_profile.json)). The roadmap's 7B
   to 8B row at concurrency 32 against vLLM stays open: a 7B model in fp16
   does not fit a 16 GB T4, and the Modal spend limit is $0.
 - **JSON-schema constrained decoding.** 1,000 random nested schemas,

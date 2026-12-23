@@ -250,15 +250,19 @@ def main(argv=None) -> int:
         "cells": {},
     }
 
-    def save():
-        from server.kernels import int8_gemv
+    from server.kernels import int8_gemv
 
+    # launches before this run: the counter is per process, and a caller
+    # (pytest, after the CUDA tests) may have launched the kernel already
+    calls0 = int8_gemv.KERNEL_CALLS
+
+    def save():
         report["seconds"] = time.perf_counter() - t0
-        # the int8 GEMV's launches so far in this process and its table's
-        # shapes: 0 launches after an int8 round on CUDA means the kernel
-        # did not run (torch's kernel or the prefill path did)
+        # the int8 GEMV's launches in this run and its table's shapes: 0
+        # launches after an int8 round on CUDA means the kernel did not run
+        # (torch's kernel or the prefill path did)
         report["int8_gemv"] = {
-            "kernel_calls": int8_gemv.KERNEL_CALLS,
+            "kernel_calls": int8_gemv.KERNEL_CALLS - calls0,
             "table_entries": len(int8_gemv._TABLE),
         }
         tmp = out + ".tmp"

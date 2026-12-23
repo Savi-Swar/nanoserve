@@ -310,3 +310,39 @@ def test_the_doc_states_the_ceiling_from_session_1s_bytes():
     doc = _flat(DOC.read_text())
     assert f"{b / 1e6:,.0f} MB of weights against fp16's {a / 1e6:,.0f} MB" in doc
     assert f"{a / 1e6:,.0f} / {b / 1e6:,.0f} = {a / b:.2f} times" in doc
+
+
+def test_the_outcome_states_the_scored_session():
+    doc = _flat(DOC.read_text())
+    out = doc[doc.index("## 2026-12-23: the outcome: not called, on my bug") :]
+    sess = ROOT / "results" / "int8_gemv_t4" / "session"
+    s = json.loads((ROOT / "results" / "int8_gemv_t4" / "summary.json").read_text())
+    setup = json.loads((sess / "setup.result.json").read_text())
+    tests = json.loads((sess / "tests.result.json").read_text())
+    log = (sess / "tests.log").read_text()
+    kl = (sess / "kernel.log").read_text()
+    end = max(
+        float(x.split(",")[0])
+        for x in kl.split('"time":')[1:]
+        if x.split(",")[0].replace(".", "").isdigit()
+    )
+    # the summary is the scorer's on the committed session files
+    assert sm.summarize(str(sess), "5dce0c05")["items"] == s["items"]
+    assert s["row"]["row"] == "not called"
+    assert {k: v["hit"] for k, v in s["items"].items()} == dict.fromkeys("12345", False)
+    assert setup["sha"] == "5dce0c0540742d9d0e8cacef3486815434ddc849"
+    assert tests["last"].startswith("1 failed, 52 passed")
+    assert "{'kernel_calls': 27} != {'kernel_calls': 0}" in log
+    assert "FAILED" not in log or "test_the_file_records_the_int8_gemv_launches" in log
+    assert not (sess / "served.result.json").exists()
+    assert not (sess / "quality8.result.json").exists()
+    for text in (
+        f"its kernel log ends at {end:.0f} s",
+        "52 passed, 1 failed",
+        "`test_the_file_records_the_int8_gemv_launches`",
+        "had launched the kernel 27 times",
+        "the row is **not called**",
+        "a harness bug is a recorded miss with no rerun",
+        "The kernel and the scorer are unchanged.",
+    ):
+        assert text in out, text

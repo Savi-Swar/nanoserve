@@ -4779,6 +4779,31 @@
    "text": "440.4",
    "expr": "sum(j('results/weight_quant_t4b/session/weight_quant_served_t4b.json')['cells']['8']['tok_s']['fp16'])/6",
    "fmt": "{:.1f}"
+  },
+  {
+   "text": "0.618",
+   "expr": "j('results/int8_gemv_t4/profile/int8_gemv_served_profile.json')['cells']['1']['ratio']['int8']['mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.132",
+   "expr": "j('results/int8_gemv_t4/profile/int8_gemv_served_profile.json')['cells']['8']['ratio']['int8']['mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "40.1",
+   "expr": "sum(j('results/int8_gemv_t4/profile/int8_gemv_served_profile.json')['cells']['1']['tok_s']['int8'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "64.8",
+   "expr": "sum(j('results/int8_gemv_t4/profile/int8_gemv_served_profile.json')['cells']['1']['tok_s']['fp16'])/2",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "1.74",
+   "expr": "j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['none']['bytes']/j('results/weight_quant_t4/session/weight_quant_t4_int8.json')['results']['int8']['bytes']",
+   "fmt": "{:.2f}"
   }
  ]
 }
