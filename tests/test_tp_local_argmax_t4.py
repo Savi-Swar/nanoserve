@@ -585,3 +585,118 @@ def test_the_scorer_imports_frozen_helpers_unchanged():
         "at least 24 of 32 identical and 30 of 32 sharing their first 64 characters"
         in flat
     )
+
+
+def test_a_pair_just_below_zero_on_one_rank_is_no_saving():
+    """Item 4 needs every adjacent pair positive: a B run 0.05 ms above its
+    neighbour on one rank fails it, and the per-step verdict with it."""
+    steps, rounds, logs, setup, tests = session()
+    a = steps["step_off_2"]["summary"]["1"]["window_busy_ms"]["mean"]
+    steps["step_on_2"]["summary"]["1"]["window_busy_ms"]["mean"] = a + 0.05
+    res = s.score(steps, rounds, logs, setup, tests)
+    assert res["busy_pairs_ms"]["step_off_2-step_on_2"]["1"] == pytest.approx(-0.05)
+    assert res["busy_saved_ms"] >= s.SAVES_MIN_MS
+    assert not res["items"]["4_busy_pairs_positive_both_ranks"]
+    assert res["verdict"] == "no measurable saving"
+    # and exactly zero is not positive either
+    steps["step_on_2"]["summary"]["1"]["window_busy_ms"]["mean"] = a
+    res = s.score(steps, rounds, logs, setup, tests)
+    assert not res["items"]["4_busy_pairs_positive_both_ranks"]
+
+
+def test_failing_tests_leave_the_session_uncalled():
+    steps, rounds, logs, setup, _ = session()
+    for bad in (False, None):
+        res = s.score(steps, rounds, logs, setup, bad)
+        assert res["called"] is False and res["tests_ok"] is False
+    assert s.score(*session())["called"] is True
+
+
+def test_each_step_run_gets_its_own_switch(monkeypatch):
+    """The step part runs bench.tp_stepprof with the switch at 1 for the B
+    runs and 0 for the A runs, over the session's other settings; the rounds
+    run with it at 0 in bench.compare's process, so arm A is off and arm B's
+    server sets it."""
+    m = _script()
+    seen = []
+
+    def sh(cmd, cap_s=None, cwd=None, env=None, log=None):
+        seen.append((cmd, dict(env or {})))
+        return 0
+
+    monkeypatch.setattr(m, "sh", sh)
+    monkeypatch.setattr(m, "clear_gpus", lambda: "")
+    monkeypatch.setattr(m, "load", lambda p: {})
+    monkeypatch.setattr(m, "emit", lambda name, obj: None)
+    for name, env in m.STEPS.items():
+        m.step_part(name, env, "/m")
+    for name, servers in m.ROUNDS.items():
+        m.round_part(name, servers, "/m")
+    steps = [(c, e) for c, e in seen if "bench.tp_stepprof" in c]
+    rounds = [(c, e) for c, e in seen if "bench.compare" in c]
+    assert [e["NANOSERVE_TP_LOCAL_ARGMAX"] for _, e in steps] == ["0", "1", "1", "0"]
+    for c, e in steps:
+        assert e["NANOSERVE_GRAPH_PREFILL"] == "1" and e["NANOSERVE_FUSED_ATTN"] == "3"
+        assert "--model /m --out" in c
+    assert [e["NANOSERVE_TP_LOCAL_ARGMAX"] for _, e in rounds] == ["0", "0"]
+    assert "--servers nanoserve_default_tp nanoserve_default_tp_la " in rounds[0][0]
+    assert "--servers nanoserve_default_tp_la nanoserve_default_tp " in rounds[1][0]
+
+
+def test_the_state_counts_each_replay_of_the_ids_recording():
+    """alt_steps by value, with a stub graph on CPU: every all-greedy step
+    replays the ids recording once, a step with a sampled row none."""
+    from torch import nn
+
+    from server import tp_argmax as ta
+    from server.kernels import paged_attention_triton as pat
+    from server.paged_exec import PagedBatchState
+    from server.request import Request, SamplingParams
+    from server.tensor_parallel import VocabParallelHead
+    from tests.test_tp_argmax import StubGraphs, tiny_runner
+
+    runner = tiny_runner()
+    pat.use_triton_attention(runner.model)
+    st = PagedBatchState(runner, num_blocks=64, block_size=4, fused=True)
+
+    def mk(i, t, n):
+        return Request(
+            i,
+            "hello there",
+            SamplingParams(max_tokens=n, temperature=t, ignore_eos=True),
+        )
+
+    st.add([mk(0, 0.0, 6), mk(1, 0.9, 3), mk(2, 0.0, 6)])
+    V = runner.model.lm_head.out_features
+    lin = nn.Linear(runner.model.lm_head.in_features, V, bias=False)
+    runner.model.lm_head = ta.LocalArgmaxHead(VocabParallelHead(lin, 0, 1, None), 0)
+    st.local_argmax = True
+    st._graphed = StubGraphs(V)
+    while st.size:
+        done = sorted(st.step())
+        if done:
+            st.evict(done)
+    assert st.graph_steps == 5 and st.ids_steps == 3 and st.alt_steps == 3
+    assert st.alt_steps == sum(st._graphed.alts)
+
+
+def test_the_pushed_prediction_is_a_byte_prefix():
+    import hashlib
+
+    raw = (ROOT / "docs" / "tp_local_argmax_t4.md").read_bytes()
+    assert hashlib.sha256(raw[:9086]).hexdigest() == (
+        "f3608e256f288ce352cb952fdd26364d191cc045b80152cd35b366396fca4626"
+    )
+    add = raw[9086:].decode()
+    assert add.startswith(
+        "\n## Addendum (2026-12-23, before the session, after Verifier 2's review)"
+    )
+    assert "Nothing in the prediction,\nthe bands or the verdicts changes." in add
+
+
+def test_the_addendums_figures():
+    add = " ".join(DOC[DOC.index("## Addendum (2026-12-23") :].split())
+    assert 2 * 76032 == 152064 and f"{32 * 76032 * 2 / 1e6:.1f} MB" == "4.9 MB"
+    assert "should read 152,064, Qwen2.5-7B's head (2 × 76,032 on two ranks)" in add
+    assert f"a tok/s ratio of about {57.5 / (57.5 - 0.5):.3f}" in add
+    assert f"a little under item 7's {s.TOKS_RATIO_BAND[0]}" in add

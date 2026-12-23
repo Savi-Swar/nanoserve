@@ -189,3 +189,31 @@ prediction.
   not called.
 - **Measured only here:** NCCL's `all_gather_into_tensor` path and the real
   CUDA-graph ids recording are not exercised on CPU, only in this session.
+
+## Addendum (2026-12-23, before the session, after Verifier 2's review)
+
+The text above stays as pushed at `357da8c`. Nothing in the prediction,
+the bands or the verdicts changes. These notes go with it:
+- **The vocabulary:** the opening's "32 rows of 151,936 fp16 values" should
+  read 152,064, Qwen2.5-7B's head (2 × 76,032 on two ranks). The 4.9 MB a
+  rank already uses 152,064. 151,936 is the 0.5B's and 1.5B's head.
+- **Why the served gate is not exact:** nanoserve served against itself is
+  not token-identical, because served batches form by timing. In PR 109's
+  session, only 25 of 66 pairs of nanoserve's own timed runs gave all 32
+  texts identical, and the fewest was 30 of 32. In the replication the
+  fewest was 29 of 32 (Verifier 2's count, through the scorer's own gate).
+  So the served rounds keep PR 108's gate. The exact token check is in the
+  step runs, where the batch is fixed.
+- **Items 6 and 7 at their low ends:** a TPOT saving of 0.5 ms on a 57.5
+  ms step is a tok/s ratio of about 1.009, a little under item 7's 1.01.
+  The two items can split near their low ends, and are scored apart.
+- **Two more risks:**
+  - The step runs' token check compares four separate processes. It
+    assumes one process gives the same greedy tokens as another at the
+    same batch, which held on CPU and is not checked on a GPU before this
+    session. A failure there leaves the session not called.
+  - The prediction is frozen. Any later change is a dated addendum like
+    this one, and the text as pushed stays a byte prefix of the file.
+- **The replay counter:** a test now checks `alt_steps` by value with a
+  stub graph on CPU (3 replays for 3 all-greedy steps of 5). The real
+  recording is counted only in the session.
