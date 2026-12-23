@@ -342,6 +342,7 @@ class PagedBatchState:
         verify_attn: bool = False,
         graph_prefill_default: bool = False,
         graph_before_capture=None,
+        local_argmax: bool | None = None,
     ):
         self.m = model
         # tensor parallel (server/tensor_parallel.py): rank 0 broadcasts each
@@ -351,6 +352,21 @@ class PagedBatchState:
         if callable(getattr(tp, "register", None)):
             # every rank: close_process drops this state's graphs first
             tp.register(self)
+        # greedy decode steps on the vocabulary-split head take each rank's
+        # argmax and gather (value, index) pairs, not the logits
+        # (server/tp_argmax.py). None reads NANOSERVE_TP_LOCAL_ARGMAX (off by
+        # default); rank 0 sends what it resolved in "init"
+        self.local_argmax = False
+        if tp is not None and tp.world > 1 and getattr(model, "lora", None) is None:
+            from . import tp_argmax
+
+            want = tp_argmax.local_argmax_on() if local_argmax is None else local_argmax
+            self.local_argmax = bool(want) and tp_argmax.enable(model.model, tp.rank)
+        if local_argmax and not self.local_argmax:
+            raise ValueError(
+                "local_argmax needs tensor parallel with the vocabulary-split "
+                "head and no LoRA adapters"
+            )
         if self._tp is not None:
             from .decode_gemm import is_merged
 
@@ -377,6 +393,7 @@ class PagedBatchState:
                         # merged q/k/v, gate/up (server/decode_gemm.py):
                         # the workers mirror rank 0's layout
                         "merge_proj": is_merged(model.model),
+                        "local_argmax": self.local_argmax,
                     },
                 )
             )
@@ -424,6 +441,10 @@ class PagedBatchState:
         # and graph_fill); a bench reads it to show a graphed run replayed
         # rather than falling back to the eager fused step
         self.graph_steps = 0
+        # decode steps that took the local argmax (server/tp_argmax.py)
+        self.ids_steps = 0
+        # a worker's step: rank 0's decision, set by worker_loop per step
+        self.ids_from_lead: bool | None = None
         if graphs and fused and _graphs_on(model):
             self.alloc.add_seq(-7, 1)  # scratch block for pad rows
             self.reserved_blocks = 1
@@ -463,9 +484,13 @@ class PagedBatchState:
                     before_capture=graph_before_capture,
                     # a second recording per bucket without the adapter
                     # math, replayed when every row is on slot 0
+                    # or, with the local argmax, a recording whose head
+                    # returns token ids, replayed on all-greedy steps
                     alt_capture=(
                         self.lora.base_capture
                         if self.lora is not None and self.lora.skip_idle
+                        else self._ids_capture
+                        if self.local_argmax
                         else None
                     ),
                 )
@@ -831,11 +856,39 @@ class PagedBatchState:
                 self.alloc.note(L, 0)
             self._admit_row(r, ids, sid, int(first[j]), t)
 
+    def _ids_capture(self):
+        from .tp_argmax import ids_mode
+
+        return ids_mode(self.m.model)
+
+    def ids_step_ok(self) -> bool:
+        """This step may take the local argmax: it is on, and every row is
+        greedy with no decoding constraint (a constraint masks the logits
+        before the argmax, and sampling needs them all)."""
+        return self.local_argmax and all(
+            r.sampling.greedy and getattr(r, "constraint", None) is None
+            for r in self.reqs
+        )
+
     # --- one decode iteration ------------------------------------------
     @torch.no_grad()
-    def step(self) -> list[int]:
+    def step(self, ids: bool | None = None) -> list[int]:
+        """One decode step. ids: take the local argmax (server/tp_argmax.py);
+        None takes rank 0's decision on a worker (ids_from_lead) or decides
+        from the rows (rank 0), and rank 0 sends its decision to the workers
+        with the step."""
+        if ids is None:
+            ids = self.ids_from_lead
+        if ids is None:
+            ids = self.ids_step_ok()
         if self._tp is not None:
-            self._tp.send(("step", list(self.last_tok)))
+            self._tp.send(("step", list(self.last_tok), ids))
+        if ids:
+            from .tp_argmax import ids_mode
+
+            self.ids_steps += 1
+            with ids_mode(self.m.model):
+                return self._step_fused() if self.fused else self._step_gather()
         if self.fused:
             return self._step_fused()
         return self._step_gather()
@@ -894,7 +947,11 @@ class PagedBatchState:
             last = self._last_to_dev(B, dev) if last is None else last.view(B, 1)
             # every row on slot 0 (set_rows left no adapter rows): the
             # all-base recording, when the state captured one
-            alt = self.lora is not None and self.lora.rows is None
+            alt = (
+                self.lora.rows is None
+                if self.lora is not None
+                else getattr(getattr(self.m.model, "lm_head", None), "ids", False)
+            )
             logits = g.step(B, last, lens_t.unsqueeze(1), tables_t, lens_t, alt=alt)
             self.graph_steps += 1
             lens_t += 1
