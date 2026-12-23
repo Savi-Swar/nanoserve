@@ -1,0 +1,186 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+loading /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 as 2 tensor-parallel shards on cuda:0... 
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:11<1:02:53, 11.16s/it]Loading weights:   1%|          | 2/339 [00:12<29:27,  5.25s/it]  Loading weights:  19%|█▉        | 66/339 [00:12<00:26, 10.27it/s]Loading weights:  30%|███       | 103/339 [00:18<00:30,  7.78it/s]Loading weights:  37%|███▋      | 124/339 [00:21<00:28,  7.63it/s]Loading weights:  40%|████      | 137/339 [00:23<00:27,  7.24it/s]Loading weights:  44%|████▎     | 148/339 [00:24<00:24,  7.66it/s]Loading weights:  45%|████▌     | 154/339 [00:25<00:24,  7.44it/s]Loading weights:  47%|████▋     | 160/339 [00:26<00:25,  7.02it/s]Loading weights:  48%|████▊     | 163/339 [00:26<00:23,  7.52it/s]Loading weights:  51%|█████     | 172/339 [00:28<00:26,  6.34it/s]Loading weights:  54%|█████▍    | 184/339 [00:30<00:21,  7.25it/s]Loading weights:  55%|█████▍    | 186/339 [00:31<00:25,  6.04it/s]Loading weights:  58%|█████▊    | 196/339 [00:32<00:20,  7.12it/s]Loading weights:  58%|█████▊    | 198/339 [00:33<00:25,  5.62it/s]Loading weights:  61%|██████▏   | 208/339 [00:34<00:19,  6.69it/s]Loading weights:  62%|██████▏   | 210/339 [00:34<00:18,  6.90it/s]Loading weights:  65%|██████▍   | 220/339 [00:36<00:18,  6.32it/s]Loading weights:  65%|██████▌   | 221/339 [00:36<00:18,  6.35it/s]Loading weights:  65%|██████▌   | 222/339 [00:36<00:18,  6.44it/s]Loading weights:  68%|██████▊   | 232/339 [00:37<00:14,  7.46it/s]Loading weights:  69%|██████▊   | 233/339 [00:38<00:18,  5.60it/s]Loading weights:  69%|██████▉   | 234/339 [00:38<00:18,  5.78it/s]Loading weights:  72%|███████▏  | 244/339 [00:39<00:12,  7.33it/s]Loading weights:  72%|███████▏  | 245/339 [00:39<00:12,  7.25it/s]Loading weights:  73%|███████▎  | 246/339 [00:40<00:18,  4.93it/s]Loading weights:  76%|███████▌  | 256/339 [00:41<00:12,  6.84it/s]Loading weights:  76%|███████▌  | 257/339 [00:41<00:12,  6.72it/s]Loading weights:  76%|███████▌  | 258/339 [00:41<00:12,  6.59it/s]Loading weights:  79%|███████▉  | 268/339 [00:43<00:10,  6.82it/s]Loading weights:  79%|███████▉  | 269/339 [00:43<00:12,  5.81it/s]Loading weights:  80%|███████▉  | 270/339 [00:44<00:11,  5.86it/s]Loading weights:  83%|████████▎ | 280/339 [00:45<00:08,  7.32it/s]Loading weights:  83%|████████▎ | 281/339 [00:45<00:09,  6.41it/s]Loading weights:  83%|████████▎ | 282/339 [00:45<00:10,  5.32it/s]Loading weights:  86%|████████▌ | 292/339 [00:47<00:06,  6.80it/s]Loading weights:  87%|████████▋ | 294/339 [00:47<00:07,  6.30it/s]Loading weights:  90%|████████▉ | 304/339 [00:49<00:05,  6.47it/s]Loading weights:  90%|████████▉ | 305/339 [00:49<00:05,  6.36it/s]Loading weights:  93%|█████████▎| 316/339 [00:50<00:03,  6.97it/s]Loading weights:  94%|█████████▎| 317/339 [00:51<00:03,  6.01it/s]Loading weights:  94%|█████████▍| 318/339 [00:51<00:03,  5.92it/s]Loading weights:  97%|█████████▋| 328/339 [00:52<00:01,  7.48it/s]Loading weights:  97%|█████████▋| 329/339 [00:52<00:01,  7.22it/s]Loading weights:  97%|█████████▋| 330/339 [00:52<00:01,  7.29it/s]Loading weights: 100%|██████████| 339/339 [00:52<00:00,  6.42it/s]
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:11<1:06:33, 11.82s/it]Loading weights:   1%|          | 2/339 [00:14<37:07,  6.61s/it]  Loading weights:  23%|██▎       | 78/339 [00:15<00:27,  9.34it/s]Loading weights:  27%|██▋       | 90/339 [00:16<00:27,  8.90it/s]Loading weights:  29%|██▉       | 100/339 [00:17<00:25,  9.24it/s]Loading weights:  31%|███       | 105/339 [00:18<00:26,  8.98it/s]Loading weights:  33%|███▎      | 112/339 [00:19<00:25,  8.78it/s]Loading weights:  34%|███▍      | 115/339 [00:20<00:30,  7.28it/s]Loading weights:  37%|███▋      | 124/339 [00:21<00:27,  7.75it/s]Loading weights:  37%|███▋      | 126/339 [00:21<00:29,  7.24it/s]Loading weights:  40%|████      | 136/339 [00:23<00:28,  7.05it/s]Loading weights:  41%|████      | 138/339 [00:23<00:26,  7.46it/s]Loading weights:  44%|████▎     | 148/339 [00:24<00:25,  7.35it/s]Loading weights:  44%|████▍     | 150/339 [00:25<00:29,  6.44it/s]Loading weights:  47%|████▋     | 160/339 [00:26<00:23,  7.59it/s]Loading weights:  47%|████▋     | 161/339 [00:26<00:26,  6.71it/s]Loading weights:  48%|████▊     | 162/339 [00:27<00:31,  5.64it/s]Loading weights:  51%|█████     | 172/339 [00:28<00:22,  7.30it/s]Loading weights:  51%|█████▏    | 174/339 [00:28<00:24,  6.81it/s]Loading weights:  54%|█████▍    | 184/339 [00:30<00:23,  6.58it/s]Loading weights:  55%|█████▍    | 186/339 [00:30<00:21,  7.01it/s]Loading weights:  58%|█████▊    | 196/339 [00:31<00:19,  7.32it/s]Loading weights:  58%|█████▊    | 197/339 [00:32<00:23,  6.01it/s]Loading weights:  61%|██████▏   | 208/339 [00:33<00:17,  7.51it/s]Loading weights:  62%|██████▏   | 209/339 [00:33<00:18,  6.90it/s]Loading weights:  62%|██████▏   | 210/339 [00:34<00:22,  5.64it/s]Loading weights:  65%|██████▍   | 220/339 [00:35<00:17,  6.88it/s]Loading weights:  65%|██████▌   | 222/339 [00:35<00:17,  6.85it/s]Loading weights:  68%|██████▊   | 232/339 [00:37<00:16,  6.68it/s]Loading weights:  69%|██████▊   | 233/339 [00:37<00:16,  6.56it/s]Loading weights:  72%|███████▏  | 244/339 [00:38<00:12,  7.45it/s]Loading weights:  72%|███████▏  | 245/339 [00:39<00:15,  6.26it/s]Loading weights:  73%|███████▎  | 246/339 [00:39<00:14,  6.24it/s]Loading weights:  76%|███████▌  | 256/339 [00:40<00:10,  8.02it/s]Loading weights:  76%|███████▌  | 257/339 [00:40<00:11,  7.42it/s]Loading weights:  76%|███████▌  | 258/339 [00:41<00:13,  5.93it/s]Loading weights:  79%|███████▉  | 268/339 [00:42<00:09,  7.61it/s]Loading weights:  79%|███████▉  | 269/339 [00:42<00:09,  7.37it/s]Loading weights:  80%|███████▉  | 270/339 [00:42<00:09,  7.18it/s]Loading weights:  83%|████████▎ | 280/339 [00:44<00:08,  7.12it/s]Loading weights:  83%|████████▎ | 281/339 [00:44<00:08,  7.02it/s]Loading weights:  83%|████████▎ | 282/339 [00:44<00:08,  6.74it/s]Loading weights:  86%|████████▌ | 292/339 [00:45<00:05,  7.86it/s]Loading weights:  86%|████████▋ | 293/339 [00:46<00:06,  6.63it/s]Loading weights:  87%|████████▋ | 294/339 [00:46<00:06,  6.59it/s]Loading weights:  90%|████████▉ | 304/339 [00:47<00:04,  8.00it/s]Loading weights:  90%|████████▉ | 305/339 [00:47<00:04,  7.30it/s]Loading weights:  90%|█████████ | 306/339 [00:47<00:05,  5.96it/s]Loading weights:  93%|█████████▎| 316/339 [00:49<00:03,  7.61it/s]Loading weights:  94%|█████████▎| 317/339 [00:49<00:02,  7.41it/s]Loading weights:  94%|█████████▍| 318/339 [00:49<00:03,  6.63it/s]Loading weights:  97%|█████████▋| 328/339 [00:50<00:01,  7.57it/s]Loading weights:  97%|█████████▋| 330/339 [00:50<00:01,  8.29it/s]Loading weights: 100%|██████████| 339/339 [00:50<00:00,  6.68it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[decode_gemm] gemv default off: tensor parallel
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+nanoserve on http://127.0.0.1:8711  (engine=paged_fused_graph_compiled, max_batch=32, max_queue=136)
+  POST /generate   POST /generate {stream:true}   GET /metrics   GET /healthz   GET /info
+
+shutting down: draining in-flight requests ...
+  drained cleanly: True
+final metrics:
+# HELP nanoserve_requests_accepted_total Requests admitted.
+# TYPE nanoserve_requests_accepted_total counter
+nanoserve_requests_accepted_total 136
+# HELP nanoserve_requests_completed_total Requests finished.
+# TYPE nanoserve_requests_completed_total counter
+nanoserve_requests_completed_total 136
+# HELP nanoserve_requests_shed_total Requests refused (overload).
+# TYPE nanoserve_requests_shed_total counter
+nanoserve_requests_shed_total 0
+# HELP nanoserve_requests_cancelled_total Requests cancelled.
+# TYPE nanoserve_requests_cancelled_total counter
+nanoserve_requests_cancelled_total 0
+# HELP nanoserve_requests_timed_out_total Requests past deadline.
+# TYPE nanoserve_requests_timed_out_total counter
+nanoserve_requests_timed_out_total 0
+# HELP nanoserve_queue_depth Admitted, not finished.
+# TYPE nanoserve_queue_depth gauge
+nanoserve_queue_depth 0
+# HELP nanoserve_draining 1 while shutting down.
+# TYPE nanoserve_draining gauge
+nanoserve_draining 1
+# HELP nanoserve_running_requests Rows in the batch.
+# TYPE nanoserve_running_requests gauge
+nanoserve_running_requests 0
+# HELP nanoserve_kv_blocks_free Free KV blocks.
+# TYPE nanoserve_kv_blocks_free gauge
+nanoserve_kv_blocks_free 575
+# HELP nanoserve_kv_blocks_total KV pool size.
+# TYPE nanoserve_kv_blocks_total counter
+nanoserve_kv_blocks_total 576
+# HELP nanoserve_output_tokens_total Output tokens generated.
+# TYPE nanoserve_output_tokens_total counter
+nanoserve_output_tokens_total 17408
+# HELP nanoserve_throughput_tokens_per_second Output tokens per second since start.
+# TYPE nanoserve_throughput_tokens_per_second gauge
+nanoserve_throughput_tokens_per_second 132.9
+# HELP nanoserve_ttft_p99_ms TTFT p99, last 256 requests.
+# TYPE nanoserve_ttft_p99_ms gauge
+nanoserve_ttft_p99_ms 386.4
+# HELP nanoserve_time_to_first_token_seconds Arrival to first generated token.
+# TYPE nanoserve_time_to_first_token_seconds histogram
+nanoserve_time_to_first_token_seconds_bucket{le="0.025"} 0
+nanoserve_time_to_first_token_seconds_bucket{le="0.05"} 1
+nanoserve_time_to_first_token_seconds_bucket{le="0.1"} 12
+nanoserve_time_to_first_token_seconds_bucket{le="0.25"} 12
+nanoserve_time_to_first_token_seconds_bucket{le="0.5"} 136
+nanoserve_time_to_first_token_seconds_bucket{le="1.0"} 136
+nanoserve_time_to_first_token_seconds_bucket{le="2.5"} 136
+nanoserve_time_to_first_token_seconds_bucket{le="5.0"} 136
+nanoserve_time_to_first_token_seconds_bucket{le="10.0"} 136
+nanoserve_time_to_first_token_seconds_bucket{le="30.0"} 136
+nanoserve_time_to_first_token_seconds_bucket{le="+Inf"} 136
+nanoserve_time_to_first_token_seconds_sum 44.491995761003295
+nanoserve_time_to_first_token_seconds_count 136
+# HELP nanoserve_time_per_output_token_seconds Mean gap between a request's output tokens after the first.
+# TYPE nanoserve_time_per_output_token_seconds histogram
+nanoserve_time_per_output_token_seconds_bucket{le="0.005"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.01"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.02"} 0
+nanoserve_time_per_output_token_seconds_bucket{le="0.04"} 5
+nanoserve_time_per_output_token_seconds_bucket{le="0.08"} 136
+nanoserve_time_per_output_token_seconds_bucket{le="0.16"} 136
+nanoserve_time_per_output_token_seconds_bucket{le="0.32"} 136
+nanoserve_time_per_output_token_seconds_bucket{le="0.64"} 136
+nanoserve_time_per_output_token_seconds_bucket{le="1.28"} 136
+nanoserve_time_per_output_token_seconds_bucket{le="+Inf"} 136
+nanoserve_time_per_output_token_seconds_sum 7.794833232700739
+nanoserve_time_per_output_token_seconds_count 136
+# HELP nanoserve_request_latency_seconds Arrival to finish.
+# TYPE nanoserve_request_latency_seconds histogram
+nanoserve_request_latency_seconds_bucket{le="0.1"} 0
+nanoserve_request_latency_seconds_bucket{le="0.25"} 0
+nanoserve_request_latency_seconds_bucket{le="0.5"} 0
+nanoserve_request_latency_seconds_bucket{le="1.0"} 0
+nanoserve_request_latency_seconds_bucket{le="2.5"} 0
+nanoserve_request_latency_seconds_bucket{le="5.0"} 4
+nanoserve_request_latency_seconds_bucket{le="10.0"} 136
+nanoserve_request_latency_seconds_bucket{le="30.0"} 136
+nanoserve_request_latency_seconds_bucket{le="60.0"} 136
+nanoserve_request_latency_seconds_bucket{le="120.0"} 136
+nanoserve_request_latency_seconds_bucket{le="+Inf"} 136
+nanoserve_request_latency_seconds_sum 1034.435816313999
+nanoserve_request_latency_seconds_count 136
+# HELP nanoserve_queue_wait_seconds Arrival to admission into the running batch.
+# TYPE nanoserve_queue_wait_seconds histogram
+nanoserve_queue_wait_seconds_bucket{le="0.001"} 9
+nanoserve_queue_wait_seconds_bucket{le="0.01"} 12
+nanoserve_queue_wait_seconds_bucket{le="0.05"} 75
+nanoserve_queue_wait_seconds_bucket{le="0.1"} 136
+nanoserve_queue_wait_seconds_bucket{le="0.25"} 136
+nanoserve_queue_wait_seconds_bucket{le="0.5"} 136
+nanoserve_queue_wait_seconds_bucket{le="1.0"} 136
+nanoserve_queue_wait_seconds_bucket{le="2.5"} 136
+nanoserve_queue_wait_seconds_bucket{le="5.0"} 136
+nanoserve_queue_wait_seconds_bucket{le="10.0"} 136
+nanoserve_queue_wait_seconds_bucket{le="+Inf"} 136
+nanoserve_queue_wait_seconds_sum 6.095357322999689
+nanoserve_queue_wait_seconds_count 136
+# HELP nanoserve_prompt_tokens Prompt length per request.
+# TYPE nanoserve_prompt_tokens histogram
+nanoserve_prompt_tokens_bucket{le="8"} 0
+nanoserve_prompt_tokens_bucket{le="16"} 83
+nanoserve_prompt_tokens_bucket{le="32"} 136
+nanoserve_prompt_tokens_bucket{le="64"} 136
+nanoserve_prompt_tokens_bucket{le="128"} 136
+nanoserve_prompt_tokens_bucket{le="256"} 136
+nanoserve_prompt_tokens_bucket{le="512"} 136
+nanoserve_prompt_tokens_bucket{le="1024"} 136
+nanoserve_prompt_tokens_bucket{le="2048"} 136
+nanoserve_prompt_tokens_bucket{le="4096"} 136
+nanoserve_prompt_tokens_bucket{le="+Inf"} 136
+nanoserve_prompt_tokens_sum 2266.0
+nanoserve_prompt_tokens_count 136
+# HELP nanoserve_output_tokens Output length per request.
+# TYPE nanoserve_output_tokens histogram
+nanoserve_output_tokens_bucket{le="8"} 0
+nanoserve_output_tokens_bucket{le="16"} 0
+nanoserve_output_tokens_bucket{le="32"} 0
+nanoserve_output_tokens_bucket{le="64"} 0
+nanoserve_output_tokens_bucket{le="128"} 136
+nanoserve_output_tokens_bucket{le="256"} 136
+nanoserve_output_tokens_bucket{le="512"} 136
+nanoserve_output_tokens_bucket{le="1024"} 136
+nanoserve_output_tokens_bucket{le="2048"} 136
+nanoserve_output_tokens_bucket{le="4096"} 136
+nanoserve_output_tokens_bucket{le="+Inf"} 136
+nanoserve_output_tokens_sum 17408.0
+nanoserve_output_tokens_count 136
+# HELP nanoserve_requests_finished_total Requests finished, by status and finish reason.
+# TYPE nanoserve_requests_finished_total counter
+nanoserve_requests_finished_total{status="done",reason="length"} 136
+# HELP nanoserve_adapter_requests_total Requests finished, by LoRA adapter (base = none).
+# TYPE nanoserve_adapter_requests_total counter
+nanoserve_adapter_requests_total{adapter="base"} 136
+
+bye.

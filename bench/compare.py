@@ -169,6 +169,16 @@ class ServerSpec:
     request_extra: dict = field(default_factory=dict)
 
 
+def nanoserve_blocks(args, concurrency: int) -> int:
+    """nanoserve's KV pool for a cell, in 16-token blocks per GPU (a
+    tensor-parallel rank holds its share of the heads for every block). A
+    request needs ceil((prompt+max_tokens)/16) blocks; every slot gets room
+    for the workload's longest prompt plus the budget, plus slack for the
+    admission gate. vllm_tp_nopc gets the same pool (docs/tp7b_vllm.md)."""
+    per_seq = (PROMPT_TOKENS[args.workload] + args.max_tokens + 15) // 16 + 1
+    return per_seq * concurrency + 32
+
+
 def nanoserve_spec(
     args,
     concurrency: int,
@@ -183,11 +193,7 @@ def nanoserve_spec(
     graph_prefill: str | None = None,
     gemv_table: str | None = None,
 ) -> ServerSpec:
-    # one paged block is 16 tokens; a request needs ceil((prompt+max_tokens)/16)
-    # blocks; give every slot room for a 128-token prompt plus the budget, plus
-    # slack for the admission gate
-    per_seq = (PROMPT_TOKENS[args.workload] + args.max_tokens + 15) // 16 + 1
-    blocks = per_seq * concurrency + 32
+    blocks = nanoserve_blocks(args, concurrency)
     engine = args.spec_engine if speculative else args.engine
     cmd = [
         sys.executable,
@@ -324,6 +330,8 @@ def vllm_spec(
     speculative: bool = False,
     prefix_cache: bool = True,
     generation_config: str = "vllm",
+    tp: int = 1,
+    kv_blocks: int | None = None,
 ) -> ServerSpec:
     """vLLM's OpenAI server in its own interpreter (it pins its own torch and
     transformers, so it lives in a separate venv from nanoserve). fp16: the
@@ -364,6 +372,13 @@ def vllm_spec(
         "--generation-config",
         generation_config,
     ]
+    if tp > 1:
+        # tensor parallel across tp GPUs, as serve.py --tp
+        cmd += ["--tensor-parallel-size", str(tp)]
+    if kv_blocks is not None:
+        # a KV pool of exactly this many 16-token blocks per GPU, nanoserve's
+        # for the same cell, instead of what --gpu-memory-utilization leaves
+        cmd += ["--block-size", "16", "--num-gpu-blocks-override", str(kv_blocks)]
     if not prefix_cache:
         # vLLM caches prefixes by default, so a prompt it has served before
         # skips most of its prefill; off, every request prefills in full, as
@@ -379,7 +394,26 @@ def vllm_spec(
         name = "vllm/cuda+ngram" + ("" if prefix_cache else "-nopc")
         return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
     name = "vllm/cuda" + ("" if generation_config == "vllm" else GENCONFIG)
+    if tp > 1:
+        name += f"+tp{tp}"
+    if kv_blocks is not None:
+        name += f"+kv{kv_blocks}"
     return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
+
+
+def vllm_tp_nopc_spec(args, concurrency: int) -> ServerSpec:
+    """vLLM on --tp GPUs with nanoserve's KV pool for the cell and no prefix
+    cache: the vLLM arm against nanoserve_default_tp, which has none either
+    (docs/tp7b_vllm.md)."""
+    spec = vllm_spec(
+        args,
+        concurrency,
+        prefix_cache=False,
+        tp=args.tp,
+        kv_blocks=nanoserve_blocks(args, concurrency),
+    )
+    spec.name += "-nopc"
+    return spec
 
 
 SPEC_COUNTER_PREFIXES = ("nanoserve_spec_", "vllm:spec_decode_")
@@ -423,6 +457,8 @@ class Server:
         self.log_path = log_path
         self.proc: subprocess.Popen | None = None
         self.info: dict | None = None
+        # seconds from launch until GET /v1/models answered 200
+        self.ready_s: float | None = None
 
     def __enter__(self):
         os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
@@ -485,6 +521,7 @@ class Server:
                 r.read()
                 c.close()
                 if r.status == 200:
+                    self.ready_s = time.perf_counter() - t0
                     return
             except OSError:
                 pass
@@ -524,6 +561,9 @@ class Sample:
     # can be compared (speculation must not change a greedy answer) without
     # storing the text
     text_sha: str | None = None
+    # the text itself, kept only with --save-texts (the correctness gate of
+    # docs/tp7b_vllm.md compares where two servers' texts part)
+    text: str | None = None
 
     @property
     def ttft(self) -> float:
@@ -545,6 +585,7 @@ def one_request(
     prompt_id: int,
     timeout: float,
     extra: dict | None = None,
+    keep_text: bool = False,
 ) -> Sample:
     body = json.dumps(
         {
@@ -610,8 +651,9 @@ def one_request(
     )
     ptoks = usage.get("prompt_tokens") if usage else None
     sha = hashlib.sha1("".join(pieces).encode()).hexdigest() if err is None else None
+    text = "".join(pieces) if keep_text and err is None else None
     return Sample(
-        idx, prompt_id, t_send, t_first, t_end, ctoks, ptoks, finish, err, sha
+        idx, prompt_id, t_send, t_first, t_end, ctoks, ptoks, finish, err, sha, text
     )
 
 
@@ -624,6 +666,7 @@ def closed_loop(
     timeout: float,
     prompts: list[str] = PROMPTS,
     extra: dict | None = None,
+    keep_text: bool = False,
 ) -> tuple[list[Sample], float]:
     """C workers, each one request at a time, until n_requests are done.
     `extra` is added to every request body (ServerSpec.request_extra)."""
@@ -640,7 +683,7 @@ def closed_loop(
                 counter["next"] = i + 1
             pid = i % len(prompts)
             s = one_request(
-                port, model, prompts[pid], max_tokens, i, pid, timeout, extra
+                port, model, prompts[pid], max_tokens, i, pid, timeout, extra, keep_text
             )
             with lock:
                 samples.append(s)
@@ -1068,6 +1111,8 @@ class Cell:
     # what happened between warmup and run 0: the swap-out settle, and the swap
     # used that the growth abort counts from
     pre_run: dict | None = None
+    # seconds the server took to answer GET /v1/models after launch
+    ready_s: float | None = None
 
     def stat(self, key: str) -> tuple[float, float, float]:
         xs = [getattr(r, key) for r in self.runs]
@@ -1543,6 +1588,13 @@ def parse_args(argv=None):
         "--max-tokens 256)",
     )
     p.add_argument("--warmup", type=int, default=4)
+    p.add_argument(
+        "--warmup-at-concurrency",
+        action="store_true",
+        help="send the warm-up requests at the cell's concurrency instead of"
+        " one at a time, so the first timed run meets no first-time batch"
+        " shape (docs/tp7b_vllm.md)",
+    )
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--gguf", default=DEFAULT_GGUF)
     p.add_argument("--engine", default="paged", help="nanoserve engine")
@@ -1592,6 +1644,11 @@ def parse_args(argv=None):
     )
     p.add_argument("--vllm-port", type=int, default=8713)
     p.add_argument("--tp", type=int, default=2, help="GPUs for the nanoserve_tp server")
+    p.add_argument(
+        "--save-texts",
+        action="store_true",
+        help="keep each timed request's output text in the result file",
+    )
     p.add_argument(
         "--vllm-gpu-mem",
         type=float,
@@ -1700,6 +1757,7 @@ SERVERS = (
     "vllm_genconfig",
     "vllm_ngram",
     "vllm_ngram_nopc",
+    "vllm_tp_nopc",
 )
 
 
@@ -1817,6 +1875,9 @@ def server_spec(which: str, args, C: int):
         ),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
         "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),
+        # vLLM on tp GPUs with nanoserve's KV pool and no prefix cache, the
+        # vLLM arm against nanoserve_default_tp (docs/tp7b_vllm.md)
+        "vllm_tp_nopc": lambda a, c: vllm_tp_nopc_spec(a, c),
         "vllm_ngram": lambda a, c: vllm_spec(a, c, speculative=True),
         "vllm_ngram_nopc": lambda a, c: vllm_spec(
             a, c, speculative=True, prefix_cache=False
@@ -1851,6 +1912,7 @@ def write_result(path, env, args, reference, cells, complete) -> None:
                         "server_info": c.info,
                         "spec_counters": c.spec,
                         "pre_run": c.pre_run,
+                        "ready_s": c.ready_s,
                         "runs": [asdict(r) for r in c.runs],
                     }
                     for c in cells
@@ -1930,7 +1992,7 @@ def main(argv=None) -> int:
                     closed_loop(
                         spec.port,
                         args.model,
-                        1,
+                        C if args.warmup_at_concurrency else 1,
                         args.warmup,
                         args.max_tokens,
                         args.timeout,
@@ -2002,6 +2064,7 @@ def main(argv=None) -> int:
                             args.timeout,
                             WORKLOADS[args.workload],
                             spec.request_extra,
+                            args.save_texts,
                         )
                     res = summarize(
                         r,
@@ -2025,6 +2088,7 @@ def main(argv=None) -> int:
                         spec.cmd,
                         request_extra=spec.request_extra,
                         pre_run=pre_run,
+                        ready_s=getattr(srv, "ready_s", None),
                     )
                     write_result(
                         args.out, env, args, reference, [*cells, partial], False
@@ -2062,6 +2126,7 @@ def main(argv=None) -> int:
                         bad = next(s for s in samples if s.error)
                         print(f"      first error: {bad.error}")
                 info = srv.info
+                ready_s = getattr(srv, "ready_s", None)
                 spec_ctr = counter_delta(spec_before, srv.spec_counters())
             cells.append(
                 Cell(
@@ -2074,6 +2139,7 @@ def main(argv=None) -> int:
                     spec_ctr or None,
                     spec.request_extra,
                     pre_run,
+                    ready_s,
                 )
             )
 
