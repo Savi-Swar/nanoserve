@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import datetime
+import hashlib
 import importlib.util
 import json
 import pathlib
@@ -1064,11 +1065,14 @@ def test_window_stats_counts_every_kernel():
     ]
     w = alt.window_stats([(0.0, 50.0), (100.0, 150.0)], kernels)
     assert w["step_kernels"] == [2, 2]
+    # the kernel outside both steps (the profiler's first step) counts nowhere
     assert w["kernel_counts"] == {
         "argmax_k": 1,
-        "gemm_a": 3,
+        "gemm_a": 2,
         "ncclDevKernel_AllGather_RING_LL(x)": 1,
     }
+    assert sum(w["kernel_counts"].values()) == sum(w["step_kernels"])
+    assert {t["name"]: t["count"] for t in w["top"]}["gemm_a"] == 2
     assert w["busy_ms"] == [0.011, 0.009] and w["steps"] == 2
 
 
@@ -1093,3 +1097,72 @@ def test_read_partial_skips_a_bad_line_anywhere(tmp_path):
         + "\n"
     )
     assert [q["pass"] for q in alt.read_partial(str(tmp_path))["1"]["passes"]] == [0, 1]
+
+
+def test_kernel_names_sharing_the_cut_add_up():
+    long = "k" * 160
+    kernels = [
+        (long + "_a", 0.0, 1.0),
+        (long + "_b", 2.0, 3.0),
+        (long + "_b", 4.0, 5.0),
+    ]
+    w = alt.window_stats([(0.0, 10.0)], kernels)
+    assert w["kernel_counts"] == {long: 3}
+
+
+def test_item_7_needs_samples_from_both_gpus():
+    """GPU 1's clock samples missing (or none at all): item 7 cannot hold."""
+    setup, tests_ok, alt_d, result, rows = session()
+    assert s.score(setup, tests_ok, alt_d, result, rows)["items"][
+        "7_clocks_within_3pct"
+    ]
+    only0 = [r for r in rows if r["gpu"] == 0]
+    res = s.score(setup, tests_ok, alt_d, result, only0)
+    assert (
+        list(res["clocks"]) == ["0"] and res["clocks"]["0"]["b_over_a_minus_1"] == 0.0
+    )
+    assert not res["items"]["7_clocks_within_3pct"]
+    only1 = [r for r in rows if r["gpu"] == 1]
+    assert not s.score(setup, tests_ok, alt_d, result, only1)["items"][
+        "7_clocks_within_3pct"
+    ]
+    assert not s.score(setup, tests_ok, alt_d, result, [])["items"][
+        "7_clocks_within_3pct"
+    ]
+
+
+def test_the_third_addendum():
+    raw = DOC_PATH.read_text()
+    head = "## Addendum (2026-12-24, before the session, after Verifier 2's review of 434b58e)"
+    i = raw.index(head)
+    assert i > raw.index("after Verifier 2's review of PR 114)")
+    add = " ".join(raw[i:].split())
+    a, m = alt.parse_args(["--out", "x"]), _script()
+    w0, w1 = a.window_start, a.window_start + a.window_steps - 1
+    assert f"cover the window's {a.window_steps} steps only** ({w0} to {w1})" in add
+    assert f"The profiler starts at step {w0 - 1}" in add
+    # the room left: the session less the pessimistic setup and tests at cap
+    first = json.loads((FIRST / "session" / "setup.result.json").read_text())
+    old = json.loads((ROOT / "results/tp7b_gap/session/setup.result.json").read_text())
+    big = round(first["minutes"] * 60) - first["model_dl_s"] + old["model_dl_s"]
+    room = m.SESSION_S - (big + 2 * 180)
+    outside = []
+    for k in ("step_off_1", "step_on_1", "step_on_2", "step_off_2"):
+        d = json.loads((FIRST / "session" / f"{k}.json").read_text())
+        r = json.loads((FIRST / "session" / f"{k}.result.json").read_text())
+        dd = d["ranks"]["0"]["decode_t0_t1"]
+        outside.append(r["part_minutes"] * 60 - (dd["2"][1] - dd["0"][0]))
+    part = round(max(outside)) + a.warm_max_s + len(alt.order(a.blocks)) * 30
+    assert f"{room:,.0f} s of the session are left for the alt part" in add
+    assert f"Its pessimistic {part:,.0f} s leaves {room - part:,.0f} s spare" in add
+    assert 0 < room - part and part <= m.CAPS_S["alt"]
+
+
+def test_the_doc_keeps_434b58e_as_a_prefix():
+    """The doc as pushed at 434b58e (with the second addendum) stays a byte
+    prefix; later changes append."""
+    raw = DOC_PATH.read_bytes()
+    assert (
+        hashlib.sha256(raw[:13831]).hexdigest()
+        == "00bc70b63d58c0b0d3314f03cc1abfa72a39768633c61437a38b12557cdc6f90"
+    )

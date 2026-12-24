@@ -591,7 +591,7 @@ LATER = {
     # the local argmax with both arms in one process (docs/tp_argmax_alt_t4.md),
     # added for that session; no served path imports it
     "bench/tp_argmax_alt.py": (
-        "a4c49a50ce1a6e62b335412d19180cbb3212ca2d",
+        "12334983e68fec06f4c97c9bfd1ee70b6afe931a",
         "added for a later session: both arms of the local argmax in one"
         " two-rank process, picked per pass with state.step(ids=...)",
     ),

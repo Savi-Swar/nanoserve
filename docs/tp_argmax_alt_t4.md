@@ -279,3 +279,18 @@ So:
 - **Pessimistic:** about 0.72 h (2,575 s).
 - **The alt part, pessimistic:** 219 s of load, the 900 s warm-up ceiling
   and 30 s a pass make 1,869 s, inside its 2,100 s cap.
+
+## Addendum (2026-12-24, before the session, after Verifier 2's review of 434b58e)
+
+- **The kernel counts cover the window's 20 steps only** (40 to 59), as the
+  addendum above says. The profiler starts at step 39, so it also records
+  that step's kernels. Those kernels are counted nowhere: not in the launch
+  counts, the top kernels or any step. That way arm A's counts compare like
+  for like with session 1's 20-step windows. Names cut to 160 characters
+  that collide add up.
+- **What a hang loses:** a rank stuck in a collective never reaches its
+  `finally`, so the pass it hangs in is lost. Every earlier pass is already
+  on disk, because a pass is written before the next one starts.
+- **The alt part's room:** with the pessimistic setup and the tests at their
+  cap, 1,994 s of the session are left for the alt part. Its pessimistic
+  1,869 s leaves 125 s spare.

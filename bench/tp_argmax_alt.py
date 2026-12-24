@@ -317,12 +317,16 @@ class PassClock:
 
 def window_stats(ranges: list[tuple[float, float]], kernels) -> dict:
     """Per profiled step: wall, busy and the kernel time by kind (ms); the
-    pass's top kernels. Each kernel goes to the step whose host range holds
-    its start (bench.tp_stepprof.per_step)."""
+    window's top kernels and every kernel's launch count. Each kernel goes to
+    the step whose host range holds its start (bench.tp_stepprof.per_step);
+    a kernel in no step's range, such as one from step window_start - 1 when
+    the profiler started, counts nowhere."""
     busy, wall, by_kind, counts = [], [], [], []
+    inside = []
     for a, b in ranges:
         mine = [k for k in kernels if a <= k[1] < b]
         counts.append(len(mine))
+        inside += mine
         by: dict[str, float] = {}
         for name, s, e in mine:
             by[kind(name)] = by.get(kind(name), 0.0) + (e - s) / 1e3
@@ -331,7 +335,7 @@ def window_stats(ranges: list[tuple[float, float]], kernels) -> dict:
         by_kind.append(by)
     kinds = sorted({k for d in by_kind for k in d})
     acc: dict[str, list] = {}
-    for name, s, e in kernels:
+    for name, s, e in inside:
         v = acc.setdefault(name, [0.0, 0])
         v[0] += (e - s) / 1e3
         v[1] += 1
@@ -349,9 +353,18 @@ def window_stats(ranges: list[tuple[float, float]], kernels) -> dict:
             for k, v in top
         ],
         # every kernel's launches in the window, and each step's kernel count
-        "kernel_counts": {k[:160]: v[1] for k, v in sorted(acc.items())},
+        "kernel_counts": cut_counts(acc),
         "step_kernels": counts,
     }
+
+
+def cut_counts(acc: dict[str, list]) -> dict[str, int]:
+    """Launch counts by kernel name cut to 160 characters; names that share
+    the cut add up."""
+    out: dict[str, int] = {}
+    for k, v in sorted(acc.items()):
+        out[k[:160]] = out.get(k[:160], 0) + v[1]
+    return out
 
 
 def _drive(runner, a, clock: PassClock | None = None) -> dict:
