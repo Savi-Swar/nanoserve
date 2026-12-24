@@ -355,7 +355,8 @@ def test_item_6_needs_one_commit_across_the_three_sessions():
 
 def test_item_6_needs_a_full_sha_and_exactly_100_steps():
     runs = _three()
-    runs[0]["setup"]["sha"] = runs[0]["setup"]["sha_pinned"] = "abcdef1"
+    for r in runs:  # one commit, but a short SHA
+        r["setup"]["sha"] = r["setup"]["sha_pinned"] = "abcdef1"
     assert not s.score(runs)["items"]["6"]
     runs = _three()
     runs[1] = _run(seed=1, steps=101)
