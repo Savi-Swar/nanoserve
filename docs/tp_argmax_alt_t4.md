@@ -351,23 +351,37 @@ Every part returned rc 0, and the hard stop did not fire. The data is in
   "other" kernels around it and the argmax) cost 0.94 to 0.95 ms less in
   every pair.
 - **Untouched kernels:** the rest of the step scattered -0.21 to 0.21 ms
-  around a mean of -0.01 ms.
-- **The clocks:** B's SM clock was higher than A's: by 0.9% on GPU 0 (1,009
-  MHz against 1,000) and 1.5% on GPU 1 (1,088 against 1,072). That is
-  inside item 7's band. The untouched kernels, which a faster clock would
-  speed up too, did not move, so the clock does not explain the saving.
-  Both arms reached 78 °C at most, and the software power cap showed in
-  both.
+  around a mean of -0.01 ms (standard error 0.04 ms), so on net it did not
+  change. That net hides moves of its own, each in 12 of 12 pairs: in B the
+  all-reduce took 0.16 ms less, while the GEMMs took 0.10 ms more and
+  attention 0.06 ms more.
+- **The clocks do not explain the saving:**
+  - The saving sits in the touched kernels, which cost only 1.15 ms a step
+    in A. A 1.5% clock change could move them by about 0.02 ms, against
+    the 0.95 ms they fell.
+  - The GEMMs, the largest part of the untouched time, took longer in B,
+    not less, despite B's higher mean clock.
+- **The clock readings:**
+  - Over each arm's passes, B's mean SM clock was 0.9% higher than A's on
+    GPU 0 (1,009 MHz against 1,000) and 1.5% higher on GPU 1 (1,088
+    against 1,072), inside item 7's band.
+  - Paired like the step times (each B pass against its two neighbours),
+    the gap is +0.6% (standard error 3.0) on GPU 0 and +1.5% (standard
+    error 2.3) on GPU 1. That is within the clock's pass-to-pass noise,
+    not a resolved difference.
+  - Both arms reached 78 °C at most, and the software power cap showed in
+    both.
 
 **Against the first session:**
 
 - **Its frozen per-step verdict, "no measurable saving" (0.27 ms), stays
   the result for its own claims.**
 - **Gather:** the first session measured the full gather at 0.90 ms and the
-  local one at 0.02 ms, as here.
+  local one at 0.02 ms; here 0.88 and 0.020.
 - **Drift:** its A B B A runs, each a separate process, left B's untouched
   kernels 0.68 ms a step slower than A's. Here, with the arms alternating
-  in one process after a steady warm-up, B's were 0.01 ms slower.
+  in one process after a steady warm-up, the difference was -0.01 ms
+  (standard error 0.04).
 
 **The switch:**
 
