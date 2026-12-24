@@ -1389,6 +1389,20 @@ generated or mapped to a committed result.
   - **What is still slower:** nanoserve's TPOT stays 2.3 to 3.0 ms above
     vLLM's on the primary host and 6.2 to 7.4 ms above it on the
     replication's.
+- **The local argmax for greedy steps under tensor parallel is off by
+  default** (`NANOSERVE_TP_LOCAL_ARGMAX=1` turns it on). Each rank takes the
+  argmax of its half of the vocabulary and the ranks gather 64 numbers a
+  step instead of the full logits. On Qwen2.5-7B on Kaggle's two T4s,
+  nanoserve against itself in one session
+  ([docs/tp_local_argmax_t4.md](docs/tp_local_argmax_t4.md#the-outcome-2026-12-23)):
+  - **Served at concurrency 32:** TPOT p50 fell 0.94 ms (0.74 and 1.14 by
+    order), to 54.11 to 54.91 ms from 55.11 to 55.81, and tok/s rose 1.016x. The
+    ranges do not overlap.
+  - **Per step:** the gather's kernel time fell from 0.90 to 0.02 ms. But
+    the step runs' frozen verdict is "no measurable saving", with 0.27 ms of
+    GPU time saved. The evidence points to the first (switch-off) run
+    running cooler and faster than the three after it. The prediction held
+    3 of 7 items.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x

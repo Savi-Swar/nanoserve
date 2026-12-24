@@ -1,0 +1,79 @@
+sysctl: cannot stat /proc/sys/machdep/cpu/brand_string: No such file or directory
+sysctl: cannot stat /proc/sys/hw/ncpu: No such file or directory
+sysctl: cannot stat /proc/sys/hw/memsize: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+environment: {
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "chip": "x86_64",
+  "cores": 4,
+  "memory_gb": 31.346481323242188,
+  "gpu": "2x Tesla T4, 15360 MiB, 580.178.04",
+  "model": "/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28",
+  "gguf": "qwen2.5-1.5b-instruct-fp16.gguf",
+  "max_tokens": 128,
+  "workload": "short",
+  "git": "4257aec1",
+  "torch": "2.15.0+cu132",
+  "transformers": "5.25.1",
+  "llama_cpp": null,
+  "vllm": null,
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "nanoserve_env": {
+    "NANOSERVE_FUSED_ATTN": "3",
+    "NANOSERVE_GRAPH_PREFILL": "1",
+    "NANOSERVE_READY_TIMEOUT": "900",
+    "NANOSERVE_TP_LOCAL_ARGMAX": "0"
+  },
+  "load_avg_at_start": [
+    3.09228515625,
+    4.052734375,
+    3.06787109375
+  ],
+  "date": "2026-12-23T23:35+00:00",
+  "swap_used_mb_at_start": 0.0,
+  "mem_available_mb_at_start": 0.0,
+  "foreign_cpu_at_start": [],
+  "foreign_mem_at_start": [],
+  "memory_free_pct_at_start": 95.7177863461588
+}
+
+=== nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2  concurrency=32  requests/run=64  runs=3
+    /tmp/nanoserve/.venv/bin/python serve.py --engine paged_fused_graph_compiled --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --port 8711 --max-batch 32 --num-blocks 576 --max-queue 136 --device cuda --tp 2
+    run 0:   551.0 tok/s  TTFT p50    355 ms  p99    368 ms  TPOT p50  55.7 ms  tokens 8192  errors 0  wall 14.9s  load 3.6->3.2  swap 0.0G avail 0.0G
+    run 1:   553.5 tok/s  TTFT p50    359 ms  p99    377 ms  TPOT p50  55.5 ms  tokens 8192  errors 0  wall 14.8s  load 3.2->3.0  swap 0.0G avail 0.0G
+    run 2:   557.3 tok/s  TTFT p50    352 ms  p99    362 ms  TPOT p50  55.1 ms  tokens 8192  errors 0  wall 14.7s  load 3.0->2.7  swap 0.0G avail 0.0G
+
+=== nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2+local_argmax  concurrency=32  requests/run=64  runs=3
+    /tmp/nanoserve/.venv/bin/python serve.py --engine paged_fused_graph_compiled --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --port 8711 --max-batch 32 --num-blocks 576 --max-queue 136 --device cuda --tp 2
+    run 0:   561.1 tok/s  TTFT p50    354 ms  p99    365 ms  TPOT p50  54.7 ms  tokens 8192  errors 0  wall 14.6s  load 3.7->3.3  swap 0.0G avail 0.0G
+    run 1:   559.3 tok/s  TTFT p50    356 ms  p99    366 ms  TPOT p50  54.9 ms  tokens 8192  errors 0  wall 14.6s  load 3.3->3.2  swap 0.0G avail 0.0G
+    run 2:   563.7 tok/s  TTFT p50    354 ms  p99    365 ms  TPOT p50  54.4 ms  tokens 8192  errors 0  wall 14.5s  load 3.2->2.9  swap 0.0G avail 0.0G
+
+| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms |
+|---|---|---|---|---|---|
+| 32 | nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 | 553.9 (551.0–557.3) | 355 (352–359) | 369 (362–377) | 55.4 (55.1–55.7) |
+| 32 | nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2+local_argmax | 561.4 (559.3–563.7) | 355 (354–356) | 365 (365–366) | 54.7 (54.4–54.9) |
+
+Machine was quiet: every run started with a 1-minute load average at or below 4 (max 3.7) and no other process above 50% CPU or holding 1 GB or more (swap used at most 0.0 GB).
+GPU during the runs (6 sampled): SM clock 690 to 1560 MHz, at most 81 C; a throttle reason other than idle in 6 run(s): sw_power_cap.
+Output agreement, concurrency 32 (prompts with identical text in every run): nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2 vs nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle+tp2+local_argmax 28/32.
+Token-count check passed: every run generated max_tokens=128 per request on every server.
+
+wrote /kaggle/working/out/round_1.json
+wrote /kaggle/working/out/round_1.md

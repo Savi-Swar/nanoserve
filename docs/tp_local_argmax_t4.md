@@ -217,3 +217,81 @@ the bands or the verdicts changes. These notes go with it:
 - **The replay counter:** a test now checks `alt_steps` by value with a
   stub graph on CPU (3 replays for 3 all-greedy steps of 5). The real
   recording is counted only in the session.
+
+## The outcome (2026-12-23)
+
+**Per step, the frozen verdict is "no measurable saving". Served, it is
+"faster served".** The session ran at the cleared commit `4257aec` on
+Kaggle's two T4s, kernel `nanoserve-tp-local-argmax` version 1. The scorer
+(`bench/tp_local_argmax_summary.py`, `results/tp_local_argmax_t4/summary.json`)
+called it:
+- **The gate:** every check held.
+  - The four step runs gave identical tokens.
+  - The B runs took the local argmax on all 381 decode steps and replayed
+    the ids-mode recording on each; the A runs on none.
+  - Every head check passed, and the served texts passed the gate (31 and
+    28 of 32 identical).
+- **The tests:** 162 passed.
+- **The kernel:** it ran 2,036.9 s, 0.57 session hours (2×T4), with every
+  part returning 0 and no hard stop.
+
+**The prediction held 3 of 7 items.**
+
+| # | item | band | measured | held |
+|---|---|---|---|---|
+| 1 | the session is called | yes | yes | yes |
+| 2 | the gather's kernel time | A 1.2 to 2.0 ms; B at most 0.20 ms | A 0.905 and 0.894 ms; B 0.020 and 0.019 ms | no |
+| 3 | GPU busy time saved per step | 1.0 to 2.0 ms | 0.27 ms | no |
+| 4 | each B run below the A run beside it | yes, both ranks | first pair 0.45 and 0.39 ms above; second 0.89 and 1.05 ms below | no |
+| 5 | step wall time saved | 0.5 to 2.5 ms | 0.38 ms | no |
+| 6 | served TPOT saved | 0.5 to 2.5 ms, positive in both rounds | 0.94 ms (0.74 and 1.14) | yes |
+| 7 | served tok/s, B over A | 1.01 to 1.05 | 1.016 | yes |
+
+**Served:**
+- **TPOT p50:** B's six runs ranged 54.11 to 54.91 ms against A's 55.11 to
+  55.81.
+- **Tok/s:** B ranged 559.3 to 566.8 against A's 550.9 to 557.3.
+- **Neither pair of ranges overlaps.** B was faster in both rounds, so in
+  both orders.
+- **Clocks:** GPU 0's mean clock over B's runs was lower than over A's
+  (1,042 against 1,070 MHz), so clocks did not favour B.
+
+**Per step, what the kernels show.** This reading is outside the scorer,
+from the same files.
+- **The gather fell from 0.90 to 0.02 ms a step.** On this host the full
+  gather took 0.90 ms, not the 1.56 ms of PR 109's host, which is why item
+  2 missed at its low end. Everything comparable matched PR 109's run with
+  the split head: torch 2.15.0+cu132, the profiler's arguments, the gather
+  kernel (`ncclDevKernel_AllGather_RING_LL`, 20 launches in the window),
+  the driver (580.178.04) and the GPU topology (PHB). The all-reduce was
+  faster here too: 5.0 to 6.4 ms a step across ranks and runs, against 6.2
+  and 7.5 ms. The cause is not known.
+- **What the switch removed:** "other" kernels fell by 0.06 ms and the
+  argmax by 0.02 ms. In all, the kernels the switch changes cost 0.96 ms a
+  step less in B.
+- **Why the order-cancelled saving is 0.27 ms:** the kernels it does not
+  change (GEMMs, attention, all-reduces) took 47.62 ms a step in the first
+  A run, then 48.99, 49.39 and 49.40 in the three after it. The first run
+  ran cooler: peak 68 °C in the first run, 76 °C in the second, 80 °C
+  after. GPU 0's clock while busy was 1,193 MHz in the first run and 1,041
+  to 1,097 after.
+- **The later runs' clocks do not track their kernel times run by run:**
+  the second run took 48.99 ms at 1,041 MHz, the third 49.39 ms at 1,097
+  MHz. So the evidence supports "the first run ran cooler and faster", not
+  a finer model of the drift.
+- **The slowdown came after the first run, not as a straight line,** so the
+  A B B A order did not cancel it. It left B's untouched kernels 0.68 ms a
+  step slower than A's, and 0.96 less 0.68 is the measured 0.27.
+- **What that reading suggests:** the switch saves close to the gather's
+  cost on this host, about 0.9 ms of GPU time a step, which the served
+  rounds' 0.94 ms of TPOT matches. That is an explanation, not the scored
+  result.
+
+**What changes:**
+- **The switch stays off by default.** The frozen per-step verdict is "no
+  measurable saving", and the prediction made a default change wait on both
+  verdicts.
+- **The README** states both verdicts with the served ranges.
+- **A later attempt** should interleave the arms more finely, or warm the
+  GPUs before the first step run, so a front-loaded drift cannot fall on
+  one arm. That would be a new prediction and a new session.

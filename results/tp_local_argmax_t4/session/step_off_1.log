@@ -1,0 +1,163 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:11<1:03:52, 11.34s/it]Loading weights:  44%|████▎     | 148/339 [00:13<00:13, 14.63it/s]Loading weights:  47%|████▋     | 160/339 [00:14<00:12, 14.10it/s]Loading weights:  48%|████▊     | 164/339 [00:15<00:13, 12.54it/s]Loading weights:  51%|█████     | 172/339 [00:16<00:14, 11.78it/s]Loading weights:  51%|█████▏    | 174/339 [00:17<00:16,  9.87it/s]Loading weights:  54%|█████▍    | 184/339 [00:18<00:16,  9.34it/s]Loading weights:  58%|█████▊    | 196/339 [00:20<00:17,  8.30it/s]Loading weights:  58%|█████▊    | 197/339 [00:20<00:17,  8.08it/s]Loading weights:  61%|██████▏   | 208/339 [00:21<00:14,  8.86it/s]Loading weights:  62%|██████▏   | 209/339 [00:22<00:18,  6.87it/s]Loading weights:  62%|██████▏   | 210/339 [00:23<00:19,  6.64it/s]Loading weights:  65%|██████▍   | 220/339 [00:24<00:15,  7.67it/s]Loading weights:  65%|██████▌   | 222/339 [00:24<00:18,  6.18it/s]Loading weights:  68%|██████▊   | 232/339 [00:26<00:15,  6.77it/s]Loading weights:  69%|██████▉   | 234/339 [00:26<00:14,  7.27it/s]Loading weights:  72%|███████▏  | 244/339 [00:28<00:14,  6.55it/s]Loading weights:  72%|███████▏  | 245/339 [00:28<00:15,  6.09it/s]Loading weights:  76%|███████▌  | 256/339 [00:29<00:10,  7.68it/s]Loading weights:  76%|███████▌  | 257/339 [00:30<00:13,  5.88it/s]Loading weights:  76%|███████▌  | 258/339 [00:30<00:15,  5.30it/s]Loading weights:  79%|███████▉  | 268/339 [00:31<00:08,  8.47it/s]Loading weights:  79%|███████▉  | 269/339 [00:31<00:10,  6.88it/s]Loading weights:  80%|███████▉  | 270/339 [00:32<00:13,  5.29it/s]Loading weights:  83%|████████▎ | 280/339 [00:33<00:08,  6.96it/s]Loading weights:  83%|████████▎ | 281/339 [00:33<00:09,  6.32it/s]Loading weights:  83%|████████▎ | 282/339 [00:33<00:09,  6.27it/s]Loading weights:  86%|████████▌ | 292/339 [00:35<00:07,  6.47it/s]Loading weights:  86%|████████▋ | 293/339 [00:35<00:07,  6.53it/s]Loading weights:  87%|████████▋ | 294/339 [00:35<00:07,  6.11it/s]Loading weights:  90%|████████▉ | 304/339 [00:37<00:04,  7.04it/s]Loading weights:  90%|████████▉ | 305/339 [00:37<00:05,  6.01it/s]Loading weights:  90%|█████████ | 306/339 [00:37<00:05,  6.11it/s]Loading weights:  93%|█████████▎| 316/339 [00:39<00:03,  6.82it/s]Loading weights:  94%|█████████▎| 317/339 [00:39<00:03,  6.78it/s]Loading weights:  94%|█████████▍| 318/339 [00:39<00:03,  5.51it/s]Loading weights:  97%|█████████▋| 328/339 [00:40<00:01,  7.25it/s]Loading weights:  97%|█████████▋| 329/339 [00:40<00:01,  7.12it/s]Loading weights: 100%|██████████| 339/339 [00:41<00:00,  8.26it/s]
+nanoserve tp rank 0/2: lm_head VocabParallelHead [76032, 3584]
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:10<59:16, 10.52s/it]Loading weights:   1%|          | 2/339 [00:12<31:31,  5.61s/it]Loading weights:  12%|█▏        | 42/339 [00:13<00:53,  5.54it/s]Loading weights:  15%|█▌        | 52/339 [00:14<00:48,  5.87it/s]Loading weights:  16%|█▌        | 55/339 [00:15<00:46,  6.15it/s]Loading weights:  19%|█▉        | 64/339 [00:16<00:44,  6.17it/s]Loading weights:  19%|█▉        | 66/339 [00:17<00:45,  5.97it/s]Loading weights:  22%|██▏       | 76/339 [00:18<00:40,  6.46it/s]Loading weights:  23%|██▎       | 77/339 [00:18<00:43,  5.99it/s]Loading weights:  23%|██▎       | 78/339 [00:19<00:47,  5.46it/s]Loading weights:  26%|██▌       | 88/339 [00:20<00:34,  7.31it/s]Loading weights:  26%|██▋       | 89/339 [00:20<00:39,  6.38it/s]Loading weights:  27%|██▋       | 90/339 [00:20<00:45,  5.49it/s]Loading weights:  29%|██▉       | 100/339 [00:22<00:36,  6.59it/s]Loading weights:  30%|███       | 102/339 [00:22<00:37,  6.32it/s]Loading weights:  33%|███▎      | 112/339 [00:24<00:34,  6.59it/s]Loading weights:  33%|███▎      | 113/339 [00:24<00:36,  6.25it/s]Loading weights:  37%|███▋      | 124/339 [00:25<00:29,  7.22it/s]Loading weights:  37%|███▋      | 125/339 [00:26<00:34,  6.16it/s]Loading weights:  37%|███▋      | 126/339 [00:26<00:35,  6.02it/s]Loading weights:  40%|████      | 136/339 [00:27<00:26,  7.57it/s]Loading weights:  40%|████      | 137/339 [00:27<00:29,  6.89it/s]Loading weights:  41%|████      | 138/339 [00:28<00:35,  5.67it/s]Loading weights:  44%|████▎     | 148/339 [00:29<00:26,  7.19it/s]Loading weights:  44%|████▍     | 149/339 [00:29<00:26,  7.24it/s]Loading weights:  44%|████▍     | 150/339 [00:29<00:29,  6.39it/s]Loading weights:  47%|████▋     | 160/339 [00:31<00:25,  7.12it/s]Loading weights:  47%|████▋     | 161/339 [00:31<00:26,  6.76it/s]Loading weights:  48%|████▊     | 162/339 [00:31<00:25,  6.87it/s]Loading weights:  51%|█████     | 172/339 [00:32<00:21,  7.64it/s]Loading weights:  51%|█████     | 173/339 [00:33<00:26,  6.22it/s]Loading weights:  51%|█████▏    | 174/339 [00:33<00:26,  6.27it/s]Loading weights:  54%|█████▍    | 184/339 [00:34<00:22,  7.03it/s]Loading weights:  55%|█████▍    | 185/339 [00:34<00:22,  6.90it/s]Loading weights:  55%|█████▍    | 186/339 [00:35<00:28,  5.44it/s]Loading weights:  58%|█████▊    | 196/339 [00:36<00:20,  7.06it/s]Loading weights:  58%|█████▊    | 197/339 [00:36<00:21,  6.60it/s]Loading weights:  58%|█████▊    | 198/339 [00:36<00:22,  6.26it/s]Loading weights:  61%|██████▏   | 208/339 [00:38<00:19,  6.70it/s]Loading weights:  62%|██████▏   | 209/339 [00:38<00:19,  6.65it/s]Loading weights:  62%|██████▏   | 210/339 [00:38<00:20,  6.29it/s]Loading weights:  65%|██████▍   | 220/339 [00:39<00:16,  7.27it/s]Loading weights:  65%|██████▌   | 221/339 [00:40<00:18,  6.45it/s]Loading weights:  65%|██████▌   | 222/339 [00:40<00:18,  6.31it/s]Loading weights:  68%|██████▊   | 232/339 [00:41<00:14,  7.18it/s]Loading weights:  69%|██████▊   | 233/339 [00:42<00:15,  6.80it/s]Loading weights:  69%|██████▉   | 234/339 [00:42<00:17,  5.90it/s]Loading weights:  72%|███████▏  | 244/339 [00:43<00:12,  7.45it/s]Loading weights:  72%|███████▏  | 245/339 [00:43<00:13,  7.16it/s]Loading weights:  73%|███████▎  | 246/339 [00:43<00:14,  6.59it/s]Loading weights:  76%|███████▌  | 256/339 [00:45<00:11,  7.19it/s]Loading weights:  76%|███████▌  | 257/339 [00:45<00:11,  7.05it/s]Loading weights:  76%|███████▌  | 258/339 [00:45<00:12,  6.66it/s]Loading weights:  79%|███████▉  | 268/339 [00:46<00:08,  8.60it/s]Loading weights:  79%|███████▉  | 269/339 [00:47<00:11,  6.28it/s]Loading weights:  80%|███████▉  | 270/339 [00:47<00:10,  6.41it/s]Loading weights:  83%|████████▎ | 280/339 [00:48<00:07,  7.64it/s]Loading weights:  83%|████████▎ | 282/339 [00:49<00:09,  6.04it/s]Loading weights:  86%|████████▌ | 292/339 [00:50<00:06,  7.53it/s]Loading weights:  86%|████████▋ | 293/339 [00:50<00:06,  7.29it/s]Loading weights:  87%|████████▋ | 294/339 [00:50<00:06,  7.46it/s]Loading weights:  90%|████████▉ | 304/339 [00:52<00:05,  6.74it/s]Loading weights:  90%|█████████ | 306/339 [00:52<00:04,  6.99it/s]Loading weights:  93%|█████████▎| 316/339 [00:53<00:02,  8.21it/s]Loading weights:  94%|█████████▎| 317/339 [00:54<00:03,  6.21it/s]Loading weights:  97%|█████████▋| 328/339 [00:55<00:01,  7.66it/s]Loading weights:  97%|█████████▋| 330/339 [00:55<00:01,  7.85it/s]Loading weights: 100%|██████████| 339/339 [00:55<00:00,  6.12it/s]
+nanoserve tp rank 1/2: lm_head VocabParallelHead [76032, 3584]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[decode_gemm] gemv default off: tensor parallel
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+USDT:2026-12-23 23:26:06 778:778 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 23:26:06 779:779 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-23 23:26:07 778:778 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-23 23:26:07 779:779 SyncActivityProfilerHandler.cpp:46] profiler_stop
+{
+ "0": {
+  "clean_steps": 126,
+  "clean_step_ms": {
+   "n": 126,
+   "mean": 50.18590381745984,
+   "median": 50.17786799999158,
+   "p10": 48.35555800002567,
+   "p90": 51.938909999989846,
+   "min": 47.77462700008073,
+   "max": 52.709850000042024
+  },
+  "control_step_op_ms": {
+   "n": 126,
+   "mean": 0.8100844920744431,
+   "median": 0.8038700000270182,
+   "p10": 0.7164740000007441,
+   "p90": 0.903795999988688,
+   "min": 0.5994199999577177,
+   "max": 1.5265089999729753
+  },
+  "window_steps": 20,
+  "window_inside_decode": true,
+  "window_wall_ms": {
+   "n": 20,
+   "mean": 52.27255715000001,
+   "median": 50.71422749999998,
+   "p10": 50.363462,
+   "p90": 51.816339000000035,
+   "min": 50.034728,
+   "max": 81.278049
+  },
+  "window_busy_ms": {
+   "n": 20,
+   "mean": 49.49214905000003,
+   "median": 48.33382550000057,
+   "p10": 47.93734199999936,
+   "p90": 48.66672800000012,
+   "min": 47.664141999999934,
+   "max": 72.47524100000015
+  },
+  "window_idle_ms": {
+   "n": 20,
+   "mean": 2.7804080999999794,
+   "median": 2.4145490000003482,
+   "p10": 2.2553639999999433,
+   "p90": 3.1524259999993958,
+   "min": 2.190254999999888,
+   "max": 8.802807999999844
+  },
+  "window_kind_ms": {
+   "allgather": 0.8993196999999971,
+   "allreduce": 5.953109750000133,
+   "attention": 3.1496644500000146,
+   "gemm": 38.692815549999935,
+   "memcpy": 0.041861550000012585,
+   "other": 0.15763569999996746,
+   "sampling": 0.0735340999999913,
+   "triton": 0.5242082499999801
+  }
+ },
+ "1": {
+  "clean_steps": 126,
+  "clean_step_ms": {
+   "n": 126,
+   "mean": 49.19679689682729,
+   "median": 49.16421849998187,
+   "p10": 47.38445300006333,
+   "p90": 50.891454000066005,
+   "min": 46.842153999932634,
+   "max": 51.55653799999982
+  },
+  "control_step_op_ms": null,
+  "window_steps": 20,
+  "window_inside_decode": true,
+  "window_wall_ms": {
+   "n": 20,
+   "mean": 49.58936735,
+   "median": 49.577427999999955,
+   "p10": 49.238707,
+   "p90": 50.31336900000001,
+   "min": 48.879516,
+   "max": 50.656290999999996
+  },
+  "window_busy_ms": {
+   "n": 20,
+   "mean": 48.01142474999993,
+   "median": 48.16406250000017,
+   "p10": 47.536375000000525,
+   "p90": 48.457343000000456,
+   "min": 45.796130999999946,
+   "max": 48.556430000000866
+  },
+  "window_idle_ms": {
+   "n": 20,
+   "mean": 1.5779426000000756,
+   "median": 1.3819640000009241,
+   "p10": 1.289321000000229,
+   "p90": 1.7569389999991398,
+   "min": 1.2282169999995967,
+   "max": 4.860160000000055
+  },
+  "window_kind_ms": {
+   "allgather": 0.9115465000000018,
+   "allreduce": 5.004771749999844,
+   "attention": 2.899475199999976,
+   "gemm": 38.46036520000007,
+   "memcpy": 0.04109689999996795,
+   "other": 0.15195735000001825,
+   "sampling": 0.0715724500000113,
+   "triton": 0.47063940000003585
+  }
+ }
+}
