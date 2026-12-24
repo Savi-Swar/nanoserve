@@ -439,3 +439,15 @@ def test_a_sweep_without_the_tc_variant_scores_item_2_false():
         del row["ms_per_step"][s.SERVED_TC]
     out = s.score(d, SHA)
     assert out["kernel_396_b32_shared"] is None and not out["items"]["2"]
+
+
+def test_item_6_holds_at_exactly_1_15():
+    d = _session()
+    for o in s.ORDERS:
+        for c in d[f"headline_tcab_{o}"]["cells"]:
+            if c["concurrency"] == 32 and c["server"] in (s.VLLM, s.TC):
+                for r in c["runs"]:
+                    r["tokens_per_s"] = 1000.0 if c["server"] == s.VLLM else 1150.0
+    out = s.score(d, SHA)
+    assert out["orders"]["vllm_first"]["tc_vs_vllm_32"]["ratio"] == s.TARGET
+    assert out["items"]["6"] and out["verdict"] == "met"
