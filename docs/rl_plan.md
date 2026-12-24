@@ -97,3 +97,11 @@ call, the first 64 rows' first tokens match exactly under one seed (one
 multinomial call on equal probabilities). After that the random streams
 interleave differently: 15-25 of each later 64 match in a 256-row draw. So
 the earlier sentence holds only for the first call, not for whole draws.
+
+## Update (2026-12-24, after session 1, PR 118)
+
+Session 1 is done (docs/rl_s1_t4.md, the outcome): 7 of 7 items; the
+calibration picked 3e-6. Session 2 is predicted in docs/rl_s2_t4.md: three
+seeds of 100 steps, one Kaggle session each, about 8.5 h in all (10.5 h at
+the caps) in the week starting 12-26 (DECISIONS.md, D-E-4). The trainer
+logs the sampler-trainer gap every step since PR 119.
