@@ -8,6 +8,7 @@ import csv
 import hashlib
 import json
 import pathlib
+import re
 import statistics
 from datetime import datetime
 
@@ -170,8 +171,17 @@ def test_the_reading_figures():
     assert f"{rows_hf:.1f} a step against {rows_ns:.1f}" in out
     per_ns = sum(x["train_s"] for x in ns) / sum(x["rows_trained"] for x in ns)
     per_hf = sum(x["train_s"] for x in hf) / sum(x["rows_trained"] for x in hf)
-    lo, hi = sorted([per_ns, per_hf])
-    assert f"the same on both, {lo:.3f} s and {hi:.3f} s" in out
+    assert (
+        f"Update time per trained row was {per_hf:.3f} s on HF steps and"
+        f" {per_ns:.3f} s on nanoserve steps. Each figure is the arm's total"
+        " update time over its total rows trained, across steps 1-23." in out
+    )
+    group = json.loads((SESSION / "inloop/config.json").read_text())["cfg"]["group"]
+    assert all(x["rows_trained"] == group * x["groups_learning"] for x in ns + hf)
+    assert f"A step trains the {group} rows of every group whose rewards differ" in out
+    block = json.loads((SESSION / "inloop/config.json").read_text())["args"]["block"]
+    assert f"The backend alternates in blocks of {block} steps" in out
+    assert "The session doesn't separate the policy's state from the backend." in out
     assert abs(per_ns - per_hf) / per_ns < 0.02
     len_ns = _mean(x["completion_len_mean"] for x in ns)
     len_hf = _mean(x["completion_len_mean"] for x in hf)
@@ -204,7 +214,13 @@ def test_the_power_cap_and_memory_figures():
         f"reported the software power cap in {capped:,} of {len(w):,}"
         " one-second samples" in out
     )
-    assert f"The median clock was {clock:.0f} MHz, at a median {power:.1f} W" in out
+    limits = re.findall(r"/\s+(\d+)W \|", (SESSION / "nvidia-smi.log").read_text())
+    assert len(limits) == 2 and len(set(limits)) == 1
+    assert (
+        f"The median clock was {clock:.0f} MHz, at a median {power:.1f} W of the"
+        f" {limits[0]} W power limit nvidia-smi.log shows." in out
+    )
+    assert "Over the whole bench part, model loading and warm-up included," in out
     recs = _jsonl(SESSION / "bench/bench.jsonl")
     reserved = {r["mem"]["max_reserved_gb"] for r in recs}
     assert len(reserved) == 1

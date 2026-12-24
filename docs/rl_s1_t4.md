@@ -262,21 +262,26 @@ Nothing above is edited.
     HF step spent 47.4 s and 50.2 s.
   - So a 1.74x faster rollout gives a 1.34x faster step. The GPU time per step
     (both T4s) is 0.041 h on nanoserve and 0.054 h on HF.
-- **The 3.6 s gap in update time follows the policy, not the backend.**
-  - HF's steps trained more rows: 368.7 a step against 337.5.
-  - The update time per trained row was the same on both, 0.129 s and
-    0.130 s.
-  - In blocks of 3 steps, the two arms train through different stretches of
-    the run.
+- **The 3.6 s gap in update time goes with rows trained.**
+  - HF's steps trained more rows: 368.7 a step against 337.5. A step trains
+    the 8 rows of every group whose rewards differ, so the count depends on
+    the policy at that point in the run and on the backend's own samples.
+  - Update time per trained row was 0.129 s on HF steps and 0.130 s on
+    nanoserve steps. Each figure is the arm's total update time over its
+    total rows trained, across steps 1-23.
+  - The backend alternates in blocks of 3 steps, so each arm trains through
+    different stretches of the run. The session doesn't separate the
+    policy's state from the backend.
 - **The rollout ratio in the loop (1.74) is below the bench's (1.86).**
   - Rows in the loop were longer: 240.5 tokens on HF steps and 235.9 on
     nanoserve steps, against 187.3 and 182.8 in the bench.
   - The policy also changed under the loop. The session doesn't separate
     the two.
 - **GPU 1 ran at its power cap.**
-  - Over the bench part, it reported the software power cap in 1,100 of 1,206
-    one-second samples.
-  - The median clock was 960 MHz, at a median 64.8 W of the T4's 70 W.
+  - Over the whole bench part, model loading and warm-up included, it
+    reported the software power cap in 1,100 of 1,206 one-second samples.
+  - The median clock was 960 MHz, at a median 64.8 W of the 70 W power limit
+    nvidia-smi.log shows.
   - Both arms ran under the cap, interleaved, so the ratio is for a
     power-capped T4.
 - **Memory on GPU 1 stayed under the limit.**
