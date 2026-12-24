@@ -198,6 +198,15 @@ def test_item_6_fails_on_any_incomplete_seed(kw):
     assert not s.score(runs)["items"]["6"]
 
 
+def test_item_6_needs_the_pinned_commit():
+    runs = _three()
+    runs[1]["setup"]["sha"] = "c" * 40
+    assert not s.score(runs)["items"]["6"]
+    runs = _three()
+    runs[2]["setup"] = {"dirty": ""}
+    assert not s.score(runs)["items"]["6"]
+
+
 def test_item_6_needs_seeds_0_1_and_2():
     runs = [_run(seed=0), _run(seed=1), _run(seed=1)]
     assert not s.score(runs)["items"]["6"]

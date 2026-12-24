@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 from pathlib import Path
 
@@ -99,7 +100,8 @@ def seed_report(run: dict) -> dict:
         or tail_reward < 0.5 * _best5(rewards)
     )
     complete = (
-        setup.get("sha") == setup.get("sha_pinned")
+        re.fullmatch(r"[0-9a-f]{40}", setup.get("sha") or "") is not None
+        and setup.get("sha") == setup.get("sha_pinned")
         and setup.get("dirty") == ""
         and bool(tests.get("ok"))
         and train.get("rc") == 0
