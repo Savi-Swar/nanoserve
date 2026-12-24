@@ -96,6 +96,63 @@ def pad_batch(prompts: list[list[int]], completions: list[list[int]], pad: int):
     return ids, am, torch.tensor([len(p) for p in prompts])
 
 
+def _sampler_logp(
+    rows: list[list[float]], n_prompt: torch.Tensor, like: torch.Tensor
+) -> torch.Tensor:
+    """The engine's per-token log-probs laid out like sequence_logprobs:
+    [B, L - 1], row i's completion token k at position n_prompt[i] - 1 + k,
+    zero elsewhere (completion_mask selects the filled positions)."""
+    out = torch.zeros(like.shape, dtype=torch.float32)
+    for i, (row, n) in enumerate(zip(rows, n_prompt.tolist())):
+        if row:
+            out[i, n - 1 : n - 1 + len(row)] = torch.tensor(row, dtype=torch.float32)
+    return out.to(like.device)
+
+
+@dataclass
+class _GapSums:
+    """Sampler-trainer gap over the completion tokens the update trains:
+    d = trainer log-prob - engine log-prob per token, the importance ratio
+    exp(d) a step would apply against the engine's own log-probs, and KL(engine
+    || trainer) by DeepSeekMath's k3 estimator (grpo.kl_k3, unbiased under the
+    engine's samples). Measured, not corrected (DECISIONS.md, D-A-2)."""
+
+    tokens: float = 0.0
+    d: float = 0.0
+    abs_d: float = 0.0
+    max_abs_d: float = 0.0
+    k3: float = 0.0
+    outside: float = 0.0
+    ratio_max: float = 0.0
+
+    def add(self, logp, slogp, mask, clip: float) -> None:
+        d = (logp.float() - slogp) * mask
+        r = torch.exp(d)
+        m = mask.bool()
+        self.tokens += float(mask.sum())
+        self.d += float(d.sum())
+        self.abs_d += float(d.abs().sum())
+        if bool(m.any()):
+            self.max_abs_d = max(self.max_abs_d, float(d.abs()[m].max()))
+            self.ratio_max = max(self.ratio_max, float(r[m].max()))
+        self.k3 += float((grpo.kl_k3(slogp, logp.float()) * mask).sum())
+        self.outside += float((((r > 1 + clip) | (r < 1 - clip)) & m).sum())
+
+    def summary(self) -> dict | None:
+        if not self.tokens:
+            return None
+        n = self.tokens
+        return {
+            "tokens": int(n),
+            "mean": self.d / n,
+            "abs_mean": self.abs_d / n,
+            "max_abs": self.max_abs_d,
+            "kl_k3": self.k3 / n,
+            "ratio_max": self.ratio_max,
+            "outside_clip_frac": self.outside / n,
+        }
+
+
 class GRPOTrainer:
     def __init__(
         self,
@@ -151,8 +208,13 @@ class GRPOTrainer:
 
     def _params(self) -> SamplingParams:
         c = self.cfg
+        # the engine's own log-probs measure the sampler-trainer gap
+        # (_gap_terms; HF's rollout ignores the flag)
         return SamplingParams(
-            max_tokens=c.max_tokens, temperature=c.temperature, top_p=c.top_p
+            max_tokens=c.max_tokens,
+            temperature=c.temperature,
+            top_p=c.top_p,
+            logprobs=True,
         )
 
     def _logp(self, model, ids, am):
@@ -186,6 +248,10 @@ class GRPOTrainer:
         self.opt.zero_grad(set_to_none=True)
         tot = {"loss": 0.0, "clip": 0.0, "kl": 0.0, "tok": 0}
         rows_p = [prompt_ids[i // c.group] for i in range(n_rows)]
+        # the trainer's log-probs are of softmax(logits): comparable to the
+        # sampler's only at temperature 1 with no nucleus
+        slps = rst.logprobs if c.temperature == 1.0 and c.top_p == 1.0 else None
+        gap = _GapSums() if slps is not None else None
         for j in range(0, len(keep), c.micro):
             idx = keep[j : j + c.micro]
             ids, am, npr = pad_batch(
@@ -194,6 +260,13 @@ class GRPOTrainer:
             ids, am, npr = ids.to(self.dev), am.to(self.dev), npr.to(self.dev)
             mask = grpo.completion_mask(am, npr)
             logp = self._logp(self.policy, ids, am)
+            if gap is not None:
+                gap.add(
+                    logp.detach(),
+                    _sampler_logp([slps[i] for i in idx], npr, logp),
+                    mask,
+                    c.clip,
+                )
             ref_logp = None
             if c.beta:
                 with torch.no_grad():
@@ -264,7 +337,11 @@ class GRPOTrainer:
             kl=tot["kl"] / n_tok,
             grad_norm=grad_norm,
             loss_scale=float(self.scaler.get_scale()) if self.cuda else 1.0,
-            extra={"backend": self.active, "sync_other_s": other_s},
+            extra={
+                "backend": self.active,
+                "sync_other_s": other_s,
+                "sampler_gap": gap.summary() if gap is not None else None,
+            },
         )
 
     def run(self, problems, log_path=None, on_step=None):

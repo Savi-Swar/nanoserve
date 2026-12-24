@@ -220,14 +220,22 @@ def _lpad_1(t: torch.Tensor, n: int) -> torch.Tensor:
     return t if n <= 0 else F.pad(t, (n, 0))  # pad dim -1 on the left
 
 
-def _sample_rows(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
+def _sample_rows(
+    logits: torch.Tensor, reqs: list[Request], lp_out: list | None = None
+) -> torch.Tensor:
     """One token per row with no per-row host round trip: greedy rows take
     the argmax; sampling rows draw from softmax(logits / temperature),
     restricted to their top-p nucleus (the smallest prefix of the sorted
     probabilities whose mass before the token is within top_p, as
     model.sample keeps). A batch of RL rollouts samples every row, so a
     Python loop with a sync per row would cost a round trip per sequence per
-    step (rl/, docs/rl_plan.md)."""
+    step (rl/, docs/rl_plan.md).
+
+    lp_out: if a list, one fp32 tensor [B] is appended, each row's log-
+    probability of its token under the distribution it was drawn from:
+    softmax(logits / temperature) renormalized over the row's nucleus; a
+    greedy row's is softmax(logits) at its argmax. The draws are unchanged:
+    the log-probs come from the same probabilities after the multinomial."""
     dev = logits.device
     greedy = torch.tensor([r.sampling.greedy for r in reqs], device=dev)
     temp = torch.tensor(
@@ -243,20 +251,43 @@ def _sample_rows(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
         sp, si = torch.sort(probs, dim=-1, descending=True)
         drop = (torch.cumsum(sp, dim=-1) - sp) > top_p[:, None]
         sp = sp.masked_fill(drop, 0.0)
-        pick = si.gather(-1, torch.multinomial(sp, 1))[:, 0]
+        col = torch.multinomial(sp, 1)
+        pick = si.gather(-1, col)[:, 0]
+        if lp_out is not None:
+            p_pick = sp.gather(-1, col)[:, 0] / sp.sum(dim=-1)
     else:
         pick = torch.multinomial(probs, 1)[:, 0]
-    return torch.where(greedy, logits.argmax(dim=-1), pick)
+        if lp_out is not None:
+            p_pick = probs.gather(-1, pick[:, None])[:, 0]
+    toks = torch.where(greedy, logits.argmax(dim=-1), pick)
+    if lp_out is not None:
+        p_tok = probs.gather(-1, toks[:, None])[:, 0]
+        lp_out.append(torch.where(greedy, p_tok, p_pick).log())
+    return toks
 
 
-def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
+def _sample_batch(
+    logits: torch.Tensor, reqs: list[Request], lp_out: list | None = None
+) -> torch.Tensor:
     """Vectorized greedy; per-row temperature falls back to a small loop only
     when a request actually samples (benchmarks default to greedy). Rows with
     a decoding constraint (JSON schema) get their logits masked first and the
     constraint advanced with the chosen token. A long tensor [B, 1] is the
     step's token ids from the split head's local argmax (server/tp_argmax.py),
     which the batch state uses only when every row is greedy and
-    unconstrained."""
+    unconstrained.
+
+    A request with sampling.logprobs needs lp_out, a list the step's log-probs
+    tensor [B] is appended to (_sample_rows; a greedy step's are
+    log_softmax(logits) at the argmax). A path that passes none refuses such
+    a request rather than drop its log-probs."""
+    want = any(getattr(r.sampling, "logprobs", False) for r in reqs)
+    if want and (lp_out is None or logits.dtype == torch.long):
+        raise RuntimeError(
+            "a request asks for sampling log-probs on a path that does not "
+            "record them (the paged engine's batched admit and decode step do)"
+        )
+    box = lp_out if want else None
     if logits.dtype == torch.long:
         if logits.shape[-1] != 1:
             raise RuntimeError(
@@ -276,8 +307,11 @@ def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
                 c.apply(logits[i])
     if all(r.sampling.greedy for r in reqs):
         toks = logits.argmax(dim=-1)
+        if box is not None:
+            lf = logits.float()
+            box.append(lf.gather(-1, toks[:, None])[:, 0] - torch.logsumexp(lf, dim=-1))
     else:
-        toks = _sample_rows(logits, reqs)
+        toks = _sample_rows(logits, reqs, box)
     if constrained:
         for i, c in enumerate(cons):
             if c is not None:

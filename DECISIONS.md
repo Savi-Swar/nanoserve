@@ -133,6 +133,19 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
     its sampling log-probs and a truncated importance weight. The rollouts don't return
     those log-probs yet, so the gap is unmeasured; adding them is a follow-up before
     session 2.
+  - *(2026-12-24, after session 1, PR 118: the gap is now measured, still not corrected.)*
+    The paged engine records each sampled token's log-probability under the distribution
+    it drew from (`SamplingParams.logprobs`; server/batched.py). The trainer asks for them
+    and logs the gap per step over the tokens it trains (`extra.sampler_gap` in the step
+    log, rl/train.py):
+    - the mean and mean absolute difference of trainer minus engine log-probs, and the
+      largest;
+    - KL(engine ‖ trainer) by the k3 estimator;
+    - the largest importance ratio, and the share of tokens a 0.2 clip would touch.
+
+    The gap is measured only at temperature 1 with no nucleus, where both sides describe
+    one distribution. Whether to correct it (a truncated importance weight) is decided
+    from session 2's logged gap, not before.
 - **Alternatives:** original GRPO (std-normalized, length-normalized); several PPO epochs per
   batch.
 - **Why:** Dr. GRPO shows that both normalizations bias training toward longer wrong answers
