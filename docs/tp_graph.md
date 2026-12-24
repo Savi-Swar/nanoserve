@@ -211,3 +211,16 @@ Reported, not predicted:
   clocks, so the session was about half the 28 minutes estimated. The
   dashboard read $10.39 of credit left before the spawn and $9.75 after,
   $0 in charges: about $0.64. TP work in total: about $3.96 of the $5 cap.
+
+## Since (2026-12-24): the local argmax is the default at two ranks
+
+The runs above used the engine's defaults as they were then, with the full
+logits gathered every step. Since docs/tp_argmax_alt_t4.md ("The default"),
+the defaults at two ranks take the local argmax on greedy steps, so "the
+engine's defaults" no longer names the arm measured here.
+`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces it.
+
+- **Pinned reproductions are unaffected:** scripts/l4_tp_graph.py pins its
+  commit.
+- **scripts/repro_t4.py runs HEAD**, so its tensor-parallel parts now set
+  `NANOSERVE_TP_LOCAL_ARGMAX=0`.

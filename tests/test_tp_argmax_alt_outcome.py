@@ -274,6 +274,8 @@ def test_the_switch_and_the_default_that_followed(monkeypatch):
         "`NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off",
         "A step with a sampled or constrained row, and every prefill, gathers the full logits as before.",
         "With one GPU there is no split head, so nothing changes.",
+        "`=1` turns it on at other sizes, which stay off by default because none was measured.",
+        "It applies only when every row in the step is greedy and unconstrained.",
     ):
         assert t in readme, t
 

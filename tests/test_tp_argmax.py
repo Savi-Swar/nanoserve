@@ -9,6 +9,7 @@ while a batch with a sampled row falls back to the full gather."""
 
 from __future__ import annotations
 
+import pathlib
 import socket
 
 import pytest
@@ -327,11 +328,16 @@ def test_greedy_serving_with_the_local_argmax_is_token_identical(fused, monkeypa
 
 def test_a_sampled_row_falls_back_to_the_full_gather(monkeypatch):
     monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", "1")
+    # unset: the worker's own default would be on, so an off arm that reaches
+    # the worker shows it took rank 0's choice ("init"), not its own
+    monkeypatch.delenv("NANOSERVE_TP_LOCAL_ARGMAX", raising=False)
     on = _spawn(_serve_proc, (True, True, True))
     off = _spawn(_serve_proc, (True, False, True))
     out_on, ids_on, local_on, _, total = on[0]
     out_off, ids_off, local_off, head_off, _ = off[0]
     assert local_on and not local_off and head_off == "VocabParallelHead"
+    # the ranks agree: a worker on another arm would run other collectives
+    assert on[1][1] == "LocalArgmaxHead" and off[1][1] == "VocabParallelHead"
     # same seed, same sampled tokens: the steps with the sampled row ran the
     # full gather either way; the others are greedy and exact
     assert out_on == out_off
@@ -541,3 +547,47 @@ def test_the_state_asks_the_switch_for_its_group_size(world, monkeypatch):
     with pytest.raises(Seen):
         PagedBatchState(runner, num_blocks=8, block_size=4)
     assert seen == [((world,), {})]
+
+
+def test_compare_has_a_full_gather_arm():
+    """nanoserve_default_tp takes the server's default (the local argmax at
+    two ranks); nanoserve_default_tp_fg sets the full gather the earlier
+    tensor-parallel rows measured."""
+    from bench import compare
+
+    a = compare.parse_args(
+        ["--servers", "nanoserve_default_tp", "nanoserve_default_tp_fg",
+         "--workload", "short", "--max-tokens", "128", "--tp", "2"]
+    )  # fmt: skip
+    base = compare.server_spec("nanoserve_default_tp", a, 32)
+    fg = compare.server_spec("nanoserve_default_tp_fg", a, 32)
+    assert fg.cmd == base.cmd
+    assert fg.env == {**base.env, "NANOSERVE_TP_LOCAL_ARGMAX": "0"}
+    assert "NANOSERVE_TP_LOCAL_ARGMAX" not in base.env
+    assert fg.name == base.name + "+full_gather"
+
+
+def test_repro_t4_tensor_parallel_parts_set_the_full_gather():
+    """scripts/repro_t4.py runs HEAD; its tensor-parallel parts reproduce
+    the full-gather rows."""
+    import importlib.util
+
+    path = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "repro_t4.py"
+    spec = importlib.util.spec_from_file_location("repro_t4_fg", path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.FULL_GATHER == {"NANOSERVE_TP_LOCAL_ARGMAX": "0"}
+    seen = []
+    m.compare = lambda name, servers, engine, extra, env=None: (
+        seen.append((name, extra, env)) or 0
+    )
+    m.profile = lambda name, cmd, env=None, cap_s=None: (
+        seen.append((name, cmd, env)) or 0
+    )
+    m.tp_l4()
+    m.tp_graph_l4()
+    tp = [x for x in seen if "--tp 2" in x[1]]
+    assert {x[0] for x in tp} >= {"tp_check", "tpg_one_first", "tpg_tp_first"}
+    assert len([x for x in tp if x[0].startswith("tp_") and x[0] != "tp_check"]) >= 2
+    for name, _, env in tp:
+        assert env["NANOSERVE_TP_LOCAL_ARGMAX"] == "0", name

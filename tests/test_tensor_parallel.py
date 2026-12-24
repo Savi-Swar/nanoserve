@@ -116,6 +116,13 @@ def _free_port() -> int:
 def test_tp2_matches_unsharded(fused, merge, vocab, monkeypatch):
     # spawned ranks inherit the environment
     monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", "1" if vocab else "0")
+    # the split head takes the local argmax by default at two ranks; the
+    # merged case keeps the full gather covered (tests/test_tp_graph.py runs
+    # the default)
+    if merge:
+        monkeypatch.setenv("NANOSERVE_TP_LOCAL_ARGMAX", "0")
+    else:
+        monkeypatch.delenv("NANOSERVE_TP_LOCAL_ARGMAX", raising=False)
     ref = _drive(tiny_runner(), fused)
     ctx = mp.get_context("spawn")
     q = ctx.Queue()
