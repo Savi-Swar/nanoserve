@@ -1,0 +1,19 @@
+{
+ "args": {
+  "cmd": "bench",
+  "out": "/kaggle/working/out/bench",
+  "model": "/tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987",
+  "roll_device": "cuda:1",
+  "prompts": 64,
+  "group": 8,
+  "max_tokens": 512,
+  "temperature": 1.0,
+  "seed": 0,
+  "num_blocks": 24000,
+  "hf_batch": 512,
+  "stop_every": 8,
+  "layers": 0,
+  "rounds": 6,
+  "warm_s": 300.0
+ }
+}

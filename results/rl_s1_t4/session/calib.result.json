@@ -1,0 +1,1 @@
+{"runs": {"1e-6": {"rc": 0, "steps": 30, "gpu_left_after": ""}, "3e-6": {"rc": 0, "steps": 30, "gpu_left_after": ""}, "1e-5": {"rc": 0, "steps": 30, "gpu_left_after": ""}}, "minutes": 164.9, "part_minutes": 106.0}

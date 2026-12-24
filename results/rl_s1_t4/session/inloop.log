@@ -1,0 +1,45 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:01,  4.66it/s]Loading weights:  67%|██████▋   | 195/290 [00:00<00:00, 766.52it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 695.02it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:38,  2.94it/s]Loading weights:  84%|████████▍ | 243/290 [00:00<00:00, 701.59it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 580.00it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:41,  2.84it/s]Loading weights:  97%|█████████▋| 280/290 [00:00<00:00, 806.26it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 635.29it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING:huggingface_hub.utils._http:Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files:  43%|████▎     | 3/7 [00:00<00:00, 24.82it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00,  7.94it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00,  8.69it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 18.35it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 18.31it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files:  43%|████▎     | 9/21 [00:00<00:00, 71.81it/s]Fetching 21 files:  86%|████████▌ | 18/21 [00:00<00:00, 80.06it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 85.16it/s]
+/tmp/nanoserve/rl/train.py:226: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot["loss"] += float(loss)
+step 0 reward 0.166 acc 0.166 len 200 roll 29.7s train 40.2s sync 0.21s
+step 1 reward 0.193 acc 0.193 len 188 roll 27.2s train 33.0s sync 0.29s
+step 2 reward 0.197 acc 0.197 len 187 roll 26.6s train 38.5s sync 0.29s
+step 3 reward 0.225 acc 0.225 len 191 roll 52.4s train 37.4s sync 0.29s
+step 4 reward 0.246 acc 0.246 len 210 roll 50.7s train 36.9s sync 0.29s
+step 5 reward 0.357 acc 0.357 len 246 roll 49.4s train 54.5s sync 0.29s
+step 6 reward 0.379 acc 0.379 len 252 roll 49.8s train 56.0s sync 0.29s
+step 7 reward 0.363 acc 0.363 len 262 roll 48.1s train 51.3s sync 0.29s
+step 8 reward 0.326 acc 0.326 len 277 roll 51.2s train 51.6s sync 0.29s
+step 9 reward 0.305 acc 0.305 len 262 roll 30.5s train 44.1s sync 0.29s
+step 10 reward 0.383 acc 0.383 len 263 roll 29.8s train 56.4s sync 0.29s
+step 11 reward 0.320 acc 0.320 len 263 roll 29.2s train 43.2s sync 0.29s
+step 12 reward 0.264 acc 0.264 len 276 roll 31.0s train 49.3s sync 0.29s
+step 13 reward 0.361 acc 0.361 len 261 roll 29.6s train 47.4s sync 0.29s
+step 14 reward 0.473 acc 0.473 len 243 roll 29.0s train 53.7s sync 0.29s
+step 15 reward 0.490 acc 0.490 len 262 roll 46.7s train 53.5s sync 0.29s
+step 16 reward 0.365 acc 0.365 len 252 roll 50.2s train 52.3s sync 0.29s
+step 17 reward 0.488 acc 0.488 len 246 roll 48.0s train 50.5s sync 0.29s
+step 18 reward 0.465 acc 0.465 len 228 roll 51.6s train 41.0s sync 0.29s
+step 19 reward 0.510 acc 0.510 len 226 roll 50.6s train 43.5s sync 0.29s
+step 20 reward 0.436 acc 0.436 len 234 roll 53.6s train 40.6s sync 0.29s
+step 21 reward 0.529 acc 0.529 len 219 roll 28.5s train 41.5s sync 0.29s
+step 22 reward 0.434 acc 0.434 len 224 roll 28.6s train 40.0s sync 0.29s
+step 23 reward 0.482 acc 0.482 len 208 roll 27.8s train 34.7s sync 0.29s

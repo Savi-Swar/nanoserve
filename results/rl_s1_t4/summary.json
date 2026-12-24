@@ -1,0 +1,141 @@
+{
+ "verdict": "nanoserve speeds up the loop",
+ "items": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true
+ },
+ "items_held": 7,
+ "base": {
+  "gsm8k": {
+   "accuracy": 0.38059135708870356,
+   "ci95": [
+    0.354814253222138,
+    0.40561031084154664
+   ],
+   "n": 1319,
+   "mean_len": 168.72630780894616,
+   "boxed_rate": 0.08642911296436695
+  },
+  "math500": {
+   "accuracy": 0.168,
+   "ci95": [
+    0.136,
+    0.2
+   ],
+   "n": 500,
+   "mean_len": 355.788,
+   "boxed_rate": 0.44
+  },
+  "item1": true,
+  "item2": true
+ },
+ "bench": {
+  "max_reserved_gb": {
+   "nanoserve": 12.869140625,
+   "hf": 12.869140625
+  },
+  "rounds": 6,
+  "ratio_by_round": [
+   1.9078053199546223,
+   1.8759802845505158,
+   1.8448422266456612,
+   1.7712000240378825,
+   1.9038103743666497,
+   1.7078898286047208
+  ],
+  "ratio_median": 1.8604112555980885,
+  "ratio_in_band": true,
+  "order_medians": [
+   1.8599283241121858,
+   1.8608943757859666
+  ],
+  "nanoserve_tok_s": [
+   3320.4802268656326,
+   3640.539472960568
+  ],
+  "hf_tok_s": [
+   1813.0447868950291,
+   1958.1432607449738
+  ],
+  "len_per_row": {
+   "nanoserve": 182.7578125,
+   "hf": 187.27376302083334
+  },
+  "len_ratio": 1.024710027216119,
+  "accuracy": {
+   "nanoserve": 0.16829427083333334,
+   "hf": 0.1689453125
+  },
+  "item3": true,
+  "item4": true
+ },
+ "inloop": {
+  "steps": 24,
+  "schedule_ok": true,
+  "step_s_mean": {
+   "nanoserve": 72.97157892954534,
+   "hf": 97.91404384300004
+  },
+  "rollout_s_mean": {
+   "nanoserve": 28.89214488609082,
+   "hf": 50.19562432375002
+  },
+  "train_s_mean": {
+   "nanoserve": 43.79040244581822,
+   "hf": 47.42910103641666
+  },
+  "gpu_hours_per_step": {
+   "nanoserve": 0.040539766071969636,
+   "hf": 0.054396691023888916
+  },
+  "step_ratio": 1.3418106786141608,
+  "rollout_ratio": 1.7373450299951618,
+  "sync_s_median": 0.28919410100002096,
+  "sync_share": 0.003978371785581721,
+  "item5": true,
+  "item6": true
+ },
+ "calib": {
+  "runs": {
+   "1e-6": {
+    "complete": true,
+    "reward": 0.55546875,
+    "len": 177.7681640625,
+    "best5": 0.580859375,
+    "collapsed": false
+   },
+   "3e-6": {
+    "complete": true,
+    "reward": 0.602734375,
+    "len": 231.2544921875,
+    "best5": 0.635546875,
+    "collapsed": false
+   },
+   "1e-5": {
+    "complete": true,
+    "reward": 0.4576171875,
+    "len": 257.7662109375,
+    "best5": 0.55234375,
+    "collapsed": false
+   }
+  },
+  "pick": "3e-6",
+  "fallback": false
+ },
+ "rcs": {
+  "base": 0,
+  "bench": 0,
+  "inloop": 0
+ },
+ "calib_rcs": {
+  "1e-6": 0,
+  "3e-6": 0,
+  "1e-5": 0
+ },
+ "tests_ok": true
+}
