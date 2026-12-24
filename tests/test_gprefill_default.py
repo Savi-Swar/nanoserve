@@ -587,13 +587,13 @@ LATER = {
         " them on a path without lp_out is refused",
     ),
     "server/request.py": (
-        "0000000000000000000000000000000000000000",
+        "bf0171c71c0eec40c12c5734b87e132a7aaa7dc0",
         "SamplingParams.logprobs (off by default) and Request.output_logprobs"
         " (empty unless asked): sampling log-probs for the RL rollouts, which"
         " no greedy session asks for",
     ),
     "bench/gprefill_diag.py": (
-        "0000000000000000000000000000000000000000",
+        "9332f307c8b981f173dd1e51304fd38c9cfb93b5",
         "its _sample_batch wrapper passes on extra arguments (the log-probs"
         " box); what it records is unchanged",
     ),
