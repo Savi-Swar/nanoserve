@@ -125,3 +125,37 @@ bands and the go line are unchanged.
   cap, the session is void and is run again.
 - **The wrapper** now removes vLLM's venv from Kaggle's output folder when
   the session ends or is stopped.
+
+## Addendum 2 (2026-12-24, after session 1, before the second pin)
+
+Session 1 ran on 2026-12-24 at commit 262265ed and is void: 0 of 4 items
+by the scorer. Its files are in results/prefix_ceiling_t4/s1. The text
+above, the scorer, the bands and the go rule are unchanged.
+
+- **What failed.** `attn_sweep` exited 1 within half a minute. Triton
+  refused one of the ten extra variants: it needs 73,728 bytes of shared
+  memory and a T4 allows 65,536. The log does not name the variant. The
+  part wrote no sweep file, so items 2 and 3 had nothing to read. The first
+  addendum named this risk.
+- **What ran.** Setup, the GPU tests (43 passed, none skipped) and the step
+  profile each ended rc 0. The session took 5.8 minutes, about 0.10 GPU
+  hours.
+- **What session 1 showed, seen before session 2.** Its step profile at
+  batch 32 read 22.42 ms at 80 tokens (22.25 to 22.59) and 27.05 ms at 396
+  (26.80 to 27.37): 4.63 ms more, ranges apart. That is inside item 4's
+  band and above the 2.0 ms narrow-go line. It scores nothing, because the
+  session is void, and session 2 measures it again. The kernel ceiling,
+  the other half of the go rule, is still unmeasured.
+- **Session 2.** The same parts, scorer, bands and go rule. One change: the
+  sweep times the served kernels alone (`unfused`, `fused`, `fused_gqa`,
+  `attn_only`) and leaves the ten variants out. The scorer reads
+  `fused_s1` and nothing else from the sweep, so no scored cell changes. A
+  T4 has compiled and timed those four in this benchmark before
+  (results/fused_attn_micro_t4_short.json). The wrapper sets
+  `NANOSERVE_ATTN_SWEEP_VARIANTS` to empty; without it repro_t4 runs the
+  ten as before.
+- **Still new on a T4:** rows sharing a 320-token prefix in this benchmark.
+  They run the same kernels over another block table. If they fail,
+  session 2 is void too.
+- **The stop.** The walk over the process table now skips a pid it has
+  already listed, and a test kills a real two-level tree.

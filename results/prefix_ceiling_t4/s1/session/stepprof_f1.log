@@ -1,0 +1,83 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:10,  1.35it/s]Loading weights:  51%|█████     | 172/338 [00:00<00:00, 273.09it/s]Loading weights:  78%|███████▊  | 265/338 [00:01<00:00, 285.43it/s]Loading weights:  98%|█████████▊| 330/338 [00:01<00:00, 276.06it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 239.34it/s]
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory
+environment: {
+  "date": "2026-12-24T23:28+00:00",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch": "2.15.0+cu132",
+  "git": "262265ed",
+  "git_dirty": false,
+  "bench_lock": null,
+  "bg_work": null,
+  "fused_attn": "1",
+  "load_avg": [
+    3.32275390625,
+    2.35791015625,
+    1.12646484375
+  ],
+  "foreign_cpu": [],
+  "foreign_mem": [],
+  "swap_used_mb": 0.0,
+  "mem_available_mb": 0.0
+}
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+USDT:2026-12-24 23:29:12 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-24 23:29:12 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 13.82 ms in 197 calls; GPU busy 15.6 of 16.3 ms; top kernels: void cutlass::Kernel2<cutlass_75_wmma_te 13.82; _fused_rope_kv_attn_kernel 1.20; triton_red_fused__to_copy_add_mean_mul_p 0.19; void cublasLt::splitKreduce_kernel<32, 1 0.18
+paged_fused_graph_compiled B=8: 16.3 ms/step -> 490.7 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 16.2 ms; CPU 17.1 ms, 42 aten calls
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+USDT:2026-12-24 23:29:21 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-24 23:29:21 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 17.85 ms in 197 calls; GPU busy 22.1 of 22.4 ms; top kernels: turing_fp16_s1688gemm_fp16_256x64_sliced 8.38; turing_fp16_s1688gemm_fp16_128x64_sliced 7.09; _fused_rope_kv_attn_kernel 3.25; turing_fp16_s1688gemm_fp16_64x64_sliced1 0.99
+paged_fused_graph_compiled B=32: 22.4 ms/step -> 1427.2 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 22.6 ms; CPU 23.1 ms, 40 aten calls
+USDT:2026-12-24 23:29:26 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-24 23:29:26 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 13.94 ms in 197 calls; GPU busy 17.5 of 17.9 ms; top kernels: void cutlass::Kernel2<cutlass_75_wmma_te 13.94; _fused_rope_kv_attn_kernel 2.94; triton_red_fused__to_copy_add_mean_mul_p 0.21; void cublasLt::splitKreduce_kernel<32, 1 0.20
+paged_fused_graph_compiled B=8: 17.9 ms/step -> 446.7 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 17.9 ms; CPU 18.1 ms, 42 aten calls
+USDT:2026-12-24 23:29:34 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-24 23:29:34 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop
+[off rep 0]   GEMM 17.83 ms in 197 calls; GPU busy 26.6 of 27.1 ms; top kernels: turing_fp16_s1688gemm_fp16_256x64_sliced 8.37; _fused_rope_kv_attn_kernel 7.79; turing_fp16_s1688gemm_fp16_128x64_sliced 7.10; turing_fp16_s1688gemm_fp16_64x64_sliced1 0.96
+paged_fused_graph_compiled B=32: 27.1 ms/step -> 1182.8 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 27.2 ms; CPU 27.3 ms, 40 aten calls
+
+| engine | B | step ms mean (min–max) | tok/s | gather ms | forward ms | scatter ms | other ms | CPU ms/step | aten calls/step (nested) |
+|---|---|---|---|---|---|---|---|---|---|
+| paged_fused_graph_compiled | 8 | 16.3 (16.1–16.7) | 490.7 | 0.0 | 0.0 | 0.0 | 16.2 | 17.1 | 42 |
+| paged_fused_graph_compiled | 32 | 22.4 (22.3–22.6) | 1427.2 | 0.0 | 0.0 | 0.0 | 22.6 | 23.1 | 40 |
+| paged_fused_graph_compiled | 8 | 17.9 (17.8–18.3) | 446.7 | 0.0 | 0.0 | 0.0 | 17.9 | 18.1 | 42 |
+| paged_fused_graph_compiled | 32 | 27.1 (26.8–27.4) | 1182.8 | 0.0 | 0.0 | 0.0 | 27.2 | 27.3 | 40 |
+
+top ops, paged_fused_graph_compiled B=32 (per step):
+  cudaDeviceSynchronize                    total   21.44 ms  self   21.44 ms  x3
+  cudaGraphLaunch                          total    0.76 ms  self    0.76 ms  x1
+  aten::copy_                              total    0.71 ms  self    0.06 ms  x7
+  aten::to                                 total    0.65 ms  self    0.01 ms  x3
+  aten::_to_copy                           total    0.64 ms  self    0.01 ms  x2
+  Activity Buffer Request                  total    0.55 ms  self    0.55 ms  x0
+  cudaMemcpyAsync                          total    0.08 ms  self    0.08 ms  x5
+  aten::argmax                             total    0.05 ms  self    0.03 ms  x1
+
+wrote /kaggle/working/out/stepprof_f1.json

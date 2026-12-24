@@ -270,6 +270,10 @@ ATTN_SWEEP = (
     "tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8"
 )
 # bench.ttft_spans arms, first order; the second runs them reversed
+# what attn_sweep times next to the served kernels: ATTN_SWEEP, or the
+# variants named in NANOSERVE_ATTN_SWEEP_VARIANTS (set and empty: the served
+# kernels alone; a variant one card cannot compile fails the whole part)
+SWEEP_VARIANTS = os.environ.get("NANOSERVE_ATTN_SWEEP_VARIANTS", ATTN_SWEEP).split()
 TTFT_ARMS = (
     "nanoserve_default nanoserve_default_gprefill nanoserve_prefix_default "
     "vllm vllm_nopc"
@@ -690,7 +694,8 @@ def main() -> int:
             "attn_sweep",
             f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
             f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --splits 1 2 4 "
-            f"--variants {ATTN_SWEEP} --out {OUT}/attn_sweep.json",
+            + (f"--variants {' '.join(SWEEP_VARIANTS)} " if SWEEP_VARIANTS else "")
+            + f"--out {OUT}/attn_sweep.json",
         )
     if "stepprof" in PARTS:
         for flag in STEPPROF_FLAGS:

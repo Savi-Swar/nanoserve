@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -215,9 +216,11 @@ def test_the_wrapper_runs_the_predicted_parts(monkeypatch):
         "NANOSERVE_REPO": "/tmp/nanoserve-repro",
         "NANOSERVE_CUDA_TESTS": "tests/test_fused_rope_attention.py",
         "NANOSERVE_STEPPROF_FLAGS": "1",
+        "NANOSERVE_ATTN_SWEEP_VARIANTS": "",
     }
     assert w.SESSION_S == 5400
     env = w.run_env(SHA)
+    assert env["NANOSERVE_ATTN_SWEEP_VARIANTS"] == ""
     assert env["NANOSERVE_SHA"] == SHA and env["NANOSERVE_PARTS"] == w.PARTS
     assert "NANOSERVE_FUSED_ATTN" not in env and "VIRTUAL_ENV" not in env
     assert not [k for k in env if k.startswith("UV_")]
@@ -394,6 +397,16 @@ def test_descendants_reads_the_parent_chain_from_proc(tmp_path):
     assert w.descendants(21, proc=str(tmp_path)) == []
 
 
+def test_descendants_ends_on_a_cycle_and_lists_a_pid_once(tmp_path):
+    """No real process table has one; a walk that met one would never end."""
+    w = _wrapper()
+    for pid, ppid in {40: 41, 41: 40, 42: 41}.items():
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / "stat").write_text(_stat(pid, "python", ppid))
+    assert w.descendants(40, proc=str(tmp_path)) == [41, 42]
+    assert sorted(w.descendants(41, proc=str(tmp_path))) == [40, 42]
+
+
 CHILD = (
     "import subprocess, sys\n"
     "p = subprocess.Popen(['sleep', '60'], start_new_session=True)\n"
@@ -439,6 +452,57 @@ def test_kill_tree_reaches_a_command_in_its_own_session(monkeypatch, proc):
         child.wait()
     # this test's own process is no one's descendant here
     assert os.getpid() not in w.descendants(os.getpid())
+
+
+CHILD2 = (
+    "import subprocess, sys\n"
+    "p = subprocess.Popen(['sh', '-c', 'sleep 60 & echo $!; wait'],\n"
+    "                     start_new_session=True, stdout=subprocess.PIPE, text=True)\n"
+    "print(p.pid, p.stdout.readline().strip(), flush=True)\n"
+    "print(p.wait(), flush=True)\n"
+    "sys.stdin.read()\n"
+)
+
+
+def _gone(pid: int, seconds: float = 10.0) -> bool:
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_kill_tree_kills_every_level_under_the_child():
+    """repro_t4's command is a shell with children of its own: the shell
+    and what it started both go, the shell listed first."""
+    w = _wrapper()
+    child = subprocess.Popen(
+        [sys.executable, "-c", CHILD2],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    shell = sleeper = None
+    try:
+        shell, sleeper = map(int, child.stdout.readline().split())
+        assert os.getpgid(shell) != os.getpgid(child.pid)
+        assert w.descendants(child.pid) == [shell, sleeper]
+        assert w.kill_tree(child.pid) == [shell, sleeper]
+        assert child.stdout.readline().strip() == str(-signal.SIGKILL)
+        assert _gone(sleeper), "the shell's own child outlived the kill"
+        assert child.poll() is None and w.descendants(child.pid) == []
+    finally:
+        child.kill()
+        child.wait()
+        for pid in (shell, sleeper):
+            if pid:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
 
 
 def test_run_capped_kills_the_group_at_the_cap(tmp_path):
@@ -675,7 +739,7 @@ def test_the_pushed_addendum_is_a_byte_prefix_of_the_doc():
     raw = DOC.read_bytes()
     assert hashlib.sha256(raw[:PUSHED2_BYTES]).hexdigest() == PUSHED2_SHA256
     rest = raw[PUSHED2_BYTES:].decode()
-    assert rest == "" or rest.startswith("\n## Addendum (")
+    assert rest.startswith("\n## Addendum 2 (")
 
 
 def test_the_addendums_arithmetic():
@@ -722,3 +786,157 @@ def test_the_addendums_arithmetic():
     assert (s.B, s.CTX_LONG, s.SHARED) == (32, 396, 320)
     assert "A narrow go does not start a served session." in doc
     assert "the session is void and is run again" in doc
+
+
+# ------------------------------------------------------------ session 1 (void)
+
+PIN1 = "262265eda14c04c80d5c4b327c1733b9d21e8ef1"
+S1 = ROOT / "results/prefix_ceiling_t4/s1"
+
+# the doc through the first addendum plus the second, as pushed
+PUSHED3_BYTES = 8408
+PUSHED3_SHA256 = "851e3fe7a6a4a4896934df471639c8ef5a1390b7a83816188fc6ebc5b45294ba"
+
+
+def test_the_second_addendum_is_a_byte_prefix_of_the_doc():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED3_BYTES]).hexdigest() == PUSHED3_SHA256
+    rest = raw[PUSHED2_BYTES:].decode()
+    assert rest.startswith(
+        "\n## Addendum 2 (2026-12-24, after session 1, before the second pin)\n"
+    )
+
+
+def test_session_1_is_void_as_committed():
+    d = s.load_dir(str(S1 / "session"))
+    got = s.score(d, PIN1)
+    assert got == json.loads((S1 / "summary.json").read_text())
+    assert got["verdict"] == "void" and got["items_held"] == 0
+    assert got["sha"] == PIN1 and got["kernel_ceiling"] is None
+    # the pin is the commit, the tree clean, the card a T4: the sweep is why
+    setup = d["setup.result"]
+    assert setup["sha"] == PIN1 and setup["dirty"] == ""
+    assert setup["rc_checkout"] == setup["rc_sync"] == 0 and "T4" in setup["nvidia_smi"]
+    done = json.loads((S1 / "session/done.result.json").read_text())
+    assert done["rc"] == {"cuda": 0, "attn_sweep": 1, "stepprof_f1": 0}
+    assert d["attn_sweep"] is None and not (S1 / "session/attn_sweep.json").exists()
+    # a session with the sweep's rc forced to 0 is void all the same: no cells
+    forced = copy.deepcopy(d)
+    forced["attn_sweep.result"]["rc"] = 0
+    assert s.score(forced, PIN1)["verdict"] == "void"
+
+
+def test_the_second_addendums_figures_are_session_1s():
+    doc = " ".join(DOC.read_text().split())
+    add = doc.split("## Addendum 2 (2026-12-24, after session 1")[1]
+    assert f"at commit {PIN1[:8]} and is void: 0 of 4 items" in doc
+    log = (S1 / "session/attn_sweep.log").read_text()
+    assert (
+        "OutOfResources: out of resource: shared memory, Required: 73728, "
+        "Hardware limit: 65536" in log
+    )
+    assert "needs 73,728 bytes of shared memory and a T4 allows 65,536" in add
+    # the traceback ends in the sweep variants' branch and names none of them
+    assert "fused(c, S, **parse_variant(kind))" in log
+    assert not re.search(r"(ph|gq|tc)_L\d+_w\d+", log)
+    assert "The log does not name the variant." in add
+    res = {
+        n: json.loads((S1 / f"session/{n}.result.json").read_text())
+        for n in ("setup", "cuda", "attn_sweep", "stepprof_f1", "done")
+    }
+    # the sweep's share of the session clock: under half a minute
+    assert 0 < res["attn_sweep"]["minutes"] - res["cuda"]["minutes"] < 0.5
+    assert "exited 1 within half a minute" in add
+    cuda = res["cuda"]
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        43, 0, 0, 0,
+    )  # fmt: skip
+    assert "(43 passed, none skipped)" in add
+    assert res["done"]["minutes"] == 5.7
+    kernel = (S1 / "session/kernel.log").read_text()
+    assert "repro_t4 rc=0 in 5.8 min" in kernel and "took 5.8 minutes" in add
+    last = max(float(t) for t in re.findall(r'"time":([0-9.]+)', kernel))
+    assert f"{last / 3600:.2f}" == "0.10" and "about 0.10 GPU hours" in add
+    d = s.load_dir(str(S1 / "session"))
+    s80, s396 = (
+        s.step(d["stepprof_f1"], s.CTX_SHORT),
+        s.step(d["stepprof_f1"], s.CTX_LONG),
+    )
+    assert (
+        f"read {s80['step_ms_mean']:.2f} ms at 80 tokens "
+        f"({s80['step_ms_min']:.2f} to {s80['step_ms_max']:.2f}) and "
+        f"{s396['step_ms_mean']:.2f} ms at 396 "
+        f"({s396['step_ms_min']:.2f} to {s396['step_ms_max']:.2f}): "
+        f"{s396['step_ms_mean'] - s80['step_ms_mean']:.2f} ms more, ranges apart" in add
+    )
+    more = s396["step_ms_mean"] - s80["step_ms_mean"]
+    assert s396["step_ms_min"] > s80["step_ms_max"]
+    assert s.STEP_BAND[0] <= more <= s.STEP_BAND[1] and more >= 2.0
+    assert "inside item 4's band and above the 2.0 ms narrow-go line" in add
+    assert "It scores nothing" in add and "is still unmeasured" in add
+
+
+def _repro_sweep(tmp_path, variants):
+    """The attn_sweep command repro_t4 builds, with the env variable set to
+    `variants` (None: unset)."""
+    code = f"""
+import importlib.util, json, sys
+s = importlib.util.spec_from_file_location('r', {str(ROOT / "scripts" / "repro_t4.py")!r})
+m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+shells = []
+m.shutil.which = lambda name: "/usr/bin/" + name
+m.sh = lambda cmd, *a, **k: shells.append(cmd) or 0
+m.compare = lambda *a: 0
+m.cleanup = lambda: None
+assert m.main() == 0
+print(json.dumps({{"shells": shells, "sweep": m.ATTN_SWEEP}}))
+"""
+    env = {
+        "NANOSERVE_PARTS": "attn_sweep",
+        "NANOSERVE_OUT": str(tmp_path / "out"),
+        "PATH": "/usr/bin:/bin",
+    }
+    if variants is not None:
+        env["NANOSERVE_ATTN_SWEEP_VARIANTS"] = variants
+    got = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True
+    )
+    assert got.returncode == 0, got.stderr
+    res = json.loads(got.stdout.strip().splitlines()[-1])
+    (cmd,) = [c for c in res["shells"] if "bench.fused_attn_bench micro" in c]
+    return cmd, res["sweep"]
+
+
+def test_session_2_sweeps_the_served_kernels_alone(tmp_path):
+    w = _wrapper()
+    head = (
+        "bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 0 320 "
+        "--batches 8 32 --splits 1 2 4 "
+    )
+    # as the wrapper runs it: no variants
+    cmd, ten = _repro_sweep(tmp_path, w.ENV["NANOSERVE_ATTN_SWEEP_VARIANTS"])
+    assert head + "--out " in cmd and "--variants" not in cmd
+    # unset, repro_t4 runs the ten as before (session 1's command)
+    cmd, _ = _repro_sweep(tmp_path, None)
+    assert head + f"--variants {ten} --out " in cmd and len(ten.split()) == 10
+    s1 = json.loads((S1 / "session/attn_sweep.result.json").read_text())["cmd"]
+    assert f"--splits 1 2 4 --variants {ten} --out " in s1
+    # and any other list is run as given
+    cmd, _ = _repro_sweep(tmp_path, "ph_L64_w4 tc_L32_w4")
+    assert head + "--variants ph_L64_w4 tc_L32_w4 --out " in cmd
+    # without variants the benchmark times the four kernels the addendum
+    # names, and a T4 has timed all four in it before
+    from bench import fused_attn_bench as fab
+
+    kinds = fab.micro_kinds([4], ())
+    assert kinds == ("unfused", "fused", "fused_gqa", "attn_only")
+    doc = " ".join(DOC.read_text().split())
+    assert "(`unfused`, `fused`, `fused_gqa`, `attn_only`)" in doc
+    old = json.loads((ROOT / "results/fused_attn_micro_t4_short.json").read_text())
+    for row in old["rows"]:
+        assert sorted(row["ms_per_step"]) == sorted(f"{k}_s1" for k in kinds)
+    assert "(results/fused_attn_micro_t4_short.json)" in doc
+    assert s.SERVED == "fused_s1" and "reads `fused_s1` and nothing else" in doc
+    assert "sets `NANOSERVE_ATTN_SWEEP_VARIANTS` to empty" in doc

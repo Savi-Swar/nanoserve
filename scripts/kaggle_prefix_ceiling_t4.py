@@ -13,7 +13,9 @@ Clones nanoserve at SHA and runs its scripts/repro_t4.py with
                   fails the part)
       attn_sweep  bench.fused_attn_bench micro at the 1.5B attention shape:
                   contexts 80 and 396, batch 8 and 32, rows unshared and
-                  sharing a 320-token prefix, split 1, 2, 4
+                  sharing a 320-token prefix, split 1, 2, 4; the served
+                  kernels alone (session 1 died on one of repro_t4's ten
+                  extra variants, which the scorer never reads)
       stepprof    bench.stepprof on the compiled engine, batch 8 and 32,
                   contexts 80 and 396, the default per-head kernel
                   (NANOSERVE_FUSED_ATTN=1)
@@ -53,6 +55,8 @@ ENV = {
     "NANOSERVE_REPO": "/tmp/nanoserve-repro",
     "NANOSERVE_CUDA_TESTS": "tests/test_fused_rope_attention.py",
     "NANOSERVE_STEPPROF_FLAGS": "1",
+    # none of repro_t4's sweep variants: the T4 cannot compile one of them
+    "NANOSERVE_ATTN_SWEEP_VARIANTS": "",
 }
 SESSION_S = 5400
 CLONE_S = 300  # the clone and checkout
@@ -91,11 +95,13 @@ def descendants(root: int, proc: str = "/proc") -> list[int]:
         for line in out.splitlines():
             pid, ppid = line.split()
             kids.setdefault(int(ppid), []).append(int(pid))
-    found, todo = [], [root]
+    found, todo, seen = [], [root], {root}
     while todo:
         for k in kids.get(todo.pop(0), []):
-            found.append(k)
-            todo.append(k)
+            if k not in seen:  # a pid read twice, or its own ancestor
+                seen.add(k)
+                found.append(k)
+                todo.append(k)
     return found
 
 
