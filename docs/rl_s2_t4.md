@@ -109,3 +109,19 @@ context, not as a like-for-like comparison.
 - **The gap is measured, not corrected.** Whether a truncated importance
   weight is worth adding is decided from item 4's figures, not before.
 - **Greedy held-out evaluation only.** Sampled pass@k is not measured.
+
+## Addendum (2026-12-24, before the pin, after Verifier 2's review)
+
+The bands and items above are unchanged. Three rules are now stated
+exactly, in the scorer and its tests:
+
+- **Seeds:** "three seeds" means seeds 0, 1 and 2, each once. Three runs
+  of one seed, or a repeated seed, score "not measured", and items 5 and 6
+  are false.
+- **One commit:** item 6 needs all three sessions to have run the same
+  commit, the pinned one: a full 40-hex SHA, equal in every session.
+- **The deadline after a slow setup:** training stops at 3.75 h, or
+  earlier if setup ran long. The stop always leaves the train part's cap
+  15 min after it for the last evaluation. The kernel records the deadline
+  it used.
+

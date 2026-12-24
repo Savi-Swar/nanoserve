@@ -15,7 +15,7 @@ cap (the session stops at SESSION_S):
               seed SEED; greedy held-out evaluation of GSM8K test (1,319)
               and MATH-500 at steps EVAL_AT; the trainer logs the
               sampler-trainer gap every step. The run stops itself after
-              DEADLINE_S of training                             (cap 190 min)
+              DEADLINE_S of training                             (cap 240 min)
 
 Every step and evaluation is written to OUT as it finishes (steps.jsonl,
 evals.jsonl), bundled into a tar.gz rewritten after each part; each part
@@ -206,12 +206,18 @@ def jsonl(path: str) -> list[dict]:
         return []
 
 
-def train_args(d: str, common: str) -> str:
+def deadline_for(cap_s: float) -> int:
+    """Training's own stop: DEADLINE_S, cut after a slow setup so the part's
+    cap still leaves the same room for the last evaluation."""
+    return max(1, int(min(DEADLINE_S, cap_s - (CAPS_S["train"] - DEADLINE_S))))
+
+
+def train_args(d: str, common: str, deadline_s: int = DEADLINE_S) -> str:
     """The rl.run arguments of the scored run (docs/rl_s2_t4.md)."""
     return (
         f"train --out {d} {common} --train-device cuda:0 --backend nanoserve "
         f"--reward exact --steps {STEPS} --lr {LR} --seed {SEED} "
-        f"--eval-at {EVAL_AT} --math500 --deadline-s {DEADLINE_S}"
+        f"--eval-at {EVAL_AT} --math500 --deadline-s {deadline_s}"
     )
 
 
@@ -352,11 +358,12 @@ def main() -> int:
     common = COMMON.format(model=model_path)
     try:
         d = f"{OUT}/train"
+        dl = deadline_for(cap("train"))
         res = run_part(
             "train",
-            train_args(d, common),
+            train_args(d, common, dl),
             model_path,
-            {"seed": int(SEED)},
+            {"seed": int(SEED), "deadline_s": dl},
         )
         res["steps"] = len(jsonl(f"{d}/steps.jsonl"))
         res["evals"] = [

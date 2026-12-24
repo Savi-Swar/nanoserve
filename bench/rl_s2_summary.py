@@ -137,7 +137,11 @@ def score(runs: list[dict]) -> dict:
     seeds = sorted(str(r["seed"]) for r in reps)
     final = [r["accuracy"]["gsm8k"]["100"] for r in reps]
     final_m = [r["accuracy"]["math500"]["100"] for r in reps]
-    have_all = len(reps) == len(SEEDS) and all(x is not None for x in final)
+    # every seed exactly once: three runs of one seed are not three seeds
+    seeds_ok = seeds == [str(x) for x in SEEDS]
+    have_all = seeds_ok and all(x is not None for x in final)
+    # one commit for the three sessions, the pinned one
+    shas = {(r.get("setup") or {}).get("sha") for r in runs}
     gsm_mean = sum(final) / len(final) if have_all else None
     math_mean = (
         sum(final_m) / len(final_m)
@@ -165,8 +169,8 @@ def score(runs: list[dict]) -> dict:
         and _within(gap["abs_mean_median"], GAP_ABS_BAND)
         and gap["kl_k3_median"] <= GAP_K3_MAX
         and gap["outside_clip_frac_median"] <= GAP_CLIP_MAX,
-        "5": len(reps) == len(SEEDS) and not any(r["collapsed"] for r in reps),
-        "6": seeds == [str(s) for s in SEEDS] and all(r["complete"] for r in reps),
+        "5": seeds_ok and not any(r["collapsed"] for r in reps),
+        "6": seeds_ok and len(shas) == 1 and all(r["complete"] for r in reps),
     }
     if not have_all:
         verdict = "not measured"

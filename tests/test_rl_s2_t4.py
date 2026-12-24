@@ -331,3 +331,88 @@ def test_the_kernel_trains_the_predicted_run(monkeypatch):
         "--eval-at": "0,25,50,75,100",
         "--deadline-s": "13500",
     }
+
+
+# after Verifier 2's review of 66afb0a1
+
+
+@pytest.mark.parametrize("seeds", [(0, 1, 1), (0, 0, 0), (1, 2, 2)])
+def test_three_runs_that_are_not_seeds_0_1_and_2_are_not_measured(seeds):
+    out = s.score([_run(seed=x) for x in seeds])
+    assert out["verdict"] == "not measured"
+    assert out["gsm8k_step100_mean"] is None
+    assert not any(out["items"][i] for i in "12356")
+
+
+def test_item_6_needs_one_commit_across_the_three_sessions():
+    runs = _three()
+    for r, c in zip(runs, "abc", strict=True):
+        r["setup"]["sha"] = r["setup"]["sha_pinned"] = c * 40
+    out = s.score(runs)
+    assert not out["items"]["6"]
+    assert out["verdict"] == "zero-RL improves GSM8K in our loop"
+
+
+def test_item_6_needs_a_full_sha_and_exactly_100_steps():
+    runs = _three()
+    runs[0]["setup"]["sha"] = runs[0]["setup"]["sha_pinned"] = "abcdef1"
+    assert not s.score(runs)["items"]["6"]
+    runs = _three()
+    runs[1] = _run(seed=1, steps=101)
+    assert not s.score(runs)["items"]["6"]
+
+
+def test_item_2_reads_the_gsm8k_step0_interval_not_math500s():
+    runs = _three()
+    for e in runs[0]["evals"]:
+        if e["step"] == 0:
+            e["ci95"] = [0.3, 0.53 if e["set"] == "gsm8k" else 0.2]
+    out = s.score(runs)
+    assert out["seeds"][0]["gsm8k_step0_ci95"] == [0.3, 0.53]
+    assert not out["items"]["2"]
+
+
+def test_item_5_window_starts_at_step_90():
+    runs = _three()
+    for st in runs[2]["steps"][90:]:
+        st["completion_len_mean"] = 0.0 if st["step"] == 90 else 33.0
+    # mean over 90-99 is 29.7: collapsed; 91-99 alone would read 33
+    assert not s.score(runs)["items"]["5"]
+
+
+def test_item_5_best_mean_is_over_five_steps():
+    runs = _three()
+    rw = [0.5] * 100
+    rw[40:44] = [1.0] * 4  # best 5-step mean 0.9; a 4-step window reads 1.0
+    rw[90:] = [0.46] * 10  # 0.46 >= 0.45 = 0.9 / 2: not collapsed
+    for st, r in zip(runs[2]["steps"], rw, strict=True):
+        st["reward_mean"] = r
+    out = s.score(runs)
+    assert out["seeds"][2]["best5_reward"] == pytest.approx(0.9)
+    assert out["items"]["5"]
+
+
+def test_the_deadline_leaves_the_cap_room_after_a_slow_setup():
+    from scripts import kaggle_rl_s2 as k
+
+    assert k.deadline_for(k.CAPS_S["train"]) == k.DEADLINE_S == 13500
+    assert k.deadline_for(20000) == 13500
+    assert k.deadline_for(12000) == 11100  # 15 min before the cut cap
+    assert k.deadline_for(100) == 1
+    assert "--deadline-s 11100" in k.train_args("/o", "C", 11100)
+    assert "(cap 240 min)" in k.__doc__ and k.CAPS_S["train"] == 240 * 60
+
+
+def test_the_pushed_prediction_stays_a_byte_prefix():
+    import hashlib
+
+    head = DOC.read_bytes()[:5527]
+    assert hashlib.sha256(head).hexdigest() == (
+        "6bc93c29d42cd6895d5c5bd93c7cf09cd15b28611cc183c6ec999ac8c1b84b53"
+    )
+    doc = " ".join(DOC.read_text().split())
+    assert "## Addendum (2026-12-24, before the pin, after Verifier 2's review)" in doc
+    assert "leaves the train part's cap 15 min after it" in doc
+    from scripts import kaggle_rl_s2 as k
+
+    assert k.CAPS_S["train"] - k.DEADLINE_S == 15 * 60
