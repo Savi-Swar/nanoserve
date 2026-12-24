@@ -405,6 +405,21 @@ def test_descendants_ends_on_a_cycle_and_lists_a_pid_once(tmp_path):
         (tmp_path / str(pid) / "stat").write_text(_stat(pid, "python", ppid))
     assert w.descendants(40, proc=str(tmp_path)) == [41, 42]
     assert sorted(w.descendants(41, proc=str(tmp_path))) == [40, 42]
+    # a table that lists one process twice (two reads of ps can overlap)
+    table = "  60  1\n  61 60\n  62 61\n  61 60\n  62 61\n"
+    ran = []
+
+    def ps(cmd, **kw):
+        ran.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=table)
+
+    real = w.subprocess.run
+    w.subprocess.run = ps
+    try:
+        assert w.descendants(60, proc="/no-such-proc") == [61, 62]
+    finally:
+        w.subprocess.run = real
+    assert ran == [["ps", "-A", "-o", "pid=,ppid="]]
 
 
 CHILD = (
