@@ -626,7 +626,7 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "49f60f771b216052232904e23247a6419574942e",
+        "b84724108042a3ea3261ae5ba4a5cee08e9d599b",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
@@ -651,7 +651,7 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "3ef523693142c760ac819d3fc27c907a1c2de309",
+        "38a7ab5624c446704fe481c608467e8fd7b706ec",
         "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
         " tp_graph_l4 part added (docs/tp_graph.md); the tensor-parallel"
         " parts set NANOSERVE_TP_VOCAB_HEAD=0, the replicated LM head every"
