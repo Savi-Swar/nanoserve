@@ -65,8 +65,52 @@ def test_an_all_greedy_batch_is_unchanged():
     assert torch.equal(_sample_batch(logits, reqs), logits.argmax(-1))
 
 
-def test_fp16_logits_sample_in_fp32():
-    torch.manual_seed(3)
-    logits = torch.tensor([[30.0, 29.0, -60000.0]]).half()
-    toks = _sample_rows(logits.expand(1000, -1).clone(), [_req()] * 1000)
-    assert set(toks.tolist()) <= {0, 1} and (toks == 1).any()
+def test_fp16_logits_sample_in_fp32(monkeypatch):
+    """The temperature divide and the softmax run in fp32: fp16 logits of
+    60000 at temperature 0.5 overflow fp16 (120000 > 65504), and the
+    probabilities handed to multinomial are fp32 and equal
+    softmax(logits.float() / T)."""
+    logits = torch.tensor([[60000.0, 59968.0, 0.0], [1.0, 2.0, 3.0]]).half()
+    seen = []
+    real = torch.multinomial
+
+    def spy(probs, n, *a, **k):
+        seen.append(probs.detach().clone())
+        return real(probs, n, *a, **k)
+
+    monkeypatch.setattr(torch, "multinomial", spy)
+    reqs = [_req(0.5), _req(1.3)]
+    toks = _sample_rows(logits, reqs)
+    want = torch.softmax(logits.float() / torch.tensor([[0.5], [1.3]]), -1)
+    assert seen[0].dtype == torch.float32 and torch.equal(seen[0], want)
+    assert toks[0] == 0
+
+
+def test_each_row_samples_with_its_own_temperature_and_top_p():
+    """One batch, four configurations interleaved row by row: every row
+    follows its own temperature and nucleus, not row 0's."""
+    torch.manual_seed(4)
+    logits = torch.tensor([[2.0, 1.0, 0.0, -1.0]])
+    configs = [(0.5, 1.0), (2.0, 1.0), (1.0, 0.7), (0.0, 1.0)]
+    n = 8000
+    reqs = [
+        Request(
+            i,
+            "",
+            SamplingParams(temperature=configs[i % 4][0], top_p=configs[i % 4][1]),
+        )
+        for i in range(4 * n)
+    ]
+    toks = _sample_rows(logits.expand(4 * n, -1).clone(), reqs)
+    for k, (t, p) in enumerate(configs):
+        got = torch.bincount(toks[k::4], minlength=4).float() / n
+        if t == 0.0:
+            assert got[0] == 1.0
+            continue
+        want = torch.softmax(logits[0] / t, -1)
+        if p < 1.0:
+            keep = (torch.cumsum(want, -1) - want) <= p
+            want = torch.where(keep, want, torch.zeros_like(want))
+            want = want / want.sum()
+        sd = (want * (1 - want) / n).sqrt()
+        assert ((got - want).abs() <= 4 * sd + 1e-4).all(), (t, p, got, want)
