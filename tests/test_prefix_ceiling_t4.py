@@ -381,7 +381,9 @@ def test_descendants_reads_the_parent_chain_from_proc(tmp_path):
         (tmp_path / str(pid) / "stat").write_text(
             _stat(pid, names.get(pid, "python"), ppid)
         )
-    (tmp_path / "self").mkdir()  # not a pid
+    # not a pid, and it has a stat file, as /proc/self does
+    (tmp_path / "self").mkdir()
+    (tmp_path / "self" / "stat").write_text(_stat(10, "python", 1))
     (tmp_path / "99").mkdir()  # gone since the listing: no stat file
     got = w.descendants(10, proc=str(tmp_path))
     assert sorted(got) == [11, 12, 13, 30]
