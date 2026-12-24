@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "b14ebfc65742908ac688e7ea3079e1552db19bf5",
+        "34df681358dab5a0f0496828ed2671d31504944b",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -552,7 +552,8 @@ LATER = {
         " NANOSERVE_TP_LOCAL_ARGMAX=0 turns it off), which no"
         " single-device session reaches (docs/tp_local_argmax.md); the batched"
         " admit and decode step record sampling log-probs for requests with"
-        " SamplingParams.logprobs (off by default; _admit_row, _take_tokens)",
+        " SamplingParams.logprobs (off by default; _admit_row, _take_tokens),"
+        " and can_overlap is False for a batch with such a row",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
     # moved into a helper, the same in-place call, and a graph break under
