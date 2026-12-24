@@ -90,16 +90,26 @@ def test_nans_and_minus_inf_rows_match_torch_argmax():
 
 
 def test_the_switch(monkeypatch):
-    for v, want in [(None, False), ("", False), ("1", True), ("ON", True),
-                    ("yes", True), ("0", False), ("off", False)]:  # fmt: skip
+    """Unset or empty: on at two ranks (the measured size,
+    docs/tp_argmax_alt_t4.md), off at any other; 0 turns it off and 1 on at
+    any size."""
+    assert ta.DEFAULT_WORLDS == (2,)
+    for v, world, want in [
+        (None, 2, True), ("", 2, True), ("  ", 2, True),
+        (None, 4, False), ("", 3, False), (None, 8, False),
+        ("1", 2, True), ("ON", 4, True), ("yes", 8, True),
+        ("0", 2, False), ("off", 2, False), ("No", 4, False),
+    ]:  # fmt: skip
         if v is None:
             monkeypatch.delenv(ta.ENV, raising=False)
         else:
             monkeypatch.setenv(ta.ENV, v)
-        assert ta.local_argmax_on() is want
+        assert ta.local_argmax_on(world) is want, (v, world)
+    monkeypatch.delenv(ta.ENV, raising=False)
+    assert ta.local_argmax_on() is True  # world defaults to 2
     monkeypatch.setenv(ta.ENV, "2")
     with pytest.raises(ValueError):
-        ta.local_argmax_on()
+        ta.local_argmax_on(2)
 
 
 def test_enable_and_ids_mode_on_a_split_head():
@@ -338,6 +348,27 @@ def test_the_switch_reaches_the_state_from_the_environment(monkeypatch):
     assert (
         got[0][2] and got[0][3] == "LocalArgmaxHead" and got[1][1] == "LocalArgmaxHead"
     )
+
+
+def test_the_default_and_the_off_switch_reach_both_ranks(monkeypatch):
+    """Unset: the state at two ranks takes the local argmax, on both ranks'
+    heads. NANOSERVE_TP_LOCAL_ARGMAX=0: the full gather. On the greedy
+    fixtures (fused and not) the tokens are identical, and identical to one
+    process."""
+    monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", "1")
+    for fused in (False, True):
+        ref = _drive(tiny_runner(), fused)
+        monkeypatch.delenv(ta.ENV, raising=False)
+        on = _spawn(_serve_proc, (fused, None, False))
+        monkeypatch.setenv(ta.ENV, "0")
+        off = _spawn(_serve_proc, (fused, None, False))
+        out_on, ids_on, local_on, head_on, total = on[0]
+        out_off, ids_off, local_off, head_off, _ = off[0]
+        assert local_on and head_on == on[1][1] == "LocalArgmaxHead"
+        assert not local_off and head_off == off[1][1] == "VocabParallelHead"
+        assert ids_on == total >= 10 and ids_off == 0
+        assert out_on == out_off == ref
+        assert on[1][0] == off[1][0] == 0  # no worker mismatches
 
 
 def test_local_argmax_needs_tensor_parallel():

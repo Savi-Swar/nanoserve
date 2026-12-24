@@ -354,13 +354,18 @@ class PagedBatchState:
             tp.register(self)
         # greedy decode steps on the vocabulary-split head take each rank's
         # argmax and gather (value, index) pairs, not the logits
-        # (server/tp_argmax.py). None reads NANOSERVE_TP_LOCAL_ARGMAX (off by
-        # default); rank 0 sends what it resolved in "init"
+        # (server/tp_argmax.py). None reads NANOSERVE_TP_LOCAL_ARGMAX (on by
+        # default at two ranks, 0 turns it off); rank 0 sends what it
+        # resolved in "init"
         self.local_argmax = False
         if tp is not None and tp.world > 1 and getattr(model, "lora", None) is None:
             from . import tp_argmax
 
-            want = tp_argmax.local_argmax_on() if local_argmax is None else local_argmax
+            want = (
+                tp_argmax.local_argmax_on(tp.world)
+                if local_argmax is None
+                else local_argmax
+            )
             self.local_argmax = bool(want) and tp_argmax.enable(model.model, tp.rank)
         if local_argmax and not self.local_argmax:
             raise ValueError(

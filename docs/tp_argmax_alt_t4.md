@@ -377,3 +377,21 @@ Every part returned rc 0, and the hard stop did not fire. The data is in
 - **That proposal goes to Control** as its own change.
 - **This outcome changes no default:** `NANOSERVE_TP_LOCAL_ARGMAX` stays
   off unless set.
+
+## The default (2026-12-24, after the outcome)
+
+Control approved the default-on change the outcome allowed, as its own PR,
+scoped to what this study measured.
+
+- **On by default at two ranks:** `local_argmax_on` reads an unset or empty
+  `NANOSERVE_TP_LOCAL_ARGMAX` as on when the tensor-parallel group has two
+  ranks, and off at any other size.
+- **Off switch:** `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off. `=1` turns it
+  on at any size.
+- **Unchanged:**
+  - a step with a sampled or constrained row, and every prefill, gathers the
+    full logits;
+  - with one GPU there is no split head.
+
+The outcome above, "This outcome changes no default", described the outcome
+PR. This section records the change that followed it.

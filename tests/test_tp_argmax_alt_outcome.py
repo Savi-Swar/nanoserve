@@ -249,20 +249,32 @@ def test_against_the_first_session():
     assert f"B's were {-sm['untouched_drift_ms']:.2f} ms slower" in out
 
 
-def test_the_switch_stays_off_until_its_own_change():
+def test_the_switch_and_the_default_that_followed(monkeypatch):
+    """The outcome allowed a default-on proposal and changed nothing itself;
+    the change that followed turned it on at two ranks, with 0 to turn it
+    off (tests/test_tp_argmax.py pins the switch)."""
     sm, out = _summary(), _outcome()
     assert sm["switch"] == "a default-on change may be proposed"
     assert sm["items"]["3_busy_saved_in_band"]
     assert "**That proposal goes to Control** as its own change." in out
-    assert "`NANOSERVE_TP_LOCAL_ARGMAX` stays off unless set." in out
-    assert local_argmax_on() is False or __import__("os").environ.get(
-        "NANOSERVE_TP_LOCAL_ARGMAX"
+    raw = DOC.read_text()
+    after = " ".join(
+        raw[raw.index("## The default (2026-12-24, after the outcome)") :].split()
     )
+    assert "`NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off." in after
+    assert "and off at any other size" in after
+    monkeypatch.delenv("NANOSERVE_TP_LOCAL_ARGMAX", raising=False)
+    assert local_argmax_on(2) is True and local_argmax_on(4) is False
+    monkeypatch.setenv("NANOSERVE_TP_LOCAL_ARGMAX", "0")
+    assert local_argmax_on(2) is False
     readme = " ".join((ROOT / "README.md").read_text().split())
-    assert (
-        "The local argmax for greedy steps under tensor parallel is off by default"
-        in readme
-    )
+    for t in (
+        "The local argmax for greedy steps under tensor parallel is on by default at two ranks",
+        "`NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off",
+        "A step with a sampled or constrained row, and every prefill, gathers the full logits as before.",
+        "With one GPU there is no split head, so nothing changes.",
+    ):
+        assert t in readme, t
 
 
 def test_the_readme_bullet():

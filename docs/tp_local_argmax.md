@@ -108,3 +108,17 @@ the ids steps.
   step at 7B batch 32 by PR 109's step A/B. Not measured yet.
 - **Greedy only:** sampled and constrained traffic takes the full gather.
   A batch with one sampled row takes it for every row.
+
+## Status since (2026-12-24)
+
+- **Two Kaggle sessions have measured it on two T4s.**
+  [docs/tp_local_argmax_t4.md](tp_local_argmax_t4.md) found no measurable
+  per-step saving across separate runs.
+  [docs/tp_argmax_alt_t4.md](tp_argmax_alt_t4.md) alternated both arms in
+  one process after a steady warm-up and found 0.93 ms of GPU time saved a
+  step.
+- **The default:** on at two ranks since Control's approval after the second
+  session. `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off. Other sizes stay off
+  unless `=1`.
+- **Unchanged:** sampled and constrained steps, and prefill, still take the
+  full gather.

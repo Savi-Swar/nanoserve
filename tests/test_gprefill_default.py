@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "e44356ad2cddbf93395e89b4ec7b905e93ab308d",
+        "a3e95344d77b94a2ed847b0e8469fbc23a80b185",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -548,8 +548,8 @@ LATER = {
         " control (tp.register) when it has one, which no single-device"
         " session has (docs/tp_graph.md); the local argmax under tensor"
         " parallel (local_argmax, ids_step_ok, step(ids=...), ids_from_lead,"
-        " ids_steps; off"
-        " by default, NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on), which no"
+        " ids_steps; on by default at two ranks,"
+        " NANOSERVE_TP_LOCAL_ARGMAX=0 turns it off), which no"
         " single-device session reaches (docs/tp_local_argmax.md)",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
@@ -577,9 +577,9 @@ LATER = {
         " as the step's tokens; logits are sampled as before",
     ),
     "server/tp_argmax.py": (
-        "23699f00c44b0a8d0e5d27dcf3d08c8d74420fd5",
-        "new: the local argmax for tensor parallel, off by default; no"
-        " single-device path imports it",
+        "15321b442106a05486c850192d9a010296b4138d",
+        "new: the local argmax for tensor parallel, on by default at two"
+        " ranks only (0 turns it off); no single-device path imports it",
     ),
     "serve.py": (
         "8eeabd294f2190e6124abfbee26f32ea51d20558",

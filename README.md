@@ -1389,15 +1389,20 @@ generated or mapped to a committed result.
   - **What is still slower:** nanoserve's TPOT stays 2.3 to 3.0 ms above
     vLLM's on the primary host and 6.2 to 7.4 ms above it on the
     replication's.
-- **The local argmax for greedy steps under tensor parallel is off by
-  default** (`NANOSERVE_TP_LOCAL_ARGMAX=1` turns it on). Each rank takes the
-  argmax of its half of the vocabulary and the ranks gather 64 numbers a
-  step instead of the full logits. On Qwen2.5-7B on Kaggle's two T4s,
-  nanoserve against itself in one session
+- **The local argmax for greedy steps under tensor parallel is on by
+  default at two ranks**, where the second session below measured it.
+  `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off, and `=1` turns it on at other
+  sizes, which stay off by default because none was measured. Each rank
+  takes the argmax of its half of the vocabulary and the ranks gather 64
+  numbers a step instead of the full logits. It applies only when every row
+  in the step is greedy and unconstrained. A step with a sampled or
+  constrained row, and every prefill, gathers the full logits as before.
+  With one GPU there is no split head, so nothing changes. On Qwen2.5-7B
+  on Kaggle's two T4s, nanoserve against itself in two sessions
   ([docs/tp_local_argmax_t4.md](docs/tp_local_argmax_t4.md#the-outcome-2026-12-23)):
-  - **Served at concurrency 32:** TPOT p50 fell 0.94 ms (0.74 and 1.14 by
-    order), to 54.11 to 54.91 ms from 55.11 to 55.81, and tok/s rose 1.016x. The
-    ranges do not overlap.
+  - **Served at concurrency 32, first session:** TPOT p50 fell 0.94 ms
+    (0.74 and 1.14 by order), to 54.11 to 54.91 ms from 55.11 to 55.81, and
+    tok/s rose 1.016x. The ranges do not overlap.
   - **Per step, first session:** the gather's kernel time fell from 0.90 to
     0.02 ms. But the step runs' frozen verdict is "no measurable saving",
     with 0.27 ms of GPU time saved. The evidence points to the first
@@ -1412,10 +1417,9 @@ generated or mapped to a committed result.
     pairs positive on both ranks): the on passes ranged 49.89 to 50.24 ms
     a step and the off passes 50.69 to 51.17. Wall time per clean step fell
     0.83 ms: 52.19 to 52.54 ms on, 53.07 to 53.26 off. Neither pair of
-    ranges overlaps. The
-    kernels the switch leaves alone were 0.01 ms a step slower in the on
-    passes. The frozen verdict is
-    "saves GPU time", and the prediction held 7 of 7 items.
+    ranges overlaps. The kernels the switch leaves alone were 0.01 ms a step
+    slower in the on passes. The frozen verdict is "saves GPU time", and the
+    prediction held 7 of 7 items.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x
