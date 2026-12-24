@@ -253,15 +253,15 @@ def test_the_kernel_runs_the_predicted_configuration():
     assert k.REVISION == "060db6499f32faf8b98477b0a26969ef7d8b9987"
     assert "--prompts 64 --group 8" in k.COMMON and "--max-tokens 512" in k.COMMON
     assert "--temperature 1.0" in k.COMMON
-    assert k.SESSION_S == 12600 and k.DEADLINE_S == 10200
+    assert k.SESSION_S == 15000 and k.DEADLINE_S == 13500
     assert k.DEADLINE_S < k.CAPS_S["train"] < k.SESSION_S
     assert "tests/test_rl_s2_t4.py" in k.TESTS
     assert "tests/test_sample_logprobs.py" in k.TESTS
     doc = " ".join(DOC.read_text().split())
     assert "100 GRPO steps at learning rate 3e-6" in doc
-    assert "each session stops at 3.5 h; training stops itself after 2.83 h" in doc
-    assert f"{k.SESSION_S / 3600:.1f} h" == "3.5 h"
-    assert f"{k.DEADLINE_S / 3600:.2f} h" == "2.83 h"
+    assert "each session stops at 4.2 h; training stops itself after 3.75 h" in doc
+    assert f"{k.SESSION_S / 3600:.1f} h" == "4.2 h"
+    assert f"{k.DEADLINE_S / 3600:.2f} h" == "3.75 h"
 
 
 def test_the_kernel_refuses_a_seed_outside_the_three(monkeypatch):
@@ -271,3 +271,32 @@ def test_the_kernel_refuses_a_seed_outside_the_three(monkeypatch):
     monkeypatch.setattr(k, "SEED", "3")
     with pytest.raises(SystemExit, match="SEED must be 0, 1 or 2"):
         k.main()
+
+
+def test_the_session_1_figures_the_doc_quotes():
+    s1 = ROOT / "results/rl_s1_t4/session"
+    rows = [
+        json.loads(x) for x in (s1 / "calib_3e-6/steps.jsonl").read_text().splitlines()
+    ]
+    lens = [r["completion_len_mean"] for r in rows]
+    assert len(rows) == 30
+    assert round(sum(r["step_s"] for r in rows) / 30, 1) == 65.4
+    assert (round(lens[0]), round(min(lens)), lens.index(min(lens))) == (200, 140, 13)
+    assert round(lens[29]) == 246
+    assert round(rows[0]["reward_mean"], 2) == 0.17
+    assert round(sum(r["reward_mean"] for r in rows[20:30]) / 10, 2) == 0.60
+    base = [json.loads(x) for x in (s1 / "base/evals.jsonl").read_text().splitlines()]
+    assert round(sum(e["seconds"] for e in base)) == 91
+    g = next(e for e in base if e["set"] == "gsm8k")
+    assert round(g["accuracy"], 3) == 0.381
+    assert json.loads((s1 / "tests.result.json").read_text())["minutes"] == 1.9
+    doc = " ".join(DOC.read_text().split())
+    for text in (
+        "averaged 65.4 s over 30 steps",
+        "fell from 200 tokens at step 0 to 140 at step 13, then grew to 246 at step 29",
+        "from 0.17 at step 0 to 0.60 over steps 20-29",
+        "took 91 s for both sets",
+        "ended 1.9 min into its session",
+        "The base model scored 0.381",
+    ):
+        assert text in doc, text

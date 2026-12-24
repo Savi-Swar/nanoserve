@@ -64,10 +64,10 @@ LR = "3e-6"
 EVAL_AT = "0,25,50,75,100"
 # training stops itself here (rl.run --deadline-s), leaving the cap room for
 # the evaluation after the last step taken
-DEADLINE_S = 10200
-CAPS_S = {"tests": 480, "train": 11400}
+DEADLINE_S = 13500
+CAPS_S = {"tests": 480, "train": 14400}
 # the cap per session: setup, tests and the train part's cap, in seconds
-SESSION_S = 12600
+SESSION_S = 15000
 SETUP_S = 1200
 HARD_S = SESSION_S + 60
 SMI = (

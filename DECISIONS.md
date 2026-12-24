@@ -245,16 +245,17 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
 - **Default:**
   - **Length:** 100 GRPO steps per seed at the calibrated 3e-6, evaluated at steps 0, 25, 50,
     75 and 100 (docs/rl_s2_t4.md).
-  - **Sessions:** one Kaggle session per seed (about 2.8 h each, capped at 3.5 h), run one
+  - **Sessions:** one Kaggle session per seed (about 2.7 h each, capped at 4.2 h), run one
     after another, so a failure costs one seed, not three.
   - **Checkpoints:** none saved. Session 4 trains seed 0 again with saves at the steps its
     probes need, in the same session as the probes.
 - **Alternatives:**
   - 200 steps per seed (about 5.5 h each: two seeds a week);
-  - all three seeds in one session (about 8.5 h, one failure loses all three);
+  - all three seeds in one session (about 8 h, one failure loses all three);
   - saving step 50 and 100 policies (about 1 GB each in fp16) for session 4.
 - **Why:** 100 steps fit three seeds in one week's share with room to spare, and session 1's
-  3e-6 run raised training reward from 0.17 to 0.60 within 30 steps. Checkpoints would cost the Mac's disk on every
+  3e-6 run raised training reward from 0.17 at step 0 to 0.60 over steps 20-29. Checkpoints
+  would cost the Mac's disk on every
   download (it ran out on 2026-12-24) for a session that can make its own.
 - Savi: ______
 

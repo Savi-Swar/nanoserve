@@ -41,11 +41,12 @@ prediction and frozen with it.
 **Items:**
 
 1. **GSM8K after training:** the mean over the three seeds of the step-100
-   greedy accuracy is within [0.45, 0.60]. The base scored 0.381 in session
-   1. SimpleRL-Zoo (arXiv 2503.18892v3, Table 1) reports 36.7 → 49.5 for
-      Qwen2.5-0.5B, training on GSM8K and MATH. Session 1's calibration at
-      3e-6 raised sampled training reward from 0.17 to 0.60 in 30 steps, and
-      greedy decoding scored well above sampled decoding on the base model.
+   greedy accuracy is within [0.45, 0.60]. The base model scored 0.381 in
+   session 1. SimpleRL-Zoo (arXiv 2503.18892v3, Table 1) reports 36.7 →
+   49.5 for Qwen2.5-0.5B, training on GSM8K and MATH. Session 1's
+   calibration at 3e-6 raised sampled training reward from 0.17 at step 0
+   to 0.60 over steps 20-29, and the base model's greedy GSM8K test score
+   (0.381) is well above that step-0 sampled reward.
 2. **Every seed improves:** each seed's step-100 GSM8K accuracy is above the
    upper end of its own step-0 95% interval.
 3. **MATH-500 after training:** the mean over seeds at step 100 is within
@@ -82,15 +83,20 @@ context, not as a like-for-like comparison.
 
 ## Budget
 
-- **Per seed:** about 2.8 h expected: setup and tests 0.3 h; 100 steps at
-  about 90 s (session 1's 3e-6 run averaged 65 s over 30 steps while its
-  completions grew from 145 to 246 tokens, and they may keep growing);
-  five evaluation points at about 2.5 min.
-- **Caps:** each session stops at 3.5 h; training stops itself after 2.83 h
-  (DEADLINE_S), leaving room for the last evaluation. A run cut short
-  scores "not measured" or fails item 6; it is never re-run under the same
-  prediction without an addendum.
-- **Total:** about 8.5 h expected, 10.5 h at the caps, in the week starting
+- **Per seed:** about 2.7 h expected:
+  - setup and tests: session 1's ended 1.9 min into its session;
+  - 100 steps at about 90 s each: session 1's 3e-6 run averaged 65.4 s
+    over 30 steps, while its mean completion length fell from 200 tokens
+    at step 0 to 140 at step 13, then grew to 246 at step 29. Lengths
+    may keep growing;
+  - five evaluation points at about 1.5 min each: session 1's base
+    evaluation took 91 s for both sets.
+- **Caps:** each session stops at 4.2 h; training stops itself after 3.75 h
+  (DEADLINE_S), leaving room for the last evaluation. That allows steps
+  averaging up to 130 s. A run cut short scores "not measured" or fails
+  item 6; it is never re-run under the same prediction without an
+  addendum.
+- **Total:** about 8 h expected, 12.5 h at the caps, in the week starting
   12-26 (nanoserve's ~15 h). Each session's ledger row is logged before its
   push.
 
