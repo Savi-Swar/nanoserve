@@ -220,3 +220,35 @@ def test_beta_adds_the_kl_and_needs_the_reference():
     assert st.kl == pytest.approx(k)
     with pytest.raises(ValueError):
         grpo.policy_loss(logp, logp, torch.zeros(1), mask, beta=0.1)
+
+
+# --- MATH answers --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "raw,canon",
+    [
+        ("\\left( 3, \\frac{\\pi}{2} \\right)", "(3,\\frac{\\pi}{2})"),
+        ("\\dfrac{1}{2}", "\\frac{1}{2}"),
+        ("\\frac12", "\\frac{1}{2}"),
+        ("90^\\circ", "90"),
+        ("$1,000$", "1000"),
+        ("10\\text{ cm}", "10"),
+        ("p - q", "p-q"),
+        ("\\text{(C)}", "(C)"),
+        ("\\text{east}", "east"),
+        ("5.4 \\text{ cents}", "5.4"),
+        ("\\frac{270}7\\text{ degrees}", "\\frac{270}{7}"),
+    ],
+)
+def test_math_normalize(raw, canon):
+    assert tasks.math_normalize(raw) == canon
+
+
+def test_math_reward_compares_normalized_boxed_answers():
+    p = tasks.Problem("q", tasks.math_normalize("\\left( 3, \\frac{\\pi}{2} \\right)"))
+    assert tasks.math_reward("so \\boxed{(3, \\dfrac{\\pi}{2})}", p) == 1.0
+    assert tasks.math_reward("so \\boxed{(3, \\pi)}", p) == 0.0
+    # string equality, not symbolic: 0.5 is not \frac{1}{2}
+    half = tasks.Problem("q", tasks.math_normalize("\\frac{1}{2}"))
+    assert tasks.math_reward("\\boxed{0.5}", half) == 0.0

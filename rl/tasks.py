@@ -111,3 +111,49 @@ def length_reward(
     `weight` at `cap` (D-R-1, arm 3)."""
     over = max(0, n_tokens - free) / max(1, cap - free)
     return exact_reward(completion, problem) - weight * min(1.0, over)
+
+
+def math_normalize(ans: str) -> str:
+    """A MATH answer in a canonical string form, in the spirit of Hendrycks
+    et al.'s strip_string: remove spaces, \\left/\\right, \\! and dollar
+    signs; \\dfrac and \\tfrac to \\frac; drop a "\\text{...}" unit; plain
+    numbers through normalize(). Equality after this is string equality, not
+    symbolic equivalence: "0.5" and "\\frac{1}{2}" stay different (a stated
+    limit of the MATH-500 scores)."""
+    s = ans.strip()
+    # a trailing unit after a value ("5.4 \text{ cents}"); an answer that
+    # is only text ("\text{east}") keeps it
+    s = re.sub(r"(?<=\S)\s*\\text\{\s*[a-zA-Z ]*\}\s*$", "", s)
+    for a, b in (
+        ("\\left", ""),
+        ("\\right", ""),
+        ("\\!", ""),
+        ("\\,", ""),
+        ("\\;", ""),
+        ("\\dfrac", "\\frac"),
+        ("\\tfrac", "\\frac"),
+        ("^\\circ", ""),
+        ("^{\\circ}", ""),
+        ("$", ""),
+    ):
+        s = s.replace(a, b)
+    s = s.replace(" ", "")
+    s = re.sub(r"\\text\{(.*?)\}", r"\1", s)
+    # \frac12 -> \frac{1}{2}
+    s = re.sub(r"\\frac(\d)(\d)", r"\\frac{\1}{\2}", s)
+    s = re.sub(r"\\frac\{([^{}]*)\}(\d)", r"\\frac{\1}{\2}", s)
+    if s.endswith(".") and not s.endswith("\\."):
+        s = s[:-1]
+    return normalize(s) if re.fullmatch(r"-?[\d,]+(\.\d+)?", s) else s
+
+
+def math_reward(completion: str, problem: Problem) -> float:
+    """1 if the last \\boxed{} (else last number) matches after
+    math_normalize."""
+    boxed = last_boxed(completion)
+    if boxed is None:
+        nums = _NUM.findall(completion)
+        boxed = nums[-1] if nums else None
+    if boxed is None:
+        return 0.0
+    return 1.0 if math_normalize(boxed) == problem.answer else 0.0
