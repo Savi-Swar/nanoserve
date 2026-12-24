@@ -12,10 +12,14 @@ holds lower indices than rank r+1, so this is torch.argmax over the full
 row: the lowest global index of the maximum. A NaN wins, as in
 torch.argmax (the first NaN's index).
 
-Off by default (NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on) until measured.
-When on, PagedBatchState uses it for a decode step only when every row is
-greedy and unconstrained; any other step, and every prefill, gathers the
-full logits as before. The head then returns token ids, shape [..., 1] and
+On by default at two ranks, where it was measured: on Kaggle's two T4s with
+Qwen2.5-7B it saved 0.93 ms of GPU time a step (docs/tp_argmax_alt_t4.md,
+"The outcome"). NANOSERVE_TP_LOCAL_ARGMAX=0 turns it off; =1 turns it on at
+any number of ranks, which stay off by default since none was measured.
+Tensor parallel 1 has no split head, so nothing changes there. When on,
+PagedBatchState uses it for a decode step only when every row is greedy and
+unconstrained; any other step (a sampled or constrained row in the batch),
+and every prefill, gathers the full logits as before. The head then returns token ids, shape [..., 1] and
 dtype long, in place of logits, and batched._sample_batch takes them as the
 step's tokens.
 """
@@ -34,14 +38,19 @@ from .tensor_parallel import VocabParallelHead, head_log_line
 
 ENV = "NANOSERVE_TP_LOCAL_ARGMAX"
 _ON = ("1", "true", "on", "yes")
-_OFF = ("", "0", "false", "off", "no")
+_OFF = ("0", "false", "off", "no")
+# the tensor-parallel sizes where the default is on: those measured
+DEFAULT_WORLDS = (2,)
 
 
-def local_argmax_on() -> bool:
-    """NANOSERVE_TP_LOCAL_ARGMAX: unset or empty is off (the default until
-    a measured session says otherwise); 1/true/on/yes on, 0/false/off/no
-    off; anything else is an error, not a silent default."""
+def local_argmax_on(world: int = 2) -> bool:
+    """NANOSERVE_TP_LOCAL_ARGMAX for a tensor-parallel group of world ranks:
+    unset or empty is the default, on at a measured size (DEFAULT_WORLDS)
+    and off at any other; 1/true/on/yes on, 0/false/off/no off; anything
+    else is an error, not a silent default."""
     v = os.environ.get(ENV, "").strip().lower()
+    if v == "":
+        return world in DEFAULT_WORLDS
     if v in _ON:
         return True
     if v in _OFF:

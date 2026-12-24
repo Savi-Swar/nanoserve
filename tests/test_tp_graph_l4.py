@@ -251,7 +251,12 @@ def test_the_part_runs_both_orders_at_32_with_the_tensor_core_kernel(monkeypatch
     rc = repro_t4.tp_graph_l4()
     assert rc == {"tpg_topo": 0, "tpg_one_first": 0, "tpg_tp_first": 0}
     assert list(rc) == list(tg.STEPS)
-    env = {"NANOSERVE_GRAPH_PREFILL": "1", "NANOSERVE_FUSED_ATTN": "3"}
+    # the replicated LM head the part measured (before 8658d313 split it)
+    env = {
+        "NANOSERVE_GRAPH_PREFILL": "1",
+        "NANOSERVE_FUSED_ATTN": "3",
+        "NANOSERVE_TP_VOCAB_HEAD": "0",
+    }
     extra = "--workload short --concurrency 32 --runs 3 --tp 2"
     assert seen == [
         "tpg_topo",

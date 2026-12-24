@@ -9,6 +9,8 @@ while a batch with a sampled row falls back to the full gather."""
 
 from __future__ import annotations
 
+import os
+import pathlib
 import socket
 
 import pytest
@@ -90,16 +92,26 @@ def test_nans_and_minus_inf_rows_match_torch_argmax():
 
 
 def test_the_switch(monkeypatch):
-    for v, want in [(None, False), ("", False), ("1", True), ("ON", True),
-                    ("yes", True), ("0", False), ("off", False)]:  # fmt: skip
+    """Unset or empty: on at two ranks (the measured size,
+    docs/tp_argmax_alt_t4.md), off at any other; 0 turns it off and 1 on at
+    any size."""
+    assert ta.DEFAULT_WORLDS == (2,)
+    for v, world, want in [
+        (None, 2, True), ("", 2, True), ("  ", 2, True),
+        (None, 4, False), ("", 3, False), (None, 8, False),
+        ("1", 2, True), ("ON", 4, True), ("yes", 8, True),
+        ("0", 2, False), ("off", 2, False), ("No", 4, False),
+    ]:  # fmt: skip
         if v is None:
             monkeypatch.delenv(ta.ENV, raising=False)
         else:
             monkeypatch.setenv(ta.ENV, v)
-        assert ta.local_argmax_on() is want
+        assert ta.local_argmax_on(world) is want, (v, world)
+    monkeypatch.delenv(ta.ENV, raising=False)
+    assert ta.local_argmax_on() is True  # world defaults to 2
     monkeypatch.setenv(ta.ENV, "2")
     with pytest.raises(ValueError):
-        ta.local_argmax_on()
+        ta.local_argmax_on(2)
 
 
 def test_enable_and_ids_mode_on_a_split_head():
@@ -317,11 +329,16 @@ def test_greedy_serving_with_the_local_argmax_is_token_identical(fused, monkeypa
 
 def test_a_sampled_row_falls_back_to_the_full_gather(monkeypatch):
     monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", "1")
+    # unset: the worker's own default would be on, so an off arm that reaches
+    # the worker shows it took rank 0's choice ("init"), not its own
+    monkeypatch.delenv("NANOSERVE_TP_LOCAL_ARGMAX", raising=False)
     on = _spawn(_serve_proc, (True, True, True))
     off = _spawn(_serve_proc, (True, False, True))
     out_on, ids_on, local_on, _, total = on[0]
     out_off, ids_off, local_off, head_off, _ = off[0]
     assert local_on and not local_off and head_off == "VocabParallelHead"
+    # the ranks agree: a worker on another arm would run other collectives
+    assert on[1][1] == "LocalArgmaxHead" and off[1][1] == "VocabParallelHead"
     # same seed, same sampled tokens: the steps with the sampled row ran the
     # full gather either way; the others are greedy and exact
     assert out_on == out_off
@@ -338,6 +355,27 @@ def test_the_switch_reaches_the_state_from_the_environment(monkeypatch):
     assert (
         got[0][2] and got[0][3] == "LocalArgmaxHead" and got[1][1] == "LocalArgmaxHead"
     )
+
+
+def test_the_default_and_the_off_switch_reach_both_ranks(monkeypatch):
+    """Unset: the state at two ranks takes the local argmax, on both ranks'
+    heads. NANOSERVE_TP_LOCAL_ARGMAX=0: the full gather. On the greedy
+    fixtures (fused and not) the tokens are identical, and identical to one
+    process."""
+    monkeypatch.setenv("NANOSERVE_TP_VOCAB_HEAD", "1")
+    for fused in (False, True):
+        ref = _drive(tiny_runner(), fused)
+        monkeypatch.delenv(ta.ENV, raising=False)
+        on = _spawn(_serve_proc, (fused, None, False))
+        monkeypatch.setenv(ta.ENV, "0")
+        off = _spawn(_serve_proc, (fused, None, False))
+        out_on, ids_on, local_on, head_on, total = on[0]
+        out_off, ids_off, local_off, head_off, _ = off[0]
+        assert local_on and head_on == on[1][1] == "LocalArgmaxHead"
+        assert not local_off and head_off == off[1][1] == "VocabParallelHead"
+        assert ids_on == total >= 10 and ids_off == 0
+        assert out_on == out_off == ref
+        assert on[1][0] == off[1][0] == 0  # no worker mismatches
 
 
 def test_local_argmax_needs_tensor_parallel():
@@ -484,3 +522,138 @@ def test_the_graphed_step_replays_the_ids_recording_only_on_ids_steps():
     assert st.ids_steps == 3 and not runner.model.lm_head.ids
     for r in (reqs[0], reqs[2]):
         assert r.output_tokens[1:] == [9, 9, 7, 7, 7]
+
+
+@pytest.mark.parametrize("world", [2, 4])
+def test_the_state_asks_the_switch_for_its_group_size(world, monkeypatch):
+    """PagedBatchState resolves the default for its own tensor-parallel size
+    (off at 4 ranks, unmeasured), not for two ranks."""
+    import types
+
+    from server.paged_exec import PagedBatchState
+
+    seen = []
+
+    class Seen(Exception):
+        pass
+
+    def on(*args, **kw):
+        seen.append((args, kw))
+        raise Seen
+
+    monkeypatch.setattr(ta, "local_argmax_on", on)
+    runner = types.SimpleNamespace(
+        tp=types.SimpleNamespace(rank=0, world=world), lora=None, model=None
+    )
+    with pytest.raises(Seen):
+        PagedBatchState(runner, num_blocks=8, block_size=4)
+    assert seen == [((world,), {})]
+
+
+def test_compare_has_a_full_gather_arm():
+    """nanoserve_default_tp takes the server's default (the local argmax at
+    two ranks); nanoserve_default_tp_fg sets the full gather the earlier
+    tensor-parallel rows measured."""
+    from bench import compare
+
+    a = compare.parse_args(
+        ["--servers", "nanoserve_default_tp", "nanoserve_default_tp_fg",
+         "--workload", "short", "--max-tokens", "128", "--tp", "2"]
+    )  # fmt: skip
+    base = compare.server_spec("nanoserve_default_tp", a, 32)
+    fg = compare.server_spec("nanoserve_default_tp_fg", a, 32)
+    assert fg.cmd == base.cmd
+    assert fg.env == {**base.env, "NANOSERVE_TP_LOCAL_ARGMAX": "0"}
+    assert "NANOSERVE_TP_LOCAL_ARGMAX" not in base.env
+    assert fg.name == base.name + "+full_gather"
+    # the L4 rows' arm: the LM head replicated on every rank
+    a2 = compare.parse_args(
+        ["--servers", "nanoserve_default_tp", "nanoserve_default_tp_rep",
+         "--workload", "short", "--max-tokens", "128", "--tp", "2"]
+    )  # fmt: skip
+    env_before = dict(os.environ)
+    rep = compare.server_spec("nanoserve_default_tp_rep", a2, 32)
+    assert rep.cmd == base.cmd
+    assert rep.env == {**base.env, "NANOSERVE_TP_VOCAB_HEAD": "0"}
+    assert rep.name == base.name + "+replicated_head"
+    assert dict(os.environ) == env_before  # the knob stays in the server's env
+    # every nanoserve arm sets its knobs in its own env, never this process's
+    names = [n for n in compare.SERVERS if n.startswith("nanoserve")]
+    a3 = compare.parse_args(
+        ["--servers", *names, "--workload", "short", "--max-tokens", "128", "--tp", "2"]
+    )
+    for n in names:
+        spec = compare.server_spec(n, a3, 32)
+        assert dict(os.environ) == env_before, n
+        assert spec.env is not os.environ, n
+
+
+def test_repro_t4_tensor_parallel_parts_keep_the_head_replicated():
+    """scripts/repro_t4.py runs HEAD; its tensor-parallel parts reproduce
+    the full-gather rows."""
+    import importlib.util
+
+    path = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "repro_t4.py"
+    spec = importlib.util.spec_from_file_location("repro_t4_fg", path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.REPLICATED_HEAD == {"NANOSERVE_TP_VOCAB_HEAD": "0"}
+    seen = []
+    m.compare = lambda name, servers, engine, extra, env=None: (
+        seen.append((name, extra, env)) or 0
+    )
+    m.profile = lambda name, cmd, env=None, cap_s=None: (
+        seen.append((name, cmd, env)) or 0
+    )
+    m.tp_l4()
+    m.tp_graph_l4()
+    tp = [x for x in seen if "--tp 2" in x[1]]
+    assert {x[0] for x in tp} >= {"tp_check", "tpg_one_first", "tpg_tp_first"}
+    assert len([x for x in tp if x[0].startswith("tp_") and x[0] != "tp_check"]) >= 2
+    for name, _, env in tp:
+        assert env["NANOSERVE_TP_VOCAB_HEAD"] == "0", name
+        assert "NANOSERVE_TP_LOCAL_ARGMAX" not in env, name
+
+
+def test_the_earlier_tensor_parallel_rows_name_the_arm_they_measured():
+    """The L4 tensor-parallel row predates the vocabulary split (a
+    replicated head, no gather: NANOSERVE_TP_VOCAB_HEAD=0); the 7B-on-two-T4s
+    row measured the split head's full gather (NANOSERVE_TP_LOCAL_ARGMAX=0).
+    The README and tp_graph.md say which."""
+    root = pathlib.Path(__file__).resolve().parents[1]
+    lines = (root / "README.md").read_text().splitlines()
+    l4 = [r for r in lines if r.startswith("| Tensor parallel, two GPUs vs one")]
+    t4 = [r for r in lines if r.startswith("| 7B on two T4s vs vLLM")]
+    assert len(l4) == 1 and len(t4) == 1
+    l4, t4 = l4[0].split("|")[1], t4[0].split("|")[1]
+    assert "measured before the LM head was split by vocabulary" in l4
+    assert (
+        "every rank computed the full logits from a replicated head, with no gather"
+        in l4
+    )
+    assert "`NANOSERVE_TP_VOCAB_HEAD=0` reproduces that arm" in l4
+    assert "full logits gather" not in l4 and "LOCAL_ARGMAX" not in l4
+    assert "measured with the full logits gather" in t4
+    assert "`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces that arm" in t4
+    prose = " ".join("\n".join(lines).split())
+    assert (
+        "both arms as they were then (the compiled engine with the tensor-core"
+        " kernel, and a replicated LM head on every rank, before the head was"
+        " split by vocabulary; `NANOSERVE_TP_VOCAB_HEAD=0` reproduces it)"
+    ) in prose
+    doc = " ".join((root / "docs" / "tp_graph.md").read_text().split())
+    i = doc.index(
+        "## Since (2026-12-24): the LM head is split, and the local argmax is"
+        " the default at two ranks"
+    )
+    since = doc[i:]
+    for t in (
+        "The runs above used the engine at their pinned commit (0328ffed),",
+        "before the LM head was split by vocabulary (8658d313): every rank"
+        " computed the full logits from a replicated head, with no gather.",
+        "`NANOSERVE_TP_VOCAB_HEAD=0` reproduces it;",
+        "scripts/l4_tp_graph.py pins its commit.",
+        "so its tensor-parallel parts now set `NANOSERVE_TP_VOCAB_HEAD=0`.",
+    ):
+        assert t in since, t
+    assert "LOCAL_ARGMAX=0` reproduces" not in since

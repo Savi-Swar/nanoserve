@@ -399,10 +399,9 @@ def test_the_local_argmax_arm_is_the_default_tp_arm_with_the_switch_on():
 def _profile(tmp_path, monkeypatch, on):
     from bench import tp_stepprof
 
-    if on:
-        monkeypatch.setenv("NANOSERVE_TP_LOCAL_ARGMAX", "1")
-    else:
-        monkeypatch.delenv("NANOSERVE_TP_LOCAL_ARGMAX", raising=False)
+    # explicit both ways: the default is on at two ranks since the second
+    # session (docs/tp_argmax_alt_t4.md, "The default")
+    monkeypatch.setenv("NANOSERVE_TP_LOCAL_ARGMAX", "1" if on else "0")
     out = tmp_path / f"{'on' if on else 'off'}.json"
     rc = tp_stepprof.main(
         ["--tiny", "--device", "cpu", "--batch", "4", "--max-tokens", "12",
@@ -962,17 +961,19 @@ def test_the_gather_paragraph_against_pr_109():
 
 
 def test_the_switch_stays_off(monkeypatch):
-    """The doc's decision, and the code's default it describes."""
+    """This session's decision, as its doc states it, and the switch off in
+    the session itself. The code's default changed later, after the second
+    session (docs/tp_argmax_alt_t4.md, "The default"; tests/test_tp_argmax.py
+    pins it)."""
     from server import tp_argmax
 
     assert "**The switch stays off by default.**" in _out()
-    monkeypatch.delenv(tp_argmax.ENV, raising=False)
-    assert tp_argmax.local_argmax_on() is False
-    monkeypatch.setenv(tp_argmax.ENV, "")
-    assert tp_argmax.local_argmax_on() is False
-    assert (
-        "Off by default (NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on)" in tp_argmax.__doc__
+    setup = json.loads(
+        (ROOT / "results/tp_local_argmax_t4/session/setup.result.json").read_text()
     )
+    assert setup["local_argmax_on"] == "False"
+    monkeypatch.setenv(tp_argmax.ENV, "0")
+    assert tp_argmax.local_argmax_on(2) is False
 
 
 def test_the_readme_states_both_verdicts():
@@ -986,7 +987,7 @@ def test_the_readme_states_both_verdicts():
     g = sm["allgather_ms"]
     r1, r2 = (sm["tpot_saved_by_round_ms"][k] for k in s.ROUNDS)
     assert (
-        "The local argmax for greedy steps under tensor parallel is off by default"
+        "The local argmax for greedy steps under tensor parallel is on by default at two ranks"
         in readme
     )
     assert (

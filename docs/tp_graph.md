@@ -211,3 +211,21 @@ Reported, not predicted:
   clocks, so the session was about half the 28 minutes estimated. The
   dashboard read $10.39 of credit left before the spawn and $9.75 after,
   $0 in charges: about $0.64. TP work in total: about $3.96 of the $5 cap.
+
+## Since (2026-12-24): the LM head is split, and the local argmax is the default at two ranks
+
+The runs above used the engine at their pinned commit (0328ffed), before
+the LM head was split by vocabulary (8658d313): every rank computed the full
+logits from a replicated head, with no gather. The head is now split by
+vocabulary by default, and since docs/tp_argmax_alt_t4.md ("The default")
+the defaults at two ranks also take the local argmax on greedy steps. So
+"the engine's defaults" no longer names the arm measured here.
+`NANOSERVE_TP_VOCAB_HEAD=0` reproduces it; a replicated head also leaves the
+local argmax off.
+
+- **Pinned reproductions are unaffected:** scripts/l4_tp_graph.py pins its
+  commit.
+- **scripts/repro_t4.py runs HEAD**, so its tensor-parallel parts now set
+  `NANOSERVE_TP_VOCAB_HEAD=0`. Every result they back predates the split:
+  results/tp_check.json, the L4 eager rows (results/tp_l4) and this L4
+  graphed row.

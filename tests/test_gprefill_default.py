@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "e44356ad2cddbf93395e89b4ec7b905e93ab308d",
+        "a3e95344d77b94a2ed847b0e8469fbc23a80b185",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -548,8 +548,8 @@ LATER = {
         " control (tp.register) when it has one, which no single-device"
         " session has (docs/tp_graph.md); the local argmax under tensor"
         " parallel (local_argmax, ids_step_ok, step(ids=...), ids_from_lead,"
-        " ids_steps; off"
-        " by default, NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on), which no"
+        " ids_steps; on by default at two ranks,"
+        " NANOSERVE_TP_LOCAL_ARGMAX=0 turns it off), which no"
         " single-device session reaches (docs/tp_local_argmax.md)",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
@@ -582,9 +582,9 @@ LATER = {
         " a seeded run's tokens can differ from the loop's",
     ),
     "server/tp_argmax.py": (
-        "23699f00c44b0a8d0e5d27dcf3d08c8d74420fd5",
-        "new: the local argmax for tensor parallel, off by default; no"
-        " single-device path imports it",
+        "15321b442106a05486c850192d9a010296b4138d",
+        "new: the local argmax for tensor parallel, on by default at two"
+        " ranks only (0 turns it off); no single-device path imports it",
     ),
     "serve.py": (
         "8eeabd294f2190e6124abfbee26f32ea51d20558",
@@ -631,7 +631,7 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "64c19f700500bbc7a9c80ff06b59f4f1546ed8d8",
+        "b84724108042a3ea3261ae5ba4a5cee08e9d599b",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
@@ -639,7 +639,11 @@ LATER = {
         " server added (docs/tp_graph.md); the vllm_tp_nopc server added,"
         " vllm_spec's tp and kv_blocks off by default, --save-texts off by"
         " default, each cell's ready_s recorded, --warmup-at-concurrency off"
-        " by default (docs/tp7b_vllm.md)",
+        " by default (docs/tp7b_vllm.md); the nanoserve_default_tp_la and"
+        " nanoserve_default_tp_fg servers added, the local argmax set on or"
+        " off in their environment alone (docs/tp_argmax_alt_t4.md); the"
+        " nanoserve_default_tp_rep server added, the LM head kept replicated"
+        ' in its environment alone (docs/tp_graph.md, "Since")',
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
@@ -652,10 +656,12 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "c198b2969b81b3633c548545944b60da5c953ab7",
+        "d7012946b8688dea4697564b2c5bdc5e1cdd985a",
         "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
-        " tp_graph_l4 part added (docs/tp_graph.md); every other part"
-        " unchanged",
+        " tp_graph_l4 part added (docs/tp_graph.md); the tensor-parallel"
+        " parts set NANOSERVE_TP_VOCAB_HEAD=0, the replicated LM head every"
+        " result they back was measured with (before 8658d313); every other"
+        " part unchanged",
     ),
     "server/service.py": (
         "03a1fdcb3d3e6995199c9e283e0829c99e50de4d",

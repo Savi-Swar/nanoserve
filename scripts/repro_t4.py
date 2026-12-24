@@ -390,6 +390,13 @@ TP_ORDERS = {
     "tp_first": "nanoserve_tp nanoserve",
 }
 TP_ENGINE = "paged_fused"
+# every result the tensor-parallel parts back (results/tp_check.json,
+# measured at 1dc0ca0 and added at 7cc38d44; results/tp_l4 at 82126eff and a409f2c1, results/tp_graph_l4 at
+# 0328ffed) was measured before the LM head was split by vocabulary
+# (8658d313): a replicated head on every rank and no gather. HEAD splits it
+# by default, so these parts keep it replicated; a replicated head also
+# leaves the local argmax off (server/tp_argmax.py, enable)
+REPLICATED_HEAD = {"NANOSERVE_TP_VOCAB_HEAD": "0"}
 
 
 def tp_l4() -> dict:
@@ -416,12 +423,18 @@ def tp_l4() -> dict:
         f"bash -c '.venv/bin/python -m bench.tp_check --model {MODEL} --tp 2 "
         "--batch 16 --max-tokens 128 --runs 3 --label l4 && "
         f"mv results/tp_check_l4.json {OUT}/tp_check.json'",
-        UNFUSED,
+        {**UNFUSED, **REPLICATED_HEAD},
         cap_s=2400,
     )
     for order, servers in TP_ORDERS.items():
         name = f"tp_{order}"
-        rc[name] = compare(name, servers, TP_ENGINE, f"{SHORT_8_32} --tp 2", UNFUSED)
+        rc[name] = compare(
+            name,
+            servers,
+            TP_ENGINE,
+            f"{SHORT_8_32} --tp 2",
+            {**UNFUSED, **REPLICATED_HEAD},
+        )
     rc["tp_best_one"] = compare("tp_best_one", "nanoserve", COMPILED, SHORT_8_32, TC)
     return rc
 
@@ -445,7 +458,9 @@ def tp_graph_l4() -> dict:
     )
     for order, servers in TPG_ORDERS.items():
         name = f"tpg_{order}"
-        rc[name] = compare(name, servers, COMPILED, f"{TPG_SHORT} --tp 2", TC)
+        rc[name] = compare(
+            name, servers, COMPILED, f"{TPG_SHORT} --tp 2", {**TC, **REPLICATED_HEAD}
+        )
     return rc
 
 
