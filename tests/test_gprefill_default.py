@@ -588,6 +588,13 @@ LATER = {
         " rank ends through close_process, not destroy_process_group;"
         " --lora-quant (LoRA only, default fp16)",
     ),
+    # the local argmax with both arms in one process (docs/tp_argmax_alt_t4.md),
+    # added for that session; no served path imports it
+    "bench/tp_argmax_alt.py": (
+        "a487283a26e9902a8bc59d5540f4d3292d2da9d2",
+        "added for a later session: both arms of the local argmax in one"
+        " two-rank process, picked per pass with state.step(ids=...)",
+    ),
     # the two-GPU step profiler and the all-reduce bench (docs/tp7b_gap.md),
     # added for the profiling session; no served path imports them
     "bench/tp_stepprof.py": (
