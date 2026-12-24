@@ -12,12 +12,16 @@ Each step:
 1. Sample `prompts` problems and roll out `group` completions each.
 2. Reward each completion with the task's checker.
 3. Take group-relative advantages.
-4. Run one optimizer step over the rows with nonzero advantage. A group whose
-   rewards are all equal has zero advantage everywhere and contributes no
-   gradient, so its rows skip the forward and backward. The loss normalizer
-   still counts every row (Dr. GRPO's constant), so skipping changes no
-   update.
-5. Sync the new weights into the engine.
+4. Run one optimizer step. A group whose rewards are all equal has zero
+   advantage everywhere, and with no KL term (beta 0) it contributes no
+   gradient, so its rows skip the forward and backward. Skipping changes no
+   update: the loss normalizer still counts every row (Dr. GRPO's constant,
+   or the row count for per-row means), and the optimizer steps every time,
+   with zero gradients where nothing trained, so AdamW's moments and step
+   count advance as if every row had trained. With beta > 0 every row trains
+   (its KL term has a gradient).
+5. Sync the new weights into every engine (AdamW can move the weights on a
+   step with zero gradients, through its moments).
 
 Every step's record is appended to a JSONL file as it completes, so a run
 killed mid-way keeps every finished step.
@@ -175,7 +179,7 @@ class GRPOTrainer:
             correct.append(r >= 1.0)
         rew = torch.tensor(rewards)
         adv = grpo.group_advantages(rew, c.group, std_norm=c.std_norm)
-        keep = [i for i in range(len(comps)) if adv[i] != 0]
+        keep = [i for i in range(len(comps)) if c.beta or adv[i] != 0]
         n_rows = len(comps)
         norm = float(c.max_tokens * n_rows) if c.dr_norm else None
         self.policy.train()
@@ -206,7 +210,7 @@ class GRPOTrainer:
                     ref_logp=ref_logp,
                     beta=c.beta,
                 )
-                loss = loss * len(idx) / max(1, len(keep))
+                loss = loss * len(idx) / n_rows
             else:
                 loss, st = grpo.policy_loss(
                     logp,
@@ -223,33 +227,30 @@ class GRPOTrainer:
             tot["clip"] += st.clip_frac * st.tokens
             tot["kl"] += st.kl * st.tokens
             tot["tok"] += st.tokens
-        grad_norm = 0.0
-        if keep:
-            self.scaler.unscale_(self.opt)
-            grad_norm = float(
-                torch.nn.utils.clip_grad_norm_(
-                    self.policy.parameters(), c.max_grad_norm
-                )
-            )
-            self.scaler.step(self.opt)
-            self.scaler.update()
+        for p in self.policy.parameters():  # nothing trained: zero, not None,
+            if p.requires_grad and p.grad is None:  # so AdamW still steps
+                p.grad = torch.zeros_like(p)
+        self.scaler.unscale_(self.opt)
+        grad_norm = float(
+            torch.nn.utils.clip_grad_norm_(self.policy.parameters(), c.max_grad_norm)
+        )
+        self.scaler.step(self.opt)
+        self.scaler.update()
         t2 = time.perf_counter()
-        if keep:
-            self.sync.sync()
+        self.sync.sync()
         t3 = time.perf_counter()
         other_s = 0.0
-        if keep:
-            for name, (_, ws) in self.backends.items():
-                if name != self.active:
-                    t = time.perf_counter()
-                    ws.sync()
-                    other_s += time.perf_counter() - t
+        for name, (_, ws) in self.backends.items():
+            if name != self.active:
+                t = time.perf_counter()
+                ws.sync()
+                other_s += time.perf_counter() - t
         n_tok = max(1, tot["tok"])
         return StepRecord(
             step=step,
             reward_mean=float(rew.mean()),
             accuracy=sum(correct) / len(correct),
-            groups_learning=len({i // c.group for i in keep}),
+            groups_learning=len({i // c.group for i in range(n_rows) if adv[i] != 0}),
             rows_trained=len(keep),
             completion_len_mean=sum(len(x) for x in comps) / len(comps),
             rollout_s=t1 - t0,
