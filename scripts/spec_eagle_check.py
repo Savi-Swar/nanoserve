@@ -110,6 +110,13 @@ def near(prompt: str, scored: list[frozenset[str]]) -> bool:
     return any(s and 2 * len(w & s) >= len(s) for s in scored)
 
 
+def count_near(prompts, scored) -> int:
+    """How many of the prompts equal a scored prompt or are near one."""
+    sw = [words(s) for s in scored]
+    exact = set(scored)
+    return sum(1 for p in prompts if p in exact or near(p, sw))
+
+
 def pick(prompts, n_train: int, n_held: int, seed: int, scored, length, max_len: int):
     """Shuffle with `seed`, drop repeats, prompts near a scored one and
     prompts over max_len tokens; the first n_train are trained on, the next
@@ -431,6 +438,9 @@ def measure_costs(runner, name: str, ids: list[int], reps: int, write) -> dict:
     cell("plain_step_table_ms", lambda: plain(runner))
     cell("verify_table_ms", verify)
     cell("head_step_ms", head_step)
+    # the baseline once more, last: the scorer voids a session where the two
+    # table-on medians disagree (bench/spec_eagle_check_summary.py)
+    cell("plain_step_table_again_ms", lambda: plain(runner))
     return out
 
 
@@ -469,7 +479,7 @@ def run(runner, sources: dict[str, list[str]], scored: dict, a) -> dict:
     flat = [p for ps in scored.values() for p in ps]
     counts = {"code": a.train_code, "sql": a.train_sql, "prose": a.train_prose}
     t0 = time.time()
-    train_ids, held_ids, picked = [], {}, {}
+    train_ids, held_ids, picked, trained_on = [], {}, {}, []
     for g, prompts in sources.items():
         tr, he = pick(
             prompts,
@@ -481,6 +491,7 @@ def run(runner, sources: dict[str, list[str]], scored: dict, a) -> dict:
             a.max_prompt_tokens,
         )
         picked[g] = {"available": len(prompts), "train": len(tr), "held": len(he)}
+        trained_on += tr
         train_ids += [render(tok, p) for p in tr]
         held_ids[f"held_{g}"] = [render(tok, p) for p in he]
     data = collect(runner, train_ids, a.max_tokens, a.gen_batch)
@@ -495,6 +506,8 @@ def run(runner, sources: dict[str, list[str]], scored: dict, a) -> dict:
     res["data"] = {
         "picked": picked,
         "train_sequences": len(data),
+        # counted here against every scored prompt, not inside pick
+        "train_near_scored": count_near(trained_on, flat),
         "train_positions": sum(d["tokens"].shape[0] for d in data),
         "train_generated": len(data) * a.max_tokens,
         "held_sequences": {g: len(v) for g, v in held.items()},

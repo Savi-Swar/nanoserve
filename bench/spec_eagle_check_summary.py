@@ -36,6 +36,15 @@ ROUND_MS = 0.05  # a round's time outside its forwards (PR 91: 0.04 to 0.05)
 FUSE_MS = 0.05  # the head's fuse projection, which the one-layer cut lacks
 GO = 1.65  # modelled speedup that sends the head to a full attempt
 TF_AGREE = 0.99  # generated tokens the teacher-forced features give back
+# the session the doc states ("The session"); item 1 holds a result to it
+TRAIN_PROMPTS = {"code": 2400, "sql": 1200, "prose": 1200}
+TRAIN_SECONDS = 1200
+MAX_TOKENS = 128
+REPS = 30  # timed repetitions a cost cell
+SCORED_PROMPTS = 3
+# the table-on plain step is timed twice, before the verify cells and after
+# the head cell: the two medians must agree to this share of the first
+BASELINE_AGREE = 0.03
 
 # predicted, each [lo, hi]
 PLAIN_BAND = (15.0, 16.6)  # ms, compiled graphed plain step, table off
@@ -85,23 +94,27 @@ def load_dir(path: str) -> dict:
 
 def costs_of(costs: dict) -> dict | None:
     """Medians of the cells the model reads, or None when one is missing or
-    was timed with other than the file's own number of repetitions."""
-    reps = costs.get("reps")
-    plain = _median(costs.get("plain_step_ms"), reps)
-    table = _median(costs.get("plain_step_table_ms"), reps)
-    head = _median(costs.get("head_step_ms"), reps)
+    was timed with other than REPS repetitions."""
+    if costs.get("reps") != REPS:
+        return None
+    plain = _median(costs.get("plain_step_ms"), REPS)
+    table = _median(costs.get("plain_step_table_ms"), REPS)
+    again = _median(costs.get("plain_step_table_again_ms"), REPS)
+    head = _median(costs.get("head_step_ms"), REPS)
     verify = {
-        n: _median(_d(costs.get("verify_table_ms")).get(str(n)), reps)
+        n: _median(_d(costs.get("verify_table_ms")).get(str(n)), REPS)
         for n in range(1, max(KS) + 2)
     }
     gemv, head_gemv = _d(costs.get("gemv")), _d(costs.get("head_gemv"))
-    if None in (plain, table, head) or None in verify.values():
+    if None in (plain, table, again, head) or None in verify.values():
         return None
     if not gemv.get("entries") or not head_gemv.get("entries"):
         return None  # the table did not load: the cells are not what they say
     return {
         "plain_step_ms": plain,
         "plain_step_table_ms": table,
+        "plain_step_table_again_ms": again,
+        "baseline_spread": abs(again - table) / table,
         "table_saves_ms": plain - table,
         "head_step_ms": head,
         "verify_table_ms": verify,
@@ -142,30 +155,49 @@ def model(costs: dict, tokens: dict, plain_ms: float) -> dict:
     return {"by_k": by_k, "best_k": best, "speedup": by_k[best]["speedup"]}
 
 
+def replay_ok(result: dict, scored: int) -> bool:
+    """At every draft length the scored group's replay covers each scored
+    sequence's tokens after its first, in a possible number of rounds: a
+    round commits 1 to k + 1 tokens."""
+    g = _d(_d(result.get("replay")).get(GROUP))
+    want = scored * (MAX_TOKENS - 1)
+    for k in KS:
+        r = _d(g.get(str(k)))
+        tokens, rounds = r.get("tokens"), r.get("rounds")
+        if not (isinstance(tokens, int) and isinstance(rounds, int)):
+            return False
+        if tokens != want or not tokens / (k + 1) <= rounds <= tokens:
+            return False
+    return True
+
+
 def data_ok(result: dict) -> bool:
-    """The replay scored what the check was asked to build."""
+    """The result is of the session the doc states: its prompts, tokens and
+    training time, no training prompt equal or near a scored one, and the
+    scored sequences replayed in full."""
     a, data, train = (
         _d(result.get("args")),
         _d(result.get("data")),
         _d(result.get("train")),
     )
-    asked = sum(a.get(f"train_{g}") or 0 for g in ("code", "sql", "prose"))
+    picked = _d(data.get("picked"))
     scored = _d(data.get("held_sequences")).get(GROUP)
-    r4 = _d(_d(_d(result.get("replay")).get(GROUP)).get("4"))
     agree = data.get("teacher_forced_agreement_scored")
-    seconds, want = train.get("seconds"), a.get("train_seconds")
+    seconds = train.get("seconds")
     return bool(
-        asked > 0
-        and data.get("train_sequences") == asked
-        and scored
+        all(a.get(f"train_{g}") == n for g, n in TRAIN_PROMPTS.items())
+        and all(_d(picked.get(g)).get("train") == n for g, n in TRAIN_PROMPTS.items())
+        and data.get("train_sequences") == sum(TRAIN_PROMPTS.values())
+        and data.get("train_near_scored") == 0
+        and a.get("max_tokens") == MAX_TOKENS
+        and scored == SCORED_PROMPTS
         and isinstance(agree, (int, float))
         and agree >= TF_AGREE
-        # every scored sequence's tokens after its first were replayed
-        and r4.get("tokens") == scored * ((a.get("max_tokens") or 0) - 1)
+        and replay_ok(result, SCORED_PROMPTS)
         and not a.get("max_steps")
+        and a.get("train_seconds") == TRAIN_SECONDS
         and isinstance(seconds, (int, float))
-        and isinstance(want, (int, float))
-        and seconds >= 0.95 * want
+        and seconds >= 0.95 * TRAIN_SECONDS
     )
 
 
@@ -200,6 +232,8 @@ def score(d: dict, pinned: str | None = None) -> dict:
     costs = costs_of(costs_file)
     tokens = tokens_of(result, GROUP)
     have = costs is not None and tokens is not None and data_ok(result)
+    # the baseline the go line reads did not move during the costs part
+    steady = bool(have and costs["baseline_spread"] <= BASELINE_AGREE)
     m = m_pr91 = held = None
     if have:
         m = model(costs, tokens, costs["plain_step_table_ms"])
@@ -211,7 +245,7 @@ def score(d: dict, pinned: str | None = None) -> dict:
             if t is not None and g != GROUP:
                 held[g] = model(costs, t, costs["plain_step_table_ms"])
     items = {
-        "1": bool(clean and have),
+        "1": bool(clean and have and steady),
         "2": have and _within(costs["plain_step_ms"], PLAIN_BAND),
         "3": have and _within(costs["table_saves_ms"], TABLE_BAND),
         "4": have and _within(costs["head_step_ms"], HEAD_BAND),
@@ -229,6 +263,7 @@ def score(d: dict, pinned: str | None = None) -> dict:
         "items": items,
         "items_held": sum(bool(v) for v in items.values()),
         "group": GROUP,
+        "baseline_steady": steady,
         "costs": costs,
         "tokens_per_round": tokens,
         "model": m,

@@ -141,3 +141,42 @@ minutes. Logged in the Kaggle ledger before the push.
   teacher-forced features, and an untrained head yielding 1.00 tokens a
   round. Training there was too slow to tell anything about acceptance.
 - One card, one model pair.
+
+## Addendum (2026-12-24, before the pin)
+
+Added after the scorer pass and before any GPU time. The text above, the
+bands and the go line are unchanged. Each point below makes item 1 harder
+to pass, so more sessions are void and none becomes a go that was not one.
+
+- **Item 1 holds the session to the numbers above.** The scorer now carries
+  them as constants: 2,400, 1,200 and 1,200 training prompts, 1,200 seconds
+  of training (95% of it counts), 128 tokens a sequence, 30 repetitions a
+  cell, 3 scored prompts. Before, it compared a result with the result's
+  own arguments, so the dry part's files would have passed.
+- **The replay is checked at every draft length.** At each of 2 to 6 the
+  scored group must hold 381 tokens, in a number of rounds between
+  381 / (k + 1) and 381. Before, only draft length 4 was checked.
+- **The baseline is timed twice.** The go line reads one cell, the plain
+  step with the table on. If that cell alone ran 10% slow, a 1.5x head
+  would read 1.65x. The costs part now times the same step again after the
+  head cell, and item 1 fails unless the two medians agree within 3%. The
+  scored figure is still the first cell's.
+- **No training prompt may equal or be near a scored prompt.** The result
+  now counts them against all nine scored prompts, outside the filter that
+  removes them, and item 1 needs the count to be 0.
+- **What "near" does not catch.** The filter is by shared words: a prompt
+  is dropped when it shares half of a scored prompt's words of five letters
+  or more. A prompt for the same task in other words stays, such as
+  "Implement a stack data structure in Python with push and pop." So the
+  head may train on the same kind of task as a scored prompt. The held-out
+  groups carry the same limit.
+- **The local dry run has no committed file.** Its figures under Limits
+  score nothing.
+- **The wrapper.** The datasets now download under /tmp, not into Kaggle's
+  output folder. The session has no overall stop: the parts' caps add to
+  140 minutes, after up to 27 minutes of setup.
+- **A correction to the vocabulary-cut note.** The 1.6x to 1.75x above
+  keeps the 1.53x session's acceptance (4.82 tokens a round). With every
+  draft accepted the same arithmetic gives more than 2x. So the cut is
+  ruled out by the acceptance that session measured, not by the draft
+  head's cost alone. The README's sentence now says so.

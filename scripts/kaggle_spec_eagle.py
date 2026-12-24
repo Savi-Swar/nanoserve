@@ -45,7 +45,8 @@ REPO = "/tmp/nanoserve"
 OUT = "/kaggle/working/out"
 BUNDLE = "/kaggle/working/nanoserve_spec_eagle_t4.tar.gz"
 HEAD = "/kaggle/working/eagle_head.pt"
-DATA_CACHE = "/kaggle/working/hf_data"
+# outside /kaggle/working: Kaggle saves that folder as the kernel's output
+DATA_CACHE = "/tmp/hf_data"
 T0 = time.time()
 
 TESTS = (
@@ -63,7 +64,13 @@ CHECK_ARGS = (
     "--held 24 --train-seconds 1200 --eval-every 300 --chunk 1024"
 )
 # the cells bench/spec_eagle_check_summary.py reads
-COST_CELLS = ("plain_step_ms", "plain_step_table_ms", "verify_table_ms", "head_step_ms")
+COST_CELLS = (
+    "plain_step_ms",
+    "plain_step_table_ms",
+    "verify_table_ms",
+    "head_step_ms",
+    "plain_step_table_again_ms",
+)
 GPU_QUERY = (
     "nvidia-smi -i 0 --query-gpu=timestamp,clocks.sm,power.draw,temperature.gpu,"
     "utilization.gpu,clocks_throttle_reasons.active --format=csv -lms 500"
@@ -211,6 +218,7 @@ def costs_result(d: dict) -> dict:
             n: _median(v) for n, v in _d(d.get("verify_table_ms")).items()
         },
         "head_step_ms": _median(d.get("head_step_ms")),
+        "plain_step_table_again_ms": _median(d.get("plain_step_table_again_ms")),
         "gemv": d.get("gemv"),
         "head_gemv": d.get("head_gemv"),
         "errors": {k: v for k, v in d.items() if k.endswith("_error")},
@@ -238,6 +246,7 @@ def check_result(d: dict) -> dict:
         "git_dirty": env.get("git_dirty"),
         "train_sequences": data.get("train_sequences"),
         "train_positions": data.get("train_positions"),
+        "train_near_scored": data.get("train_near_scored"),
         "tf_agreement": data.get("teacher_forced_agreement"),
         "tf_agreement_scored": data.get("teacher_forced_agreement_scored"),
         "data_s": data.get("seconds"),

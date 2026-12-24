@@ -1424,10 +1424,9 @@ generated or mapped to a committed result.
   [again](results/stepprof_t4_attn_f2_r2.json)). One idea for speculative
   decoding was dropped the same way: cutting the draft model's output
   vocabulary, which needs no training. The draft model's LM head is too
-  small a share of its step. With that head free and every draft still
-  accepted, the round model stays under the target against today's plain
-  step ([the draft-head check](docs/spec_eagle_check_t4.md) has the
-  arithmetic).
+  small a share of its step. With that head free and acceptance unchanged,
+  the round model stays under the target against today's plain step
+  ([the draft-head check](docs/spec_eagle_check_t4.md) has the arithmetic).
 - **The local argmax for greedy steps under tensor parallel is on by
   default at two ranks**, where the second session below measured it.
   `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off, and `=1` turns it on at other

@@ -527,6 +527,9 @@ def test_the_check_runs_end_to_end_and_the_loss_falls(tmp_path):
     assert json.loads((tmp_path / "data.json").read_text()) == d
     t = res["train"]
     assert t["steps"] == 80 and t["log"][0]["step"] == 1
+    # the time it took, not the time it was given
+    assert a.train_seconds == 1500.0 and 0 < t["seconds"] < 300
+    assert d["train_near_scored"] == 0
     assert t["log"][-1]["loss"] < 0.8 * t["log"][0]["loss"]
     assert t["log"][-1]["top1"] > t["log"][0]["top1"]
     assert res["ks"] == [2, 3, 4, 5, 6]
@@ -570,3 +573,320 @@ def test_costs_need_cuda(tmp_path, monkeypatch):
     monkeypatch.setattr(model, "ModelRunner", lambda *a, **k: tiny)
     with pytest.raises(SystemExit, match="needs CUDA"):
         sc.main(["--out", str(tmp_path), "--part", "costs"])
+
+
+# ------------------------------------------------------------ the wiring of run()
+
+PLANTED = {
+    "code": ["quantum zebra umbrella", "quantum zebra window alpha"],
+    "sql": ["harbor lantern mosaic", "harbor lantern bravo"],
+    "prose": ["velvet thunder orchid", "velvet orchid charlie"],
+}
+# a scored prompt in each group; each has an exact copy and a near prompt
+# planted in the sources above
+SCORED3 = {
+    "code": ["quantum zebra umbrella"],
+    "rewrite": ["harbor lantern mosaic"],
+    "prose": ["velvet thunder orchid"],
+}
+
+
+def _planted_sources():
+    src = _sources()
+    return {g: PLANTED[g] + v for g, v in src.items()}
+
+
+def test_count_near_counts_equal_and_near_prompts():
+    flat = [p for ps in SCORED3.values() for p in ps]
+    assert sc.count_near([], flat) == 0
+    assert sc.count_near(["alpha bravo charlie", "nothing shared here"], flat) == 0
+    assert sc.count_near(PLANTED["code"], flat) == 2
+    assert sc.count_near([p for ps in PLANTED.values() for p in ps], flat) == 6
+    # an exact copy counts even when the scored prompt has no long word
+    assert sc.count_near(["a b c", "d"], ["a b c"]) == 1
+    # only against the prompts given
+    assert sc.count_near(PLANTED["sql"], SCORED3["code"]) == 0
+
+
+def _wired(monkeypatch, tmp_path, pick=None):
+    """run() on the tiny model with train and the agreement stubbed and
+    pick and collect recorded."""
+    real_pick, real_collect = sc.pick, sc.collect
+    rec = {"picks": [], "collected": [], "agreed": []}
+
+    def rec_pick(prompts, n_train, n_held, seed, scored, length, max_len):
+        got = (pick or real_pick)(
+            prompts, n_train, n_held, seed, scored, length, max_len
+        )
+        rec["picks"].append((list(scored), *got))
+        return got
+
+    def rec_collect(runner, ids, max_tokens, batch):
+        out = real_collect(runner, ids, max_tokens, batch)
+        if not rec["collected"]:
+            out = out[:-1]  # the training call comes back one sequence short
+        rec["collected"].append(out)
+        return out
+
+    def agreement(seqs):
+        rec["agreed"].append(list(seqs))
+        return 0.5 + 0.25 * len(rec["agreed"])
+
+    def train(head, lm_w, embed, data, held, a, write):
+        rec["train"] = (data, held)
+        return {"seconds": 7.25, "log": [], "curve": []}
+
+    monkeypatch.setattr(sc, "pick", rec_pick)
+    monkeypatch.setattr(sc, "collect", rec_collect)
+    monkeypatch.setattr(sc, "tf_agreement", agreement)
+    monkeypatch.setattr(sc, "train", train)
+    a = sc.parse_args(
+        [
+            "--out", str(tmp_path), "--train-code", "39", "--train-sql", "39",
+            "--train-prose", "39", "--held", "3", "--max-tokens", "6",
+            "--gen-batch", "16",
+        ]
+    )  # fmt: skip
+    res = sc.run(tiny_runner(), _planted_sources(), SCORED3, a)
+    return res, rec, real_pick
+
+
+def test_run_filters_on_every_scored_prompt_and_trains_on_the_training_data(
+    tmp_path, monkeypatch
+):
+    res, rec, _ = _wired(monkeypatch, tmp_path)
+    flat = [p for ps in SCORED3.values() for p in ps]
+    planted = {p for ps in PLANTED.values() for p in ps}
+    # each source is filtered against all three scored prompts
+    assert len(rec["picks"]) == 3
+    for scored, tr, he in rec["picks"]:
+        assert sorted(scored) == sorted(flat)
+        assert not planted & set(tr) and not planted & set(he)
+        assert len(tr) == 39 and len(he) == 1
+    d = res["data"]
+    assert d["train_near_scored"] == 0
+    # collect: training first, then the held groups, then the scored ones
+    data, held = rec["train"]
+    assert data is rec["collected"][0] and len(rec["collected"]) == 7
+    assert list(held) == [
+        "held_code", "held_sql", "held_prose",
+        "scored_code", "scored_rewrite", "scored_prose",
+    ]  # fmt: skip
+    # the count of what was built, not of what was asked for
+    assert len(data) == 3 * 39 - 1 and d["train_sequences"] == len(data)
+    assert d["train_generated"] == len(data) * 6
+    assert d["held_sequences"]["scored_code"] == 1
+    # no held or scored sequence is trained on
+    trained = {id(x) for x in data}
+    assert not trained & {id(x) for v in held.values() for x in v}
+    # the agreement: first over the training data, then over the scored
+    # groups alone, which is the one the scorer gates on
+    assert [id(x) for x in rec["agreed"][0]] == [id(x) for x in data]
+    scored_seqs = [x for g, v in held.items() if g.startswith("scored_") for x in v]
+    assert len(scored_seqs) == 3
+    assert [id(x) for x in rec["agreed"][1]] == [id(x) for x in scored_seqs]
+    assert d["teacher_forced_agreement"] == 0.75
+    assert d["teacher_forced_agreement_scored"] == 1.0
+    assert res["train"]["seconds"] == 7.25
+    assert set(res["replay"]) == set(held)
+
+
+def test_a_pick_that_ignores_the_scored_prompts_shows_in_the_result(
+    tmp_path, monkeypatch
+):
+    """The count is taken in run(), against every scored prompt, so a broken
+    filter cannot report itself clean; the scorer voids a count above 0."""
+    real = sc.pick
+
+    def blind(prompts, n_train, n_held, seed, scored, length, max_len):
+        return real(prompts, n_train, n_held, seed, [], length, max_len)
+
+    res, rec, _ = _wired(monkeypatch, tmp_path, pick=blind)
+    trained_on = [p for _, tr, _ in rec["picks"] for p in tr]
+    planted = {p for ps in PLANTED.values() for p in ps}
+    n = len(planted & set(trained_on))
+    assert n >= 4 and res["data"]["train_near_scored"] == n
+
+
+# ------------------------------------------------------------ the cost cells
+
+
+class _Stub:
+    def __init__(self, tag):
+        self.tag, self.device, self.dtype = tag, "cuda", "fp16"
+        self.tabled = self.cut = False
+
+
+def _fake_costs(monkeypatch, fail_on=None):
+    import types
+
+    import spec_draft_profile as prof
+
+    from server import decode_gemm, model, spec_draft
+
+    log = []
+
+    class Drafter:
+        def __init__(self, m, compile=False):
+            self.m = m
+            log.append(("drafter", m.tag, m.tabled, m.cut, compile))
+
+        def release(self):
+            log.append(("release", self.m.tag))
+
+    class Verifier:
+        def __init__(self, r, max_k, compile=False):
+            log.append(("verifier", r.tag, r.tabled, max_k, compile))
+
+        def release(self):
+            log.append(("verifier released",))
+
+    def graph_costs(g, ids, reps, warm):
+        log.append(("graph_costs", g.m.tag, tuple(ids), reps, warm))
+        if g.m.tag == fail_on:
+            raise RuntimeError("no memory")
+        n = sum(1 for x in log if x[0] == "graph_costs")
+        return {"draft_step_ms": {"median": float(n), "n": reps}, "catchup_ms": 9}
+
+    def verify_costs(v, ids, max_n, reps, warm):
+        log.append(("verify_costs", tuple(ids), max_n, reps, warm))
+        return {
+            "verify_ms": {
+                str(n): {"median": 15.0 + n, "n": reps} for n in range(1, max_n + 1)
+            }
+        }
+
+    def apply(m, merge=True):
+        m.tabled = True
+        log.append(("table", m.tag, m.cut, merge))
+        return types.SimpleNamespace(
+            table_entries=12, table_default=True, gemv_modules=[1, 2, 3], notes=("x",)
+        )
+
+    def fresh(name, device=None, dtype=None):
+        log.append(("load", name, device, dtype))
+        return _Stub("fresh")
+
+    def cut(r):
+        r.cut = True
+        log.append(("cut", r.tag))
+        return r
+
+    monkeypatch.setattr(prof, "graph_costs", graph_costs)
+    monkeypatch.setattr(prof, "verify_costs", verify_costs)
+    monkeypatch.setattr(decode_gemm, "apply", apply)
+    monkeypatch.setattr(model, "ModelRunner", fresh)
+    monkeypatch.setattr(spec_draft, "GraphedDrafter", Drafter)
+    monkeypatch.setattr(spec_draft, "GraphedVerifier", Verifier)
+    monkeypatch.setattr(se, "one_layer", cut)
+    return log
+
+
+def test_the_cost_cells_in_order_and_the_model_each_one_times(monkeypatch):
+    log = _fake_costs(monkeypatch)
+    written = []
+    ids = [5, 6, 7]
+    out = sc.measure_costs(
+        _Stub("target"), "the-name", ids, 30, lambda d: written.append(list(d))
+    )
+    plain_off = [
+        ("drafter", "target", False, False, True),
+        ("graph_costs", "target", (5, 6, 7), 30, 64),
+        ("release", "target"),
+    ]
+    plain_on = [("drafter", "target", True, False, True), *plain_off[1:]]
+    assert log == [
+        # the plain step before the table is on
+        *plain_off,
+        # the table, kept apart from the weights
+        ("table", "target", False, False),
+        # the plain step with it: the scored baseline
+        *plain_on,
+        # verify of 1 to 7 rows with it
+        ("verifier", "target", True, 6, True),
+        ("verifier released",),
+        ("verify_costs", (5, 6, 7), 7, 30, 64),
+        # the head's step: a second copy of the target, cut to one layer,
+        # with its own table
+        ("load", "the-name", "cuda", "fp16"),
+        ("cut", "fresh"),
+        ("table", "fresh", True, False),
+        ("drafter", "fresh", True, True, True),
+        ("graph_costs", "fresh", (5, 6, 7), 30, 64),
+        ("release", "fresh"),
+        # the baseline again, last
+        *plain_on,
+    ]
+    cells = [
+        "plain_step_ms", "gemv", "plain_step_table_ms", "verify_table_ms",
+        "head_step_ms", "plain_step_table_again_ms",
+    ]  # fmt: skip
+    # the file is rewritten after every cell, with the cells so far
+    assert len(written) == len(cells)
+    for i, keys in enumerate(written):
+        assert [k for k in keys if k in cells] == cells[: i + 1]
+    assert out["reps"] == 30 and out["context_len"] == 3 + 64
+    assert out["plain_step_ms"] == {"median": 1.0, "n": 30}
+    assert out["plain_step_table_ms"]["median"] == 2.0
+    assert out["head_step_ms"]["median"] == 3.0
+    assert out["plain_step_table_again_ms"]["median"] == 4.0
+    assert sorted(out["verify_table_ms"], key=int) == [str(n) for n in range(1, 8)]
+    table = {"entries": 12, "default": True, "modules": 3, "notes": ["x"]}
+    assert out["gemv"] == table and out["head_gemv"] == table
+    assert not [k for k in out if k.endswith("_error")]
+
+
+def test_a_failed_cost_cell_is_recorded_and_the_rest_still_run(monkeypatch):
+    log = _fake_costs(monkeypatch, fail_on="fresh")
+    written = []
+    out = sc.measure_costs(
+        _Stub("target"), "the-name", [5], 30, lambda d: written.append(dict(d))
+    )
+    assert "head_step_ms" not in out
+    assert out["head_step_ms_error"] == "RuntimeError: no memory"
+    # the fourth timed call: the failed one was the third
+    assert out["plain_step_table_again_ms"]["median"] == 4.0
+    assert ("release", "fresh") in log and len(written) == 6
+    assert "head_step_ms_error" in written[4]
+
+
+def test_main_runs_the_parts_it_is_asked_for(tmp_path, monkeypatch):
+    from bench import spec_draft_study as study
+    from server import model
+
+    calls = []
+    stub = _Stub("target")
+    stub.tokenizer = "tok"
+    stub.warmup = lambda: calls.append(("warmup",))
+    monkeypatch.setattr(model, "ModelRunner", lambda name, device=None: stub)
+    monkeypatch.setattr(study, "render", lambda tok, p: [tok, p])
+    monkeypatch.setattr(sc, "load_sources", lambda cache: {"from": cache})
+    monkeypatch.setattr(sc, "environment", lambda: {"git": "abc1234"})
+    monkeypatch.setattr(
+        sc, "run", lambda r, sources, scored, a: calls.append(("run", sources, scored))
+    )
+
+    def costs(runner, name, ids, reps, write):
+        calls.append(("costs", runner.tag, name, ids, reps))
+        write({"reps": reps, "plain_step_ms": {"median": 1.0}})
+
+    monkeypatch.setattr(sc, "measure_costs", costs)
+    first = ["tok", study.PROMPTS["code"][0]]
+    out = tmp_path / "o"
+    base = ["--out", str(out), "--target", "the-name", "--data-cache", "/c"]
+    assert sc.main([*base, "--part", "check"]) == 0
+    assert calls == [("warmup",), ("run", {"from": "/c"}, study.PROMPTS)]
+    assert not (out / "costs.json").exists()
+    calls.clear()
+    assert sc.main([*base, "--part", "costs", "--reps", "7"]) == 0
+    # timed on the first scored code prompt, with the repetitions asked for
+    assert calls == [("warmup",), ("costs", "target", "the-name", first, 7)]
+    assert json.loads((out / "costs.json").read_text()) == {
+        "environment": {"git": "abc1234"},
+        "reps": 7,
+        "plain_step_ms": {"median": 1.0},
+    }
+    calls.clear()
+    assert sc.main(base) == 0
+    assert [c[0] for c in calls] == ["warmup", "run", "costs"]
+    assert calls[2][4] == 30

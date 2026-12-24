@@ -9,8 +9,10 @@ import copy
 import importlib.util
 import json
 import math
+import os
 import pathlib
 import re
+import time
 
 import pytest
 
@@ -57,6 +59,7 @@ def session(
     head=1.7,
     verify=(15.0, 15.4, 16.0, 16.1, 16.5, 16.6, 16.7),
     tokens=None,
+    again=None,
 ):
     tokens = tokens or {2: 2.4, 3: 2.8, 4: 3.0, 5: 3.1, 6: 3.2}
 
@@ -82,6 +85,7 @@ def session(
             "verify_table_ms": {str(i + 1): _cell(v) for i, v in enumerate(verify)},
             "head_gemv": {"entries": 12, "default": True, "modules": 3, "notes": []},
             "head_step_ms": _cell(head),
+            "plain_step_table_again_ms": _cell(table if again is None else again),
         },
         "result": {
             "environment": env(),
@@ -94,7 +98,13 @@ def session(
                 "train_seconds": 1200.0,
             },
             "data": {
+                "picked": {
+                    "code": {"available": 20022, "train": 2400, "held": 24},
+                    "sql": {"available": 78577, "train": 1200, "held": 24},
+                    "prose": {"available": 15011, "train": 1200, "held": 24},
+                },
                 "train_sequences": 4800,
+                "train_near_scored": 0,
                 "held_sequences": {"scored_code": 3, "held_code": 24},
                 "teacher_forced_agreement_scored": 0.998,
             },
@@ -218,22 +228,19 @@ def test_the_tokens_band_at_its_edges():
 
 
 def _speedup_session(target: float):
-    """One draft length carries the model: tokens at k = 4 set so the
-    modelled speedup is `target` (the others yield one token a round)."""
+    """One draft length carries the model: 3 tokens a round at k = 4 (the
+    others yield one), and the table-on plain step set so the modelled
+    speedup is `target`."""
     r4 = 4 * 1.75 + 16.5 + 0.05
-    d = session()
+    d = session(table=target * r4 / 3.0)
     d["result"]["replay"]["scored_code"] = {
         str(k): {"rounds": 381, "tokens": 381, "accept_at": []} for k in ss.KS
     }
-    # tokens / rounds with a large round count, to land within 1e-4
-    rounds = 1_000_000
-    tokens = round(target * r4 / 14.7 * rounds)
     d["result"]["replay"]["scored_code"]["4"] = {
-        "rounds": rounds,
-        "tokens": tokens,
+        "rounds": 127,
+        "tokens": 381,
         "accept_at": [],
     }
-    d["result"]["data"]["held_sequences"]["scored_code"] = tokens / 127
     return d
 
 
@@ -339,6 +346,36 @@ VOIDS = [
     (("result", "args", "max_steps"), 100),
     (("result", "train", "seconds"), 1100.0),
     (("result", "train", "seconds"), KeyError),
+    # the session the doc states, not the file's own account of itself
+    (("costs", "reps"), 3),
+    (("costs", "reps"), KeyError),
+    (("costs", "head_step_ms", "n"), 31),
+    (("costs", "plain_step_table_again_ms"), KeyError),
+    (("costs", "plain_step_table_again_ms", "n"), 29),
+    (("result", "args", "train_code"), 2401),
+    (("result", "args", "train_sql"), 0),
+    (("result", "args", "train_prose"), 1199),
+    (("result", "args", "max_tokens"), 16),
+    (("result", "args", "train_seconds"), 60.0),
+    (("result", "args", "train_seconds"), KeyError),
+    (("result", "train", "seconds"), 1139.9),
+    (("result", "data", "train_sequences"), 4801),
+    (("result", "data", "picked"), KeyError),
+    (("result", "data", "picked", "code", "train"), 4800),
+    (("result", "data", "picked", "sql", "train"), 0),
+    (("result", "data", "picked", "prose", "train"), 1199),
+    (("result", "data", "train_near_scored"), 1),
+    (("result", "data", "train_near_scored"), KeyError),
+    (("result", "data", "train_near_scored"), None),
+    (("result", "data", "held_sequences", "scored_code"), 1),
+    (("result", "data", "held_sequences", "scored_code"), 4),
+    (("result", "replay", "scored_code", "2", "tokens"), 380),
+    (("result", "replay", "scored_code", "3", "tokens"), 382),
+    (("result", "replay", "scored_code", "5", "tokens"), 10_000),
+    (("result", "replay", "scored_code", "6", "tokens"), 381.0),
+    (("result", "replay", "scored_code", "6", "rounds"), 382),
+    (("tests", "ok"), 1),
+    (("tests", "ok"), "yes"),
 ]
 
 
@@ -349,6 +386,120 @@ def test_what_voids_a_session(path, value):
     _set(d, path, value)
     s = ss.score(d, PIN)
     assert s["verdict"] == "void" and s["items"]["1"] is False
+
+
+def test_the_scorers_session_is_the_docs_and_the_wrappers():
+    from bench.spec_draft_study import PROMPTS
+
+    a = sc.parse_args(kg.CHECK_ARGS.split() + ["--out", "x"])
+    assert ss.TRAIN_PROMPTS == {
+        "code": a.train_code,
+        "sql": a.train_sql,
+        "prose": a.train_prose,
+    }
+    assert ss.TRAIN_SECONDS == a.train_seconds == 1200
+    assert ss.MAX_TOKENS == a.max_tokens == 128
+    assert f"--reps {ss.REPS} " in (ROOT / "scripts/kaggle_spec_eagle.py").read_text()
+    assert ss.REPS == 30
+    assert ss.SCORED_PROMPTS == len(PROMPTS["code"]) == 3
+    assert ss.GROUP == "scored_code" and "code" in PROMPTS
+
+
+def test_a_result_shaped_like_the_dry_part_is_void():
+    """What the wrapper's dry part writes, renamed: 128 sequences and a
+    minute of training, self-consistent, and not the session."""
+    d = session()
+    dry = sc.parse_args(kg.DRY_ARGS.split() + ["--out", "x"])
+    r = d["result"]
+    r["args"].update(
+        train_code=dry.train_code,
+        train_sql=dry.train_sql,
+        train_prose=dry.train_prose,
+        train_seconds=dry.train_seconds,
+    )
+    for g in ("code", "sql", "prose"):
+        r["data"]["picked"][g]["train"] = getattr(dry, f"train_{g}")
+    r["data"]["train_sequences"] = 128
+    r["train"]["seconds"] = 60.2
+    assert ss.score(d, PIN)["verdict"] == "void"
+
+
+@pytest.mark.parametrize("k", ss.KS)
+def test_the_replay_is_checked_at_every_draft_length(k):
+    """Rounds between tokens / (k + 1) and tokens: a round commits 1 to
+    k + 1 tokens."""
+    fewest = math.ceil(381 / (k + 1))
+    for rounds, ok in ((fewest, True), (fewest - 1, False), (381, True), (382, False)):
+        d = session()
+        d["result"]["replay"]["scored_code"][str(k)]["rounds"] = rounds
+        assert (ss.score(d, PIN)["verdict"] != "void") is ok, (k, rounds)
+    d = session()
+    d["result"]["replay"]["scored_code"][str(k)]["tokens"] = 380
+    assert ss.score(d, PIN)["verdict"] == "void"
+    d = session()
+    d["result"]["replay"]["scored_code"][str(k)]["rounds"] = 100.0
+    assert ss.score(d, PIN)["verdict"] == "void"
+
+
+def test_the_two_baseline_cells_must_agree():
+    """The go line reads the first table-on plain cell; the second, timed
+    after the head cell, only has to agree with it."""
+    base = ss.score(session(), PIN)
+    assert base["baseline_steady"] is True and base["costs"]["baseline_spread"] == 0
+    assert ss.BASELINE_AGREE == 0.03
+    for ratio, ok in ((1.029, True), (1.031, False), (0.971, True), (0.969, False)):
+        s = ss.score(session(again=14.7 * ratio), PIN)
+        assert s["baseline_steady"] is ok and s["items"]["1"] is ok, ratio
+        assert (s["verdict"] != "void") is ok
+        assert s["costs"]["baseline_spread"] == pytest.approx(abs(ratio - 1))
+        # the scored figure is the first cell's either way
+        assert s["model"]["speedup"] == base["model"]["speedup"]
+        assert s["costs"]["plain_step_table_again_ms"] == pytest.approx(14.7 * ratio)
+    # one slow baseline cell no longer reads as a go: 99 ms against 14.7
+    s = ss.score(session(table=99.0, again=14.7), PIN)
+    assert s["model"]["speedup"] > 10 and s["verdict"] == "void"
+    # and a slow second cell cannot void a session quietly: it is reported
+    s = ss.score(session(again=16.0), PIN)
+    assert s["verdict"] == "void" and s["items"]["2"] is True
+
+
+OTHER_PIN = "0123456789abcdef" * 2 + "01234567"
+
+
+def _repin(d, pin, git=None):
+    d["setup"]["sha"] = pin
+    for name in ("costs", "result"):
+        d[name]["environment"]["git"] = pin[:7] if git is None else git
+    return d
+
+
+def test_the_pin_is_a_full_sha_and_the_files_git_is_its_prefix():
+    assert ss.score(_repin(session(), OTHER_PIN), OTHER_PIN)["verdict"] == "go"
+    assert (
+        ss.score(_repin(session(), OTHER_PIN, OTHER_PIN[:12]), OTHER_PIN)["verdict"]
+        == "go"
+    )
+    # a piece of the pin that is not its start
+    d = _repin(session(), OTHER_PIN, OTHER_PIN[3:12])
+    assert ss.score(d, OTHER_PIN)["verdict"] == "void"
+    # a short sha, even when the pin given is the same short string
+    for n in (7, 12, 39):
+        d = _repin(session(), OTHER_PIN[:n])
+        assert ss.score(d, OTHER_PIN[:n])["verdict"] == "void"
+
+
+def test_band_edges_are_inside_each_band():
+    for band in (
+        ss.PLAIN_BAND,
+        ss.TABLE_BAND,
+        ss.HEAD_BAND,
+        ss.TOKENS_BAND,
+        ss.SPEEDUP_BAND,
+    ):
+        lo, hi = band
+        assert ss._within(lo, band) and ss._within(hi, band)
+        assert not ss._within(lo - 1e-9, band) and not ss._within(hi + 1e-9, band)
+    assert not ss._within(None, ss.TOKENS_BAND)
 
 
 def test_a_void_session_still_scores_nothing_as_held():
@@ -421,9 +572,197 @@ def test_the_wrapper_runs_the_check_the_scorer_reads():
     assert set(kg.COST_CELLS) <= set(session()["costs"])
 
 
-def test_the_wrapper_refuses_a_placeholder_sha():
-    with pytest.raises(SystemExit, match="40-hex"):
+def test_the_wrapper_refuses_a_placeholder_sha(monkeypatch):
+    for bad in ("__SHA__", "a" * 7, "a" * 39, "a" * 41, "g" * 40):
+        monkeypatch.setattr(kg, "SHA", bad)
+        with pytest.raises(SystemExit, match="40-hex"):
+            kg.main()
+
+
+def _costs_file():
+    return {k: v for k, v in session()["costs"].items()}
+
+
+def _fake_kernel(monkeypatch, tmp_path, rcs=None, tests_line="40 passed in 9.1s"):
+    """The wrapper's main() with its commands replaced. rcs: exit code by
+    part name (setup commands by a word in them); the rest return 0."""
+    rcs = rcs or {}
+    ran, emitted = [], {}
+    out_dir = tmp_path / "out"
+    # main() unsets variables in this process: have them put back afterwards
+    for k in list(os.environ):
+        if k.startswith(("UV_", "NANOSERVE_")) or k in kg.UNSET:
+            monkeypatch.setenv(k, os.environ[k])
+    monkeypatch.setattr(kg, "SHA", PIN)
+    monkeypatch.setattr(kg, "OUT", str(out_dir))
+    monkeypatch.setattr(kg, "BUNDLE", str(tmp_path / "bundle.tar.gz"))
+
+    def part_of(cmd):
+        if cmd == kg.TESTS:
+            return "tests"
+        if "--part costs" in cmd:
+            return "costs"
+        if f"--out {out_dir}/dry" in cmd:
+            return "dry"
+        if "--part check" in cmd:
+            return "check"
+        for word in (
+            "nvidia-smi",
+            "pip install",
+            "git clone",
+            "git checkout",
+            "uv sync",
+        ):
+            if word in cmd:
+                return word
+        raise AssertionError(cmd)
+
+    def sh(cmd, cap_s=None, cwd=kg.REPO, env=None, log=None):
+        part = part_of(cmd)
+        ran.append((part, cmd, cap_s))
+        rc = rcs.get(part, 0)
+        if part == "tests":
+            pathlib.Path(log).write_text(f"....\n{tests_line}\n")
+        if part == "costs" and rcs.get("costs file", True):
+            (out_dir / "check").mkdir(exist_ok=True)
+            (out_dir / "check" / "costs.json").write_text(json.dumps(_costs_file()))
+        if part in ("dry", "check") and rc == 0:
+            (out_dir / part).mkdir(exist_ok=True)
+            (out_dir / part / "result.json").write_text(json.dumps(session()["result"]))
+        return rc
+
+    def emit(name, obj):
+        emitted[name] = obj
+
+    monkeypatch.setattr(kg, "sh", sh)
+    monkeypatch.setattr(kg, "emit", emit)
+    monkeypatch.setattr(
+        kg, "out", lambda cmd, cwd=kg.REPO: PIN if "rev-parse" in cmd else ""
+    )
+    return ran, emitted
+
+
+def test_the_wrappers_main_runs_every_part_under_its_cap(monkeypatch, tmp_path):
+    for k in (
+        "UV_PROJECT_ENVIRONMENT",
+        "NANOSERVE_GEMV_TABLE",
+        "VIRTUAL_ENV",
+        "PIP_TARGET",
+    ):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setenv("KEEP_ME", "1")
+    ran, emitted = _fake_kernel(monkeypatch, tmp_path)
+    assert kg.main() == 0
+    # nothing set outside reaches the parts
+    assert not [k for k in os.environ if k.startswith(("UV_", "NANOSERVE_"))]
+    assert "VIRTUAL_ENV" not in os.environ and "PIP_TARGET" not in os.environ
+    assert os.environ["KEEP_ME"] == "1"
+    assert [p for p, _, _ in ran] == [
+        "nvidia-smi", "pip install", "git clone", "git checkout", "uv sync",
+        "tests", "costs", "dry", "check",
+    ]  # fmt: skip
+    by = {p: (cmd, cap) for p, cmd, cap in ran}
+    assert f"git checkout -q {PIN}" in by["git checkout"][0]
+    assert by["git clone"][0].startswith(f"rm -rf {kg.REPO} && git clone -q ")
+    for part in ("tests", "costs", "dry", "check"):
+        assert by[part][1] == kg.CAPS_S[part]
+    assert all(cap is not None for _, _, cap in ran)
+    out_dir = tmp_path / "out"
+    assert by["costs"][0] == (
+        f"{kg.CHECK} --part costs --reps 30 --out {out_dir}/check"
+    )
+    assert by["dry"][0] == (
+        f"{kg.CHECK} {kg.DRY_ARGS} --data-cache {kg.DATA_CACHE} --out {out_dir}/dry"
+    )
+    assert by["check"][0] == (
+        f"{kg.CHECK} {kg.CHECK_ARGS} --save-head {kg.HEAD}"
+        f" --data-cache {kg.DATA_CACHE} --out {out_dir}/check"
+    )
+    assert emitted["setup"]["sha"] == PIN and emitted["setup"]["sha_pinned"] == PIN
+    assert emitted["tests"]["ok"] is True and emitted["costs"]["ok"] is True
+    assert emitted["costs"]["plain_step_table_again_ms"] == 14.7
+    assert emitted["check"]["train_near_scored"] == 0
+    assert emitted["summary"]["rc"] == {"tests": 0, "costs": 0, "dry": 0, "check": 0}
+    assert emitted["summary"]["sha"] == PIN and "stopped" not in emitted["summary"]
+
+
+def test_the_datasets_download_outside_the_kernels_output():
+    assert kg.DATA_CACHE == "/tmp/hf_data" and kg.REPO.startswith("/tmp/")
+    assert kg.OUT.startswith("/kaggle/working/")
+    assert not kg.DATA_CACHE.startswith("/kaggle/working")
+    assert kg.HEAD.startswith("/kaggle/working/")  # the head is an output
+
+
+@pytest.mark.parametrize("rc", [1, 124])
+def test_the_summary_carries_the_checks_own_exit_code(monkeypatch, tmp_path, rc):
+    ran, emitted = _fake_kernel(monkeypatch, tmp_path, {"check": rc})
+    assert kg.main() == 0
+    assert emitted["summary"]["rc"] == {"tests": 0, "costs": 0, "dry": 0, "check": rc}
+    assert emitted["check"]["rc"] == rc
+
+
+STOPS = [
+    ({"tests": 1}, None, "tests", ["tests"]),
+    ({}, "1 failed, 39 passed in 9s", "tests", ["tests"]),
+    ({"costs": 1}, None, "cost cell", ["tests", "costs"]),
+    ({"costs": 124}, None, "cost cell", ["tests", "costs"]),
+    ({"costs file": False}, None, "cost cell", ["tests", "costs"]),
+    ({"dry": 1}, None, "dry", ["tests", "costs", "dry"]),
+    ({"dry": 124}, None, "dry", ["tests", "costs", "dry"]),
+]
+
+
+@pytest.mark.parametrize("rcs,line,why,parts", STOPS)
+def test_a_failed_part_stops_the_session_before_the_long_one(
+    monkeypatch, tmp_path, rcs, line, why, parts
+):
+    ran, emitted = _fake_kernel(monkeypatch, tmp_path, rcs, *([line] if line else []))
+    with pytest.raises(SystemExit, match=why):
         kg.main()
+    assert [p for p, _, _ in ran][5:] == parts
+    summary = emitted["summary"]
+    assert why in summary["stopped"] and "check" not in summary["rc"]
+    assert list(summary["rc"]) == parts
+    for p in parts:
+        assert summary["rc"][p] == rcs.get(p, 0)
+
+
+@pytest.mark.parametrize(
+    "word", ["pip install", "git clone", "git checkout", "uv sync"]
+)
+def test_a_failed_setup_stops_before_the_tests(monkeypatch, tmp_path, word):
+    ran, emitted = _fake_kernel(monkeypatch, tmp_path, {word: 1})
+    with pytest.raises(SystemExit, match="setup failed"):
+        kg.main()
+    assert "tests" not in [p for p, _, _ in ran] and "summary" not in emitted
+    assert sum(v for k, v in emitted["setup"].items() if k.startswith("rc_")) == 1
+
+
+def test_sh_kills_the_whole_group_at_its_cap(tmp_path):
+    mark = tmp_path / "pid"
+    t0 = time.time()
+    rc = kg.sh(f"sleep 60 & echo $! > {mark}; wait", 1.0, cwd=str(tmp_path))
+    assert rc == 124 and time.time() - t0 < 20
+    sleeper = int(mark.read_text())
+    for _ in range(100):
+        try:
+            os.kill(sleeper, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        os.kill(sleeper, 9)
+        raise AssertionError("the capped command's child outlived the cap")
+    # the exit code is the command's, with a log too (pipefail under tee)
+    log = tmp_path / "x.log"
+    assert kg.sh("echo hi; exit 3", 30, cwd=str(tmp_path), log=str(log)) == 3
+    assert log.read_text() == "hi\n"
+    assert kg.sh("true", 30, cwd=str(tmp_path)) == 0
+    monkey = dict(os.environ)
+    assert (
+        kg.sh('test "$EAGLE_X" = 7', 30, cwd=str(tmp_path), env={"EAGLE_X": "7"}) == 0
+    )
+    assert os.environ == monkey
 
 
 def test_costs_ok_needs_every_cell():
@@ -590,8 +929,8 @@ def test_the_docs_session_is_the_wrappers():
 
 
 def test_the_vocabulary_cut_arithmetic_the_doc_and_readme_state():
-    """A free LM head on the 0.5B drafter, every draft still accepted: the
-    1.53x round scaled, against today's plain step."""
+    """A free LM head on the 0.5B drafter, acceptance unchanged: the 1.53x
+    round scaled, against today's plain step."""
     doc = _flat(DOC)
     # the head's share of a 0.5B draft step, by weight bytes
     vocab, d_draft, params = 151_936, 896, 494_032_768
@@ -609,5 +948,85 @@ def test_the_vocabulary_cut_arithmetic_the_doc_and_readme_state():
     assert "took 48.4 ms for 4.82 tokens, and 30.7 ms of it was drafting" in doc
     readme = _flat((ROOT / "README.md").read_text())
     assert "cutting the draft model's output vocabulary" in readme
+    assert "With that head free and acceptance unchanged, the round model" in readme
     assert "stays under the target against today's plain step" in readme
+    assert "every draft still accepted" not in readme
+    # with every draft accepted instead, the same arithmetic passes 2x: 7
+    # tokens from 6 draft steps and a 7-row verify (the 1.53x session's cell)
+    cells = json.loads((ROOT / "results/spec_compile_t4/summary.json").read_text())
+    verify7 = cells["report"]["parts"]["cc"]["verify_ms"]["7"]
+    assert round(verify7, 2) == 17.63
+    full = [
+        14.7 * 7 / (6 * (6.08 - head_ms) + verify7 + ss.ROUND_MS)
+        for head_ms in (1.2, 1.7)
+    ]
+    assert 2.0 < full[0] < full[1] and full[0] > ss.TARGET
+    assert "With every draft accepted the same arithmetic gives more than 2x" in doc
+    assert "keeps the 1.53x session's acceptance (4.82 tokens a round)" in doc
     assert "(docs/spec_eagle_check_t4.md)" in readme
+
+
+# ------------------------------------------------------------ after the scorer pass
+
+# the prediction as first pushed (a69a0080): a byte prefix of the doc from then on
+PUSHED_BYTES = 7486
+PUSHED_SHA256 = "9c27b40ed8ff11bc23cab128ba309681960b70e3700c86058f35a4defcfdcdc5"
+
+
+def test_the_pushed_prediction_is_a_byte_prefix_of_the_doc():
+    import hashlib
+
+    raw = (ROOT / "docs/spec_eagle_check_t4.md").read_bytes()
+    assert hashlib.sha256(raw[:PUSHED_BYTES]).hexdigest() == PUSHED_SHA256
+    rest = raw[PUSHED_BYTES:].decode()
+    assert rest.startswith("\n## Addendum (2026-12-24, before the pin)\n")
+
+
+def test_the_addendum_states_what_the_scorer_now_checks():
+    doc = _flat(DOC)
+    add = doc.split("## Addendum (2026-12-24, before the pin)")[1]
+    t = ss.TRAIN_PROMPTS
+    assert (
+        f"{t['code']:,}, {t['sql']:,} and {t['prose']:,} training prompts, "
+        f"{ss.TRAIN_SECONDS:,} seconds of training (95% of it counts), "
+        f"{ss.MAX_TOKENS} tokens a sequence, {ss.REPS} repetitions a cell, "
+        f"{ss.SCORED_PROMPTS} scored prompts" in add
+    )
+    tokens = ss.SCORED_PROMPTS * (ss.MAX_TOKENS - 1)
+    assert tokens == 381
+    assert f"At each of {min(ss.KS)} to {max(ss.KS)}" in add
+    assert f"must hold {tokens} tokens" in add
+    assert f"between {tokens} / (k + 1) and {tokens}" in add
+    assert f"the two medians agree within {ss.BASELINE_AGREE:.0%}" in add
+    assert "The scored figure is still the first cell's." in add
+    # a baseline cell 10% slow lifts the predicted 1.5x to the go line
+    assert round(1.5 * 1.10, 2) == ss.GO
+    assert "ran 10% slow, a 1.5x head would read 1.65x" in add
+    assert "item 1 needs the count to be 0" in add
+    from bench.spec_draft_study import PROMPTS
+
+    assert sum(len(v) for v in PROMPTS.values()) == 9
+    assert "against all nine scored prompts" in add
+    # the same-task prompt the filter keeps
+    kept = "Implement a stack data structure in Python with push and pop."
+    assert f'"{kept}"' in add
+    flat = [p for ps in PROMPTS.values() for p in ps]
+    assert sc.count_near([kept], flat) == 0
+    assert any("class for a stack" in p for p in PROMPTS["code"])
+    assert "shares half of a scored prompt's words of five letters or more" in add
+    assert sc.WORD.pattern == "[a-z]{5,}"
+    assert "download under /tmp" in add and kg.DATA_CACHE.startswith("/tmp/")
+    caps = sum(kg.CAPS_S.values())
+    assert f"caps add to {caps // 60} minutes" in add and caps == 8400
+    # setup's own caps: nvidia-smi, uv, the clone, the checkout, the sync
+    assert (60 + 300 + 300 + 60 + 900) / 60 == 27
+    assert "after up to 27 minutes of setup" in add
+    src = (ROOT / "scripts/kaggle_spec_eagle.py").read_text()
+    for cap in (
+        'sh("nvidia-smi", 60,',
+        '-m pip install -q uv", 300,',
+        '{SHA} && git log --oneline -1", 60)',
+        'sh("uv sync -q --python 3.12", 900)',
+    ):
+        assert cap in src, cap
+    assert "Each point below makes item 1 harder to pass" in add
