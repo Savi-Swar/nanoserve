@@ -235,7 +235,8 @@
     "j('results/repro_t4/headline_vllm_first.json')['args']['concurrency'][-1]",
     "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][-1]",
     "j('results/tp7b_vllm/session/round_1.json')['args']['concurrency'][0]",
-    "j('results/tp7b_vllm/summary.json')['rounds']['round_1']['gate']['prompts']"
+    "j('results/tp7b_vllm/summary.json')['rounds']['round_1']['gate']['prompts']",
+    "j('results/tp_argmax_alt_t4/session/alt.json')['args']['batch']"
    ],
    "fmt": "{:.0f}"
   },
@@ -558,7 +559,8 @@
    "expr": [
     "100*min(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged')",
     "j('results/draftk/tune_curve.json')['picks']['1']['nanoserve']",
-    "j('results/draftk/tune_curve.json')['picks']['4']['vllm']"
+    "j('results/draftk/tune_curve.json')['picks']['4']['vllm']",
+    "len(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['busy']['mean'])"
    ],
    "fmt": "{:.0f}"
   },
@@ -2595,7 +2597,8 @@
     "(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='nanoserve/spec_graph+earliest2-6' and c['concurrency']==1 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs'])/len([r for c in j('results/beat_policy_t4_vllm_first.json')['cells'] if c['server']=='vllm/cuda+ngram' and c['concurrency']==1 for r in c['runs']]))",
     "j('results/attnv2_t4_summary.json')['served']['c1']['on_over_off']",
     "j('results/gprefill_default/summary.json')['items']['4']['got']['1'][0]",
-    "j('results/gprefill_default/summary.json')['items']['4']['got']['1'][1]"
+    "j('results/gprefill_default/summary.json')['items']['4']['got']['1'][1]",
+    "j('results/tp_argmax_alt_t4/summary.json')['wall_saved_ms']"
    ],
    "fmt": "{:.2f}"
   },
@@ -3070,7 +3073,8 @@
     "j('results/served_text_probe.json')['cases'][0]['summary']['nanoserve_is_plain']",
     "rx('results/pr22_colab_t4.md', r'alone and on (\\d+) of 8')",
     "j('results/plain_t4_summary.json')['probe_c1']['vllm_first']['vllm_genconfig']['penalty']",
-    "j('results/plain_t4_summary.json')['same_text']['short']['nanoserve']['1']['nanoserve_first']['equal']"
+    "j('results/plain_t4_summary.json')['same_text']['short']['nanoserve']['1']['nanoserve_first']['equal']",
+    "j('results/tp_argmax_alt_t4/summary.json')['items_hit']"
    ],
    "fmt": "{:.0f}"
   },
@@ -4993,6 +4997,69 @@
   {
    "text": "1.14",
    "expr": "j('results/tp_local_argmax_t4/summary.json')['tpot_saved_by_round_ms']['round_2']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.93",
+   "expr": "j('results/tp_argmax_alt_t4/summary.json')['busy_saved_ms']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.01",
+   "expr": "-j('results/tp_argmax_alt_t4/summary.json')['untouched_drift_ms']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "25",
+   "expr": "len([p for p in j('results/tp_argmax_alt_t4/session/alt.json')['ranks']['0']['plan'] if p['phase']=='measure'])",
+   "fmt": "{:d}"
+  },
+  {
+   "text": "49.89",
+   "expr": "min(x['busy'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='B')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "50.24",
+   "expr": "max(x['busy'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='B')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "50.69",
+   "expr": "min(x['busy'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='A')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "51.17",
+   "expr": "max(x['busy'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='A')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "52.19",
+   "expr": "min(x['wall'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='B')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "52.54",
+   "expr": "max(x['wall'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='B')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "53.07",
+   "expr": "min(x['wall'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='A')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "53.26",
+   "expr": "max(x['wall'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='A')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.21",
+   "expr": [
+    "-min(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['untouched']['mean'])",
+    "max(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['untouched']['mean'])"
+   ],
    "fmt": "{:.2f}"
   }
  ]

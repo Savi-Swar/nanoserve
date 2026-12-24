@@ -1,0 +1,13 @@
+........................................................................ [ 40%]
+........................................................................ [ 81%]
+................................                                         [100%]
+=============================== warnings summary ===============================
+tests/test_tensor_parallel.py: 4 warnings
+tests/test_tp_graph.py: 1 warning
+tests/test_tp_argmax.py: 4 warnings
+tests/test_tp_argmax_alt_t4.py: 1 warning
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+176 passed, 10 warnings in 227.79s (0:03:47)
