@@ -297,3 +297,103 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
 - **Why:** three seeds give a spread worth reporting at a cost the weekly share can carry
   (the budget table is in `docs/rl_plan.md`).
 - Savi: ______
+
+## After session 2 (proposed 2026-12-25)
+
+Session 2 (D-E-4) runs first. The four phases below follow it, in this order. Each has a
+finish line fixed here and an hours estimate, and each scored session still gets its own
+prediction and frozen scorer before it runs. GPU time stays inside the weekly share.
+
+| Order | Phase                                                     | Finish line                                                        | T4 hours |
+| ----- | --------------------------------------------------------- | ------------------------------------------------------------------ | -------- |
+| 1     | D-P-3 the systems claim inside training                   | session 1's ratios hold over session 2's three seeds               | 0        |
+| 2     | D-P-2 interpretability with a question stated in advance  | three answers, each against a control                              | about 4  |
+| 3     | D-P-1 replicate a published small-model zero-RL result    | GSM8K and MATH-500 against SimpleRL-Zoo's row, three seeds         | about 10 |
+| 4     | D-P-4 a public one-page technical report                  | every figure in it mapped to a committed result by a test          | 0        |
+
+About 14 hours in all, so two weeks of the share after session 2's week. The reward-design
+study (D-R-1) and Countdown wait behind these four.
+
+### D-P-1 Replicate SimpleRL-Zoo's Qwen2.5-0.5B row
+
+- **Default:** the published result is SimpleRL-Zoo (arXiv 2503.18892v3, Table 1). For
+  Qwen2.5-0.5B it reports GSM8K 36.7 before and 49.5 after zero-RL training, and MATH-500
+  15.8 before and 34.4 after.
+  - **Training data:** GSM8K train plus MATH train levels 1 to 4, the paper's "Medium" split
+    for this model. Session 2 trains on GSM8K alone, so it can match the GSM8K figure but
+    not the MATH one.
+  - **What stays ours:** 64 prompts by 8 rollouts a step, Dr. GRPO normalization, no KL term,
+    the calibrated learning rate, 3 seeds. The paper uses 1,024 prompts a step, a KL
+    coefficient of 1e-4 and rollouts up to 8,192 tokens, none of which fits a T4 session.
+  - **Evaluation, both ways:** greedy, as every session here is scored, and sampled at
+    temperature 1.0 and top-p 0.95, which the paper's table caption gives for its trained
+    rows.
+  - **Finish line:** the three-seed mean, under the paper's decoding, with its 95% interval:
+    GSM8K at or above 49.5 and MATH-500 at or above 34.4 counts as replicated. A shortfall
+    is reported as the gap, with the differences above named as the candidates.
+  - **Prediction first:** bands for both benchmarks and both decodings are pushed before the
+    run. Run order does not apply to a training outcome; it applies to the timing arms in
+    D-P-3.
+  - **Hours:** about 10: three seeds at about 3 h each (MATH problems run longer than
+    GSM8K's), plus the sampled evaluations.
+- **Alternatives:** TinyZero's Countdown task (a blog-scale result, no benchmark row to
+  match); matching the paper's 1,024-prompt steps on rented GPUs (spends money).
+- **Why:** it is the one published row for this exact model, and session 1 already measured
+  the base at 0.381 on GSM8K against the paper's 36.7.
+- Savi: ______
+
+### D-P-2 Interpretability: three questions stated before the checkpoints exist
+
+- **Default:** one question, split three ways, on seed 0's base and step-100 weights: **does
+  RL teach the model to know the answer earlier, or only to write it out better?**
+  1. **Which layers moved.** The relative weight change of each layer's attention and MLP
+     blocks between base and step 100. Finish line: the layers ranked, with the share of the
+     total change in the top quarter of layers, against an even spread (a quarter of the
+     change).
+  2. **Is the answer decodable earlier.** A logistic probe for "the greedy answer will be
+     correct", read at the last prompt token at every layer, for base and trained. Finish
+     line: the per-layer difference in held-out probe AUC with a bootstrap interval, against
+     a shuffled-label control.
+  3. **Where the newly solved problems are decided.** On the test problems the trained model
+     solves and the base does not, patch the trained model's output of one layer at a time
+     into the base model's forward pass. Finish line: the smallest set of adjacent layers
+     that recovers half of those problems, against the same number of layers picked at
+     random.
+
+  The session retrains seed 0 with saves at steps 0 and 100, then runs the three analyses in
+  the same session (D-E-4). The SAE from D-R-2 comes after these, if hours remain.
+- **Hours:** about 4: 2 for the retrain, 2 for probes and patching (forward passes only).
+- **Alternatives:** an attention-pattern gallery; an SAE first; probes alone.
+- **Why:** each part has a number, a control and an answer that could come out either way.
+  A gallery has none of the three.
+- Savi: ______
+
+### D-P-3 The systems claim, measured inside training
+
+- **Default:** keep session 1's in-loop result as the claim: rollouts 1.74x faster than
+  Hugging Face `generate` inside the loop (1.86x in the bench), steps 1.34x faster, and a
+  0.29 s weight sync, 0.4% of a step (docs/rl_s1_t4.md, the outcome). Session 2 adds no arm.
+  Its logs carry every step's rollout, update and sync time, so the outcome reports whether
+  those figures hold over 300 steps and three seeds.
+- **Finish line:** session 2's median sync time and rollout tokens per second, per seed, next
+  to session 1's, from the committed logs.
+- **Hours:** 0 beyond session 2.
+- **Alternatives:** a second A B B A session at step 100 weights (about 1.5 h).
+- **Why:** the paired, both-orders measurement exists already. A second one would spend
+  hours the replication needs.
+- Savi: ______
+
+### D-P-4 A one-page public technical report
+
+- **Default:** `docs/rl_report.md`, one page a lab engineer can read cold:
+  - the question and the setup;
+  - the results with their intervals: held-out accuracy by step and seed, the replication
+    against the paper's row, the three interpretability answers, the in-loop speedup;
+  - the limits: one model size, one task family, three seeds, T4s.
+
+  Every figure in it is mapped to a committed result by a test, as the README's are.
+- **Finish line:** the page merged after the last of D-P-1 to D-P-3, with that test passing.
+- **Hours:** 0.
+- **Alternatives:** a longer write-up; a post (posts are Savi's to publish).
+- **Why:** one page is what gets read.
+- Savi: ______
