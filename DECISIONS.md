@@ -253,8 +253,8 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
   - 200 steps per seed (about 5.5 h each: two seeds a week);
   - all three seeds in one session (about 8.5 h, one failure loses all three);
   - saving step 50 and 100 policies (about 1 GB each in fp16) for session 4.
-- **Why:** 100 steps fit three seeds in one week's share with room to spare, and SimpleRL-Zoo's
-  0.5B gains show in its first hundred steps. Checkpoints would cost the Mac's disk on every
+- **Why:** 100 steps fit three seeds in one week's share with room to spare, and session 1's
+  3e-6 run raised training reward from 0.17 to 0.60 within 30 steps. Checkpoints would cost the Mac's disk on every
   download (it ran out on 2026-12-24) for a session that can make its own.
 - Savi: ______
 
