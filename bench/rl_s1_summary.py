@@ -74,9 +74,12 @@ def bench_items(recs: list[dict]) -> dict:
     ns = [tps(r[p]) for r in complete for p in (0, 3)]
     hf = [tps(r[p]) for r in complete for p in (1, 2)]
     med = statistics.median(ratio)
+    # addendum 2026-12-24 (1): the band [1.5, 6.0] gates; above 6.0 the item
+    # fails and the verdict is "out of band"
     item3 = (
         len(complete) == ROUNDS
         and med >= SPEED_MIN
+        and med <= SPEED_BAND[1]
         and min(ns) > max(hf)
         and statistics.median(order1) >= SPEED_MIN
         and statistics.median(order2) >= SPEED_MIN
@@ -128,6 +131,13 @@ def inloop_items(steps: list[dict]) -> dict:
     use = [r for r in steps if r["step"] >= 1]
     ns = [r for r in use if r["extra"]["backend"] == "main"]
     hf = [r for r in use if r["extra"]["backend"] == "hf"]
+    if not ns or not hf:  # addendum 2026-12-24 (2): a run cut short
+        return {
+            "steps": len(steps),
+            "schedule_ok": True,
+            "item5": False,
+            "item6": False,
+        }
     mean = lambda rs, f: sum(r[f] for r in rs) / len(rs)  # noqa: E731
     step_ratio = mean(hf, "step_s") / mean(ns, "step_s")
     roll_ratio = mean(hf, "rollout_s") / mean(ns, "rollout_s")
@@ -184,10 +194,15 @@ def calib_pick(runs: dict[str, list[dict]]) -> dict:
     ok = [lr for lr in CALIB_LRS if not rows[lr]["collapsed"]]
     if not ok:
         return {"runs": rows, "pick": CALIB_FALLBACK, "fallback": True}
-    pick = ok[0]  # CALIB_LRS ascend: a higher rate must beat by more than the tie
-    for lr in ok[1:]:
-        if rows[lr]["reward"] > rows[pick]["reward"] + CALIB_TIE:
-            pick = lr
+    # addendum 2026-12-24 (3): a rate within CALIB_TIE of ANY lower rate that
+    # did not collapse loses, so near-ties chain down (CALIB_LRS ascend);
+    # the pick is the highest reward among the rates that lose to none
+    eligible = [
+        lr
+        for i, lr in enumerate(ok)
+        if all(rows[lr]["reward"] > rows[lo]["reward"] + CALIB_TIE for lo in ok[:i])
+    ]
+    pick = max(eligible, key=lambda lr: rows[lr]["reward"])
     return {"runs": rows, "pick": pick, "fallback": False}
 
 
@@ -219,12 +234,20 @@ def score(d: dict) -> dict:
         "6": inloop["item6"],
         "7": item7,
     }
-    if items["3"] and items["5"]:
-        verdict = "nanoserve speeds up the loop"
-    elif items["3"]:
-        verdict = "faster rollouts, not a faster loop"
-    else:
+    # addendum 2026-12-24 (4): an incomplete part is "not measured", never
+    # "no speedup"
+    if bench["rounds"] < ROUNDS:
+        verdict = "not measured"
+    elif bench["ratio_median"] > SPEED_BAND[1]:
+        verdict = "out of band"
+    elif not items["3"]:
         verdict = "no speedup"
+    elif len(d["inloop"]) < INLOOP_STEPS or not inloop.get("schedule_ok"):
+        verdict = "faster rollouts; the loop not measured"
+    elif items["5"]:
+        verdict = "nanoserve speeds up the loop"
+    else:
+        verdict = "faster rollouts, not a faster loop"
     return {
         "verdict": verdict,
         "items": items,

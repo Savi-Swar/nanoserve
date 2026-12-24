@@ -23,7 +23,15 @@ def _kernel():
     return m
 
 
-def _bench(ns=3000.0, hf=1200.0, rounds=6, len_ns=200, len_hf=205, acc=(0.35, 0.36)):
+def _bench(
+    ns=3000.0,
+    hf=1200.0,
+    rounds=6,
+    len_ns=200,
+    len_hf=205,
+    acc=(0.35, 0.36),
+    jitter=0.01,
+):
     recs = []
     for r in range(rounds):
         for pos, arm in enumerate(s.ORDER):
@@ -33,7 +41,7 @@ def _bench(ns=3000.0, hf=1200.0, rounds=6, len_ns=200, len_hf=205, acc=(0.35, 0.
                     "round": r,
                     "pos": pos,
                     "arm": arm,
-                    "tok_per_s": (ns if fast else hf) * (1 + 0.01 * pos),
+                    "tok_per_s": (ns if fast else hf) * (1 + jitter * pos),
                     "completion_tokens": 512 * (len_ns if fast else len_hf),
                     "rows": 512,
                     "accuracy": acc[0] if fast else acc[1],
@@ -303,3 +311,161 @@ def test_the_doc_states_the_scorers_bands():
         0.05,
     )
     assert (s.COLLAPSE_LEN, s.CALIB_TIE, s.CALIB_FALLBACK) == (30, 0.01, "1e-6")
+
+
+# --- addendum 2026-12-24 and the edges Verifier 2's mutants found -----------
+
+
+def _set(bench, pos, value, rounds=None):
+    for r in bench:
+        if r["pos"] == pos and (rounds is None or r["round"] in rounds):
+            r["tok_per_s"] = value
+    return bench
+
+
+def test_a_median_of_exactly_1_5_and_exactly_6_0_holds_and_above_6_0_is_out_of_band():
+    out = s.score(_session(bench=_bench(ns=3000, hf=2000, jitter=0)))
+    assert out["bench"]["ratio_median"] == 1.5 and out["items"]["3"]
+    out = s.score(_session(bench=_bench(ns=6000, hf=1000, jitter=0)))
+    assert out["bench"]["ratio_median"] == 6.0 and out["items"]["3"]
+    out = s.score(_session(bench=_bench(ns=7500, hf=1000, jitter=0)))
+    assert not out["items"]["3"] and out["verdict"] == "out of band"
+
+
+def test_a_nanoserve_batch_equal_to_the_fastest_hf_batch_overlaps():
+    bench = _set(_bench(ns=3000, hf=1200, jitter=0), 0, 1200.0, rounds={0})
+    out = s.score(_session(bench=bench))
+    assert (
+        out["bench"]["ratio_median"] >= 1.5
+        and min(out["bench"]["order_medians"]) >= 1.5
+    )
+    assert not out["items"]["3"]
+
+
+def test_the_first_order_alone_can_fail_item_3():
+    bench = _set(_set(_bench(ns=3000, hf=1200, jitter=0), 0, 1500.0), 3, 4500.0)
+    out = s.score(_session(bench=bench))
+    assert out["bench"]["order_medians"] == [1.25, 3.75] and not out["items"]["3"]
+
+
+def test_the_second_order_pairs_position_3_with_position_2():
+    bench = _set(
+        _set(_set(_bench(ns=3000, hf=1200, jitter=0), 2, 2400.0), 0, 4000.0), 3, 3000.0
+    )
+    out = s.score(_session(bench=bench))
+    assert out["bench"]["order_medians"][1] == 1.25 and not out["items"]["3"]
+
+
+def test_five_rounds_are_not_measured():
+    out = s.score(_session(bench=_bench(rounds=5)))
+    assert not out["items"]["3"] and out["verdict"] == "not measured"
+
+
+def test_an_accuracy_gap_equal_to_the_bound_holds(monkeypatch):
+    """No pair of float accuracies pools to exactly 0.05, so the bound is set
+    to the pooled gap itself: the comparison is <=."""
+    out = s.score(_session(bench=_bench(acc=(0.30, 0.35))))
+    gap = out["bench"]["accuracy"]["hf"] - out["bench"]["accuracy"]["nanoserve"]
+    monkeypatch.setattr(s, "ACC_GAP_MAX", gap)
+    assert s.score(_session(bench=_bench(acc=(0.30, 0.35))))["items"]["4"]
+    monkeypatch.setattr(s, "ACC_GAP_MAX", gap * (1 - 1e-9))
+    assert not s.score(_session(bench=_bench(acc=(0.30, 0.35))))["items"]["4"]
+
+
+def test_the_rollout_phase_clause_of_item_5():
+    out = s.score(_session(inloop=_steps(ns_roll=30.0, hf_roll=40.0)))
+    assert out["inloop"]["step_ratio"] == 1.5 and not out["items"]["5"]
+
+
+def test_the_sync_median_counts_only_steps_that_trained():
+    steps = _steps(sync=0.4)
+    for r in steps[:13]:
+        r["rows_trained"], r["sync_s"] = 0, 3.0
+    assert s.score(_session(inloop=steps))["items"]["6"]
+
+
+def test_the_sync_share_uses_the_median_nanoserve_step():
+    steps = _steps(ns_step=30.0, hf_step=45.0, ns_roll=10.0, hf_roll=25.0, sync=1.4)
+    next(r for r in steps if r["extra"]["backend"] == "main" and r["step"] > 0)[
+        "step_s"
+    ] = 1.0
+    out = s.score(_session(inloop=steps))
+    assert out["inloop"]["sync_share"] == 1.4 / 30.0 and out["items"]["6"]
+    out = s.score(
+        _session(
+            inloop=_steps(
+                ns_step=30.0, hf_step=45.0, ns_roll=10.0, hf_roll=25.0, sync=1.9
+            )
+        )
+    )
+    assert out["inloop"]["sync_s_median"] <= 2.0 and not out["items"]["6"]
+
+
+def test_an_inloop_run_cut_short_scores_false_without_crashing():
+    out = s.score(_session(inloop=_steps(n=3)))
+    assert not out["items"]["5"] and not out["items"]["6"]
+    assert out["verdict"] == "faster rollouts; the loop not measured"
+    out = s.score(_session(inloop=_steps(n=10)))
+    assert (
+        not out["items"]["5"]
+        and out["verdict"] == "faster rollouts; the loop not measured"
+    )
+
+
+def test_near_ties_chain_down_to_the_lowest_rate():
+    assert (
+        s.calib_pick(_calib({"1e-6": 0.300, "3e-6": 0.305, "1e-5": 0.312}))["pick"]
+        == "1e-6"
+    )
+    # 1e-5 clears both lower rates by more than the tie
+    assert (
+        s.calib_pick(_calib({"1e-6": 0.300, "3e-6": 0.305, "1e-5": 0.320}))["pick"]
+        == "1e-5"
+    )
+    # a collapsed lower rate takes no part: 3e-6 is within the tie of the
+    # collapsed 1e-6 and still eligible; 1e-5 stays within the tie of 3e-6
+    runs = _calib({"1e-6": 0.300, "3e-6": 0.305, "1e-5": 0.312}, lens={"1e-6": 10})
+    assert s.calib_pick(runs)["pick"] == "3e-6"
+
+
+def test_a_length_of_exactly_30_tokens_has_not_collapsed():
+    runs = _calib({"1e-6": 0.40, "3e-6": 0.45, "1e-5": 0.60}, lens={"1e-5": 30})
+    assert s.calib_pick(runs)["pick"] == "1e-5"
+
+
+def test_the_window_is_steps_20_to_29():
+    runs = _calib({"1e-6": 0.40, "3e-6": 0.0, "1e-5": 0.405}, lens={"3e-6": 5})
+    for r in runs["1e-5"]:
+        r["reward_mean"] = 0.6 if 15 <= r["step"] < 20 else 0.405
+    for r in runs["1e-6"]:
+        r["reward_mean"] = 0.40
+    assert s.calib_pick(runs)["pick"] == "1e-6"
+
+
+def test_the_length_ratio_is_hf_over_nanoserve():
+    out = s.score(_session(bench=_bench(len_ns=200, len_hf=181)))
+    assert out["bench"]["len_ratio"] == 0.905 and out["items"]["4"]
+    out = s.score(_session(bench=_bench(len_ns=181, len_hf=200)))
+    assert not out["items"]["4"]  # 1.105
+
+
+def test_a_rate_must_clear_every_lower_rate_not_just_the_next():
+    # 1e-5 clears 3e-6 but is within the tie of 1e-6
+    runs = _calib({"1e-6": 0.310, "3e-6": 0.200, "1e-5": 0.315})
+    assert s.calib_pick(runs)["pick"] == "1e-6"
+
+
+def test_only_step_0_evaluations_are_the_base_model():
+    base = _session()["base"] + [
+        {
+            "step": 50,
+            "set": "gsm8k",
+            "accuracy": 0.9,
+            "ci95": [0.88, 0.92],
+            "n": 1319,
+            "mean_len": 1,
+            "boxed_rate": 1,
+        }
+    ]
+    out = s.score(_session(base=base))
+    assert out["base"]["gsm8k"]["accuracy"] == 0.36 and out["items"]["1"]
