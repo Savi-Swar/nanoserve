@@ -586,6 +586,17 @@ LATER = {
         " draw (SamplingParams.logprobs, off by default), and a request for"
         " them on a path without lp_out is refused",
     ),
+    "server/request.py": (
+        "0000000000000000000000000000000000000000",
+        "SamplingParams.logprobs (off by default) and Request.output_logprobs"
+        " (empty unless asked): sampling log-probs for the RL rollouts, which"
+        " no greedy session asks for",
+    ),
+    "bench/gprefill_diag.py": (
+        "0000000000000000000000000000000000000000",
+        "its _sample_batch wrapper passes on extra arguments (the log-probs"
+        " box); what it records is unchanged",
+    ),
     "server/tp_argmax.py": (
         "15321b442106a05486c850192d9a010296b4138d",
         "new: the local argmax for tensor parallel, on by default at two"
