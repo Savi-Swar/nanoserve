@@ -515,3 +515,29 @@ def test_the_graphed_step_replays_the_ids_recording_only_on_ids_steps():
     assert st.ids_steps == 3 and not runner.model.lm_head.ids
     for r in (reqs[0], reqs[2]):
         assert r.output_tokens[1:] == [9, 9, 7, 7, 7]
+
+
+@pytest.mark.parametrize("world", [2, 4])
+def test_the_state_asks_the_switch_for_its_group_size(world, monkeypatch):
+    """PagedBatchState resolves the default for its own tensor-parallel size
+    (off at 4 ranks, unmeasured), not for two ranks."""
+    import types
+
+    from server.paged_exec import PagedBatchState
+
+    seen = []
+
+    class Seen(Exception):
+        pass
+
+    def on(*args, **kw):
+        seen.append((args, kw))
+        raise Seen
+
+    monkeypatch.setattr(ta, "local_argmax_on", on)
+    runner = types.SimpleNamespace(
+        tp=types.SimpleNamespace(rank=0, world=world), lora=None, model=None
+    )
+    with pytest.raises(Seen):
+        PagedBatchState(runner, num_blocks=8, block_size=4)
+    assert seen == [((world,), {})]
