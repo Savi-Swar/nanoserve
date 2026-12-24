@@ -49,7 +49,7 @@ DATA_CACHE = "/kaggle/working/hf_data"
 T0 = time.time()
 
 TESTS = (
-    ".venv/bin/python -m pytest -q -rs tests/test_spec_eagle.py "
+    ".venv/bin/python -m pytest -q -rfEs tests/test_spec_eagle.py "
     "tests/test_spec_draft_graph.py"
 )
 CUDA_TEST = "test_spec_draft_graph"  # its CUDA test must run here
@@ -170,7 +170,7 @@ def gpu_samples(path: str) -> dict:
 
 
 def tests_result(rc: int, lines: list[str]) -> dict:
-    """The tests part from pytest's exit code and its -q -rs output: ok
+    """The tests part from pytest's exit code and its -q -rfEs output: ok
     needs rc 0, " passed" in the last line with no failure or error counted
     there, and no skip in the file whose CUDA test must run on this card."""
     last = lines[-1] if lines else ""

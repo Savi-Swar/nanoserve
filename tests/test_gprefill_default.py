@@ -714,6 +714,12 @@ LATER = {
         "added: the int8 GEMV microbench for the T4 profile session"
         " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
     ),
+    "server/spec_eagle.py": (
+        "4363695532168dd6a63ee7eb6ebee6c9ce47c4b6",
+        "added: the EAGLE-style draft head, its loss and the offline replay"
+        " for the go/no-go check (docs/spec_eagle_check_t4.md); only"
+        " scripts/spec_eagle_check.py imports it, no engine or server path",
+    ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 
