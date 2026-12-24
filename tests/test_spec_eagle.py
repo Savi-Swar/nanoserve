@@ -154,6 +154,16 @@ def test_the_loss_of_a_perfect_prediction(runner, seq):
     assert float(loss) == pytest.approx(0.1 * st["ce"])
 
 
+def test_the_feature_term_is_smooth_l1(runner, seq):
+    """Half the square inside 1, the distance less a half outside it."""
+    f = seq["feats"][None]
+    mask = torch.ones(f.shape[:2], dtype=torch.bool)
+    _, st = se.eagle_loss(f + 0.5, f, _lm(runner), mask)
+    assert st["reg"] == pytest.approx(0.125, rel=1e-4)
+    _, st = se.eagle_loss(f + 3.0, f, _lm(runner), mask)
+    assert st["reg"] == pytest.approx(2.5, rel=1e-4)
+
+
 def test_the_loss_reads_given_labels_and_skips_masked_positions(runner, seq):
     f = seq["feats"][None]
     pred = f + 0.3 * torch.randn_like(f)
@@ -269,6 +279,27 @@ def test_replay_feeds_each_position_the_token_after_it(runner, seq):
     )
     for k in (1, 3, 6):
         assert got[k]["tokens"] == 23 and got[k]["rounds"] == math.ceil(23 / (k + 1))
+
+
+def test_a_round_runs_the_head_once_a_draft_after_the_first(runner, seq):
+    """The first guess is the teacher-forced one; each later guess is one
+    head forward, and none follows the last draft."""
+    _greedy_seq(runner, seq)
+    lm, s0 = _lm(runner), seq["start"]
+    oracle, calls = _oracle(seq), []
+
+    def head(fs, es):
+        calls.append(fs.shape[1])
+        return oracle(fs, es)
+
+    tf = head(seq["feats"][None, :-1], _embed(runner)(seq["tokens"][None, 1:]))[0]
+    calls.clear()
+    for kmax in (1, 2, 4):
+        got = se.leading_matches(
+            head, lm, _embed(runner), seq["feats"], seq["tokens"], tf, s0, kmax
+        )
+        assert got == kmax and calls == [s0 + j for j in range(1, kmax)]
+        calls.clear()
 
 
 def test_replay_with_a_head_that_is_never_right(runner, seq):

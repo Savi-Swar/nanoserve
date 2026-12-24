@@ -288,6 +288,18 @@ def test_the_speedup_band_and_the_target_flag():
     assert lo < ss.GO < hi
 
 
+def test_the_other_groups_are_modelled_against_the_same_baseline():
+    """Table-on, as the scored group; they score nothing."""
+    s = ss.score(session(), PIN)
+    assert list(s["other_groups"]) == ["held_code"]
+    g = s["other_groups"]["held_code"]
+    for k in ss.KS:
+        round_ms = s["model"]["by_k"][k]["round_ms"]
+        assert g["by_k"][k]["speedup"] == pytest.approx(14.7 * 2.0 / round_ms)
+    off = s["model_vs_plain_without_table"]
+    assert off["speedup"] == pytest.approx(s["model"]["speedup"] * 15.8 / 14.7)
+
+
 def test_the_best_draft_length_wins():
     d = session(tokens={2: 2.9, 3: 2.95, 4: 3.0, 5: 3.0, 6: 3.0})
     s = ss.score(d, PIN)
@@ -318,6 +330,8 @@ VOIDS = [
     (("setup", "gpu"), "Tesla P100-PCIE-16GB"),
     (("tests", "ok"), False),
     (("summary", "rc", "check"), 1),
+    (("summary", "rc", "tests"), 1),
+    (("summary", "rc", "tests"), KeyError),
     (("summary", "rc", "check"), 124),
     (("summary", "rc", "dry"), 1),
     (("summary", "rc", "costs"), KeyError),
@@ -441,7 +455,7 @@ def test_the_replay_is_checked_at_every_draft_length(k):
     assert ss.score(d, PIN)["verdict"] == "void"
 
 
-def test_the_two_baseline_cells_must_agree():
+def test_the_two_baseline_cells_must_agree(monkeypatch):
     """The go line reads the first table-on plain cell; the second, timed
     after the head cell, only has to agree with it."""
     base = ss.score(session(), PIN)
@@ -455,6 +469,14 @@ def test_the_two_baseline_cells_must_agree():
         # the scored figure is the first cell's either way
         assert s["model"]["speedup"] == base["model"]["speedup"]
         assert s["costs"]["plain_step_table_again_ms"] == pytest.approx(14.7 * ratio)
+    # exactly at the bound agrees
+    d = session(again=15.0)
+    spread = ss.score(d, PIN)["costs"]["baseline_spread"]
+    monkeypatch.setattr(ss, "BASELINE_AGREE", spread)
+    assert ss.score(d, PIN)["baseline_steady"] is True
+    monkeypatch.setattr(ss, "BASELINE_AGREE", spread - 1e-9)
+    assert ss.score(d, PIN)["baseline_steady"] is False
+    monkeypatch.undo()
     # one slow baseline cell no longer reads as a go: 99 ms against 14.7
     s = ss.score(session(table=99.0, again=14.7), PIN)
     assert s["model"]["speedup"] > 10 and s["verdict"] == "void"
@@ -563,8 +585,11 @@ def test_the_wrapper_runs_the_check_the_scorer_reads():
         0,
     )
     assert a.max_tokens == 128 and a.seed == 0
+    assert a.chunk == 1024  # LM-head rows at once: what fits beside the 1.5B
+    assert "pytest -q -rfEs " in kg.TESTS
     dry = sc.parse_args(kg.DRY_ARGS.split() + ["--out", "x"])
     assert dry.part == "check" and dry.train_seconds == 60.0
+    assert (dry.train_code, dry.train_sql, dry.train_prose, dry.held) == (64, 32, 32, 4)
     # the costs and the files land where the scorer looks
     src = (ROOT / "scripts/kaggle_spec_eagle.py").read_text()
     assert '--part costs --reps 30 --out {d}"' in src and 'd = f"{OUT}/check"' in src
