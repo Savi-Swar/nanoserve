@@ -455,6 +455,21 @@ def test_the_replay_is_checked_at_every_draft_length(k):
     assert ss.score(d, PIN)["verdict"] == "void"
 
 
+def test_replay_ok_reads_whole_counts_only():
+    def result(**over):
+        g = {str(k): {"tokens": 381, "rounds": 127} for k in ss.KS}
+        g["5"].update(over)
+        return {"replay": {"scored_code": g}}
+
+    assert ss.replay_ok(result(), 3) is True
+    assert ss.replay_ok(result(), 2) is False  # 254 tokens wanted
+    assert ss.replay_ok(result(rounds=127.0), 3) is False
+    assert ss.replay_ok(result(tokens=381.0), 3) is False
+    assert ss.replay_ok(result(rounds=None), 3) is False
+    assert ss.replay_ok(result(tokens="381"), 3) is False
+    assert ss.replay_ok({}, 3) is False
+
+
 def test_the_two_baseline_cells_must_agree(monkeypatch):
     """The go line reads the first table-on plain cell; the second, timed
     after the head cell, only has to agree with it."""
@@ -793,10 +808,18 @@ def test_sh_kills_the_whole_group_at_its_cap(tmp_path):
 def test_costs_ok_needs_every_cell():
     costs = session()["costs"]
     assert kg.costs_ok(costs)
-    for path in (("head_step_ms",), ("plain_step_ms",), ("verify_table_ms", "7")):
+    for path in (
+        ("head_step_ms",),
+        ("plain_step_ms",),
+        ("plain_step_table_ms",),
+        ("plain_step_table_again_ms",),
+        ("verify_table_ms", "7"),
+    ):
         d = copy.deepcopy(costs)
         _set(d, path, KeyError)
-        assert not kg.costs_ok(d)
+        assert not kg.costs_ok(d), path
+        # and the scorer voids the same file
+        assert ss.costs_of(d) is None, path
     d = copy.deepcopy(costs)
     d["plain_step_table_ms"] = {"n": 30}
     assert not kg.costs_ok(d)
