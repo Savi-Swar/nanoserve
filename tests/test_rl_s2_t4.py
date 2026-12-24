@@ -13,6 +13,9 @@ from bench import rl_s2_summary as s
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/rl_s2_t4.md"
+# the prediction as merged and pinned (PR 120, tag rl-s2-pin)
+MERGED_BYTES = 6233
+MERGED_SHA256 = "0ec3751cee15f7f8c790c0a1313856dd33d66491139f3e9fe89d87f2f2f6d0b1"
 SHA = "a" * 40
 GAP = {
     "tokens": 1000,
@@ -414,6 +417,12 @@ def test_the_pushed_prediction_stays_a_byte_prefix():
     doc = " ".join(DOC.read_text().split())
     assert "## Addendum (2026-12-24, before the pin, after Verifier 2's review)" in doc
     assert "leaves the train part's cap 15 min after it" in doc
+    # the doc as merged with the pin (PR 120) is a prefix too: later text
+    # only appends
+    merged = DOC.read_bytes()[:MERGED_BYTES]
+    assert hashlib.sha256(merged).hexdigest() == MERGED_SHA256
+    assert "## Addendum (2026-12-24, after the pin): what SimpleRL-Zoo trained" in doc
+    assert "MATH levels 1 to 4 alone" in doc
     from scripts import kaggle_rl_s2 as k
 
     assert k.CAPS_S["train"] - k.DEADLINE_S == 15 * 60
