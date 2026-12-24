@@ -1565,6 +1565,7 @@ def parse_args(argv=None):
         "run in one session; vllm_ngram: vLLM with --vllm-spec-config; "
         "vllm_genconfig: vLLM decoding with the model's generation_config.json "
         "(its default), to measure what those sampling defaults cost it; "
+        "nanoserve_prefix_tc: nanoserve_prefix with NANOSERVE_FUSED_ATTN=3; "
         "nanoserve_prefix_pf: nanoserve_prefix with NANOSERVE_PREFILL_FIRST=1; "
         "nanoserve_prefix_ps: nanoserve_prefix_pf with NANOSERVE_PACKED_PREFILL=1 "
         "and NANOSERVE_SKIP_IDLE_STEP=1; nanoserve_prefix_default: "
@@ -1758,6 +1759,7 @@ SERVERS = (
     "nanoserve_default_eager",
     "nanoserve_default_gemv",
     "nanoserve_prefix",
+    "nanoserve_prefix_tc",
     "nanoserve_prefix_pf",
     "nanoserve_prefix_ps",
     "nanoserve_prefix_default",
@@ -1866,6 +1868,12 @@ def server_spec(which: str, args, C: int):
             a, c, prefill_first=True, skip_idle=True, gemv_table=GEMV_TABLE_T4
         ),
         "nanoserve_prefix": lambda a, c: nanoserve_spec(a, c, prefix_cache=True),
+        # nanoserve_prefix with the tensor-core grouped attention kernel
+        # (NANOSERVE_FUSED_ATTN=3) in place of the default per-head one
+        # (docs/tc_t4.md)
+        "nanoserve_prefix_tc": lambda a, c: nanoserve_spec(
+            a, c, prefix_cache=True, fused_attn="3"
+        ),
         "nanoserve_prefix_pf": lambda a, c: nanoserve_spec(
             a, c, prefix_cache=True, prefill_first=True
         ),

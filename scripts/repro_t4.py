@@ -75,6 +75,12 @@ cap is recorded and the rest still run:
             (not in the default parts) headline_fused and short_fused with
             the tensor-core grouped kernel (NANOSERVE_FUSED_ATTN=3), both
             orders
+  headline_tcab
+            (not in the default parts) shared-prefix, concurrency 8 and 32,
+            3 runs: vLLM, nanoserve_prefix (the default per-head kernel)
+            and nanoserve_prefix_tc (the tensor-core grouped kernel,
+            NANOSERVE_FUSED_ATTN=3 on that server only) in one session, in
+            two orders (vLLM first, then reversed); docs/tc_t4.md
   headline_pf, short_pf
             (not in the default parts) vLLM, nanoserve_prefix and
             nanoserve_prefix_pf (the same with NANOSERVE_PREFILL_FIRST=1) in
@@ -733,6 +739,13 @@ def main() -> int:
         ):
             name = f"headline_tc_{order}"
             rc[name] = compare(name, servers, COMPILED, SHARED, TC)
+    if "headline_tcab" in PARTS:
+        for order, servers in (
+            ("vllm_first", "vllm nanoserve_prefix nanoserve_prefix_tc"),
+            ("nanoserve_first", "nanoserve_prefix_tc nanoserve_prefix vllm"),
+        ):
+            name = f"headline_tcab_{order}"
+            rc[name] = compare(name, servers, COMPILED, SHARED, GPREFILL)
     if "short_tc" in PARTS:
         for order, servers in (
             ("vllm_first", "vllm nanoserve_prefix"),
