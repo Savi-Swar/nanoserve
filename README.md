@@ -1398,7 +1398,8 @@ generated or mapped to a committed result.
   in the step is greedy and unconstrained. A step with a sampled or
   constrained row, and every prefill, gathers the full logits as before.
   With one GPU there is no split head, so nothing changes. On Qwen2.5-7B
-  on Kaggle's two T4s, nanoserve against itself in two sessions
+  on Kaggle's two T4s, nanoserve against itself in two sessions, at batch
+  32
   ([docs/tp_local_argmax_t4.md](docs/tp_local_argmax_t4.md#the-outcome-2026-12-23)):
   - **Served at concurrency 32, first session:** TPOT p50 fell 0.94 ms
     (0.74 and 1.14 by order), to 54.11 to 54.91 ms from 55.11 to 55.81, and
@@ -1417,9 +1418,9 @@ generated or mapped to a committed result.
     pairs positive on both ranks): the on passes ranged 49.89 to 50.24 ms
     a step and the off passes 50.69 to 51.17. Wall time per clean step fell
     0.83 ms: 52.19 to 52.54 ms on, 53.07 to 53.26 off. Neither pair of
-    ranges overlaps. The kernels the switch leaves alone were 0.01 ms a step
-    slower in the on passes. The frozen verdict is "saves GPU time", and the
-    prediction held 7 of 7 items.
+    ranges overlaps. The kernels the switch leaves alone were unchanged on
+    net: a mean of -0.01 ms, with the 12 pairs from -0.21 to 0.21. The frozen
+    verdict is "saves GPU time", and the prediction held 7 of 7 items.
 - **On a 7B model on one L4, nanoserve trails vLLM at concurrency 8, and
   its first token comes later at 32.** At concurrency 32 it reached vLLM's
   tokens/s only once the per-head attention kernel was replaced: 0.92x

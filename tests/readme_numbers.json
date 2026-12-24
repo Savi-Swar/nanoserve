@@ -235,7 +235,8 @@
     "j('results/repro_t4/headline_vllm_first.json')['args']['concurrency'][-1]",
     "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][-1]",
     "j('results/tp7b_vllm/session/round_1.json')['args']['concurrency'][0]",
-    "j('results/tp7b_vllm/summary.json')['rounds']['round_1']['gate']['prompts']"
+    "j('results/tp7b_vllm/summary.json')['rounds']['round_1']['gate']['prompts']",
+    "j('results/tp_argmax_alt_t4/session/alt.json')['args']['batch']"
    ],
    "fmt": "{:.0f}"
   },
@@ -5051,6 +5052,14 @@
   {
    "text": "53.26",
    "expr": "max(x['wall'] for x in j('results/tp_argmax_alt_t4/summary.json')['series'] if x['arm']=='A')",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.21",
+   "expr": [
+    "-min(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['untouched']['mean'])",
+    "max(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['untouched']['mean'])"
+   ],
    "fmt": "{:.2f}"
   }
  ]

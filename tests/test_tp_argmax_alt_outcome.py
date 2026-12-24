@@ -214,17 +214,21 @@ def test_the_clock_reading():
     for g, pct in (("0", "0.9"), ("1", "1.5")):
         a, b = ck[g]["A"]["sm_mhz_mean"], ck[g]["B"]["sm_mhz_mean"]
         assert b > a and f"{100 * (b / a - 1):.1f}" == pct
-        assert f"by {pct}% on GPU {g}" in out or f"{pct}% on GPU {g}" in out
-        assert (
-            f"({b:,.0f} MHz against {a:,.0f})" in out
-            or f"({b:,.0f} against {a:,.0f})" in out
-        )
+    a0, b0 = ck["0"]["A"]["sm_mhz_mean"], ck["0"]["B"]["sm_mhz_mean"]
+    a1, b1 = ck["1"]["A"]["sm_mhz_mean"], ck["1"]["B"]["sm_mhz_mean"]
+    assert (
+        f"B's mean SM clock was {100 * (b0 / a0 - 1):.1f}% higher than A's on GPU 0 "
+        f"({b0:,.0f} MHz against {a0:,.0f}) and {100 * (b1 / a1 - 1):.1f}% higher on "
+        f"GPU 1 ({b1:,.0f} against {a1:,.0f})"
+    ) in out
+    for g in ("0", "1"):
         for arm in ("A", "B"):
             assert ck[g][arm]["temp_c_max"] == 78.0
             assert "sw_power_cap" in ck[g][arm]["throttle_seen"]
     # the untouched kernels did not move with B's higher clock
     assert abs(sm["untouched_drift_ms"]) < 0.05
-    assert "so the clock does not explain the saving" in out
+    assert "**The clocks do not explain the saving:**" in out
+    assert "The GEMMs, the largest part of the untouched time, took longer in B" in out
 
 
 def test_against_the_first_session():
@@ -244,9 +248,6 @@ def test_against_the_first_session():
     )
     assert d
     assert f"left B's untouched kernels {d.group(1)} ms a step slower than A's" in out
-    sm = _summary()
-    assert sm["untouched_drift_ms"] < 0  # A minus B: B's were slower
-    assert f"B's were {-sm['untouched_drift_ms']:.2f} ms slower" in out
 
 
 def test_the_switch_and_the_default_that_followed(monkeypatch):
@@ -299,10 +300,6 @@ def test_the_readme_bullet():
         in r
     )  # noqa: E501
     assert "Neither pair of ranges overlaps." in r
-    assert sm["untouched_drift_ms"] < 0  # A minus B
-    assert (
-        f"were {-sm['untouched_drift_ms']:.2f} ms a step slower in the on passes" in r
-    )
     assert (
         f'The frozen verdict is "{sm["verdict"]}", and the prediction held {sm["items_hit"]} of {len(sm["items"])} items'
         in r
@@ -314,3 +311,157 @@ def test_the_readme_bullet():
     first = full[i : full.index("- **Per step, second session", i)]
     assert '"no measurable saving"' in first
     assert "That verdict stays the result for its own claims." in first
+
+
+def _kind_pairs(k: str) -> list[float]:
+    """The paired difference (A neighbours minus B, the ranks' mean) of one
+    kernel kind, as the scorer pairs busy time."""
+    _, _, alt, res, _ = s.load_dir(str(SESSION))
+    ms = s.check(alt, res)["measured"]
+    for m in ms:
+        for rk in ("0", "1"):
+            m["ranks"][rk]["k"] = m["ranks"][rk]["kinds"].get(k, 0.0)
+    return s.pairs(ms, "k")["mean"]
+
+
+def _se(v: list[float]) -> float:
+    return statistics.stdev(v) / len(v) ** 0.5
+
+
+def test_the_run_facts_the_doc_states():
+    """The no-overlap sentences, the hard stop, every part's rc and the B
+    passes' counters, in the doc's words."""
+    sm, out, a = _summary(), _outcome(), _alt()
+    ev = json.loads((SESSION / "kernel.log").read_text())
+    text = "".join(e["data"] for e in ev)
+    rcs = [
+        json.loads((SESSION / f"{p}.result.json").read_text()).get("rc", 0)
+        for p in ("tests", "alt")
+    ]
+    setup = json.loads((SESSION / "setup.result.json").read_text())
+    assert rcs == [0, 0] and all(
+        v == 0 for k, v in setup.items() if k.startswith("rc_")
+    )
+    assert "HARD" not in text.upper()
+    assert "Every part returned rc 0, and the hard stop did not fire." in out
+    ab, bb = _arm_range(sm, "A", "busy"), _arm_range(sm, "B", "busy")
+    aw, bw = _arm_range(sm, "A", "wall"), _arm_range(sm, "B", "wall")
+    assert bb[1] < ab[0] and bw[1] < aw[0]
+    assert f"{ab[1]:.2f}. The ranges do not overlap." in out
+    assert f"{aw[1]:.2f} off. These ranges do not overlap either." in out
+    b = [p for p in a["ranks"]["0"]["plan"] if p["arm"] == "B"]
+    assert all(
+        p["ids_steps"] == p["alt_steps"] == p["graph_steps"] == s.DECODE_STEPS
+        for p in b
+    )
+    assert (
+        f"and every B pass {s.DECODE_STEPS} steps, all of them ids steps on the alternate recording"
+        in out
+    )
+
+
+def test_the_clock_paragraph():
+    sm, out = _summary(), _outcome()
+    ck = sm["clocks"]
+    touched_a = sm["arm_means_ms"]["touched"]["A"]
+    rel = max(ck[g]["b_over_a_minus_1"] for g in ("0", "1"))
+    assert f"which cost only {touched_a:.2f} ms a step in A" in out
+    assert (
+        f"A {100 * rel:.1f}% clock change could move them by about {touched_a * rel:.2f} ms"
+        in out
+    )
+    assert f"against the {sm['touched_saved_ms']:.2f} ms they fell" in out
+    assert all(abs(ck[g]["b_over_a_minus_1"]) <= s.CLOCK_REL_MAX for g in ("0", "1"))
+    assert "inside item 7's band" in out
+    # the paired clock gap and its standard error, per GPU
+    _, _, alt, res, rows = s.load_dir(str(SESSION))
+    ms = s.check(alt, res)["measured"]
+    s.clocks(ms, rows)
+    for g, label in (("0", "GPU 0"), ("1", "GPU 1")):
+        d = []
+        for j in range(1, len(ms) - 1, 2):
+            a0, b, a1 = (ms[i]["gpu"][g]["sm_mhz_mean"] for i in (j - 1, j, j + 1))
+            d.append(100 * (b / ((a0 + a1) / 2) - 1))
+        assert abs(statistics.fmean(d)) < 2 * _se(d)  # not resolved
+        assert (
+            f"{statistics.fmean(d):+.1f}% (standard error {_se(d):.1f}) on {label}"
+            in out
+        )
+    assert (
+        "That is within the clock's pass-to-pass noise, not a resolved difference."
+        in out
+    )
+    for arm in ("A", "B"):
+        for g in ("0", "1"):
+            assert ck[g][arm]["temp_c_max"] == 78.0
+            assert "sw_power_cap" in ck[g][arm]["throttle_seen"]
+    assert (
+        "Both arms reached 78 °C at most, and the software power cap showed in both."
+        in out
+    )
+
+
+def test_the_untouched_kernels_net_and_their_parts():
+    sm, out = _summary(), _outcome()
+    u = sm["pairs_ms"]["untouched"]["mean"]
+    assert (
+        f"around a mean of {statistics.fmean(u):.2f} ms (standard error {_se(u):.2f} ms)"
+        in out
+    )
+    ar, gm, at = (_kind_pairs(k) for k in ("allreduce", "gemm", "attention"))
+    assert all(x > 0 for x in ar) and all(x < 0 for x in gm) and all(x < 0 for x in at)
+    assert (
+        f"in B the all-reduce took {statistics.fmean(ar):.2f} ms less, while the GEMMs took "
+        f"{-statistics.fmean(gm):.2f} ms more and attention {-statistics.fmean(at):.2f} ms more"
+    ) in out
+    assert "each in 12 of 12 pairs" in out
+    assert (
+        f"the difference was {statistics.fmean(u):.2f} ms (standard error {_se(u):.2f})"
+        in out
+    )
+    r = _readme()
+    assert (
+        f"unchanged on net: a mean of {statistics.fmean(u):.2f} ms, with the {len(u)} pairs "
+        f"from {min(u):.2f} to {max(u):.2f}"
+    ) in r
+
+
+def test_the_gather_against_the_first_session():
+    first, sm, out = json.loads(FIRST.read_text()), _summary(), _outcome()
+    g1 = first["allgather_ms"]
+    off = (g1["step_off_1"] + g1["step_off_2"]) / 2
+    on = (g1["step_on_1"] + g1["step_on_2"]) / 2
+    g = sm["gather_ms"]
+    assert (
+        f"the first session measured the full gather at {off:.2f} ms and the local one at "
+        f"{on:.2f} ms; here {g['A']:.2f} and {g['B']:.3f}"
+    ) in out
+
+
+def test_the_readme_says_how_the_session_ran():
+    r, a = _readme(), _alt()
+    w = a["ranks"]["0"]["warm"]
+    assert w["steady"]
+    assert "after a warm-up until both GPUs were steady" in r
+    full = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        f"nanoserve against itself in two sessions, at batch {a['args']['batch']}"
+        in full
+    )
+
+
+def test_the_gemms_are_the_largest_untouched_part():
+    _, _, alt, res, _ = s.load_dir(str(SESSION))
+    ms = s.check(alt, res)["measured"]
+    kinds = {k for m in ms for rk in ("0", "1") for k in m["ranks"][rk]["kinds"]}
+    untouched = kinds - set(s.TOUCHED)
+    mean = {
+        k: statistics.fmean(
+            m["ranks"][rk]["kinds"].get(k, 0.0)
+            for m in ms
+            if m["arm"] == "A"
+            for rk in ("0", "1")
+        )
+        for k in untouched
+    }
+    assert max(mean, key=mean.get) == "gemm"
