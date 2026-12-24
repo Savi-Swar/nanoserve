@@ -465,3 +465,21 @@ def test_the_gemms_are_the_largest_untouched_part():
         for k in untouched
     }
     assert max(mean, key=mean.get) == "gemm"
+
+
+def test_the_readme_labels_each_session():
+    """The served rounds and the step runs of the first session, and the
+    second session's passes, each under its own label."""
+    full = " ".join((ROOT / "README.md").read_text().split())
+    i = full.index("- **The local argmax for greedy steps under tensor parallel")
+    bullet = full[i : full.index("- **On a 7B model on one L4", i)]
+    labels = [m for m in bullet.split("- **")[1:]]
+    heads = [x.split("**")[0].rstrip(":") for x in labels]
+    assert heads[1:] == [
+        "Served at concurrency 32, first session",
+        "Per step, first session",
+        "Per step, second session, both arms in one process",
+    ]
+    # the served figures are the first session's
+    first = json.loads(FIRST.read_text())
+    assert f"TPOT p50 fell {first['tpot_saved_ms']:.2f} ms" in labels[1]
