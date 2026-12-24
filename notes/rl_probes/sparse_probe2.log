@@ -1,0 +1,64 @@
+torch 2.15.0
+identity: _sample_rows == multinomial(softmax(logits/T)) under the same seed, 5 seeds x 512 rows: True
+tail seed 0 nanoserve: chi2 99.2 on 99 dof, p 0.476, mean z -0.056, tail drawn 0.4621 of 0.4619
+tail seed 0 hf       : chi2 104.1 on 99 dof, p 0.343, mean z -0.085, tail drawn 0.4615 of 0.4619
+tail seed 1 nanoserve: chi2 102.0 on 99 dof, p 0.398, mean z +0.049, tail drawn 0.4624 of 0.4619
+tail seed 1 hf       : chi2 97.8 on 99 dof, p 0.514, mean z +0.040, tail drawn 0.4618 of 0.4619
+tail seed 2 nanoserve: chi2 107.5 on 99 dof, p 0.262, mean z -0.134, tail drawn 0.4609 of 0.4619
+tail seed 2 hf       : chi2 79.6 on 99 dof, p 0.924, mean z +0.097, tail drawn 0.4627 of 0.4619
+tail seed 3 nanoserve: chi2 120.4 on 99 dof, p 0.071, mean z +0.035, tail drawn 0.4619 of 0.4619
+tail seed 3 hf       : chi2 106.9 on 99 dof, p 0.277, mean z -0.133, tail drawn 0.4608 of 0.4619
+tail seed 4 nanoserve: chi2 100.7 on 99 dof, p 0.433, mean z +0.011, tail drawn 0.4628 of 0.4619
+tail seed 4 hf       : chi2 108.4 on 99 dof, p 0.243, mean z +0.060, tail drawn 0.4625 of 0.4619
+lengths nanoserve: {'completions': 1280, 'mean_len': 11.95234375, 'eos_share': 0.0109375, 'mean_reward': 0.0006569614132803471}
+lengths hf       : {'completions': 1280, 'mean_len': 11.9515625, 'eos_share': 0.01171875, 'mean_reward': 0.000592694300185109}
+sparse nanoserve seed 8: 0.001 -> 0.116
+sparse nanoserve seed 9: 0.001 -> 0.184
+sparse nanoserve seed 10: 0.013 -> 1.000
+sparse nanoserve seed 11: 0.002 -> 0.953
+sparse nanoserve seed 12: 0.001 -> 0.253
+sparse nanoserve seed 13: 0.001 -> 0.218
+sparse nanoserve seed 14: 0.001 -> 0.001
+sparse nanoserve seed 15: 0.000 -> 0.230
+sparse nanoserve seed 16: 0.008 -> 0.139
+sparse nanoserve seed 17: 0.002 -> 0.182
+sparse nanoserve seed 18: 0.000 -> 0.075
+sparse nanoserve seed 19: 0.003 -> 0.069
+sparse nanoserve seed 20: 0.001 -> 0.319
+sparse nanoserve seed 21: 0.001 -> 0.013
+sparse nanoserve seed 22: 0.000 -> 0.124
+sparse nanoserve seed 23: 0.002 -> 0.145
+sparse nanoserve seed 24: 0.011 -> 0.167
+sparse nanoserve seed 25: 0.003 -> 0.959
+sparse nanoserve seed 26: 0.002 -> 0.199
+sparse nanoserve seed 27: 0.000 -> 0.128
+sparse nanoserve seed 28: 0.001 -> 0.115
+sparse nanoserve seed 29: 0.003 -> 0.140
+sparse nanoserve seed 30: 0.011 -> 0.292
+sparse nanoserve seed 31: 0.001 -> 0.085
+sparse hf        seed 8: 0.001 -> 0.106
+sparse hf        seed 9: 0.001 -> 0.097
+sparse hf        seed 10: 0.001 -> 0.230
+sparse hf        seed 11: 0.000 -> 0.164
+sparse hf        seed 12: 0.001 -> 0.954
+sparse hf        seed 13: 0.003 -> 1.000
+sparse hf        seed 14: 0.003 -> 0.410
+sparse hf        seed 15: 0.001 -> 0.099
+sparse hf        seed 16: 0.001 -> 0.287
+sparse hf        seed 17: 0.015 -> 0.305
+sparse hf        seed 18: 0.007 -> 0.320
+sparse hf        seed 19: 0.001 -> 0.087
+sparse hf        seed 20: 0.001 -> 0.122
+sparse hf        seed 21: 0.025 -> 0.240
+sparse hf        seed 22: 0.000 -> 0.041
+sparse hf        seed 23: 0.003 -> 0.915
+sparse hf        seed 24: 0.003 -> 0.239
+sparse hf        seed 25: 0.013 -> 0.264
+sparse hf        seed 26: 0.007 -> 0.270
+sparse hf        seed 27: 0.011 -> 0.238
+sparse hf        seed 28: 0.001 -> 0.106
+sparse hf        seed 29: 0.002 -> 0.134
+sparse hf        seed 30: 0.004 -> 0.135
+sparse hf        seed 31: 0.001 -> 0.125
+pooled: {"seeds_per_backend": [32, 32], "nanoserve_last5_mean": 0.21321889075479702, "hf_last5_mean": 0.27165949426125735, "nanoserve_last5_median": 0.13366920575499536, "hf_last5_median": 0.17785479575395585, "rose_0p05": [28, 31], "mann_whitney": {"u_first": 396.5, "z": -1.5508540266431918, "p_two_sided": 0.12093666987254573}, "differ": false}
+wrote notes/rl_probes/sparse_probe2.json

@@ -119,9 +119,17 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
     deviation.
   - **Loss:** summed over tokens and divided by a constant (max length × rollouts), not by
     each sequence's length.
-  - **Updates:** one optimizer step per rollout batch, so the importance ratio is 1 up to
-    sampler-trainer numerical mismatch.
-  - **Clipping:** at 0.2, kept for the mismatch.
+  - **Updates:** one optimizer step per rollout batch. The "old" log-probs are the trainer's
+    own recompute (detached, from the same forward pass), not the engine's sampling
+    log-probs, so the importance ratio is exactly 1.
+  - **Clipping:** at 0.2. It never engages at one update per batch, and is kept only so
+    several updates per batch would be a one-line change.
+  - **Sampler-trainer mismatch:** the engine (fp16, its own kernels) samples from a
+    distribution that equals the trainer's only up to numerics, and nothing corrects for it.
+    The rollouts are treated as on-policy. Correcting it would mean the engine returning
+    its sampling log-probs and a truncated importance weight. The rollouts don't return
+    those log-probs yet, so the gap is unmeasured; adding them is a follow-up before
+    session 2.
 - **Alternatives:** original GRPO (std-normalized, length-normalized); several PPO epochs per
   batch.
 - **Why:** Dr. GRPO shows that both normalizations bias training toward longer wrong answers

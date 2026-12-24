@@ -76,3 +76,18 @@ Two engine changes came with it:
 At nanoserve's ~15 h a week, sessions 1-4 take about three weeks. If the
 budget runs short, D-S-3 orders the cuts. Each cut is written in
 DECISIONS.md with the hours that forced it.
+
+## Correction (2026-12-24, after Verifier 2's review of PR 117)
+
+**"Same distribution" above:** the claim that the two backends' "first-token
+draws match under one seed" is wrong. Under one seed they draw different
+tokens with matching counts (notes/rl_probes/README.md, item 5).
+
+**What the distribution claim rests on now:**
+- the sampler returns the reference sampler's exact tokens under the same
+  seed;
+- a tail test at five seeds;
+- equal completion lengths, EOS shares and target rates from both backends.
+
+**Sparse-reward learning:** across 32 seeds per backend it does not differ
+(Mann-Whitney p = 0.12). All of this is in notes/rl_probes/.
