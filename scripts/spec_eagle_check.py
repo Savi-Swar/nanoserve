@@ -163,20 +163,23 @@ def collect(runner, prompts: list[list[int]], max_tokens: int, batch: int) -> li
                 n = len(prompts[i])
                 ids[r, L - n :] = torch.tensor(prompts[i], device=dev)
                 mask[r, L - n :] = 1
-            o = hf(input_ids=ids, attention_mask=mask, use_cache=True)
+            # the body, then the LM head on the last position alone: the
+            # whole model would write vocabulary-wide logits for every
+            # prompt position
+            o = hf.model(input_ids=ids, attention_mask=mask, use_cache=True)
             past = o.past_key_values
-            nxt = o.logits[:, -1].argmax(-1)
+            nxt = hf.lm_head(o.last_hidden_state[:, -1]).argmax(-1)
             gen = [nxt]
             for _ in range(max_tokens - 1):
                 mask = torch.cat([mask, mask.new_ones((len(idx), 1))], dim=1)
-                o = hf(
+                o = hf.model(
                     input_ids=nxt[:, None],
                     attention_mask=mask,
                     past_key_values=past,
                     use_cache=True,
                 )
                 past = o.past_key_values
-                nxt = o.logits[:, -1].argmax(-1)
+                nxt = hf.lm_head(o.last_hidden_state[:, -1]).argmax(-1)
                 gen.append(nxt)
             gen = torch.stack(gen, dim=1)
             del past, o

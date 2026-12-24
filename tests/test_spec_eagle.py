@@ -161,7 +161,11 @@ def test_the_loss_reads_given_labels_and_skips_masked_positions(runner, seq):
     a, sa = se.eagle_loss(pred, f, _lm(runner), mask)
     b, sb = se.eagle_loss(pred, f, _lm(runner), mask, labels=seq["labels"][None])
     assert float(a) == pytest.approx(float(b)) and sa == sb
-    # chunked the same
+    # chunked the same, with the labels given or not
+    g, sg = se.eagle_loss(
+        pred, f, _lm(runner), mask, labels=seq["labels"][None], chunk=5
+    )
+    assert float(g) == pytest.approx(float(a), rel=1e-5) and sg["top1"] == sa["top1"]
     c, _ = se.eagle_loss(pred, f, _lm(runner), mask, chunk=5)
     assert float(c) == pytest.approx(float(a), rel=1e-5)
     # a masked position changes nothing, whatever it holds
@@ -201,6 +205,21 @@ def _oracle(seq, good: int | None = None):
     return head
 
 
+def _token_checking_oracle(runner, seq):
+    """The oracle, but right only at positions fed the embedding of the token
+    that follows that position: anything else gets the negated feature."""
+    true, toks = seq["feats"], seq["tokens"]
+    emb = runner.model.get_input_embeddings()
+
+    def head(fs, es):
+        n = fs.shape[1]
+        out = 1.001 * true[None, 1 : n + 1]
+        right = (es[0] == emb(toks[1 : n + 1])).all(-1)
+        return torch.where(right[None, :, None], out, -out)
+
+    return head
+
+
 def _greedy_seq(runner, seq):
     """The continuation is the LM head's argmax on each feature here (the
     tiny model runs float32), which the oracle needs."""
@@ -229,6 +248,26 @@ def test_replay_with_a_perfect_head_commits_k_plus_one_a_round(runner, seq):
         # every position tried was accepted
         assert all(h == t for h, t in r["accept_at"])
         assert r["accept_at"][0][1] == r["rounds"]
+
+
+def test_replay_feeds_each_position_the_token_after_it(runner, seq):
+    """Teacher-forced and drafted positions alike: a head that checks its
+    token inputs is still perfect."""
+    _greedy_seq(runner, seq)
+    lm, s0 = _lm(runner), seq["start"]
+    # a wrong token input must cost a round its draft, or this proves nothing
+    assert (lm(-seq["feats"][s0:]).argmax(-1) != seq["labels"][s0:]).all()
+    got = se.replay(
+        _token_checking_oracle(runner, seq),
+        lm,
+        _embed(runner),
+        seq["feats"],
+        seq["tokens"],
+        s0,
+        (1, 3, 6),
+    )
+    for k in (1, 3, 6):
+        assert got[k]["tokens"] == 23 and got[k]["rounds"] == math.ceil(23 / (k + 1))
 
 
 def test_replay_with_a_head_that_is_never_right(runner, seq):
@@ -407,6 +446,9 @@ def test_pick_is_seeded_disjoint_and_filtered():
     assert not any(sc.near(p, [sc.words(s) for s in scored]) for p in tr + he)
     assert (tr, he) == sc.pick(pool, 50, 10, 0, scored, len, 28)
     assert tr != sc.pick(pool, 50, 10, 1, scored, len, 28)[0]
+    # with room for every prompt, only the near ones and the repeats go
+    tr, he = sc.pick(pool, 500, 0, 0, scored, len, 10_000)
+    assert len(tr) == 200 and set(tr) == set(pool[:200]) and he == []
     # a prompt of exactly max_len tokens is kept, one over is not
     edge = ["a" * 28, "b" * 29]
     assert sc.pick(edge, 2, 0, 0, scored, len, 28) == (["a" * 28], [])

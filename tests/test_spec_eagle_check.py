@@ -59,7 +59,10 @@ def session(
     tokens=None,
 ):
     tokens = tokens or {2: 2.4, 3: 2.8, 4: 3.0, 5: 3.1, 6: 3.2}
-    env = {"git": PIN[:7], "git_dirty": False}
+
+    def env():  # one dict a file, as two files would be
+        return {"git": PIN[:7], "git_dirty": False}
+
     return {
         "setup": {
             "sha": PIN,
@@ -71,7 +74,7 @@ def session(
         "tests": {"ok": True, "rc": 0},
         "summary": {"rc": {"tests": 0, "costs": 0, "dry": 0, "check": 0}},
         "costs": {
-            "environment": env,
+            "environment": env(),
             "reps": 30,
             "plain_step_ms": _cell(plain),
             "gemv": {"entries": 12, "default": True, "modules": 5, "notes": []},
@@ -81,7 +84,7 @@ def session(
             "head_step_ms": _cell(head),
         },
         "result": {
-            "environment": env,
+            "environment": env(),
             "args": {
                 "train_code": 2400,
                 "train_sql": 1200,
@@ -469,6 +472,8 @@ def test_tests_result_needs_the_cuda_test_to_run():
     )
     assert skip["cuda_skipped"] and not skip["ok"]
     assert not kg.tests_result(1, ["1 failed, 39 passed"])["ok"]
+    assert not kg.tests_result(2, ["40 passed in 3.2s"])["ok"]  # the code counts
+    assert not kg.tests_result(0, ["1 error, 40 passed"])["ok"]
     assert not kg.tests_result(0, [])["ok"]
 
 
@@ -509,7 +514,9 @@ def test_the_doc_states_the_scorers_bands_and_go_line():
     assert f"at least {ss.TF_AGREE:.0%}" in doc
     assert "(head step + 0.05)" in doc and ss.FUSE_MS == ss.ROUND_MS == 0.05
     assert "draft lengths 2 to 6" in doc and ss.KS == (2, 3, 4, 5, 6)
-    assert "Predicted: go" in doc
+    assert "Predicted: no-go, at about 1.5x" in doc
+    assert "`model_vs_plain_without_table`" in doc
+    assert "model_vs_plain_without_table" in ss.score(session(), PIN)
 
 
 def test_the_docs_go_line_arithmetic():
@@ -526,6 +533,12 @@ def test_the_docs_go_line_arithmetic():
     for text in ("about 1.43x", "show 1.87x", "1.53x scaled by 14.7 over 15.74"):
         assert text in doc
     assert "the 4% the model can be off" in doc and ss.MODEL_HIGH == 1.04
+    # the bar against today's plain step, beside the 1.53x row's
+    assert round(15.74 / 14.7 - 1, 2) == 0.07
+    assert "about 7% harder" in doc and "(15.74 ms over about 14.7)" in doc
+    gemv = _flat((ROOT / "docs/gemv_c1.md").read_text())
+    assert "| −1.07 | −1.08 | yes |" in gemv and "took 1.07 ms off" in doc
+    assert round(15.74 - 1.07, 1) == 14.7
 
 
 def test_the_docs_figures_from_the_1_53x_session():
@@ -574,3 +587,27 @@ def test_the_docs_session_is_the_wrappers():
     assert "381 tokens" in doc and 3 * (a.max_tokens - 1) == 381
     for _, repo, _, _ in sc.SOURCES:
         assert repo.split("/")[1] in doc
+
+
+def test_the_vocabulary_cut_arithmetic_the_doc_and_readme_state():
+    """A free LM head on the 0.5B drafter, every draft still accepted: the
+    1.53x round scaled, against today's plain step."""
+    doc = _flat(DOC)
+    # the head's share of a 0.5B draft step, by weight bytes
+    vocab, d_draft, params = 151_936, 896, 494_032_768
+    share = vocab * d_draft / params
+    assert round(share, 3) == 0.276
+    assert round(share * 6.08, 1) == 1.7 and "at most about 1.7 ms" in doc
+    steps = 30.7 / 6.08  # draft steps in the 48.4 ms code round
+    got = [
+        1.53 * 48.4 / (48.4 - steps * head_ms) * 14.7 / 15.74 for head_ms in (1.2, 1.7)
+    ]
+    assert 1.6 <= got[0] < got[1] <= 1.75 < ss.TARGET
+    assert "models to 1.6x to 1.75x against the table-on plain step" in doc
+    spec = _flat((ROOT / "docs/spec_compile_t4.md").read_text())
+    assert "48.4 ms for 4.82 tokens, 30.7 of them drafting" in spec
+    assert "took 48.4 ms for 4.82 tokens, and 30.7 ms of it was drafting" in doc
+    readme = _flat((ROOT / "README.md").read_text())
+    assert "cutting the draft model's output vocabulary" in readme
+    assert "stays under the target against today's plain step" in readme
+    assert "(docs/spec_eagle_check_t4.md)" in readme

@@ -41,8 +41,8 @@ TF_AGREE = 0.99  # generated tokens the teacher-forced features give back
 PLAIN_BAND = (15.0, 16.6)  # ms, compiled graphed plain step, table off
 TABLE_BAND = (0.6, 1.8)  # ms the table takes off that step
 HEAD_BAND = (1.2, 2.6)  # ms, the one-layer cut's step with the table
-TOKENS_BAND = (2.2, 3.6)  # tokens a round at k = 4, scored code prompts
-SPEEDUP_BAND = (1.35, 2.1)  # modelled, best k, against the table-on plain
+TOKENS_BAND = (1.8, 3.4)  # tokens a round at k = 4, scored code prompts
+SPEEDUP_BAND = (1.2, 2.0)  # modelled, best k, against the table-on plain
 
 
 def _within(x, band) -> bool:

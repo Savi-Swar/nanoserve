@@ -23,11 +23,14 @@ engine, before any engine work.
   cuBLAS at batch 1 ([gemv_c1](gemv_c1.md)), and the skinny-GEMM table,
   a T4 default since 2026-12-19, has a faster kernel for it. That puts a
   head step near 1.7 ms: under a third of the 0.5B's.
-- **The plain step has moved since the 1.53x row.** That row's plain arm
-  never ran the skinny-GEMM table. The table took 1.07 ms off the served
-  step at concurrency 1 in its own session. A new attempt should be scored
-  against the plain step with the table on, which makes 1.8x harder. This
-  check measures both plain steps.
+- **The baseline is today's best plain decode.** The 1.53x row's plain arm
+  never ran the skinny-GEMM table, which took 1.07 ms off the served step
+  at concurrency 1 in its own session. A speedup has to be against the best
+  plain path nanoserve ships, so the plain step with the table on is the
+  scored baseline here and in any attempt that follows. That makes 1.8x
+  about 7% harder than against the 1.53x row's arm (15.74 ms over about
+  14.7). The same rounds against the table-off step are reported beside it
+  as a labelled secondary line, so the two rows can be read together.
 - **Ruled out first, without GPU time.** Cutting the 0.5B drafter's output
   vocabulary needs no training, but its head is at most about 1.7 ms of
   the 6.08 ms step. With a free head a code round still models to 1.6x to
@@ -71,7 +74,9 @@ orders. The speedup is a model:
 It is the round model of the 1.53x session with the head in the 0.5B's
 place. There it was within 3.6% of the served figure at every draft length.
 The two 0.05 ms terms are the fuse projection the cut lacks and the rest of
-a round. The plain step is the one with the table on.
+a round. The plain step is the one with the table on. The scorer also
+writes the same figure against the table-off step, as
+`model_vs_plain_without_table`. That line is secondary and scores nothing.
 
 ## The prediction
 
@@ -88,9 +93,9 @@ Scored by `bench/spec_eagle_check_summary.py`, frozen with this text.
 3. **The table** takes 0.6 to 1.8 ms off it.
 4. **The head step:** the one-layer cut with the table takes 1.2 to 2.6 ms.
 5. **Acceptance.** On the scored code prompts a round at draft length 4
-   yields 2.2 to 3.6 tokens.
+   yields 1.8 to 3.4 tokens.
 6. **The model.** At its best draft length the modelled speedup over the
-   table-on plain step is 1.35x to 2.1x.
+   table-on plain step is 1.2x to 2.0x.
 
 ## The go rule
 
@@ -105,7 +110,9 @@ Not a prediction: the decision this check exists for.
   this drafter, with the acceptance figures as the reason.
 - **Void** if item 1 fails.
 
-Predicted: go, at about 1.75x. I put the chance of a go near 55%.
+Predicted: no-go, at about 1.5x. I put the chance of a go near 35%. EAGLE's
+published heads train for a day or more on tens of millions of tokens; this
+one gets 20 minutes on under a million.
 
 A go is not a result. It starts a longer training run and the engine work,
 then a served session with its own prediction: the head against the
