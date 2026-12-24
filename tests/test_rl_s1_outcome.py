@@ -182,6 +182,8 @@ def test_the_reading_figures():
     block = json.loads((SESSION / "inloop/config.json").read_text())["args"]["block"]
     assert f"The backend alternates in blocks of {block} steps" in out
     assert "The session doesn't separate the policy's state from the backend." in out
+    assert "**The 3.6 s gap in update time goes with rows trained.**" in out
+    assert "not the backend" not in out and "follows the policy" not in out
     assert abs(per_ns - per_hf) / per_ns < 0.02
     len_ns = _mean(x["completion_len_mean"] for x in ns)
     len_hf = _mean(x["completion_len_mean"] for x in hf)
