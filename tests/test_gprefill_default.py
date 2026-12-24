@@ -572,7 +572,7 @@ LATER = {
     # long tensor (token ids) takes the new branch, which only --tp states
     # with NANOSERVE_TP_LOCAL_ARGMAX=1 produce
     "server/batched.py": (
-        "ab7329db24865dfc9c42deb23813c8d98c5bb316",
+        "39721ec0539a62b4a6a3c5beabfa90114858a12b",
         "_sample_batch takes token ids (a long tensor) from the local argmax"
         " as the step's tokens; greedy rows are the argmax as before, and"
         " sampling rows draw in one vectorized call (_sample_rows) instead of"
