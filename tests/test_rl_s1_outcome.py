@@ -60,9 +60,14 @@ def _mean(xs) -> float:
 
 
 def _git_sha(rev_path: str) -> str | None:
-    r = subprocess.run(
-        ["git", "show", rev_path], cwd=ROOT, capture_output=True, check=False
-    )
+    """sha256 of a blob at a commit; None without git or the commit (an
+    export or a shallow checkout)."""
+    try:
+        r = subprocess.run(
+            ["git", "show", rev_path], cwd=ROOT, capture_output=True, check=False
+        )
+    except FileNotFoundError:
+        return None
     return hashlib.sha256(r.stdout).hexdigest() if r.returncode == 0 else None
 
 
@@ -81,7 +86,7 @@ def test_the_cleared_code_and_doc():
     for path in ("bench/rl_s1_summary.py", "scripts/kaggle_rl_s1.py"):
         assert _sha(ROOT / path) == want[path], path
     if _git_sha(f"{CLEARED}:rl/train.py") is None:
-        pytest.skip("shallow checkout")
+        pytest.skip("no git history (an export or a shallow checkout)")
     for path, sha in want.items():
         assert _git_sha(f"{CLEARED}:{path}") == sha, path
     assert _sha(DOC, 11200) == (
