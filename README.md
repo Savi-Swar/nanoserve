@@ -1392,6 +1392,25 @@ generated or mapped to a committed result.
   - **What is still slower:** nanoserve's TPOT stays 2.3 to 3.0 ms above
     vLLM's on the primary host and 6.2 to 7.4 ms above it on the
     replication's.
+- **Reopened on 2026-12-24, and not reattempted.** The missed targets were
+  reopened and ranked by whether meeting one would change a headline claim,
+  and by whether a new idea stands behind a fresh attempt. Four are recorded
+  as not reattempted, because each would retry an idea already measured:
+  - **tensor parallel's two-GPU target:** the LM head split by vocabulary
+    landed after the closing session, but the closing note needs the part
+    of the step that does not split cut by about two thirds, far more than
+    the split head saved on two T4s. No idea is in hand for the rest, and
+    Kaggle offers no L4s;
+  - **the LoRA target:** a kernel at the card's full plain read rate would
+    save about a point, by the closing note, and the routes that note names
+    change the test (shared adapters, a lower rank, another GPU);
+  - **the 7B row on two T4s:** the roadmap's one-GPU form is met on an L4
+    (the 7B row in the results table);
+  - **time to first token at concurrency 32:** no idea beyond retries.
+
+  The 1.15x target against vLLM and speculative decoding's target are
+  being reattempted with new ideas, each behind a prediction pushed before
+  its run. Their old misses above stay as recorded.
 - **The local argmax for greedy steps under tensor parallel is on by
   default at two ranks**, where the second session below measured it.
   `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off, and `=1` turns it on at other
