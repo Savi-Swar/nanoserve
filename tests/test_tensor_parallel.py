@@ -87,6 +87,8 @@ def _proc(rank, world, port, fused, q, merge=False):
                 merge_projections(r.model)
                 shapes["merged"] = is_merged(r.model)
             out = _drive(r, fused)
+            # the head the steps ran: the state swaps in the local argmax
+            shapes["ran"] = type(r.model.lm_head).__name__
             tp.send(("stop",))
             q.put(("tokens", out, shapes))
         else:
@@ -148,6 +150,10 @@ def test_tp2_matches_unsharded(fused, merge, vocab, monkeypatch):
     # half of the 258-row LM head when it is split by vocabulary
     head = ((129, 64), "VocabParallelHead") if vocab else ((258, 64), "Linear")
     assert (shapes.pop("head"), shapes.pop("head_type")) == head
+    # the split head runs the local argmax by default; the merged case is set
+    # to the full gather, so both stay covered
+    ran = "Linear" if not vocab else "VocabParallelHead" if merge else "LocalArgmaxHead"
+    assert shapes.pop("ran") == ran
     assert shapes == {"q": (32, 64), "o": (64, 32), "kv_heads": 1, "embed": (258, 64)}
     assert tokens == ref
     assert mismatches == 0 and ops > N

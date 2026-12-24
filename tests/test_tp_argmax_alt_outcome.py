@@ -276,6 +276,10 @@ def test_the_switch_and_the_default_that_followed(monkeypatch):
         "With one GPU there is no split head, so nothing changes.",
         "`=1` turns it on at other sizes, which stay off by default because none was measured.",
         "It applies only when every row in the step is greedy and unconstrained.",
+        "With CUDA graphs, each batch bucket also records a second graph for the local argmax,"
+        " which costs graph memory and startup time.",
+        "The default also covers GPUs and models at two ranks that were not measured;"
+        " only Kaggle's two T4s on Qwen2.5-7B were.",
     ):
         assert t in readme, t
 
