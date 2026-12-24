@@ -206,15 +206,16 @@ def _oracle(seq, good: int | None = None):
 
 
 def _token_checking_oracle(runner, seq):
-    """The oracle, but right only at positions fed the embedding of the token
-    that follows that position: anything else gets the negated feature."""
+    """The oracle, but right at a position only if it and every position
+    before it (the head is causal) were fed the embedding of the token that
+    follows them: anything else gets the negated feature."""
     true, toks = seq["feats"], seq["tokens"]
     emb = runner.model.get_input_embeddings()
 
     def head(fs, es):
         n = fs.shape[1]
         out = 1.001 * true[None, 1 : n + 1]
-        right = (es[0] == emb(toks[1 : n + 1])).all(-1)
+        right = (es[0] == emb(toks[1 : n + 1])).all(-1).long().cumprod(0).bool()
         return torch.where(right[None, :, None], out, -out)
 
     return head
