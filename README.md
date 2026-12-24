@@ -1410,7 +1410,16 @@ generated or mapped to a committed result.
 
   The 1.15x target against vLLM and speculative decoding's target are
   being reattempted with new ideas, each behind a prediction pushed before
-  its run. Their old misses above stay as recorded.
+  its run. Their old misses above stay as recorded. One idea for the 1.15x
+  target was dropped before any GPU time: serving the grouped tensor-core
+  attention kernel (flag 3) on the T4. The Triton version pinned here
+  lowers a dot to tensor cores only on Ampere and later cards, and the T4
+  is a Turing card, so flag 3 compiles FMA dots there
+  (docs/fused_default.md). The grouped kernel
+  without tensor cores, flag 2, was already timed on a T4 within noise of
+  the per-head kernel
+  ([flag 2](results/stepprof_t4_attn_f2_r1.json),
+  [again](results/stepprof_t4_attn_f2_r2.json)).
 - **The local argmax for greedy steps under tensor parallel is on by
   default at two ranks**, where the second session below measured it.
   `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off, and `=1` turns it on at other
