@@ -219,3 +219,14 @@ The cap is 0.8 session hours (2×T4).
 6. **Kernel attribution:** kernels go to a step by their start time, as in
    `bench.tp_stepprof`. A kernel that started in one step and ran into the
    next is counted in the first.
+
+## Addendum (2026-12-24, before the session, after Verifier 2's review of PR 113)
+
+The first paragraph says the first session's kernel reading put the gap down
+to the GPUs warming during the first step runs. After review, PR 113's
+outcome states it more narrowly. The first (switch-off) run ran cooler and
+faster than the three after it. The later runs' clocks do not track their
+kernel times run by run, so the evidence supports no finer model of the
+drift. That narrower reading is still the reason for this design.
+
+Nothing in the design, the prediction, the bands or the verdicts changes.

@@ -812,3 +812,26 @@ def test_the_first_sessions_figures():
     tests = json.loads((FIRST / "session" / "tests.result.json").read_text())
     # the first session's setup and tests run back to back
     assert tests["minutes"] == pytest.approx(setup["minutes"] + tests["part_minutes"])
+
+
+def test_the_pushed_prediction_is_a_byte_prefix():
+    import hashlib
+
+    raw = DOC_PATH.read_bytes()
+    assert hashlib.sha256(raw[:10704]).hexdigest() == (
+        "5f64f9835ae557dedd9d2a25e36457a6def23835a0abd467e2281644b74aeecc"
+    )
+    add = raw[10704:].decode()
+    assert add.startswith(
+        "\n## Addendum (2026-12-24, before the session, after Verifier 2's review of"
+        " PR 113)"
+    )
+    flat = " ".join(add.split())
+    assert (
+        "The first (switch-off) run ran cooler and faster than the three after it."
+        in flat
+    )
+    assert (
+        "Nothing in the design, the prediction, the bands or the verdicts changes."
+        in flat
+    )
