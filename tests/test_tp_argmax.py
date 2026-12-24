@@ -591,3 +591,30 @@ def test_repro_t4_tensor_parallel_parts_set_the_full_gather():
     assert len([x for x in tp if x[0].startswith("tp_") and x[0] != "tp_check"]) >= 2
     for name, _, env in tp:
         assert env["NANOSERVE_TP_LOCAL_ARGMAX"] == "0", name
+
+
+def test_the_earlier_tensor_parallel_rows_name_the_full_gather():
+    """The L4 tensor-parallel row and the 7B-on-two-T4s row measured the full
+    gather; the README and tp_graph.md say so now that the default differs."""
+    root = pathlib.Path(__file__).resolve().parents[1]
+    rows = {
+        r.split("|")[1]: r
+        for r in (root / "README.md").read_text().splitlines()
+        if r.startswith("| Tensor parallel, two GPUs vs one")
+        or r.startswith("| 7B on two T4s vs vLLM")
+    }
+    assert len(rows) == 2
+    for label in rows:
+        assert "measured with the full logits gather" in label, label[:40]
+        assert "before the local argmax became the default at two ranks" in label
+        assert "`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces that arm" in label
+    doc = " ".join((root / "docs" / "tp_graph.md").read_text().split())
+    i = doc.index("## Since (2026-12-24): the local argmax is the default at two ranks")
+    since = doc[i:]
+    for t in (
+        "with the full logits gathered every step",
+        "`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces it.",
+        "scripts/l4_tp_graph.py pins its commit.",
+        "so its tensor-parallel parts now set `NANOSERVE_TP_LOCAL_ARGMAX=0`.",
+    ):
+        assert t in since, t
