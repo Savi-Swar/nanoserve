@@ -1,0 +1,78 @@
+# RL post-training with nanoserve as the rollout engine: the plan
+
+**Goal:** train Qwen2.5-0.5B with GRPO on verifiable math, using nanoserve
+to generate the rollouts. Three questions:
+
+1. **Engineering:** how much does an inference engine with continuous
+   batching and in-place weight updates speed up the RL loop on a free T4
+   pair, against Hugging Face `generate`?
+2. **Research:** how much held-out accuracy does GRPO buy per GPU-hour at
+   this scale? How does reward design change that? Where does training
+   plateau or start gaming the checker? The comparison point is the
+   published zero-RL results at 0.5B.
+3. **Interpretability:** what did RL change inside the model? Linear probes
+   and one small sparse autoencoder, comparing base and trained checkpoints.
+
+Every choice with alternatives is in DECISIONS.md, with a sign-off line for
+Savi. Every scored GPU session follows the same order:
+
+1. a doc with its prediction and a frozen scorer;
+2. a push;
+3. Verifier 2's clear;
+4. the Kaggle dispatch, pinned to that commit;
+5. the outcome appended in a dated section.
+
+## The code (`rl/`)
+
+| File        | What it does                                                                                                                                            | Tested by                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| tasks.py    | prompt template; GSM8K and MATH answer checkers; exact, format-credit and length-penalty rewards                                                        | test_rl_tasks_grpo.py                                          |
+| grpo.py     | group advantages (Dr. GRPO default, GRPO option); chunked log-probs; clipped loss; k3 KL                                                                | test_rl_tasks_grpo.py (hand-computed values)                   |
+| rollout.py  | nanoserve and HF `generate` behind one interface; same stop cut; nanoserve reserves KV blocks per row and refills the batch                             | test_rl_rollout_sync.py                                        |
+| sync.py     | trainer weights copied into the running engine in place, through merged projections; refuses quantized, LoRA, tensor-parallel and prefix-cached engines | test_rl_rollout_sync.py                                        |
+| train.py    | the loop: rollout, reward, advantage, update (fp16 autocast and scaler on CUDA), sync; several engines for the in-loop comparison                       | test_rl_train.py (learns a synthetic reward on either backend) |
+| evaluate.py | greedy held-out evaluation with per-problem results; bootstrap and paired intervals                                                                     | test_rl_evaluate.py                                            |
+| data.py     | GSM8K and MATH-500 with pinned sha256s                                                                                                                  | test_rl_data.py                                                |
+| run.py      | `train` and `bench` commands                                                                                                                            | the session kernels' smoke runs                                |
+
+The loop is our own (D-S-2). It's short enough to defend line by line, and
+the engine boundary (rollouts from a separate engine, weights pushed back
+after each update) is the systems problem being measured.
+
+Two engine changes came with it:
+
+- **Vectorized sampling:** the paged engine's batch sampler draws sampling
+  rows in one vectorized call. It used to loop over rows with a host sync
+  each, which an RL batch (every row sampled) would pay 512 times per step.
+- **The rollout driver:** it reserves each row's KV blocks up front, because
+  the allocator hands blocks out lazily as rows decode.
+
+## Checks before any GPU time
+
+- **Greedy equivalence:** on the tiny model, nanoserve's greedy rollouts
+  equal HF `generate` token for token, before and after an in-place weight
+  sync.
+- **Same distribution:** on the same weights, both backends sample the
+  same distribution (their first-token draws match under one seed), and
+  sample a target token at the same rate.
+- **Learning:** the full loop learns a dense synthetic reward on either
+  backend. Over four seeds each, it rises from 0.11-0.16 to 0.31-0.54.
+- **Base model:** a local evaluation of base Qwen2.5-0.5B (nanoserve on
+  MPS, greedy, 100 GSM8K test problems) gave 0.35 (95% interval
+  0.26-0.45), in line with SimpleRL-Zoo's 36.7. Mean length was 163
+  tokens; 7% of answers wrote `\boxed{}`, and the last-number fallback
+  carries the rest.
+
+## Sessions
+
+| Session | What                                                                                              | Hours (cap)              | Status    |
+| ------- | ------------------------------------------------------------------------------------------------- | ------------------------ | --------- |
+| 1       | base evaluation; rollout bench; in-loop A B B A; lr calibration (docs/rl_s1_t4.md)                | 5.6                      | predicted |
+| 2       | scored GRPO runs, exact reward, 3 seeds, held-out evaluations at fixed steps; MATH-500 at the end | ~10 over two weeks       | next      |
+| 3       | the reward-design study (format credit, length penalty), D-R-1                                    | ~6                       | after 2   |
+| 4       | interpretability on saved checkpoints: probes, then one SAE (D-R-2)                               | ~2 (forward passes only) | after 2   |
+| 5       | Countdown (TinyZero's task) if the budget allows                                                  | ~5                       | optional  |
+
+At nanoserve's ~15 h a week, sessions 1-4 take about three weeks. If the
+budget runs short, D-S-3 orders the cuts. Each cut is written in
+DECISIONS.md with the hours that forced it.
