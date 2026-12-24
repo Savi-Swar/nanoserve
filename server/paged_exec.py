@@ -1037,13 +1037,16 @@ class PagedBatchState:
         sample stays on the device), and no LoRA rows or tensor-parallel
         workers, which read host state per step. The prefix index is read
         only at admit and evict, which the engine runs with no step in
-        flight."""
+        flight. A row asking for sampling log-probs takes the plain step,
+        which records them (launch does not)."""
         return (
             self.fused
             and self._tp is None
             and self.lora is None
             and all(
-                r.sampling.greedy and getattr(r, "constraint", None) is None
+                r.sampling.greedy
+                and getattr(r, "constraint", None) is None
+                and not getattr(r.sampling, "logprobs", False)
                 for r in self.reqs
             )
         )

@@ -152,6 +152,61 @@ def test_the_rollout_cuts_log_probs_with_the_completion():
     assert st2.logprobs is None
 
 
+def test_in_a_mixed_batch_only_the_rows_that_ask_get_log_probs():
+    """One row asks and one doesn't, admitted together and decoded together:
+    the flagged row gets one value per token (admit and every step), the
+    other none."""
+    from server.paged_exec import PagedBatchState
+
+    runner = tiny_runner()
+    st = PagedBatchState(runner, num_blocks=128, block_size=4, fused=False)
+    on = Request(
+        0,
+        "",
+        SamplingParams(max_tokens=6, temperature=1.0, logprobs=True),
+        prompt_ids=list(b"Q: a"),
+    )
+    off = Request(
+        1, "", SamplingParams(max_tokens=6, temperature=1.0), prompt_ids=list(b"Q: b")
+    )
+    torch.manual_seed(0)
+    st.add([on, off])
+    assert len(on.output_logprobs) == len(on.output_tokens) == 1  # the admit
+    assert off.output_logprobs == []
+    while st.size:
+        done = st.step()
+        if done:
+            st.evict(sorted(done))
+    assert len(on.output_tokens) > 1
+    assert len(on.output_logprobs) == len(on.output_tokens)
+    assert off.output_logprobs == [] and len(off.output_tokens) > 1
+    want = _oracle(runner.model, on.prompt_ids, on.output_tokens, 1.0, 1.0)
+    assert all(abs(a - b) < 1e-4 for a, b in zip(on.output_logprobs, want))
+
+
+def test_a_row_asking_for_log_probs_takes_the_recording_step():
+    """The overlapped launch path doesn't record log-probs, so a batch with
+    such a row is not overlapped even when it would be otherwise."""
+    from server.paged_exec import PagedBatchState
+
+    runner = tiny_runner()
+    st = PagedBatchState(runner, num_blocks=128, block_size=4, fused=False)
+    st.add([Request(0, "", SamplingParams(max_tokens=4), prompt_ids=list(b"Q: a"))])
+    st.fused = True  # what can_overlap reads; no step is taken here
+    assert st.can_overlap()
+    st.add(
+        [
+            Request(
+                1,
+                "",
+                SamplingParams(max_tokens=4, logprobs=True),
+                prompt_ids=list(b"Q: b"),
+            )
+        ]
+    )
+    assert not st.can_overlap()
+
+
 def test_the_sampler_layout_matches_the_completion_mask():
     prompts = [[1, 2, 3], [4, 5]]
     comps = [[6, 7], [8, 9, 10]]

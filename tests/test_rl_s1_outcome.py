@@ -85,13 +85,13 @@ def test_the_cleared_code_and_doc():
     }
     for path in ("bench/rl_s1_summary.py", "scripts/kaggle_rl_s1.py"):
         assert _sha(ROOT / path) == want[path], path
+    assert _sha(DOC, 11200) == (
+        "d878ce0fbe448ff55bd2bbf0465e206c07a01492d6caa95b9984fced9ba158c2"
+    )
     if _git_sha(f"{CLEARED}:rl/train.py") is None:
         pytest.skip("no git history (an export or a shallow checkout)")
     for path, sha in want.items():
         assert _git_sha(f"{CLEARED}:{path}") == sha, path
-    assert _sha(DOC, 11200) == (
-        "d878ce0fbe448ff55bd2bbf0465e206c07a01492d6caa95b9984fced9ba158c2"
-    )
 
 
 def test_the_session_ran_the_cleared_head_to_the_end():
