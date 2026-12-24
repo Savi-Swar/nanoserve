@@ -10,9 +10,10 @@ scored session.
 
 - **What 1.15x needs.** The 1.11x session (results/repro_t4_fused) served
   1217.9 and 1221.4 tok/s against vLLM's 1098.4 and 1100.7. Each run is
-  4,096 tokens, 127 decode steps a request after the first token. Reaching
-  1.15 times vLLM's rate means the step falls by about 0.94 ms (0.93 and
-  0.95 by order), if nothing else moves.
+  8,192 tokens: 64 requests in two waves of 32, with 127 decode steps a
+  request after the first token. Reaching 1.15 times vLLM's rate means the
+  step falls by about 0.94 ms (0.93 and 0.95 by order), if nothing else
+  moves.
 - **Where a step's time may be.** The served step was 24.3 to 24.4 ms on
   shared-prefix prompts (about 396 tokens of context) and 21.7 to 21.8 ms
   on short prompts (about 80) in a later session
