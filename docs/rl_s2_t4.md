@@ -125,3 +125,15 @@ exactly, in the scorer and its tests:
   15 min after it for the last evaluation. The kernel records the deadline
   it used.
 
+## Addendum (2026-12-24, after the pin): what SimpleRL-Zoo trained on
+
+The bands, the items and the scorer are unchanged, and the pinned commit
+is the one the sessions run. One statement above is wrong in two places
+(item 1 and "Limits"): SimpleRL-Zoo did not train Qwen2.5-0.5B "on GSM8K
+and MATH". The paper trains this model on its "Medium" split, MATH levels
+1 to 4 alone; GSM8K is in its "Easy" split (arXiv 2503.18892v3, section
+2.1 and appendix B.1). So its 36.7 → 49.5 on GSM8K is from a model that
+never trained on GSM8K, and session 2, which trains on GSM8K alone, is
+not a replication of that row. The paper's figures stay context for item
+1's band, as "Limits" says. Verifier 3 found this on PR 123.
+
