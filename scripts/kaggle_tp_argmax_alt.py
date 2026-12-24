@@ -15,9 +15,11 @@ pinned revision, runs the tests, starts an nvidia-smi sampler on both GPUs
             profiler's and this session's (module and scorer)   (cap 8 min)
     alt     bench.tp_argmax_alt with NANOSERVE_TP_LOCAL_ARGMAX=1: warm-up
             passes alternating A and B until the GPUs' temperatures are
-            steady (at least 240 s; every GPU within a 4 C range over the
-            last 60 s of gpu.csv; at most 900 s), then 25 measured passes,
-            A B A B ... A                                        (cap 35 min)
+            steady (at least 240 s; every GPU within a 4 C range and at a
+            mean power of at least 40 W over the last 60 s of gpu.csv; at
+            most 900 s), then 25 measured passes, A B A B ... A; each rank
+            appends every finished pass to OUT/alt.rank<r>.partial.jsonl
+                                                  (cap 35 min)
 
 The part records its first and last sampler stamps. Every file lands in OUT,
 bundled into a tar.gz rewritten after each part; each part prints a compact
@@ -182,6 +184,14 @@ def emit(name: str, obj: dict):
     bundle()
 
 
+def lines(path: str) -> int:
+    try:
+        with open(path) as f:
+            return sum(1 for _ in f)
+    except OSError:
+        return 0
+
+
 def gpu_free() -> str:
     """The compute processes still on the GPUs (empty when both are free)."""
     return out(
@@ -212,7 +222,7 @@ def alt_part(model_path: str) -> None:
     path = f"{OUT}/alt.json"
     r = sh(
         f".venv/bin/python -m bench.tp_argmax_alt --model {model_path} "
-        f"--smi-csv {OUT}/gpu.csv --out {path}",
+        f"--smi-csv {OUT}/gpu.csv --partial-dir {OUT} --out {path}",
         cap("alt"),
         env={**ENV, **ALT_ENV},
         log=f"{OUT}/alt.log",
@@ -234,6 +244,10 @@ def alt_part(model_path: str) -> None:
             "warm": {k: v for k, v in (r0.get("warm") or {}).items() if k != "checks"},
             "measured_arms": "".join(p["arm"] for p in plan if p["phase"] == "measure"),
             "tokens_equal": bool(plan) and all(p["tokens_equal_first"] for p in plan),
+            # what each rank wrote between passes (alt.rank<r>.partial.jsonl)
+            "partial_lines": [
+                lines(f"{OUT}/alt.rank{k}.partial.jsonl") for k in (0, 1)
+            ],
             "smi_start": smi_start,
             "smi_end": smi_end,
             "minutes": minutes(),

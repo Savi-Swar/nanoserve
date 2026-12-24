@@ -37,20 +37,42 @@ def stamp(dt: datetime.datetime) -> str:
     return dt.strftime("%Y/%m/%d %H:%M:%S.%f")[:-3]
 
 
-def temps(seconds: int, f, end=T, gpus=2):
+def temps(seconds: int, f, end=T, gpus=2, power=lambda g, k: 60.0):
     """One row per GPU per second for `seconds` up to end; f(gpu, k) the
-    temperature k seconds before end."""
+    temperature k seconds before end, power(gpu, k) its power."""
     rows = []
     for k in range(seconds, -1, -1):
         for g in range(gpus):
-            rows.append((stamp(end - datetime.timedelta(seconds=k)), g, f(g, k)))
+            ts = stamp(end - datetime.timedelta(seconds=k))
+            rows.append((ts, g, f(g, k), power(g, k)))
     return rows
 
 
 def test_steady_holds_inside_the_range():
     rows = temps(90, lambda g, k: 80.0 + (k % 5))  # 80..84: range 4
     r = alt.steady(rows, stamp(T), 60, 4.0, 45)
-    assert r["ok"] and r["gpus"]["0"] == {"n": 61, "min": 80.0, "max": 84.0}
+    assert r["ok"] and r["gpus"]["0"] == {
+        "n": 61,
+        "min": 80.0,
+        "max": 84.0,
+        "power_mean": 60.0,
+    }
+
+
+def test_steady_needs_the_gpus_busy():
+    """A steady temperature through an idle stretch (a reload at 64 to 68 C,
+    as session 1's gpu.csv shows) is not steady under load."""
+    idle = temps(90, lambda g, k: 66.0, power=lambda g, k: 28.0)
+    assert alt.steady(idle, stamp(T), 60, 4.0, 45)["ok"]  # the rule without power
+    r = alt.steady(idle, stamp(T), 60, 4.0, 45, 40.0)
+    assert not r["ok"] and r["gpus"]["1"]["power_mean"] == 28.0
+    # one GPU busy, the other not
+    half = temps(90, lambda g, k: 80.0, power=lambda g, k: 60.0 if g == 0 else 35.0)
+    assert not alt.steady(half, stamp(T), 60, 4.0, 45, 40.0)["ok"]
+    # a mean of exactly 40 W holds; samples outside the window do not count
+    edge = temps(200, lambda g, k: 80.0, power=lambda g, k: 40.0 if k <= 60 else 10.0)
+    assert alt.steady(edge, stamp(T), 60, 4.0, 45, 40.0)["ok"]
+    assert not alt.steady(edge, stamp(T), 60, 4.0, 45, 40.01)["ok"]
 
 
 def test_steady_fails_past_the_range_or_short_of_samples():
@@ -75,7 +97,7 @@ def test_steady_reads_only_the_last_window():
     assert not alt.steady(rows, stamp(T), 70, 4.0, 45)["ok"]
 
 
-def test_read_temps_skips_what_it_cannot_parse(tmp_path):
+def test_read_smi_skips_what_it_cannot_parse(tmp_path):
     p = tmp_path / "gpu.csv"
     p.write_text(
         "2026/12/24 01:00:00.100, 0, 1200, 5000, 60.1, 79, 0x0, P0\n"
@@ -83,11 +105,11 @@ def test_read_temps_skips_what_it_cannot_parse(tmp_path):
         "2026/12/24 01:00:00.140, 1, 1180, 5000, 61.0, 81, 0x0, P0\n"
         "2026/12/24 01:00:01.1"
     )
-    assert alt.read_temps(str(p)) == [
-        ("2026/12/24 01:00:00.100", 0, 79.0),
-        ("2026/12/24 01:00:00.140", 1, 81.0),
+    assert alt.read_smi(str(p)) == [
+        ("2026/12/24 01:00:00.100", 0, 79.0, 60.1),
+        ("2026/12/24 01:00:00.140", 1, 81.0, 61.0),
     ]
-    assert alt.read_temps(None) == [] and alt.read_temps(str(tmp_path / "no")) == []
+    assert alt.read_smi(None) == [] and alt.read_smi(str(tmp_path / "no")) == []
 
 
 def test_the_measured_order():
@@ -102,6 +124,7 @@ def test_the_measured_order():
         60.0,
         4.0,
     )
+    assert a.steady_min_power_w == 40.0 and a.fail_after_passes == 0
 
 
 def test_the_clean_steps_of_a_pass():
@@ -114,7 +137,7 @@ def test_the_clean_steps_of_a_pass():
 # --- two CPU processes -----------------------------------------------------------
 
 
-def _run(tmp_path, monkeypatch, smi=None, blocks=2, warm_max="0"):
+def _run(tmp_path, monkeypatch, smi=None, blocks=2, warm_max="0", extra=(), rc=0):
     monkeypatch.setenv("NANOSERVE_TP_LOCAL_ARGMAX", "1")
     out = tmp_path / "alt.json"
     argv = [
@@ -122,11 +145,12 @@ def _run(tmp_path, monkeypatch, smi=None, blocks=2, warm_max="0"):
         "--window-start", "3", "--window-steps", "4", "--clean-skip", "1",
         "--clean-gap", "1", "--blocks", str(blocks), "--warm-min-s", "0",
         "--warm-max-s", warm_max, "--timeout", "300", "--out", str(out),
+        "--partial-dir", str(tmp_path / "partial"),
     ]  # fmt: skip
     if smi:
         argv += ["--smi-csv", str(smi)]
-    assert alt.main(argv) == 0
-    return json.loads(out.read_text())
+    assert alt.main(argv + list(extra)) == rc
+    return json.loads(out.read_text()) if rc == 0 else None
 
 
 def test_two_ranks_alternate_the_arm_per_pass(tmp_path, monkeypatch):
@@ -157,6 +181,69 @@ def test_two_ranks_alternate_the_arm_per_pass(tmp_path, monkeypatch):
             # steps 1 and 8, 9: the clean steps of 11 with the window at 3..6
             assert len(q["clean_wall_ms"]) == 3
     assert len(r0["tokens"]) == 4
+    # what each rank wrote between passes rebuilds what it returned
+    part = alt.read_partial(str(tmp_path / "partial"))
+    assert part["0"]["plan"] == plan and part["0"]["checks"] == r0["warm"]["checks"]
+    assert part["0"]["passes"] == r0["passes"] and part["1"]["passes"] == r1["passes"]
+    assert part["1"]["plan"] == [] and part["1"]["checks"] == []
+    for q in r0["passes"] + r1["passes"]:
+        assert q["rss_mb"] > 0
+        # no CUDA kernels on CPU; the fields are there
+        assert q["window"]["kernel_counts"] == {}
+        assert q["window"]["step_kernels"] == [0, 0, 0, 0]
+
+
+def test_a_run_cut_short_keeps_its_passes(tmp_path, monkeypatch):
+    """Rank 0 fails after its third pass: no alt.json, but both ranks' three
+    passes are on disk, and a stale file from an earlier run is gone."""
+    (tmp_path / "partial").mkdir()
+    stale = tmp_path / "partial" / "alt.rank1.partial.jsonl"
+    stale.write_text('{"rank": 1, "pass": 99, "record": {"pass": 99}, "plan": null}\n')
+    _run(tmp_path, monkeypatch, blocks=3, extra=["--fail-after-passes", "3"], rc=1)
+    assert not (tmp_path / "alt.json").exists()
+    part = alt.read_partial(str(tmp_path / "partial"))
+    assert [p["pass"] for p in part["0"]["plan"]] == [0, 1, 2]
+    assert [p["arm"] for p in part["0"]["plan"]] == ["A", "A", "B"]
+    assert [q["pass"] for q in part["0"]["passes"]] == [0, 1, 2]
+    assert [q["pass"] for q in part["1"]["passes"]] == [0, 1, 2]
+    assert [q["arms"] for q in part["1"]["passes"]] == [[False], [False], [True]]
+    # a half-written last line is skipped
+    with open(stale, "a") as f:
+        f.write('{"rank": 1, "pass": 3, "rec')
+    assert len(alt.read_partial(str(tmp_path / "partial"))["1"]["passes"]) == 3
+
+
+def test_the_profiler_starts_a_step_before_the_window(monkeypatch):
+    """The profiler's start-up wait falls on step window_start - 1, which is
+    in neither the window nor the clean steps."""
+    import torch
+
+    a = alt.parse_args(["--out", "x", "--window-start", "5", "--window-steps", "3"])
+    seen = []
+
+    class Prof:
+        def __init__(self, **kw):
+            pass
+
+        def __enter__(self):
+            seen.append(("start", len(clock.passes[-1]["steps"])))
+            return self
+
+        def __exit__(self, *e):
+            seen.append(("stop", len(clock.passes[-1]["steps"])))
+
+        def events(self):
+            return []
+
+    monkeypatch.setattr(torch.profiler, "profile", Prof)
+    clock = alt.PassClock(a, False, lambda: None)
+    clock.passes.append({"steps": [], "t0": 0.0})
+    for _ in range(12):
+        clock.timed(lambda: None, False)
+    assert seen == [("start", 4), ("stop", 8)]
+    c = clock.clean(127)
+    assert 4 not in c and not set(range(5, 8)) & set(c)
+    assert clock.passes[-1]["window"]["steps"] == 0  # no events from the fake
 
 
 def test_arm_a_is_the_switch_off_engine_token_for_token(tmp_path, monkeypatch):
@@ -272,7 +359,7 @@ def session(
     it into the touched kernels (TOUCH) and the rest, wall busy + 1; noise
     (pass, rank) -> ms added to busy; clock arm -> SM MHz."""
     noise = noise or (lambda i, rk: 0.0)
-    clock = clock or (lambda arm: 1100.0)
+    clock = clock or (lambda arm, g: 1100.0)
     arms = ["A", "B"] + list(order or s.ORDER)
     plan, passes = [], {"0": [], "1": []}
     t0 = datetime.datetime(2026, 12, 24, 1, 0, 0)
@@ -303,7 +390,7 @@ def session(
                     {
                         "t": ts,
                         "gpu": g,
-                        "sm_mhz": clock(arm),
+                        "sm_mhz": clock(arm, g),
                         "mem_mhz": 5000.0,
                         "power_w": 65.0,
                         "temp_c": 80.0,
@@ -463,11 +550,22 @@ def test_the_gather_item():
 
 
 def test_the_clock_item():
-    res = s.score(*session(clock=lambda arm: 1100.0 if arm == "A" else 1060.0))
+    res = s.score(*session(clock=lambda arm, g: 1100.0 if arm == "A" else 1060.0))
     assert res["clocks"]["0"]["b_over_a_minus_1"] == pytest.approx(1060 / 1100 - 1)
     assert not res["items"]["7_clocks_within_3pct"]
-    res = s.score(*session(clock=lambda arm: 1100.0 if arm == "A" else 1080.0))
+    res = s.score(*session(clock=lambda arm, g: 1100.0 if arm == "A" else 1080.0))
     assert res["items"]["7_clocks_within_3pct"]
+    # both GPUs must hold: GPU 1 off by 4%, GPU 0 exact
+    one = s.score(
+        *session(clock=lambda arm, g: 1056.0 if arm == "B" and g == 1 else 1100.0)
+    )
+    assert one["clocks"]["0"]["b_over_a_minus_1"] == 0.0
+    assert one["clocks"]["1"]["b_over_a_minus_1"] == pytest.approx(-0.04)
+    assert not one["items"]["7_clocks_within_3pct"]
+    one = s.score(
+        *session(clock=lambda arm, g: 1144.0 if arm == "B" and g == 0 else 1100.0)
+    )
+    assert not one["items"]["7_clocks_within_3pct"]
     assert (
         res["clocks"]["1"]["A"]["passes"] == 13
         and res["clocks"]["1"]["B"]["passes"] == 12
@@ -607,11 +705,14 @@ def test_the_part_runs_the_module_with_the_switch_on_and_the_sampler(monkeypatch
     m.alt_part("/m")
     ((cmd, env, cap_s),) = seen
     assert cmd.startswith(".venv/bin/python -m bench.tp_argmax_alt --model /m ")
-    assert f"--smi-csv {m.OUT}/gpu.csv --out {m.OUT}/alt.json" in cmd
+    assert (
+        f"--smi-csv {m.OUT}/gpu.csv --partial-dir {m.OUT} --out {m.OUT}/alt.json" in cmd
+    )
     assert env["NANOSERVE_TP_LOCAL_ARGMAX"] == "1"
     assert env["NANOSERVE_GRAPH_PREFILL"] == "1" and env["NANOSERVE_FUSED_ATTN"] == "3"
     assert 1 <= cap_s <= 2100
     assert got["alt"]["rc"] == 0 and got["alt"]["tokens_equal"] is False
+    assert got["alt"]["partial_lines"] == [0, 0]
 
 
 def test_the_parts_fit_the_session():
@@ -835,3 +936,160 @@ def test_the_pushed_prediction_is_a_byte_prefix():
         "Nothing in the design, the prediction, the bands or the verdicts changes."
         in flat
     )
+
+
+def test_the_second_addendum():
+    raw = DOC_PATH.read_text()
+    i = raw.index(
+        "## Addendum (2026-12-24, before the session, after Verifier 2's review of PR 114)"
+    )  # noqa: E501
+    add = " ".join(raw[i:].split())
+    assert i > raw.index(
+        "## Addendum (2026-12-24, before the session, after Verifier 2's review of PR 113)"
+    )  # noqa: E501
+    a, m = alt.parse_args(["--out", "x"]), _script()
+    assert f"must also be at least {a.steady_min_power_w:.0f} W" in add
+    assert f"over the {a.steady_window_s:.0f} s window" in add
+    assert f"falls on step {a.window_start - 1}" in add
+    assert (
+        f"the window ({a.window_start} to {a.window_start + a.window_steps - 1})" in add
+    )
+    assert "`alt.rank<r>.partial.jsonl`" in add and "`read_partial` rebuilds it" in add
+    assert "Nothing in the prediction, the bands or the verdicts changes." in add
+    # the timings, from session 1's step runs
+    passes, outside = [], []
+    for k in ("step_off_1", "step_on_1", "step_on_2", "step_off_2"):
+        d = json.loads((FIRST / "session" / f"{k}.json").read_text())
+        r = json.loads((FIRST / "session" / f"{k}.result.json").read_text())
+        dd = d["ranks"]["0"]["decode_t0_t1"]
+        passes.append(dd["2"][1] - dd["2"][0])  # the profiled pass
+        outside.append(r["part_minutes"] * 60 - (dd["2"][1] - dd["0"][0]))
+    assert f"each profiled pass took {min(passes):.1f} to {max(passes):.1f} s" in add
+    lo_l, hi_l = round(min(outside)), round(max(outside))
+    assert f"spent {lo_l} to {hi_l} s outside its passes" in add
+    first = json.loads((FIRST / "session" / "setup.result.json").read_text())
+    tests = json.loads((FIRST / "session" / "tests.result.json").read_text())
+    old = json.loads((ROOT / "results/tp7b_gap/session/setup.result.json").read_text())
+    setup_s, tests_s = round(first["minutes"] * 60), round(tests["part_minutes"] * 60)
+    n = len(alt.order(a.blocks))
+    lo = setup_s + tests_s + lo_l + a.warm_min_s + n * 7
+    hi = setup_s + tests_s + hi_l + 2 * a.warm_min_s + n * 10
+    assert (
+        f"about {lo / 3600:.2f} to {hi / 3600:.2f} h ({lo:,.0f} to {hi:,.0f} s)" in add
+    )
+    big = setup_s - first["model_dl_s"] + old["model_dl_s"]
+    pess = big + 2 * 180 + hi_l + a.warm_max_s + n * 30
+    assert f"**Pessimistic:** about {pess / 3600:.2f} h ({pess:,.0f} s)" in add
+    part = hi_l + a.warm_max_s + n * 30
+    assert f"make {part:,.0f} s, inside its {m.CAPS_S['alt']:,} s cap" in add
+    assert part <= m.CAPS_S["alt"] and pess + 180 <= 0.8 * 3600
+
+
+def test_the_replay_on_session_1():
+    """The two rules, replayed on session 1's sampler from 240 s on."""
+    add = " ".join(DOC_PATH.read_text().split())
+    rows = alt.read_smi(str(FIRST / "session" / "gpu.csv"))
+    t0 = alt.smi_stamp(rows[0][0])
+    stamps = sorted({r[0] for r in rows if r[1] == 0})
+
+    def first(power):
+        for st in stamps:
+            el = (alt.smi_stamp(st) - t0).total_seconds()
+            if el >= 240:
+                r = alt.steady(rows, st, 60, 4.0, 45, power)
+                if r["ok"]:
+                    return round(el), r["gpus"]
+        return None
+
+    el, g = first(0.0)
+    lo = min(v["min"] for v in g.values())
+    hi = max(v["max"] for v in g.values())
+    p0, p1 = (g[k]["power_mean"] for k in ("0", "1"))
+    assert max(p0, p1) < 40.0
+    assert (
+        f'first reads "steady" at {el} s, during a reload, at {lo:.0f} to {hi:.0f} °C '
+        f"and a mean of {p0:.1f} and {p1:.1f} W"
+    ) in add
+    el2, g2 = first(40.0)
+    lo2 = min(v["min"] for v in g2.values())
+    hi2 = max(v["max"] for v in g2.values())
+    assert el2 > el and hi2 < 80
+    assert f'it first reads "steady" at {el2} s, at {lo2:.0f} to {hi2:.0f} °C' in add
+
+
+def test_an_idle_sampler_never_reads_steady(tmp_path, monkeypatch):
+    """The driver passes the power floor to the rule: a steady temperature
+    at idle power stops the warm-up at its ceiling, not steady."""
+    smi = tmp_path / "gpu.csv"
+    now = datetime.datetime.now()
+    smi.write_text(
+        "".join(
+            f"{stamp(now - datetime.timedelta(seconds=k))}, {g}, 300, 405, 20, 66, 0x1, P0\n"
+            for k in range(90, -1, -1)
+            for g in (0, 1)
+        )
+    )
+    d = _run(tmp_path, monkeypatch, smi=smi, blocks=1, warm_max="0")
+    w = d["ranks"]["0"]["warm"]
+    assert w["steady"] is False and w["rule"]["min_power_w"] == 40.0
+    (chk,) = w["checks"]
+    assert chk["gpus"]["0"]["power_mean"] == 20.0 and chk["gpus"]["0"]["n"] >= 45
+
+
+def test_each_rank_writes_a_pass_before_the_next_ends(tmp_path, monkeypatch):
+    """Between passes, not at exit: a cap or a crash can only keep what was
+    written as the run went."""
+    d = _run(tmp_path, monkeypatch, blocks=2)
+    plan = d["ranks"]["0"]["plan"]
+    for rank in (0, 1):
+        lines = [
+            json.loads(x)
+            for x in (tmp_path / "partial" / f"alt.rank{rank}.partial.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        recs = [x for x in lines if "record" in x]
+        assert [x["pass"] for x in recs] == list(range(len(plan)))
+        for x in recs[:-1]:
+            assert x["t"] < plan[x["pass"] + 1]["t1"], (rank, x["pass"])
+
+
+def test_window_stats_counts_every_kernel():
+    kernels = [
+        ("gemm_a", 0.0, 10.0),
+        ("ncclDevKernel_AllGather_RING_LL(x)", 12.0, 13.0),
+        ("gemm_a", 100.0, 108.0),
+        ("argmax_k", 109.0, 110.0),
+        ("gemm_a", 300.0, 301.0),  # outside both steps
+    ]
+    w = alt.window_stats([(0.0, 50.0), (100.0, 150.0)], kernels)
+    assert w["step_kernels"] == [2, 2]
+    assert w["kernel_counts"] == {
+        "argmax_k": 1,
+        "gemm_a": 3,
+        "ncclDevKernel_AllGather_RING_LL(x)": 1,
+    }
+    assert w["busy_ms"] == [0.011, 0.009] and w["steps"] == 2
+
+
+def test_flush_gives_the_plan_entry_to_the_newest_pass_only(tmp_path):
+    a = alt.parse_args(["--out", "x", "--partial-dir", str(tmp_path)])
+    clock = alt.PassClock(a, False, lambda: None, rank=0)
+    for _ in range(2):
+        clock.passes.append({"steps": [(0.0, 0.001, True)] * 3, "t0": 0.0})
+    clock.flush({"pass": 1, "arm": "B"})
+    clock.flush({"pass": 9})  # nothing left to write
+    part = alt.read_partial(str(tmp_path))
+    assert [q["pass"] for q in part["0"]["passes"]] == [0, 1]
+    assert part["0"]["plan"] == [{"pass": 1, "arm": "B"}]
+
+
+def test_read_partial_skips_a_bad_line_anywhere(tmp_path):
+    good = {"rank": 1, "pass": 0, "record": {"pass": 0}, "plan": None}
+    (tmp_path / "alt.rank1.partial.jsonl").write_text(
+        json.dumps(good)
+        + "\n{broken\n"
+        + json.dumps({**good, "pass": 1, "record": {"pass": 1}})
+        + "\n"
+    )
+    assert [q["pass"] for q in alt.read_partial(str(tmp_path))["1"]["passes"]] == [0, 1]

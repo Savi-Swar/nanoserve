@@ -28,6 +28,12 @@ is kept per step. Rank 0 also keeps each pass's wall-clock and nvidia-smi
 stamps, its step counters (graphed, ids, alternate replays) and whether its
 tokens equal the first pass's.
 
+With --partial-dir, each rank appends every finished pass to
+alt.rank<r>.partial.jsonl between passes (rank 0 with the pass's plan entry,
+and each warm-up check), so a run cut short by a cap or a crash keeps what it
+measured (read_partial rebuilds it). The full result, alt.json, is written
+once both ranks return.
+
     python -m bench.tp_argmax_alt --model Qwen/Qwen2.5-7B-Instruct \\
         --smi-csv out/gpu.csv --out r.json
     NANOSERVE_TP_LOCAL_ARGMAX=1 python -m bench.tp_argmax_alt --tiny \\
@@ -43,6 +49,7 @@ import datetime
 import hashlib
 import json
 import os
+import resource
 import socket
 import statistics
 import time
@@ -76,10 +83,10 @@ def smi_stamp(s: str) -> datetime.datetime:
     return datetime.datetime.strptime(s, "%Y/%m/%d %H:%M:%S.%f")
 
 
-def read_temps(path: str | None) -> list[tuple[str, int, float]]:
-    """(stamp, gpu, temperature) from the sampler's CSV (timestamp, index,
-    clocks.sm, clocks.mem, power.draw, temperature.gpu, ...; no header or
-    units); unparsable rows, such as a half-written last line, are
+def read_smi(path: str | None) -> list[tuple[str, int, float, float]]:
+    """(stamp, gpu, temperature, power) from the sampler's CSV (timestamp,
+    index, clocks.sm, clocks.mem, power.draw, temperature.gpu, ...; no header
+    or units); unparsable rows, such as a half-written last line, are
     skipped."""
     if not path:
         return []
@@ -95,38 +102,86 @@ def read_temps(path: str | None) -> list[tuple[str, int, float]]:
             continue
         try:
             smi_stamp(rec[0])
-            rows.append((rec[0], int(rec[1]), float(rec[5])))
+            rows.append((rec[0], int(rec[1]), float(rec[5]), float(rec[4])))
         except ValueError:
             continue
     return rows
 
 
 def steady(
-    rows: list[tuple[str, int, float]],
+    rows: list[tuple[str, int, float, float]],
     now: str,
     window_s: float,
     range_c: float,
     min_samples: int,
+    min_power_w: float = 0.0,
     gpus: int = 2,
 ) -> dict:
     """The steadiness rule: over the samples stamped within window_s before
-    now, every one of the gpus has at least min_samples and a temperature
-    range (max - min) of at most range_c. Returns the rule's inputs per GPU
-    and ok."""
+    now, every one of the gpus has at least min_samples, a temperature range
+    (max - min) of at most range_c and a mean power of at least min_power_w
+    (busy, not cooling through an idle stretch at a steady temperature).
+    Returns the rule's inputs per GPU and ok."""
     t1 = smi_stamp(now)
     t0 = t1 - datetime.timedelta(seconds=window_s)
     per = {}
     for g in range(gpus):
-        ts = [c for s, i, c in rows if i == g and t0 <= smi_stamp(s) <= t1]
+        w = [(c, pw) for s, i, c, pw in rows if i == g and t0 <= smi_stamp(s) <= t1]
+        ts = [c for c, _ in w]
         per[str(g)] = {
             "n": len(ts),
             "min": min(ts) if ts else None,
             "max": max(ts) if ts else None,
+            "power_mean": statistics.fmean(pw for _, pw in w) if w else None,
         }
     ok = all(
-        v["n"] >= min_samples and v["max"] - v["min"] <= range_c for v in per.values()
+        v["n"] >= min_samples
+        and v["max"] - v["min"] <= range_c
+        and v["power_mean"] >= min_power_w
+        for v in per.values()
     )
     return {"now": now, "gpus": per, "ok": ok}
+
+
+def rss_mb() -> float:
+    """This process's resident memory now (Linux), or its peak elsewhere."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1e6
+    except (OSError, ValueError, IndexError):
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return peak / 1e6 if os.uname().sysname == "Darwin" else peak / 1e3
+
+
+def partial_path(d: str, rank: int) -> str:
+    return os.path.join(d, f"alt.rank{rank}.partial.jsonl")
+
+
+def read_partial(d: str) -> dict:
+    """What each rank wrote after each pass (and rank 0 after each warm-up
+    check), rebuilt into alt.json's per-rank shape; for a run that did not
+    finish. A half-written last line is skipped."""
+    out: dict = {}
+    for rank in (0, 1):
+        r: dict = {"plan": [], "passes": [], "checks": []}
+        try:
+            with open(partial_path(d, rank)) as f:
+                lines = f.read().splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if "check" in rec:
+                r["checks"].append(rec["check"])
+                continue
+            r["passes"].append(rec["record"])
+            if rec.get("plan") is not None:
+                r["plan"].append(rec["plan"])
+        out[str(rank)] = r
+    return out
 
 
 class PassClock:
@@ -135,9 +190,11 @@ class PassClock:
     flag rank 0 chose: the argument on rank 0, ids_from_lead on a worker) is
     kept, and torch.profiler covers the window's steps of every pass."""
 
-    def __init__(self, a, cuda: bool, sync):
-        self.a, self.cuda, self.sync = a, cuda, sync
+    def __init__(self, a, cuda: bool, sync, rank: int = 0):
+        self.a, self.cuda, self.sync, self.rank = a, cuda, sync, rank
         self.passes: list[dict] = []
+        # passes written to the partial file so far (--partial-dir)
+        self.flushed = 0
         self.prof = None
         self.ranges: list[tuple[float, float]] = []
         self.kernels: list[tuple[str, float, float]] = []
@@ -149,6 +206,8 @@ class PassClock:
 
         def add(state, reqs):
             if len(reqs) == clock.a.batch:
+                # the finished pass goes to disk before the next one starts
+                clock.flush()
                 clock.passes.append({"steps": [], "t0": time.perf_counter()})
             return add0(state, reqs)
 
@@ -166,7 +225,9 @@ class PassClock:
         a = self.a
         cur = self.passes[-1]
         s = len(cur["steps"])
-        if s == a.window_start:
+        # started a step early: the profiler's start-up wait falls on step
+        # window_start - 1, outside the window and the clean steps
+        if s == a.window_start - 1:
             self.sync()
             acts = [torch.profiler.ProfilerActivity.CPU]
             if self.cuda:
@@ -206,34 +267,62 @@ class PassClock:
             if s < w0 - a.clean_gap or s >= w1 + a.clean_gap
         ]
 
-    def result(self) -> list[dict]:
-        out = []
-        for i, p in enumerate(self.passes):
-            st = p["steps"]
-            arms = sorted({bool(x[2]) for x in st})
-            out.append(
+    def record(self, i: int) -> dict:
+        p = self.passes[i]
+        st = p["steps"]
+        if "rss_mb" not in p:
+            p["rss_mb"] = round(rss_mb(), 1)
+        return {
+            "pass": i,
+            "steps": len(st),
+            "ids_steps": sum(bool(x[2]) for x in st),
+            "arms": sorted({bool(x[2]) for x in st}),
+            "clean_wall_ms": [
+                round(1e3 * (st[s][1] - st[s][0]), 4) for s in self.clean(len(st))
+            ],
+            "window": p.get("window"),
+            "rss_mb": p["rss_mb"],
+        }
+
+    def write(self, rec: dict):
+        d = getattr(self.a, "partial_dir", None)
+        if not d:
+            return
+        with open(partial_path(d, self.rank), "a") as f:
+            f.write(json.dumps(rec) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+    def flush(self, plan: dict | None = None):
+        """Writes every finished pass not yet written (with rank 0's plan
+        entry for the newest when given). Called between passes, outside the
+        timed steps."""
+        while self.flushed < len(self.passes):
+            i = self.flushed
+            last = i == len(self.passes) - 1
+            self.write(
                 {
+                    "rank": self.rank,
                     "pass": i,
-                    "steps": len(st),
-                    "ids_steps": sum(bool(x[2]) for x in st),
-                    "arms": arms,
-                    "clean_wall_ms": [
-                        round(1e3 * (st[s][1] - st[s][0]), 4)
-                        for s in self.clean(len(st))
-                    ],
-                    "window": p.get("window"),
+                    "t": time.time(),
+                    "record": self.record(i),
+                    "plan": plan if last else None,
                 }
             )
-        return out
+            self.flushed += 1
+
+    def result(self) -> list[dict]:
+        return [self.record(i) for i in range(len(self.passes))]
 
 
 def window_stats(ranges: list[tuple[float, float]], kernels) -> dict:
     """Per profiled step: wall, busy and the kernel time by kind (ms); the
     pass's top kernels. Each kernel goes to the step whose host range holds
     its start (bench.tp_stepprof.per_step)."""
-    busy, wall, by_kind = [], [], []
+    busy, wall, by_kind, counts = [], [], [], []
     for a, b in ranges:
         mine = [k for k in kernels if a <= k[1] < b]
+        counts.append(len(mine))
         by: dict[str, float] = {}
         for name, s, e in mine:
             by[kind(name)] = by.get(kind(name), 0.0) + (e - s) / 1e3
@@ -259,12 +348,16 @@ def window_stats(ranges: list[tuple[float, float]], kernels) -> dict:
             {"name": k[:120], "ms": round(v[0], 4), "count": v[1], "kind": kind(k)}
             for k, v in top
         ],
+        # every kernel's launches in the window, and each step's kernel count
+        "kernel_counts": {k[:160]: v[1] for k, v in sorted(acc.items())},
+        "step_kernels": counts,
     }
 
 
-def _drive(runner, a) -> dict:
+def _drive(runner, a, clock: PassClock | None = None) -> dict:
     """Rank 0: the served engine's state; the warm-up, then the measured
-    passes."""
+    passes. After each pass its plan entry and stats go to the partial file,
+    and after each warm-up check the check."""
     from server.engine import CompiledGraphPagedEngine
     from server.request import Request, SamplingParams
 
@@ -322,6 +415,10 @@ def _drive(runner, a) -> dict:
                 "tokens_sha": tokens_sha(toks),
             }
         )
+        if clock is not None:
+            clock.flush(plan[-1])
+        if a.fail_after_passes and len(plan) >= a.fail_after_passes:
+            raise RuntimeError(f"--fail-after-passes {a.fail_after_passes}")
 
     t_warm = time.time()
     checks: list[dict] = []
@@ -331,14 +428,17 @@ def _drive(runner, a) -> dict:
         el = time.time() - t_warm
         if el >= a.warm_min_s:
             chk = steady(
-                read_temps(a.smi_csv),
+                read_smi(a.smi_csv),
                 smi_now(),
                 a.steady_window_s,
                 a.steady_range_c,
                 a.steady_min_samples,
+                a.steady_min_power_w,
             )
             chk["elapsed_s"] = round(el, 1)
             checks.append(chk)
+            if clock is not None:
+                clock.write({"rank": 0, "check": chk})
             if chk["ok"]:
                 ok = True
                 break
@@ -355,6 +455,7 @@ def _drive(runner, a) -> dict:
             "window_s": a.steady_window_s,
             "range_c": a.steady_range_c,
             "min_samples": a.steady_min_samples,
+            "min_power_w": a.steady_min_power_w,
         },
     }
     for arm in order(a.blocks):
@@ -396,17 +497,21 @@ def _rank(rank, a, port, q):
             torch.cuda.synchronize(rank)
 
     r.sync = sync
-    clock = PassClock(a, cuda, sync)
+    clock = PassClock(a, cuda, sync, rank)
     clock.install()
     res: dict = {"rank": rank, "device": dev}
     try:
         if rank == 0:
             try:
-                res.update(_drive(r, a))
+                res.update(_drive(r, a, clock))
             finally:
                 tp.send(("stop",))
         else:
-            worker_loop(r)
+            try:
+                worker_loop(r)
+            finally:
+                # the worker's last pass, whatever ended the loop
+                clock.flush()
             res["mismatches"] = tp.mismatches
         head = r.model.lm_head
         res["lm_head"] = [type(head).__name__, list(head.weight.shape)]
@@ -437,7 +542,14 @@ def parse_args(argv=None):
     p.add_argument("--steady-window-s", type=float, default=60.0)
     p.add_argument("--steady-range-c", type=float, default=4.0)
     p.add_argument("--steady-min-samples", type=int, default=45)
+    p.add_argument("--steady-min-power-w", type=float, default=40.0)
     p.add_argument("--smi-csv", default=None, help="the nvidia-smi sampler's CSV")
+    p.add_argument(
+        "--partial-dir",
+        default=None,
+        help="each rank appends every finished pass here (alt.rank<r>.partial.jsonl)",
+    )
+    p.add_argument("--fail-after-passes", type=int, default=0, help="tests only")
     p.add_argument("--out", required=True)
     p.add_argument("--timeout", type=float, default=2400.0)
     return p.parse_args(argv)
@@ -449,6 +561,12 @@ def main(argv=None) -> int:
         raise SystemExit("the window must sit inside the decode steps")
     if a.blocks < 1:
         raise SystemExit("--blocks must be at least 1")
+    if a.partial_dir:
+        # this run's passes only: an earlier run's file is not appended to
+        os.makedirs(a.partial_dir, exist_ok=True)
+        for rank in (0, 1):
+            if os.path.exists(partial_path(a.partial_dir, rank)):
+                os.remove(partial_path(a.partial_dir, rank))
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

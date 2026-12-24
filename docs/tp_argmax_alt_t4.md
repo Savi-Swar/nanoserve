@@ -230,3 +230,52 @@ kernel times run by run, so the evidence supports no finer model of the
 drift. That narrower reading is still the reason for this design.
 
 Nothing in the design, the prediction, the bands or the verdicts changes.
+
+## Addendum (2026-12-24, before the session, after Verifier 2's review of PR 114)
+
+**How this doc changes:** the text pushed before a review stays as it was,
+a byte prefix of the file. Every change comes in a dated addendum like this
+one, and the tests pin the prefix.
+
+**What changed in the module and the script, before any run:**
+- **Results after every pass:** each rank appends every finished pass to
+  `alt.rank<r>.partial.jsonl` between passes, outside the timed steps.
+  Rank 0's lines also carry the pass's plan entry, and each warm-up check
+  is written as it is made. A run cut short by a cap, the session's hard
+  stop or a crash keeps what it measured; `read_partial` rebuilds it, and
+  the kernel script bundles the files. The scored result is still
+  `alt.json`, written when both ranks return.
+- **The warm-up rule asks for busy GPUs:** each GPU's mean power over the
+  60 s window must also be at least 40 W. A steady temperature through an
+  idle stretch, such as a model reload, no longer reads as steady. The
+  rule is stricter; a session that does not settle by 900 s is not called,
+  as before.
+- **Replayed on session 1's `gpu.csv`:**
+  - From 240 s, the rule without the power check first reads "steady" at
+    280 s, during a reload, at 64 to 69 °C and a mean of 38.6 and 37.7 W.
+  - With the power check it first reads "steady" at 476 s, at 72 to 77 °C,
+    before the GPUs reached 80 °C.
+  - Session 1 alternated load and reloads, so neither replay says what
+    continuous passes will do. The neighbour pairing and item 5 guard any
+    drift that is left.
+- **The profiler starts one step before the window,** so its start-up wait
+  falls on step 39. That step is in neither the window (40 to 59) nor the
+  clean steps.
+- **More is recorded per pass:** every kernel's launch count in the window,
+  each profiled step's kernel count, and each rank's resident memory. Arm
+  A's kernels can then be checked against session 1's switch-off runs.
+
+**Nothing in the prediction, the bands or the verdicts changes.**
+
+**The budget, with session 1's timings:**
+- each profiled pass took 7.0 to 7.3 s from its first decode step to its
+  last;
+- each step run spent 141 to 219 s outside its passes, loading the model,
+  capturing graphs and tearing down.
+
+So:
+- **Expected:** about 0.25 to 0.36 h (910 to 1,303 s), with 7 to 10 s a
+  pass.
+- **Pessimistic:** about 0.72 h (2,575 s).
+- **The alt part, pessimistic:** 219 s of load, the 900 s warm-up ceiling
+  and 30 s a pass make 1,869 s, inside its 2,100 s cap.
