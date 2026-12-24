@@ -260,19 +260,28 @@ called it:
 from the same files.
 - **The gather fell from 0.90 to 0.02 ms a step.** On this host the full
   gather took 0.90 ms, not the 1.56 ms of PR 109's host, which is why item
-  2 missed at its low end.
+  2 missed at its low end. Everything comparable matched PR 109's run with
+  the split head: torch 2.15.0+cu132, the profiler's arguments, the gather
+  kernel (`ncclDevKernel_AllGather_RING_LL`, 20 launches in the window),
+  the driver (580.178.04) and the GPU topology (PHB). The all-reduce was
+  faster here too: 5.0 to 6.4 ms a step across ranks and runs, against 6.2
+  and 7.5 ms. The cause is not known.
 - **What the switch removed:** "other" kernels fell by 0.06 ms and the
   argmax by 0.02 ms. In all, the kernels the switch changes cost 0.96 ms a
   step less in B.
 - **Why the order-cancelled saving is 0.27 ms:** the kernels it does not
   change (GEMMs, attention, all-reduces) took 47.62 ms a step in the first
-  A run, then 48.99, 49.39 and 49.40 in the three after it. The GPUs warmed
-  from a cool start: peak 68 °C in the first run, 76 °C in the second, 80
-  °C after. GPU 0's clock while busy was 1,193 MHz in the first run and
-  1,041 to 1,097 after.
-- **The drift was front-loaded, not a straight line,** so the A B B A order
-  did not cancel it. It left B's untouched kernels 0.68 ms a step slower
-  than A's, and 0.96 less 0.68 is the measured 0.27.
+  A run, then 48.99, 49.39 and 49.40 in the three after it. The first run
+  ran cooler: peak 68 °C in the first run, 76 °C in the second, 80 °C
+  after. GPU 0's clock while busy was 1,193 MHz in the first run and 1,041
+  to 1,097 after.
+- **The later runs' clocks do not track their kernel times run by run:**
+  the second run took 48.99 ms at 1,041 MHz, the third 49.39 ms at 1,097
+  MHz. So the evidence supports "the first run ran cooler and faster", not
+  a finer model of the drift.
+- **The slowdown came after the first run, not as a straight line,** so the
+  A B B A order did not cancel it. It left B's untouched kernels 0.68 ms a
+  step slower than A's, and 0.96 less 0.68 is the measured 0.27.
 - **What that reading suggests:** the switch saves close to the gather's
   cost on this host, about 0.9 ms of GPU time a step, which the served
   rounds' 0.94 ms of TPOT matches. That is an explanation, not the scored
