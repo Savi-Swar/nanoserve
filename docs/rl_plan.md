@@ -106,15 +106,17 @@ seeds of 100 steps, one Kaggle session each, about 8 h in all (12.5 h at
 the caps) in the week starting 12-26 (DECISIONS.md, D-E-4). The trainer
 logs the sampler-trainer gap every step since PR 119.
 
-## Update (2026-12-25): the phases after session 2
+## Update (2026-12-24): the phases after session 2
 
 Session 2 still runs first. After it, in order (DECISIONS.md, "After
 session 2", D-P-1 to D-P-4, each with its finish line):
 
-1. the systems claim read again from session 2's logs (0 h);
-2. interpretability on seed 0, three questions with controls (about 4 h);
-3. the replication of SimpleRL-Zoo's Qwen2.5-0.5B row, training on GSM8K
-   and MATH levels 1 to 4 (about 10 h);
+1. session 2's sync time and rollout rate per seed, read from its logs next
+   to session 1's (0 h);
+2. interpretability on seed 0, one question in three parts, each with a
+   control (about 5 h);
+3. the replication of SimpleRL-Zoo's Qwen2.5-0.5B row, training on MATH
+   levels 1 to 4 as the paper did for this model (about 10 h);
 4. a one-page report, `docs/rl_report.md` (0 h).
 
 The reward-design study and Countdown in the table above wait behind

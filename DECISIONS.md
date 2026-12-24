@@ -72,6 +72,10 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
 - **Alternatives:** the MATH train split (harder; 0.5B gains are small); a GSM8K + MATH
   mix as in SimpleRL-Zoo; code with unit tests.
 - **Why:** GSM8K has a published 0.5B zero-RL number to match and a reward with no judge.
+- **Correction (2026-12-24):** SimpleRL-Zoo's Qwen2.5-0.5B row did not train on a GSM8K +
+  MATH mix. It trained on the paper's "Medium" split, MATH levels 1 to 4 alone; GSM8K is
+  in its "Easy" split (the paper's section 2.1 and appendix B.1). So the published 0.5B
+  GSM8K number comes from a model that never trained on GSM8K. The default above stands.
   Countdown is the canonical "does RL teach search" task, and TinyZero reports where small
   models fail on it.
 - Savi: ______
@@ -99,6 +103,10 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
 
   Their RL rows decode at temperature 1.0 and top-p 0.95, and they train on GSM8K + MATH.
   Our evaluation is greedy for both checkpoints.
+- **Correction (2026-12-24):** "they train on GSM8K + MATH" is wrong for this row. The
+  paper trains Qwen2.5-0.5B on its "Medium" split, MATH levels 1 to 4 alone (section 2.1,
+  appendix B.1). It also evaluates with up to 16K generated tokens and a simpler prompt
+  for this model.
 - Savi: ______
 
 ## Algorithm
@@ -298,33 +306,40 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
   (the budget table is in `docs/rl_plan.md`).
 - Savi: ______
 
-## After session 2 (proposed 2026-12-25)
+## After session 2 (proposed 2026-12-24)
 
 Session 2 (D-E-4) runs first. The four phases below follow it, in this order. Each has a
 finish line fixed here and an hours estimate, and each scored session still gets its own
 prediction and frozen scorer before it runs. GPU time stays inside the weekly share.
 
-| Order | Phase                                                     | Finish line                                                        | T4 hours |
-| ----- | --------------------------------------------------------- | ------------------------------------------------------------------ | -------- |
-| 1     | D-P-3 the systems claim inside training                   | session 1's ratios hold over session 2's three seeds               | 0        |
-| 2     | D-P-2 interpretability with a question stated in advance  | three answers, each against a control                              | about 4  |
-| 3     | D-P-1 replicate a published small-model zero-RL result    | GSM8K and MATH-500 against SimpleRL-Zoo's row, three seeds         | about 10 |
-| 4     | D-P-4 a public one-page technical report                  | every figure in it mapped to a committed result by a test          | 0        |
+| Order | Phase                                                    | Finish line                                                         | T4 hours |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------- | -------- |
+| 1     | D-P-3 the systems claim inside training                  | session 2's sync time and rollout rate per seed, beside session 1's  | 0        |
+| 2     | D-P-2 interpretability with a question stated in advance | three answers to one question, each against a control               | about 5  |
+| 3     | D-P-1 replicate a published small-model zero-RL result   | GSM8K and MATH-500 against SimpleRL-Zoo's row, three seeds          | about 10 |
+| 4     | D-P-4 a public one-page technical report                 | every figure in it mapped to a committed result by a test           | 0        |
 
-About 14 hours in all, so two weeks of the share after session 2's week. The reward-design
-study (D-R-1) and Countdown wait behind these four.
+About 15 hours in all, a full week of the share, so two weeks if anything else runs
+beside them. The reward-design study (D-R-1) and Countdown wait behind these four.
 
 ### D-P-1 Replicate SimpleRL-Zoo's Qwen2.5-0.5B row
 
 - **Default:** the published result is SimpleRL-Zoo (arXiv 2503.18892v3, Table 1). For
   Qwen2.5-0.5B it reports GSM8K 36.7 before and 49.5 after zero-RL training, and MATH-500
   15.8 before and 34.4 after.
-  - **Training data:** GSM8K train plus MATH train levels 1 to 4, the paper's "Medium" split
-    for this model. Session 2 trains on GSM8K alone, so it can match the GSM8K figure but
-    not the MATH one.
-  - **What stays ours:** 64 prompts by 8 rollouts a step, Dr. GRPO normalization, no KL term,
-    the calibrated learning rate, 3 seeds. The paper uses 1,024 prompts a step, a KL
-    coefficient of 1e-4 and rollouts up to 8,192 tokens, none of which fits a T4 session.
+  - **Training data:** MATH train levels 1 to 4, the paper's "Medium" split, which is what
+    it used for this model (section 2.1, appendix B.1). GSM8K is not in that split, so the
+    paper's 49.5 on GSM8K is from a model that never trained on GSM8K. Session 2 trains on
+    GSM8K alone, which the paper did not do for this model: its GSM8K result is ours, not
+    a replication.
+  - **What stays ours, because the paper's does not fit a T4 session:** 64 prompts by 8
+    rollouts a step against the paper's 1,024 prompts, and rollouts capped far below its
+    8,192 tokens.
+  - **What stays ours, by choice:** Dr. GRPO normalization, the calibrated learning rate,
+    3 seeds, and no KL term (D-A-3; the paper uses a coefficient of 1e-4).
+  - **What else differs:** the paper evaluates with up to 16K generated tokens (ours: 512)
+    and gives this model a simpler prompt than its larger models get. The replication's
+    prediction states the token cap and the prompt it uses.
   - **Evaluation, both ways:** greedy, as every session here is scored, and sampled at
     temperature 1.0 and top-p 0.95, which the paper's table caption gives for its trained
     rows.
@@ -332,8 +347,8 @@ study (D-R-1) and Countdown wait behind these four.
     GSM8K at or above 49.5 and MATH-500 at or above 34.4 counts as replicated. A shortfall
     is reported as the gap, with the differences above named as the candidates.
   - **Prediction first:** bands for both benchmarks and both decodings are pushed before the
-    run. Run order does not apply to a training outcome; it applies to the timing arms in
-    D-P-3.
+    run. Run order does not apply to a training outcome. The one paired timing in both
+    orders is session 1's.
   - **Hours:** about 10: three seeds at about 3 h each (MATH problems run longer than
     GSM8K's), plus the sampled evaluations.
 - **Alternatives:** TinyZero's Countdown task (a blog-scale result, no benchmark row to
@@ -342,7 +357,7 @@ study (D-R-1) and Countdown wait behind these four.
   the base at 0.381 on GSM8K against the paper's 36.7.
 - Savi: ______
 
-### D-P-2 Interpretability: three questions stated before the checkpoints exist
+### D-P-2 Interpretability: one question in three parts, stated before the checkpoints exist
 
 - **Default:** one question, split three ways, on seed 0's base and step-100 weights: **does
   RL teach the model to know the answer earlier, or only to write it out better?**
@@ -362,7 +377,8 @@ study (D-R-1) and Countdown wait behind these four.
 
   The session retrains seed 0 with saves at steps 0 and 100, then runs the three analyses in
   the same session (D-E-4). The SAE from D-R-2 comes after these, if hours remain.
-- **Hours:** about 4: 2 for the retrain, 2 for probes and patching (forward passes only).
+- **Hours:** about 5: about 2.7 for the retrain (session 2's budget for one seed,
+  docs/rl_s2_t4.md), 2 for probes and patching (forward passes only).
 - **Alternatives:** an attention-pattern gallery; an SAE first; probes alone.
 - **Why:** each part has a number, a control and an answer that could come out either way.
   A gallery has none of the three.
@@ -372,11 +388,11 @@ study (D-R-1) and Countdown wait behind these four.
 
 - **Default:** keep session 1's in-loop result as the claim: rollouts 1.74x faster than
   Hugging Face `generate` inside the loop (1.86x in the bench), steps 1.34x faster, and a
-  0.29 s weight sync, 0.4% of a step (docs/rl_s1_t4.md, the outcome). Session 2 adds no arm.
-  Its logs carry every step's rollout, update and sync time, so the outcome reports whether
-  those figures hold over 300 steps and three seeds.
+  0.29 s weight sync, 0.4% of a step (docs/rl_s1_t4.md, the outcome). Session 2 adds no arm
+  and runs nanoserve alone, so it has no Hugging Face time and cannot re-measure a ratio.
+  Its logs carry every step's rollout, update and sync time for nanoserve.
 - **Finish line:** session 2's median sync time and rollout tokens per second, per seed, next
-  to session 1's, from the committed logs.
+  to session 1's nanoserve figures, from the committed logs. The ratios stay session 1's.
 - **Hours:** 0 beyond session 2.
 - **Alternatives:** a second A B B A session at step 100 weights (about 1.5 h).
 - **Why:** the paired, both-orders measurement exists already. A second one would spend
