@@ -711,6 +711,7 @@ def test_no_other_server_sets_the_variable():
         if s.startswith("nanoserve") and s not in (
             "nanoserve_default_unfused",
             "nanoserve_tp",
+            "nanoserve_prefix_tc",  # sets 3 on purpose (docs/tc_t4.md)
         ):
             assert "NANOSERVE_FUSED_ATTN" not in compare.server_spec(s, a, 8).env, s
 

@@ -660,7 +660,9 @@ LATER = {
         " nanoserve_default_tp_fg servers added, the local argmax set on or"
         " off in their environment alone (docs/tp_argmax_alt_t4.md); the"
         " nanoserve_default_tp_rep server added, the LM head kept replicated"
-        ' in its environment alone (docs/tp_graph.md, "Since")',
+        ' in its environment alone (docs/tp_graph.md, "Since"); the'
+        " nanoserve_prefix_tc server added, NANOSERVE_FUSED_ATTN=3 in its"
+        " environment alone (docs/tc_t4.md)",
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
@@ -677,8 +679,9 @@ LATER = {
         "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
         " tp_graph_l4 part added (docs/tp_graph.md); the tensor-parallel"
         " parts set NANOSERVE_TP_VOCAB_HEAD=0, the replicated LM head every"
-        " result they back was measured with (before 8658d313); every other"
-        " part unchanged",
+        " result they back was measured with (before 8658d313); the"
+        " headline_tcab part added (docs/tc_t4.md); every other part"
+        " unchanged",
     ),
     "server/service.py": (
         "03a1fdcb3d3e6995199c9e283e0829c99e50de4d",
