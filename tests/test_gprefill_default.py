@@ -572,9 +572,14 @@ LATER = {
     # long tensor (token ids) takes the new branch, which only --tp states
     # with NANOSERVE_TP_LOCAL_ARGMAX=1 produce
     "server/batched.py": (
-        "ab7329db24865dfc9c42deb23813c8d98c5bb316",
+        "39721ec0539a62b4a6a3c5beabfa90114858a12b",
         "_sample_batch takes token ids (a long tensor) from the local argmax"
-        " as the step's tokens; logits are sampled as before",
+        " as the step's tokens; greedy rows are the argmax as before, and"
+        " sampling rows draw in one vectorized call (_sample_rows) instead of"
+        " a per-row loop through model.sample; the temperature divide and"
+        " softmax now run in fp32 (the loop ran them in the logits' dtype,"
+        " fp16 on CUDA), so the distribution matches up to that rounding, and"
+        " a seeded run's tokens can differ from the loop's",
     ),
     "server/tp_argmax.py": (
         "23699f00c44b0a8d0e5d27dcf3d08c8d74420fd5",

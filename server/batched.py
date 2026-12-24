@@ -220,6 +220,35 @@ def _lpad_1(t: torch.Tensor, n: int) -> torch.Tensor:
     return t if n <= 0 else F.pad(t, (n, 0))  # pad dim -1 on the left
 
 
+def _sample_rows(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
+    """One token per row with no per-row host round trip: greedy rows take
+    the argmax; sampling rows draw from softmax(logits / temperature),
+    restricted to their top-p nucleus (the smallest prefix of the sorted
+    probabilities whose mass before the token is within top_p, as
+    model.sample keeps). A batch of RL rollouts samples every row, so a
+    Python loop with a sync per row would cost a round trip per sequence per
+    step (rl/, docs/rl_plan.md)."""
+    dev = logits.device
+    greedy = torch.tensor([r.sampling.greedy for r in reqs], device=dev)
+    temp = torch.tensor(
+        [1.0 if r.sampling.greedy else r.sampling.temperature for r in reqs],
+        device=dev,
+        dtype=torch.float32,
+    )
+    top_p = torch.tensor(
+        [r.sampling.top_p for r in reqs], device=dev, dtype=torch.float32
+    )
+    probs = torch.softmax(logits.float() / temp[:, None], dim=-1)
+    if bool((top_p < 1.0).any()):
+        sp, si = torch.sort(probs, dim=-1, descending=True)
+        drop = (torch.cumsum(sp, dim=-1) - sp) > top_p[:, None]
+        sp = sp.masked_fill(drop, 0.0)
+        pick = si.gather(-1, torch.multinomial(sp, 1))[:, 0]
+    else:
+        pick = torch.multinomial(probs, 1)[:, 0]
+    return torch.where(greedy, logits.argmax(dim=-1), pick)
+
+
 def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
     """Vectorized greedy; per-row temperature falls back to a small loop only
     when a request actually samples (benchmarks default to greedy). Rows with
@@ -248,12 +277,7 @@ def _sample_batch(logits: torch.Tensor, reqs: list[Request]) -> torch.Tensor:
     if all(r.sampling.greedy for r in reqs):
         toks = logits.argmax(dim=-1)
     else:
-        from .model import sample as _s
-
-        toks = torch.tensor(
-            [_s(logits[i : i + 1], r.sampling) for i, r in enumerate(reqs)],
-            device=logits.device,
-        )
+        toks = _sample_rows(logits, reqs)
     if constrained:
         for i, c in enumerate(cons):
             if c is not None:

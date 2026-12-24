@@ -1,0 +1,267 @@
+# RL post-training decisions
+
+Each key choice below has a proposed default (what the code does), the alternatives
+considered, and a one-line reason. Work proceeds on the defaults. Savi owns these calls: each
+has a sign-off line. A changed call is recorded here with its date. If it touches a frozen
+prediction, it also goes in a dated addendum to that prediction, never an edit.
+
+Decisions are numbered `D-<area>-<n>`. Budget figures are Kaggle T4 session hours from
+nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
+
+---
+
+## Scope and ownership
+
+### D-S-1 Where the code lives: `rl/` inside the nanoserve repo
+
+- **Default:** a new `rl/` package in Savi-Swar/nanoserve, covered by the same CI, gates and
+  Verifier 2. The trainer imports `server/` directly.
+- **Alternatives:** (a) a separate repo (`nanoserve-rl`) that pins a nanoserve commit; (b) a
+  fork of an RL framework (TRL, OpenRLHF, verl) with nanoserve plugged in.
+- **Why:** weight sync from trainer to engine has to touch engine internals: merged
+  projections, CUDA-graph buffers, the prefix cache. One repo keeps that change and its tests
+  in one reviewed diff.
+- Savi: ______
+
+### D-S-2 We write the GRPO loop; no black-box trainer
+
+- **Default:** a GRPO loop of a few hundred lines in `rl/grpo.py`, written and tested here:
+  rollout, reward, group advantage, policy loss, optional KL, optimizer step, weight sync.
+  Every term is unit-tested against a hand-computed example.
+- **Alternatives:** TRL's `GRPOTrainer`; verl; OpenRLHF.
+- **Why:** Savi has to defend every line in an interview. The systems question (rollouts
+  from a separate engine plus weight sync) is the part those trainers hide. TRL's trainer
+  stays useful as a reference for checking our loss on a fixed batch.
+- Savi: ______
+
+### D-S-3 If the T4 budget can't cover all three phases, cut in this order
+
+- **Default:** do (1) the engineering measurement and (2) the main RL run first, then (3) the
+  interpretability phase. When the budget runs short, cut in this order:
+  1. extra seeds beyond 3;
+  2. the reward-design ablation's third arm;
+  3. the SAE, keeping the linear probes.
+
+  Each cut is written here with the hours that forced it.
+
+- **Alternatives:** cut the interpretability phase entirely; cut the engineering half to a
+  bench-only number.
+- **Why:** the headline needs a held-out gain with error bars and a measured in-loop speedup.
+  Probes need only forward passes over saved checkpoints and cost little GPU.
+- Savi: ______
+
+## Model and task
+
+### D-M-1 Model: Qwen2.5-0.5B base, zero-RL
+
+- **Default:** Qwen/Qwen2.5-0.5B (base), trained from the base checkpoint with no SFT, as in
+  the zero-RL papers we compare against. Full-parameter training.
+- **Alternatives:**
+  - Qwen2.5-0.5B-Instruct (a stronger start, but no published zero-RL baseline at this size);
+  - Qwen2.5-1.5B (the published runs where 0.5B fails, e.g. Countdown, but full-parameter
+    training with Adam doesn't fit one 16 GB T4 in fp16 mixed precision);
+  - LoRA on 1.5B.
+- **Why:** it's the size where published baselines exist and full-parameter GRPO fits one T4
+  (see D-E-2). Starting from base makes "what did RL change" a clean comparison.
+- Savi: ______
+
+### D-M-2 Training task: GSM8K train; Countdown as the second task if budget allows
+
+- **Default:** GSM8K's train split (7,473 problems), rewarded by the exact final answer.
+  Countdown (TinyZero's task) runs second, only after the GSM8K run lands.
+- **Alternatives:** the MATH train split (harder; 0.5B gains are small); a GSM8K + MATH
+  mix as in SimpleRL-Zoo; code with unit tests.
+- **Why:** GSM8K has a published 0.5B zero-RL number to match and a reward with no judge.
+  Countdown is the canonical "does RL teach search" task, and TinyZero reports where small
+  models fail on it.
+- Savi: ______
+
+### D-M-3 Held-out evaluation: GSM8K test (1,319) and MATH500, greedy, read at fixed steps
+
+- **Default:**
+  - **Benchmarks:** GSM8K test, all 1,319 problems, and MATH500, both scored by the same
+    answer checker as training.
+  - **Decoding:** greedy, zero-shot, with the training prompt template.
+  - **Schedule:** evaluated on the base model and at fixed step checkpoints chosen before the
+    run.
+  - **Error bars:** a problem-level bootstrap (2,000 resamples, fixed seed) within a run, and
+    the spread across seeds between runs.
+  - **The published-baseline comparison** also reports the papers' own evaluation setting
+    where it differs.
+- **Alternatives:** sampled pass@k; few-shot evaluation; a dev split carved from GSM8K train
+  for checkpoint selection.
+- **Why:** greedy zero-shot on the full test sets is the setting the zero-RL papers report.
+  Fixing checkpoints in advance removes best-checkpoint selection on the test set.
+- **Baselines named:** SimpleRL-Zoo, arXiv 2503.18892v3, Table 1, Qwen2.5-0.5B (checked
+  against the paper's own HTML on 2026-12-24):
+  - GSM8K 36.7 greedy base, 49.5 after zero-RL;
+  - MATH500 15.8 to 34.4.
+
+  Their RL rows decode at temperature 1.0 and top-p 0.95, and they train on GSM8K + MATH.
+  Our evaluation is greedy for both checkpoints.
+- Savi: ______
+
+## Algorithm
+
+### D-A-1 Group size 8, 64 prompts per step (512 rollouts)
+
+- **Default:** G = 8 samples per prompt; 64 prompts per step; temperature 1.0, top-p 1.0;
+  max 512 new tokens.
+- **Alternatives:** G = 4 or 16; 128 prompts per step; temperature 0.7.
+- **Why:** G = 8 is the common setting at this scale and gives nonzero advantage on most
+  prompts at 0.5B's accuracy. 512 rollouts fill one engine batch with KV room on a T4.
+- Savi: ______
+
+### D-A-2 Advantage and loss normalization: Dr. GRPO
+
+- **Default:**
+  - **Advantage:** reward minus the group mean, without dividing by the group standard
+    deviation.
+  - **Loss:** summed over tokens and divided by a constant (max length × rollouts), not by
+    each sequence's length.
+  - *(2026-12-24, after Verifier 2's review of PR 117: the next three bullets replace "the
+    importance ratio is 1 up to sampler-trainer numerical mismatch" and "clipping kept for
+    the mismatch". The normalizations above are unchanged.)*
+  - **Updates:** one optimizer step per rollout batch. The "old" log-probs are the trainer's
+    own recompute (detached, from the same forward pass), not the engine's sampling
+    log-probs, so the importance ratio is exactly 1.
+  - **Clipping:** at 0.2. It never engages at one update per batch, and is kept only so
+    several updates per batch would be a one-line change.
+  - **Sampler-trainer mismatch:** the engine (fp16, its own kernels) samples from a
+    distribution that equals the trainer's only up to numerics, and nothing corrects for it.
+    The rollouts are treated as on-policy. Correcting it would mean the engine returning
+    its sampling log-probs and a truncated importance weight. The rollouts don't return
+    those log-probs yet, so the gap is unmeasured; adding them is a follow-up before
+    session 2.
+- **Alternatives:** original GRPO (std-normalized, length-normalized); several PPO epochs per
+  batch.
+- **Why:** Dr. GRPO shows that both normalizations bias training toward longer wrong answers
+  and easy or hard prompts. One step per batch keeps the loop simple to defend.
+- Savi: ______
+
+### D-A-3 KL to the reference model: off
+
+- **Default:** β = 0. No reference model is kept.
+  - *(2026-12-24: this line said the KL to the base model is "logged every eval"; no code
+    computes it yet. It's planned with the session-2 evaluations, on saved checkpoints
+    against the base model, before that session's prediction is pushed.)*
+- **Alternatives:** β = 1e-3 or 1e-4 with the k3 estimator, as in DeepSeekMath and some
+  zero-RL runs.
+- **Why:** recent zero-RL work drops the KL term with no loss in accuracy, and keeping it
+  costs a reference forward pass (about 15% of a step) plus 1 GB on the trainer GPU. If the
+  run collapses or reward-hacks, β = 1e-3 is the first fix, recorded here.
+- Savi: ______
+
+### D-A-4 Reward: exact final-answer match, 1 or 0
+
+- **Default:** the reward is 1 if the extracted final answer (`\boxed{}` or the last number,
+  normalized) equals the reference, else 0. There's no format reward.
+- **The research arms (D-R-1):** partial credit for format, and a length penalty.
+- **Alternatives:** a format bonus; a learned reward model.
+- **Why:** a verifiable, unhackable-by-construction reward is the cleanest baseline, and the
+  ablation then measures what each shaping term adds or breaks.
+- Savi: ______
+
+### D-A-5 Learning rate: picked by a frozen rule from a short calibration
+
+- **Default:** session 1 runs 30 steps at each of 1e-6, 3e-6 and 1e-5 on
+  training reward only, and the rule frozen in docs/rl_s1_t4.md picks the
+  rate for every scored run: the highest mean reward over steps 20-29
+  among rates that did not collapse, ties going to the lower rate.
+- **Alternatives:** 1e-6 fixed (SimpleRL-Zoo, TinyZero and Dr. GRPO all use
+  it, but over far more rollouts than our budget allows); a sweep scored on
+  held-out accuracy.
+- **Why:** our runs are ~100-150 steps of 512 rollouts, so the published
+  rate may barely move the model. Calibrating on training reward keeps the
+  held-out sets unread until the scored runs.
+- Savi: ______
+
+## Engineering
+
+### D-E-1 Rollout engine against the standard path, measured inside the loop
+
+- **Default:** the same loop with two rollout backends:
+  - nanoserve's paged engine;
+  - Hugging Face `generate` (batched, sampling, KV cache, padding left).
+
+  The measures are tokens/s for rollout alone, and GPU-seconds per training step end to end,
+  over steady-state steps after a warm-up, with paired arms per the PR 113/115 design.
+
+- **Alternatives:** compare against TRL's default generation (it uses HF `generate` without
+  vLLM), or against vLLM.
+- **Why:** HF `generate` is what a researcher gets by default, and it's what TRL's
+  `GRPOTrainer` calls without vLLM. vLLM-vs-nanoserve is already measured elsewhere in this
+  repo.
+- Savi: ______
+
+### D-E-3 The HF arm generates a whole step in one call, on its own weights
+
+- **Default:**
+  - **Batching:** all 512 rows of a step in one left-padded `generate` call,
+    stopping on EOS and the same stop texts via `stop_strings`, stock sdpa
+    attention, fp16.
+  - **Weights:** a separate copy, because nanoserve switches its own model's
+    attention implementation.
+- **Alternatives:** chunks of 64 or 128 rows; `torch.compile`; a static KV
+  cache.
+- **Why:** one call per step is what TRL does without vLLM, and it's the
+  default path a researcher would measure against. A tuned HF
+  configuration is a different comparison, stated as a limit.
+- Savi: ______
+
+### D-E-2 Topology and precision: trainer on GPU 0, nanoserve on GPU 1, fp16 mixed precision
+
+- **Default:**
+  - **Topology:** one process, two T4s. The trainer keeps fp32 master weights and Adam
+    states (~8 GB for 0.5B) with an fp16 compute copy, dynamic loss scaling and gradient
+    checkpointing on GPU 0. nanoserve serves the fp16 policy from GPU 1.
+  - **Weight sync:** after each optimizer step, an in-place device-to-device copy into the
+    engine's tensors, including the slices of merged q/k/v and gate/up projections. In-place
+    writes keep the CUDA-graph pointers valid; the prefix cache is flushed after each sync.
+- **Alternatives:**
+  - colocate both on one GPU and alternate;
+  - two processes with an NCCL broadcast;
+  - restart the engine from a saved checkpoint each step.
+- **Why:** T4s have no bf16, so mixed fp16 with fp32 masters is the standard choice.
+  Splitting the GPUs lets rollout and training overlap later. In-place sync is the
+  no-restart weight update the brief asks for, and it's testable on CPU.
+- Savi: ______
+
+## Research
+
+### D-R-1 Reward-design study: three arms, same budget
+
+- **Default:** exact match (D-A-4), exact match + a format partial credit (0.1 for a
+  well-formed `\boxed{}`), and exact match + a length penalty above 400 tokens. The arms get
+  equal step counts and seeds. Measured: held-out accuracy per GPU-hour, response length,
+  format rate, and reward-hacking signs (reward rising while held-out accuracy falls; answers
+  that game the checker).
+- **Alternatives:** a ladder of length-penalty strengths; a deliberately hackable checker to
+  study hacking under control.
+- **Why:** format credit and length shaping are the two common choices with published
+  disagreement about their effect at small scale.
+- Savi: ______
+
+### D-R-2 Interpretability: linear probes first, then one small SAE
+
+- **Default:**
+  - **Probes:** logistic probes on the residual stream at every layer of base and RL
+    checkpoints, for (a) "this answer will be correct" and (b) answer-format features, using
+    the same held-out prompts.
+  - **SAE:** one top-k sparse autoencoder on a middle layer of the base model, applied to both
+    models to ask whether RL reuses base features or adds new ones, and whether any feature
+    tracks reward-hacking samples.
+- **Alternatives:** model diffing with a crosscoder; activation patching on single problems;
+  probes only.
+- **Why:** probes are cheap and answer "where does the new behaviour live" by layer. One SAE
+  shared across both models answers "reuse or new" without training two.
+- Savi: ______
+
+### D-R-3 Seeds: three for the main run, one per ablation arm unless the budget allows more
+
+- **Default:** three seeds for exact-match GRPO on GSM8K; one seed per other ablation arm,
+  raised to three if the hours allow.
+- **Alternatives:** five seeds; one seed everywhere.
+- **Why:** three seeds give a spread worth reporting at a cost the weekly share can carry
+  (the budget table is in `docs/rl_plan.md`).
+- Savi: ______
