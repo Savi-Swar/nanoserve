@@ -178,6 +178,15 @@ def test_the_gap_sums_by_hand():
     assert s["kl_k3"] == pytest.approx(sum(math.exp(x) - x - 1 for x in d) / 2)
     assert s["outside_clip_frac"] == pytest.approx(0.5)  # exp(-0.5) < 0.8
     assert train._GapSums().summary() is None
+    # every trained token's ratio below 1: masked positions (ratio 1) don't count
+    g2 = train._GapSums()
+    g2.add(
+        torch.tensor([[-2.0, 0.0]]),
+        torch.tensor([[-1.5, 0.0]]),
+        torch.tensor([[1.0, 0.0]]),
+        0.2,
+    )
+    assert g2.summary()["ratio_max"] == pytest.approx(math.exp(-0.5))
 
 
 def _trainer(temperature=1.0, top_p=1.0, perturb=0.0):
