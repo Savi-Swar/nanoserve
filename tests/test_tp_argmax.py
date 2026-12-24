@@ -9,6 +9,7 @@ while a batch with a sampled row falls back to the full gather."""
 
 from __future__ import annotations
 
+import os
 import pathlib
 import socket
 
@@ -570,13 +571,24 @@ def test_compare_has_a_full_gather_arm():
         ["--servers", "nanoserve_default_tp", "nanoserve_default_tp_rep",
          "--workload", "short", "--max-tokens", "128", "--tp", "2"]
     )  # fmt: skip
+    env_before = dict(os.environ)
     rep = compare.server_spec("nanoserve_default_tp_rep", a2, 32)
     assert rep.cmd == base.cmd
     assert rep.env == {**base.env, "NANOSERVE_TP_VOCAB_HEAD": "0"}
     assert rep.name == base.name + "+replicated_head"
+    assert dict(os.environ) == env_before  # the knob stays in the server's env
+    # every nanoserve arm sets its knobs in its own env, never this process's
+    names = [n for n in compare.SERVERS if n.startswith("nanoserve")]
+    a3 = compare.parse_args(
+        ["--servers", *names, "--workload", "short", "--max-tokens", "128", "--tp", "2"]
+    )
+    for n in names:
+        spec = compare.server_spec(n, a3, 32)
+        assert dict(os.environ) == env_before, n
+        assert spec.env is not os.environ, n
 
 
-def test_repro_t4_tensor_parallel_parts_set_the_full_gather():
+def test_repro_t4_tensor_parallel_parts_keep_the_head_replicated():
     """scripts/repro_t4.py runs HEAD; its tensor-parallel parts reproduce
     the full-gather rows."""
     import importlib.util
@@ -636,6 +648,7 @@ def test_the_earlier_tensor_parallel_rows_name_the_arm_they_measured():
     )
     since = doc[i:]
     for t in (
+        "The runs above used the engine at their pinned commit (0328ffed),",
         "before the LM head was split by vocabulary (8658d313): every rank"
         " computed the full logits from a replicated head, with no gather.",
         "`NANOSERVE_TP_VOCAB_HEAD=0` reproduces it;",

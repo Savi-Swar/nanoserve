@@ -390,8 +390,8 @@ TP_ORDERS = {
     "tp_first": "nanoserve_tp nanoserve",
 }
 TP_ENGINE = "paged_fused"
-# every result the tensor-parallel parts back (results/tp_check.json at
-# 7cc38d44, results/tp_l4 at 82126eff and a409f2c1, results/tp_graph_l4 at
+# every result the tensor-parallel parts back (results/tp_check.json,
+# measured at 1dc0ca0 and added at 7cc38d44; results/tp_l4 at 82126eff and a409f2c1, results/tp_graph_l4 at
 # 0328ffed) was measured before the LM head was split by vocabulary
 # (8658d313): a replicated head on every rank and no gather. HEAD splits it
 # by default, so these parts keep it replicated; a replicated head also
