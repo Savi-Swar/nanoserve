@@ -127,9 +127,23 @@ class GRPOTrainer:
                 policy.config.use_cache = False
         self.sync = WeightSync(policy, engine_runner, getattr(backend, "state", None))
         self.sync.sync()  # the engine starts from the policy's exact weights
+        # more engines (the in-loop backend comparison): name -> (backend,
+        # sync); every engine is synced after every update, the one that
+        # served the step inside its time, the others after it
+        self.backends = {"main": (backend, self.sync)}
+        self.active = "main"
         pad = tokenizer.pad_token_id
         self.pad = pad if pad is not None else tokenizer.eos_token_id
         self.rng = random.Random(cfg.seed)
+
+    def add_backend(self, name: str, backend, runner) -> None:
+        ws = WeightSync(self.policy, runner, getattr(backend, "state", None))
+        ws.sync()
+        self.backends[name] = (backend, ws)
+
+    def use(self, name: str) -> None:
+        self.backend, self.sync = self.backends[name]
+        self.active = name
 
     def _params(self) -> SamplingParams:
         c = self.cfg
@@ -223,6 +237,13 @@ class GRPOTrainer:
         if keep:
             self.sync.sync()
         t3 = time.perf_counter()
+        other_s = 0.0
+        if keep:
+            for name, (_, ws) in self.backends.items():
+                if name != self.active:
+                    t = time.perf_counter()
+                    ws.sync()
+                    other_s += time.perf_counter() - t
         n_tok = max(1, tot["tok"])
         return StepRecord(
             step=step,
@@ -242,6 +263,7 @@ class GRPOTrainer:
             kl=tot["kl"] / n_tok,
             grad_norm=grad_norm,
             loss_scale=float(self.scaler.get_scale()) if self.cuda else 1.0,
+            extra={"backend": self.active, "sync_other_s": other_s},
         )
 
     def run(self, problems, log_path=None, on_step=None):

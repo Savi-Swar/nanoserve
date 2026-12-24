@@ -126,3 +126,32 @@ def test_beta_without_a_reference_is_refused():
     cfg = train.Config(beta=0.01, grad_checkpointing=False)
     with pytest.raises(ValueError, match="reference"):
         _setup(cfg)
+
+
+def test_alternating_backends_keeps_every_engine_on_the_policy():
+    """The in-loop comparison: nanoserve and HF serve alternate steps from
+    their own engines; after every update both engines hold the policy."""
+    cfg = train.Config(
+        prompts=4, group=8, max_tokens=8, lr=3e-3, steps=4, grad_checkpointing=False
+    )
+    trainer, engine = _setup(cfg)
+    hf_engine = tiny_runner()
+    trainer.add_backend(
+        "hf",
+        rollout.HFRollout(hf_engine.model, hf_engine.tokenizer, stops=()),
+        hf_engine,
+    )
+    ids = torch.tensor([list(b"Question: q1")])
+    seen = []
+    for s, name in enumerate(["main", "hf", "hf", "main"]):
+        trainer.use(name)
+        rec = trainer.step(s, PROBLEMS)
+        seen.append(rec.extra["backend"])
+        with torch.no_grad():
+            want = trainer.policy.eval()(input_ids=ids).logits
+            trainer.policy.train()
+            for eng in (engine, hf_engine):
+                assert torch.allclose(eng.model(input_ids=ids).logits, want, atol=1e-5)
+        if rec.rows_trained:
+            assert rec.extra["sync_other_s"] > 0
+    assert seen == ["main", "hf", "hf", "main"]

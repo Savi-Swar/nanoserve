@@ -119,6 +119,14 @@ def cmd_train(args) -> int:
     trainer = train.GRPOTrainer(
         policy, engine.tokenizer, backend, engine, _reward(args.reward), cfg
     )
+    # the in-loop comparison: the HF arm on its own engine, both synced every
+    # step; steps alternate in A B B A blocks of --block steps
+    schedule = []
+    if args.alternate_steps:
+        hf_engine = _engine(args.model, args.roll_device, half, args.layers)
+        trainer.add_backend("hf", _backend("hf", hf_engine, args), hf_engine)
+        names = ("main", "hf", "hf", "main")
+        schedule = [names[(s // args.block) % 4] for s in range(args.alternate_steps)]
     train_set = data.gsm8k("train")
     evals = {"gsm8k": (data.gsm8k("test"), lambda t, p: tasks.exact_reward(t, p))}
     if args.math500:
@@ -178,6 +186,7 @@ def cmd_train(args) -> int:
     if 0 in eval_at:
         run_evals(0)
     for s in range(cfg.steps):
+        trainer.use(schedule[s] if s < len(schedule) else "main")
         rec = trainer.step(s, train_set)
         d = asdict(rec)
         d["wall_s"] = time.perf_counter() - t_start
@@ -298,6 +307,10 @@ def main(argv=None) -> int:
     t.add_argument("--math500", action="store_true")
     t.add_argument("--save-at", default="")
     t.add_argument("--deadline-s", type=float, default=0)
+    t.add_argument(
+        "--alternate-steps", type=int, default=0, help="A B B A backends first"
+    )
+    t.add_argument("--block", type=int, default=2, help="steps per backend block")
     b = sub.choices["bench"]
     b.add_argument("--rounds", type=int, default=6)
     args = ap.parse_args(argv)
