@@ -193,6 +193,7 @@ def nanoserve_spec(
     graph_prefill: str | None = None,
     gemv_table: str | None = None,
     local_argmax: bool | None = None,
+    vocab_head: bool | None = None,
 ) -> ServerSpec:
     blocks = nanoserve_blocks(args, concurrency)
     engine = args.spec_engine if speculative else args.engine
@@ -295,6 +296,11 @@ def nanoserve_spec(
         # default (on at two ranks)
         env["NANOSERVE_TP_LOCAL_ARGMAX"] = "1" if local_argmax else "0"
         name += "+local_argmax" if local_argmax else "+full_gather"
+    if vocab_head is not None:
+        # NANOSERVE_TP_VOCAB_HEAD for this server alone (server/tensor_parallel.py);
+        # off keeps the LM head replicated on every rank, as before 8658d313
+        env["NANOSERVE_TP_VOCAB_HEAD"] = "1" if vocab_head else "0"
+        name += "+vocab_head" if vocab_head else "+replicated_head"
     return ServerSpec(name, cmd, args.nanoserve_port, env=env)
 
 
@@ -1760,6 +1766,7 @@ SERVERS = (
     "nanoserve_default_tp",
     "nanoserve_default_tp_la",
     "nanoserve_default_tp_fg",
+    "nanoserve_default_tp_rep",
     "nanoserve_spec",
     "llamacpp",
     "vllm",
@@ -1887,11 +1894,17 @@ def server_spec(which: str, args, C: int):
         "nanoserve_default_tp_la": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True, tp=a.tp, local_argmax=True
         ),
-        # nanoserve_default_tp with the full logits gather, the arm the
-        # tensor-parallel rows measured before the local argmax was the
-        # default (docs/tp_argmax_alt_t4.md, "The default")
+        # nanoserve_default_tp with the full logits gather, the arm the 7B
+        # two-T4 row measured before the local argmax was the default
+        # (docs/tp_argmax_alt_t4.md, "The default")
         "nanoserve_default_tp_fg": lambda a, c: nanoserve_spec(
             a, c, prefill_first=True, skip_idle=True, tp=a.tp, local_argmax=False
+        ),
+        # nanoserve_default_tp with the LM head replicated on every rank, the
+        # arm the L4 tensor-parallel rows measured, before the head was split
+        # by vocabulary (docs/tp_graph.md, "Since")
+        "nanoserve_default_tp_rep": lambda a, c: nanoserve_spec(
+            a, c, prefill_first=True, skip_idle=True, tp=a.tp, vocab_head=False
         ),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
         "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),

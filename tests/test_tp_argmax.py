@@ -565,6 +565,15 @@ def test_compare_has_a_full_gather_arm():
     assert fg.env == {**base.env, "NANOSERVE_TP_LOCAL_ARGMAX": "0"}
     assert "NANOSERVE_TP_LOCAL_ARGMAX" not in base.env
     assert fg.name == base.name + "+full_gather"
+    # the L4 rows' arm: the LM head replicated on every rank
+    a2 = compare.parse_args(
+        ["--servers", "nanoserve_default_tp", "nanoserve_default_tp_rep",
+         "--workload", "short", "--max-tokens", "128", "--tp", "2"]
+    )  # fmt: skip
+    rep = compare.server_spec("nanoserve_default_tp_rep", a2, 32)
+    assert rep.cmd == base.cmd
+    assert rep.env == {**base.env, "NANOSERVE_TP_VOCAB_HEAD": "0"}
+    assert rep.name == base.name + "+replicated_head"
 
 
 def test_repro_t4_tensor_parallel_parts_set_the_full_gather():
@@ -576,7 +585,7 @@ def test_repro_t4_tensor_parallel_parts_set_the_full_gather():
     spec = importlib.util.spec_from_file_location("repro_t4_fg", path)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    assert m.FULL_GATHER == {"NANOSERVE_TP_LOCAL_ARGMAX": "0"}
+    assert m.REPLICATED_HEAD == {"NANOSERVE_TP_VOCAB_HEAD": "0"}
     seen = []
     m.compare = lambda name, servers, engine, extra, env=None: (
         seen.append((name, extra, env)) or 0
@@ -590,31 +599,48 @@ def test_repro_t4_tensor_parallel_parts_set_the_full_gather():
     assert {x[0] for x in tp} >= {"tp_check", "tpg_one_first", "tpg_tp_first"}
     assert len([x for x in tp if x[0].startswith("tp_") and x[0] != "tp_check"]) >= 2
     for name, _, env in tp:
-        assert env["NANOSERVE_TP_LOCAL_ARGMAX"] == "0", name
+        assert env["NANOSERVE_TP_VOCAB_HEAD"] == "0", name
+        assert "NANOSERVE_TP_LOCAL_ARGMAX" not in env, name
 
 
-def test_the_earlier_tensor_parallel_rows_name_the_full_gather():
-    """The L4 tensor-parallel row and the 7B-on-two-T4s row measured the full
-    gather; the README and tp_graph.md say so now that the default differs."""
+def test_the_earlier_tensor_parallel_rows_name_the_arm_they_measured():
+    """The L4 tensor-parallel row predates the vocabulary split (a
+    replicated head, no gather: NANOSERVE_TP_VOCAB_HEAD=0); the 7B-on-two-T4s
+    row measured the split head's full gather (NANOSERVE_TP_LOCAL_ARGMAX=0).
+    The README and tp_graph.md say which."""
     root = pathlib.Path(__file__).resolve().parents[1]
-    rows = {
-        r.split("|")[1]: r
-        for r in (root / "README.md").read_text().splitlines()
-        if r.startswith("| Tensor parallel, two GPUs vs one")
-        or r.startswith("| 7B on two T4s vs vLLM")
-    }
-    assert len(rows) == 2
-    for label in rows:
-        assert "measured with the full logits gather" in label, label[:40]
-        assert "before the local argmax became the default at two ranks" in label
-        assert "`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces that arm" in label
+    lines = (root / "README.md").read_text().splitlines()
+    l4 = [r for r in lines if r.startswith("| Tensor parallel, two GPUs vs one")]
+    t4 = [r for r in lines if r.startswith("| 7B on two T4s vs vLLM")]
+    assert len(l4) == 1 and len(t4) == 1
+    l4, t4 = l4[0].split("|")[1], t4[0].split("|")[1]
+    assert "measured before the LM head was split by vocabulary" in l4
+    assert (
+        "every rank computed the full logits from a replicated head, with no gather"
+        in l4
+    )
+    assert "`NANOSERVE_TP_VOCAB_HEAD=0` reproduces that arm" in l4
+    assert "full logits gather" not in l4 and "LOCAL_ARGMAX" not in l4
+    assert "measured with the full logits gather" in t4
+    assert "`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces that arm" in t4
+    prose = " ".join("\n".join(lines).split())
+    assert (
+        "both arms as they were then (the compiled engine with the tensor-core"
+        " kernel, and a replicated LM head on every rank, before the head was"
+        " split by vocabulary; `NANOSERVE_TP_VOCAB_HEAD=0` reproduces it)"
+    ) in prose
     doc = " ".join((root / "docs" / "tp_graph.md").read_text().split())
-    i = doc.index("## Since (2026-12-24): the local argmax is the default at two ranks")
+    i = doc.index(
+        "## Since (2026-12-24): the LM head is split, and the local argmax is"
+        " the default at two ranks"
+    )
     since = doc[i:]
     for t in (
-        "with the full logits gathered every step",
-        "`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces it.",
+        "before the LM head was split by vocabulary (8658d313): every rank"
+        " computed the full logits from a replicated head, with no gather.",
+        "`NANOSERVE_TP_VOCAB_HEAD=0` reproduces it;",
         "scripts/l4_tp_graph.py pins its commit.",
-        "so its tensor-parallel parts now set `NANOSERVE_TP_LOCAL_ARGMAX=0`.",
+        "so its tensor-parallel parts now set `NANOSERVE_TP_VOCAB_HEAD=0`.",
     ):
         assert t in since, t
+    assert "LOCAL_ARGMAX=0` reproduces" not in since
