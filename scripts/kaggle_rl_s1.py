@@ -264,7 +264,7 @@ def main() -> int:
         ),
     }
     rc["rc_checkout"] = sh(f"git checkout -q {SHA} && git log --oneline -1", left(60))
-    rc["rc_sync"] = sh("uv sync -q --python 3.12", left(900))
+    rc["rc_sync"] = sh("uv sync -q --frozen --python 3.12", left(900))
     t_dl = time.time()
     dl = subprocess.Popen(
         [

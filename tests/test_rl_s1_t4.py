@@ -469,3 +469,29 @@ def test_only_step_0_evaluations_are_the_base_model():
     ]
     out = s.score(_session(base=base))
     assert out["base"]["gsm8k"]["accuracy"] == 0.36 and out["items"]["1"]
+
+
+def test_the_addendum_states_the_rules_the_scorer_now_applies():
+    doc = " ".join((ROOT / "docs" / "rl_s1_t4.md").read_text().split())
+    add = doc[doc.index("## Addendum (2026-12-24, before any run") :]
+    for t in (
+        "Item 3 needs the median R within [1.5, 6.0], not only at least 1.5.",
+        'the verdict is "out of band"',
+        "items 5 and 6 are False",
+        "within 0.01 of the reward of *any* lower rate that did not collapse",
+        "0.300, 0.305 and 0.312 pick 1e-6",
+        "Collapsed rates take no part in the comparison.",
+        "counts as collapsed",
+        "the order 1e-6, 3e-6, 1e-5",
+        '"not measured", never "no speedup"',
+        '"faster rollouts; the loop not measured"',
+        "the importance ratio is exactly 1 and the clip never engages",
+        "about 12-12.5, of a T4's ~15",
+    ):
+        assert t in add, t
+    assert (
+        s.calib_pick(_calib({"1e-6": 0.300, "3e-6": 0.305, "1e-5": 0.312}))["pick"]
+        == "1e-6"
+    )
+    k = _kernel()
+    assert k.CALIB_LRS == ("1e-6", "3e-6", "1e-5")  # the highest rate runs last

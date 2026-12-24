@@ -119,6 +119,9 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
     deviation.
   - **Loss:** summed over tokens and divided by a constant (max length × rollouts), not by
     each sequence's length.
+  - *(2026-12-24, after Verifier 2's review of PR 117: the next three bullets replace "the
+    importance ratio is 1 up to sampler-trainer numerical mismatch" and "clipping kept for
+    the mismatch". The normalizations above are unchanged.)*
   - **Updates:** one optimizer step per rollout batch. The "old" log-probs are the trainer's
     own recompute (detached, from the same forward pass), not the engine's sampling
     log-probs, so the importance ratio is exactly 1.
@@ -138,8 +141,10 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
 
 ### D-A-3 KL to the reference model: off
 
-- **Default:** β = 0. No reference model is kept, and the KL to the base model is still
-  logged every eval (computed offline on a fixed prompt set), so drift is visible.
+- **Default:** β = 0. No reference model is kept.
+  - *(2026-12-24: this line said the KL to the base model is "logged every eval"; no code
+    computes it yet. It's planned with the session-2 evaluations, on saved checkpoints
+    against the base model, before that session's prediction is pushed.)*
 - **Alternatives:** β = 1e-3 or 1e-4 with the k3 estimator, as in DeepSeekMath and some
   zero-RL runs.
 - **Why:** recent zero-RL work drops the KL term with no loss in accuracy, and keeping it

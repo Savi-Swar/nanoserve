@@ -140,3 +140,66 @@ mean training reward over steps 20-29.
 - The base-model score comes from one greedy decode. The published numbers
   use their own prompts and checkers, so they are context, not a like-for-like
   comparison.
+
+## Addendum (2026-12-24, before any run, after Verifier 2's review of PR 117)
+
+Nothing above is edited. The scorer (bench/rl_s1_summary.py) changes with
+this addendum, and each rule below is pinned by a test in
+tests/test_rl_s1_t4.py.
+
+1. **Item 3's band gates.**
+   - Item 3 needs the median R within [1.5, 6.0], not only at least 1.5.
+   - A median above 6.0 fails item 3, and the verdict is "out of band": an HF
+     arm that slow would point at a broken arm, not a result.
+2. **An inloop run cut short:** if the part ends without a step on each
+   backend (after step 0), items 5 and 6 are False. The scorer no longer
+   divides by zero there.
+3. **The calibration rule reads strictly.**
+   - A rate loses if its reward is within 0.01 of the reward of *any* lower
+     rate that did not collapse, so near-ties chain down. Rewards of 0.300,
+     0.305 and 0.312 pick 1e-6: 3e-6 is within 0.01 of 1e-6, and 1e-5 is
+     within 0.01 of 3e-6.
+   - The pick is the highest reward among the rates that lose to none.
+   - Collapsed rates take no part in the comparison.
+   - A run that didn't record every one of steps 20-29 counts as collapsed.
+   - The runs go in the order 1e-6, 3e-6, 1e-5, so the session cap cuts the
+     highest rate first.
+4. **Verdicts for incomplete parts:**
+   - fewer than 6 complete bench rounds (a crash, an out-of-memory error, the
+     cap) is "not measured", never "no speedup";
+   - item 3 holding with the inloop part incomplete or off its schedule is
+     "faster rollouts; the loop not measured".
+5. **The trainer changed after the prediction was pushed.** The change makes
+   skipping zero-advantage rows exact (rl/train.py; tests/test_rl_train.py
+   checks the gradient against one written out by hand).
+   - The optimizer steps every step, with zero gradients where nothing
+     trained.
+   - Every engine is synced every step.
+   - With a KL term, every row trains.
+   - Per-row means divide by every row.
+
+   Session 1 runs beta 0 with Dr. GRPO's normalizer. Its updates are
+   unchanged, except that a step where no group learns now advances AdamW as
+   training every row would. A step's sync is in its time on every step; item
+   6's median still counts only steps that trained rows.
+6. **More limits:**
+   - **The sampler-trainer gap goes uncorrected.** The loss's "old" log-probs
+     are the trainer's own recompute, so the importance ratio is exactly 1
+     and the clip never engages. The engine samples in fp16 with its own
+     kernels, from a distribution equal to the trainer's only up to numerics,
+     and that gap is neither corrected nor measured (DECISIONS.md, D-A-2).
+     The calibration picks a learning rate under that gap.
+   - **GPU 1 memory is tight; nothing has run on a GPU yet.**
+
+     | What | GB |
+     |---|---|
+     | two fp16 weight copies | 2.0 |
+     | nanoserve's KV pool (24,000 blocks × 16 tokens × 12,288 bytes) | 4.7 |
+     | HF's KV at 512 rows × (longest prompt in the batch, at most 231 tokens on GSM8K train, + 512) | up to 4.7 |
+     | HF's decode transients (fp32 scores for 512 rows) | about 0.8 |
+     | **peak** | **about 12-12.5, of a T4's ~15** |
+
+     HF's prefill of 512 rows keeps only the last position's logits, and its
+     prefill transients (about 3.5 GB) come before its KV has grown. An
+     out-of-memory error ends the part with a nonzero rc, which is item 7
+     False and "not measured" by rule 4.

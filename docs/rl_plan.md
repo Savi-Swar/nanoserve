@@ -91,3 +91,9 @@ tokens with matching counts (notes/rl_probes/README.md, item 5).
 
 **Sparse-reward learning:** across 32 seeds per backend it does not differ
 (Mann-Whitney p = 0.12). All of this is in notes/rl_probes/.
+
+**Refined (2026-12-24, Verifier 2):** with both backends handling 64 rows per
+call, the first 64 rows' first tokens match exactly under one seed (one
+multinomial call on equal probabilities). After that the random streams
+interleave differently: 15-25 of each later 64 match in a 256-row draw. So
+the earlier sentence holds only for the first call, not for whole draws.
