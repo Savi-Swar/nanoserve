@@ -107,8 +107,8 @@ def test_item_1_band_edges(acc, held):
 
 def test_item_1_reads_the_mean_over_seeds():
     runs = [
-        _run(seed=0, acc100=0.43),
-        _run(seed=1, acc100=0.47),
+        _run(seed=0, acc100=0.47),
+        _run(seed=1, acc100=0.43),
         _run(seed=2, acc100=0.46),
     ]
     out = s.score(runs)
@@ -222,8 +222,9 @@ def test_item_6_needs_seeds_0_1_and_2():
 def test_fewer_than_three_step_100_scores_is_not_measured(runs):
     out = s.score(runs)
     assert out["verdict"] == "not measured"
-    assert out["gsm8k_step100_mean"] is None
-    assert not out["items"]["1"] and not out["items"]["2"]
+    assert out["gsm8k_step100_mean"] is None and out["math500_step100_mean"] is None
+    assert out["gsm8k_step100_spread"] is None
+    assert not any(out["items"][i] for i in "1236")
 
 
 def test_load_dir_reads_a_session_output(tmp_path):
@@ -309,3 +310,24 @@ def test_the_session_1_figures_the_doc_quotes():
         "The base model scored 0.381",
     ):
         assert text in doc, text
+
+
+def test_the_kernel_trains_the_predicted_run(monkeypatch):
+    from scripts import kaggle_rl_s2 as k
+
+    monkeypatch.setattr(k, "SEED", "2")
+    a = k.train_args("/o/train", "C").split()
+    assert a[:4] == ["train", "--out", "/o/train", "C"]
+    rest = [x for x in a[4:] if x != "--math500"]
+    flags = dict(zip(rest[::2], rest[1::2], strict=True))
+    assert "--math500" in a
+    assert flags == {
+        "--train-device": "cuda:0",
+        "--backend": "nanoserve",
+        "--reward": "exact",
+        "--steps": "100",
+        "--lr": "3e-6",
+        "--seed": "2",
+        "--eval-at": "0,25,50,75,100",
+        "--deadline-s": "13500",
+    }

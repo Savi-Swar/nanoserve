@@ -206,6 +206,15 @@ def jsonl(path: str) -> list[dict]:
         return []
 
 
+def train_args(d: str, common: str) -> str:
+    """The rl.run arguments of the scored run (docs/rl_s2_t4.md)."""
+    return (
+        f"train --out {d} {common} --train-device cuda:0 --backend nanoserve "
+        f"--reward exact --steps {STEPS} --lr {LR} --seed {SEED} "
+        f"--eval-at {EVAL_AT} --math500 --deadline-s {DEADLINE_S}"
+    )
+
+
 def run_part(name: str, args: str, model_path: str, extra: dict | None = None) -> dict:
     t = time.time()
     smi_start = smi_now()
@@ -345,9 +354,7 @@ def main() -> int:
         d = f"{OUT}/train"
         res = run_part(
             "train",
-            f"train --out {d} {common} --train-device cuda:0 --steps {STEPS} "
-            f"--lr {LR} --seed {SEED} --eval-at {EVAL_AT} --math500 "
-            f"--deadline-s {DEADLINE_S}",
+            train_args(d, common),
             model_path,
             {"seed": int(SEED)},
         )
