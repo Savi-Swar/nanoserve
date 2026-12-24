@@ -163,11 +163,13 @@ def test_the_tp_part_runs_its_steps_in_order(repro, monkeypatch, tmp_path):
         "nanoserve nanoserve_tp",
         "paged_fused",
         repro.SHORT_8_32 + " --tp 2",
-        repro.UNFUSED,
+        # the full gather the tensor-parallel rows measured (docs/tp_graph.md)
+        {**repro.UNFUSED, "NANOSERVE_TP_LOCAL_ARGMAX": "0"},
     )
     assert two[1] == "nanoserve_tp nanoserve" and two[2:] == one[2:]
     assert calls[1][2] == repro.UNFUSED and "--engines paged_fused " in calls[1][1]
-    assert calls[2][2] == repro.UNFUSED and "--tp 2 --batch 16" in calls[2][1]
+    assert calls[2][2] == {**repro.UNFUSED, "NANOSERVE_TP_LOCAL_ARGMAX": "0"}
+    assert "--tp 2 --batch 16" in calls[2][1]
     assert calls[5][1:] == ("nanoserve", repro.COMPILED, repro.SHORT_8_32, repro.TC)
 
 
