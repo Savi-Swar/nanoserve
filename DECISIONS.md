@@ -72,12 +72,12 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
 - **Alternatives:** the MATH train split (harder; 0.5B gains are small); a GSM8K + MATH
   mix as in SimpleRL-Zoo; code with unit tests.
 - **Why:** GSM8K has a published 0.5B zero-RL number to match and a reward with no judge.
+  Countdown is the canonical "does RL teach search" task, and TinyZero reports where small
+  models fail on it.
 - **Correction (2026-12-24):** SimpleRL-Zoo's Qwen2.5-0.5B row did not train on a GSM8K +
   MATH mix. It trained on the paper's "Medium" split, MATH levels 1 to 4 alone; GSM8K is
   in its "Easy" split (the paper's section 2.1 and appendix B.1). So the published 0.5B
   GSM8K number comes from a model that never trained on GSM8K. The default above stands.
-  Countdown is the canonical "does RL teach search" task, and TinyZero reports where small
-  models fail on it.
 - Savi: ______
 
 ### D-M-3 Held-out evaluation: GSM8K test (1,319) and MATH500, greedy, read at fixed steps
