@@ -69,12 +69,13 @@ def test_greedy_rows_get_the_log_softmax_at_their_argmax():
 def test_recording_log_probs_leaves_the_draws_unchanged(top_p):
     logits = torch.randn(64, 100) * 2
     params = [SamplingParams(temperature=1.0, top_p=top_p)] * 64
+    # two calls in a row: recording must not consume the generator either
     torch.manual_seed(7)
-    plain = _sample_rows(logits.clone(), _reqs(params))
+    plain = [_sample_rows(logits.clone(), _reqs(params)) for _ in range(2)]
     torch.manual_seed(7)
     box = []
-    rec = _sample_rows(logits.clone(), _reqs(params), box)
-    assert torch.equal(plain, rec) and len(box) == 1
+    rec = [_sample_rows(logits.clone(), _reqs(params), box) for _ in range(2)]
+    assert all(torch.equal(a, b) for a, b in zip(plain, rec)) and len(box) == 2
 
 
 def test_no_request_asks_and_nothing_is_recorded():
