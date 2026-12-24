@@ -296,3 +296,9 @@ def test_the_readme_bullet():
         in r
     )  # noqa: E501
     assert "(docs/tp_argmax_alt_t4.md#the-outcome-2026-12-24)" in r
+    # the first session's sub-bullet keeps its verdict standing
+    full = " ".join((ROOT / "README.md").read_text().split())
+    i = full.index("- **Per step, first session:**")
+    first = full[i : full.index("- **Per step, second session", i)]
+    assert '"no measurable saving"' in first
+    assert "That verdict stays the result for its own claims." in first
