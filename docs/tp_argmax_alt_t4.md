@@ -294,3 +294,86 @@ So:
 - **The alt part's room:** with the pessimistic setup and the tests at their
   cap, 1,994 s of the session are left for the alt part. Its pessimistic
   1,869 s leaves 125 s spare.
+
+## The outcome (2026-12-24)
+
+Kaggle `nanoserve-tp-argmax-alt` v1, pinned to
+11e4d3b38bd41afb59b580beb3379aff2b3dca16, the head Verifier 2 cleared. It was
+pushed at 02:05:56Z and ran 1,223.4 s, or 0.34 session hours of the 0.8 cap.
+Every part returned rc 0, and the hard stop did not fire. The data is in
+`results/tp_argmax_alt_t4/session/`, and `bench.tp_argmax_alt_summary`
+(unchanged since that head) scores it into `results/tp_argmax_alt_t4/summary.json`.
+
+**The verdict is "saves GPU time". The prediction held 7 of 7 items.**
+
+| #   | item                                        | band                               | measured                                    | held |
+| --- | ------------------------------------------- | ---------------------------------- | ------------------------------------------- | ---- |
+| 1   | the session is called                       | yes                                | yes                                         | yes  |
+| 2   | the gather's kernel time                    | A 0.6 to 1.8 ms; B at most 0.10 ms | A 0.88 ms; B 0.020 ms                       | yes  |
+| 3   | GPU busy time saved per step, 12 pairs      | 0.6 to 1.8 ms                      | 0.93 ms                                     | yes  |
+| 4   | pairs with a saving                         | at least 10 of 12 on each rank     | 12 of 12 on each rank                       | yes  |
+| 5   | the untouched kernels' paired difference    | within ±0.25 ms                    | -0.01 ms                                    | yes  |
+| 6   | clean-step wall time saved, 12 pairs        | 0.3 to 2.0 ms                      | 0.83 ms                                     | yes  |
+| 7   | each GPU's mean SM clock, B against A       | within 3%                          | GPU 0 +0.9%; GPU 1 +1.5%                    | yes  |
+
+**How the session ran:**
+
+- **Gate:** setup took 4.8 min (the model download 90 s), and the tests 3.8
+  min (176 passed).
+- **Warm-up:** 28 passes over 245.6 s. The first steadiness check, at 245.5
+  s, read steady: over its 60 s window GPU 0 ran 76 to 77 °C at a mean of
+  61.9 W, and GPU 1 ran 75 to 78 °C at 61.5 W.
+- **Measured passes:** 25, A B A B ... A, from 02:22:29 to 02:26:09
+  (sampler time), at 8.4 to 9.0 s a pass.
+- **Counters:** every A pass replayed 127 graphed steps with no ids steps,
+  and every B pass 127 steps, all of them ids steps on the alternate
+  recording.
+- **Tokens:** all 53 passes, warm-up included, produced one token hash.
+- **What was written as it went:** rank 0's partial file has 54 lines (53
+  passes and the one warm-up check), and rank 1's 53.
+- **Memory:** each rank's resident memory stayed between 2.75 and 2.88 GB
+  across its passes.
+
+**Per pass:**
+
+- **GPU busy time per step:** the on passes ranged 49.89 to 50.24 ms and the
+  off passes 50.69 to 51.17. The ranges do not overlap.
+- **Wall time per clean step:** 52.19 to 52.54 ms on, 53.07 to 53.26 off.
+  These ranges do not overlap either.
+- **The pairs:** each B pass against the mean of its two A neighbours.
+  - **Busy time saved:** 0.74 to 1.15 ms (the two ranks' mean). By rank,
+    0.72 to 1.15 and 0.73 to 1.16.
+  - **Wall time saved:** 0.61 to 0.95 ms.
+
+**Where the saving is:**
+
+- **Touched kernels:** the kernels the switch changes (the gather, the
+  "other" kernels around it and the argmax) cost 0.94 to 0.95 ms less in
+  every pair.
+- **Untouched kernels:** the rest of the step scattered -0.21 to 0.21 ms
+  around a mean of -0.01 ms.
+- **The clocks:** B's SM clock was higher than A's: by 0.9% on GPU 0 (1,009
+  MHz against 1,000) and 1.5% on GPU 1 (1,088 against 1,072). That is
+  inside item 7's band. The untouched kernels, which a faster clock would
+  speed up too, did not move, so the clock does not explain the saving.
+  Both arms reached 78 °C at most, and the software power cap showed in
+  both.
+
+**Against the first session:**
+
+- **Its frozen per-step verdict, "no measurable saving" (0.27 ms), stays
+  the result for its own claims.**
+- **Gather:** the first session measured the full gather at 0.90 ms and the
+  local one at 0.02 ms, as here.
+- **Drift:** its A B B A runs, each a separate process, left B's untouched
+  kernels 0.68 ms a step slower than A's. Here, with the arms alternating
+  in one process after a steady warm-up, B's were 0.01 ms slower.
+
+**The switch:**
+
+- **Verdict:** "saves GPU time", and item 3 holds, so by the rule above a
+  change turning the local argmax on by default for greedy tensor-parallel
+  steps may be proposed.
+- **That proposal goes to Control** as its own change.
+- **This outcome changes no default:** `NANOSERVE_TP_LOCAL_ARGMAX` stays
+  off unless set.

@@ -1,0 +1,362 @@
+[{"stream_name":"stdout","time":2.28309327,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":2.28313851,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":2.283142768,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":2.28314556,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":2.283148198,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":2.2884335,"data":"\n"}
+,{"stream_name":"stdout","time":2.2884527,"data":"$ nvidia-smi; nvidia-smi topo -m  [0.0 min]\n"}
+,{"stream_name":"stdout","time":2.338108227,"data":"Thu Dec 24 02:06:03 2026       \n"}
+,{"stream_name":"stdout","time":2.338177675,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":2.3381827570000002,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":2.338186526,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":2.338190461,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":2.338195331,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":2.338199996,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":2.338203945,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":2.432184446,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":2.432211585,"data":"| N/A   38C    P8              9W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":2.432216888,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":2.432222166,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":2.432234823,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":2.432240067,"data":"| N/A   39C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":2.432245532,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":2.432250899,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":2.432978944,"data":"\n"}
+,{"stream_name":"stdout","time":2.432992724,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":2.43299759,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":2.433001973,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":2.433006277,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":2.433011152,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":2.434716572,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":2.43474355,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":2.7953153779999997,"data":"\t\u001b[4mGPU0\tGPU1\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\n"}
+,{"stream_name":"stdout","time":2.808275247,"data":"GPU0\t X \tPHB\t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":2.808302447,"data":"GPU1\tPHB\t X \t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":2.808309343,"data":"\n"}
+,{"stream_name":"stdout","time":2.808314152,"data":"Legend:\n"}
+,{"stream_name":"stdout","time":2.808318914,"data":"\n"}
+,{"stream_name":"stdout","time":2.808323251,"data":"  X    = Self\n"}
+,{"stream_name":"stdout","time":2.808328011,"data":"  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n"}
+,{"stream_name":"stdout","time":2.808332622,"data":"  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n"}
+,{"stream_name":"stdout","time":2.808337401,"data":"  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n"}
+,{"stream_name":"stdout","time":2.808341978,"data":"  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n"}
+,{"stream_name":"stdout","time":2.808346817,"data":"  PIX  = Connection traversing at most a single PCIe bridge\n"}
+,{"stream_name":"stdout","time":2.808351003,"data":"  NV#  = Connection traversing a bonded set of # NVLinks\n"}
+,{"stream_name":"stdout","time":2.857322578,"data":"\n"}
+,{"stream_name":"stdout","time":2.857349113,"data":"$ nproc; free -g; df -h / /tmp /kaggle/working  [0.0 min]\n"}
+,{"stream_name":"stdout","time":2.871159462,"data":"4\n"}
+,{"stream_name":"stdout","time":2.93396796,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":2.933993719,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":2.933998828,"data":"Swap:              0           0           0\n"}
+,{"stream_name":"stdout","time":2.940986759,"data":"Filesystem      Size  Used Avail Use% Mounted on\n"}
+,{"stream_name":"stdout","time":2.941008178,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":2.941013606,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":2.941017704,"data":"/dev/loop2       20G  140K   20G   1% /kaggle/working\n"}
+,{"stream_name":"stdout","time":2.972478931,"data":"\n"}
+,{"stream_name":"stdout","time":2.972506929,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":12.66233488,"data":"\n"}
+,{"stream_name":"stdout","time":12.662384998,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.2 min]\n"}
+,{"stream_name":"stdout","time":15.435741821,"data":"\n"}
+,{"stream_name":"stdout","time":15.435772043,"data":"$ git checkout -q 11e4d3b38bd41afb59b580beb3379aff2b3dca16 \u0026\u0026 git log --oneline -1  [0.2 min]\n"}
+,{"stream_name":"stdout","time":15.546277142,"data":"11e4d3b3 second local-argmax study: kernel counts cover the window's steps only and add up on a cut-name collision; item 7 pinned on missing GPU samples; a third dated addendum (kernel scope, what a hang loses, the alt part's room)\n"}
+,{"stream_name":"stdout","time":15.550283152,"data":"\n"}
+,{"stream_name":"stdout","time":15.550304405,"data":"$ uv sync -q --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":289.983627078,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":289.983685259,"data":"{\"sha\":\"11e4d3b38bd41afb59b580beb3379aff2b3dca16\",\"sha_pinned\":\"11e4d3b38bd41afb59b580beb3379aff2b3dca16\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"rc_model\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"gpus\":\"2\",\"model_path\":\"/tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28\",\"revision_in_path\":true,\"model_dl_s\":90,\"vocab_head_on\":\"True\",\"local_argmax_on\":\"False\",\"minutes\":4.8}\n"}
+,{"stream_name":"stdout","time":289.983699574,"data":"===END===\n"}
+,{"stream_name":"stdout","time":289.989902534,"data":"bundle /kaggle/working/nanoserve_tp_argmax_alt.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":289.989923424,"data":"\n"}
+,{"stream_name":"stdout","time":289.989941204,"data":"$ .venv/bin/python -m pytest -q -rfEs tests/test_tensor_parallel.py tests/test_tp_graph.py tests/test_tp_argmax.py tests/test_tp_stepprof.py tests/test_tp_argmax_alt_t4.py  [4.8 min]\n"}
+,{"stream_name":"stdout","time":382.233920819,"data":"........................................................................ [ 40%]\n"}
+,{"stream_name":"stdout","time":493.675896628,"data":"........................................................................ [ 81%]\n"}
+,{"stream_name":"stdout","time":519.016439471,"data":"................................                                         [100%]\n"}
+,{"stream_name":"stdout","time":519.016474765,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":519.016487841,"data":"tests/test_tensor_parallel.py: 4 warnings\n"}
+,{"stream_name":"stdout","time":519.016491887,"data":"tests/test_tp_graph.py: 1 warning\n"}
+,{"stream_name":"stdout","time":519.016495291,"data":"tests/test_tp_argmax.py: 4 warnings\n"}
+,{"stream_name":"stdout","time":519.016499014,"data":"tests/test_tp_argmax_alt_t4.py: 1 warning\n"}
+,{"stream_name":"stdout","time":519.016502807,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":519.016507822,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":519.016511138,"data":"\n"}
+,{"stream_name":"stdout","time":519.016514821,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":519.016518285,"data":"176 passed, 10 warnings in 227.79s (0:03:47)\n"}
+,{"stream_name":"stdout","time":519.946881374,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":519.946908986,"data":"{\"rc\":0,\"ok\":true,\"last\":\"176 passed, 10 warnings in 227.79s (0:03:47)\",\"failed\":[],\"minutes\":8.6,\"part_minutes\":3.8}\n"}
+,{"stream_name":"stdout","time":519.946914299,"data":"===END===\n"}
+,{"stream_name":"stdout","time":519.949193586,"data":"bundle /kaggle/working/nanoserve_tp_argmax_alt.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":519.952113754,"data":"\n"}
+,{"stream_name":"stdout","time":519.952153225,"data":"$ .venv/bin/python -m bench.tp_argmax_alt --model /tmp/hf/models--Qwen--Qwen2.5-7B-Instruct/snapshots/a09a35458c702b33eeacc393d103063234e8bc28 --smi-csv /kaggle/working/out/gpu.csv --partial-dir /kaggle/working/out --out /kaggle/working/out/alt.json  [8.6 min]\n"}
+,{"stream_name":"stdout","time":527.839488435,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":571.041151573,"data":"\rLoading weights:   0%|          | 0/339 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/339 [00:08\u003c50:31,  8.97s/it]\rLoading weights:  33%|███▎      | 112/339 [00:09\u003c00:13, 17.05it/s]\rLoading weights:  40%|████      | 136/339 [00:12\u003c00:15, 12.82it/s]\rLoading weights:  44%|████▍     | 150/339 [00:15\u003c00:18, 10.45it/s]\rLoading weights:  47%|████▋     | 160/339 [00:16\u003c00:17, 10.37it/s]\rLoading weights:  49%|████▉     | 166/339 [00:16\u003c00:16, 10.18it/s]\rLoading weights:  51%|█████     | 172/339 [00:18\u003c00:19,  8.54it/s]\rLoading weights:  52%|█████▏    | 175/339 [00:19\u003c00:21,  7.73it/s]\rLoading weights:  54%|█████▍    | 184/339 [00:19\u003c00:18,  8.28it/s]\rLoading weights:  55%|█████▍    | 186/339 [00:20\u003c00:20,  7.41it/s]\rLoading weights:  58%|█████▊    | 196/339 [00:22\u003c00:19,  7.17it/s]\rLoading weights:  58%|█████▊    | 198/339 [00:22\u003c00:21,  6.56it/s]\rLoading weights:  61%|██████▏   | 208/339 [00:23\u003c00:18,  7.16it/s]\rLoading weights:  62%|██████▏   | 209/339 [00:24\u003c00:19,  6.56it/s]\rLoading weights:  62%|██████▏   | 210/339 [00:24\u003c00:19,  6.66it/s]\rLoading weights:  65%|██████▍   | 220/339 [00:25\u003c00:17,  6.73it/s]\rLoading weights:  65%|██████▌   | 221/339 [00:26\u003c00:18,  6.50it/s]\rLoading weights:  65%|██████▌   | 222/339 [00:26\u003c00:19,  6.03it/s]\rLoading weights:  68%|██████▊   | 232/339 [00:27\u003c00:14,  7.49it/s]\rLoading weights:  69%|██████▊   | 233/339 [00:27\u003c00:17,  6.03it/s]\rLoading weights:  69%|██████▉   | 234/339 [00:28\u003c00:17,  5.84it/s]\rLoading weights:  72%|███████▏  | 244/339 [00:29\u003c00:13,  6.80it/s]\rLoading weights:  73%|███████▎  | 246/339 [00:30\u003c00:16,  5.81it/s]\rLoading weights:  76%|███████▌  | 256/339 [00:31\u003c00:11,  6.97it/s]\rLoading weights:  76%|███████▌  | 257/339 [00:31\u003c00:12,  6.33it/s]\rLoading weights:  79%|███████▉  | 268/339 [00:32\u003c00:09,  7.19it/s]\rLoading weights:  79%|███████▉  | 269/339 [00:33\u003c00:11,  6.28it/s]\rLoading weights:  80%|███████▉  | 270/339 [00:33\u003c00:11,  5.85it/s]\rLoading weights:  83%|████████▎ | 280/339 [00:34\u003c00:08,  6.94it/s]\rLoading weights:  83%|████████▎ | 281/339 [00:35\u003c00:08,  6.62it/s]\rLoading weights:  83%|████████▎ | 282/339 [00:35\u003c00:10,  5.66it/s]\rLoading weights:  86%|████████▌ | 292/339 [00:36\u003c00:06,  6.73it/s]\rLoading weights:  86%|████████▋ | 293/339 [00:37\u003c00:07,  6.52it/s]\rLoading weights:  87%|████████▋ | 294/339 [00:37\u003c00:07,  6.24it/s]\rLoading weights:  90%|████████▉ | 304/339 [00:38\u003c00:05,  6.55it/s]\rLoading weights:  90%|████████▉ | 305/339 [00:39\u003c00:05,  6.26it/s]\rLoading weights:  90%|█████████ | 306/339 [00:39\u003c00:05,  6.27it/s]\rLoading weights:  93%|█████████▎| 316/339 [00:40\u003c00:03,  7.23it/s]\rLoading weights:  94%|█████████▎| 317/339 [00:40\u003c00:03,  5.94it/s]\rLoading weights:  94%|█████████▍| 318/339 [00:41\u003c00:03,  5.59it/s]\rLoading weights:  97%|█████████▋| 328/339 [00:42\u003c00:01,  7.41it/s]\rLoading weights:  97%|█████████▋| 329/339 [00:42\u003c00:01,  7.37it/s]\rLoading weights:  97%|█████████▋| 330/339 [00:42\u003c00:01,  7.39it/s]\rLoading weights: 100%|██████████| 339/339 [00:42\u003c00:00,  7.97it/s]\n"}
+,{"stream_name":"stdout","time":593.379679042,"data":"nanoserve tp rank 0/2: lm_head VocabParallelHead [76032, 3584]\n"}
+,{"stream_name":"stdout","time":596.41044736,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":649.776115368,"data":"\rLoading weights:   0%|          | 0/339 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/339 [00:13\u003c1:13:37, 13.07s/it]\rLoading weights:   1%|          | 2/339 [00:16\u003c41:08,  7.33s/it]  \rLoading weights:  16%|█▌        | 54/339 [00:16\u003c00:47,  5.94it/s]\rLoading weights:  20%|██        | 68/339 [00:18\u003c00:42,  6.37it/s]\rLoading weights:  23%|██▎       | 78/339 [00:19\u003c00:40,  6.48it/s]\rLoading weights:  26%|██▌       | 88/339 [00:19\u003c00:30,  8.25it/s]\rLoading weights:  28%|██▊       | 94/339 [00:20\u003c00:29,  8.43it/s]\rLoading weights:  29%|██▉       | 100/339 [00:21\u003c00:28,  8.33it/s]\rLoading weights:  30%|███       | 103/339 [00:22\u003c00:35,  6.64it/s]\rLoading weights:  33%|███▎      | 112/339 [00:22\u003c00:26,  8.59it/s]\rLoading weights:  37%|███▋      | 124/339 [00:23\u003c00:18, 11.93it/s]\rLoading weights:  37%|███▋      | 127/339 [00:24\u003c00:24,  8.58it/s]\rLoading weights:  40%|████      | 136/339 [00:25\u003c00:23,  8.76it/s]\rLoading weights:  41%|████      | 138/339 [00:25\u003c00:24,  8.34it/s]\rLoading weights:  44%|████▎     | 148/339 [00:27\u003c00:26,  7.13it/s]\rLoading weights:  47%|████▋     | 160/339 [00:28\u003c00:21,  8.17it/s]\rLoading weights:  48%|████▊     | 162/339 [00:29\u003c00:25,  6.87it/s]\rLoading weights:  51%|█████     | 172/339 [00:30\u003c00:20,  8.12it/s]\rLoading weights:  51%|█████     | 173/339 [00:30\u003c00:21,  7.86it/s]\rLoading weights:  51%|█████▏    | 174/339 [00:31\u003c00:28,  5.71it/s]\rLoading weights:  54%|█████▍    | 184/339 [00:32\u003c00:22,  6.91it/s]\rLoading weights:  55%|█████▍    | 186/339 [00:32\u003c00:20,  7.31it/s]\rLoading weights:  58%|█████▊    | 196/339 [00:34\u003c00:21,  6.52it/s]\rLoading weights:  58%|█████▊    | 197/339 [00:34\u003c00:22,  6.33it/s]\rLoading weights:  61%|██████▏   | 208/339 [00:35\u003c00:17,  7.47it/s]\rLoading weights:  62%|██████▏   | 209/339 [00:36\u003c00:21,  6.15it/s]\rLoading weights:  62%|██████▏   | 210/339 [00:36\u003c00:20,  6.22it/s]\rLoading weights:  65%|██████▍   | 220/339 [00:37\u003c00:15,  7.82it/s]\rLoading weights:  65%|██████▌   | 221/339 [00:37\u003c00:16,  7.29it/s]\rLoading weights:  65%|██████▌   | 222/339 [00:38\u003c00:20,  5.62it/s]\rLoading weights:  68%|██████▊   | 232/339 [00:39\u003c00:14,  7.14it/s]\rLoading weights:  69%|██████▉   | 234/339 [00:39\u003c00:14,  7.46it/s]\rLoading weights:  72%|███████▏  | 244/339 [00:41\u003c00:13,  7.07it/s]\rLoading weights:  72%|███████▏  | 245/339 [00:41\u003c00:14,  6.66it/s]\rLoading weights:  76%|███████▌  | 256/339 [00:42\u003c00:09,  8.45it/s]\rLoading weights:  76%|███████▌  | 257/339 [00:43\u003c00:12,  6.47it/s]\rLoading weights:  76%|███████▌  | 258/339 [00:43\u003c00:12,  6.28it/s]\rLoading weights:  79%|███████▉  | 268/339 [00:44\u003c00:09,  7.79it/s]\rLoading weights:  80%|███████▉  | 270/339 [00:44\u003c00:10,  6.66it/s]\rLoading weights:  83%|████████▎ | 280/339 [00:46\u003c00:08,  7.12it/s]\rLoading weights:  83%|████████▎ | 282/339 [00:46\u003c00:07,  7.68it/s]\rLoading weights:  86%|████████▌ | 292/339 [00:47\u003c00:06,  7.17it/s]\rLoading weights:  86%|████████▋ | 293/339 [00:48\u003c00:07,  6.49it/s]\rLoading weights:  90%|████████▉ | 304/339 [00:49\u003c00:04,  7.89it/s]\rLoading weights:  90%|████████▉ | 305/339 [00:49\u003c00:04,  6.88it/s]\rLoading weights:  90%|█████████ | 306/339 [00:49\u003c00:05,  6.18it/s]\rLoading weights:  93%|█████████▎| 316/339 [00:50\u003c00:02,  7.73it/s]\rLoading weights:  94%|█████████▍| 318/339 [00:51\u003c00:03,  6.86it/s]\rLoading weights:  97%|█████████▋| 328/339 [00:52\u003c00:01,  7.52it/s]\rLoading weights: 100%|██████████| 339/339 [00:52\u003c00:00,  6.43it/s]\n"}
+,{"stream_name":"stdout","time":671.985724572,"data":"nanoserve tp rank 1/2: lm_head VocabParallelHead [76032, 3584]\n"}
+,{"stream_name":"stdout","time":677.924475649,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":677.924500806,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":702.45520974,"data":"[decode_gemm] gemv default off: tensor parallel\n"}
+,{"stream_name":"stdout","time":702.455921121,"data":"nanoserve tp rank 0/2: lm_head LocalArgmaxHead [76032, 3584]\n"}
+,{"stream_name":"stdout","time":702.561563006,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":702.561590994,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":704.220084202,"data":"nanoserve tp rank 1/2: lm_head LocalArgmaxHead [76032, 3584]\n"}
+,{"stream_name":"stdout","time":706.958366237,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":706.958402084,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":706.958408671,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":706.958414109,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":717.038188832,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":717.03822759,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":717.142994649,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":717.143021642,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":722.190710065,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":722.190757666,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":722.190781382,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":722.190786925,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":726.016216089,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":726.016250369,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":726.062902186,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":726.062930755,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":729.871707745,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":729.871736734,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":729.900447935,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":729.900478263,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":734.090689472,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":734.090730736,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":734.121860874,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":734.121891243,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":738.027160077,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":738.02719366,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":738.055258329,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":738.055289541,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":738.354887641,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":738.354914411,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":738.357509807,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":738.357542316,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":742.980156261,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":742.980209853,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":745.158167062,"data":"USDT:2026-12-24 02:18:25 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":745.188447768,"data":"USDT:2026-12-24 02:18:25 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":746.274672131,"data":"USDT:2026-12-24 02:18:26 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":746.275345222,"data":"USDT:2026-12-24 02:18:26 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":753.552728103,"data":"USDT:2026-12-24 02:18:34 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":753.555700432,"data":"USDT:2026-12-24 02:18:34 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":754.627315635,"data":"USDT:2026-12-24 02:18:35 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":754.628146517,"data":"USDT:2026-12-24 02:18:35 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":762.054861151,"data":"USDT:2026-12-24 02:18:42 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":762.057512037,"data":"USDT:2026-12-24 02:18:42 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":763.154328061,"data":"USDT:2026-12-24 02:18:43 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":763.154707383,"data":"USDT:2026-12-24 02:18:43 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":770.588957963,"data":"USDT:2026-12-24 02:18:51 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":770.591150338,"data":"USDT:2026-12-24 02:18:51 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":771.681283207,"data":"USDT:2026-12-24 02:18:52 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":771.68164535,"data":"USDT:2026-12-24 02:18:52 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":779.315472828,"data":"USDT:2026-12-24 02:19:00 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":779.318579552,"data":"USDT:2026-12-24 02:19:00 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":780.428364229,"data":"USDT:2026-12-24 02:19:01 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":780.428664512,"data":"USDT:2026-12-24 02:19:01 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":788.061174812,"data":"USDT:2026-12-24 02:19:08 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":788.063460786,"data":"USDT:2026-12-24 02:19:08 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":789.162538695,"data":"USDT:2026-12-24 02:19:09 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":789.162965113,"data":"USDT:2026-12-24 02:19:09 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":796.829217717,"data":"USDT:2026-12-24 02:19:17 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":796.832077855,"data":"USDT:2026-12-24 02:19:17 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":797.960084515,"data":"USDT:2026-12-24 02:19:18 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":797.960463406,"data":"USDT:2026-12-24 02:19:18 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":805.592237023,"data":"USDT:2026-12-24 02:19:26 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":805.594978874,"data":"USDT:2026-12-24 02:19:26 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":806.719286543,"data":"USDT:2026-12-24 02:19:27 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":806.719623108,"data":"USDT:2026-12-24 02:19:27 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":814.746512227,"data":"USDT:2026-12-24 02:19:35 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":814.748731464,"data":"USDT:2026-12-24 02:19:35 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":815.903278995,"data":"USDT:2026-12-24 02:19:36 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":815.904100163,"data":"USDT:2026-12-24 02:19:36 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":823.573303872,"data":"USDT:2026-12-24 02:19:44 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":823.576160351,"data":"USDT:2026-12-24 02:19:44 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":824.692663396,"data":"USDT:2026-12-24 02:19:45 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":824.693099646,"data":"USDT:2026-12-24 02:19:45 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":832.491360696,"data":"USDT:2026-12-24 02:19:53 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":832.493781803,"data":"USDT:2026-12-24 02:19:53 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":833.622784993,"data":"USDT:2026-12-24 02:19:54 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":833.623130006,"data":"USDT:2026-12-24 02:19:54 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":841.181576115,"data":"USDT:2026-12-24 02:20:01 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":841.18385868,"data":"USDT:2026-12-24 02:20:01 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":842.291442296,"data":"USDT:2026-12-24 02:20:02 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":842.291480994,"data":"USDT:2026-12-24 02:20:02 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":849.89657758,"data":"USDT:2026-12-24 02:20:10 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":849.899749867,"data":"USDT:2026-12-24 02:20:10 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":851.022442823,"data":"USDT:2026-12-24 02:20:11 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":851.023341027,"data":"USDT:2026-12-24 02:20:11 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":858.730762389,"data":"USDT:2026-12-24 02:20:19 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":858.733434848,"data":"USDT:2026-12-24 02:20:19 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":859.83362795,"data":"USDT:2026-12-24 02:20:20 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":859.834120986,"data":"USDT:2026-12-24 02:20:20 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":867.510882209,"data":"USDT:2026-12-24 02:20:28 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":867.513321944,"data":"USDT:2026-12-24 02:20:28 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":868.638782208,"data":"USDT:2026-12-24 02:20:29 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":868.639075395,"data":"USDT:2026-12-24 02:20:29 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":876.32669812,"data":"USDT:2026-12-24 02:20:37 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":876.329069013,"data":"USDT:2026-12-24 02:20:37 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":877.43617212,"data":"USDT:2026-12-24 02:20:38 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stopUSDT:2026-12-24 02:20:38 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":877.43620417,"data":"\n"}
+,{"stream_name":"stdout","time":885.141580441,"data":"USDT:2026-12-24 02:20:45 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":885.143907755,"data":"USDT:2026-12-24 02:20:45 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":886.27805026,"data":"USDT:2026-12-24 02:20:46 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":886.278517452,"data":"USDT:2026-12-24 02:20:46 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":893.947255499,"data":"USDT:2026-12-24 02:20:54 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":893.949984023,"data":"USDT:2026-12-24 02:20:54 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":895.070496438,"data":"USDT:2026-12-24 02:20:55 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":895.070837257,"data":"USDT:2026-12-24 02:20:55 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":902.77891548,"data":"USDT:2026-12-24 02:21:03 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":902.7814736,"data":"USDT:2026-12-24 02:21:03 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":903.912729332,"data":"USDT:2026-12-24 02:21:04 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":903.913858311,"data":"USDT:2026-12-24 02:21:04 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":911.473535931,"data":"USDT:2026-12-24 02:21:12 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":911.475810262,"data":"USDT:2026-12-24 02:21:12 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":912.582123714,"data":"USDT:2026-12-24 02:21:13 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":912.583066001,"data":"USDT:2026-12-24 02:21:13 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":920.339698233,"data":"USDT:2026-12-24 02:21:21 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":920.341899565,"data":"USDT:2026-12-24 02:21:21 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":921.472883686,"data":"USDT:2026-12-24 02:21:22 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":921.474299417,"data":"USDT:2026-12-24 02:21:22 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":929.06475901,"data":"USDT:2026-12-24 02:21:29 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":929.067157402,"data":"USDT:2026-12-24 02:21:29 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":930.172705008,"data":"USDT:2026-12-24 02:21:30 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":930.173535645,"data":"USDT:2026-12-24 02:21:30 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":937.937283733,"data":"USDT:2026-12-24 02:21:38 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":937.940138481,"data":"USDT:2026-12-24 02:21:38 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":939.063885987,"data":"USDT:2026-12-24 02:21:39 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":939.06513677,"data":"USDT:2026-12-24 02:21:39 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":946.684041894,"data":"USDT:2026-12-24 02:21:47 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":946.68625631,"data":"USDT:2026-12-24 02:21:47 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":947.795420114,"data":"USDT:2026-12-24 02:21:48 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":947.795585191,"data":"USDT:2026-12-24 02:21:48 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":955.507598866,"data":"USDT:2026-12-24 02:21:56 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":955.509981377,"data":"USDT:2026-12-24 02:21:56 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":956.640403821,"data":"USDT:2026-12-24 02:21:57 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":956.642263539,"data":"USDT:2026-12-24 02:21:57 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":964.318217377,"data":"USDT:2026-12-24 02:22:05 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":964.321124318,"data":"USDT:2026-12-24 02:22:05 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":965.430245432,"data":"USDT:2026-12-24 02:22:06 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":965.430969523,"data":"USDT:2026-12-24 02:22:06 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":973.140592585,"data":"USDT:2026-12-24 02:22:13 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":973.150059642,"data":"USDT:2026-12-24 02:22:13 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":974.279447634,"data":"USDT:2026-12-24 02:22:14 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stopUSDT:2026-12-24 02:22:14 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":974.279475104,"data":"\n"}
+,{"stream_name":"stdout","time":981.857380879,"data":"USDT:2026-12-24 02:22:22 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":981.859737864,"data":"USDT:2026-12-24 02:22:22 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":982.969428749,"data":"USDT:2026-12-24 02:22:23 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":982.971321019,"data":"USDT:2026-12-24 02:22:23 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":990.749513417,"data":"USDT:2026-12-24 02:22:31 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":990.752003555,"data":"USDT:2026-12-24 02:22:31 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":991.885846241,"data":"USDT:2026-12-24 02:22:32 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":991.88587639,"data":"USDT:2026-12-24 02:22:32 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":999.478788092,"data":"USDT:2026-12-24 02:22:40 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":999.481106986,"data":"USDT:2026-12-24 02:22:40 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1000.592261038,"data":"USDT:2026-12-24 02:22:41 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1000.592365722,"data":"USDT:2026-12-24 02:22:41 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1008.446979044,"data":"USDT:2026-12-24 02:22:49 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1008.449406073,"data":"USDT:2026-12-24 02:22:49 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1009.579079819,"data":"USDT:2026-12-24 02:22:50 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1009.579650963,"data":"USDT:2026-12-24 02:22:50 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1017.212164714,"data":"USDT:2026-12-24 02:22:57 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1017.214877607,"data":"USDT:2026-12-24 02:22:57 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1018.326497593,"data":"USDT:2026-12-24 02:22:59 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1018.326528857,"data":"USDT:2026-12-24 02:22:59 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1026.033135038,"data":"USDT:2026-12-24 02:23:06 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1026.035897947,"data":"USDT:2026-12-24 02:23:06 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1027.16349682,"data":"USDT:2026-12-24 02:23:07 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1027.165492464,"data":"USDT:2026-12-24 02:23:07 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1034.842816645,"data":"USDT:2026-12-24 02:23:15 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1034.845607456,"data":"USDT:2026-12-24 02:23:15 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1035.961607564,"data":"USDT:2026-12-24 02:23:16 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stopUSDT:2026-12-24 02:23:16 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1035.9616398,"data":"\n"}
+,{"stream_name":"stdout","time":1043.71596198,"data":"USDT:2026-12-24 02:23:24 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1043.718422286,"data":"USDT:2026-12-24 02:23:24 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1044.848323713,"data":"USDT:2026-12-24 02:23:25 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stopUSDT:2026-12-24 02:23:25 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1044.848351599,"data":"\n"}
+,{"stream_name":"stdout","time":1052.665541807,"data":"USDT:2026-12-24 02:23:33 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1052.668110541,"data":"USDT:2026-12-24 02:23:33 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1053.774429257,"data":"USDT:2026-12-24 02:23:34 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1053.775069464,"data":"USDT:2026-12-24 02:23:34 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1061.502026296,"data":"USDT:2026-12-24 02:23:42 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1061.5048872,"data":"USDT:2026-12-24 02:23:42 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1062.63608151,"data":"USDT:2026-12-24 02:23:43 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1062.636441569,"data":"USDT:2026-12-24 02:23:43 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1070.221821617,"data":"USDT:2026-12-24 02:23:50 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1070.224804884,"data":"USDT:2026-12-24 02:23:50 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1071.33713049,"data":"USDT:2026-12-24 02:23:52 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1071.339883161,"data":"USDT:2026-12-24 02:23:52 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1079.126796174,"data":"USDT:2026-12-24 02:23:59 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1079.129168301,"data":"USDT:2026-12-24 02:23:59 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1080.251751638,"data":"USDT:2026-12-24 02:24:00 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1080.252296172,"data":"USDT:2026-12-24 02:24:00 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1087.95343376,"data":"USDT:2026-12-24 02:24:08 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1087.955817835,"data":"USDT:2026-12-24 02:24:08 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1089.066602466,"data":"USDT:2026-12-24 02:24:09 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1089.067980078,"data":"USDT:2026-12-24 02:24:09 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1096.739543086,"data":"USDT:2026-12-24 02:24:17 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1096.741869886,"data":"USDT:2026-12-24 02:24:17 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1097.868121145,"data":"USDT:2026-12-24 02:24:18 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1097.869054309,"data":"USDT:2026-12-24 02:24:18 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1105.544478452,"data":"USDT:2026-12-24 02:24:26 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1105.547273294,"data":"USDT:2026-12-24 02:24:26 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1106.652837586,"data":"USDT:2026-12-24 02:24:27 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1106.653962772,"data":"USDT:2026-12-24 02:24:27 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1114.326543111,"data":"USDT:2026-12-24 02:24:35 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1114.329009146,"data":"USDT:2026-12-24 02:24:35 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1115.455798307,"data":"USDT:2026-12-24 02:24:36 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1115.456584138,"data":"USDT:2026-12-24 02:24:36 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1123.120409431,"data":"USDT:2026-12-24 02:24:43 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1123.122633492,"data":"USDT:2026-12-24 02:24:43 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1124.231967026,"data":"USDT:2026-12-24 02:24:44 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1124.233048155,"data":"USDT:2026-12-24 02:24:44 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1131.964355061,"data":"USDT:2026-12-24 02:24:52 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1131.967098428,"data":"USDT:2026-12-24 02:24:52 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1133.095106724,"data":"USDT:2026-12-24 02:24:53 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1133.0959079,"data":"USDT:2026-12-24 02:24:53 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1140.694059915,"data":"USDT:2026-12-24 02:25:01 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1140.69642016,"data":"USDT:2026-12-24 02:25:01 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1141.805628828,"data":"USDT:2026-12-24 02:25:02 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1141.806927618,"data":"USDT:2026-12-24 02:25:02 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1149.627823339,"data":"USDT:2026-12-24 02:25:10 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1149.630352107,"data":"USDT:2026-12-24 02:25:10 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1150.764008601,"data":"USDT:2026-12-24 02:25:11 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1150.764784433,"data":"USDT:2026-12-24 02:25:11 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1158.404694215,"data":"USDT:2026-12-24 02:25:19 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1158.407165493,"data":"USDT:2026-12-24 02:25:19 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1159.516609129,"data":"USDT:2026-12-24 02:25:20 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1159.517325441,"data":"USDT:2026-12-24 02:25:20 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1167.441527434,"data":"USDT:2026-12-24 02:25:28 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1167.443983226,"data":"USDT:2026-12-24 02:25:28 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1168.572633214,"data":"USDT:2026-12-24 02:25:29 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1168.573430492,"data":"USDT:2026-12-24 02:25:29 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1176.198766804,"data":"USDT:2026-12-24 02:25:36 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1176.201624423,"data":"USDT:2026-12-24 02:25:36 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1177.312235574,"data":"USDT:2026-12-24 02:25:38 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1177.312848263,"data":"USDT:2026-12-24 02:25:38 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1185.054594921,"data":"USDT:2026-12-24 02:25:45 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1185.057138355,"data":"USDT:2026-12-24 02:25:45 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1186.185205176,"data":"USDT:2026-12-24 02:25:46 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1186.186074228,"data":"USDT:2026-12-24 02:25:46 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1193.421990098,"data":"USDT:2026-12-24 02:25:54 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1193.42411369,"data":"USDT:2026-12-24 02:25:54 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1194.535473475,"data":"USDT:2026-12-24 02:25:55 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1194.535762506,"data":"USDT:2026-12-24 02:25:55 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1202.388425387,"data":"USDT:2026-12-24 02:26:03 929:929 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1202.390787392,"data":"USDT:2026-12-24 02:26:03 930:930 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":1203.521429927,"data":"USDT:2026-12-24 02:26:04 929:929 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1203.522489381,"data":"USDT:2026-12-24 02:26:04 930:930 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":1212.481948072,"data":"{\"warm\": {\"seconds\": 245.6, \"passes\": 28, \"steady\": true, \"rule\": {\"warm_min_s\": 240.0, \"warm_max_s\": 900.0, \"window_s\": 60.0, \"range_c\": 4.0, \"min_samples\": 45, \"min_power_w\": 40.0}}, \"passes\": 53, \"mismatches\": 0}\n"}
+,{"stream_name":"stdout","time":1213.026438814,"data":"===RESULT alt===\n"}
+,{"stream_name":"stdout","time":1213.026468956,"data":"{\"rc\":0,\"gpu_left_after\":\"\",\"env\":{\"NANOSERVE_TP_LOCAL_ARGMAX\":\"1\"},\"lm_head\":[[\"LocalArgmaxHead\",[76032,3584]],[\"LocalArgmaxHead\",[76032,3584]]],\"mismatches\":0,\"warm\":{\"seconds\":245.6,\"passes\":28,\"steady\":true,\"rule\":{\"warm_min_s\":240.0,\"warm_max_s\":900.0,\"window_s\":60.0,\"range_c\":4.0,\"min_samples\":45,\"min_power_w\":40.0}},\"measured_arms\":\"ABABABABABABABABABABABABA\",\"tokens_equal\":true,\"partial_lines\":[54,53],\"smi_start\":\"2026/12/24 02:14:40.651\",\"smi_end\":\"2026/12/24 02:26:13.649\",\"minutes\":20.2,\"part_minutes\":11.6}\n"}
+,{"stream_name":"stdout","time":1213.026483003,"data":"===END===\n"}
+,{"stream_name":"stdout","time":1213.099845931,"data":"bundle /kaggle/working/nanoserve_tp_argmax_alt.tar.gz: 167 KB\n"}
+,{"stream_name":"stdout","time":1213.740690901,"data":"bundle /kaggle/working/nanoserve_tp_argmax_alt.tar.gz: 167 KB\n"}
+,{"stream_name":"stdout","time":1213.740717284,"data":"\n"}
+,{"stream_name":"stdout","time":1213.740721774,"data":"ALL DONE in 20.2 min; bundle at /kaggle/working/nanoserve_tp_argmax_alt.tar.gz\n"}
+,{"stream_name":"stderr","time":1217.542902007,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1217.542935885,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1218.097154067,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1218.097184333,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1221.868494543,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1223.446482795,"data":"[NbConvertApp] Writing 332080 bytes to __results__.html\n"}
+]
