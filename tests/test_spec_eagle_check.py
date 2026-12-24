@@ -849,6 +849,10 @@ def test_the_doc_states_the_scorers_bands_and_go_line():
     ):
         assert phrase.format(lo, hi) in doc, phrase
     assert f"is {ss.SPEEDUP_BAND[0]}x to {ss.SPEEDUP_BAND[1]}x" in doc
+    # the doc prints one decimal: the constants are those numbers exactly
+    assert ss.PLAIN_BAND == (15.0, 16.6) and ss.TABLE_BAND == (0.6, 1.8)
+    assert ss.HEAD_BAND == (1.2, 2.6) and ss.TOKENS_BAND == (1.8, 3.4)
+    assert ss.SPEEDUP_BAND == (1.2, 2.0) and ss.GO == 1.65 and ss.TF_AGREE == 0.99
     assert f"at least {ss.GO}x" in doc and f"below {ss.GO}x" in doc.lower()
     assert f"at least {ss.TF_AGREE:.0%}" in doc
     assert "(head step + 0.05)" in doc and ss.FUSE_MS == ss.ROUND_MS == 0.05
