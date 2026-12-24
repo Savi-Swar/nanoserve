@@ -539,7 +539,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "a3e95344d77b94a2ed847b0e8469fbc23a80b185",
+        "34df681358dab5a0f0496828ed2671d31504944b",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -550,7 +550,10 @@ LATER = {
         " parallel (local_argmax, ids_step_ok, step(ids=...), ids_from_lead,"
         " ids_steps; on by default at two ranks,"
         " NANOSERVE_TP_LOCAL_ARGMAX=0 turns it off), which no"
-        " single-device session reaches (docs/tp_local_argmax.md)",
+        " single-device session reaches (docs/tp_local_argmax.md); the batched"
+        " admit and decode step record sampling log-probs for requests with"
+        " SamplingParams.logprobs (off by default; _admit_row, _take_tokens),"
+        " and can_overlap is False for a batch with such a row",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
     # moved into a helper, the same in-place call, and a graph break under
@@ -572,14 +575,28 @@ LATER = {
     # long tensor (token ids) takes the new branch, which only --tp states
     # with NANOSERVE_TP_LOCAL_ARGMAX=1 produce
     "server/batched.py": (
-        "39721ec0539a62b4a6a3c5beabfa90114858a12b",
+        "9ae8c59945a491221a5dc476c134ddf7a2e28cc5",
         "_sample_batch takes token ids (a long tensor) from the local argmax"
         " as the step's tokens; greedy rows are the argmax as before, and"
         " sampling rows draw in one vectorized call (_sample_rows) instead of"
         " a per-row loop through model.sample; the temperature divide and"
         " softmax now run in fp32 (the loop ran them in the logits' dtype,"
         " fp16 on CUDA), so the distribution matches up to that rounding, and"
-        " a seeded run's tokens can differ from the loop's",
+        " a seeded run's tokens can differ from the loop's; with lp_out,"
+        " the chosen tokens' log-probs from the same probabilities after the"
+        " draw (SamplingParams.logprobs, off by default), and a request for"
+        " them on a path without lp_out is refused",
+    ),
+    "server/request.py": (
+        "bf0171c71c0eec40c12c5734b87e132a7aaa7dc0",
+        "SamplingParams.logprobs (off by default) and Request.output_logprobs"
+        " (empty unless asked): sampling log-probs for the RL rollouts, which"
+        " no greedy session asks for",
+    ),
+    "bench/gprefill_diag.py": (
+        "9332f307c8b981f173dd1e51304fd38c9cfb93b5",
+        "its _sample_batch wrapper passes on extra arguments (the log-probs"
+        " box); what it records is unchanged",
     ),
     "server/tp_argmax.py": (
         "15321b442106a05486c850192d9a010296b4138d",

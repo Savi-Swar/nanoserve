@@ -757,8 +757,18 @@ class PagedBatchState:
         plan = build_plan(segs, past, past_of, self.m.dtype, self.m.device)
         return per_prompt(self.m.model, plan)
 
-    def _admit_row(self, r: Request, ids: list[int], sid: int, tok: int, t: float):
+    def _admit_row(
+        self,
+        r: Request,
+        ids: list[int],
+        sid: int,
+        tok: int,
+        t: float,
+        lp: float | None = None,
+    ):
         r.output_tokens.append(tok)
+        if r.sampling.logprobs:
+            r.output_logprobs.append(lp)
         r.first_token_time = t
         self.reqs.append(r)
         self.sids.append(sid)
@@ -781,11 +791,12 @@ class PagedBatchState:
             input_ids.append([pad_id] * padn + ids)
             gmask.append([0] * padn + [1] * len(ids))
             gpos.append([0] * padn + list(range(len(ids))))
+        box = []  # the first tokens' log-probs, when a request asks (_sample_batch)
         gp = self._graph_prefill.run(enc) if self._graph_prefill is not None else None
         if gp is not None:
             # captured prefill: the batch left-padded to a length bucket
             _, last_logits, gk, gv = gp
-            first = _sample_batch(last_logits, reqs)
+            first = _sample_batch(last_logits, reqs, box)
         elif self.packed_prefill and len(reqs) > 1:
             # packed: the prompts end to end in one row, block-diagonal
             # causal mask, no padded rows for the GEMMs to run
@@ -805,7 +816,7 @@ class PagedBatchState:
                     ),
                 )
             gcache = out.past_key_values
-            first = _sample_batch(out.logits[0], reqs)
+            first = _sample_batch(out.logits[0], reqs, box)
         elif self._graphed is not None and hasattr(self._graphed, "prefill"):
             # direct-stage prefill: hook-free layer calls, last-position
             # lm_head only. Same padded batch, same additive semantics the
@@ -820,7 +831,7 @@ class PagedBatchState:
                 mask_add,
                 torch.tensor(gpos, device=dev),
             )
-            first = _sample_batch(last_logits, reqs)
+            first = _sample_batch(last_logits, reqs, box)
         else:
             out = self.m.model(
                 input_ids=torch.tensor(input_ids, device=dev),
@@ -834,13 +845,14 @@ class PagedBatchState:
                 logits_to_keep=1,
             )
             gcache = out.past_key_values
-            first = _sample_batch(out.logits[:, -1, :], reqs)
+            first = _sample_batch(out.logits[:, -1, :], reqs, box)
         if gp is None:
             gk = [gcache.layers[li].keys for li in range(self.store.n_layers)]
             gv = [gcache.layers[li].values for li in range(self.store.n_layers)]
 
         self.m.sync()
         t = time.perf_counter()
+        lps = box[0].tolist() if box else None
         sids = []
         for r in reqs:
             sid = self._next_sid
@@ -862,7 +874,7 @@ class PagedBatchState:
             if self.prefix_cache:
                 self.alloc.register(sid, ids, L)
                 self.alloc.note(L, 0)
-            self._admit_row(r, ids, sid, int(first[j]), t)
+            self._admit_row(r, ids, sid, int(first[j]), t, lps and lps[j])
 
     def _ids_capture(self):
         from .tp_argmax import ids_mode
@@ -1025,13 +1037,16 @@ class PagedBatchState:
         sample stays on the device), and no LoRA rows or tensor-parallel
         workers, which read host state per step. The prefix index is read
         only at admit and evict, which the engine runs with no step in
-        flight."""
+        flight. A row asking for sampling log-probs takes the plain step,
+        which records them (launch does not)."""
         return (
             self.fused
             and self._tp is None
             and self.lora is None
             and all(
-                r.sampling.greedy and getattr(r, "constraint", None) is None
+                r.sampling.greedy
+                and getattr(r, "constraint", None) is None
+                and not getattr(r.sampling, "logprobs", False)
                 for r in self.reqs
             )
         )
@@ -1141,11 +1156,14 @@ class PagedBatchState:
 
     def _finish_step(self, logits) -> list[int]:
         """Sample the next token per row and retire whatever finished."""
-        nxt = _sample_batch(logits, self.reqs)
+        box = []  # the step's log-probs, when a request asks (_sample_batch)
+        nxt = _sample_batch(logits, self.reqs, box)
         self.m.sync()
-        return self._take_tokens(nxt.tolist())[1]
+        return self._take_tokens(nxt.tolist(), box[0].tolist() if box else None)[1]
 
-    def _take_tokens(self, toks: list[int]) -> tuple[list[int], list[int]]:
+    def _take_tokens(
+        self, toks: list[int], lps: list[float] | None = None
+    ) -> tuple[list[int], list[int]]:
         t = time.perf_counter()
         got, finished = [], []
         for i, (r, tok) in enumerate(zip(self.reqs, toks)):
@@ -1154,6 +1172,8 @@ class PagedBatchState:
             got.append(i)
             self.last_tok[i] = tok
             r.output_tokens.append(tok)
+            if lps is not None and r.sampling.logprobs:
+                r.output_logprobs.append(lps[i])
             done = r.num_output >= r.sampling.max_tokens or (
                 not r.sampling.ignore_eos and tok == self.m.eos_id
             )

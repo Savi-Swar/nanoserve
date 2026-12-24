@@ -67,8 +67,8 @@ class Recorder:
         self.count: dict = {}
 
     def wrap(self, orig):
-        def sample(logits, reqs):
-            toks = orig(logits, reqs)
+        def sample(logits, reqs, *a, **k):
+            toks = orig(logits, reqs, *a, **k)
             if reqs and all(r.id not in self.count for r in reqs):
                 self.admissions.append(len(reqs))
             sampled = toks.tolist()

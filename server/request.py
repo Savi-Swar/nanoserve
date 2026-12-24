@@ -13,6 +13,10 @@ class SamplingParams:
     ignore_eos: bool = False  # keep generating until max_tokens (stable token counts)
     stop: tuple = ()  # stop strings; the service enforces them on decoded text
     stop_token_ids: tuple = ()  # stop token ids; likewise enforced by the service
+    # record each sampled token's log-probability under the distribution it
+    # was drawn from (Request.output_logprobs); the paged engine's batched
+    # admit and decode step record it, other paths refuse (server/batched.py)
+    logprobs: bool = False
 
     @property
     def greedy(self) -> bool:
@@ -56,6 +60,8 @@ class Request:
     prompt_len: int = 0
     cached_tokens: int = 0  # prompt tokens whose KV came from the prefix cache
     output_tokens: list[int] = field(default_factory=list)
+    # one per output token when sampling.logprobs is set, else empty
+    output_logprobs: list[float] = field(default_factory=list)
     # (tokenizer id, ids): input_ids()'s cache of the encoded prompt
     _encoded: tuple | None = field(default=None, repr=False, compare=False)
 

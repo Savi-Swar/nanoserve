@@ -29,6 +29,9 @@ class RolloutStats:
     completion_tokens: int = 0  # kept tokens (after the stop cut)
     generated_tokens: int = 0  # tokens the backend computed, cut ones included
     steps: int = 0  # decode iterations (nanoserve) or generate calls (HF)
+    # per row, each kept token's log-probability under the distribution the
+    # engine drew it from (params.logprobs on nanoserve), else None
+    logprobs: list[list[float]] | None = None
     extra: dict = field(default_factory=dict)
 
     @property
@@ -153,6 +156,8 @@ class NanoserveRollout:
         out = [cut_at_stop(r.output_tokens, self.decode, eos, self.stops) for r in reqs]
         stats.generated_tokens = sum(len(r.output_tokens) for r in reqs)
         stats.completion_tokens = sum(len(c) for c in out)
+        if params.logprobs:
+            stats.logprobs = [r.output_logprobs[: len(c)] for r, c in zip(reqs, out)]
         return out, stats
 
 

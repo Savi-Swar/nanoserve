@@ -10,7 +10,10 @@ import json
 import pathlib
 import re
 import statistics
+import subprocess
 from datetime import datetime
+
+import pytest
 
 from bench import rl_s1_summary as s
 
@@ -56,9 +59,22 @@ def _mean(xs) -> float:
     return sum(xs) / len(xs)
 
 
+def _git_sha(rev_path: str) -> str | None:
+    """sha256 of a blob at a commit; None without git or the commit (an
+    export or a shallow checkout)."""
+    try:
+        r = subprocess.run(
+            ["git", "show", rev_path], cwd=ROOT, capture_output=True, check=False
+        )
+    except FileNotFoundError:
+        return None
+    return hashlib.sha256(r.stdout).hexdigest() if r.returncode == 0 else None
+
+
 def test_the_cleared_code_and_doc():
-    """The scorer, kernel and trainer are the bytes Verifier 2 cleared at
-    4db1d7e0; the doc as cleared stays a byte prefix."""
+    """The scorer and kernel are the bytes Verifier 2 cleared at 4db1d7e0, and
+    so is the trainer code the session ran, read at that commit (rl/ has moved
+    on since); the doc as cleared stays a byte prefix."""
     want = {
         "bench/rl_s1_summary.py": "2feebd4ab07f2206460936a88495f305597ba15f1ad9f3efda8ead751c7f10a8",
         "scripts/kaggle_rl_s1.py": "b430f2e28d314d5ff2419977cd63ced52bbf3e34dc5b9ad4228ccd298868ae4e",
@@ -67,11 +83,15 @@ def test_the_cleared_code_and_doc():
         "rl/rollout.py": "5cfa474ca0f1383b24b3f3f2de73b93f7efaefb9f9631a839c4f3e0990a85481",
         "rl/sync.py": "335c56da5953982e6eb41406cd55f4e130acf7bdd22a59ab0345ec4bea710f07",
     }
-    for path, sha in want.items():
-        assert _sha(ROOT / path) == sha, path
+    for path in ("bench/rl_s1_summary.py", "scripts/kaggle_rl_s1.py"):
+        assert _sha(ROOT / path) == want[path], path
     assert _sha(DOC, 11200) == (
         "d878ce0fbe448ff55bd2bbf0465e206c07a01492d6caa95b9984fced9ba158c2"
     )
+    if _git_sha(f"{CLEARED}:rl/train.py") is None:
+        pytest.skip("no git history (an export or a shallow checkout)")
+    for path, sha in want.items():
+        assert _git_sha(f"{CLEARED}:{path}") == sha, path
 
 
 def test_the_session_ran_the_cleared_head_to_the_end():
