@@ -217,9 +217,142 @@ def test_the_wrapper_runs_the_predicted_parts(monkeypatch):
     assert "NANOSERVE_FUSED_ATTN" not in env and "VIRTUAL_ENV" not in env
     assert not [k for k in env if k.startswith("UV_")]
     assert "PATH" in env
-    monkeypatch.setattr(w, "SHA", "__SHA__")
-    with pytest.raises(SystemExit, match="40-hex"):
+    for bad in ("__SHA__", "d" * 7, "d" * 39, "d" * 41, "g" * 40, "D" * 40):
+        monkeypatch.setattr(w, "SHA", bad)
+        with pytest.raises(SystemExit, match="40-hex"):
+            w.main()
+
+
+class _Proc:
+    pid = 4242
+
+    def __init__(self, log, rc):
+        self.log, self.rc = log, rc
+
+    def wait(self):
+        self.log.append("wait")
+        return self.rc
+
+
+class _Timer:
+    def __init__(self, log, seconds, fn, args):
+        self.log, self.seconds, self.fn, self.args = log, seconds, fn, args
+        self.daemon = False
+
+    def start(self):
+        self.log.append(("timer", self.daemon))
+
+    def cancel(self):
+        self.log.append("cancel")
+
+
+def _fake_session(monkeypatch, tmp_path, rc=0, rc_clone=0):
+    """The wrapper with its processes, timer and paths replaced; returns
+    (wrapper, log, calls)."""
+    w = _wrapper()
+    log, calls = [], {}
+    venv = tmp_path / "venv-vllm"
+    (venv / "bin").mkdir(parents=True)
+    monkeypatch.setattr(w, "SHA", SHA)
+    monkeypatch.setattr(w, "OUT", str(tmp_path / "out"))
+    monkeypatch.setattr(w, "VLLM_VENV", str(venv))
+
+    def call(cmd, **kw):
+        calls["clone"] = (cmd, kw)
+        log.append("clone")
+        return rc_clone
+
+    def popen(cmd, **kw):
+        calls["repro"] = (cmd, kw)
+        log.append("popen")
+        return _Proc(log, rc)
+
+    def timer(seconds, fn, args):
+        calls["timer"] = _Timer(log, seconds, fn, args)
+        return calls["timer"]
+
+    monkeypatch.setattr(w.subprocess, "call", call)
+    monkeypatch.setattr(w.subprocess, "Popen", popen)
+    monkeypatch.setattr(w.threading, "Timer", timer)
+    return w, log, calls
+
+
+@pytest.mark.parametrize("rc", [0, 1, 124])
+def test_the_wrappers_main_runs_repro_at_the_sha_under_the_stop(
+    monkeypatch, tmp_path, rc
+):
+    w, log, calls = _fake_session(monkeypatch, tmp_path, rc=rc)
+    assert w.main() == rc
+    # clone, then the checkout at the pinned commit, in one shell command
+    cmd, kw = calls["clone"]
+    assert f"git clone -q https://github.com/Savi-Swar/nanoserve.git {w.SRC}" in cmd
+    assert cmd.endswith(f"&& git -C {w.SRC} checkout -q {SHA}") and kw == {
+        "shell": True
+    }
+    # repro_t4 from that checkout, with the predicted parts and the SHA
+    cmd, kw = calls["repro"]
+    assert cmd[1:] == [f"{w.SRC}/scripts/repro_t4.py"]
+    assert kw["env"] == w.run_env(SHA) and kw["env"]["NANOSERVE_PARTS"] == w.PARTS
+    assert kw["cwd"] == "/tmp" and kw["start_new_session"] is True
+    # the stop: started as a daemon before the wait, for what is left of
+    # SESSION_S, and aimed at repro_t4's process
+    t = calls["timer"]
+    assert log == ["clone", "popen", ("timer", True), "wait", "cancel"]
+    assert t.fn is w.hard_stop and isinstance(t.args[0], _Proc)
+    assert w.SESSION_S - 60 < t.seconds <= w.SESSION_S
+    # the venv is gone, the session's output folder is there
+    assert not (tmp_path / "venv-vllm").exists() and (tmp_path / "out").is_dir()
+
+
+def test_the_wrapper_stops_when_the_clone_fails(monkeypatch, tmp_path):
+    w, log, calls = _fake_session(monkeypatch, tmp_path, rc_clone=128)
+    with pytest.raises(SystemExit, match="rc 128"):
         w.main()
+    assert log == ["clone"] and "repro" not in calls
+
+
+def test_the_wrapper_drops_the_venv_even_if_the_wait_raises(monkeypatch, tmp_path):
+    w, log, calls = _fake_session(monkeypatch, tmp_path)
+    monkeypatch.setattr(_Proc, "wait", lambda self: (_ for _ in ()).throw(OSError("x")))
+    with pytest.raises(OSError):
+        w.main()
+    assert log[-1] == "cancel" and not (tmp_path / "venv-vllm").exists()
+
+
+def test_hard_stop_kills_the_session_drops_the_venv_and_exits_124(
+    monkeypatch, tmp_path
+):
+    w, log, _ = _fake_session(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        w.os, "killpg", lambda pid, sig: log.append(("killpg", pid, sig))
+    )
+
+    def leave(code):
+        log.append(("exit", code, (tmp_path / "venv-vllm").exists()))
+        raise SystemExit(code)
+
+    monkeypatch.setattr(w.os, "_exit", leave)
+    with pytest.raises(SystemExit):
+        w.hard_stop(_Proc(log, 0))
+    assert log == [("killpg", 4242, w.signal.SIGKILL), ("exit", 124, False)]
+    # a process that is already gone does not stop the stop
+    log.clear()
+    (tmp_path / "venv-vllm").mkdir()
+
+    def gone(pid, sig):
+        raise ProcessLookupError
+
+    monkeypatch.setattr(w.os, "killpg", gone)
+    with pytest.raises(SystemExit):
+        w.hard_stop(_Proc(log, 0))
+    assert log == [("exit", 124, False)]
+
+
+def test_the_venv_the_wrapper_removes_is_where_repro_builds_it():
+    src = (ROOT / "scripts/repro_t4.py").read_text()
+    assert 'for root in ("/kaggle/working", "/content"):' in src
+    assert 'VLLM = os.path.join(BASE, "venv-vllm")' in src
+    assert _wrapper().VLLM_VENV == "/kaggle/working/venv-vllm"
 
 
 def test_repro_runs_those_parts_as_the_scorer_reads_them():
@@ -309,3 +442,135 @@ def test_the_committed_figures_the_doc_quotes():
     assert "2.43 ms at batch 32 and 128" in doc
     gap = " ".join((ROOT / "docs/l4_7b_gap.md").read_text().split())
     assert "| 23.9% | hit |" in gap and "saw 23.9%" in doc
+
+
+# ------------------------------------------------------------ after the scorer pass
+
+
+def test_band_edges_are_inside_the_band():
+    for band in (s.SHARING_BAND, s.CEILING_BAND, s.STEP_BAND):
+        lo, hi = band
+        assert s._within(lo, band) and s._within(hi, band)
+        assert not s._within(lo - 1e-9, band) and not s._within(hi + 1e-9, band)
+    assert not s._within(None, s.STEP_BAND)
+
+
+@pytest.mark.parametrize("sha", ["d" * 12, "d" * 39, "d" * 41, "g" * 40, ""])
+def test_a_session_is_clean_only_at_a_full_40_hex_commit(sha):
+    d = _session()
+    d["setup.result"]["sha"] = sha
+    # even when the pin given is the same short or malformed string
+    out = s.score(d, sha)
+    assert out["verdict"] == "void" and out["items"]["1"] is False
+
+
+def test_the_score_reports_the_sessions_commit_beside_the_pin():
+    out = s.score(_session(), "e" * 40)
+    assert out["sha"] == SHA and out["pinned"] == "e" * 40
+    assert s.score(_session(), SHA)["sha"] == SHA
+
+
+def test_the_doc_lines_that_name_the_sessions_constants():
+    from bench import fused_attn_bench as fab
+
+    doc = " ".join(DOC.read_text().split())
+    assert "28 layers a step" in doc and fab.LAYERS == 28
+    assert "figure is at batch 32" in doc and s.B == 32
+    assert "stops itself at 1.5 h" in doc and _wrapper().SESSION_S == 1.5 * 3600
+    src = (ROOT / "scripts/repro_t4.py").read_text()
+    assert "vLLM 0.34.0 has no such kernel" in doc
+    assert 'VLLM_VERSION = "0.34.0"' in src
+    assert '"profile": 1200,' in src and "20-minute cap" in doc
+
+
+def test_the_readers_on_a_committed_repro_session():
+    """kernel() and step() over what repro_t4 wrote on an L4: the reader
+    side of every name the T4 session will write."""
+    sweep = json.loads((ROOT / "results/l4_attn_sweep/attn_sweep.json").read_text())
+    gap = ROOT / "results/l4_7b_gap"
+    prof = json.loads((gap / "stepprof_f1.json").read_text())
+    k80, ku, ks = (s.kernel(sweep, c, sh) for c, sh in ((80, 0), (396, 0), (396, 320)))
+    assert (round(k80["mean"], 3), round(ku["mean"], 3), round(ks["mean"], 3)) == (
+        2.452,
+        7.968,
+        6.204,
+    )
+    assert k80["min"] < k80["mean"] < k80["max"] and ks["min"] > k80["max"]
+    s80, s396 = s.step(prof, 80), s.step(prof, 396)
+    assert round(s80["step_ms_mean"], 2) == 66.55
+    assert round(s396["step_ms_mean"], 2) == 72.01
+    assert s80["step_ms_min"] < s80["step_ms_mean"] < s80["step_ms_max"]
+    # the whole session through load_dir and score: an L4, so void; with a
+    # T4's nvidia-smi line every cell is read
+    d = {
+        "setup.result": json.loads((gap / "setup.result.json").read_text()),
+        "cuda.result": {"rc": 0},
+        "attn_sweep.result": json.loads(
+            (ROOT / "results/l4_attn_sweep/attn_sweep.result.json").read_text()
+        ),
+        "stepprof_f1.result": json.loads((gap / "stepprof_f1.result.json").read_text()),
+        "attn_sweep": sweep,
+        "stepprof_f1": prof,
+    }
+    sha = d["setup.result"]["sha"]
+    assert s.score(d, sha)["verdict"] == "void"
+    d["setup.result"]["nvidia_smi"] = "Tesla T4, 15360 MiB, 580.1, 1590 MHz, 70.00 W"
+    out = s.score(d, sha)
+    assert out["verdict"] == "go" and out["sha"] == sha
+    assert round(out["kernel_ceiling"]["ms"], 3) == 3.752
+    assert round(out["step_delta"]["ms"], 3) == 5.454
+    assert round(out["sharing"]["saves_share"], 3) == 0.221
+    # and through the files themselves
+    got = s.load_dir(str(gap))
+    assert got["setup.result"]["dirty"] == "" and got["stepprof_f1.result"]["rc"] == 0
+    assert got["stepprof_f1"] == prof and got["attn_sweep"] is None
+
+
+# the prediction as pushed (320dc6d7): a byte prefix of the doc from then on
+PUSHED_BYTES = 4562
+PUSHED_SHA256 = "3c25f573fced57897e0c1c8f8a302be4b8c68a4356211077d3660cb97ecb3ffb"
+
+
+def test_the_pushed_prediction_is_a_byte_prefix_of_the_doc():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED_BYTES]).hexdigest() == PUSHED_SHA256
+    rest = raw[PUSHED_BYTES:].decode()
+    assert rest.startswith("\n## Addendum (2026-12-24, before the pin)\n")
+
+
+def test_the_addendums_arithmetic():
+    doc = " ".join(DOC.read_text().split())
+    macs = 32 * 12 * 320 * 128 * 2 * 28
+    assert macs == 880_803_840 and "880.8 million multiply-adds" in doc
+    peak = 2560 * 1590e6  # one multiply-add a core a cycle
+    full_ms = macs / peak * 1e3
+    assert f"{full_ms:.3f}" == "0.216" and "does that in 0.216 ms" in doc
+    assert round(full_ms / (s.GO_MS - s.NEEDED_MS), 2) == 0.83 and "about 83%" in doc
+    # the narrow-go line: the need plus the products at a fifth of the peak
+    fifth_ms = full_ms / 0.2
+    assert f"{fifth_ms:.2f}" == "1.08" and "(1.08 ms)" in doc
+    assert round(s.NEEDED_MS + fifth_ms, 1) == 2.0
+    assert "either difference under 2.0 ms is a narrow go" in doc
+    assert "both differences at 2.0 ms or more" in doc
+    assert "at least 0.94 ms a step off the per-head kernel" in doc
+
+    # the present kernel: batch 8, 128 to 512 tokens
+    def micro(name, ctx):
+        d = json.loads((ROOT / f"results/{name}.json").read_text())
+        (row,) = [r for r in d["rows"] if (r["ctx"], r["B"]) == (ctx, 8)]
+        return row["ms_per_step"]["fused_s1"]["mean"]
+
+    more = micro("fused_attn_micro_t4_longctx", 512) - micro(
+        "fused_attn_micro_t4_short", 128
+    )
+    assert f"{more:.2f}" == "1.44" and "1.44 ms more for 384 more tokens" in doc
+    rate = 8 * 12 * 384 * 128 * 2 * 28 / (more * 1e-3)
+    assert round(rate / peak, 2) == 0.05 and "about 5% of it" in doc
+    assert "at least 1.20 ms and the verdict is no-go only because" in doc
+    src = (ROOT / "scripts/repro_t4.py").read_text()
+    (line,) = [x for x in src.split("ATTN_SWEEP = (")[1].split(")")[:1]]
+    names = line.replace('"', " ").split()
+    assert len(names) == 10 and sum(n.startswith("tc_") for n in names) == 5
+    assert "ten tile and warp variants, five of them on the tensor-core path" in doc

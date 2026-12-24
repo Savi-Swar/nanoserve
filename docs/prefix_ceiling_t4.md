@@ -94,3 +94,34 @@ push.
   colder.
 - The ceiling is an upper bound. A cascade kernel can fall short of it.
 - One card, one model shape, one prefix length.
+
+## Addendum (2026-12-24, before the pin)
+
+Added after the scorer pass and before any GPU time. The text above, the
+bands and the go line are unchanged.
+
+- **The 0.26 ms in the go rule is an assumption, not a measurement.** The
+  prefix products a cascade kernel still runs are 32 rows x 12 heads x 320
+  keys x 128 wide x 2 products x 28 layers: 880.8 million multiply-adds a
+  step. A T4 at its full rate without tensor cores (2,560 cores at 1,590
+  MHz) does that in 0.216 ms. So 0.26 ms assumes a kernel at about 83% of
+  the card's peak. The present kernel runs the same kind of product at
+  about 5% of it: at batch 8 it takes 1.44 ms more for 384 more tokens.
+- **How a go will be read.** A go with either difference under 2.0 ms is a
+  narrow go. That line is the 0.94 ms the target needs plus the prefix
+  products at a fifth of the card's peak (1.08 ms). A narrow go does not
+  start a served session. The cascade kernel is first timed alone, in the
+  micro benchmark at batch 32 and 396 tokens with 320 shared, and must take
+  at least 0.94 ms a step off the per-head kernel there with ranges apart.
+  A go with both differences at 2.0 ms or more starts the kernel and its
+  prediction as written above.
+- **How a no-go from overlapping ranges will be read.** If both differences
+  are at least 1.20 ms and the verdict is no-go only because a pair of
+  ranges overlaps, the outcome says so and names the cell. The target is
+  then not recorded as out of reach on this profile alone.
+- **The sweep times more than the scorer reads.** `attn_sweep` also times
+  ten tile and warp variants, five of them on the tensor-core path, which a
+  T4 compiles to plain dots. If one fails, or the part passes its 20-minute
+  cap, the session is void and is run again.
+- **The wrapper** now removes vLLM's venv from Kaggle's output folder when
+  the session ends or is stopped.
