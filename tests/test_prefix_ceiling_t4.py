@@ -7,7 +7,12 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import os
 import pathlib
+import signal
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -226,17 +231,19 @@ def test_the_wrapper_runs_the_predicted_parts(monkeypatch):
 class _Proc:
     pid = 4242
 
-    def __init__(self, log, rc):
-        self.log, self.rc = log, rc
+    def __init__(self, log, rc, during=None):
+        self.log, self.rc, self.during = log, rc, during
 
     def wait(self):
         self.log.append("wait")
+        if self.during:
+            self.during()
         return self.rc
 
 
 class _Timer:
-    def __init__(self, log, seconds, fn, args):
-        self.log, self.seconds, self.fn, self.args = log, seconds, fn, args
+    def __init__(self, log, seconds, fn):
+        self.log, self.seconds, self.fn = log, seconds, fn
         self.daemon = False
 
     def start(self):
@@ -245,8 +252,11 @@ class _Timer:
     def cancel(self):
         self.log.append("cancel")
 
+    def join(self):
+        self.log.append("join")
 
-def _fake_session(monkeypatch, tmp_path, rc=0, rc_clone=0):
+
+def _fake_session(monkeypatch, tmp_path, rc=0, rc_clone=0, during=None):
     """The wrapper with its processes, timer and paths replaced; returns
     (wrapper, log, calls)."""
     w = _wrapper()
@@ -257,21 +267,21 @@ def _fake_session(monkeypatch, tmp_path, rc=0, rc_clone=0):
     monkeypatch.setattr(w, "OUT", str(tmp_path / "out"))
     monkeypatch.setattr(w, "VLLM_VENV", str(venv))
 
-    def call(cmd, **kw):
-        calls["clone"] = (cmd, kw)
+    def run_capped(cmd, cap_s):
+        calls["clone"] = (cmd, cap_s)
         log.append("clone")
         return rc_clone
 
     def popen(cmd, **kw):
         calls["repro"] = (cmd, kw)
         log.append("popen")
-        return _Proc(log, rc)
+        return _Proc(log, rc, during and (lambda: during(w)))
 
-    def timer(seconds, fn, args):
-        calls["timer"] = _Timer(log, seconds, fn, args)
+    def timer(seconds, fn):
+        calls["timer"] = _Timer(log, seconds, fn)
         return calls["timer"]
 
-    monkeypatch.setattr(w.subprocess, "call", call)
+    monkeypatch.setattr(w, "run_capped", run_capped)
     monkeypatch.setattr(w.subprocess, "Popen", popen)
     monkeypatch.setattr(w.threading, "Timer", timer)
     return w, log, calls
@@ -283,48 +293,62 @@ def test_the_wrappers_main_runs_repro_at_the_sha_under_the_stop(
 ):
     w, log, calls = _fake_session(monkeypatch, tmp_path, rc=rc)
     assert w.main() == rc
-    # clone, then the checkout at the pinned commit, in one shell command
-    cmd, kw = calls["clone"]
+    # the stop is started first, as a daemon, for what is left of SESSION_S:
+    # the clone and repro_t4 both run under it
+    t = calls["timer"]
+    assert log == [("timer", True), "clone", "popen", "wait", "cancel"]
+    assert t.fn is w.hard_stop
+    assert w.SESSION_S - 60 < t.seconds <= w.SESSION_S
+    # a fresh clone, then the checkout at the pinned commit, capped
+    cmd, cap = calls["clone"]
+    assert cmd.startswith(f"rm -rf {w.SRC} && git clone -q ")
     assert f"git clone -q https://github.com/Savi-Swar/nanoserve.git {w.SRC}" in cmd
-    assert cmd.endswith(f"&& git -C {w.SRC} checkout -q {SHA}") and kw == {
-        "shell": True
-    }
+    assert cmd.endswith(f"&& git -C {w.SRC} checkout -q {SHA}")
+    assert cap == w.CLONE_S == 300 and w.CLONE_S < w.SESSION_S
     # repro_t4 from that checkout, with the predicted parts and the SHA
     cmd, kw = calls["repro"]
     assert cmd[1:] == [f"{w.SRC}/scripts/repro_t4.py"]
     assert kw["env"] == w.run_env(SHA) and kw["env"]["NANOSERVE_PARTS"] == w.PARTS
-    assert kw["cwd"] == "/tmp" and kw["start_new_session"] is True
-    # the stop: started as a daemon before the wait, for what is left of
-    # SESSION_S, and aimed at repro_t4's process
-    t = calls["timer"]
-    assert log == ["clone", "popen", ("timer", True), "wait", "cancel"]
-    assert t.fn is w.hard_stop and isinstance(t.args[0], _Proc)
-    assert w.SESSION_S - 60 < t.seconds <= w.SESSION_S
+    assert kw["cwd"] == "/tmp"
     # the venv is gone, the session's output folder is there
     assert not (tmp_path / "venv-vllm").exists() and (tmp_path / "out").is_dir()
 
 
 def test_the_wrapper_stops_when_the_clone_fails(monkeypatch, tmp_path):
-    w, log, calls = _fake_session(monkeypatch, tmp_path, rc_clone=128)
-    with pytest.raises(SystemExit, match="rc 128"):
+    w, log, calls = _fake_session(monkeypatch, tmp_path, rc_clone=124)
+    with pytest.raises(SystemExit, match="rc 124"):
         w.main()
-    assert log == ["clone"] and "repro" not in calls
+    assert log == [("timer", True), "clone", "cancel"] and "repro" not in calls
 
 
 def test_the_wrapper_drops_the_venv_even_if_the_wait_raises(monkeypatch, tmp_path):
-    w, log, calls = _fake_session(monkeypatch, tmp_path)
-    monkeypatch.setattr(_Proc, "wait", lambda self: (_ for _ in ()).throw(OSError("x")))
+    def during(w):
+        raise OSError("x")
+
+    w, log, calls = _fake_session(monkeypatch, tmp_path, during=during)
     with pytest.raises(OSError):
         w.main()
     assert log[-1] == "cancel" and not (tmp_path / "venv-vllm").exists()
 
 
-def test_hard_stop_kills_the_session_drops_the_venv_and_exits_124(
-    monkeypatch, tmp_path
-):
+def test_after_the_stop_main_leaves_the_exit_to_it(monkeypatch, tmp_path):
+    """The stop fires while repro_t4 runs: the wait returns -9, and main
+    neither cancels the timer nor returns -9. It joins the stop's thread
+    (which exits the process with 124) and its own code is 124."""
+    w, log, calls = _fake_session(
+        monkeypatch, tmp_path, rc=-9, during=lambda w: w.STOPPED.set()
+    )
+    assert not w.STOPPED.is_set()
+    assert w.main() == 124
+    assert log == [("timer", True), "clone", "popen", "wait", "join"]
+    # the venv is the stop's to remove, not main's, once it has fired
+    assert (tmp_path / "venv-vllm").exists()
+
+
+def test_hard_stop_kills_the_tree_drops_the_venv_and_exits_124(monkeypatch, tmp_path):
     w, log, _ = _fake_session(monkeypatch, tmp_path)
     monkeypatch.setattr(
-        w.os, "killpg", lambda pid, sig: log.append(("killpg", pid, sig))
+        w, "kill_tree", lambda root: log.append(("kill_tree", root, w.STOPPED.is_set()))
     )
 
     def leave(code):
@@ -333,19 +357,117 @@ def test_hard_stop_kills_the_session_drops_the_venv_and_exits_124(
 
     monkeypatch.setattr(w.os, "_exit", leave)
     with pytest.raises(SystemExit):
-        w.hard_stop(_Proc(log, 0))
-    assert log == [("killpg", 4242, w.signal.SIGKILL), ("exit", 124, False)]
-    # a process that is already gone does not stop the stop
-    log.clear()
-    (tmp_path / "venv-vllm").mkdir()
+        w.hard_stop()
+    # this process's own tree, with STOPPED already set; then the venv; 124
+    assert log == [("kill_tree", os.getpid(), True), ("exit", 124, False)]
 
-    def gone(pid, sig):
-        raise ProcessLookupError
 
-    monkeypatch.setattr(w.os, "killpg", gone)
-    with pytest.raises(SystemExit):
-        w.hard_stop(_Proc(log, 0))
-    assert log == [("exit", 124, False)]
+def test_remove_venv_without_a_venv(monkeypatch, tmp_path):
+    w = _wrapper()
+    monkeypatch.setattr(w, "VLLM_VENV", str(tmp_path / "absent"))
+    w.remove_venv()  # a session stopped before setup built it
+
+
+def _stat(pid, name, ppid):
+    return f"{pid} ({name}) S {ppid} {pid} {pid} 0 -1 4194304 100 0 0 0\n"
+
+
+def test_descendants_reads_the_parent_chain_from_proc(tmp_path):
+    w = _wrapper()
+    tree = {10: 1, 11: 10, 12: 11, 13: 10, 20: 1, 21: 20, 30: 12}
+    names = {11: "a b) c", 12: "(sd-pam)", 30: "tmux: server"}
+    for pid, ppid in tree.items():
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / "stat").write_text(
+            _stat(pid, names.get(pid, "python"), ppid)
+        )
+    (tmp_path / "self").mkdir()  # not a pid
+    (tmp_path / "99").mkdir()  # gone since the listing: no stat file
+    got = w.descendants(10, proc=str(tmp_path))
+    assert sorted(got) == [11, 12, 13, 30]
+    # parents before their children
+    assert got.index(11) < got.index(12) < got.index(30)
+    assert sorted(w.descendants(1, proc=str(tmp_path))) == sorted(tree)
+    assert w.descendants(30, proc=str(tmp_path)) == []
+    assert w.descendants(21, proc=str(tmp_path)) == []
+
+
+CHILD = (
+    "import subprocess, sys\n"
+    "p = subprocess.Popen(['sleep', '60'], start_new_session=True)\n"
+    "print(p.pid, flush=True)\n"
+    "print(p.wait(), flush=True)\n"
+    "sys.stdin.read()\n"
+)
+
+
+def _child():
+    """A process that starts `sleep 60` in its own session, as repro_t4's
+    sh() starts each command, prints its pid, then its exit code."""
+    return subprocess.Popen(
+        [sys.executable, "-c", CHILD],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+
+
+@pytest.mark.parametrize("proc", ["/proc", "/no-such-proc"])
+def test_kill_tree_reaches_a_command_in_its_own_session(monkeypatch, proc):
+    """With /proc where there is one, and through ps."""
+    w = _wrapper()
+    if proc == "/proc" and not os.path.isdir(proc):
+        pytest.skip("no /proc on this platform; ps is the path here")
+    real = w.descendants
+    monkeypatch.setattr(w, "descendants", lambda root: real(root, proc=proc))
+    child = _child()
+    try:
+        sleeper = int(child.stdout.readline())
+        # a group kill of the child, what the wrapper did before, misses it:
+        # the sleeper is in another group
+        assert os.getpgid(sleeper) != os.getpgid(child.pid)
+        assert w.descendants(child.pid) == [sleeper]
+        assert w.kill_tree(child.pid) == [sleeper]
+        # the child reaps it and reports the signal; the child itself lives
+        assert child.stdout.readline().strip() == str(-signal.SIGKILL)
+        assert child.poll() is None
+        assert w.kill_tree(child.pid) == []
+    finally:
+        child.kill()
+        child.wait()
+    # this test's own process is no one's descendant here
+    assert os.getpid() not in w.descendants(os.getpid())
+
+
+def test_run_capped_kills_the_group_at_the_cap(tmp_path):
+    w = _wrapper()
+    assert w.run_capped("exit 3", 30) == 3
+    assert w.run_capped("true", 30) == 0
+    mark = tmp_path / "pid"
+    t0 = time.time()
+    # the shell and the sleep it starts are one group: both go at the cap
+    rc = w.run_capped(f"sleep 60 & echo $! > {mark}; wait", 1.0)
+    assert rc == 124 and time.time() - t0 < 20
+    sleeper = int(mark.read_text())
+    for _ in range(100):
+        try:
+            os.kill(sleeper, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        os.kill(sleeper, signal.SIGKILL)
+        raise AssertionError("the capped command's child outlived the cap")
+
+
+def test_the_stop_reaches_what_repro_starts():
+    """Why the stop walks the parent chain: repro_t4 starts every command in
+    its own session, so a group kill of repro_t4 would miss the command."""
+    src = (ROOT / "scripts/repro_t4.py").read_text()
+    body = src.split("def sh(cmd: str, cap_s")[1].split("\ndef ")[0]
+    assert "start_new_session=True" in body
+    w = (ROOT / "scripts/kaggle_prefix_ceiling_t4.py").read_text()
+    assert "kill_tree(os.getpid())" in w and "os.killpg(proc.pid" not in w
 
 
 def test_the_venv_the_wrapper_removes_is_where_repro_builds_it():
@@ -540,6 +662,20 @@ def test_the_pushed_prediction_is_a_byte_prefix_of_the_doc():
     assert rest.startswith("\n## Addendum (2026-12-24, before the pin)\n")
 
 
+# the doc with its first addendum, as pushed (23a8f9e3): a byte prefix too
+PUSHED2_BYTES = 6436
+PUSHED2_SHA256 = "aa4e5b1016d0720cb5ae936a43d817673df0aabf8697e169ede9bc6df6d83ac0"
+
+
+def test_the_pushed_addendum_is_a_byte_prefix_of_the_doc():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED2_BYTES]).hexdigest() == PUSHED2_SHA256
+    rest = raw[PUSHED2_BYTES:].decode()
+    assert rest == "" or rest.startswith("\n## Addendum (")
+
+
 def test_the_addendums_arithmetic():
     doc = " ".join(DOC.read_text().split())
     macs = 32 * 12 * 320 * 128 * 2 * 28
@@ -574,3 +710,13 @@ def test_the_addendums_arithmetic():
     names = line.replace('"', " ").split()
     assert len(names) == 10 and sum(n.startswith("tc_") for n in names) == 5
     assert "ten tile and warp variants, five of them on the tensor-core path" in doc
+    # the lines that name a cell or a count
+    assert "(2,560 cores at 1,590 MHz)" in doc and peak == 2560 * 1590e6
+    assert "at batch 8 it takes 1.44 ms more" in doc
+    assert (
+        "at a fifth of the card's peak (1.08 ms)" in doc and fifth_ms == full_ms / 0.2
+    )
+    assert "at batch 32 and 396 tokens with 320 shared" in doc
+    assert (s.B, s.CTX_LONG, s.SHARED) == (32, 396, 320)
+    assert "A narrow go does not start a served session." in doc
+    assert "the session is void and is run again" in doc
