@@ -212,7 +212,7 @@ def cmd_train(args) -> int:
 
 
 def cmd_bench(args) -> int:
-    from rl import data
+    from rl import data, tasks
     from server.request import SamplingParams
 
     out = Path(args.out)
@@ -232,10 +232,25 @@ def cmd_bench(args) -> int:
     rng = random.Random(args.seed)
     params = SamplingParams(max_tokens=args.max_tokens, temperature=args.temperature)
     (out / "config.json").write_text(json.dumps({"args": vars(args)}, indent=1))
-    # one untimed warm-up batch per arm
-    warm = [engine.tokenizer(p.prompt)["input_ids"] for p in rng.sample(probs, 4)]
-    for be in arms.values():
-        be.generate(warm, 2, params)
+    # warm-up: full-size batches, the arms alternating, until warm_s has
+    # passed (at least one batch per arm); recorded, not measured
+    t_warm = time.perf_counter()
+    k = 0
+    while k < 2 or time.perf_counter() - t_warm < args.warm_s:
+        arm = ("nanoserve", "hf")[k % 2]
+        batch = rng.sample(probs, args.prompts)
+        ids = [engine.tokenizer(p.prompt)["input_ids"] for p in batch]
+        _, st = arms[arm].generate(ids, args.group, params)
+        _write(
+            out / "warm.jsonl",
+            {
+                "k": k,
+                "arm": arm,
+                "seconds": st.seconds,
+                "t": time.perf_counter() - t_warm,
+            },
+        )
+        k += 1
     for rnd in range(args.rounds):
         batch = rng.sample(probs, args.prompts)
         ids = [engine.tokenizer(p.prompt)["input_ids"] for p in batch]
@@ -255,6 +270,14 @@ def cmd_bench(args) -> int:
                 "tok_per_s": st.tok_per_s,
                 "steps": st.steps,
                 "rows": len(comps),
+                "accuracy": sum(
+                    tasks.exact_reward(
+                        engine.tokenizer.decode(c, skip_special_tokens=True),
+                        batch[i // args.group],
+                    )
+                    for i, c in enumerate(comps)
+                )
+                / len(comps),
             }
             _write(out / "bench.jsonl", rec)
             print(
@@ -313,6 +336,7 @@ def main(argv=None) -> int:
     t.add_argument("--block", type=int, default=2, help="steps per backend block")
     b = sub.choices["bench"]
     b.add_argument("--rounds", type=int, default=6)
+    b.add_argument("--warm-s", type=float, default=0.0)
     args = ap.parse_args(argv)
     return cmd_train(args) if args.cmd == "train" else cmd_bench(args)
 
