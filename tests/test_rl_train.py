@@ -263,3 +263,38 @@ def test_alternating_backends_keeps_every_engine_on_the_policy():
         if rec.rows_trained:
             assert rec.extra["sync_other_s"] > 0
     assert seen == ["main", "hf", "hf", "main"]
+
+
+def test_the_other_engine_follows_the_policy_across_a_step_that_learns_nothing():
+    """Step 0 learns on nanoserve; step 1 serves from HF and ties every
+    group. AdamW still moves the weights at step 1 (its moments), so the
+    nanoserve engine, which did not serve step 1, must be synced too."""
+    cfg = train.Config(
+        prompts=4, group=8, max_tokens=8, lr=3e-3, steps=2, grad_checkpointing=False
+    )
+    calls = {"n": 0}
+
+    def then_tie(text, problem, n):
+        calls["n"] += 1
+        return _reward_lower(text, problem, n) if calls["n"] <= 32 else 0.0
+
+    trainer, engine = _setup(cfg, reward=then_tie)
+    hf_engine = tiny_runner()
+    trainer.add_backend(
+        "hf",
+        rollout.HFRollout(hf_engine.model, hf_engine.tokenizer, stops=()),
+        hf_engine,
+    )
+    ids = torch.tensor([list(b"Question: q1")])
+    assert trainer.step(0, PROBLEMS).rows_trained > 0
+    before = [p.detach().clone() for p in trainer.policy.parameters()]
+    trainer.use("hf")
+    rec = trainer.step(1, PROBLEMS)
+    assert rec.rows_trained == 0
+    assert any(
+        not torch.equal(a, b) for a, b in zip(before, trainer.policy.parameters())
+    )
+    with torch.no_grad():
+        want = trainer.policy.eval()(input_ids=ids).logits
+        for eng in (engine, hf_engine):
+            assert torch.allclose(eng.model(input_ids=ids).logits, want, atol=1e-5)

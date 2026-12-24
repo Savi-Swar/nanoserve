@@ -96,7 +96,14 @@ def bench_items(recs: list[dict]) -> dict:
         for a in ("nanoserve", "hf")
     }
     len_ratio = per_row["hf"] / per_row["nanoserve"]
+    # reported, not scored (addendum note, 2026-12-24): each arm's highest
+    # per-batch peak of reserved GPU memory on the rollout device
+    peak = {
+        a: max((x.get("mem") or {}).get("max_reserved_gb", 0.0) for x in rows(a))
+        for a in ("nanoserve", "hf")
+    }
     return {
+        "max_reserved_gb": peak,
         "rounds": len(complete),
         "ratio_by_round": ratio,
         "ratio_median": med,

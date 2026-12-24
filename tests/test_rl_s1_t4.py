@@ -495,3 +495,73 @@ def test_the_addendum_states_the_rules_the_scorer_now_applies():
     )
     k = _kernel()
     assert k.CALIB_LRS == ("1e-6", "3e-6", "1e-5")  # the highest rate runs last
+
+
+def test_the_verdict_at_exactly_the_band_edges():
+    for ns, hf in ((3000, 2000), (6000, 1000)):
+        out = s.score(_session(bench=_bench(ns=ns, hf=hf, jitter=0)))
+        assert out["verdict"] == "nanoserve speeds up the loop", (ns, hf)
+
+
+def test_a_failed_part_with_its_records_present_fails_item_7():
+    for part in ("base", "bench", "inloop"):
+        res = _session()["results"]
+        res[part] = {"rc": 1}  # e.g. an out-of-memory error after the records
+        out = s.score(_session(results=res))
+        assert not out["items"]["7"], part
+        assert out["items"]["1"] and out["items"]["3"]  # the records still score
+
+
+def test_an_off_schedule_inloop_is_the_loop_not_measured():
+    steps = _steps()
+    steps[4]["extra"]["backend"] = "main"
+    out = s.score(_session(inloop=steps))
+    assert (
+        len(steps) == 24 and out["verdict"] == "faster rollouts; the loop not measured"
+    )
+
+
+def test_gpu_memory_is_reported_per_arm_and_scores_nothing():
+    bench = _bench()
+    for r in bench:
+        r["mem"] = {"max_reserved_gb": 11.5 if r["arm"] == "hf" else 7.25}
+    out = s.score(_session(bench=bench))
+    assert out["bench"]["max_reserved_gb"] == {"nanoserve": 7.25, "hf": 11.5}
+    assert out["items"] == s.score(_session())["items"]
+
+
+def test_the_bench_reads_gpu_memory_in_gb(monkeypatch):
+    import torch
+
+    from rl import run
+
+    assert run._gpu_mem("cpu") == {}
+    g = 1 << 30
+    for name, v in (
+        ("memory_allocated", 3 * g),
+        ("memory_reserved", 4 * g),
+        ("max_memory_allocated", 5 * g),
+        ("max_memory_reserved", 6 * g),
+    ):
+        monkeypatch.setattr(torch.cuda, name, lambda d, v=v: v)
+    assert run._gpu_mem("cuda:1") == {
+        "allocated_gb": 3.0,
+        "reserved_gb": 4.0,
+        "max_allocated_gb": 5.0,
+        "max_reserved_gb": 6.0,
+    }
+
+
+def test_the_addendum_note_separates_readings_from_changes():
+    doc = " ".join((ROOT / "docs" / "rl_s1_t4.md").read_text().split())
+    note = doc[doc.index("### Note on the addendum (2026-12-24, before any run)") :]
+    for t in (
+        "Two of the rules above are readings of the frozen text:",
+        "The rest are changes made before the run, not readings:",
+        'rule 1\'s "out of band" verdict;',
+        "rule 3's gap-fills (collapsed rates take no part; an incomplete run counts as collapsed);",
+        'rule 4\'s verdicts ("not measured"; "the loop not measured").',
+        "puts the decode peak near 12.6 GB",
+        "The scorer reports each arm's highest reserved peak without scoring it.",
+    ):
+        assert t in note, t

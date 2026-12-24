@@ -211,6 +211,26 @@ def cmd_train(args) -> int:
     return 0
 
 
+def _gpu_mem(device) -> dict:
+    """GPU memory on the rollout device, in GB: what is allocated and
+    reserved now, and the peaks since the last reset (a batch's own peak
+    when reset before it). Empty off CUDA."""
+    if not str(device).startswith("cuda"):
+        return {}
+    g = 1 << 30
+    return {
+        "allocated_gb": torch.cuda.memory_allocated(device) / g,
+        "reserved_gb": torch.cuda.memory_reserved(device) / g,
+        "max_allocated_gb": torch.cuda.max_memory_allocated(device) / g,
+        "max_reserved_gb": torch.cuda.max_memory_reserved(device) / g,
+    }
+
+
+def _reset_peak(device) -> None:
+    if str(device).startswith("cuda"):
+        torch.cuda.reset_peak_memory_stats(device)
+
+
 def cmd_bench(args) -> int:
     from rl import data, tasks
     from server.request import SamplingParams
@@ -240,6 +260,7 @@ def cmd_bench(args) -> int:
         arm = ("nanoserve", "hf")[k % 2]
         batch = rng.sample(probs, args.prompts)
         ids = [engine.tokenizer(p.prompt)["input_ids"] for p in batch]
+        _reset_peak(engine.device)
         _, st = arms[arm].generate(ids, args.group, params)
         _write(
             out / "warm.jsonl",
@@ -248,6 +269,7 @@ def cmd_bench(args) -> int:
                 "arm": arm,
                 "seconds": st.seconds,
                 "t": time.perf_counter() - t_warm,
+                "mem": _gpu_mem(engine.device),
             },
         )
         k += 1
@@ -258,6 +280,7 @@ def cmd_bench(args) -> int:
             torch.manual_seed(args.seed * 1000 + rnd)
             if str(engine.device).startswith("cuda"):
                 torch.cuda.synchronize()
+            _reset_peak(engine.device)
             comps, st = arms[arm].generate(ids, args.group, params)
             rec = {
                 "round": rnd,
@@ -278,6 +301,7 @@ def cmd_bench(args) -> int:
                     for i, c in enumerate(comps)
                 )
                 / len(comps),
+                "mem": _gpu_mem(engine.device),
             }
             _write(out / "bench.jsonl", rec)
             print(

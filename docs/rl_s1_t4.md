@@ -203,3 +203,28 @@ tests/test_rl_s1_t4.py.
      prefill transients (about 3.5 GB) come before its KV has grown. An
      out-of-memory error ends the part with a nonzero rc, which is item 7
      False and "not measured" by rule 4.
+
+### Note on the addendum (2026-12-24, before any run)
+
+**Readings and changes.** Two of the rules above are readings of the
+frozen text:
+- rule 3's chain-down reading of "within 0.01 of a lower rate's reward";
+- rule 1's gate at 6.0, which "band [1.5, 6.0]" permits.
+
+The rest are changes made before the run, not readings:
+- rule 1's "out of band" verdict;
+- rule 2's handling of a run cut short;
+- rule 3's gap-fills (collapsed rates take no part; an incomplete run
+  counts as collapsed);
+- rule 4's verdicts ("not measured"; "the loop not measured").
+
+**Memory, more precisely:**
+- **Left out of the table:**
+  - the CUDA, cuBLAS and Triton context, about 0.4 GB, which puts the decode
+    peak near 12.6 GB;
+  - the caching allocator's fragmentation from HF's per-step cache growth,
+    which can hold reserved memory 0.5-1.5 GB above allocated.
+- **Now recorded:** the bench part records each batch's allocated and
+  reserved memory, and their peaks, on the rollout device (rl/run.py). The
+  scorer reports each arm's highest reserved peak without scoring it.
+- **Allocator settings:** left at their defaults.
