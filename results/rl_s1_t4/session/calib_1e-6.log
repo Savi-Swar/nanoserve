@@ -1,0 +1,48 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:11,  4.02it/s]Loading weights:  84%|████████▍ | 245/290 [00:00<00:00, 889.16it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 740.59it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:37,  2.95it/s]Loading weights:  76%|███████▌  | 219/290 [00:00<00:00, 646.38it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 548.54it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 1156.55it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 1250.58it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 1244.85it/s]
+/tmp/nanoserve/rl/train.py:226: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot["loss"] += float(loss)
+step 0 reward 0.166 acc 0.166 len 200 roll 29.0s train 44.7s sync 0.21s
+step 1 reward 0.197 acc 0.197 len 195 roll 26.8s train 37.9s sync 0.29s
+step 2 reward 0.188 acc 0.188 len 196 roll 26.7s train 43.6s sync 0.29s
+step 3 reward 0.221 acc 0.221 len 202 roll 26.6s train 38.1s sync 0.29s
+step 4 reward 0.258 acc 0.258 len 196 roll 26.6s train 45.9s sync 0.29s
+step 5 reward 0.350 acc 0.350 len 205 roll 26.5s train 54.8s sync 0.29s
+step 6 reward 0.359 acc 0.359 len 216 roll 27.0s train 54.9s sync 0.29s
+step 7 reward 0.350 acc 0.350 len 199 roll 26.1s train 54.7s sync 0.29s
+step 8 reward 0.338 acc 0.338 len 211 roll 26.7s train 49.3s sync 0.29s
+step 9 reward 0.332 acc 0.332 len 212 roll 27.0s train 40.9s sync 0.29s
+step 10 reward 0.430 acc 0.430 len 201 roll 26.9s train 44.2s sync 0.29s
+step 11 reward 0.357 acc 0.357 len 213 roll 26.8s train 40.5s sync 0.29s
+step 12 reward 0.309 acc 0.309 len 211 roll 27.8s train 48.1s sync 0.29s
+step 13 reward 0.418 acc 0.418 len 194 roll 26.5s train 45.2s sync 0.27s
+step 14 reward 0.549 acc 0.549 len 174 roll 26.0s train 52.1s sync 0.29s
+step 15 reward 0.574 acc 0.574 len 180 roll 25.5s train 41.9s sync 0.29s
+step 16 reward 0.461 acc 0.461 len 175 roll 26.5s train 44.6s sync 0.29s
+step 17 reward 0.531 acc 0.531 len 165 roll 25.2s train 34.3s sync 0.29s
+step 18 reward 0.527 acc 0.527 len 162 roll 25.6s train 39.7s sync 0.29s
+step 19 reward 0.545 acc 0.545 len 169 roll 25.4s train 40.4s sync 0.29s
+step 20 reward 0.490 acc 0.490 len 186 roll 26.7s train 36.4s sync 0.29s
+step 21 reward 0.604 acc 0.604 len 171 roll 25.5s train 37.8s sync 0.29s
+step 22 reward 0.473 acc 0.473 len 184 roll 26.4s train 42.8s sync 0.29s
+step 23 reward 0.523 acc 0.523 len 185 roll 26.3s train 37.6s sync 0.29s
+step 24 reward 0.564 acc 0.564 len 179 roll 26.2s train 39.8s sync 0.29s
+step 25 reward 0.564 acc 0.564 len 188 roll 26.1s train 39.3s sync 0.29s
+step 26 reward 0.533 acc 0.533 len 172 roll 25.6s train 37.9s sync 0.29s
+step 27 reward 0.635 acc 0.635 len 171 roll 25.8s train 32.8s sync 0.29s
+step 28 reward 0.607 acc 0.607 len 173 roll 26.3s train 36.9s sync 0.29s
+step 29 reward 0.561 acc 0.561 len 169 roll 25.4s train 32.2s sync 0.29s

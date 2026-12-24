@@ -1099,7 +1099,8 @@
    "expr": [
     "j('results/spec_draft_hybrid.json')['results']['rewrite']['speedup']['mean']",
     "min([-j('results/fused_default/summary.json')['session']['cells'][c][o]['tpot_delta_ms'] for c in ('8','32') for o in ('vllm_first','nanoserve_first')])",
-    "j('results/spec_catchup_t4/summary.json')['items']['4']['rewrite']"
+    "j('results/spec_catchup_t4/summary.json')['items']['4']['rewrite']",
+    "j('results/rl_s1_t4/summary.json')['inloop']['step_ratio']"
    ],
    "fmt": "{:.2f}"
   },
@@ -5060,6 +5061,21 @@
     "-min(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['untouched']['mean'])",
     "max(j('results/tp_argmax_alt_t4/summary.json')['pairs_ms']['untouched']['mean'])"
    ],
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.86",
+   "expr": "j('results/rl_s1_t4/summary.json')['bench']['ratio_median']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.71",
+   "expr": "min(j('results/rl_s1_t4/summary.json')['bench']['ratio_by_round'])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.91",
+   "expr": "max(j('results/rl_s1_t4/summary.json')['bench']['ratio_by_round'])",
    "fmt": "{:.2f}"
   }
  ]

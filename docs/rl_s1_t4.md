@@ -228,3 +228,92 @@ The rest are changes made before the run, not readings:
   reserved memory, and their peaks, on the rollout device (rl/run.py). The
   scorer reports each arm's highest reserved peak without scoring it.
 - **Allocator settings:** left at their defaults.
+
+## The outcome (2026-12-24)
+
+Nothing above is edited.
+
+**The run:**
+- **Commit:** the session ran 4db1d7e0, the head Verifier 2 cleared. Main's
+  rl/, bench/rl_s1_summary.py and scripts/kaggle_rl_s1.py are the same bytes.
+- **Hardware and time:** Kaggle, two T4s, 2.75 session hours (the kernel log
+  runs from 1.2 s to 9,900.0 s). That is under the 3.1-5.1 h expected and the
+  5.6 h cap.
+- **Health:** every part ended with rc 0, and the tests passed (118).
+- **Files:** the raw output is in results/rl_s1_t4/session/ and equals the
+  kernel's own bundle. The scorer's output is results/rl_s1_t4/summary.json,
+  from `python -m bench.rl_s1_summary results/rl_s1_t4/session`.
+
+**Verdict: "nanoserve speeds up the loop."** All seven items hold.
+
+| Item | Predicted | Measured |
+|---|---|---|
+| 1. Base GSM8K | [0.30, 0.42] | 0.381 (95% CI 0.355 to 0.406) on 1,319 problems |
+| 2. Base MATH-500 | [0.05, 0.22] | 0.168 (95% CI 0.136 to 0.200) on 500 problems |
+| 3. Rollout speed | median R in [1.5, 6.0], ranges apart, each order at least 1.5 | median R 1.86, from 1.71 to 1.91 per round. nanoserve's batches ran 3,320 to 3,641 tok/s and HF's 1,813 to 1,958. The order medians are 1.86 and 1.86 |
+| 4. Same outputs | length ratio in [0.90, 1.10], accuracy gap at most 0.05 | length ratio 1.025 (HF 187.3 tokens a row, nanoserve 182.8); accuracy 0.169 (HF) and 0.168 |
+| 5. In the loop | step ratio in [1.2, 3.0], rollout ratio at least 1.5 | step ratio 1.34 (97.9 s on HF steps, 73.0 s on nanoserve steps); rollout ratio 1.74 (50.2 s and 28.9 s) |
+| 6. Weight sync | median at most 2.0 s and at most 5% of the median nanoserve step | 0.29 s, 0.4% |
+| 7. Ran as planned | every rc 0, tests pass, every record | every rc 0, 118 tests passed, 24 bench records, 24 steps |
+
+**Reading it:**
+- **The update is most of a step.**
+  - A nanoserve step spent 43.8 s on its update and 28.9 s on its rollout. An
+    HF step spent 47.4 s and 50.2 s.
+  - So a 1.74x faster rollout gives a 1.34x faster step. The GPU time per step
+    (both T4s) is 0.041 h on nanoserve and 0.054 h on HF.
+- **The 3.6 s gap in update time goes with rows trained.**
+  - HF's steps trained more rows: 368.7 a step against 337.5. A step trains
+    the 8 rows of every group whose rewards differ, so the count depends on
+    the policy at that point in the run and on the backend's own samples.
+  - Update time per trained row was 0.129 s on HF steps and 0.130 s on
+    nanoserve steps. Each figure is the arm's total update time over its
+    total rows trained, across steps 1-23.
+  - The backend alternates in blocks of 3 steps, so each arm trains through
+    different stretches of the run. The session doesn't separate the
+    policy's state from the backend.
+- **The rollout ratio in the loop (1.74) is below the bench's (1.86).**
+  - Rows in the loop were longer: 240.5 tokens on HF steps and 235.9 on
+    nanoserve steps, against 187.3 and 182.8 in the bench.
+  - The policy also changed under the loop. The session doesn't separate
+    the two.
+- **GPU 1 ran at its power cap.**
+  - Over the whole bench part, model loading and warm-up included, it
+    reported the software power cap in 1,100 of 1,206 one-second samples.
+  - The median clock was 960 MHz, at a median 64.8 W of the 70 W power limit
+    nvidia-smi.log shows.
+  - Both arms ran under the cap, interleaved, so the ratio is for a
+    power-capped T4.
+- **Memory on GPU 1 stayed under the limit.**
+  - Peak reserved memory was 12.87 GB, the same in every batch, since both
+    engines stay resident.
+  - Peak allocated memory was 6.99 GB in nanoserve batches and 11.03 to
+    11.22 GB in HF batches.
+  - The addendum's estimate of about 12.6 GB was close. No out-of-memory
+    error occurred.
+
+**Calibration (exploratory; training reward only; one seed per rate):**
+
+| Learning rate | Reward, steps 20-29 | Best 5-step mean | Mean length, steps 20-29 | Collapsed |
+|---|---|---|---|---|
+| 1e-6 | 0.555 | 0.581 | 177.8 | no |
+| 3e-6 | 0.603 | 0.636 | 231.3 | no |
+| 1e-5 | 0.458 | 0.552 | 257.8 | no |
+
+- **The frozen rule picks 3e-6.** It beats 1e-6 by 0.047, more than 0.01.
+  Session 2 uses 3e-6.
+- **All three rates raised training reward from 0.17 at step 0.**
+  - At 1e-5, reward fell to 0.04 at step 1, with a mean length of 63 tokens.
+    It recovered at step 2 and ended lowest.
+  - At 3e-6, the mean length fell to 140 at step 13 and rose to 246 at
+    step 29.
+- **Training reward is not a held-out score.** It is exact-match accuracy on
+  the step's own prompts, sampled at temperature 1. The step-0 reward (0.17)
+  and the greedy held-out GSM8K accuracy (0.381) measure different things.
+
+**Limits the run adds:**
+- **The calibration is thin.** It is one session with one seed per rate, and
+  it reads no held-out set.
+- **The sampler-trainer gap is still unmeasured.** The engine returns no
+  sampling log-probs. Adding them comes before session 2.
+- **Session 2 hasn't started.** It waits for the weekly Kaggle reset on 12-26.
