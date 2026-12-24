@@ -116,7 +116,10 @@ def agreement(doc: dict | None, a: str, b: str, c: int) -> int | None:
 def kernel_ratio(sweep: dict | None, shared: int = 320) -> dict | None:
     for row in (sweep or {}).get("rows", []):
         if (row["ctx"], row["B"], row["shared"]) == (396, 32, shared):
-            t, f = row["ms_per_step"][SERVED_TC], row["ms_per_step"][SERVED_PH]
+            t = row.get("ms_per_step", {}).get(SERVED_TC)
+            f = row.get("ms_per_step", {}).get(SERVED_PH)
+            if t is None or f is None:
+                return None
             return {
                 "tc_ms": t["mean"],
                 "per_head_ms": f["mean"],
@@ -145,7 +148,7 @@ def step_saves(f1: dict | None, f3: dict | None) -> dict | None:
     }
 
 
-def score(d: dict) -> dict:
+def score(d: dict, pinned: str | None = None) -> dict:
     setup = d.get("setup.result") or {}
     correct = (d.get("cuda.result") or {}).get("rc") == 0 and bool(
         (d.get("attn_correct") or {}).get("all_pass")
@@ -172,8 +175,13 @@ def score(d: dict) -> dict:
     def each(key, test):
         return all(per[o][key] is not None and test(per[o][key]) for o in ORDERS)
 
-    clean = bool(re.fullmatch(r"[0-9a-f]{40}", setup.get("sha") or "")) and (
-        setup.get("rc_checkout") == 0
+    clean = (
+        bool(re.fullmatch(r"[0-9a-f]{40}", setup.get("sha") or ""))
+        and setup.get("sha") == pinned
+        and setup.get("dirty") == ""
+        and setup.get("rc_checkout") == 0
+        and setup.get("rc_sync") == 0
+        and setup.get("rc_vllm") == 0
     )
     complete = clean and all(per[o]["complete"] for o in ORDERS)
     items = {
@@ -212,15 +220,17 @@ def score(d: dict) -> dict:
         "step_b32_ctx396": ss,
         "orders": per,
         "sha": setup.get("sha"),
+        "pinned": pinned,
     }
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
+    ap.add_argument("--pinned", required=True, help="the cleared commit, 40 hex")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
-    s = score(load_dir(a.dir))
+    s = score(load_dir(a.dir), a.pinned)
     text = json.dumps(s, indent=1)
     if a.out:
         Path(a.out).write_text(text + "\n")
