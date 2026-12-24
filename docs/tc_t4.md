@@ -128,3 +128,26 @@ the README records that with the measured attention share of the step.
 - **Not bit-exact.** The tensor-core kernel rounds the probabilities and V
   to fp16 before its dots. Item 9 reports how often the text matches; the
   token-exactness tests cover the per-head kernel only.
+
+## Addendum (2026-12-25, before the pin): vLLM at its best on this workload
+
+The bands and items above are unchanged. Control asked that the vLLM arm be
+vLLM at its best on the shared-prefix workload: automatic prefix caching on,
+and any cascade or shared-prefix option vLLM supports on a T4. Checked
+against vLLM 0.34.0's source at its release tag:
+
+- **Prefix caching is on.** `bench.compare` starts vLLM with its default,
+  automatic prefix caching on; `--no-enable-prefix-caching` is passed only
+  for the separate cache-off arms, which this session does not run.
+- **No cascade attention exists to turn on.** In 0.34.0 the model config's
+  `disable_cascade_attn` is marked deprecated with no effect, because
+  cascade attention has been removed (`vllm/config/model.py`).
+- **The T4's attention backend.** vLLM's FlashAttention backend requires
+  compute capability 8.0 or higher (`flash_attn.py`,
+  `supports_compute_capability`), and the T4 is 7.5. So vLLM serves a T4
+  with a backend that supports every capability, such as TRITON_ATTN. The
+  outcome reports the backend vLLM's own log names.
+
+So the vLLM arm here runs prefix caching, the only shared-prefix mechanism
+vLLM 0.34.0 offers on a T4.
+

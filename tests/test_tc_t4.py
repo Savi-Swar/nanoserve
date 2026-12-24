@@ -18,6 +18,9 @@ from bench import tc_t4_summary as s
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/tc_t4.md"
 SHA = "d" * 40
+# the prediction as first pushed (122a9101): later text only appends
+PUSHED_BYTES = 6713
+PUSHED_SHA256 = "54660b8f485b5b7cba893d9c3a8caa1509c419c2aebc06520a16a3de633f5665"
 
 
 def _runs(tps, n=3, text="a", tokens=4096):
@@ -451,3 +454,18 @@ def test_item_6_holds_at_exactly_1_15():
     out = s.score(d, SHA)
     assert out["orders"]["vllm_first"]["tc_vs_vllm_32"]["ratio"] == s.TARGET
     assert out["items"]["6"] and out["verdict"] == "met"
+
+
+def test_the_vllm_arm_caches_prefixes_and_the_pushed_doc_is_a_prefix():
+    import hashlib
+
+    args = compare.parse_args(
+        ["--servers", "vllm", "--engine", "paged_fused_graph_compiled"]
+    )
+    v = compare.server_spec("vllm", args, 32)
+    assert v.name == s.VLLM and "--no-enable-prefix-caching" not in v.cmd
+    head = DOC.read_bytes()[:PUSHED_BYTES]
+    assert hashlib.sha256(head).hexdigest() == PUSHED_SHA256
+    doc = " ".join(DOC.read_text().split())
+    assert "## Addendum (2026-12-25, before the pin): vLLM at its best" in doc
+    assert "cascade attention has been removed" in doc
