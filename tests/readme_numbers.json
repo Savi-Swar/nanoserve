@@ -971,7 +971,10 @@
   },
   {
    "text": "0.74",
-   "expr": "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==8 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==8 for r in c['runs'])/5)",
+   "expr": [
+    "(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused+tp2' and c['concurrency']==8 for r in c['runs'])/5)/(sum(r['tokens_per_s'] for c in j('results/compare_t4_tp.json')['cells'] if c['server']=='nanoserve/paged_fused' and c['concurrency']==8 for r in c['runs'])/5)",
+    "j('results/tp_local_argmax_t4/summary.json')['tpot_saved_by_round_ms']['round_1']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -4985,6 +4988,11 @@
   {
    "text": "55.81",
    "expr": "max([x for r in j('results/tp_local_argmax_t4/summary.json')['rounds'].values() for x in r['tpot_runs_ms']['off']])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.14",
+   "expr": "j('results/tp_local_argmax_t4/summary.json')['tpot_saved_by_round_ms']['round_2']",
    "fmt": "{:.2f}"
   }
  ]

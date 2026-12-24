@@ -903,19 +903,95 @@ def test_the_kernel_reading_outside_the_scorer():
     assert (
         f"{busy0[order[0]]:,.0f} MHz in the first run and {min(later):,.0f} to {max(later):,.0f} after"
     ) in out
+    # the later runs' clocks against their untouched kernel time, run by run
+    r2, r3 = order[1], order[2]
+    assert busy0[r2] < busy0[r3] and per_run[r2] < per_run[r3]
+    assert (
+        f"the second run took {per_run[r2]:.2f} ms at {busy0[r2]:,.0f} MHz, the third "
+        f"{per_run[r3]:.2f} ms at {busy0[r3]:,.0f} MHz"
+    ) in out
+    assert 'the evidence supports "the first run ran cooler and faster"' in out
+    # the label that keeps the reading out of the scored claims
+    assert "That is an explanation, not the scored result." in out
+
+
+def test_the_gather_paragraph_against_pr_109():
+    """Everything comparable matched PR 109's split-head run; the
+    all-reduce was faster too; no cause is claimed."""
+    out = " ".join(_out().split())
+    old = ROOT / "results" / "tp7b_gap" / "session"
+    a109 = json.loads((old / "step_on.json").read_text())
+    runs = {k: json.loads((SESS / f"{k}.json").read_text()) for k in s.STEPS}
+    for d in runs.values():
+        assert d["torch"] == a109["torch"]
+        for k in ("batch", "max_tokens", "num_blocks", "window_start", "window_steps"):
+            assert d["args"][k] == a109["args"][k]
+    assert f"torch {a109['torch']}" in out
+
+    def gather_kernels(d):
+        return [
+            (x["name"].split("(")[0], x["count"])
+            for x in d["ranks"]["0"]["window"]["top_kernels"]
+            if x["kind"] == "allgather"
+        ]
+
+    g = gather_kernels(a109)
+    assert (
+        g
+        == gather_kernels(runs["step_off_1"])
+        == [("ncclDevKernel_AllGather_RING_LL", 20)]
+    )
+    assert "(`ncclDevKernel_AllGather_RING_LL`, 20 launches in the window)" in out
+    logs = [(d / "nvidia-smi.log").read_text() for d in (SESS, old)]
+    drv = [re.search(r"Driver Version: *([\d.]+)", t).group(1) for t in logs]
+    topo = [re.search(r"^GPU0\t X \t(\w+)", t, re.M).group(1) for t in logs]
+    assert drv[0] == drv[1] and topo == ["PHB", "PHB"]
+    assert f"the driver ({drv[0]}) and the GPU topology (PHB)" in out
+    here = [
+        d["summary"][rk]["window_kind_ms"]["allreduce"]
+        for d in runs.values()
+        for rk in ("0", "1")
+    ]  # noqa: E501
+    then = [a109["summary"][rk]["window_kind_ms"]["allreduce"] for rk in ("0", "1")]
+    assert max(here) < max(then) and min(here) < min(then)
+    assert (
+        f"{min(here):.1f} to {max(here):.1f} ms a step across ranks and runs, against "
+        f"{min(then):.1f} and {max(then):.1f} ms"
+    ) in out
+    assert "The cause is not known." in out
+
+
+def test_the_switch_stays_off(monkeypatch):
+    """The doc's decision, and the code's default it describes."""
+    from server import tp_argmax
+
+    assert "**The switch stays off by default.**" in _out()
+    monkeypatch.delenv(tp_argmax.ENV, raising=False)
+    assert tp_argmax.local_argmax_on() is False
+    monkeypatch.setenv(tp_argmax.ENV, "")
+    assert tp_argmax.local_argmax_on() is False
+    assert (
+        "Off by default (NANOSERVE_TP_LOCAL_ARGMAX=1 turns it on)" in tp_argmax.__doc__
+    )
 
 
 def test_the_readme_states_both_verdicts():
-    readme = " ".join((ROOT / "README.md").read_text().split())
+    full = " ".join((ROOT / "README.md").read_text().split())
+    i = full.index("- **The local argmax for greedy steps under tensor parallel")
+    readme = full[i : full.index("- **On a 7B model on one L4", i)]  # the bullet
+    # the host and the model, in the bullet
+    assert "On Qwen2.5-7B on Kaggle's two T4s, nanoserve against itself" in readme
     sm = _summary()
     tp, ts = _served(sm, "tpot_runs_ms"), _served(sm, "tok_s_runs")
     g = sm["allgather_ms"]
+    r1, r2 = (sm["tpot_saved_by_round_ms"][k] for k in s.ROUNDS)
     assert (
         "The local argmax for greedy steps under tensor parallel is off by default"
         in readme
     )
     assert (
-        f"TPOT p50 fell {sm['tpot_saved_ms']:.2f} ms in both orders, to "
+        f"TPOT p50 fell {sm['tpot_saved_ms']:.2f} ms "
+        f"({r1:.2f} and {r2:.2f} by order), to "
         f"{min(tp[s.ON]):.2f} to {max(tp[s.ON]):.2f} ms from {min(tp[s.OFF]):.2f} to "
         f"{max(tp[s.OFF]):.2f}, and tok/s rose {sm['tok_s_ratio']:.3f}x"
     ) in readme
@@ -929,3 +1005,9 @@ def test_the_readme_states_both_verdicts():
         f"The prediction held {sm['items_hit']} of {len(sm['items'])} items" in readme
     )
     assert min(ts[s.ON]) > max(ts[s.OFF])
+    assert max(tp[s.ON]) < min(tp[s.OFF]) and "The ranges do not overlap." in readme
+    # the drift reading, stated as what the evidence points to, in its order
+    assert (
+        "The evidence points to the first (switch-off) run running cooler and "
+        "faster than the three after it."
+    ) in readme
