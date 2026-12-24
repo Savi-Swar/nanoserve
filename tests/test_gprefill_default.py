@@ -574,7 +574,9 @@ LATER = {
     "server/batched.py": (
         "ab7329db24865dfc9c42deb23813c8d98c5bb316",
         "_sample_batch takes token ids (a long tensor) from the local argmax"
-        " as the step's tokens; logits are sampled as before",
+        " as the step's tokens; greedy rows are the argmax as before, and"
+        " sampling rows draw in one vectorized call (_sample_rows) instead of"
+        " a loop; every pinned session decoded greedy",
     ),
     "server/tp_argmax.py": (
         "23699f00c44b0a8d0e5d27dcf3d08c8d74420fd5",
