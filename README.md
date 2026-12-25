@@ -1322,6 +1322,17 @@ generated or mapped to a committed result.
   0.5B is the smallest model that shares the tokenizer. Even a free
   catch-up step would not reach 1.8x. Reopening the row needs a draft that
   agrees with the target more often, or a cheaper target step.
+
+  **Reattempted on 2026-12-25 with a cheaper drafter, and missed again.** A
+  go/no-go check trained an EAGLE-style draft head, one decoder layer over
+  the 1.5B's own features, for 20 minutes and replayed speculative rounds
+  offline. It models to 1.39x on the code prompts against today's plain
+  step, under the 1.65x go line pushed before the run
+  ([the outcome](docs/spec_eagle_check_t4.md#outcome-2026-12-25)). A head
+  step costs 2.46 ms against the draft model's 6.08, but 68% of its first
+  drafts are accepted against the draft model's 92%. No engine served the
+  head, so the figure is a round model, and 20 minutes of training does not
+  bound a longer run.
 - **50 LoRA adapters under 5% is closed as missed on a T4 at rank 16.** The
   roadmap asks for 50 adapters hot-swapped at under 5% throughput cost. On
   one T4 with Qwen2.5-1.5B and 50 rank-16 adapters on q/k/v/o, the best
@@ -1410,9 +1421,10 @@ generated or mapped to a committed result.
   - **time to first token at concurrency 32:** no idea beyond the retries
     its closing session already ran ([ttft_repeat](docs/ttft_repeat.md)).
 
-  The 1.15x target against vLLM and speculative decoding's target are
-  being reattempted with new ideas, each behind a prediction pushed before
-  its run. Their old misses above stay as recorded. One idea for the 1.15x
+  The 1.15x target against vLLM is being reattempted with a new idea,
+  behind a prediction pushed before its run. Speculative decoding's target
+  was reattempted on 2026-12-25 and missed again (its row above). Their old
+  misses above stay as recorded. One idea for the 1.15x
   target was dropped before any GPU time: serving the grouped tensor-core
   attention kernel (flag 3) on the T4. The Triton version pinned here
   lowers a dot to tensor cores only on Ampere and later cards, and the T4

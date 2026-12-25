@@ -180,3 +180,78 @@ to pass, so more sessions are void and none becomes a go that was not one.
   draft accepted the same arithmetic gives more than 2x. So the cut is
   ruled out by the acceptance that session measured, not by the draft
   head's cost alone. The README's sentence now says so.
+
+## Outcome (2026-12-25)
+
+**No-go.** The session is valid, all six items held, and the head models to
+1.39x on the scored code prompts at its best draft length, 2. The go line
+is 1.65x. The 1.8x target is recorded as not reached by this drafter.
+
+One Kaggle T4 at the pinned commit (3834c36c, tag `spec-eagle-pin`), kernel
+version 1. The parts took 47.8 minutes by the wrapper's clock and the
+kernel 0.80 h by its log. The session's files are in
+`results/spec_eagle_check_t4/session`, scored by the frozen scorer into
+`results/spec_eagle_check_t4/summary.json`.
+
+| Item | Predicted | Measured | Held |
+| --- | --- | --- | --- |
+| 1. Complete | | 4,800 sequences, 1,268 s of training, 73 tests passed, 381 scored tokens replayed at every draft length | yes |
+| 2. Plain step, table off | 15.0 to 16.6 ms | 15.35 ms | yes |
+| 3. The table takes off | 0.6 to 1.8 ms | 1.18 ms | yes |
+| 4. Head step | 1.2 to 2.6 ms | 2.46 ms | yes |
+| 5. Tokens a round at draft length 4 | 1.8 to 3.4 | 2.27 | yes |
+| 6. Modelled speedup | 1.2x to 2.0x | 1.39x | yes |
+
+The prediction was a no-go at about 1.5x. The measured figure is lower.
+
+**Why it falls short.** The head is cheap, as predicted, and it agrees with
+the target too rarely.
+
+- A head step is 2.46 ms against the draft model's 6.08 ms.
+- On the scored code prompts 68% of first drafts are accepted (126 of 186
+  rounds at draft length 2) and 57% of second drafts (71 of 125). The
+  draft model's first drafts are accepted 92% of the time.
+- A round at draft length 4 yields 2.27 tokens. The draft model's yields
+  4.14.
+- So the shortest draft is the best one: 1.39x at draft length 2, then
+  1.34x, 1.22x, 1.13x and 1.04x at 3 to 6. A round at 2 costs 20.94 ms for
+  2.05 tokens. A go at that length needed 2.44 of its 3 possible tokens.
+- The current drafter models to about 1.43x on the same baseline. This
+  head, as trained, is below the drafter it would replace.
+
+**The verdict does not hang on the head's cost.** With the head step at
+1.2 ms, the bottom of item 4's band, and the same acceptance, the model
+gives at most 1.59x (at draft length 3).
+
+**The baseline was steady.** The table-on plain step was 14.17 ms before
+the other cells and 14.25 ms after them, 0.55% apart. Scored by the second
+cell the figure is still 1.39x.
+
+**Reported, not scored.**
+
+- Against the table-off plain step, the 1.53x row's arm: 1.50x.
+- The other groups, each at its own best draft length: held-out code
+  1.43x, held-out SQL 1.52x, held-out prose 1.06x, the scored rewrite
+  prompts 1.32x, the scored prose prompts 0.95x.
+- Tokens a round on the scored code prompts at draft length 4, read after
+  5, 10, 15 and 20 minutes of training: 1.84, 2.12, 2.20, 2.27. The last
+  five minutes added 0.07.
+- The training set was 889,288 positions, seen 11 times in 2,322 steps.
+  The head has 51.5 million parameters. The teacher-forced features gave
+  back 99.91% of all generated tokens and every scored one.
+- The GPU during the cost cells: 48 of the 49 samples taken under load
+  show the software power cap, the usual state of a T4 in these sessions,
+  at an SM clock of 930 to 1,575 MHz. No sample shows a thermal reason.
+
+**What this does and does not say.** The limits above stand. The figure is
+a round model, not a served measurement. The training was 20 minutes at
+one learning rate and one seed, and a no-go does not bound a longer run:
+the curve above was still rising when training stopped. What it does say
+is that this head at this budget is under both the go line and the
+current drafter, so no longer training run and no engine work is started
+on this result. The 1.8x row stays closed as missed, with this attempt
+beside it in the README.
+
+**Budget.** Predicted about 1.1 h; the kernel ran 0.80 h. By part: setup
+0.9 minutes, tests 2.0, costs 1.3, dry 2.7, check 40.9 (1,039 s of data,
+1,268 s of training, 129 s for the final replays).

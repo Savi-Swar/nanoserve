@@ -1,0 +1,34 @@
+{
+ "picked": {
+  "code": {
+   "available": 20022,
+   "train": 64,
+   "held": 4
+  },
+  "sql": {
+   "available": 78577,
+   "train": 32,
+   "held": 4
+  },
+  "prose": {
+   "available": 10544,
+   "train": 32,
+   "held": 4
+  }
+ },
+ "train_sequences": 128,
+ "train_near_scored": 0,
+ "train_positions": 23563,
+ "train_generated": 16384,
+ "held_sequences": {
+  "held_code": 4,
+  "held_sql": 4,
+  "held_prose": 4,
+  "scored_code": 3,
+  "scored_rewrite": 3,
+  "scored_prose": 3
+ },
+ "teacher_forced_agreement": 0.99920654296875,
+ "teacher_forced_agreement_scored": 1.0,
+ "seconds": 59.0
+}

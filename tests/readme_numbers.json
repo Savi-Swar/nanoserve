@@ -441,7 +441,8 @@
    "expr": [
     "rx(S, r'reserve (\\d+)% vs paged')",
     "[s for s in j('results/stepprof_t4_spec.json')['summary'] if s['engine']=='spec_cont' and s['B']==1][0]['tok_s']['mean']",
-    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))"
+    "(sum(r['ttft_p50_ms'] for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/gprefill_t4_short_vllm_on.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))",
+    "100*j('results/spec_eagle_check_t4/session/check/result.json')['replay']['scored_code']['2']['accept_at'][0][0]/j('results/spec_eagle_check_t4/session/check/result.json')['replay']['scored_code']['2']['accept_at'][0][1]"
    ],
    "fmt": "{:.0f}"
   },
@@ -801,7 +802,8 @@
     "j('results/weight_quant.json')['args']['steps']",
     "j('results/stepprof_t4_spec.json')['args']['steps']",
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['8']['vllm_first']['equal']",
-    "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['8']['nanoserve_first']['equal']"
+    "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['8']['nanoserve_first']['equal']",
+    "j('results/spec_eagle_check_t4/session/check/result.json')['args']['train_seconds']/60"
    ],
    "fmt": "{:.0f}"
   },
@@ -1639,7 +1641,8 @@
    "text": "92",
    "expr": [
     "(sum(r['ttft_p50_ms'] for c in j('results/compare_t4_prefix_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/5)",
-    "sum([r['ttft_p50_ms'] for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==32 for r in x['runs']])/5"
+    "sum([r['ttft_p50_ms'] for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' and x['concurrency']==32 for r in x['runs']])/5",
+    "100*j('results/spec_compile_t4/session/cc/summary.json')['groups']['code']['survival']['s'][0]"
    ],
    "fmt": "{:.0f}"
   },
@@ -5076,6 +5079,26 @@
   {
    "text": "1.91",
    "expr": "max(j('results/rl_s1_t4/summary.json')['bench']['ratio_by_round'])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.39",
+   "expr": "j('results/spec_eagle_check_t4/summary.json')['model']['speedup']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "1.65",
+   "expr": "j('results/spec_eagle_check_t4/summary.json')['go']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "2.46",
+   "expr": "j('results/spec_eagle_check_t4/summary.json')['costs']['head_step_ms']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "6.08",
+   "expr": "j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['costs']['draft_step_ms']['median']",
    "fmt": "{:.2f}"
   }
  ]
