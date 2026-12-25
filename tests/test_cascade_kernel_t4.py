@@ -1192,4 +1192,10 @@ def test_the_doc_names_the_session_as_the_wrapper_runs_it():
     assert "8 query rows for the 6 heads of a group" in doc
     assert "It is not a served result and changes no README row." in doc
     readme = (ROOT / "README.md").read_text()
-    assert "cascade_kernel_t4" not in readme
+    # no README row: the session's one mention is the outcome link in the
+    # dated reattempt paragraph beside the old miss, outside every table
+    assert readme.count("cascade_kernel_t4") <= 1
+    for line in readme.splitlines():
+        if "cascade_kernel_t4" in line:
+            assert not line.lstrip().startswith("|")
+            assert "docs/cascade_kernel_t4.md#outcome-2026-12-25" in line

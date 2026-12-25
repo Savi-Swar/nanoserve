@@ -1,0 +1,70 @@
+[{"stream_name":"stdout","time":3.650744359,"data":"\n"}
+,{"stream_name":"stdout","time":3.650791738,"data":"$ git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve-repro  [0.0 min]\n"}
+,{"stream_name":"stdout","time":5.372090582,"data":"\n"}
+,{"stream_name":"stdout","time":5.372121786,"data":"$ git fetch -q origin  [0.0 min]\n"}
+,{"stream_name":"stdout","time":5.536789971,"data":"\n"}
+,{"stream_name":"stdout","time":5.536835514,"data":"$ git checkout -q 2730ee93a22c27700426187d98f0bb71490a7aa3  [0.0 min]\n"}
+,{"stream_name":"stdout","time":5.601109295,"data":"\n"}
+,{"stream_name":"stdout","time":5.601149917,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":11.078746266,"data":"\n"}
+,{"stream_name":"stdout","time":11.078780737,"data":"$ uv sync -q --python 3.12  [0.1 min]\n"}
+,{"stream_name":"stdout","time":52.898610635,"data":"\n"}
+,{"stream_name":"stdout","time":52.898660090999996,"data":"$ uv venv -q --python 3.12 /kaggle/working/venv-vllm \u0026\u0026 uv pip install -q --python /kaggle/working/venv-vllm/bin/python vllm==0.34.0  [0.8 min]\n"}
+,{"stream_name":"stdout","time":159.61186615,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":159.61192971,"data":"{\"sha\":\"2730ee93a22c27700426187d98f0bb71490a7aa3\",\"model\":\"Qwen/Qwen2.5-1.5B-Instruct\",\"dirty\":\"\",\"rc_checkout\":0,\"rc_sync\":0,\"rc_vllm\":0,\"nanoserve\":\"2.15.0+cu132 5.25.1 Tesla T4\",\"vllm\":\"0.34.0 2.14.0+cu130\",\"nvidia_smi\":\"Tesla T4, 15360 MiB, 580.178.04, 1590 MHz, 70.00 W\\nTesla T4, 15360 MiB, 580.178.04, 1590 MHz, 70.00 W\",\"nproc\":4,\"nproc_cmd\":\"4\",\"minutes\":2.6}\n"}
+,{"stream_name":"stdout","time":159.611941434,"data":"===END===\n"}
+,{"stream_name":"stdout","time":159.611946628,"data":"bundle /kaggle/working/out.tar.gz: 0 KB\n"}
+,{"stream_name":"stdout","time":159.61195122,"data":"\n"}
+,{"stream_name":"stdout","time":159.611955945,"data":"$ .venv/bin/python -m pytest -q -rs --junitxml /kaggle/working/out/cuda_tests.xml tests/test_cascade_kernel.py -k 'not matches_the_reference and not low_precision and not prefix_modes' 2\u003e\u00261 | tee /kaggle/working/out/cuda_tests.txt; exit ${PIPESTATUS[0]}  [2.6 min]\n"}
+,{"stream_name":"stdout","time":177.222892479,"data":"....                                                                     [100%]\n"}
+,{"stream_name":"stdout","time":177.222931891,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":177.222936229,"data":"tests/test_cascade_kernel.py::test_kernel_shorter_declared_prefix_gives_the_same_attention\n"}
+,{"stream_name":"stdout","time":177.222941072,"data":"  /tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":177.22296416,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":177.22296953,"data":"\n"}
+,{"stream_name":"stdout","time":177.222974525,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":177.222979256,"data":"4 passed, 93 deselected, 1 warning in 16.45s\n"}
+,{"stream_name":"stdout","time":178.339025683,"data":"===RESULT cuda===\n"}
+,{"stream_name":"stdout","time":178.339058529,"data":"{\"rc\":0,\"pytest_rc\":0,\"tests\":4,\"failures\":0,\"errors\":0,\"skipped\":0,\"tail\":\"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n4 passed, 93 deselected, 1 warning in 16.45s\",\"minutes\":2.9}\n"}
+,{"stream_name":"stdout","time":178.339083946,"data":"===END===\n"}
+,{"stream_name":"stdout","time":178.339087305,"data":"bundle /kaggle/working/out.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":178.339089775,"data":"\n"}
+,{"stream_name":"stdout","time":178.339093167,"data":"$ .venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 320 0 --batches 32 --variants cs_M16_L32_p2_w4 cs_M16_L32_p5_w4 cs_M16_L32_p10_w4 cs_M16_L64_p5_w4 cs_M32_L32_p10_w4 cs_M32_L64_p5_w4 cs_M64_L32_p10_w4 cb_M8_L32_p2_w4 cb_M8_L32_p5_w4 cb_M8_L64_p5_w8 cb_M16_L16_p10_w4 cb_M16_L32_p5_w8 cb_M16_L32_p10_w8 cb_M32_L16_p10_w8 gb_L32_w4 gb_L64_w4 gb_L64_w8 gb_L128_w8 --out /kaggle/working/out/cascade_sweep.json 2\u003e\u00261 | tee /kaggle/working/out/cascade_sweep.log; exit ${PIPESTATUS[0]}  [2.9 min]\n"}
+,{"stream_name":"stdout","time":184.40127164,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":184.401315118,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":584.982445818,"data":"shared=320 ctx=396 B=32 auto S=1: unfused_s1 7.430; fused_s1 5.153; cs_M16_L32_p2_w4_s1 5.678; cs_M16_L32_p5_w4_s1 4.971; cs_M16_L32_p10_w4_s1 5.136; cs_M16_L64_p5_w4_s1 4.420; cs_M32_L32_p10_w4_s1 5.723; cs_M32_L64_p5_w4_s1 13.738; cs_M64_L32_p10_w4_s1 7.082; cb_M8_L32_p2_w4_s1 39.050; cb_M8_L32_p5_w4_s1 39.906; cb_M8_L64_p5_w8_s1 25.611; cb_M16_L16_p10_w4_s1 10.881; cb_M16_L32_p5_w8_s1 14.009; cb_M16_L32_p10_w8_s1 14.597; cb_M32_L16_p10_w8_s1 14.764; gb_L32_w4_s1 52.055; gb_L64_w4_s1 328.064; gb_L64_w8_s1 41.225; gb_L128_w8_s1 390.051; fused_gqa_s1 7.793; attn_only_s1 5.025; best cs_M16_L64_p5_w4_s1\n"}
+,{"stream_name":"stdout","time":625.222842849,"data":"shared=0 ctx=80 B=32 auto S=1: unfused_s1 3.524; fused_s1 2.085; cs_M16_L32_p2_w4_s1 2.576; cs_M16_L32_p5_w4_s1 2.651; cs_M16_L32_p10_w4_s1 2.795; cs_M16_L64_p5_w4_s1 2.669; cs_M32_L32_p10_w4_s1 3.055; cs_M32_L64_p5_w4_s1 2.867; cs_M64_L32_p10_w4_s1 3.174; cb_M8_L32_p2_w4_s1 2.555; cb_M8_L32_p5_w4_s1 2.744; cb_M8_L64_p5_w8_s1 2.833; cb_M16_L16_p10_w4_s1 2.920; cb_M16_L32_p5_w8_s1 2.813; cb_M16_L32_p10_w8_s1 3.056; cb_M32_L16_p10_w8_s1 3.040; gb_L32_w4_s1 12.178; gb_L64_w4_s1 93.646; gb_L64_w8_s1 12.088; gb_L128_w8_s1 97.810; fused_gqa_s1 2.458; attn_only_s1 1.929; best attn_only_s1\n"}
+,{"stream_name":"stdout","time":768.046913475,"data":"shared=0 ctx=396 B=32 auto S=1: unfused_s1 7.751; fused_s1 6.320; cs_M16_L32_p2_w4_s1 6.875; cs_M16_L32_p5_w4_s1 6.933; cs_M16_L32_p10_w4_s1 7.137; cs_M16_L64_p5_w4_s1 7.020; cs_M32_L32_p10_w4_s1 7.345; cs_M32_L64_p5_w4_s1 7.159; cs_M64_L32_p10_w4_s1 7.521; cb_M8_L32_p2_w4_s1 6.791; cb_M8_L32_p5_w4_s1 7.097; cb_M8_L64_p5_w8_s1 7.128; cb_M16_L16_p10_w4_s1 7.216; cb_M16_L32_p5_w8_s1 7.069; cb_M16_L32_p10_w8_s1 7.415; cb_M32_L16_p10_w8_s1 7.353; gb_L32_w4_s1 53.249; gb_L64_w4_s1 328.571; gb_L64_w8_s1 42.659; gb_L128_w8_s1 390.536; fused_gqa_s1 7.818; attn_only_s1 6.235; best attn_only_s1\n"}
+,{"stream_name":"stdout","time":768.083995439,"data":"wrote /kaggle/working/out/cascade_sweep.json\n"}
+,{"stream_name":"stdout","time":772.165064158,"data":"===RESULT cascade_sweep===\n"}
+,{"stream_name":"stdout","time":772.165095049,"data":"{\"rc\":0,\"minutes\":12.8,\"cmd\":\".venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 320 0 --batches 32 --variants cs_M16_L32_p2_w4 cs_M16_L32_p5_w4 cs_M16_L32_p10_w4 cs_M16_L64_p5_w4 cs_M32_L32_p10_w4 cs_M32_L64_p5_w4 cs_M64_L32_p10_w4 cb_M8_L32_p2_w4 cb_M8_L32_p5_w4 cb_M8_L64_p5_w8 cb_M16_L16_p10_w4 cb_M16_L32_p5_w8 cb_M16_L32_p10_w8 cb_M32_L16_p10_w8 gb_L32_w4 gb_L64_w4 gb_L64_w8 gb_L128_w8 --out /kaggle/working/out/cascade_sweep.json\",\"env\":{}}\n"}
+,{"stream_name":"stdout","time":772.165171509,"data":"===END===\n"}
+,{"stream_name":"stdout","time":772.165176145,"data":"bundle /kaggle/working/out.tar.gz: 9 KB\n"}
+,{"stream_name":"stdout","time":772.165180161,"data":"\n"}
+,{"stream_name":"stdout","time":772.165183993,"data":"$ { PICK=$(.venv/bin/python -m bench.cascade_kernel_summary --pick /kaggle/working/out/cascade_sweep.json) \u0026\u0026 echo \"pick: $PICK\" \u0026\u0026 .venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 320 0 --batches 32 --variants \"$PICK\" --repeats 15 --out /kaggle/working/out/cascade_confirm.json; } 2\u003e\u00261 | tee /kaggle/working/out/cascade_confirm.log; exit ${PIPESTATUS[0]}  [12.8 min]\n"}
+,{"stream_name":"stdout","time":772.223403126,"data":"pick: cs_M16_L64_p5_w4\n"}
+,{"stream_name":"stdout","time":777.877406534,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":777.877439236,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":789.004277313,"data":"shared=320 ctx=396 B=32 auto S=1: unfused_s1 6.842; fused_s1 5.185; cs_M16_L64_p5_w4_s1 4.562; fused_gqa_s1 7.729; attn_only_s1 5.084; best cs_M16_L64_p5_w4_s1\n"}
+,{"stream_name":"stdout","time":793.507873663,"data":"shared=0 ctx=80 B=32 auto S=1: unfused_s1 3.515; fused_s1 2.105; cs_M16_L64_p5_w4_s1 2.725; fused_gqa_s1 2.482; attn_only_s1 1.958; best attn_only_s1\n"}
+,{"stream_name":"stdout","time":806.86016433,"data":"shared=0 ctx=396 B=32 auto S=1: unfused_s1 8.012; fused_s1 6.448; cs_M16_L64_p5_w4_s1 7.106; fused_gqa_s1 8.012; attn_only_s1 6.340; best attn_only_s1\n"}
+,{"stream_name":"stdout","time":806.885292073,"data":"wrote /kaggle/working/out/cascade_confirm.json\n"}
+,{"stream_name":"stdout","time":810.834659679,"data":"===RESULT cascade_confirm===\n"}
+,{"stream_name":"stdout","time":810.834707252,"data":"{\"rc\":0,\"minutes\":13.5,\"cmd\":\"{ PICK=$(.venv/bin/python -m bench.cascade_kernel_summary --pick /kaggle/working/out/cascade_sweep.json) \u0026\u0026 echo \\\"pick: $PICK\\\" \u0026\u0026 .venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 320 0 --batches 32 --variants \\\"$PICK\\\" --repeats 15 --out /kaggle/working/out/cascade_confirm.json; }\",\"env\":{}}\n"}
+,{"stream_name":"stdout","time":810.834717647,"data":"===END===\n"}
+,{"stream_name":"stdout","time":810.83472301,"data":"bundle /kaggle/working/out.tar.gz: 13 KB\n"}
+,{"stream_name":"stdout","time":810.842513569,"data":"===RESULT done===\n"}
+,{"stream_name":"stdout","time":810.842532175,"data":"{\"parts\":[\"setup\",\"cuda\",\"cascade_sweep\",\"cascade_confirm\"],\"rc\":{\"cuda\":0,\"cascade_sweep\":0,\"cascade_confirm\":0},\"minutes\":13.5}\n"}
+,{"stream_name":"stdout","time":810.84253972,"data":"===END===\n"}
+,{"stream_name":"stdout","time":810.842544715,"data":"bundle /kaggle/working/out.tar.gz: 13 KB\n"}
+,{"stream_name":"stdout","time":810.842566137,"data":"\n"}
+,{"stream_name":"stdout","time":810.842570961,"data":"ALL DONE in 13.5 min; bundle at /kaggle/working/out.tar.gz\n"}
+,{"stream_name":"stdout","time":812.883119197,"data":"\n"}
+,{"stream_name":"stdout","time":812.883172748,"data":"repro_t4 rc=0 in 13.5 min\n"}
+,{"stream_name":"stderr","time":815.357491107,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":815.357550541,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":815.674078205,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":815.67410419,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":816.920294444,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":818.047915436,"data":"[NbConvertApp] Writing 299762 bytes to __results__.html\n"}
+]

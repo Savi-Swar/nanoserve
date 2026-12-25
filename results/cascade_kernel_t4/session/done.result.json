@@ -1,0 +1,14 @@
+{
+ "parts": [
+  "setup",
+  "cuda",
+  "cascade_sweep",
+  "cascade_confirm"
+ ],
+ "rc": {
+  "cuda": 0,
+  "cascade_sweep": 0,
+  "cascade_confirm": 0
+ },
+ "minutes": 13.5
+}
