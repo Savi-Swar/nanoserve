@@ -1,0 +1,253 @@
+[{"stream_name":"stdout","time":1.218837372,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":1.218881274,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.218888789,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.218893392,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":1.218898006,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":1.220851406,"data":"\n"}
+,{"stream_name":"stdout","time":1.22086791,"data":"$ nvidia-smi  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.259443316,"data":"Fri Dec 25 01:46:18 2026       \n"}
+,{"stream_name":"stdout","time":1.259467517,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.2594732849999999,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.259477534,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.259481831,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.259486271,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.259490081,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.259493803,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.318100397,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.318125746,"data":"| N/A   48C    P8             12W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.318131199,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.3181356370000001,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.3181395519999999,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.3181432339999999,"data":"| N/A   52C    P8             13W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.318146984,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.318150859,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.318739411,"data":"\n"}
+,{"stream_name":"stdout","time":1.3187511889999999,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.318756004,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.318760849,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.318765255,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.318769823,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.32033737,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.3203626800000001,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.687938349,"data":"\n"}
+,{"stream_name":"stdout","time":1.687974698,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":7.367519204,"data":"\n"}
+,{"stream_name":"stdout","time":7.367557462,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":9.487882174,"data":"\n"}
+,{"stream_name":"stdout","time":9.487913019,"data":"$ git checkout -q 3834c36c667d6ec24ab5d48e3662d504e7b1c9a8 \u0026\u0026 git log --oneline -1  [0.1 min]\n"}
+,{"stream_name":"stdout","time":9.828164493,"data":"3834c36c Spec decoding: go/no-go check for an EAGLE-style draft head (frozen prediction) (#125)\n"}
+,{"stream_name":"stdout","time":9.85348917,"data":"\n"}
+,{"stream_name":"stdout","time":9.853514521,"data":"$ uv sync -q --python 3.12  [0.1 min]\n"}
+,{"stream_name":"stdout","time":55.507027048,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":55.507080104,"data":"{\"sha\":\"3834c36c667d6ec24ab5d48e3662d504e7b1c9a8\",\"sha_pinned\":\"3834c36c667d6ec24ab5d48e3662d504e7b1c9a8\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"gpu\":\"Tesla T4\",\"nproc\":\"4\",\"minutes\":0.9}\n"}
+,{"stream_name":"stdout","time":55.507088358,"data":"===END===\n"}
+,{"stream_name":"stdout","time":55.50963737,"data":"bundle /kaggle/working/nanoserve_spec_eagle_t4.tar.gz: 1 KB\n"}
+,{"stream_name":"stdout","time":55.509657952,"data":"\n"}
+,{"stream_name":"stdout","time":55.509661564,"data":"$ .venv/bin/python -m pytest -q -rfEs tests/test_spec_eagle.py tests/test_spec_draft_graph.py  [0.9 min]\n"}
+,{"stream_name":"stdout","time":175.800021991,"data":"........................................................................ [ 98%]\n"}
+,{"stream_name":"stdout","time":176.211680726,"data":".                                                                        [100%]\n"}
+,{"stream_name":"stdout","time":176.211712246,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":176.211736115,"data":"tests/test_spec_eagle.py::test_collect_writes_what_the_naive_engine_writes\n"}
+,{"stream_name":"stdout","time":176.211741728,"data":"tests/test_spec_eagle.py::test_head_inputs_pair_a_feature_with_the_token_after_it\n"}
+,{"stream_name":"stdout","time":176.211747328,"data":"tests/test_spec_eagle.py::test_batches_cover_every_sequence_once\n"}
+,{"stream_name":"stdout","time":176.211752613,"data":"tests/test_spec_eagle.py::test_the_check_runs_end_to_end_and_the_loss_falls\n"}
+,{"stream_name":"stdout","time":176.211757283,"data":"tests/test_spec_eagle.py::test_training_by_the_clock_writes_the_curve\n"}
+,{"stream_name":"stdout","time":176.211761814,"data":"tests/test_spec_eagle.py::test_the_same_seed_gives_the_same_replay\n"}
+,{"stream_name":"stdout","time":176.211766421,"data":"tests/test_spec_eagle.py::test_the_same_seed_gives_the_same_replay\n"}
+,{"stream_name":"stdout","time":176.211770861,"data":"tests/test_spec_eagle.py::test_run_filters_on_every_scored_prompt_and_trains_on_the_training_data\n"}
+,{"stream_name":"stdout","time":176.211775483,"data":"tests/test_spec_eagle.py::test_a_pick_that_ignores_the_scored_prompts_shows_in_the_result\n"}
+,{"stream_name":"stdout","time":176.21178015,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/utils/output_capturing.py:361: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2Model.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":176.211807103,"data":"    outputs = func(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":176.211810279,"data":"\n"}
+,{"stream_name":"stdout","time":176.211813262,"data":"tests/test_spec_eagle.py: 3 warnings\n"}
+,{"stream_name":"stdout","time":176.211829701,"data":"tests/test_spec_draft_graph.py: 32 warnings\n"}
+,{"stream_name":"stdout","time":176.211834186,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":176.211838815,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":176.211843283,"data":"\n"}
+,{"stream_name":"stdout","time":176.211847136,"data":"tests/test_spec_eagle.py::test_the_loss_of_a_perfect_prediction\n"}
+,{"stream_name":"stdout","time":176.211851536,"data":"  /tmp/nanoserve/tests/test_spec_eagle.py:154: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\n"}
+,{"stream_name":"stdout","time":176.211855504,"data":"  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)\n"}
+,{"stream_name":"stdout","time":176.211859982,"data":"    assert float(loss) == pytest.approx(0.1 * st[\"ce\"])\n"}
+,{"stream_name":"stdout","time":176.211863784,"data":"\n"}
+,{"stream_name":"stdout","time":176.211867152,"data":"tests/test_spec_draft_graph.py::test_on_cuda_every_draft_forward_replays_a_graph\n"}
+,{"stream_name":"stdout","time":176.211872662,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":176.211877481,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":176.211880922,"data":"\n"}
+,{"stream_name":"stdout","time":176.211884248,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":176.211887859,"data":"73 passed, 46 warnings in 119.48s (0:01:59)\n"}
+,{"stream_name":"stdout","time":177.666944731,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":177.666992786,"data":"{\"rc\":0,\"ok\":true,\"cuda_skipped\":false,\"last\":\"73 passed, 46 warnings in 119.48s (0:01:59)\",\"failed\":[],\"skipped\":[],\"minutes\":2.9,\"part_minutes\":2.0}\n"}
+,{"stream_name":"stdout","time":177.667004936,"data":"===END===\n"}
+,{"stream_name":"stdout","time":177.669505541,"data":"bundle /kaggle/working/nanoserve_spec_eagle_t4.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":177.670132502,"data":"\n"}
+,{"stream_name":"stdout","time":177.670153684,"data":"$ .venv/bin/python scripts/spec_eagle_check.py --device cuda --part costs --reps 30 --out /kaggle/working/out/check  [2.9 min]\n"}
+,{"stream_name":"stdout","time":181.648752147,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":185.119259983,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:04,  1.83it/s]\rLoading weights:  37%|███▋      | 125/338 [00:00\u003c00:00, 252.28it/s]\rLoading weights:  57%|█████▋    | 191/338 [00:00\u003c00:00, 268.69it/s]\rLoading weights:  71%|███████▏  | 241/338 [00:01\u003c00:00, 265.82it/s]\rLoading weights:  83%|████████▎ | 282/338 [00:01\u003c00:00, 240.76it/s]\rLoading weights:  93%|█████████▎| 315/338 [00:01\u003c00:00, 245.61it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 228.82it/s]\n"}
+,{"stream_name":"stdout","time":186.579501384,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":186.579545686,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":186.958156601,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":187.805097482,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":187.80512572,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":198.438649567,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":198.438687982,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":203.13388002,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":203.133911827,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":212.299952076,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":212.299989397,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":215.633615896,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":215.633658282,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":221.790424284,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":221.790457072,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":224.874279506,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":224.874315917,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":230.424006229,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":230.42406958,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":234.486038535,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":234.486077964,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":238.236171122,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":238.236250773,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":243.660344383,"data":"costs: plain_step_ms {\"median\": 15.354790500026638, \"p10\": 15.230487400026504, \"p90\": 15.443311100023038, \"n\": 30}\n"}
+,{"stream_name":"stdout","time":243.660373291,"data":"costs: gemv {\"entries\": 13, \"default\": true, \"modules\": 197, \"notes\": []}\n"}
+,{"stream_name":"stdout","time":243.660379898,"data":"costs: plain_step_table_ms {\"median\": 14.173183500020059, \"p10\": 14.12840889997824, \"p90\": 14.211238200005027, \"n\": 30}\n"}
+,{"stream_name":"stdout","time":243.660386826,"data":"costs: verify_table_ms {\"1\": {\"median\": 14.5798235000143, \"p10\": 14.50218940001946, \"p90\": 14.629395400044132, \"n\": 30}, \"2\": {\"median\": 14.944725499987044, \"p10\": 14.886829900024168, \"p90\": 15.0470062999716, \"n\": 30}, \"3\": {\"median\": 15.879006500028936, \"p10\": 15.836449900001528, \"p90\": 15.904373199998645, \"n\": 30}, \"4\":\n"}
+,{"stream_name":"stdout","time":245.159601709,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c04:21,  1.29it/s]\rLoading weights:  51%|█████     | 171/338 [00:00\u003c00:00, 255.05it/s]\rLoading weights:  74%|███████▍  | 250/338 [00:01\u003c00:00, 259.93it/s]\rLoading weights:  91%|█████████ | 306/338 [00:01\u003c00:00, 256.54it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 225.25it/s]\n"}
+,{"stream_name":"stdout","time":246.015321188,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":246.015346076,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":247.313094286,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":247.313130334,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":253.540884604,"data":"costs: head_step_ms {\"median\": 2.4552440000036313, \"p10\": 2.4410344999807876, \"p90\": 2.4891515000206255, \"n\": 30}\n"}
+,{"stream_name":"stdout","time":253.540914924,"data":"costs: plain_step_table_again_ms {\"median\": 14.250786999980392, \"p10\": 14.210945499968375, \"p90\": 14.306819899985612, \"n\": 30}\n"}
+,{"stream_name":"stdout","time":256.576290341,"data":"===RESULT costs===\n"}
+,{"stream_name":"stdout","time":256.576338575,"data":"{\"rc\":0,\"ok\":true,\"minutes\":4.3,\"part_minutes\":1.3,\"git\":\"3834c36c\",\"git_dirty\":false,\"plain_step_ms\":15.3548,\"plain_step_table_ms\":14.1732,\"verify_table_ms\":{\"1\":14.5798,\"2\":14.9447,\"3\":15.879,\"4\":15.9259,\"5\":16.3504,\"6\":16.3325,\"7\":16.5232},\"head_step_ms\":2.4552,\"plain_step_table_again_ms\":14.2508,\"gemv\":{\"entries\":13,\"default\":true,\"modules\":197,\"notes\":[]},\"head_gemv\":{\"entries\":13,\"default\":true,\"modules\":8,\"notes\":[]},\"errors\":{},\"gpu_samples\":{\"n\":151,\"sm_mhz_mean\":830.5,\"sm_mhz_min\":300.0,\"sm_mhz_max\":1590.0,\"power_w_mean\":42.7,\"throttle_reasons\":[\"0x0000000000000000\",\"0x0000000000000001\",\"0x0000000000000004\"]}}\n"}
+,{"stream_name":"stdout","time":256.576364597,"data":"===END===\n"}
+,{"stream_name":"stdout","time":256.579886997,"data":"bundle /kaggle/working/nanoserve_spec_eagle_t4.tar.gz: 5 KB\n"}
+,{"stream_name":"stdout","time":256.579926098,"data":"\n"}
+,{"stream_name":"stdout","time":256.579931778,"data":"$ .venv/bin/python scripts/spec_eagle_check.py --device cuda --part check --train-code 64 --train-sql 32 --train-prose 32 --held 4 --train-seconds 60 --eval-every 30 --data-cache /tmp/hf_data --out /kaggle/working/out/dry  [4.3 min]\n"}
+,{"stream_name":"stdout","time":260.391734198,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":263.891163526,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:01,  1.86it/s]\rLoading weights:  36%|███▋      | 123/338 [00:00\u003c00:00, 254.51it/s]\rLoading weights:  57%|█████▋    | 192/338 [00:00\u003c00:00, 262.52it/s]\rLoading weights:  72%|███████▏  | 242/338 [00:01\u003c00:00, 264.43it/s]\rLoading weights:  84%|████████▎ | 283/338 [00:01\u003c00:00, 246.77it/s]\rLoading weights:  94%|█████████▍| 317/338 [00:01\u003c00:00, 234.51it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 229.62it/s]\n"}
+,{"stream_name":"stdout","time":265.295945683,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":265.295986215,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":265.666289307,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":266.474029552,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":269.711783867,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/utils/output_capturing.py:361: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2Model.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":269.711817842,"data":"  outputs = func(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":328.352689272,"data":"data: {\"picked\": {\"code\": {\"available\": 20022, \"train\": 64, \"held\": 4}, \"sql\": {\"available\": 78577, \"train\": 32, \"held\": 4}, \"prose\": {\"available\": 10544, \"train\": 32, \"held\": 4}}, \"train_sequences\": 128, \"train_near_scored\": 0, \"train_positions\": 23563, \"train_generated\": 16384, \"held_sequences\": {\"held_code\": 4, \"held_sql\": 4, \"held_prose\": 4, \"scored_code\": 3, \"scored_rewrite\": 3, \"scored_prose\": 3}, \"teacher_forced_agreement\": 0.99920654296875, \"teacher_forced_agreement_scored\": 1.0, \"seconds\": 59.0}\n"}
+,{"stream_name":"stdout","time":333.185496315,"data":"train: {\"step\": 1, \"epoch\": 1, \"s\": 0.6, \"lr\": 9.999999990544238e-07, \"loss\": 5.0957136154174805, \"reg\": 3.2342376708984375, \"ce\": 18.614761352539062, \"top1\": 0.0, \"positions\": 4230}\n"}
+,{"stream_name":"stdout","time":353.963447335,"data":"train: {\"step\": 50, \"epoch\": 9, \"s\": 21.3, \"lr\": 3.781243485890857e-05, \"loss\": 3.1753857135772705, \"reg\": 2.6404519081115723, \"ce\": 5.349337100982666, \"top1\": 0.3322171729251375, \"positions\": 4181}\n"}
+,{"stream_name":"stdout","time":375.641266741,"data":"curve: {\"step\": 71, \"s\": 30.2, \"eval_s\": 12.8, \"tokens_per_round\": {\"held_code\": 1.2360097323600974, \"held_sql\": 1.3263707571801566, \"held_prose\": 1.1390134529147982, \"scored_code\": 1.2095238095238094, \"scored_rewrite\": 1.1832298136645962, \"scored_prose\": 1.1173020527859236}}\n"}
+,{"stream_name":"stdout","time":387.5687665,"data":"train: {\"step\": 100, \"epoch\": 17, \"s\": 55.0, \"lr\": 1.1833234224895118e-05, \"loss\": 2.1711111068725586, \"reg\": 1.8226048946380615, \"ce\": 3.485060930252075, \"top1\": 0.45729494314057584, \"positions\": 4133}\n"}
+,{"stream_name":"stdout","time":406.036372059,"data":"curve: {\"step\": 113, \"s\": 60.4, \"eval_s\": 13.0, \"tokens_per_round\": {\"held_code\": 1.2450980392156863, \"held_sql\": 1.3368421052631578, \"held_prose\": 1.1571753986332574, \"scored_code\": 1.2095238095238094, \"scored_rewrite\": 1.2018927444794953, \"scored_prose\": 1.1238938053097345}}\n"}
+,{"stream_name":"stdout","time":419.215315223,"data":"replay: held_code {\"2\": 1.245, \"3\": 1.245, \"4\": 1.245, \"5\": 1.245, \"6\": 1.245}\n"}
+,{"stream_name":"stdout","time":419.215353337,"data":"replay: held_sql {\"2\": 1.337, \"3\": 1.337, \"4\": 1.337, \"5\": 1.337, \"6\": 1.337}\n"}
+,{"stream_name":"stdout","time":419.215360379,"data":"replay: held_prose {\"2\": 1.157, \"3\": 1.157, \"4\": 1.157, \"5\": 1.157, \"6\": 1.157}\n"}
+,{"stream_name":"stdout","time":419.215365752,"data":"replay: scored_code {\"2\": 1.21, \"3\": 1.21, \"4\": 1.21, \"5\": 1.21, \"6\": 1.21}\n"}
+,{"stream_name":"stdout","time":419.215371416,"data":"replay: scored_rewrite {\"2\": 1.202, \"3\": 1.202, \"4\": 1.202, \"5\": 1.202, \"6\": 1.202}\n"}
+,{"stream_name":"stdout","time":419.215376753,"data":"replay: scored_prose {\"2\": 1.124, \"3\": 1.124, \"4\": 1.124, \"5\": 1.124, \"6\": 1.124}\n"}
+,{"stream_name":"stdout","time":420.502479633,"data":"===RESULT dry 1/2===\n"}
+,{"stream_name":"stdout","time":420.502519841,"data":"{\"rc\":0,\"minutes\":7.0,\"part_minutes\":2.7,\"git\":\"3834c36c\",\"git_dirty\":false,\"train_sequences\":128,\"train_positions\":23563,\"train_near_scored\":0,\"tf_agreement\":0.99920654296875,\"tf_agreement_scored\":1.0,\"data_s\":59.0,\"steps\":113,\"epochs\":19,\"train_s\":73.4,\"last\":{\"loss\":2.1711111068725586,\"reg\":1.8226048946380615,\"ce\":3.485060930252075,\"top1\":0.45729494314057584},\"curve\":[[71,30.2,{\"held_code\":1.2360097323600974,\"held_sql\":1.3263707571801566,\"held_prose\":1.1390134529147982,\"scored_code\":1.2095238095238094,\"scored_rewrite\":1.1832298136645962,\"scored_prose\":1.1173020527859236}],[113,60.4,{\"held_code\":1.2450980392156863,\"held_sql\":1.3368421052631578,\"held_prose\":1.1571753986332574,\"scored_code\":1.2095238095238094,\"scored_rewrite\":1.2018927444794953,\"scored_prose\":1.1238938053097345}]],\"tokens_per_round\":{\"held_code\":{\"2\":1.245,\"3\":1.245,\"4\":1.245,\"5\":1.245,\"6\":1.245},\"held_sql\":{\"2\":1.337,\"3\n"}
+,{"stream_name":"stdout","time":420.502532196,"data":"===END===\n"}
+,{"stream_name":"stdout","time":420.502535578,"data":"===RESULT dry 2/2===\n"}
+,{"stream_name":"stdout","time":420.502538976,"data":"\":1.337,\"4\":1.337,\"5\":1.337,\"6\":1.337},\"held_prose\":{\"2\":1.157,\"3\":1.157,\"4\":1.157,\"5\":1.157,\"6\":1.157},\"scored_code\":{\"2\":1.21,\"3\":1.21,\"4\":1.21,\"5\":1.21,\"6\":1.21},\"scored_rewrite\":{\"2\":1.202,\"3\":1.202,\"4\":1.202,\"5\":1.202,\"6\":1.202},\"scored_prose\":{\"2\":1.124,\"3\":1.124,\"4\":1.124,\"5\":1.124,\"6\":1.124}}}\n"}
+,{"stream_name":"stdout","time":420.502543734,"data":"===END===\n"}
+,{"stream_name":"stdout","time":420.508572275,"data":"bundle /kaggle/working/nanoserve_spec_eagle_t4.tar.gz: 8 KB\n"}
+,{"stream_name":"stdout","time":420.508589217,"data":"\n"}
+,{"stream_name":"stdout","time":420.508594073,"data":"$ .venv/bin/python scripts/spec_eagle_check.py --device cuda --part check --train-code 2400 --train-sql 1200 --train-prose 1200 --held 24 --train-seconds 1200 --eval-every 300 --chunk 1024 --save-head /kaggle/working/eagle_head.pt --data-cache /tmp/hf_data --out /kaggle/working/out/check  [7.0 min]\n"}
+,{"stream_name":"stdout","time":424.428982163,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":427.82802516,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c02:53,  1.95it/s]\rLoading weights:  37%|███▋      | 125/338 [00:00\u003c00:00, 265.11it/s]\rLoading weights:  57%|█████▋    | 191/338 [00:00\u003c00:00, 278.05it/s]\rLoading weights:  71%|███████▏  | 241/338 [00:01\u003c00:00, 271.66it/s]\rLoading weights:  83%|████████▎ | 282/338 [00:01\u003c00:00, 253.77it/s]\rLoading weights:  93%|█████████▎| 316/338 [00:01\u003c00:00, 247.27it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 238.85it/s]\n"}
+,{"stream_name":"stdout","time":429.228683246,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":429.228711121,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":429.60002904,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":433.586686335,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/utils/output_capturing.py:361: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2Model.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":433.586717905,"data":"  outputs = func(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":501.578026222,"data":"collect: 320/4800 prompts\n"}
+,{"stream_name":"stdout","time":563.829927613,"data":"collect: 640/4800 prompts\n"}
+,{"stream_name":"stdout","time":626.713754225,"data":"collect: 960/4800 prompts\n"}
+,{"stream_name":"stdout","time":690.296430525,"data":"collect: 1280/4800 prompts\n"}
+,{"stream_name":"stdout","time":754.247929491,"data":"collect: 1600/4800 prompts\n"}
+,{"stream_name":"stdout","time":819.625076223,"data":"collect: 1920/4800 prompts\n"}
+,{"stream_name":"stdout","time":884.471256632,"data":"collect: 2240/4800 prompts\n"}
+,{"stream_name":"stdout","time":950.378833206,"data":"collect: 2560/4800 prompts\n"}
+,{"stream_name":"stdout","time":1017.466106762,"data":"collect: 2880/4800 prompts\n"}
+,{"stream_name":"stdout","time":1084.974617898,"data":"collect: 3200/4800 prompts\n"}
+,{"stream_name":"stdout","time":1153.104402616,"data":"collect: 3520/4800 prompts\n"}
+,{"stream_name":"stdout","time":1221.849751816,"data":"collect: 3840/4800 prompts\n"}
+,{"stream_name":"stdout","time":1290.690077503,"data":"collect: 4160/4800 prompts\n"}
+,{"stream_name":"stdout","time":1363.505711317,"data":"collect: 4480/4800 prompts\n"}
+,{"stream_name":"stdout","time":1469.782751655,"data":"data: {\"picked\": {\"code\": {\"available\": 20022, \"train\": 2400, \"held\": 24}, \"sql\": {\"available\": 78577, \"train\": 1200, \"held\": 24}, \"prose\": {\"available\": 10544, \"train\": 1200, \"held\": 24}}, \"train_sequences\": 4800, \"train_near_scored\": 0, \"train_positions\": 889288, \"train_generated\": 614400, \"held_sequences\": {\"held_code\": 24, \"held_sql\": 24, \"held_prose\": 24, \"scored_code\": 3, \"scored_rewrite\": 3, \"scored_prose\": 3}, \"teacher_forced_agreement\": 0.9991357421875, \"teacher_forced_agreement_scored\": 1.0, \"seconds\": 1039.0}\n"}
+,{"stream_name":"stdout","time":1474.770670918,"data":"train: {\"step\": 1, \"epoch\": 1, \"s\": 0.7, \"lr\": 9.999999999848372e-07, \"loss\": 5.109508514404297, \"reg\": 3.2490828037261963, \"ce\": 18.60425567626953, \"top1\": 0.0, \"positions\": 4259}\n"}
+,{"stream_name":"stdout","time":1495.920812958,"data":"train: {\"step\": 50, \"epoch\": 1, \"s\": 21.9, \"lr\": 4.996454478529821e-05, \"loss\": 3.1153712272644043, \"reg\": 2.53615403175354, \"ce\": 5.792171955108643, \"top1\": 0.3235928143712575, \"positions\": 4175}\n"}
+,{"stream_name":"stdout","time":1518.098941067,"data":"train: {\"step\": 100, \"epoch\": 1, \"s\": 44.0, \"lr\": 9.970733198333936e-05, \"loss\": 1.8832530975341797, \"reg\": 1.4847334623336792, \"ce\": 3.9851956367492676, \"top1\": 0.41847696347576985, \"positions\": 4189}\n"}
+,{"stream_name":"stdout","time":1539.989621883,"data":"train: {\"step\": 150, \"epoch\": 1, \"s\": 65.9, \"lr\": 0.00014900925161245052, \"loss\": 1.5285210609436035, \"reg\": 1.2381800413131714, \"ce\": 2.9034104347229004, \"top1\": 0.5072886297376094, \"positions\": 4116}\n"}
+,{"stream_name":"stdout","time":1561.68264738,"data":"train: {\"step\": 200, \"epoch\": 1, \"s\": 87.6, \"lr\": 0.0001976645711151652, \"loss\": 1.4197368621826172, \"reg\": 1.1656392812728882, \"ce\": 2.540975570678711, \"top1\": 0.5349112426035503, \"positions\": 4225}\n"}
+,{"stream_name":"stdout","time":1583.185237947,"data":"train: {\"step\": 250, \"epoch\": 2, \"s\": 109.1, \"lr\": 0.00019637947982515077, \"loss\": 1.347576379776001, \"reg\": 1.123378872871399, \"ce\": 2.2419745922088623, \"top1\": 0.5889628924833492, \"positions\": 4204}\n"}
+,{"stream_name":"stdout","time":1605.007669954,"data":"train: {\"step\": 300, \"epoch\": 2, \"s\": 131.0, \"lr\": 0.00019479447245041015, \"loss\": 1.2564789056777954, \"reg\": 1.0491409301757812, \"ce\": 2.0733792781829834, \"top1\": 0.5953193564115066, \"positions\": 4102}\n"}
+,{"stream_name":"stdout","time":1626.788462337,"data":"train: {\"step\": 350, \"epoch\": 2, \"s\": 152.7, \"lr\": 0.0001929376956713592, \"loss\": 1.192411184310913, \"reg\": 1.0128421783447266, \"ce\": 1.795690655708313, \"top1\": 0.6273755111859514, \"positions\": 4157}\n"}
+,{"stream_name":"stdout","time":1648.332596036,"data":"train: {\"step\": 400, \"epoch\": 2, \"s\": 174.3, \"lr\": 0.00019083630869590673, \"loss\": 1.2616357803344727, \"reg\": 1.0546724796295166, \"ce\": 2.0696325302124023, \"top1\": 0.6031438935912938, \"positions\": 4135}\n"}
+,{"stream_name":"stdout","time":1669.722351624,"data":"train: {\"step\": 450, \"epoch\": 3, \"s\": 195.7, \"lr\": 0.00018849730886886162, \"loss\": 1.1164121627807617, \"reg\": 0.9431530833244324, \"ce\": 1.7325913906097412, \"top1\": 0.6445174923691007, \"positions\": 4259}\n"}
+,{"stream_name":"stdout","time":1691.461633447,"data":"train: {\"step\": 500, \"epoch\": 3, \"s\": 217.4, \"lr\": 0.00018586435987026311, \"loss\": 1.1828727722167969, \"reg\": 1.0097650289535522, \"ce\": 1.7310779094696045, \"top1\": 0.6587926509186351, \"positions\": 4191}\n"}
+,{"stream_name":"stdout","time":1712.871760471,"data":"train: {\"step\": 550, \"epoch\": 3, \"s\": 238.8, \"lr\": 0.00018303121286318766, \"loss\": 0.8982605934143066, \"reg\": 0.7674457430839539, \"ce\": 1.3081481456756592, \"top1\": 0.725207100591716, \"positions\": 4225}\n"}
+,{"stream_name":"stdout","time":1734.437120885,"data":"train: {\"step\": 600, \"epoch\": 3, \"s\": 260.4, \"lr\": 0.00017994653231856217, \"loss\": 1.1724448204040527, \"reg\": 0.9978048205375671, \"ce\": 1.7463995218276978, \"top1\": 0.6315148563078422, \"positions\": 4106}\n"}
+,{"stream_name":"stdout","time":1755.703777673,"data":"train: {\"step\": 650, \"epoch\": 4, \"s\": 281.7, \"lr\": 0.00017669330191757648, \"loss\": 1.133344054222107, \"reg\": 1.000164270401001, \"ce\": 1.3317980766296387, \"top1\": 0.7057014431038562, \"positions\": 4227}\n"}
+,{"stream_name":"stdout","time":1839.422430315,"data":"curve: {\"step\": 693, \"s\": 300.3, \"eval_s\": 65.1, \"tokens_per_round\": {\"held_code\": 2.069246435845214, \"held_sql\": 2.3003773584905662, \"held_prose\": 1.4753146176185867, \"scored_code\": 1.8405797101449275, \"scored_rewrite\": 1.7477064220183487, \"scored_prose\": 1.309278350515464}}\n"}
+,{"stream_name":"stdout","time":1842.440241058,"data":"train: {\"step\": 700, \"epoch\": 4, \"s\": 368.4, \"lr\": 0.00016136907272872026, \"loss\": 1.1028414964675903, \"reg\": 0.9433243870735168, \"ce\": 1.5951706171035767, \"top1\": 0.6705624543462382, \"positions\": 4107}\n"}
+,{"stream_name":"stdout","time":1864.017715243,"data":"train: {\"step\": 750, \"epoch\": 4, \"s\": 390.0, \"lr\": 0.00015711591574863037, \"loss\": 0.9692476987838745, \"reg\": 0.8542414307594299, \"ce\": 1.150062918663025, \"top1\": 0.7296849087893864, \"positions\": 4221}\n"}
+,{"stream_name":"stdout","time":1885.761608286,"data":"train: {\"step\": 800, \"epoch\": 4, \"s\": 411.7, \"lr\": 0.00015267908144720244, \"loss\": 0.897167444229126, \"reg\": 0.7817816138267517, \"ce\": 1.1538584232330322, \"top1\": 0.7397947004058247, \"positions\": 4189}\n"}
+,{"stream_name":"stdout","time":1907.30703662,"data":"train: {\"step\": 850, \"epoch\": 4, \"s\": 433.3, \"lr\": 0.00014813875065198577, \"loss\": 0.9421147108078003, \"reg\": 0.8259340524673462, \"ce\": 1.1618068218231201, \"top1\": 0.7459275468028204, \"positions\": 4113}\n"}
+,{"stream_name":"stdout","time":1928.702023066,"data":"train: {\"step\": 900, \"epoch\": 5, \"s\": 454.6, \"lr\": 0.0001435174572415266, \"loss\": 0.994416356086731, \"reg\": 0.888323187828064, \"ce\": 1.0609314441680908, \"top1\": 0.7585050311451845, \"positions\": 4174}\n"}
+,{"stream_name":"stdout","time":1950.087690141,"data":"train: {\"step\": 950, \"epoch\": 5, \"s\": 476.0, \"lr\": 0.00013879063291904296, \"loss\": 0.969803512096405, \"reg\": 0.8532821536064148, \"ce\": 1.1652134656906128, \"top1\": 0.7396733909702209, \"positions\": 4164}\n"}
+,{"stream_name":"stdout","time":1971.563941986,"data":"train: {\"step\": 1000, \"epoch\": 5, \"s\": 497.5, \"lr\": 0.00013395201691748877, \"loss\": 0.9085667729377747, \"reg\": 0.8119560480117798, \"ce\": 0.9661070108413696, \"top1\": 0.7772883015173764, \"positions\": 4086}\n"}
+,{"stream_name":"stdout","time":1993.159689956,"data":"train: {\"step\": 1050, \"epoch\": 5, \"s\": 519.1, \"lr\": 0.00012902346774409292, \"loss\": 0.903072714805603, \"reg\": 0.7986845970153809, \"ce\": 1.0438812971115112, \"top1\": 0.7558630393996247, \"positions\": 4264}\n"}
+,{"stream_name":"stdout","time":2014.316687787,"data":"train: {\"step\": 1100, \"epoch\": 6, \"s\": 540.3, \"lr\": 0.00012411173207658112, \"loss\": 0.9162923097610474, \"reg\": 0.8354530334472656, \"ce\": 0.8083930015563965, \"top1\": 0.8075060532687651, \"positions\": 4130}\n"}
+,{"stream_name":"stdout","time":2035.906420373,"data":"train: {\"step\": 1150, \"epoch\": 6, \"s\": 561.9, \"lr\": 0.0001190759202843452, \"loss\": 0.892553448677063, \"reg\": 0.7915757298469543, \"ce\": 1.009777307510376, \"top1\": 0.7671425228176925, \"positions\": 4273}\n"}
+,{"stream_name":"stdout","time":2057.522089059,"data":"train: {\"step\": 1200, \"epoch\": 6, \"s\": 583.5, \"lr\": 0.00011399237017596085, \"loss\": 0.8989975452423096, \"reg\": 0.7929718494415283, \"ce\": 1.0602571964263916, \"top1\": 0.7615531205335874, \"positions\": 4198}\n"}
+,{"stream_name":"stdout","time":2141.156857501,"data":"curve: {\"step\": 1239, \"s\": 600.3, \"eval_s\": 66.8, \"tokens_per_round\": {\"held_code\": 2.27123695976155, \"held_sql\": 2.498360655737705, \"held_prose\": 1.5679012345679013, \"scored_code\": 2.1166666666666667, \"scored_rewrite\": 1.9538461538461538, \"scored_prose\": 1.3462897526501767}}\n"}
+,{"stream_name":"stdout","time":2145.879347814,"data":"train: {\"step\": 1250, \"epoch\": 6, \"s\": 671.8, \"lr\": 9.327137413362466e-05, \"loss\": 0.8288873434066772, \"reg\": 0.754603385925293, \"ce\": 0.7428396344184875, \"top1\": 0.8266129032258065, \"positions\": 4216}\n"}
+,{"stream_name":"stdout","time":2167.399958495,"data":"train: {\"step\": 1300, \"epoch\": 7, \"s\": 693.3, \"lr\": 8.832140654694942e-05, \"loss\": 0.875763475894928, \"reg\": 0.7986900806427002, \"ce\": 0.7707340121269226, \"top1\": 0.8207502374169041, \"positions\": 4212}\n"}
+,{"stream_name":"stdout","time":2189.058700045,"data":"train: {\"step\": 1350, \"epoch\": 7, \"s\": 715.0, \"lr\": 8.340440261744362e-05, \"loss\": 0.9151406288146973, \"reg\": 0.8242294788360596, \"ce\": 0.9091116189956665, \"top1\": 0.7920650095602294, \"positions\": 4184}\n"}
+,{"stream_name":"stdout","time":2210.505318222,"data":"train: {\"step\": 1400, \"epoch\": 7, \"s\": 736.5, \"lr\": 7.861827663405579e-05, \"loss\": 0.8218744397163391, \"reg\": 0.7626303434371948, \"ce\": 0.5924407243728638, \"top1\": 0.8485652278755728, \"positions\": 4147}\n"}
+,{"stream_name":"stdout","time":2232.059841793,"data":"train: {\"step\": 1450, \"epoch\": 7, \"s\": 758.0, \"lr\": 7.391949332797731e-05, \"loss\": 0.839852511882782, \"reg\": 0.7584529519081116, \"ce\": 0.8139957189559937, \"top1\": 0.8090499881544657, \"positions\": 4221}\n"}
+,{"stream_name":"stdout","time":2253.506108525,"data":"train: {\"step\": 1500, \"epoch\": 8, \"s\": 779.5, \"lr\": 6.934104804557266e-05, \"loss\": 0.8132725358009338, \"reg\": 0.7488315105438232, \"ce\": 0.6444104909896851, \"top1\": 0.8418649363133862, \"positions\": 4161}\n"}
+,{"stream_name":"stdout","time":2274.788511224,"data":"train: {\"step\": 1550, \"epoch\": 8, \"s\": 800.7, \"lr\": 6.493533688322606e-05, \"loss\": 0.9140106439590454, \"reg\": 0.8392027616500854, \"ce\": 0.7480785846710205, \"top1\": 0.8325041459369817, \"positions\": 4221}\n"}
+,{"stream_name":"stdout","time":2296.308768041,"data":"train: {\"step\": 1600, \"epoch\": 8, \"s\": 822.3, \"lr\": 6.062037392111207e-05, \"loss\": 0.8295639157295227, \"reg\": 0.7517515420913696, \"ce\": 0.778123676776886, \"top1\": 0.8187339406680683, \"positions\": 4281}\n"}
+,{"stream_name":"stdout","time":2317.966022212,"data":"train: {\"step\": 1650, \"epoch\": 8, \"s\": 843.9, \"lr\": 5.643441873011205e-05, \"loss\": 0.8073100447654724, \"reg\": 0.7400149703025818, \"ce\": 0.6729506850242615, \"top1\": 0.8366477272727273, \"positions\": 4224}\n"}
+,{"stream_name":"stdout","time":2339.618228963,"data":"train: {\"step\": 1700, \"epoch\": 8, \"s\": 865.6, \"lr\": 5.2424896305296643e-05, \"loss\": 0.8382139205932617, \"reg\": 0.7649797797203064, \"ce\": 0.7323413491249084, \"top1\": 0.8196336308125881, \"positions\": 4258}\n"}
+,{"stream_name":"stdout","time":2360.852263916,"data":"train: {\"step\": 1750, \"epoch\": 9, \"s\": 886.8, \"lr\": 4.867084111247774e-05, \"loss\": 0.8246416449546814, \"reg\": 0.7603137493133545, \"ce\": 0.643278956413269, \"top1\": 0.8495283018867924, \"positions\": 4240}\n"}
+,{"stream_name":"stdout","time":2441.370041409,"data":"curve: {\"step\": 1781, \"s\": 900.1, \"eval_s\": 67.3, \"tokens_per_round\": {\"held_code\": 2.392464678178964, \"held_sql\": 2.638961038961039, \"held_prose\": 1.6178343949044587, \"scored_code\": 2.2023121387283235, \"scored_rewrite\": 2.081967213114754, \"scored_prose\": 1.4269662921348314}}\n"}
+,{"stream_name":"stdout","time":2449.602910058,"data":"train: {\"step\": 1800, \"epoch\": 9, \"s\": 975.5, \"lr\": 3.515399201327306e-05, \"loss\": 0.7636610269546509, \"reg\": 0.697796642780304, \"ce\": 0.6586437821388245, \"top1\": 0.8533619456366237, \"positions\": 4194}\n"}
+,{"stream_name":"stdout","time":2471.24142923,"data":"train: {\"step\": 1850, \"epoch\": 9, \"s\": 997.2, \"lr\": 3.244456158044264e-05, \"loss\": 0.8377164006233215, \"reg\": 0.7811239957809448, \"ce\": 0.5659239888191223, \"top1\": 0.8655939422621864, \"positions\": 4226}\n"}
+,{"stream_name":"stdout","time":2492.70335011,"data":"train: {\"step\": 1900, \"epoch\": 9, \"s\": 1018.6, \"lr\": 3.000091190607208e-05, \"loss\": 0.8355940580368042, \"reg\": 0.773358941078186, \"ce\": 0.6223509907722473, \"top1\": 0.864691943127962, \"positions\": 4220}\n"}
+,{"stream_name":"stdout","time":2514.001331085,"data":"train: {\"step\": 1950, \"epoch\": 10, \"s\": 1039.9, \"lr\": 2.782399716423124e-05, \"loss\": 0.7216956615447998, \"reg\": 0.6676275730133057, \"ce\": 0.5406807661056519, \"top1\": 0.8808428190845241, \"positions\": 4129}\n"}
+,{"stream_name":"stdout","time":2535.425997105,"data":"train: {\"step\": 2000, \"epoch\": 10, \"s\": 1061.4, \"lr\": 2.5898128487182206e-05, \"loss\": 0.7903597354888916, \"reg\": 0.7264950275421143, \"ce\": 0.6386470198631287, \"top1\": 0.8547328959700093, \"positions\": 4268}\n"}
+,{"stream_name":"stdout","time":2556.964286986,"data":"train: {\"step\": 2050, \"epoch\": 10, \"s\": 1082.9, \"lr\": 2.422473897568507e-05, \"loss\": 0.7677958607673645, \"reg\": 0.7085833549499512, \"ce\": 0.5921252965927124, \"top1\": 0.8636794689426268, \"positions\": 4218}\n"}
+,{"stream_name":"stdout","time":2578.574506105,"data":"train: {\"step\": 2100, \"epoch\": 10, \"s\": 1104.5, \"lr\": 2.2822435643365948e-05, \"loss\": 0.7979854345321655, \"reg\": 0.7436909675598145, \"ce\": 0.5429443717002869, \"top1\": 0.8797750175767518, \"positions\": 4267}\n"}
+,{"stream_name":"stdout","time":2600.130605405,"data":"train: {\"step\": 2150, \"epoch\": 11, \"s\": 1126.1, \"lr\": 2.169880290151148e-05, \"loss\": 0.8126986026763916, \"reg\": 0.7444086670875549, \"ce\": 0.6828990578651428, \"top1\": 0.8563092633114515, \"positions\": 4113}\n"}
+,{"stream_name":"stdout","time":2621.714693278,"data":"train: {\"step\": 2200, \"epoch\": 11, \"s\": 1147.7, \"lr\": 2.0856824478563724e-05, \"loss\": 0.8447948098182678, \"reg\": 0.7892999053001404, \"ce\": 0.5549488663673401, \"top1\": 0.8763855421686747, \"positions\": 4150}\n"}
+,{"stream_name":"stdout","time":2643.250782325,"data":"train: {\"step\": 2250, \"epoch\": 11, \"s\": 1169.2, \"lr\": 2.0300345224686845e-05, \"loss\": 0.8618106245994568, \"reg\": 0.7896921634674072, \"ce\": 0.721184492111206, \"top1\": 0.8452123830093593, \"positions\": 4167}\n"}
+,{"stream_name":"stdout","time":2664.744621829,"data":"train: {\"step\": 2300, \"epoch\": 11, \"s\": 1190.7, \"lr\": 2.0029084136744695e-05, \"loss\": 0.8269813060760498, \"reg\": 0.7657467722892761, \"ce\": 0.6123455166816711, \"top1\": 0.8683247988295537, \"positions\": 4101}\n"}
+,{"stream_name":"stdout","time":2741.587351262,"data":"curve: {\"step\": 2322, \"s\": 1200.3, \"eval_s\": 67.3, \"tokens_per_round\": {\"held_code\": 2.4345047923322682, \"held_sql\": 2.683098591549296, \"held_prose\": 1.63169164882227, \"scored_code\": 2.267857142857143, \"scored_rewrite\": 2.1049723756906076, \"scored_prose\": 1.4323308270676691}}\n"}
+,{"stream_name":"stdout","time":2870.488451617,"data":"replay: held_code {\"2\": 2.12, \"3\": 2.336, \"4\": 2.435, \"5\": 2.505, \"6\": 2.519}\n"}
+,{"stream_name":"stdout","time":2870.48848224,"data":"replay: held_sql {\"2\": 2.248, \"3\": 2.525, \"4\": 2.683, \"5\": 2.804, \"6\": 2.895}\n"}
+,{"stream_name":"stdout","time":2870.488488034,"data":"replay: held_prose {\"2\": 1.571, \"3\": 1.616, \"4\": 1.632, \"5\": 1.64, \"6\": 1.646}\n"}
+,{"stream_name":"stdout","time":2870.488492715,"data":"replay: scored_code {\"2\": 2.048, \"3\": 2.215, \"4\": 2.268, \"5\": 2.295, \"6\": 2.309}\n"}
+,{"stream_name":"stdout","time":2870.488501323,"data":"replay: scored_rewrite {\"2\": 1.944, \"3\": 2.059, \"4\": 2.105, \"5\": 2.153, \"6\": 2.165}\n"}
+,{"stream_name":"stdout","time":2870.488514758,"data":"replay: scored_prose {\"2\": 1.401, \"3\": 1.432, \"4\": 1.432, \"5\": 1.432, \"6\": 1.432}\n"}
+,{"stream_name":"stdout","time":2871.978740593,"data":"===RESULT check 1/2===\n"}
+,{"stream_name":"stdout","time":2871.9787783,"data":"{\"rc\":0,\"minutes\":47.8,\"part_minutes\":40.9,\"git\":\"3834c36c\",\"git_dirty\":false,\"train_sequences\":4800,\"train_positions\":889288,\"train_near_scored\":0,\"tf_agreement\":0.9991357421875,\"tf_agreement_scored\":1.0,\"data_s\":1039.0,\"steps\":2322,\"epochs\":11,\"train_s\":1267.6,\"last\":{\"loss\":0.8269813060760498,\"reg\":0.7657467722892761,\"ce\":0.6123455166816711,\"top1\":0.8683247988295537},\"curve\":[[693,300.3,{\"held_code\":2.069246435845214,\"held_sql\":2.3003773584905662,\"held_prose\":1.4753146176185867,\"scored_code\":1.8405797101449275,\"scored_rewrite\":1.7477064220183487,\"scored_prose\":1.309278350515464}],[1239,600.3,{\"held_code\":2.27123695976155,\"held_sql\":2.498360655737705,\"held_prose\":1.5679012345679013,\"scored_code\":2.1166666666666667,\"scored_rewrite\":1.9538461538461538,\"scored_prose\":1.3462897526501767}],[1781,900.1,{\"held_code\":2.392464678178964,\"held_sql\":2.638961038961039,\"held_prose\":1.617834394904458\n"}
+,{"stream_name":"stdout","time":2871.978810091,"data":"===END===\n"}
+,{"stream_name":"stdout","time":2871.97881479,"data":"===RESULT check 2/2===\n"}
+,{"stream_name":"stdout","time":2871.978818992,"data":"7,\"scored_code\":2.2023121387283235,\"scored_rewrite\":2.081967213114754,\"scored_prose\":1.4269662921348314}],[2322,1200.3,{\"held_code\":2.4345047923322682,\"held_sql\":2.683098591549296,\"held_prose\":1.63169164882227,\"scored_code\":2.267857142857143,\"scored_rewrite\":2.1049723756906076,\"scored_prose\":1.4323308270676691}]],\"tokens_per_round\":{\"held_code\":{\"2\":2.12,\"3\":2.336,\"4\":2.435,\"5\":2.505,\"6\":2.519},\"held_sql\":{\"2\":2.248,\"3\":2.525,\"4\":2.683,\"5\":2.804,\"6\":2.895},\"held_prose\":{\"2\":1.571,\"3\":1.616,\"4\":1.632,\"5\":1.64,\"6\":1.646},\"scored_code\":{\"2\":2.048,\"3\":2.215,\"4\":2.268,\"5\":2.295,\"6\":2.309},\"scored_rewrite\":{\"2\":1.944,\"3\":2.059,\"4\":2.105,\"5\":2.153,\"6\":2.165},\"scored_prose\":{\"2\":1.401,\"3\":1.432,\"4\":1.432,\"5\":1.432,\"6\":1.432}}}\n"}
+,{"stream_name":"stdout","time":2871.97882763,"data":"===END===\n"}
+,{"stream_name":"stdout","time":2871.989802231,"data":"bundle /kaggle/working/nanoserve_spec_eagle_t4.tar.gz: 17 KB\n"}
+,{"stream_name":"stdout","time":2871.989968875,"data":"===RESULT summary===\n"}
+,{"stream_name":"stdout","time":2871.989981551,"data":"{\"sha\":\"3834c36c667d6ec24ab5d48e3662d504e7b1c9a8\",\"rc\":{\"tests\":0,\"costs\":0,\"dry\":0,\"check\":0},\"minutes\":47.8}\n"}
+,{"stream_name":"stdout","time":2871.98998679,"data":"===END===\n"}
+,{"stream_name":"stdout","time":2872.001086046,"data":"bundle /kaggle/working/nanoserve_spec_eagle_t4.tar.gz: 17 KB\n"}
+,{"stream_name":"stdout","time":2872.001119246,"data":"\n"}
+,{"stream_name":"stdout","time":2872.001123483,"data":"ALL DONE in 47.8 min; bundle at /kaggle/working/nanoserve_spec_eagle_t4.tar.gz\n"}
+,{"stream_name":"stderr","time":2874.454663506,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":2874.454693578,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":2874.76770978,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":2874.767739512,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":2876.046056846,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":2877.177976208,"data":"[NbConvertApp] Writing 345322 bytes to __results__.html\n"}
+]

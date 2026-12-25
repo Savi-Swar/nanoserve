@@ -1,0 +1,31 @@
+........................................................................ [ 98%]
+.                                                                        [100%]
+=============================== warnings summary ===============================
+tests/test_spec_eagle.py::test_collect_writes_what_the_naive_engine_writes
+tests/test_spec_eagle.py::test_head_inputs_pair_a_feature_with_the_token_after_it
+tests/test_spec_eagle.py::test_batches_cover_every_sequence_once
+tests/test_spec_eagle.py::test_the_check_runs_end_to_end_and_the_loss_falls
+tests/test_spec_eagle.py::test_training_by_the_clock_writes_the_curve
+tests/test_spec_eagle.py::test_the_same_seed_gives_the_same_replay
+tests/test_spec_eagle.py::test_the_same_seed_gives_the_same_replay
+tests/test_spec_eagle.py::test_run_filters_on_every_scored_prompt_and_trains_on_the_training_data
+tests/test_spec_eagle.py::test_a_pick_that_ignores_the_scored_prompts_shows_in_the_result
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/utils/output_capturing.py:361: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2Model.forward`. Use `cache` instead.
+    outputs = func(self, *args, **kwargs)
+
+tests/test_spec_eagle.py: 3 warnings
+tests/test_spec_draft_graph.py: 32 warnings
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+tests/test_spec_eagle.py::test_the_loss_of_a_perfect_prediction
+  /tmp/nanoserve/tests/test_spec_eagle.py:154: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+    assert float(loss) == pytest.approx(0.1 * st["ce"])
+
+tests/test_spec_draft_graph.py::test_on_cuda_every_draft_forward_replays_a_graph
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+    warn_once(FP_FUSION_DEFAULT_WARNING)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+73 passed, 46 warnings in 119.48s (0:01:59)
