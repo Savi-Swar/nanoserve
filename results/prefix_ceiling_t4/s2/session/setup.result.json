@@ -1,0 +1,14 @@
+{
+ "sha": "ef9b553b75998bf0b22c8c3821ea847a8f971a80",
+ "model": "Qwen/Qwen2.5-1.5B-Instruct",
+ "dirty": "",
+ "rc_checkout": 0,
+ "rc_sync": 0,
+ "rc_vllm": 0,
+ "nanoserve": "2.15.0+cu132 5.25.1 Tesla T4",
+ "vllm": "0.34.0 2.14.0+cu130",
+ "nvidia_smi": "Tesla T4, 15360 MiB, 580.178.04, 1590 MHz, 70.00 W\nTesla T4, 15360 MiB, 580.178.04, 1590 MHz, 70.00 W",
+ "nproc": 4,
+ "nproc_cmd": "4",
+ "minutes": 2.5
+}

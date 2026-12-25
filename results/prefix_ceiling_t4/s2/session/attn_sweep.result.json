@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 4.8,
+ "cmd": ".venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 0 320 --batches 8 32 --splits 1 2 4 --out /kaggle/working/out/attn_sweep.json",
+ "env": {}
+}

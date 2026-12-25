@@ -1,0 +1,31 @@
+{
+ "verdict": "go",
+ "items": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true
+ },
+ "items_held": 4,
+ "sharing": {
+  "unshared_ms": 6.308075877598354,
+  "shared_ms": 5.372435433523996,
+  "saves_share": 0.14832422155812436
+ },
+ "kernel_ceiling": {
+  "ctx80_ms": 2.0194681167602537,
+  "ctx396_shared_ms": 5.372435433523996,
+  "ms": 3.352967316763742,
+  "apart": true
+ },
+ "step_delta": {
+  "ctx80_ms": 23.454939900000227,
+  "ctx396_ms": 28.83604330000935,
+  "ms": 5.381103400009124,
+  "apart": true
+ },
+ "needed_ms": 0.94,
+ "go_ms": 1.2,
+ "sha": "ef9b553b75998bf0b22c8c3821ea847a8f971a80",
+ "pinned": "ef9b553b75998bf0b22c8c3821ea847a8f971a80"
+}

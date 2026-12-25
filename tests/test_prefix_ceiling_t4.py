@@ -978,6 +978,7 @@ def test_session_2_sweeps_the_served_kernels_alone(tmp_path):
     for res in (old, new):
         ((name, rec),) = [e for e in res["emitted"] if "cmd" in e[1]]
         assert name == "attn_sweep" and rec["rc"] == 0
+        assert rec["env"] == {}  # neither part sets a variable for the bench
     done = [e[1] for e in new["emitted"] if e[0] == "done"]
     assert done and done[0]["rc"] == {"attn_sweep": 0}
     assert "attn_sweep.result" in s.load_dir(str(tmp_path))
@@ -1006,3 +1007,202 @@ def test_session_2_sweeps_the_served_kernels_alone(tmp_path):
     assert s.SERVED == "fused_s1" and "reads `fused_s1` and nothing else" in doc
     assert "a new part, `attn_served`, runs in `attn_sweep`'s place" in doc
     assert "`attn_sweep` itself is unchanged in repro_t4." in doc
+
+
+# ------------------------------------------------------------ the outcome
+
+PIN2 = "ef9b553b75998bf0b22c8c3821ea847a8f971a80"  # tag prefix-ceiling-pin-2
+S2 = ROOT / "results/prefix_ceiling_t4/s2"
+OUTCOME = "## Outcome (2026-12-25)"
+
+
+def _outcome():
+    raw = DOC.read_bytes()
+    return " ".join(raw[PUSHED4_BYTES:].decode().split())
+
+
+def test_the_text_pushed_before_session_2_is_a_byte_prefix_of_the_doc():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED4_BYTES]).hexdigest() == PUSHED4_SHA256
+    assert raw[PUSHED4_BYTES:].decode().startswith(f"\n{OUTCOME}\n")
+    assert raw.decode().count(OUTCOME) == 1
+
+
+def test_session_2_is_a_go_as_committed():
+    d = s.load_dir(str(S2 / "session"))
+    got = s.score(d, PIN2)
+    assert (S2 / "summary.json").read_text() == json.dumps(got, indent=1) + "\n"
+    assert got["verdict"] == "go" and got["items_held"] == 4
+    assert got["items"] == {str(i): True for i in range(1, 5)}
+    assert got["sha"] == got["pinned"] == PIN2
+    assert got["kernel_ceiling"]["apart"] and got["step_delta"]["apart"]
+    # scored at the first pin, or at any other commit, the same files are void
+    assert s.score(d, PIN1)["verdict"] == "void"
+    setup = d["setup.result"]
+    assert setup["sha"] == PIN2 and setup["dirty"] == "" and "T4" in setup["nvidia_smi"]
+    done = json.loads((S2 / "session/done.result.json").read_text())
+    assert done["parts"] == ["setup", "cuda", "attn_served", "stepprof"]
+    assert done["rc"] == {"cuda": 0, "attn_sweep": 0, "stepprof_f1": 0}
+    # the sweep ran the new part's command, with no variants and no variable
+    rec = d["attn_sweep.result"]
+    assert "--variants" not in rec["cmd"] and rec["env"] == {}
+    s1 = json.loads((S1 / "session/attn_sweep.result.json").read_text())
+    ten = " ".join(_wrapper_sweep())
+    assert rec["cmd"] == s1["cmd"].replace(f"--variants {ten} ", "") and s1["env"] == {}
+    sweep = json.loads((S2 / "session/attn_sweep.json").read_text())
+    assert sweep["args"]["variants"] == [] and sweep["env"]["git"] == PIN2[:8]
+    # the four served kinds at splits 1, 2 and 4, and nothing else
+    kinds = ("unfused", "fused", "fused_gqa", "attn_only")
+    want = sorted(f"{k}_s{n}" for k in kinds for n in (1, 2, 4))
+    assert len(sweep["rows"]) == 6
+    for row in sweep["rows"]:
+        assert sorted(row["ms_per_step"]) == want
+
+
+def _wrapper_sweep():
+    spec = importlib.util.spec_from_file_location("r", ROOT / "scripts/repro_t4.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.ATTN_SWEEP.split()
+
+
+def _k(sweep, ctx, shared):
+    (row,) = [
+        r
+        for r in sweep["rows"]
+        if r["B"] == 32 and r["ctx"] == ctx and r["shared"] == shared
+    ]
+    return row["ms_per_step"][s.SERVED]
+
+
+def test_the_outcomes_figures_are_session_2s():
+    out, got = _outcome(), json.loads((S2 / "summary.json").read_text())
+    assert out.startswith(f"{OUTCOME} **Go.** Session 2 is valid, all four items held")
+    sweep = json.loads((S2 / "session/attn_sweep.json").read_text())
+    k80, ku, ks = _k(sweep, 80, 0), _k(sweep, 396, 0), _k(sweep, 396, 320)
+    ceil, step = got["kernel_ceiling"]["ms"], got["step_delta"]["ms"]
+    # not a narrow go: both differences at the first addendum's 2.0 ms or more
+    assert min(ceil, step) >= 2.0 and "so this is not a narrow go" in out
+    cuda = json.loads((S2 / "session/cuda.result.json").read_text())
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        43,
+        0,
+        0,
+        0,
+    )
+    assert (
+        "| 1. Complete | | every part rc 0, 43 GPU tests passed, none skipped |" in out
+    )
+    lo, hi = s.SHARING_BAND
+    assert (
+        f"| 2. Sharing takes off the 396-token kernel | {lo:.0%} to {hi:.0%} |"
+        f" {got['sharing']['saves_share']:.1%} | yes |" in out
+    )
+    lo, hi = s.CEILING_BAND
+    assert (
+        f"| 3. Kernel ceiling | {lo} to {hi} ms | {ceil:.2f} ms, ranges apart | yes |"
+        in out
+    )
+    lo, hi = s.STEP_BAND
+    assert (
+        f"| 4. Step difference | {lo} to {hi} ms | {step:.2f} ms, ranges apart | yes |"
+        in out
+    )
+
+    def cell(c):
+        return f"({c['min']:.2f} to {c['max']:.2f})"
+
+    assert f"{k80['mean']:.2f} ms a step at 80 tokens {cell(k80)}" in out
+    assert f"{ku['mean']:.2f} ms with nothing shared {cell(ku)}" in out
+    assert f"{ks['mean']:.2f} ms with the 320-token prefix shared {cell(ks)}" in out
+    assert f"The ceiling is {ks['mean']:.2f} minus {k80['mean']:.2f}." in out
+    assert f"it is still {ks['min'] - k80['max']:.2f} ms" in out
+    prof = json.loads((S2 / "session/stepprof_f1.json").read_text())
+    st = {(r["B"], r["ctx_tokens"]): r for r in prof["results"]}
+    a, b = st[32, 80], st[32, 396]
+    assert (
+        f"{a['step_ms_mean']:.2f} ms at 80 tokens ({a['step_ms_min']:.2f} to"
+        f" {a['step_ms_max']:.2f}) and {b['step_ms_mean']:.2f} ms at 396"
+        f" ({b['step_ms_min']:.2f} to {b['step_ms_max']:.2f})" in out
+    )
+    # session 1's steps, from its own files
+    p1 = json.loads((S1 / "session/stepprof_f1.json").read_text())
+    s1 = {(r["B"], r["ctx_tokens"]): r["step_ms_mean"] for r in p1["results"]}
+    assert (
+        f"Session 1 read {s1[32, 396] - s1[32, 80]:.2f} ms for the same difference"
+        in out
+    )
+    assert (
+        f"steps {a['step_ms_mean'] - s1[32, 80]:.2f} ms faster at 80 tokens and"
+        f" {b['step_ms_mean'] - s1[32, 396]:.2f} ms faster at 396" in out
+    )
+    assert f"The rule asks for {s.GO_MS:.2f} ms from each." in out
+    assert (
+        f"ceiling is {ceil / s.GO_MS:.1f} times that and the step difference"
+        f" {step / s.GO_MS:.1f} times" in out
+    )
+
+
+def test_what_the_go_means_and_does_not():
+    out, got = _outcome(), json.loads((S2 / "summary.json").read_text())
+    ceil, step = got["kernel_ceiling"]["ms"], got["step_delta"]["ms"]
+    need = got["needed_ms"]
+    assert need == s.NEEDED_MS == 0.94
+    assert f"spends {ceil:.2f} ms a step on the prefix at batch 32" in out
+    assert f"the target needs {need:.2f} ms of it back" in out
+    assert f"can spend up to {ceil - need:.2f} ms a step on that prefix" in out
+    assert "A go is not a result: the 1.15x target is still unmet." in out
+    assert "against vLLM with its prefix cache on, in both orders" in out
+    assert f"The kernel ceiling is {ceil / step:.0%} of the step difference." in out
+    assert f"The other {step - ceil:.2f} ms a step" in out
+    sh = got["sharing"]
+    assert (
+        f"Sharing the prefix already takes {sh['unshared_ms'] - sh['shared_ms']:.2f} ms"
+        " off the kernel here" in out
+    )
+    # the hours, by each kernel's own log
+    for name, hours in (("s2", "0.11"), ("s1", "0.10")):
+        log = json.loads(
+            (ROOT / f"results/prefix_ceiling_t4/{name}/session/kernel.log").read_text()
+        )
+        assert f"{log[-1]['time'] / 3600:.2f}" == hours
+    assert "Session 2 ran 0.11 h and the void session 1 ran 0.10 h." in out
+    done = json.loads((S2 / "session/done.result.json").read_text())
+    assert f"The parts took {done['minutes']} minutes and the kernel 0.11 h" in out
+
+
+def test_kill_tree_passes_over_a_pid_that_is_already_gone(monkeypatch):
+    w = _wrapper()
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait()  # reaped: its pid is no longer a process of ours
+    monkeypatch.setattr(w, "descendants", lambda root: [child.pid])
+    killed = []
+    real = os.kill
+
+    def kill(pid, sig):
+        killed.append((pid, sig))
+        real(pid, 0)  # raises for the reaped pid, as SIGKILL would
+        raise AssertionError("the pid was reused")
+
+    monkeypatch.setattr(w.os, "kill", kill)
+    assert w.kill_tree(1) == [child.pid]
+    assert killed == [(child.pid, signal.SIGKILL)]
+
+
+def test_hard_stop_kills_before_it_drops_the_venv(monkeypatch, tmp_path):
+    w, log, _ = _fake_session(monkeypatch, tmp_path)
+    (tmp_path / "venv-vllm").mkdir(exist_ok=True)
+    monkeypatch.setattr(
+        w, "kill_tree", lambda root: log.append((tmp_path / "venv-vllm").exists())
+    )
+
+    def leave(code):
+        raise SystemExit(code)
+
+    monkeypatch.setattr(w.os, "_exit", leave)
+    with pytest.raises(SystemExit):
+        w.hard_stop()
+    # the venv is still there while its users are killed, and gone after
+    assert log == [True] and not (tmp_path / "venv-vllm").exists()

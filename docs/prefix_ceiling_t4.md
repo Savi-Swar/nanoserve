@@ -167,3 +167,55 @@ above, the scorer, the bands and the go rule are unchanged.
   committed ones at 128 and 512 tokens that the first addendum quotes. The
   bands, the go rule's 1.20 ms and the 2.0 ms narrow-go line were all pushed
   before session 1, and none of them is changed by these figures.
+
+## Outcome (2026-12-25)
+
+**Go.** Session 2 is valid, all four items held, and both differences are
+above the 2.0 ms line, so this is not a narrow go. A go is not a result:
+the 1.15x target is still unmet.
+
+One Kaggle T4 at the second pin (ef9b553b, tag `prefix-ceiling-pin-2`),
+kernel version 2. The parts took 6.3 minutes and the kernel 0.11 h by its
+log. The session's files are in `results/prefix_ceiling_t4/s2/session`,
+scored by the frozen scorer into `results/prefix_ceiling_t4/s2/summary.json`.
+
+| Item | Predicted | Measured | Held |
+| --- | --- | --- | --- |
+| 1. Complete | | every part rc 0, 43 GPU tests passed, none skipped | yes |
+| 2. Sharing takes off the 396-token kernel | 0% to 45% | 14.8% | yes |
+| 3. Kernel ceiling | 1.2 to 4.6 ms | 3.35 ms, ranges apart | yes |
+| 4. Step difference | 2.5 to 6.5 ms | 5.38 ms, ranges apart | yes |
+
+Every figure is at batch 32, for the served kernel, as mean (min to max):
+
+- **The kernel alone.** 2.02 ms a step at 80 tokens (1.95 to 2.16). At 396
+  tokens, 6.31 ms with nothing shared (6.20 to 6.41) and 5.37 ms with the
+  320-token prefix shared (5.27 to 5.47). The ceiling is 5.37 minus 2.02.
+  Taking the worst ends of both ranges it is still 3.11 ms.
+- **The step.** 23.45 ms at 80 tokens (23.31 to 23.62) and 28.84 ms at 396
+  (28.37 to 29.21). Session 1 read 4.63 ms for the same difference, on
+  steps 1.03 ms faster at 80 tokens and 1.78 ms faster at 396.
+- **Against the rule.** The rule asks for 1.20 ms from each. The kernel
+  ceiling is 2.8 times that and the step difference 4.5 times.
+
+**What the go means.** The served kernel spends 3.35 ms a step on the
+prefix at batch 32, and the target needs 0.94 ms of it back. A cascade
+kernel that shares the prefix's work across the 32 rows can spend up to
+2.41 ms a step on that prefix and still give 0.94 ms back. The next step
+is the one the go rule names: the cascade kernel and its own prediction,
+pushed before a served session against vLLM with its prefix cache on, in
+both orders.
+
+**What it does not say.**
+
+- The ceiling is an upper bound from the kernel replayed alone. The limits
+  above stand.
+- The kernel ceiling is 62% of the step difference. The other 2.03 ms a
+  step that the longer context costs is outside the attention kernel, and
+  a cascade kernel does not touch it.
+- Sharing the prefix already takes 0.94 ms off the kernel here, through
+  the smaller table of blocks alone. That is the served state, and the
+  ceiling is measured from it.
+
+**Budget.** Predicted about 0.5 h. Session 2 ran 0.11 h and the void
+session 1 ran 0.10 h.
