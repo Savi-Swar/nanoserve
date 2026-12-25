@@ -211,7 +211,18 @@ def test_the_readme_dates_the_attempt_beside_the_old_miss():
         "**Reattempted on 2026-12-25 with a cascade attention kernel, and missed again.**"
         in readme
     )
-    assert f"timed {len(sm['candidates'])} attention kernels alone" in readme
+    cascades = [c["kind"] for c in sm["candidates"] if c["kind"][:2] in ("cs", "cb")]
+    assert (
+        f"timed {len(sm['candidates'])} attention kernels alone, {len(cascades)} of "
+        "them sharing one read of the common prompt across the batch's rows" in readme
+    )
+    # the other four are the grouped kernel, one launch and no cascade
+    assert len(sm["candidates"]) - len(cascades) == 4
+    assert all(
+        c["kind"].startswith("gb_")
+        for c in sm["candidates"]
+        if c["kind"] not in cascades
+    )
     assert (
         f"saves {sm['saving']['saves_ms']:.2f} ms a decode step on shared-prefix "
         f"serving, under the {sm['needed_ms']:.2f} ms the target needs" in readme

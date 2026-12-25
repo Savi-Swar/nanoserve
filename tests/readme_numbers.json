@@ -812,7 +812,8 @@
    "text": "14",
    "expr": [
     "rx('tests/test_engines_tiny.py', r'metrics\\.shed == (\\d+)')",
-    "100*j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_share']"
+    "100*j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_share']",
+    "len([c for c in j('results/cascade_kernel_t4/summary.json')['candidates'] if c['kind'][:2] in ('cs', 'cb')])"
    ],
    "fmt": "{:.0f}"
   },

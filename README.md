@@ -1312,8 +1312,9 @@ generated or mapped to a committed result.
   candidate ([docs/draftk.md](docs/draftk.md#outcome-2026-12-13)).
 
   **Reattempted on 2026-12-25 with a cascade attention kernel, and missed
-  again.** A T4 session timed 18 attention kernels alone, each sharing one
-  read of the common prompt across the batch's rows. The fastest correct
+  again.** A T4 session timed 18 attention kernels alone, 14 of them
+  sharing one read of the common prompt across the batch's rows. The
+  fastest correct
   one saves 0.62 ms a decode step on shared-prefix serving, under the
   0.94 ms the target needs, by the rule pushed before the run
   ([the outcome](docs/cascade_kernel_t4.md#outcome-2026-12-25)). It costs
