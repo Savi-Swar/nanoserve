@@ -569,7 +569,8 @@
    "text": "18",
    "expr": [
     "100*max(r['overhead_share'] for r in j('results/overhead_gate.json')['rows'] if r['state']=='paged')",
-    "100*rx('server/service.py', r'POLL = ([\\d.]+)')/((j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['mean']*j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['steps_per_request']+j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['ttft_mean_ms'])/1e3)"
+    "100*rx('server/service.py', r'POLL = ([\\d.]+)')/((j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['mean']*j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['steps_per_request']+j('results/step_breakdown_t4.json')['served']['spec_graph+earliest2-6']['1']['beat_policy_t4_vllm_first']['ttft_mean_ms'])/1e3)",
+    "len(j('results/cascade_kernel_t4/summary.json')['candidates'])"
    ],
    "fmt": "{:.0f}"
   },
@@ -3890,7 +3891,8 @@
    "text": "0.94",
    "expr": [
     "j('results/plain_t4_summary.json')['vs_reference']['parity']['nanoserve_spec']['4']['vllm_first']['ratio']",
-    "j('results/tp_local_argmax_t4/summary.json')['tpot_saved_ms']"
+    "j('results/tp_local_argmax_t4/summary.json')['tpot_saved_ms']",
+    "j('results/cascade_kernel_t4/summary.json')['needed_ms']"
    ],
    "fmt": "{:.2f}"
   },
@@ -5099,6 +5101,14 @@
   {
    "text": "6.08",
    "expr": "j('results/spec_compile_t4/session/cc/spec_draft_profile.json')['costs']['draft_step_ms']['median']",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.62",
+   "expr": [
+    "j('results/cascade_kernel_t4/summary.json')['saving']['saves_ms']",
+    "-j('results/cascade_kernel_t4/summary.json')['cost_unshared_ctx80']['saves_ms']"
+   ],
    "fmt": "{:.2f}"
   }
  ]

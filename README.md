@@ -1310,6 +1310,15 @@ generated or mapped to a committed result.
   both), two later sessions put nanoserve at 0.970 to 0.980 of vLLM at
   concurrency 1 and 0.941 to 0.946 at 4, so grounded-edit is closed as the
   candidate ([docs/draftk.md](docs/draftk.md#outcome-2026-12-13)).
+
+  **Reattempted on 2026-12-25 with a cascade attention kernel, and missed
+  again.** A T4 session timed 18 attention kernels alone, each sharing one
+  read of the common prompt across the batch's rows. The fastest correct
+  one saves 0.62 ms a decode step on shared-prefix serving, under the
+  0.94 ms the target needs, by the rule pushed before the run
+  ([the outcome](docs/cascade_kernel_t4.md#outcome-2026-12-25)). It costs
+  about as much again when nothing is shared. No engine served it, so the
+  1.11x above stays the best served result.
 - **Speculative decoding's 1.8x is closed as missed on a T4 with these
   models.** The roadmap asks for 1.8x or better on greedy generation. With
   Qwen2.5-0.5B drafting for Qwen2.5-1.5B on one T4, the best measured
@@ -1421,10 +1430,10 @@ generated or mapped to a committed result.
   - **time to first token at concurrency 32:** no idea beyond the retries
     its closing session already ran ([ttft_repeat](docs/ttft_repeat.md)).
 
-  The 1.15x target against vLLM is being reattempted with a new idea,
-  behind a prediction pushed before its run. Speculative decoding's target
-  was reattempted on 2026-12-25 and missed again (its row above). Their old
-  misses above stay as recorded. One idea for the 1.15x
+  The 1.15x target against vLLM was reattempted on 2026-12-25 behind a
+  prediction pushed before its run, and missed again (its row above).
+  Speculative decoding's target was reattempted on 2026-12-25 and missed
+  again (its row above). Their old misses above stay as recorded. One idea for the 1.15x
   target was dropped before any GPU time: serving the grouped tensor-core
   attention kernel (flag 3) on the T4. The Triton version pinned here
   lowers a dot to tensor cores only on Ampere and later cards, and the T4

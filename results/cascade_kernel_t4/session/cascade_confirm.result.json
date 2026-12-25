@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 13.5,
+ "cmd": "{ PICK=$(.venv/bin/python -m bench.cascade_kernel_summary --pick /kaggle/working/out/cascade_sweep.json) && echo \"pick: $PICK\" && .venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 320 0 --batches 32 --variants \"$PICK\" --repeats 15 --out /kaggle/working/out/cascade_confirm.json; }",
+ "env": {}
+}

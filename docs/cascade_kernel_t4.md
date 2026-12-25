@@ -145,3 +145,54 @@ before the push.
 - 18 candidates is a small corner of the tile shapes. A no-go says these
   do not reach 0.94 ms, not that no kernel can.
 - One card, one model shape, one prefix length, batch 32 only.
+
+## Outcome (2026-12-25)
+
+**No-go.** The session is valid and all five items held, but the pick
+saves 0.62 ms a step, under the 0.94 ms line, with the ranges apart. The
+1.15x target stays missed at 1.11x.
+
+One Kaggle T4 at the pin (2730ee93, tag `cascade-kernel-pin`), kernel
+version 1. The parts took 13.5 minutes and the kernel 0.23 h by its log.
+The session's files are in `results/cascade_kernel_t4/session`, scored by
+the frozen scorer into `results/cascade_kernel_t4/summary.json`.
+
+| Item | Predicted | Measured | Held |
+| --- | --- | --- | --- |
+| 1. Complete | | every part rc 0, 4 GPU tests passed, none skipped; all 18 candidates compiled and were timed in every cell | yes |
+| 2. Correct | within 0.004 | at most 0.00012 from the per-head kernel and from the reference, the same K/V | yes |
+| 3. The saving | 0.4 to 2.0 ms | 0.62 ms, ranges apart | yes |
+| 4. Which kind | a cascade pair | cs_M16_L64_p5_w4, with dots | yes |
+| 5. Cost with nothing shared | 0.05 to 0.9 ms | 0.62 ms, ranges apart | yes |
+
+Every figure is at batch 32, from the confirm part (15 repeats), as mean
+(min to max):
+
+- **The scored cell**, 396 tokens with 320 shared: the served kernel took
+  5.19 ms a step (5.13 to 5.28) and the pick 4.56 (4.46 to 4.63). In the
+  sweep the same pick saved 0.73 ms; only the confirm part is scored.
+- **Nothing shared.** At 80 tokens 2.11 ms (2.05 to 2.26) against the
+  pick's 2.72 (2.57 to 2.79); at 396 tokens 6.45 against 7.11.
+- **Against the line.** 0.62 ms is 66% of the 0.94 needed. I predicted a
+  narrow go at about 1.0 ms. That was wrong.
+
+**Where the estimate went wrong.** The prediction put the prefix pass's
+saving near 1.26 ms before the second launch and the states, and those at
+about 0.26 ms. With nothing shared the pick costs 0.62 ms a step more than
+the served kernel, though its prefix pass has no work there. If that cost
+is the same with 320 tokens shared, the prefix pass saves about 1.24 ms,
+close to the estimate, and the miss is the overhead. That split is
+inferred: the session did not time the two passes apart.
+
+**The broadcast forms.** The seven cb_ pairs were 0.5 to 1.1 ms slower
+than the served kernel with nothing shared, but took 10.9 to 39.9 ms in
+the shared cell. The four gb_ kernels took 12.1 to 390.5 ms in every cell.
+In this form they are no route around the T4's dots.
+
+**What it means for the target.** No served build starts: that step needed
+a go. The 1.15x row stays missed at 1.11x, with this attempt dated beside
+it. By the same inference, a cascade kernel at this prefix rate would need
+its second launch and states to cost under about 0.30 ms a step to reach
+0.94; this session does not test one.
+
+**Budget.** Predicted about 0.35 h; the session ran 0.23 h.

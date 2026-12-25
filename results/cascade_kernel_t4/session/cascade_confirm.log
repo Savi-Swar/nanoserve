@@ -1,0 +1,7 @@
+pick: cs_M16_L64_p5_w4
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+shared=320 ctx=396 B=32 auto S=1: unfused_s1 6.842; fused_s1 5.185; cs_M16_L64_p5_w4_s1 4.562; fused_gqa_s1 7.729; attn_only_s1 5.084; best cs_M16_L64_p5_w4_s1
+shared=0 ctx=80 B=32 auto S=1: unfused_s1 3.515; fused_s1 2.105; cs_M16_L64_p5_w4_s1 2.725; fused_gqa_s1 2.482; attn_only_s1 1.958; best attn_only_s1
+shared=0 ctx=396 B=32 auto S=1: unfused_s1 8.012; fused_s1 6.448; cs_M16_L64_p5_w4_s1 7.106; fused_gqa_s1 8.012; attn_only_s1 6.340; best attn_only_s1
+wrote /kaggle/working/out/cascade_confirm.json

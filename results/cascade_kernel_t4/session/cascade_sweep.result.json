@@ -1,0 +1,6 @@
+{
+ "rc": 0,
+ "minutes": 12.8,
+ "cmd": ".venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 320 0 --batches 32 --variants cs_M16_L32_p2_w4 cs_M16_L32_p5_w4 cs_M16_L32_p10_w4 cs_M16_L64_p5_w4 cs_M32_L32_p10_w4 cs_M32_L64_p5_w4 cs_M64_L32_p10_w4 cb_M8_L32_p2_w4 cb_M8_L32_p5_w4 cb_M8_L64_p5_w8 cb_M16_L16_p10_w4 cb_M16_L32_p5_w8 cb_M16_L32_p10_w8 cb_M32_L16_p10_w8 gb_L32_w4 gb_L64_w4 gb_L64_w8 gb_L128_w8 --out /kaggle/working/out/cascade_sweep.json",
+ "env": {}
+}
