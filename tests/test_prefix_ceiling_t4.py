@@ -209,18 +209,16 @@ def test_the_wrapper_runs_the_predicted_parts(monkeypatch):
     monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "/x")
     monkeypatch.setenv("VIRTUAL_ENV", "/y")
     w = _wrapper()
-    assert w.PARTS == "setup,cuda,attn_sweep,stepprof"
+    assert w.PARTS == "setup,cuda,attn_served,stepprof"
     assert w.ENV == {
         "NANOSERVE_PARTS": w.PARTS,
         "NANOSERVE_OUT": "/kaggle/working/out",
         "NANOSERVE_REPO": "/tmp/nanoserve-repro",
         "NANOSERVE_CUDA_TESTS": "tests/test_fused_rope_attention.py",
         "NANOSERVE_STEPPROF_FLAGS": "1",
-        "NANOSERVE_ATTN_SWEEP_VARIANTS": "",
     }
     assert w.SESSION_S == 5400
     env = w.run_env(SHA)
-    assert env["NANOSERVE_ATTN_SWEEP_VARIANTS"] == ""
     assert env["NANOSERVE_SHA"] == SHA and env["NANOSERVE_PARTS"] == w.PARTS
     assert "NANOSERVE_FUSED_ATTN" not in env and "VIRTUAL_ENV" not in env
     assert not [k for k in env if k.startswith("UV_")]
@@ -583,7 +581,8 @@ def test_the_doc_states_the_scorers_bands_and_rule():
     assert "0.94 ms the target needs, plus 0.26 ms" in doc
     assert s.GO_MS - s.NEEDED_MS == pytest.approx(0.26)
     assert "`setup,cuda,attn_sweep,stepprof`" in doc
-    assert _wrapper().PARTS == "setup,cuda,attn_sweep,stepprof"
+    # session 1's parts; from session 2 attn_served runs in attn_sweep's place
+    assert _wrapper().PARTS == "setup,cuda,attn_served,stepprof"
 
 
 def _cell(doc, name, c=32):
@@ -809,8 +808,8 @@ PIN1 = "262265eda14c04c80d5c4b327c1733b9d21e8ef1"
 S1 = ROOT / "results/prefix_ceiling_t4/s1"
 
 # the doc through the first addendum plus the second, as pushed
-PUSHED3_BYTES = 8408
-PUSHED3_SHA256 = "851e3fe7a6a4a4896934df471639c8ef5a1390b7a83816188fc6ebc5b45294ba"
+PUSHED3_BYTES = 8447
+PUSHED3_SHA256 = "592cd82ae278518fca69d991b21dc1493b77b48492ad5d878272d53b8aadf849"
 
 
 def test_the_second_addendum_is_a_byte_prefix_of_the_doc():
@@ -893,54 +892,65 @@ def test_the_second_addendums_figures_are_session_1s():
     assert "It scores nothing" in add and "is still unmeasured" in add
 
 
-def _repro_sweep(tmp_path, variants):
-    """The attn_sweep command repro_t4 builds, with the env variable set to
-    `variants` (None: unset)."""
+def _repro_shells(tmp_path, parts):
+    """The commands repro_t4 runs for `parts`, with sh() replaced."""
     code = f"""
 import importlib.util, json, sys
 s = importlib.util.spec_from_file_location('r', {str(ROOT / "scripts" / "repro_t4.py")!r})
 m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-shells = []
+shells, emitted = [], []
 m.shutil.which = lambda name: "/usr/bin/" + name
-m.sh = lambda cmd, *a, **k: shells.append(cmd) or 0
+m.sh = lambda cmd, *a, **k: shells.append([cmd, a[0] if a else None]) or 0
+m.emit = lambda name, obj: emitted.append([name, obj])
 m.compare = lambda *a: 0
 m.cleanup = lambda: None
 assert m.main() == 0
-print(json.dumps({{"shells": shells, "sweep": m.ATTN_SWEEP}}))
+print(json.dumps({{"shells": shells, "emitted": emitted, "sweep": m.ATTN_SWEEP}}))
 """
     env = {
-        "NANOSERVE_PARTS": "attn_sweep",
+        "NANOSERVE_PARTS": parts,
         "NANOSERVE_OUT": str(tmp_path / "out"),
         "PATH": "/usr/bin:/bin",
     }
-    if variants is not None:
-        env["NANOSERVE_ATTN_SWEEP_VARIANTS"] = variants
     got = subprocess.run(
         [sys.executable, "-c", code], env=env, capture_output=True, text=True
     )
     assert got.returncode == 0, got.stderr
-    res = json.loads(got.stdout.strip().splitlines()[-1])
-    (cmd,) = [c for c in res["shells"] if "bench.fused_attn_bench micro" in c]
-    return cmd, res["sweep"]
+    return json.loads(got.stdout.strip().splitlines()[-1])
 
 
 def test_session_2_sweeps_the_served_kernels_alone(tmp_path):
     w = _wrapper()
-    head = (
-        "bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 0 320 "
-        "--batches 8 32 --splits 1 2 4 "
-    )
-    # as the wrapper runs it: no variants
-    cmd, ten = _repro_sweep(tmp_path, w.ENV["NANOSERVE_ATTN_SWEEP_VARIANTS"])
-    assert head + "--out " in cmd and "--variants" not in cmd
-    # unset, repro_t4 runs the ten as before (session 1's command)
-    cmd, _ = _repro_sweep(tmp_path, None)
-    assert head + f"--variants {ten} --out " in cmd and len(ten.split()) == 10
+    assert w.PARTS == "setup,cuda,attn_served,stepprof"
+    out = str(tmp_path / "out")
+    old = _repro_shells(tmp_path, "attn_sweep")
+    new = _repro_shells(tmp_path, "attn_served")
+    ten = old["sweep"]
+    assert len(ten.split()) == 10
+    ((old_cmd, old_cap),) = [c for c in old["shells"] if "fused_attn_bench" in c[0]]
+    ((new_cmd, new_cap),) = [c for c in new["shells"] if "fused_attn_bench" in c[0]]
+    # the same command and cap without the variants, the same files
+    assert f"--splits 1 2 4 --variants {ten} --out {out}/attn_sweep.json" in old_cmd
+    assert new_cmd == old_cmd.replace(f"--variants {ten} ", "")
+    assert "--variants" not in new_cmd and new_cap == old_cap
+    assert f"| tee {out}/attn_sweep.log" in new_cmd
+    # recorded under the name the scorer reads, with rc
+    for res in (old, new):
+        ((name, rec),) = [e for e in res["emitted"] if "cmd" in e[1]]
+        assert name == "attn_sweep" and rec["rc"] == 0
+    done = [e[1] for e in new["emitted"] if e[0] == "done"]
+    assert done and done[0]["rc"] == {"attn_sweep": 0}
+    assert "attn_sweep.result" in s.load_dir(str(tmp_path))
+    # session 1's recorded command is the old part's, at the session's paths
     s1 = json.loads((S1 / "session/attn_sweep.result.json").read_text())["cmd"]
-    assert f"--splits 1 2 4 --variants {ten} --out " in s1
-    # and any other list is run as given
-    cmd, _ = _repro_sweep(tmp_path, "ph_L64_w4 tc_L32_w4")
-    assert head + "--variants ph_L64_w4 tc_L32_w4 --out " in cmd
+    assert old_cmd.split(" 2>&1")[0].replace(out, "/kaggle/working/out") == s1
+    # attn_sweep is as it was at session 1's pin: the part is lines added
+    num = subprocess.run(
+        ["git", "diff", "--numstat", PIN1, "HEAD", "--", "scripts/repro_t4.py"],
+        cwd=ROOT, capture_output=True, text=True,
+    )  # fmt: skip
+    if num.returncode == 0 and num.stdout.strip():
+        assert num.stdout.split()[1] == "0", num.stdout
     # without variants the benchmark times the four kernels the addendum
     # names, and a T4 has timed all four in it before
     from bench import fused_attn_bench as fab
@@ -949,9 +959,10 @@ def test_session_2_sweeps_the_served_kernels_alone(tmp_path):
     assert kinds == ("unfused", "fused", "fused_gqa", "attn_only")
     doc = " ".join(DOC.read_text().split())
     assert "(`unfused`, `fused`, `fused_gqa`, `attn_only`)" in doc
-    old = json.loads((ROOT / "results/fused_attn_micro_t4_short.json").read_text())
-    for row in old["rows"]:
+    before = json.loads((ROOT / "results/fused_attn_micro_t4_short.json").read_text())
+    for row in before["rows"]:
         assert sorted(row["ms_per_step"]) == sorted(f"{k}_s1" for k in kinds)
     assert "(results/fused_attn_micro_t4_short.json)" in doc
     assert s.SERVED == "fused_s1" and "reads `fused_s1` and nothing else" in doc
-    assert "sets `NANOSERVE_ATTN_SWEEP_VARIANTS` to empty" in doc
+    assert "a new part, `attn_served`, runs in `attn_sweep`'s place" in doc
+    assert "`attn_sweep` itself is unchanged in repro_t4." in doc

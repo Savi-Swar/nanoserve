@@ -146,14 +146,14 @@ above, the scorer, the bands and the go rule are unchanged.
   band and above the 2.0 ms narrow-go line. It scores nothing, because the
   session is void, and session 2 measures it again. The kernel ceiling,
   the other half of the go rule, is still unmeasured.
-- **Session 2.** The same parts, scorer, bands and go rule. One change: the
-  sweep times the served kernels alone (`unfused`, `fused`, `fused_gqa`,
-  `attn_only`) and leaves the ten variants out. The scorer reads
-  `fused_s1` and nothing else from the sweep, so no scored cell changes. A
-  T4 has compiled and timed those four in this benchmark before
-  (results/fused_attn_micro_t4_short.json). The wrapper sets
-  `NANOSERVE_ATTN_SWEEP_VARIANTS` to empty; without it repro_t4 runs the
-  ten as before.
+- **Session 2.** The same scorer, bands and go rule. One change: a new
+  part, `attn_served`, runs in `attn_sweep`'s place. It is the same command
+  without the ten variants and writes the same files, so the sweep times
+  the served kernels alone (`unfused`, `fused`, `fused_gqa`, `attn_only`).
+  The scorer reads `fused_s1` and nothing else from the sweep, so no scored
+  cell changes. A T4 has compiled and timed those four in this benchmark
+  before (results/fused_attn_micro_t4_short.json). `attn_sweep` itself is
+  unchanged in repro_t4.
 - **Still new on a T4:** rows sharing a 320-token prefix in this benchmark.
   They run the same kernels over another block table. If they fail,
   session 2 is void too.

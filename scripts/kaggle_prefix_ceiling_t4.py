@@ -11,11 +11,10 @@ Clones nanoserve at SHA and runs its scripts/repro_t4.py with
                   (not served here; setup installs it for every session)
       cuda        tests/test_fused_rope_attention.py on the GPU (a skip
                   fails the part)
-      attn_sweep  bench.fused_attn_bench micro at the 1.5B attention shape:
+      attn_served bench.fused_attn_bench micro at the 1.5B attention shape:
                   contexts 80 and 396, batch 8 and 32, rows unshared and
                   sharing a 320-token prefix, split 1, 2, 4; the served
-                  kernels alone (session 1 died on one of repro_t4's ten
-                  extra variants, which the scorer never reads)
+                  kernels alone, written as attn_sweep's files
       stepprof    bench.stepprof on the compiled engine, batch 8 and 32,
                   contexts 80 and 396, the default per-head kernel
                   (NANOSERVE_FUSED_ATTN=1)
@@ -46,7 +45,9 @@ import time
 SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
 SRC = "/tmp/nanoserve-src"
 OUT = "/kaggle/working/out"
-PARTS = "setup,cuda,attn_sweep,stepprof"
+# attn_served: the sweep without repro_t4's ten extra variants. Session 1 ran
+# attn_sweep and died on one of them, which the scorer never reads
+PARTS = "setup,cuda,attn_served,stepprof"
 # the environment repro_t4 runs with: the fused kernel's GPU tests, and the
 # step profile on the default per-head kernel alone
 ENV = {
@@ -55,8 +56,6 @@ ENV = {
     "NANOSERVE_REPO": "/tmp/nanoserve-repro",
     "NANOSERVE_CUDA_TESTS": "tests/test_fused_rope_attention.py",
     "NANOSERVE_STEPPROF_FLAGS": "1",
-    # none of repro_t4's sweep variants: the T4 cannot compile one of them
-    "NANOSERVE_ATTN_SWEEP_VARIANTS": "",
 }
 SESSION_S = 5400
 CLONE_S = 300  # the clone and checkout

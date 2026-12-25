@@ -673,11 +673,13 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "d7012946b8688dea4697564b2c5bdc5e1cdd985a",
+        "18c123a212358153fa66efc21a3aeb3cb3a3e2ca",
         "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
         " tp_graph_l4 part added (docs/tp_graph.md); the tensor-parallel"
         " parts set NANOSERVE_TP_VOCAB_HEAD=0, the replicated LM head every"
-        " result they back was measured with (before 8658d313); every other"
+        " result they back was measured with (before 8658d313); the"
+        " attn_served part added, attn_sweep's command without the sweep"
+        " variants (docs/prefix_ceiling_t4.md, addendum 2); every other"
         " part unchanged",
     ),
     "server/service.py": (
