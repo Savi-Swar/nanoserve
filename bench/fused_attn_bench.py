@@ -146,13 +146,16 @@ def unfused_triton(c, num_splits):
     )  # fmt: skip
 
 
-def fused(c, num_splits, grouped=False, num_warps=4, block_l=None, tc=False):
+def fused(
+    c, num_splits, grouped=False, num_warps=4, block_l=None, tc=False, bcast=False
+):
     from server.kernels import fused_rope_attention as fra
 
     return fra.fused_rope_kv_paged_attention(
         c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
         c["tables"], c["lens"], c["slots"], BS, num_splits=num_splits,
         grouped=grouped, num_warps=num_warps, block_l=block_l, tc=tc,
+        **({"bcast": True} if bcast else {}),
     )  # fmt: skip
 
 
@@ -172,6 +175,84 @@ def parse_variant(kind: str) -> dict:
         "block_l": block_l,
         "num_warps": warps,
     }
+
+
+# the grouped kernel with broadcast multiplies in place of dots:
+# gb_L<K/V tile>_w<warps>. One launch, no cascade
+GROUPB_RE = re.compile(r"^gb_L(\d+)_w(\d+)$")
+
+
+def parse_groupb(kind: str) -> dict:
+    m = GROUPB_RE.match(kind)
+    assert m, f"unknown variant {kind!r} (want gb_L<n>_w<n>)"
+    block_l, warps = int(m.group(1)), int(m.group(2))
+    assert block_l % BS == 0 and block_l & (block_l - 1) == 0, kind
+    assert warps in (1, 2, 4, 8, 16), kind
+    return {"grouped": True, "bcast": True, "block_l": block_l, "num_warps": warps}
+
+
+# a cascade variant (server/kernels/cascade_attention.py):
+# <cs|cl|cb>_M<queries a tile>_L<prefix K/V tile>_p<programs along the prefix>_w<warps>;
+# the prefix pass's products are fp32 dots (cs), dots on the pool's fp16
+# (cl) or broadcast multiplies with no dot (cb)
+CASCADE_RE = re.compile(r"^(cs|cl|cb)_M(\d+)_L(\d+)_p(\d+)_w(\d+)$")
+CASCADE_MODES = {"cs": "dot", "cl": "low", "cb": "bcast"}
+
+
+def parse_cascade(kind: str) -> dict:
+    m = CASCADE_RE.match(kind)
+    assert m, f"unknown cascade variant {kind!r} (want cs|cl|cb _M<n>_L<n>_p<n>_w<n>)"
+    mq, block_l, splits, warps = (int(x) for x in m.groups()[1:])
+    assert mq >= (1 if m.group(1) == "cb" else 16) and mq & (mq - 1) == 0, kind
+    assert block_l >= 16 and block_l & (block_l - 1) == 0, kind
+    assert splits >= 1 and warps in (1, 2, 4, 8, 16), kind
+    return {
+        "mode": CASCADE_MODES[m.group(1)],
+        "mq": mq,
+        "prefix_l": block_l,
+        "prefix_splits": splits,
+        "prefix_warps": warps,
+    }
+
+
+def shared_tokens(c) -> torch.Tensor:
+    """The leading tokens every row of the case holds in the same blocks,
+    as a device tensor: whole blocks on which all the table rows agree,
+    capped at the shortest row."""
+    t = c["tables"]
+    same = (t == t[:1]).all(dim=0).long().cumprod(0).sum()
+    return torch.minimum(same, c["lens"].min() // BS).reshape(1) * BS
+
+
+def cascade(c, **cfg):
+    from server.kernels import cascade_attention as ca
+
+    return ca.cascade_fused_attention(
+        c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
+        c["tables"], c["lens"], c["slots"], c["shared_n"], BS, **cfg,
+    )  # fmt: skip
+
+
+def compile_candidate(kind: str, capability: int = 75, shape=(H, HKV, D)) -> dict:
+    """A cascade or gb_ variant's kernels compiled for a CUDA target without
+    a GPU: {kernel name: bytes of shared memory a program needs}. A launch
+    on a card refuses a kernel that needs more than the card allows (65,536
+    on a T4)."""
+    from server.kernels import cascade_attention as ca
+
+    if GROUPB_RE.match(kind):
+        cfg = parse_groupb(kind)
+        k = ca.compile_grouped_bcast_only(
+            capability, shape, BS, cfg["block_l"], cfg["num_warps"]
+        )
+        return {"grouped": k.metadata.shared}
+    cfg = parse_cascade(kind)
+    prefix = ca.compile_prefix_only(
+        capability, shape, BS, cfg["mq"], cfg["prefix_l"], cfg["prefix_splits"],
+        cfg["prefix_warps"], cfg["mode"],
+    )  # fmt: skip
+    rows = ca.compile_rows_only(capability, shape, BS, cfg["prefix_splits"])
+    return {"prefix": prefix.metadata.shared, "rows": rows.metadata.shared}
 
 
 def dot_operand_dtypes(ttgir: str) -> list[tuple[str, str]]:
@@ -356,6 +437,7 @@ def _layers(B, ctx, seed, shape=(H, HKV, D), shared=0, device="cuda"):
             shared=shared,
         )  # fmt: skip
         c["lens1"] = c["lens"] + 1
+        c["shared_n"] = shared_tokens(c)
         out.append(c)
     return out
 
@@ -373,6 +455,10 @@ def _variant(kind, S):
                 fused(c, S, grouped=True)
             elif VARIANT_RE.match(kind):
                 fused(c, S, **parse_variant(kind))
+            elif CASCADE_RE.match(kind):
+                cascade(c, **parse_cascade(kind))
+            elif GROUPB_RE.match(kind):
+                fused(c, 1, **parse_groupb(kind))
             elif kind == "unfused":
                 unfused_triton(c, S)  # includes the lens + 1 the cache does
             else:  # attention alone, lengths precomputed
@@ -382,6 +468,42 @@ def _variant(kind, S):
                 )  # fmt: skip
 
     return run
+
+
+def candidate_check(c, kind, ref_out=None) -> dict:
+    """One layer through a cascade or gb_ variant and through the per-head
+    kernel, on copies: the largest difference in the output (and from the
+    torch reference's, when given), and whether both wrote the same K/V.
+    What the timing below is a timing of."""
+    f, g = _clone(c), _clone(c)
+    out_f = fused(f, 1)
+    if CASCADE_RE.match(kind):
+        out_c = cascade(g, **parse_cascade(kind))
+    else:
+        out_c = fused(g, 1, **parse_groupb(kind))
+    if out_c.is_cuda:
+        torch.cuda.synchronize()
+    vs_ref = {}
+    if ref_out is not None:
+        vs_ref = {
+            "max_abs_vs_torch_ref": (out_c.float().cpu() - ref_out.float())
+            .abs()
+            .max()
+            .item(),
+            "per_head_max_abs_vs_torch_ref": (out_f.float().cpu() - ref_out.float())
+            .abs()
+            .max()
+            .item(),
+        }
+    return {
+        **vs_ref,
+        "shared": int(c["shared_n"][0]),
+        "max_abs_vs_per_head": (out_f.float() - out_c.float()).abs().max().item(),
+        "pools_bitexact": bool(
+            torch.equal(f["k_pool"], g["k_pool"])
+            and torch.equal(f["v_pool"], g["v_pool"])
+        ),
+    }
 
 
 def _capture(fn, layers):
@@ -407,7 +529,14 @@ def micro_kinds(warps, variants=()) -> tuple[str, ...]:
     each sweep variant (ph|gq|tc _L<n>_w<n>) is timed after them."""
     extra = tuple(f"fused_w{w}" for w in sorted(set(warps)) if w != 4)
     for v in variants:
-        parse_variant(v)
+        parse = (
+            parse_cascade
+            if CASCADE_RE.match(v)
+            else parse_groupb
+            if GROUPB_RE.match(v)
+            else parse_variant
+        )
+        parse(v)
     sweep = tuple(dict.fromkeys(variants))
     return ("unfused", "fused", *extra, *sweep, "fused_gqa", "attn_only")
 
@@ -441,7 +570,9 @@ def parse_shape(s: str) -> tuple[int, int, int]:
     return h, hkv, d
 
 
-def micro(a) -> dict:
+def micro(a, on_row=None) -> dict:
+    """on_row, when given, is called with the rows so far after each cell,
+    so a run that dies in a later cell leaves the earlier ones on disk."""
     from server.kernels import paged_attention_triton as pat
 
     shape = parse_shape(a.shape)
@@ -452,10 +583,27 @@ def micro(a) -> dict:
         auto = pat._auto_splits(B, h, ctx, 256)
         splits = sorted(set(a.splits) | {1})
         names, graphs = [], []
+        errors, checks, ref_out = {}, {}, None
         for S in splits:
             for kind in micro_kinds(a.warps, getattr(a, "variants", None) or ()):
-                names.append(f"{kind}_s{S}")
-                graphs.append(_capture(_variant(kind, S), layers))
+                if not (CASCADE_RE.match(kind) or GROUPB_RE.match(kind)):
+                    names.append(f"{kind}_s{S}")
+                    graphs.append(_capture(_variant(kind, S), layers))
+                    continue
+                if S != 1:
+                    continue  # timed at split 1 (the cascade pair splits its prefix)
+                # a variant a card cannot compile is recorded, not fatal
+                try:
+                    if ref_out is None:
+                        ref_out, _ = reference(_clone(layers[0]))
+                    checks[f"{kind}_s1"] = candidate_check(layers[0], kind, ref_out)
+                    g = _capture(_variant(kind, 1), layers)
+                except Exception as ex:  # noqa: BLE001
+                    errors[f"{kind}_s1"] = f"{type(ex).__name__}: {ex}"[:400]
+                    print(f"{kind}: {errors[f'{kind}_s1']}", flush=True)
+                    continue
+                names.append(f"{kind}_s1")
+                graphs.append(g)
         times = {n: [] for n in names}
         ev0, ev1 = torch.cuda.Event(True), torch.cuda.Event(True)
         for r in range(a.repeats):
@@ -480,6 +628,8 @@ def micro(a) -> dict:
             "auto_splits": auto,
             "ms_per_step": {},
         }
+        if errors or checks:
+            row["candidate_errors"], row["candidate_check"] = errors, checks
         for n in names:
             row["ms_per_step"][n] = _spread(times[n])
         for S in splits:
@@ -494,6 +644,8 @@ def micro(a) -> dict:
         best = min(names, key=lambda n: row["ms_per_step"][n]["mean"])
         row["best"] = best
         rows.append(row)
+        if on_row is not None:
+            on_row(rows)
         print(
             f"shared={shared} ctx={ctx} B={B} auto S={auto}: "
             + "; ".join(
@@ -766,7 +918,9 @@ def main(argv=None) -> int:
         nargs="+",
         default=[],
         help="correct and micro: sweep variants ph|gq|tc _L<tile>_w<warps>, "
-        "e.g. tc_L64_w4 (the grouped kernel on tensor cores, 64-token tiles)",
+        "e.g. tc_L64_w4 (the grouped kernel on tensor cores, 64-token tiles); "
+        "micro also takes cascade variants cs|cl|cb _M<q>_L<tile>_p<splits>_w<warps> "
+        "and gb_L<tile>_w<warps> (the grouped kernel without dots)",
     )
     p.add_argument("--repeats", type=int, default=7)
     p.add_argument("--replays", type=int, default=20)
@@ -779,25 +933,31 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     if not torch.cuda.is_available():
         raise SystemExit("CUDA only")
-    body = {"correct": correct, "micro": micro, "serve": serve, "gate": gate}[a.mode](a)
     from bench.provenance import git_state
 
-    rec = {
-        "env": {
-            "date": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
-            "gpu": torch.cuda.get_device_name(0),
-            "torch": torch.__version__,
-            **git_state(),
-        },
-        "args": vars(a),
-        **body,
-    }
+    env = {}  # read at the first write, after the mode has started
     out = a.out or (
         f"results/fused_attn_{a.mode}{'_' + a.label if a.label else ''}.json"
     )
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    with open(out, "w") as f:
-        json.dump(rec, f, indent=2)
+
+    def write(body: dict) -> None:
+        if not env:
+            env.update(
+                date=datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
+                gpu=torch.cuda.get_device_name(0),
+                torch=torch.__version__,
+                **git_state(),
+            )
+        with open(out, "w") as f:
+            json.dump({"env": env, "args": vars(a), **body}, f, indent=2)
+
+    if a.mode == "micro":
+        # each finished cell goes to disk; the last write drops the mark
+        body = micro(a, on_row=lambda rows: write({"partial": True, "rows": rows}))
+    else:
+        body = {"correct": correct, "serve": serve, "gate": gate}[a.mode](a)
+    write(body)
     print("wrote", out)
     ok = body.get("all_pass", True)
     return 0 if ok else 1

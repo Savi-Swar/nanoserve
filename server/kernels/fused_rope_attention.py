@@ -388,6 +388,7 @@ if HAS_TRITON:
         BLOCK_L: tl.constexpr,
         BLOCK_D: tl.constexpr,
         TC: tl.constexpr,
+        BC: tl.constexpr,
     ):
         """GQA-grouped variant: one program per (row, kv head, split) runs all
         GROUP query heads against each K/V tile, so a tile is read from DRAM
@@ -398,7 +399,11 @@ if HAS_TRITON:
         dots with fp32 accumulation, as FlashAttention decodes. Neither is
         bit-exact against the per-head kernel (other summation order, and TC
         rounds q and p to the pool dtype); token agreement is measured, not
-        assumed."""
+        assumed. BC=True (not with TC) takes no dot: both products are
+        broadcast multiplies, so GP need only pad GROUP to a power of two.
+        A card without Triton's tensor-core path runs a dot as FMAs over
+        operands staged in shared memory; this form stages no operand and
+        uses shared memory only for its reductions."""
         pid = tl.program_id(0)
         s = pid % NUM_SPLITS
         bk = pid // NUM_SPLITS
@@ -493,6 +498,10 @@ if HAS_TRITON:
             )
             if TC:
                 sc = tl.dot(q_lo, tl.trans(k))
+            elif BC:
+                sc = (
+                    tl.sum(q[:, None, :] * k.to(tl.float32)[None, :, :], axis=2) * scale
+                )
             else:
                 sc = (
                     tl.dot(q, tl.trans(k.to(tl.float32)), input_precision="ieee")
@@ -513,6 +522,8 @@ if HAS_TRITON:
             )
             if TC:
                 pv = tl.dot(p.to(v.dtype), v)
+            elif BC:
+                pv = tl.sum(p[:, :, None] * v.to(tl.float32)[None, :, :], axis=1)
             else:
                 pv = tl.dot(p, v.to(tl.float32), input_precision="ieee")
             acc = acc * alpha[:, None] + pv
@@ -559,13 +570,16 @@ def fused_rope_kv_paged_attention(
     grouped: bool = False,
     tc: bool = False,
     num_stages: int | None = None,
+    bcast: bool = False,
 ) -> torch.Tensor:
     """Rotary + KV write + paged decode attention in one launch (two with
     split-K). grouped=True runs the GQA-grouped kernel (one program per kv
     head, every query head of the group per K/V tile); tc=True (grouped
     only) runs its dots on tensor cores in the pool's dtype. block_l is the
     K/V tile, by default 256 per-head and GQA_BLOCK_L grouped; num_stages
-    left None keeps Triton's default.
+    left None keeps Triton's default. bcast=True (grouped only, not with
+    tc) runs the grouped kernel's products as broadcast multiplies in place
+    of dots; nothing serves it, bench.fused_attn_bench times it (gb_).
 
     q [B, H, D], k and v [B, H_kv, D]: this step's projections, before
     rotary. cos, sin [B, D] (the model's rotary embedding at each row's
@@ -587,12 +601,13 @@ def fused_rope_kv_paged_attention(
             return fused_rope_kv_paged_attention(
                 q, k, v, cos, sin, k_pool, v_pool, block_tables, lens, slots,
                 block_size, scale, block_l, num_warps, num_splits, max_len,
-                grouped, tc, num_stages,
+                grouped, tc, num_stages, bcast,
             )  # fmt: skip
     B, H, D = q.shape
     Hkv = k_pool.shape[1]
     assert H % Hkv == 0 and D % 2 == 0
     assert grouped or not tc, "tc is the grouped kernel's option"
+    assert (grouped and not tc) or not bcast, "bcast is the grouped fp32 kernel's"
     if block_l is None:
         block_l = GQA_BLOCK_L if grouped else 256
     assert block_l % block_size == 0, "BLOCK_L must be a multiple of block_size"
@@ -616,10 +631,12 @@ def fused_rope_kv_paged_attention(
     kern = _fused_rope_kv_attn_gqa_kernel if grouped else _fused_rope_kv_attn_kernel
     extra = {}
     if grouped:
+        gp = triton.next_power_of_2(H // Hkv)
         extra = {
             "HKV": Hkv,
-            "GP": max(16, triton.next_power_of_2(H // Hkv)),
+            "GP": gp if bcast else max(16, gp),
             "TC": tc,
+            "BC": bcast,
         }
     if num_stages is not None:
         extra["num_stages"] = num_stages

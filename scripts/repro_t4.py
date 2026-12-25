@@ -161,6 +161,17 @@ cap is recorded and the rest still run:
             sweep variants: the served kernels alone, written to the same
             files (attn_sweep.json, attn_sweep.result.json). For a card
             that cannot compile every variant (docs/prefix_ceiling_t4.md)
+  cascade_sweep
+            (not in the default parts) bench.fused_attn_bench micro at batch
+            32, contexts 80 and 396, rows unshared and sharing a 320-token
+            prefix, with the cascade-kernel candidates (CASCADE_SWEEP) next
+            to the served kernels; a candidate the card cannot compile is
+            recorded in the file and the part goes on
+  cascade_confirm
+            (not in the default parts) the same cells again in a new
+            process with one candidate, the one
+            bench.cascade_kernel_summary --pick reads out of
+            cascade_sweep.json, at 15 repeats (docs/cascade_kernel_t4.md)
   admitprof (not in the default parts) bench.admitprof on the compiled engine
             with the tensor-core kernel (NANOSERVE_FUSED_ATTN=3) and
             prefix cache, in-process: bursts of 8 and 32 requests on both
@@ -274,6 +285,19 @@ ATTN_SWEEP = (
     "ph_L256_w8 ph_L256_w16 ph_L128_w4 ph_L128_w8 ph_L64_w4 "
     "tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8"
 )
+# the cascade-kernel session's candidates (docs/cascade_kernel_t4.md; the
+# scorer's CANDIDATES, in its order): the cascade pair with fp32 dots (cs)
+# and with broadcast multiplies (cb), the grouped kernel with broadcast
+# multiplies (gb)
+CASCADE_SWEEP = (
+    "cs_M16_L32_p2_w4 cs_M16_L32_p5_w4 cs_M16_L32_p10_w4 cs_M16_L64_p5_w4 "
+    "cs_M32_L32_p10_w4 cs_M32_L64_p5_w4 cs_M64_L32_p10_w4 "
+    "cb_M8_L32_p2_w4 cb_M8_L32_p5_w4 cb_M8_L64_p5_w8 cb_M16_L16_p10_w4 "
+    "cb_M16_L32_p5_w8 cb_M16_L32_p10_w8 cb_M32_L16_p10_w8 "
+    "gb_L32_w4 gb_L64_w4 gb_L64_w8 gb_L128_w8"
+)
+# the shared cell first: it is the one the pick and the score read
+CASCADE_CELLS = f"--shape {ATTN_SHAPE} --ctx {PROFILE_CTX} --shared 320 0 --batches 32"
 # bench.ttft_spans arms, first order; the second runs them reversed
 TTFT_ARMS = (
     "nanoserve_default nanoserve_default_gprefill nanoserve_prefix_default "
@@ -295,6 +319,7 @@ CAP_S = {
     "cuda": 900,
     "compare": int(os.environ.get("NANOSERVE_COMPARE_CAP_S", "1500")),
     "profile": 1200,
+    "cascade_sweep": 2400,
 }
 
 
@@ -703,6 +728,22 @@ def main() -> int:
             f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
             f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --splits 1 2 4 "
             f"--out {OUT}/attn_sweep.json",
+        )
+    if "cascade_sweep" in PARTS:
+        rc["cascade_sweep"] = profile(
+            "cascade_sweep",
+            f".venv/bin/python -m bench.fused_attn_bench micro {CASCADE_CELLS} "
+            f"--variants {CASCADE_SWEEP} --out {OUT}/cascade_sweep.json",
+            cap_s=CAP_S["cascade_sweep"],
+        )
+    if "cascade_confirm" in PARTS:
+        # braces: profile's tee and exit code then cover the pick as well
+        rc["cascade_confirm"] = profile(
+            "cascade_confirm",
+            "{ PICK=$(.venv/bin/python -m bench.cascade_kernel_summary "
+            f'--pick {OUT}/cascade_sweep.json) && echo "pick: $PICK" && '
+            f".venv/bin/python -m bench.fused_attn_bench micro {CASCADE_CELLS} "
+            f'--variants "$PICK" --repeats 15 --out {OUT}/cascade_confirm.json; }}',
         )
     if "stepprof" in PARTS:
         for flag in STEPPROF_FLAGS:
