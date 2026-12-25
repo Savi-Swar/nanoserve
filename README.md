@@ -1395,18 +1395,20 @@ generated or mapped to a committed result.
 - **Reopened on 2026-12-24, and not reattempted.** The missed targets were
   reopened and ranked by whether meeting one would change a headline claim,
   and by whether a new idea stands behind a fresh attempt. Four are recorded
-  as not reattempted, because each would retry an idea already measured:
+  as not reattempted. Three have no new idea behind a retry, and one is met
+  in another form:
   - **tensor parallel's two-GPU target:** the LM head split by vocabulary
     landed after the closing session, but the closing note needs the part
     of the step that does not split cut by about two thirds, far more than
     the split head saved on two T4s. No idea is in hand for the rest, and
-    Kaggle offers no L4s;
+    the cards this project can use without spend, Kaggle's, are T4s;
   - **the LoRA target:** a kernel at the card's full plain read rate would
     save about a point, by the closing note, and the routes that note names
     change the test (shared adapters, a lower rank, another GPU);
   - **the 7B row on two T4s:** the roadmap's one-GPU form is met on an L4
     (the 7B row in the results table);
-  - **time to first token at concurrency 32:** no idea beyond retries.
+  - **time to first token at concurrency 32:** no idea beyond the retries
+    its closing session already ran ([ttft_repeat](docs/ttft_repeat.md)).
 
   The 1.15x target against vLLM and speculative decoding's target are
   being reattempted with new ideas, each behind a prediction pushed before
@@ -1419,7 +1421,12 @@ generated or mapped to a committed result.
   without tensor cores, flag 2, was already timed on a T4 within noise of
   the per-head kernel
   ([flag 2](results/stepprof_t4_attn_f2_r1.json),
-  [again](results/stepprof_t4_attn_f2_r2.json)).
+  [again](results/stepprof_t4_attn_f2_r2.json)). One idea for speculative
+  decoding was dropped the same way: cutting the draft model's output
+  vocabulary, which needs no training. The draft model's LM head is too
+  small a share of its step. With that head free and acceptance unchanged,
+  the round model stays under the target against today's plain step
+  ([the draft-head check](docs/spec_eagle_check_t4.md) has the arithmetic).
 - **The local argmax for greedy steps under tensor parallel is on by
   default at two ranks**, where the second session below measured it.
   `NANOSERVE_TP_LOCAL_ARGMAX=0` turns it off, and `=1` turns it on at other
