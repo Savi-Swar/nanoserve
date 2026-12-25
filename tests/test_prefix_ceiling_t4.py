@@ -823,6 +823,46 @@ def test_the_second_addendum_is_a_byte_prefix_of_the_doc():
     )
 
 
+# with the bullet added on 2026-12-25 (what had been seen), as pushed
+PUSHED4_BYTES = 9036
+PUSHED4_SHA256 = "4db164cf03c974d1f2cb2a8eba91caf7a878258d8f0ffe43d5f5dc8fb901ca21"
+
+
+def test_what_had_been_seen_is_stated_and_is_session_1s():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED4_BYTES]).hexdigest() == PUSHED4_SHA256
+    rest = raw[PUSHED3_BYTES:].decode()
+    assert rest.startswith(
+        "- **What I had seen when I wrote this addendum (added 2026-12-25).**"
+    )
+    seen = " ".join(rest.split())
+    d = s.load_dir(str(S1 / "session"))
+    rows = {(r["B"], r["ctx_tokens"]): r for r in d["stepprof_f1"]["results"]}
+    assert sorted(rows) == [(8, 80), (8, 396), (32, 80), (32, 396)]
+    assert (
+        f"(batch 8: {rows[8, 80]['step_ms_mean']:.2f} ms at 80 tokens and "
+        f"{rows[8, 396]['step_ms_mean']:.2f} at 396; batch 32: the two above)" in seen
+    )
+    assert "the four step times in its step profile" in seen
+    assert "Session 1 wrote no kernel time." in seen and d["attn_sweep"] is None
+    # the T4 kernel times main held before: the two files the first addendum reads
+    for name, ctx in (
+        ("fused_attn_micro_t4_short", 128),
+        ("fused_attn_micro_t4_longctx", 512),
+    ):
+        old = json.loads((ROOT / f"results/{name}.json").read_text())
+        assert ctx in {r["ctx"] for r in old["rows"]}
+        assert not {80, 396} & {r["ctx"] for r in old["rows"]}
+    assert "the committed ones at 128 and 512 tokens" in seen
+    # the lines named were in the text pushed before session 1
+    before = raw[:PUSHED2_BYTES].decode()
+    assert "each at least 1.20 ms" in " ".join(before.split()) and s.GO_MS == 1.20
+    assert "under 2.0 ms is a narrow go" in " ".join(before.split())
+    assert "none of them is changed by these figures" in seen
+
+
 def test_session_1_is_void_as_committed():
     d = s.load_dir(str(S1 / "session"))
     got = s.score(d, PIN1)

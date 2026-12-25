@@ -159,3 +159,11 @@ above, the scorer, the bands and the go rule are unchanged.
   session 2 is void too.
 - **The stop.** The walk over the process table now skips a pid it has
   already listed, and a test kills a real two-level tree.
+- **What I had seen when I wrote this addendum (added 2026-12-25).** From
+  session 1: the four step times in its step profile (batch 8: 16.30 ms at
+  80 tokens and 17.91 at 396; batch 32: the two above), its setup record,
+  its GPU test record and the sweep's traceback. Session 1 wrote no kernel
+  time. The only T4 kernel times I have seen from this benchmark are the
+  committed ones at 128 and 512 tokens that the first addendum quotes. The
+  bands, the go rule's 1.20 ms and the 2.0 ms narrow-go line were all pushed
+  before session 1, and none of them is changed by these figures.
