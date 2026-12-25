@@ -156,6 +156,11 @@ cap is recorded and the rest still run:
             model's attention shape with the sweep variants next to the
             served kernels: contexts 80 and 396, rows unshared and sharing a
             320-token prefix, batch 8 and 32, split 1, 2 and 4
+  attn_served
+            (not in the default parts) attn_sweep's command without the
+            sweep variants: the served kernels alone, written to the same
+            files (attn_sweep.json, attn_sweep.result.json). For a card
+            that cannot compile every variant (docs/prefix_ceiling_t4.md)
   admitprof (not in the default parts) bench.admitprof on the compiled engine
             with the tensor-core kernel (NANOSERVE_FUSED_ATTN=3) and
             prefix cache, in-process: bursts of 8 and 32 requests on both
@@ -691,6 +696,13 @@ def main() -> int:
             f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
             f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --splits 1 2 4 "
             f"--variants {ATTN_SWEEP} --out {OUT}/attn_sweep.json",
+        )
+    if "attn_served" in PARTS:
+        rc["attn_sweep"] = profile(
+            "attn_sweep",
+            f".venv/bin/python -m bench.fused_attn_bench micro --shape {ATTN_SHAPE} "
+            f"--ctx {PROFILE_CTX} --shared 0 320 --batches 8 32 --splits 1 2 4 "
+            f"--out {OUT}/attn_sweep.json",
         )
     if "stepprof" in PARTS:
         for flag in STEPPROF_FLAGS:

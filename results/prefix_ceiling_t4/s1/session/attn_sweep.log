@@ -1,0 +1,37 @@
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/tmp/nanoserve-repro/bench/fused_attn_bench.py", line 807, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/tmp/nanoserve-repro/bench/fused_attn_bench.py", line 782, in main
+    body = {"correct": correct, "micro": micro, "serve": serve, "gate": gate}[a.mode](a)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve-repro/bench/fused_attn_bench.py", line 458, in micro
+    graphs.append(_capture(_variant(kind, S), layers))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve-repro/bench/fused_attn_bench.py", line 392, in _capture
+    fn(layers)
+  File "/tmp/nanoserve-repro/bench/fused_attn_bench.py", line 375, in run
+    fused(c, S, **parse_variant(kind))
+  File "/tmp/nanoserve-repro/bench/fused_attn_bench.py", line 152, in fused
+    return fra.fused_rope_kv_paged_attention(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve-repro/server/kernels/fused_rope_attention.py", line 626, in fused_rope_kv_paged_attention
+    LAST_KERNEL = kern[((B * Hkv if grouped else B * H) * S,)](
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 375, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/runtime/jit.py", line 785, in run
+    launch_metadata = kernel.launch_metadata(grid, stream, *bound_args.values())
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 501, in launch_metadata
+    self._init_handles()
+  File "/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 472, in _init_handles
+    raise_(OutOfResources(self.metadata.shared, max_shared, "shared memory"))
+  File "/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/compiler/compiler.py", line 464, in raise_
+    raise err
+triton.runtime.errors.OutOfResources: out of resource: shared memory, Required: 73728, Hardware limit: 65536. Reducing block sizes or `num_stages` may help.

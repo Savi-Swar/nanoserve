@@ -1,0 +1,17 @@
+{
+ "verdict": "void",
+ "items": {
+  "1": false,
+  "2": false,
+  "3": false,
+  "4": false
+ },
+ "items_held": 0,
+ "sharing": null,
+ "kernel_ceiling": null,
+ "step_delta": null,
+ "needed_ms": 0.94,
+ "go_ms": 1.2,
+ "sha": "262265eda14c04c80d5c4b327c1733b9d21e8ef1",
+ "pinned": "262265eda14c04c80d5c4b327c1733b9d21e8ef1"
+}

@@ -11,9 +11,10 @@ Clones nanoserve at SHA and runs its scripts/repro_t4.py with
                   (not served here; setup installs it for every session)
       cuda        tests/test_fused_rope_attention.py on the GPU (a skip
                   fails the part)
-      attn_sweep  bench.fused_attn_bench micro at the 1.5B attention shape:
+      attn_served bench.fused_attn_bench micro at the 1.5B attention shape:
                   contexts 80 and 396, batch 8 and 32, rows unshared and
-                  sharing a 320-token prefix, split 1, 2, 4
+                  sharing a 320-token prefix, split 1, 2, 4; the served
+                  kernels alone, written as attn_sweep's files
       stepprof    bench.stepprof on the compiled engine, batch 8 and 32,
                   contexts 80 and 396, the default per-head kernel
                   (NANOSERVE_FUSED_ATTN=1)
@@ -44,7 +45,9 @@ import time
 SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
 SRC = "/tmp/nanoserve-src"
 OUT = "/kaggle/working/out"
-PARTS = "setup,cuda,attn_sweep,stepprof"
+# attn_served: the sweep without repro_t4's ten extra variants. Session 1 ran
+# attn_sweep and died on one of them, which the scorer never reads
+PARTS = "setup,cuda,attn_served,stepprof"
 # the environment repro_t4 runs with: the fused kernel's GPU tests, and the
 # step profile on the default per-head kernel alone
 ENV = {
@@ -91,11 +94,13 @@ def descendants(root: int, proc: str = "/proc") -> list[int]:
         for line in out.splitlines():
             pid, ppid = line.split()
             kids.setdefault(int(ppid), []).append(int(pid))
-    found, todo = [], [root]
+    found, todo, seen = [], [root], {root}
     while todo:
         for k in kids.get(todo.pop(0), []):
-            found.append(k)
-            todo.append(k)
+            if k not in seen:  # a pid read twice, or its own ancestor
+                seen.add(k)
+                found.append(k)
+                todo.append(k)
     return found
 
 

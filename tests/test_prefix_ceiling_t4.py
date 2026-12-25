@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -208,7 +209,7 @@ def test_the_wrapper_runs_the_predicted_parts(monkeypatch):
     monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "/x")
     monkeypatch.setenv("VIRTUAL_ENV", "/y")
     w = _wrapper()
-    assert w.PARTS == "setup,cuda,attn_sweep,stepprof"
+    assert w.PARTS == "setup,cuda,attn_served,stepprof"
     assert w.ENV == {
         "NANOSERVE_PARTS": w.PARTS,
         "NANOSERVE_OUT": "/kaggle/working/out",
@@ -394,6 +395,31 @@ def test_descendants_reads_the_parent_chain_from_proc(tmp_path):
     assert w.descendants(21, proc=str(tmp_path)) == []
 
 
+def test_descendants_ends_on_a_cycle_and_lists_a_pid_once(tmp_path):
+    """No real process table has one; a walk that met one would never end."""
+    w = _wrapper()
+    for pid, ppid in {40: 41, 41: 40, 42: 41}.items():
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / "stat").write_text(_stat(pid, "python", ppid))
+    assert w.descendants(40, proc=str(tmp_path)) == [41, 42]
+    assert sorted(w.descendants(41, proc=str(tmp_path))) == [40, 42]
+    # a table that lists one process twice (two reads of ps can overlap)
+    table = "  60  1\n  61 60\n  62 61\n  61 60\n  62 61\n"
+    ran = []
+
+    def ps(cmd, **kw):
+        ran.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=table)
+
+    real = w.subprocess.run
+    w.subprocess.run = ps
+    try:
+        assert w.descendants(60, proc="/no-such-proc") == [61, 62]
+    finally:
+        w.subprocess.run = real
+    assert ran == [["ps", "-A", "-o", "pid=,ppid="]]
+
+
 CHILD = (
     "import subprocess, sys\n"
     "p = subprocess.Popen(['sleep', '60'], start_new_session=True)\n"
@@ -439,6 +465,57 @@ def test_kill_tree_reaches_a_command_in_its_own_session(monkeypatch, proc):
         child.wait()
     # this test's own process is no one's descendant here
     assert os.getpid() not in w.descendants(os.getpid())
+
+
+CHILD2 = (
+    "import subprocess, sys\n"
+    "p = subprocess.Popen(['sh', '-c', 'sleep 60 & echo $!; wait'],\n"
+    "                     start_new_session=True, stdout=subprocess.PIPE, text=True)\n"
+    "print(p.pid, p.stdout.readline().strip(), flush=True)\n"
+    "print(p.wait(), flush=True)\n"
+    "sys.stdin.read()\n"
+)
+
+
+def _gone(pid: int, seconds: float = 10.0) -> bool:
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_kill_tree_kills_every_level_under_the_child():
+    """repro_t4's command is a shell with children of its own: the shell
+    and what it started both go, the shell listed first."""
+    w = _wrapper()
+    child = subprocess.Popen(
+        [sys.executable, "-c", CHILD2],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    shell = sleeper = None
+    try:
+        shell, sleeper = map(int, child.stdout.readline().split())
+        assert os.getpgid(shell) != os.getpgid(child.pid)
+        assert w.descendants(child.pid) == [shell, sleeper]
+        assert w.kill_tree(child.pid) == [shell, sleeper]
+        assert child.stdout.readline().strip() == str(-signal.SIGKILL)
+        assert _gone(sleeper), "the shell's own child outlived the kill"
+        assert child.poll() is None and w.descendants(child.pid) == []
+    finally:
+        child.kill()
+        child.wait()
+        for pid in (shell, sleeper):
+            if pid:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
 
 
 def test_run_capped_kills_the_group_at_the_cap(tmp_path):
@@ -504,7 +581,8 @@ def test_the_doc_states_the_scorers_bands_and_rule():
     assert "0.94 ms the target needs, plus 0.26 ms" in doc
     assert s.GO_MS - s.NEEDED_MS == pytest.approx(0.26)
     assert "`setup,cuda,attn_sweep,stepprof`" in doc
-    assert _wrapper().PARTS == "setup,cuda,attn_sweep,stepprof"
+    # session 1's parts; from session 2 attn_served runs in attn_sweep's place
+    assert _wrapper().PARTS == "setup,cuda,attn_served,stepprof"
 
 
 def _cell(doc, name, c=32):
@@ -675,7 +753,7 @@ def test_the_pushed_addendum_is_a_byte_prefix_of_the_doc():
     raw = DOC.read_bytes()
     assert hashlib.sha256(raw[:PUSHED2_BYTES]).hexdigest() == PUSHED2_SHA256
     rest = raw[PUSHED2_BYTES:].decode()
-    assert rest == "" or rest.startswith("\n## Addendum (")
+    assert rest.startswith("\n## Addendum 2 (")
 
 
 def test_the_addendums_arithmetic():
@@ -722,3 +800,209 @@ def test_the_addendums_arithmetic():
     assert (s.B, s.CTX_LONG, s.SHARED) == (32, 396, 320)
     assert "A narrow go does not start a served session." in doc
     assert "the session is void and is run again" in doc
+
+
+# ------------------------------------------------------------ session 1 (void)
+
+PIN1 = "262265eda14c04c80d5c4b327c1733b9d21e8ef1"
+S1 = ROOT / "results/prefix_ceiling_t4/s1"
+
+# the doc through the first addendum plus the second, as pushed
+PUSHED3_BYTES = 8447
+PUSHED3_SHA256 = "592cd82ae278518fca69d991b21dc1493b77b48492ad5d878272d53b8aadf849"
+
+
+def test_the_second_addendum_is_a_byte_prefix_of_the_doc():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED3_BYTES]).hexdigest() == PUSHED3_SHA256
+    rest = raw[PUSHED2_BYTES:].decode()
+    assert rest.startswith(
+        "\n## Addendum 2 (2026-12-24, after session 1, before the second pin)\n"
+    )
+
+
+# with the bullet added on 2026-12-25 (what had been seen), as pushed
+PUSHED4_BYTES = 9036
+PUSHED4_SHA256 = "4db164cf03c974d1f2cb2a8eba91caf7a878258d8f0ffe43d5f5dc8fb901ca21"
+
+
+def test_what_had_been_seen_is_stated_and_is_session_1s():
+    import hashlib
+
+    raw = DOC.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED4_BYTES]).hexdigest() == PUSHED4_SHA256
+    rest = raw[PUSHED3_BYTES:].decode()
+    assert rest.startswith(
+        "- **What I had seen when I wrote this addendum (added 2026-12-25).**"
+    )
+    seen = " ".join(rest.split())
+    d = s.load_dir(str(S1 / "session"))
+    rows = {(r["B"], r["ctx_tokens"]): r for r in d["stepprof_f1"]["results"]}
+    assert sorted(rows) == [(8, 80), (8, 396), (32, 80), (32, 396)]
+    assert (
+        f"(batch 8: {rows[8, 80]['step_ms_mean']:.2f} ms at 80 tokens and "
+        f"{rows[8, 396]['step_ms_mean']:.2f} at 396; batch 32: the two above)" in seen
+    )
+    assert "the four step times in its step profile" in seen
+    assert "Session 1 wrote no kernel time." in seen and d["attn_sweep"] is None
+    # the T4 kernel times main held before: the two files the first addendum reads
+    for name, ctx in (
+        ("fused_attn_micro_t4_short", 128),
+        ("fused_attn_micro_t4_longctx", 512),
+    ):
+        old = json.loads((ROOT / f"results/{name}.json").read_text())
+        assert ctx in {r["ctx"] for r in old["rows"]}
+        assert not {80, 396} & {r["ctx"] for r in old["rows"]}
+    assert "the committed ones at 128 and 512 tokens" in seen
+    # the lines named were in the text pushed before session 1
+    before = raw[:PUSHED2_BYTES].decode()
+    assert "each at least 1.20 ms" in " ".join(before.split()) and s.GO_MS == 1.20
+    assert "under 2.0 ms is a narrow go" in " ".join(before.split())
+    assert "none of them is changed by these figures" in seen
+
+
+def test_session_1_is_void_as_committed():
+    d = s.load_dir(str(S1 / "session"))
+    got = s.score(d, PIN1)
+    assert got == json.loads((S1 / "summary.json").read_text())
+    assert got["verdict"] == "void" and got["items_held"] == 0
+    assert got["sha"] == PIN1 and got["kernel_ceiling"] is None
+    # the pin is the commit, the tree clean, the card a T4: the sweep is why
+    setup = d["setup.result"]
+    assert setup["sha"] == PIN1 and setup["dirty"] == ""
+    assert setup["rc_checkout"] == setup["rc_sync"] == 0 and "T4" in setup["nvidia_smi"]
+    done = json.loads((S1 / "session/done.result.json").read_text())
+    assert done["rc"] == {"cuda": 0, "attn_sweep": 1, "stepprof_f1": 0}
+    assert d["attn_sweep"] is None and not (S1 / "session/attn_sweep.json").exists()
+    # a session with the sweep's rc forced to 0 is void all the same: no cells
+    forced = copy.deepcopy(d)
+    forced["attn_sweep.result"]["rc"] = 0
+    assert s.score(forced, PIN1)["verdict"] == "void"
+
+
+def test_the_second_addendums_figures_are_session_1s():
+    doc = " ".join(DOC.read_text().split())
+    add = doc.split("## Addendum 2 (2026-12-24, after session 1")[1]
+    assert f"at commit {PIN1[:8]} and is void: 0 of 4 items" in doc
+    log = (S1 / "session/attn_sweep.log").read_text()
+    assert (
+        "OutOfResources: out of resource: shared memory, Required: 73728, "
+        "Hardware limit: 65536" in log
+    )
+    assert "needs 73,728 bytes of shared memory and a T4 allows 65,536" in add
+    # the traceback ends in the sweep variants' branch and names none of them
+    assert "fused(c, S, **parse_variant(kind))" in log
+    assert not re.search(r"(ph|gq|tc)_L\d+_w\d+", log)
+    assert "The log does not name the variant." in add
+    res = {
+        n: json.loads((S1 / f"session/{n}.result.json").read_text())
+        for n in ("setup", "cuda", "attn_sweep", "stepprof_f1", "done")
+    }
+    # the sweep's share of the session clock: under half a minute
+    assert 0 < res["attn_sweep"]["minutes"] - res["cuda"]["minutes"] < 0.5
+    assert "exited 1 within half a minute" in add
+    cuda = res["cuda"]
+    assert (cuda["tests"], cuda["failures"], cuda["errors"], cuda["skipped"]) == (
+        43, 0, 0, 0,
+    )  # fmt: skip
+    assert "(43 passed, none skipped)" in add
+    assert res["done"]["minutes"] == 5.7
+    kernel = (S1 / "session/kernel.log").read_text()
+    assert "repro_t4 rc=0 in 5.8 min" in kernel and "took 5.8 minutes" in add
+    last = max(float(t) for t in re.findall(r'"time":([0-9.]+)', kernel))
+    assert f"{last / 3600:.2f}" == "0.10" and "about 0.10 GPU hours" in add
+    d = s.load_dir(str(S1 / "session"))
+    s80, s396 = (
+        s.step(d["stepprof_f1"], s.CTX_SHORT),
+        s.step(d["stepprof_f1"], s.CTX_LONG),
+    )
+    assert (
+        f"read {s80['step_ms_mean']:.2f} ms at 80 tokens "
+        f"({s80['step_ms_min']:.2f} to {s80['step_ms_max']:.2f}) and "
+        f"{s396['step_ms_mean']:.2f} ms at 396 "
+        f"({s396['step_ms_min']:.2f} to {s396['step_ms_max']:.2f}): "
+        f"{s396['step_ms_mean'] - s80['step_ms_mean']:.2f} ms more, ranges apart" in add
+    )
+    more = s396["step_ms_mean"] - s80["step_ms_mean"]
+    assert s396["step_ms_min"] > s80["step_ms_max"]
+    assert s.STEP_BAND[0] <= more <= s.STEP_BAND[1] and more >= 2.0
+    assert "inside item 4's band and above the 2.0 ms narrow-go line" in add
+    assert "It scores nothing" in add and "is still unmeasured" in add
+
+
+def _repro_shells(tmp_path, parts):
+    """The commands repro_t4 runs for `parts`, with sh() replaced."""
+    code = f"""
+import importlib.util, json, sys
+s = importlib.util.spec_from_file_location('r', {str(ROOT / "scripts" / "repro_t4.py")!r})
+m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+shells, emitted = [], []
+m.shutil.which = lambda name: "/usr/bin/" + name
+m.sh = lambda cmd, *a, **k: shells.append([cmd, a[0] if a else None]) or 0
+m.emit = lambda name, obj: emitted.append([name, obj])
+m.compare = lambda *a: 0
+m.cleanup = lambda: None
+assert m.main() == 0
+print(json.dumps({{"shells": shells, "emitted": emitted, "sweep": m.ATTN_SWEEP}}))
+"""
+    env = {
+        "NANOSERVE_PARTS": parts,
+        "NANOSERVE_OUT": str(tmp_path / "out"),
+        "PATH": "/usr/bin:/bin",
+    }
+    got = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True
+    )
+    assert got.returncode == 0, got.stderr
+    return json.loads(got.stdout.strip().splitlines()[-1])
+
+
+def test_session_2_sweeps_the_served_kernels_alone(tmp_path):
+    w = _wrapper()
+    assert w.PARTS == "setup,cuda,attn_served,stepprof"
+    out = str(tmp_path / "out")
+    old = _repro_shells(tmp_path, "attn_sweep")
+    new = _repro_shells(tmp_path, "attn_served")
+    ten = old["sweep"]
+    assert len(ten.split()) == 10
+    ((old_cmd, old_cap),) = [c for c in old["shells"] if "fused_attn_bench" in c[0]]
+    ((new_cmd, new_cap),) = [c for c in new["shells"] if "fused_attn_bench" in c[0]]
+    # the same command and cap without the variants, the same files
+    assert f"--splits 1 2 4 --variants {ten} --out {out}/attn_sweep.json" in old_cmd
+    assert new_cmd == old_cmd.replace(f"--variants {ten} ", "")
+    assert "--variants" not in new_cmd and new_cap == old_cap
+    assert f"| tee {out}/attn_sweep.log" in new_cmd
+    # recorded under the name the scorer reads, with rc
+    for res in (old, new):
+        ((name, rec),) = [e for e in res["emitted"] if "cmd" in e[1]]
+        assert name == "attn_sweep" and rec["rc"] == 0
+    done = [e[1] for e in new["emitted"] if e[0] == "done"]
+    assert done and done[0]["rc"] == {"attn_sweep": 0}
+    assert "attn_sweep.result" in s.load_dir(str(tmp_path))
+    # session 1's recorded command is the old part's, at the session's paths
+    s1 = json.loads((S1 / "session/attn_sweep.result.json").read_text())["cmd"]
+    assert old_cmd.split(" 2>&1")[0].replace(out, "/kaggle/working/out") == s1
+    # attn_sweep is as it was at session 1's pin: the part is lines added
+    num = subprocess.run(
+        ["git", "diff", "--numstat", PIN1, "HEAD", "--", "scripts/repro_t4.py"],
+        cwd=ROOT, capture_output=True, text=True,
+    )  # fmt: skip
+    if num.returncode == 0 and num.stdout.strip():
+        assert num.stdout.split()[1] == "0", num.stdout
+    # without variants the benchmark times the four kernels the addendum
+    # names, and a T4 has timed all four in it before
+    from bench import fused_attn_bench as fab
+
+    kinds = fab.micro_kinds([4], ())
+    assert kinds == ("unfused", "fused", "fused_gqa", "attn_only")
+    doc = " ".join(DOC.read_text().split())
+    assert "(`unfused`, `fused`, `fused_gqa`, `attn_only`)" in doc
+    before = json.loads((ROOT / "results/fused_attn_micro_t4_short.json").read_text())
+    for row in before["rows"]:
+        assert sorted(row["ms_per_step"]) == sorted(f"{k}_s1" for k in kinds)
+    assert "(results/fused_attn_micro_t4_short.json)" in doc
+    assert s.SERVED == "fused_s1" and "reads `fused_s1` and nothing else" in doc
+    assert "a new part, `attn_served`, runs in `attn_sweep`'s place" in doc
+    assert "`attn_sweep` itself is unchanged in repro_t4." in doc

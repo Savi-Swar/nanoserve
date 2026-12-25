@@ -1,0 +1,182 @@
+[{"stream_name":"stdout","time":3.7628371830000003,"data":"\n"}
+,{"stream_name":"stdout","time":3.762878503,"data":"$ git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve-repro  [0.0 min]\n"}
+,{"stream_name":"stdout","time":5.330624581,"data":"\n"}
+,{"stream_name":"stdout","time":5.330656837,"data":"$ git fetch -q origin  [0.0 min]\n"}
+,{"stream_name":"stdout","time":5.49519388,"data":"\n"}
+,{"stream_name":"stdout","time":5.495234316,"data":"$ git checkout -q 262265eda14c04c80d5c4b327c1733b9d21e8ef1  [0.0 min]\n"}
+,{"stream_name":"stdout","time":5.810902335,"data":"\n"}
+,{"stream_name":"stdout","time":5.810924266,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":11.086616933,"data":"\n"}
+,{"stream_name":"stdout","time":11.086658256,"data":"$ uv sync -q --python 3.12  [0.1 min]\n"}
+,{"stream_name":"stdout","time":51.770759447,"data":"\n"}
+,{"stream_name":"stdout","time":51.770792661,"data":"$ uv venv -q --python 3.12 /kaggle/working/venv-vllm \u0026\u0026 uv pip install -q --python /kaggle/working/venv-vllm/bin/python vllm==0.34.0  [0.8 min]\n"}
+,{"stream_name":"stdout","time":159.316306221,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":159.316355832,"data":"{\"sha\":\"262265eda14c04c80d5c4b327c1733b9d21e8ef1\",\"model\":\"Qwen/Qwen2.5-1.5B-Instruct\",\"dirty\":\"\",\"rc_checkout\":0,\"rc_sync\":0,\"rc_vllm\":0,\"nanoserve\":\"2.15.0+cu132 5.25.1 Tesla T4\",\"vllm\":\"0.34.0 2.14.0+cu130\",\"nvidia_smi\":\"Tesla T4, 15360 MiB, 580.178.04, 1590 MHz, 70.00 W\\nTesla T4, 15360 MiB, 580.178.04, 1590 MHz, 70.00 W\",\"nproc\":4,\"nproc_cmd\":\"4\",\"minutes\":2.6}\n"}
+,{"stream_name":"stdout","time":159.316367657,"data":"===END===\n"}
+,{"stream_name":"stdout","time":159.316372704,"data":"bundle /kaggle/working/out.tar.gz: 0 KB\n"}
+,{"stream_name":"stdout","time":159.316377717,"data":"\n"}
+,{"stream_name":"stdout","time":159.316382448,"data":"$ .venv/bin/python -m pytest -q -rs --junitxml /kaggle/working/out/cuda_tests.xml tests/test_fused_rope_attention.py 2\u003e\u00261 | tee /kaggle/working/out/cuda_tests.txt; exit ${PIPESTATUS[0]}  [2.6 min]\n"}
+,{"stream_name":"stdout","time":230.448425167,"data":"...........................................                              [100%]\n"}
+,{"stream_name":"stdout","time":230.448488249,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":230.448493444,"data":"tests/test_fused_rope_attention.py::test_tiny_model_token_exact_with_flag\n"}
+,{"stream_name":"stdout","time":230.448497354,"data":"tests/test_fused_rope_attention.py::test_the_decode_step_launches_with_the_served_args\n"}
+,{"stream_name":"stdout","time":230.44850134,"data":"  /tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":230.448506186,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":230.448510357,"data":"\n"}
+,{"stream_name":"stdout","time":230.448514353,"data":"tests/test_fused_rope_attention.py::test_fused_kernel_bitexact_vs_unfused[B4H14kv2D64-1]\n"}
+,{"stream_name":"stdout","time":230.448518336,"data":"  /tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":230.44852293,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":230.448542286,"data":"\n"}
+,{"stream_name":"stdout","time":230.448546004,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":230.448549579,"data":"43 passed, 3 warnings in 70.03s (0:01:10)\n"}
+,{"stream_name":"stdout","time":231.518660287,"data":"===RESULT cuda===\n"}
+,{"stream_name":"stdout","time":231.518716561,"data":"{\"rc\":0,\"pytest_rc\":0,\"tests\":43,\"failures\":0,\"errors\":0,\"skipped\":0,\"tail\":\"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n43 passed, 3 warnings in 70.03s (0:01:10)\",\"minutes\":3.8}\n"}
+,{"stream_name":"stdout","time":231.518795588,"data":"===END===\n"}
+,{"stream_name":"stdout","time":231.518800287,"data":"bundle /kaggle/working/out.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":231.518804323,"data":"\n"}
+,{"stream_name":"stdout","time":231.518808626,"data":"$ .venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 0 320 --batches 8 32 --splits 1 2 4 --variants ph_L256_w8 ph_L256_w16 ph_L128_w4 ph_L128_w8 ph_L64_w4 tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8 --out /kaggle/working/out/attn_sweep.json 2\u003e\u00261 | tee /kaggle/working/out/attn_sweep.log; exit ${PIPESTATUS[0]}  [3.8 min]\n"}
+,{"stream_name":"stdout","time":236.473322177,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":236.473349514,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":248.221079613,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stdout","time":248.221112911,"data":"  File \"\u003cfrozen runpy\u003e\", line 198, in _run_module_as_main\n"}
+,{"stream_name":"stdout","time":248.221117109,"data":"  File \"\u003cfrozen runpy\u003e\", line 88, in _run_code\n"}
+,{"stream_name":"stdout","time":248.221119816,"data":"  File \"/tmp/nanoserve-repro/bench/fused_attn_bench.py\", line 807, in \u003cmodule\u003e\n"}
+,{"stream_name":"stdout","time":248.221435158,"data":"    raise SystemExit(main())\n"}
+,{"stream_name":"stdout","time":248.221558221,"data":"                     ^^^^^^\n"}
+,{"stream_name":"stdout","time":248.221564939,"data":"  File \"/tmp/nanoserve-repro/bench/fused_attn_bench.py\", line 782, in main\n"}
+,{"stream_name":"stdout","time":248.221916861,"data":"    body = {\"correct\": correct, \"micro\": micro, \"serve\": serve, \"gate\": gate}[a.mode](a)\n"}
+,{"stream_name":"stdout","time":248.221941195,"data":"           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":248.22194598,"data":"  File \"/tmp/nanoserve-repro/bench/fused_attn_bench.py\", line 458, in micro\n"}
+,{"stream_name":"stdout","time":248.222241215,"data":"    graphs.append(_capture(_variant(kind, S), layers))\n"}
+,{"stream_name":"stdout","time":248.222257725,"data":"                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":248.222261512,"data":"  File \"/tmp/nanoserve-repro/bench/fused_attn_bench.py\", line 392, in _capture\n"}
+,{"stream_name":"stdout","time":248.222548955,"data":"    fn(layers)\n"}
+,{"stream_name":"stdout","time":248.222563074,"data":"  File \"/tmp/nanoserve-repro/bench/fused_attn_bench.py\", line 375, in run\n"}
+,{"stream_name":"stdout","time":248.222864472,"data":"    fused(c, S, **parse_variant(kind))\n"}
+,{"stream_name":"stdout","time":248.222904016,"data":"  File \"/tmp/nanoserve-repro/bench/fused_attn_bench.py\", line 152, in fused\n"}
+,{"stream_name":"stdout","time":248.223114668,"data":"    return fra.fused_rope_kv_paged_attention(\n"}
+,{"stream_name":"stdout","time":248.223122219,"data":"           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":248.223126015,"data":"  File \"/tmp/nanoserve-repro/server/kernels/fused_rope_attention.py\", line 626, in fused_rope_kv_paged_attention\n"}
+,{"stream_name":"stdout","time":248.223492264,"data":"    LAST_KERNEL = kern[((B * Hkv if grouped else B * H) * S,)](\n"}
+,{"stream_name":"stdout","time":248.223505241,"data":"                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":248.22350945,"data":"  File \"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/runtime/jit.py\", line 375, in \u003clambda\u003e\n"}
+,{"stream_name":"stdout","time":248.223741326,"data":"    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":248.223848839,"data":"                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":248.223901684,"data":"  File \"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/runtime/jit.py\", line 785, in run\n"}
+,{"stream_name":"stdout","time":248.224185435,"data":"    launch_metadata = kernel.launch_metadata(grid, stream, *bound_args.values())\n"}
+,{"stream_name":"stdout","time":248.22419358,"data":"                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":248.22430254,"data":"  File \"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/compiler/compiler.py\", line 501, in launch_metadata\n"}
+,{"stream_name":"stdout","time":248.224483365,"data":"    self._init_handles()\n"}
+,{"stream_name":"stdout","time":248.224649565,"data":"  File \"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/compiler/compiler.py\", line 472, in _init_handles\n"}
+,{"stream_name":"stdout","time":248.224802181,"data":"    raise_(OutOfResources(self.metadata.shared, max_shared, \"shared memory\"))\n"}
+,{"stream_name":"stdout","time":248.224818876,"data":"  File \"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/compiler/compiler.py\", line 464, in raise_\n"}
+,{"stream_name":"stdout","time":248.225103281,"data":"    raise err\n"}
+,{"stream_name":"stdout","time":248.225114025,"data":"triton.runtime.errors.OutOfResources: out of resource: shared memory, Required: 73728, Hardware limit: 65536. Reducing block sizes or `num_stages` may help.\n"}
+,{"stream_name":"stdout","time":252.149360247,"data":"===RESULT attn_sweep===\n"}
+,{"stream_name":"stdout","time":252.14938176,"data":"{\"rc\":1,\"minutes\":4.1,\"cmd\":\".venv/bin/python -m bench.fused_attn_bench micro --shape 1.5b --ctx 80 396 --shared 0 320 --batches 8 32 --splits 1 2 4 --variants ph_L256_w8 ph_L256_w16 ph_L128_w4 ph_L128_w8 ph_L64_w4 tc_L32_w4 tc_L64_w4 tc_L128_w4 tc_L64_w8 tc_L128_w8 --out /kaggle/working/out/attn_sweep.json\",\"env\":{}}\n"}
+,{"stream_name":"stdout","time":252.149388241,"data":"===END===\n"}
+,{"stream_name":"stdout","time":252.149399377,"data":"bundle /kaggle/working/out.tar.gz: 3 KB\n"}
+,{"stream_name":"stdout","time":252.149403249,"data":"\n"}
+,{"stream_name":"stdout","time":252.149406694,"data":"$ .venv/bin/python -m bench.stepprof --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engines paged_fused_graph_compiled --batches 8 32 --ctx 80 396 --out /kaggle/working/out/stepprof_f1.json 2\u003e\u00261 | tee /kaggle/working/out/stepprof_f1.log; exit ${PIPESTATUS[0]}  [4.1 min]\n"}
+,{"stream_name":"stdout","time":255.194490997,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":255.868547211,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":278.975623002,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c04:10,  1.35it/s]\rLoading weights:  51%|█████     | 172/338 [00:00\u003c00:00, 273.09it/s]\rLoading weights:  78%|███████▊  | 265/338 [00:01\u003c00:00, 285.43it/s]\rLoading weights:  98%|█████████▊| 330/338 [00:01\u003c00:00, 276.06it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 239.34it/s]\n"}
+,{"stream_name":"stdout","time":280.318481245,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":280.318514088,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":281.170636581,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":281.964503661,"data":"sysctl: cannot stat /proc/sys/vm/swapusage: No such file or directory\n"}
+,{"stream_name":"stdout","time":281.965424395,"data":"environment: {\n"}
+,{"stream_name":"stdout","time":281.96544545,"data":"  \"date\": \"2026-12-24T23:28+00:00\",\n"}
+,{"stream_name":"stdout","time":281.965451335,"data":"  \"model\": \"Qwen/Qwen2.5-1.5B-Instruct\",\n"}
+,{"stream_name":"stdout","time":281.965456784,"data":"  \"device\": \"cuda\",\n"}
+,{"stream_name":"stdout","time":281.965461926,"data":"  \"dtype\": \"torch.float16\",\n"}
+,{"stream_name":"stdout","time":281.965467506,"data":"  \"torch\": \"2.15.0+cu132\",\n"}
+,{"stream_name":"stdout","time":281.965472078,"data":"  \"git\": \"262265ed\",\n"}
+,{"stream_name":"stdout","time":281.965494645,"data":"  \"git_dirty\": false,\n"}
+,{"stream_name":"stdout","time":281.965505292,"data":"  \"bench_lock\": null,\n"}
+,{"stream_name":"stdout","time":281.965509809,"data":"  \"bg_work\": null,\n"}
+,{"stream_name":"stdout","time":281.965513029,"data":"  \"fused_attn\": \"1\",\n"}
+,{"stream_name":"stdout","time":281.965516293,"data":"  \"load_avg\": [\n"}
+,{"stream_name":"stdout","time":281.96551964,"data":"    3.32275390625,\n"}
+,{"stream_name":"stdout","time":281.96552281,"data":"    2.35791015625,\n"}
+,{"stream_name":"stdout","time":281.965525988,"data":"    1.12646484375\n"}
+,{"stream_name":"stdout","time":281.965529096,"data":"  ],\n"}
+,{"stream_name":"stdout","time":281.965532203,"data":"  \"foreign_cpu\": [],\n"}
+,{"stream_name":"stdout","time":281.965535405,"data":"  \"foreign_mem\": [],\n"}
+,{"stream_name":"stdout","time":281.965538586,"data":"  \"swap_used_mb\": 0.0,\n"}
+,{"stream_name":"stdout","time":281.96554172,"data":"  \"mem_available_mb\": 0.0\n"}
+,{"stream_name":"stdout","time":281.965545127,"data":"}\n"}
+,{"stream_name":"stdout","time":282.056597315,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":282.056623325,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":300.762455748,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":300.762484776,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":306.419605738,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":306.419635818,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":308.853433241,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":308.853460997,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":311.046717072,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":311.04674794,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":313.2817634,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":313.281792797,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":313.349908984,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":313.349937272,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":316.726763893,"data":"USDT:2026-12-24 23:29:12 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":316.819225362,"data":"USDT:2026-12-24 23:29:12 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":317.222270911,"data":"[off rep 0]   GEMM 13.82 ms in 197 calls; GPU busy 15.6 of 16.3 ms; top kernels: void cutlass::Kernel2\u003ccutlass_75_wmma_te 13.82; _fused_rope_kv_attn_kernel 1.20; triton_red_fused__to_copy_add_mean_mul_p 0.19; void cublasLt::splitKreduce_kernel\u003c32, 1 0.18\n"}
+,{"stream_name":"stdout","time":317.222309345,"data":"paged_fused_graph_compiled B=8: 16.3 ms/step -\u003e 490.7 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 16.2 ms; CPU 17.1 ms, 42 aten calls\n"}
+,{"stream_name":"stdout","time":319.722035311,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":319.722068515,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":321.939410441,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":321.939452114,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":322.005650995,"data":"/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2DecoderLayer.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":322.005698695,"data":"  return forward(self, *args, **kwargs)\n"}
+,{"stream_name":"stdout","time":326.204491614,"data":"USDT:2026-12-24 23:29:21 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":326.322090847,"data":"USDT:2026-12-24 23:29:21 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":326.735520584,"data":"[off rep 0]   GEMM 17.85 ms in 197 calls; GPU busy 22.1 of 22.4 ms; top kernels: turing_fp16_s1688gemm_fp16_256x64_sliced 8.38; turing_fp16_s1688gemm_fp16_128x64_sliced 7.09; _fused_rope_kv_attn_kernel 3.25; turing_fp16_s1688gemm_fp16_64x64_sliced1 0.99\n"}
+,{"stream_name":"stdout","time":326.735564094,"data":"paged_fused_graph_compiled B=32: 22.4 ms/step -\u003e 1427.2 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 22.6 ms; CPU 23.1 ms, 40 aten calls\n"}
+,{"stream_name":"stdout","time":331.306354945,"data":"USDT:2026-12-24 23:29:26 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":331.398715904,"data":"USDT:2026-12-24 23:29:26 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":331.794786407,"data":"[off rep 0]   GEMM 13.94 ms in 197 calls; GPU busy 17.5 of 17.9 ms; top kernels: void cutlass::Kernel2\u003ccutlass_75_wmma_te 13.94; _fused_rope_kv_attn_kernel 2.94; triton_red_fused__to_copy_add_mean_mul_p 0.21; void cublasLt::splitKreduce_kernel\u003c32, 1 0.20\n"}
+,{"stream_name":"stdout","time":331.794879184,"data":"paged_fused_graph_compiled B=8: 17.9 ms/step -\u003e 446.7 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 17.9 ms; CPU 18.1 ms, 42 aten calls\n"}
+,{"stream_name":"stdout","time":338.596882576,"data":"USDT:2026-12-24 23:29:34 352:352 SyncActivityProfilerHandler.cpp:39] profiler_start\n"}
+,{"stream_name":"stdout","time":338.735553239,"data":"USDT:2026-12-24 23:29:34 352:352 SyncActivityProfilerHandler.cpp:46] profiler_stop\n"}
+,{"stream_name":"stdout","time":339.146057107,"data":"[off rep 0]   GEMM 17.83 ms in 197 calls; GPU busy 26.6 of 27.1 ms; top kernels: turing_fp16_s1688gemm_fp16_256x64_sliced 8.37; _fused_rope_kv_attn_kernel 7.79; turing_fp16_s1688gemm_fp16_128x64_sliced 7.10; turing_fp16_s1688gemm_fp16_64x64_sliced1 0.96\n"}
+,{"stream_name":"stdout","time":339.146097444,"data":"paged_fused_graph_compiled B=32: 27.1 ms/step -\u003e 1182.8 tok/s; gather 0.0 forward 0.0 scatter 0.0 other 27.2 ms; CPU 27.3 ms, 40 aten calls\n"}
+,{"stream_name":"stdout","time":339.942194133,"data":"\n"}
+,{"stream_name":"stdout","time":339.942219577,"data":"| engine | B | step ms mean (min–max) | tok/s | gather ms | forward ms | scatter ms | other ms | CPU ms/step | aten calls/step (nested) |\n"}
+,{"stream_name":"stdout","time":339.942224701,"data":"|---|---|---|---|---|---|---|---|---|---|\n"}
+,{"stream_name":"stdout","time":339.942230469,"data":"| paged_fused_graph_compiled | 8 | 16.3 (16.1–16.7) | 490.7 | 0.0 | 0.0 | 0.0 | 16.2 | 17.1 | 42 |\n"}
+,{"stream_name":"stdout","time":339.942238365,"data":"| paged_fused_graph_compiled | 32 | 22.4 (22.3–22.6) | 1427.2 | 0.0 | 0.0 | 0.0 | 22.6 | 23.1 | 40 |\n"}
+,{"stream_name":"stdout","time":339.942241957,"data":"| paged_fused_graph_compiled | 8 | 17.9 (17.8–18.3) | 446.7 | 0.0 | 0.0 | 0.0 | 17.9 | 18.1 | 42 |\n"}
+,{"stream_name":"stdout","time":339.94225834,"data":"| paged_fused_graph_compiled | 32 | 27.1 (26.8–27.4) | 1182.8 | 0.0 | 0.0 | 0.0 | 27.2 | 27.3 | 40 |\n"}
+,{"stream_name":"stdout","time":339.942262652,"data":"\n"}
+,{"stream_name":"stdout","time":339.942278811,"data":"top ops, paged_fused_graph_compiled B=32 (per step):\n"}
+,{"stream_name":"stdout","time":339.942282456,"data":"  cudaDeviceSynchronize                    total   21.44 ms  self   21.44 ms  x3\n"}
+,{"stream_name":"stdout","time":339.942285876,"data":"  cudaGraphLaunch                          total    0.76 ms  self    0.76 ms  x1\n"}
+,{"stream_name":"stdout","time":339.942289359,"data":"  aten::copy_                              total    0.71 ms  self    0.06 ms  x7\n"}
+,{"stream_name":"stdout","time":339.942292715,"data":"  aten::to                                 total    0.65 ms  self    0.01 ms  x3\n"}
+,{"stream_name":"stdout","time":339.94229613,"data":"  aten::_to_copy                           total    0.64 ms  self    0.01 ms  x2\n"}
+,{"stream_name":"stdout","time":339.942301231,"data":"  Activity Buffer Request                  total    0.55 ms  self    0.55 ms  x0\n"}
+,{"stream_name":"stdout","time":339.942308324,"data":"  cudaMemcpyAsync                          total    0.08 ms  self    0.08 ms  x5\n"}
+,{"stream_name":"stdout","time":339.942310898,"data":"  aten::argmax                             total    0.05 ms  self    0.03 ms  x1\n"}
+,{"stream_name":"stdout","time":339.942313133,"data":"\n"}
+,{"stream_name":"stdout","time":339.942315218,"data":"wrote /kaggle/working/out/stepprof_f1.json\n"}
+,{"stream_name":"stdout","time":344.63199929,"data":"===RESULT stepprof_f1===\n"}
+,{"stream_name":"stdout","time":344.632030917,"data":"{\"rc\":0,\"minutes\":5.7,\"cmd\":\".venv/bin/python -m bench.stepprof --model Qwen/Qwen2.5-1.5B-Instruct --device cuda --engines paged_fused_graph_compiled --batches 8 32 --ctx 80 396 --out /kaggle/working/out/stepprof_f1.json\",\"env\":{\"NANOSERVE_GRAPH_PREFILL\":\"1\",\"NANOSERVE_FUSED_ATTN\":\"1\"}}\n"}
+,{"stream_name":"stdout","time":344.632039165,"data":"===END===\n"}
+,{"stream_name":"stdout","time":344.632043421,"data":"bundle /kaggle/working/out.tar.gz: 8 KB\n"}
+,{"stream_name":"stdout","time":344.636255899,"data":"===RESULT done===\n"}
+,{"stream_name":"stdout","time":344.636272618,"data":"{\"parts\":[\"setup\",\"cuda\",\"attn_sweep\",\"stepprof\"],\"rc\":{\"cuda\":0,\"attn_sweep\":1,\"stepprof_f1\":0},\"minutes\":5.7}\n"}
+,{"stream_name":"stdout","time":344.636278643,"data":"===END===\n"}
+,{"stream_name":"stdout","time":344.636282823,"data":"bundle /kaggle/working/out.tar.gz: 8 KB\n"}
+,{"stream_name":"stdout","time":344.636286803,"data":"\n"}
+,{"stream_name":"stdout","time":344.636290717,"data":"ALL DONE in 5.7 min; bundle at /kaggle/working/out.tar.gz\n"}
+,{"stream_name":"stdout","time":346.254648798,"data":"\n"}
+,{"stream_name":"stdout","time":346.254699005,"data":"repro_t4 rc=0 in 5.8 min\n"}
+,{"stream_name":"stderr","time":348.58464863,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":348.584690567,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":348.893292709,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":348.893323083,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":349.951082954,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":351.029760835,"data":"[NbConvertApp] Writing 298357 bytes to __results__.html\n"}
+]
