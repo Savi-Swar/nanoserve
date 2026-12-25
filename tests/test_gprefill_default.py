@@ -673,14 +673,16 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "18c123a212358153fa66efc21a3aeb3cb3a3e2ca",
+        "3bfc7ccafd7168fac3ddcc6eae2c64e08b1ff372",
         "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
         " tp_graph_l4 part added (docs/tp_graph.md); the tensor-parallel"
         " parts set NANOSERVE_TP_VOCAB_HEAD=0, the replicated LM head every"
         " result they back was measured with (before 8658d313); the"
         " attn_served part added, attn_sweep's command without the sweep"
-        " variants (docs/prefix_ceiling_t4.md, addendum 2); every other"
-        " part unchanged",
+        " variants (docs/prefix_ceiling_t4.md, addendum 2); the"
+        " cascade_sweep and cascade_confirm parts and CASCADE_SWEEP,"
+        " CASCADE_CELLS added (docs/cascade_kernel_t4.md); every other part"
+        " unchanged",
     ),
     "server/service.py": (
         "03a1fdcb3d3e6995199c9e283e0829c99e50de4d",
@@ -715,6 +717,33 @@ LATER = {
         "9cbfc71ac3472a9e339e6244467c5ae4b65f0378",
         "added: the int8 GEMV microbench for the T4 profile session"
         " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
+    ),
+    # the cascade kernel session (docs/cascade_kernel_t4.md): candidates
+    # timed alone in the micro bench; no engine or server path imports them
+    "server/kernels/cascade_attention.py": (
+        "0ab0dcad8bcf0124ad96f2055b1b28b394e145cd",
+        "added: the cascade attention pair (prefix pass and row pass) and its"
+        " torch mirror; only bench/fused_attn_bench.py and its compile check"
+        " import it",
+    ),
+    "server/kernels/fused_rope_attention.py": (
+        "0362858b086a45f1db0326aaa00dcbc801c242d1",
+        "the grouped kernel gains a broadcast form (bcast, off by default);"
+        " the per-head kernel and every path the pinned sessions ran"
+        " unchanged",
+    ),
+    "bench/fused_attn_bench.py": (
+        "2d7de664ffce597ebf11e98f5aecc0bd51df5730",
+        "the cs_/cl_/cb_ cascade and gb_ grouped-broadcast variants, their"
+        " checks against the per-head kernel and the torch reference, and the"
+        " sm_75 compile helper added; micro writes its file after each cell"
+        " and the record's GPU fields are read at the first write; every"
+        " variant the pinned sessions timed unchanged",
+    ),
+    "bench/cascade_kernel_compile.py": (
+        "af54b2735f558ef9c83bfc18dc3e631e8ec6b385",
+        "added for the cascade session: compiles its candidates for sm_75"
+        " without a card and records their shared memory",
     ),
     "server/spec_eagle.py": (
         "4363695532168dd6a63ee7eb6ebee6c9ce47c4b6",

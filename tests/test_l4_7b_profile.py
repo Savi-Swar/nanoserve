@@ -119,7 +119,9 @@ def test_unique_kv_bytes_counts_the_prefix_once():
 def test_micro_cli_takes_shape_shared_and_warps(monkeypatch):
     seen = {}
     monkeypatch.setattr(fab.torch.cuda, "is_available", lambda: True)
-    monkeypatch.setitem(fab.__dict__, "micro", lambda a: seen.update(vars(a)) or {})
+    monkeypatch.setitem(
+        fab.__dict__, "micro", lambda a, **k: seen.update(vars(a)) or {}
+    )
 
     def stop(*a, **k):
         raise SystemExit(0)
