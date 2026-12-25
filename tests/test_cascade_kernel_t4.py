@@ -127,6 +127,111 @@ def test_the_pick_is_the_lowest_checked_mean_in_the_shared_cell():
     assert s.pick(None) is None and s.pick({}) is None
 
 
+def test_the_pick_goes_by_the_mean_not_the_fastest_run():
+    sweep = micro_doc(s.CANDIDATES, {PICKED: 1.3, "gb_L64_w8": 1.2})
+    row = _row(sweep, *s.SCORED)
+    served = SERVED_MS[s.SCORED]
+    # a lower mean, a slower fastest run: the mean wins
+    row["ms_per_step"]["gb_L64_w8_s1"] = {
+        "mean": served - 1.4, "min": served - 1.45, "max": served - 1.35,
+        "runs": [served - 1.4],
+    }  # fmt: skip
+    row["ms_per_step"][f"{PICKED}_s1"] = {
+        "mean": served - 1.3, "min": served - 2.0, "max": served - 1.0,
+        "runs": [served - 1.3],
+    }  # fmt: skip
+    assert s.pick(sweep) == "gb_L64_w8"
+
+
+def _check_case():
+    c = fab.make_case(
+        4, 12, 2, 64, [40, 45, 50, 55], "cpu", torch.float16, 3, shared=32
+    )
+    c["shared_n"] = fab.shared_tokens(c)
+    return c
+
+
+def _mirrors(monkeypatch, out_delta=0.0, k_delta=0.0, v_delta=0.0, head_delta=0.0):
+    """The per-head kernel and the cascade pair as their torch mirrors, the
+    cascade's output and pool writes or the per-head output moved by the
+    given amounts: a wrong candidate the check must refuse."""
+
+    def fused(c, S, **cfg):
+        out = fra.reference_fused_rope_kv_attention(
+            c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
+            c["tables"], c["lens"], c["slots"], fab.BS,
+        )  # fmt: skip
+        out[0, 0, 0] += head_delta
+        return out
+
+    def cascade(c, **cfg):
+        out = ca.reference_cascade_attention(
+            c["q"], c["k"], c["v"], c["cos"], c["sin"], c["k_pool"], c["v_pool"],
+            c["tables"], c["lens"], c["slots"], c["shared_n"], fab.BS,
+            prefix_splits=cfg["prefix_splits"], prefix_l=cfg["prefix_l"],
+        )  # fmt: skip
+        slot = int(c["slots"][1])  # the pools are [slots, H_kv, D]
+        c["k_pool"][slot, 0, 0] += k_delta
+        c["v_pool"][slot, 1, 3] += v_delta
+        out[1, 5, 7] += out_delta
+        return out
+
+    monkeypatch.setattr(fab, "fused", fused)
+    monkeypatch.setattr(fab, "cascade", cascade)
+
+
+def _run_check(monkeypatch, **deltas):
+    _mirrors(monkeypatch, **deltas)
+    c = _check_case()
+    ref, _ = fab.reference(fab._clone(c))
+    got = fab.candidate_check(c, "cs_M16_L32_p2_w4", ref)
+    row = {"candidate_check": {"cs_M16_L32_p2_w4_s1": got}}
+    return got, s.checked(row, "cs_M16_L32_p2_w4")
+
+
+def test_the_check_passes_the_mirror_and_leaves_the_case_alone(monkeypatch):
+    c = _check_case()
+    before = {k: v.clone() for k, v in c.items()}
+    _mirrors(monkeypatch)
+    ref, _ = fab.reference(fab._clone(c))
+    got = fab.candidate_check(c, "cs_M16_L32_p2_w4", ref)
+    assert got["shared"] == 32 and got["pools_bitexact"] is True
+    assert got["max_abs_vs_per_head"] <= s.TOL
+    assert got["max_abs_vs_torch_ref"] <= s.TOL
+    assert got["per_head_max_abs_vs_torch_ref"] <= s.TOL
+    assert s.checked(
+        {"candidate_check": {"cs_M16_L32_p2_w4_s1": got}}, "cs_M16_L32_p2_w4"
+    )
+    # it worked on copies
+    assert all(torch.equal(before[k], c[k]) for k in before)
+
+
+def test_the_check_refuses_a_wrong_output(monkeypatch):
+    got, ok = _run_check(monkeypatch, out_delta=0.01)
+    assert not ok
+    # measured against the per-head kernel, not against itself
+    assert got["max_abs_vs_per_head"] > s.TOL
+    assert got["max_abs_vs_torch_ref"] > s.TOL
+    # the per-head kernel's own error is its own
+    assert got["per_head_max_abs_vs_torch_ref"] <= s.TOL
+    assert got["pools_bitexact"] is True
+
+
+@pytest.mark.parametrize("pool", ["k_delta", "v_delta"])
+def test_the_check_refuses_a_different_pool_write(monkeypatch, pool):
+    got, ok = _run_check(monkeypatch, **{pool: 0.5})
+    assert not ok and got["pools_bitexact"] is False
+    assert got["max_abs_vs_per_head"] <= s.TOL
+
+
+def test_the_check_compares_the_per_head_kernel_with_the_reference(monkeypatch):
+    got, ok = _run_check(monkeypatch, head_delta=0.01)
+    assert got["per_head_max_abs_vs_torch_ref"] > s.TOL
+    assert got["max_abs_vs_torch_ref"] <= s.TOL
+    # a wrong per-head output makes the two kernels disagree
+    assert got["max_abs_vs_per_head"] > s.TOL and not ok
+
+
 @pytest.mark.parametrize(
     "key,value",
     [
