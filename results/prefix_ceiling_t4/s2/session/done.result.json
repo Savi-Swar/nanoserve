@@ -1,0 +1,14 @@
+{
+ "parts": [
+  "setup",
+  "cuda",
+  "attn_served",
+  "stepprof"
+ ],
+ "rc": {
+  "cuda": 0,
+  "attn_sweep": 0,
+  "stepprof_f1": 0
+ },
+ "minutes": 6.3
+}

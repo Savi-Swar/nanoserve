@@ -1,0 +1,9 @@
+/tmp/nanoserve-repro/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+shared=0 ctx=80 B=8 auto S=1: unfused_s1 2.307; fused_s1 0.947; fused_gqa_s1 0.971; attn_only_s1 0.783; best fused_gqa_s2
+shared=0 ctx=80 B=32 auto S=1: unfused_s1 3.383; fused_s1 2.019; fused_gqa_s1 2.410; attn_only_s1 1.914; best attn_only_s1
+shared=0 ctx=396 B=8 auto S=1: unfused_s1 3.457; fused_s1 2.115; fused_gqa_s1 2.682; attn_only_s1 2.069; best attn_only_s2
+shared=0 ctx=396 B=32 auto S=1: unfused_s1 7.772; fused_s1 6.308; fused_gqa_s1 7.864; attn_only_s1 6.229; best attn_only_s1
+shared=320 ctx=396 B=8 auto S=1: unfused_s1 3.291; fused_s1 1.900; fused_gqa_s1 2.652; attn_only_s1 1.834; best attn_only_s2
+shared=320 ctx=396 B=32 auto S=1: unfused_s1 6.942; fused_s1 5.372; fused_gqa_s1 7.927; attn_only_s1 5.292; best attn_only_s1
+wrote /kaggle/working/out/attn_sweep.json
