@@ -265,7 +265,7 @@ nanoserve's ~15 h weekly share (`notes/kaggle-gpu-ledger.md`).
   3e-6 run raised training reward from 0.17 at step 0 to 0.60 over steps 20-29. Checkpoints
   would cost the Mac's disk on every
   download (it ran out on 2026-12-24) for a session that can make its own.
-- Savi (via Control, 2026-12-25): "Approve the default"
+- Savi (via Control, 2026-12-25 ~23:57Z): "Approve the default"
 
 ## Research
 
