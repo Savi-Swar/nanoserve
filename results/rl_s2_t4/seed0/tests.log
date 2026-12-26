@@ -1,0 +1,18 @@
+........................................................................ [ 47%]
+........................................................................ [ 95%]
+.......                                                                  [100%]
+=============================== warnings summary ===============================
+tests/test_rl_tasks_grpo.py::test_at_ratio_one_the_loss_is_minus_advantage_times_tokens_over_norm
+  /tmp/nanoserve/tests/test_rl_tasks_grpo.py:168: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+    assert float(loss) == pytest.approx(-0.05)
+
+tests/test_rl_rollout_sync.py: 4 warnings
+tests/test_rl_train.py: 8 warnings
+tests/test_rl_evaluate.py: 1 warning
+tests/test_sample_logprobs.py: 9 warnings
+  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+    return forward_call(*args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+151 passed, 23 warnings in 32.34s

@@ -425,7 +425,10 @@
   },
   {
    "text": "500",
-   "expr": "rx(S, r'SLO (\\d+)ms TTFT')",
+   "expr": [
+    "rx(S, r'SLO (\\d+)ms TTFT')",
+    "rx('results/rl_s2_t4/seed0/train.result.json', r'\"set\": \"math500\", \"accuracy\": [^,]+, \"ci95\": \\[[^\\]]+\\], \"n\": (\\d+)')"
+   ],
    "fmt": "{:.0f}"
   },
   {
@@ -5111,6 +5114,36 @@
     "-j('results/cascade_kernel_t4/summary.json')['cost_unshared_ctx80']['saves_ms']"
    ],
    "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.381",
+   "expr": "j('results/rl_s2_t4/summary.json')['seeds'][0]['accuracy']['gsm8k']['0']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.529",
+   "expr": "j('results/rl_s2_t4/summary.json')['gsm8k_step100_mean']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.519",
+   "expr": "min(r['accuracy']['gsm8k']['100'] for r in j('results/rl_s2_t4/summary.json')['seeds'])",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.540",
+   "expr": "max(r['accuracy']['gsm8k']['100'] for r in j('results/rl_s2_t4/summary.json')['seeds'])",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.168",
+   "expr": "j('results/rl_s2_t4/summary.json')['seeds'][0]['accuracy']['math500']['0']",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.253",
+   "expr": "j('results/rl_s2_t4/summary.json')['math500_step100_mean']",
+   "fmt": "{:.3f}"
   }
  ]
 }
