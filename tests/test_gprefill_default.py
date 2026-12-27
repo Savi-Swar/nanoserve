@@ -648,7 +648,7 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "e52d55b9dac18345fc52d96feb82e4c6ae1fdb49",
+        "b84724108042a3ea3261ae5ba4a5cee08e9d599b",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
@@ -660,8 +660,7 @@ LATER = {
         " nanoserve_default_tp_fg servers added, the local argmax set on or"
         " off in their environment alone (docs/tp_argmax_alt_t4.md); the"
         " nanoserve_default_tp_rep server added, the LM head kept replicated"
-        ' in its environment alone (docs/tp_graph.md, "Since"); foreign_processes\''
-        " docstring names past incidents by category, a docstring change only",
+        ' in its environment alone (docs/tp_graph.md, "Since")',
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
