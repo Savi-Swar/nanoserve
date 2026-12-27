@@ -823,11 +823,11 @@ CPU and no other process holds 1 GB or more of resident memory. It records
 the load average, the foreign CPU users, the foreign resident-memory users,
 swap in use and available memory with every run, and marks the whole table
 CONTENDED if any run still started busy. "Other process" is decided by pid,
-not by name, because Ollama's runner is also called `llama-server`. Each of
+not by name, because another local model server's runner is also called `llama-server`. Each of
 these checks was learned the hard way: sibling benchmarks pushed the load
-average to 404 during one run; Apple Photos' `mediaanalysisd` (a GPU user the
+average to 404 during one run; a photo-analysis process (a GPU user the
 load average barely shows) cut nanoserve from 23 to 4 tok/s at concurrency 1
-in another; and an Ollama daemon that loaded a 3B model onto the GPU
+in another; and a local model server that loaded a 3B model onto the GPU
 mid-table (2 GB resident, swap at 12 of 13 GB) collapsed nanoserve at
 concurrency 32 from a steady 295 to 58 tok/s run over run while load stayed
 under 4. Both servers load the model once per concurrency level; llama.cpp
@@ -865,14 +865,14 @@ PATH and the fp16 GGUF under `models/` (the Makefile target fetches it).
 
 Three full-table attempts so far, none clean enough for the README. The
 harness flagged every one, each for a cause the previous attempt had not
-guarded against: sibling benchmarks and `mediaanalysisd` (02:00), five hung
-Chrome renderers at 100% CPU each (06:13), then a sibling's `raft_sim` at
-200% CPU and an Ollama daemon that loaded a 3B model onto the GPU (09:40).
+guarded against: sibling benchmarks and a photo-analysis process (02:00), five hung
+browser renderer processes at 100% CPU each (06:13), then a sibling project's simulator at
+200% CPU and a local model server that loaded a 3B model onto the GPU (09:40).
 The cells that were individually clean in the 08:27 attempt (every run
 under load 4, no foreign process above 50% CPU or 1 GB resident) read:
 nanoserve/paged 76% of llama.cpp at concurrency 1 (23.9 vs 31.7 tok/s, TTFT
 p50 99 vs 45 ms) and 68% at concurrency 8 (140.0 vs 204.5 tok/s, TTFT p50
-573 vs 272 ms); the concurrency-32 cell was destroyed by the Ollama load and
+573 vs 272 ms); the concurrency-32 cell was destroyed by the model server's load and
 is unknown (295 tok/s, 53%, in a run that was contended for other reasons).
 These were provisional and never went into the README, and no result file
 from that attempt is committed, so they are recorded here as history and
