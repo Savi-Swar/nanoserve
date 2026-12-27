@@ -1653,8 +1653,8 @@ the load rose to 2.9).
   plain drafting's 1.24 to 1.29); code (1.40x) and prose (1.03x) are
   within noise of plain drafting
   ([results/spec_draft_hybrid.json](results/spec_draft_hybrid.json),
-  same lock and gate, started with a Chrome renderer at 33.4% CPU,
-  WindowServer at 25.5% and 6.4 GiB of swap in use). The
+  same lock and gate, started with a browser renderer process at 33.4% CPU,
+  the display server at 25.5% and 6.4 GiB of swap in use). The
   roadmap target is 1.8x; this machine does not reach it. On a Kaggle T4
   the eager draft model is a loss (0.86x on code: its forward costs nearly
   what the target's does); stepping it through the CUDA-graphed decode path
@@ -1756,8 +1756,8 @@ the load rose to 2.9).
   noise of plain. The roadmap target is under 5%, so this is a miss
   ([results/lora_study.json](results/lora_study.json); five runs per
   condition at commit `154bd97` under the bench lock, each started at a
-  1-minute load under 2.5; the study began with a Chrome renderer at 80.7%
-  CPU, WindowServer at 40.9% and 7.1 GiB of swap in use, and neither process
+  1-minute load under 2.5; the study began with a browser renderer process at 80.7%
+  CPU, the display server at 40.9% and 7.1 GiB of swap in use, and neither process
   was over the harness's limit by its end).
   The gather cache (`6c406ad`: each adapted projection keeps its gathered
   adapter weights until the batch's rows or the adapter bank change) was
