@@ -18,7 +18,8 @@ from rl import interp
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/rl_s4_t4.md"
 SHA = "b" * 40
-N = 80  # problems in the synthetic probe and evaluation lists
+N = 400  # problems in the synthetic probe and evaluation lists
+NEWLY = 300  # of them solved at step 100 and not at step 0
 
 
 @pytest.fixture(autouse=True)
@@ -101,11 +102,17 @@ def _run(
     patch=None,
     **kw,
 ):
-    rng = random.Random(1)
-    yb = [int(rng.random() < 0.38) for _ in range(N)]
-    yt = [int(v or rng.random() < 0.3) for v in yb]
+    perm = list(range(N))
+    random.Random(1).shuffle(perm)
+    yb, yt = [0] * N, [0] * N
+    for i in perm[:60]:
+        yb[i] = yt[i] = 1
+    for i in perm[60 : 60 + NEWLY]:
+        yt[i] = 1  # the newly solved set
     rel = share_rel or [0.010 + 0.0002 * i for i in range(24)]
     p_recs, p_set, p_done = patch or _patch()
+    p_set = {**p_set, "indices": s.newly_solved(yb, yt)}
+    assert len(p_set["indices"]) == p_set["n"] == NEWLY
     run = {
         "setup": {
             "sha": SHA,
@@ -115,6 +122,7 @@ def _run(
             "gpus": "2",
         },
         "tests": {"ok": True, "rc": 0},
+        "dry_part": {"rc": 0},
         "train": {"rc": 0, "ckpt_bytes": 1_976_000_000},
         "weights_part": {"rc": 0},
         "probe_part": {"rc": 0},
@@ -162,8 +170,12 @@ def test_a_clean_session_holds_every_item():
     assert out["items"] == {str(i): True for i in range(1, 11)}, out["items"]
     assert out["verdict"] == "writes the answer out better"
     assert out["part2"]["reading"] == "no shift"
-    assert out["part3"]["width"] == 6 and out["part3"]["best_window_start"] >= 12
+    assert out["part3"]["width"] == 6
+    # widths-6 windows at 12, 14, 16 and 18 tie at 0.72: the earliest wins
+    assert out["part3"]["best_window_start"] == 12
+    assert out["part3"]["best_window"] == list(range(12, 18))
     assert all(out["ran"].values())
+    assert "reading" not in out["part1"]
 
 
 @pytest.mark.parametrize(
@@ -173,15 +185,15 @@ def test_item_2_band_edges(acc, held):
     assert s.score(_run(acc100=acc))["items"]["2"] is held
 
 
-def test_part1_share_and_reading():
+def test_part1_share():
     even = [0.01] * 24
     out = s.score(_run(share_rel=even))
     assert out["part1"]["share"] == pytest.approx(0.25)
-    assert out["items"]["3"] is False and out["part1"]["reading"] == "spread"
+    assert out["items"]["3"] is False
     conc = [0.01] * 18 + [0.04] * 6  # top six hold 0.24 / 0.42
     out = s.score(_run(share_rel=conc))
     assert out["part1"]["share"] == pytest.approx(0.24 / 0.42)
-    assert out["part1"]["reading"] == "concentrated" and out["items"]["3"] is False
+    assert out["items"]["3"] is False
     assert out["part1"]["top_quarter"] == list(range(18, 24))
 
 
@@ -346,7 +358,7 @@ def test_load_dir_reads_a_session_output(tmp_path):
         "train": "train.result.json", "weights_part": "weights.result.json",
         "probe_part": "probe.result.json", "patch_part": "patch.result.json",
         "weights": "interp/weights.json", "patch_set": "interp/patch_set.json",
-        "patch_done": "interp/patch_done.json",
+        "patch_done": "interp/patch_done.json", "dry_part": "dry.result.json",
     }  # fmt: skip
     for k, rel in names.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -406,7 +418,7 @@ def test_the_kernel_runs_the_predicted_configuration():
     assert k.SEED == "0" and k.CKPT.startswith("/tmp/")
     assert not k.CKPT.startswith("/kaggle/working")
     assert k.SESSION_S == k.SETUP_S + sum(k.CAPS_S.values())
-    assert k.SESSION_S <= 5.8 * 3600
+    assert k.SESSION_S <= 6.0 * 3600 and 8.2 + k.SESSION_S / 3600 <= 15
     assert k.CAPS_S["train"] - k.DEADLINE_S >= 600  # room for the last evaluation
     for f in ("tests/test_rl_interp.py", "tests/test_rl_s4_t4.py"):
         assert f in k.TESTS
@@ -455,6 +467,191 @@ def test_the_doc_states_the_scorers_bands():
     assert f"{s.STEP100_BAND[0]}" in doc and f"{s.SHARE_BAND[1]}" in doc
 
 
+def test_the_addendum_states_the_kernels_budget_and_the_new_rules():
+    k = _kernel()
+    text = DOC.read_text()
+    add = " ".join(text[text.index("## Addendum, 2026-12-28") :].split())
+    for t in (
+        f"{k.SESSION_S:,} s (6.0 h)",
+        f"Cap {k.CAPS_S['dry'] // 60} min",
+        "8.2 + 6.0 = 14.2 of 15 h",
+        "up to 129 layer sets (118 windows, 3 anchors, 8 random)",
+        "above every shuffle's best AUC over all 25 positions",
+        "shift_dropped",
+        '"later" gives "mixed" whatever part 3 shows',
+        "Part 1 has no reading",
+    ):
+        assert t in add, t
+    assert abs(k.SESSION_S / 3600 - 6.0) < 0.05 and 8.2 + 6.0 <= 15
+    n_windows = sum(len(g) for g in interp.windows(s.N_LAYERS))
+    assert n_windows == 118 and n_windows + 3 + s.RANDOM_SETS == 129
+
+
+def test_the_dry_part_runs_each_analysis_on_two_layers():
+    k = _kernel()
+    parts = k.dry_cmd("/m").split(" && ")
+    assert len(parts) == 4
+    cmds = [interp.parser().parse_args(p.split()[3:]) for p in parts]
+    assert [c.cmd for c in cmds] == ["dry-inputs", "weights", "probe", "patch"]
+    assert all(c.layers == 2 and c.model == "/m" for c in cmds)
+    assert cmds[0].out == k.DRY and all(c.out == f"{k.OUT}/dry" for c in cmds[1:])
+    assert all(c.trained == f"{k.DRY}/trained.pt" for c in cmds[1:])
+    assert cmds[2].limit == 60 and cmds[2].device == "cuda:0"
+    assert cmds[3].roll_device == "cuda:1" and cmds[3].eval_tokens == 16
+    assert k.DRY.startswith("/tmp/") and k.CAPS_S["dry"] == 600
+
+
 def test_ranks_by_hand():
     r = s._ranks(np.array([3.0, 1.0, 3.0, 2.0]))
     assert list(r) == [3.5, 1.0, 3.5, 2.0]
+
+
+# ------------------------------------------- Verifier 2's mutants (PR 135)
+
+
+@pytest.mark.parametrize(
+    "shift,lo,hi,want",
+    [
+        (-2, -5, -1, "earlier"),  # exactly two layers counts (S1)
+        (-1, -5, -1, "no shift"),
+        (-3, -5, 0, "no shift"),  # the interval must be strictly below 0 (S2)
+        (2, 1, 5, "later"),
+        (3, 0, 5, "no shift"),  # strictly above 0 (S3)
+        (1, 1, 5, "no shift"),
+        (None, None, None, "not measured"),
+        (-2, None, None, "not measured"),
+    ],
+)
+def test_shift_reading_edges(shift, lo, hi, want):
+    assert s.shift_reading(shift, lo, hi) == want
+
+
+def test_beats_control_is_strict():
+    assert s.beats_control(0.6, 0.59) is True
+    assert s.beats_control(0.6, 0.6) is False  # S6
+    assert s.beats_control(None, 0.5) is False
+
+
+def test_control_best_takes_each_shuffles_best_position():
+    control = [[0.50, 0.52, 0.49], [0.55, 0.51, 0.48], [0.47, 0.50, 0.57]]
+    assert s.control_best(control) == 0.57
+
+
+def test_no_signal_fails_item_4():
+    flat = [0.0] * s.PROBE_LAYERS
+    for seed in range(4):
+        run = _run(sig_base=flat, sig_trained=flat)
+        yb, yt = run["evals"][0]["correct"], run["evals"][1]["correct"]
+        run["probe"] = _probe(yb, yt, flat, flat, seed=seed)
+        out = s.score(run)
+        assert out["part2"]["beats_control"] == {"base": False, "trained": False}
+        assert out["items"]["4"] is False
+
+
+def test_best_position_ties_go_to_the_earliest():
+    assert s.best_position([0.5, 0.7, 0.6, 0.7]) == 1  # S5
+
+
+def test_pct_by_hand():
+    xs = [float(x) for x in range(1, 11)]
+    assert s._pct(xs, 0.025) == 1.0 and s._pct(xs, 0.975) == 10.0  # S10
+    big = [float(x) for x in range(2000)]
+    assert s._pct(big, 0.025) == 50.0 and s._pct(big, 0.975) == 1950.0
+    assert s._pct([None, float("nan")], 0.5) is None
+
+
+def test_a_later_shift_is_mixed_whatever_part_3_shows():
+    run = _run(sig_base=_curve(6, 3.0), sig_trained=_curve(18, 3.0))
+    run["patch"] = [r for r in run["patch"] if r["kind"] != "base"]
+    out = s.score(run)
+    assert out["part2"]["reading"] == "later"
+    assert out["part3"]["reading"] == "not measured"
+    assert out["verdict"] == "mixed"
+
+
+def test_an_earlier_shift_does_not_need_part_3():
+    run = _run(sig_base=_curve(18, 3.0), sig_trained=_curve(6, 3.0))
+    run["patch"] = [r for r in run["patch"] if r["kind"] != "base"]
+    out = s.score(run)
+    assert out["part3"]["reading"] == "not measured"
+    assert out["verdict"] == "knows the answer earlier"  # S17
+
+
+def test_no_shift_with_part_3_not_measured_is_not_measured():
+    run = _run()
+    run["patch"] = [r for r in run["patch"] if r["kind"] != "base"]
+    assert s.score(run)["verdict"] == "not measured"
+
+
+def test_exactly_half_reaches_half():
+    out = s.score(_run(patch=_patch(rec=lambda ls: 0.5 if 12 in ls else 0.0)))
+    assert out["part3"]["best_window_recovery"] == 0.5  # S8
+    assert out["part3"]["width"] == 1 and out["part3"]["best_window"] == [12]
+
+
+def test_item_10_needs_exactly_eight_random_sets():
+    recs, pset, done = _patch()
+    rnd = [i for i, r in enumerate(recs) if r["kind"] == "random"]
+    del recs[rnd[-1]]
+    out = s.score(_run(patch=(recs, pset, done)))
+    assert len(out["part3"]["random_recoveries"]) == 7
+    assert out["items"]["10"] is False  # S13
+
+
+def test_the_bootstrap_is_paired_across_the_two_models():
+    run = _run()
+    base = {(r["labels"], r["layer"]): r for r in run["probe"] if r["model"] == "base"}
+    run["probe"] = [r for r in run["probe"] if r["model"] == "base"] + [
+        {**r, "model": "trained"} for r in base.values()
+    ]
+    run["evals"][1]["correct"] = run["evals"][0]["correct"]
+    out = s.score(run)["part2"]
+    assert all(p["diff_ci95"] == [0.0, 0.0] for p in out["layers"])  # S16
+    assert out["shift"] == 0 and out["shift_ci95"] == [0, 0]
+
+
+def test_a_layer_set_with_the_wrong_length_is_not_measured():
+    recs, pset, done = _patch()
+    recs[5] = {**recs[5], "correct": recs[5]["correct"][:-1]}
+    out = s.score(_run(patch=(recs, pset, done)))
+    assert out["part3"]["reading"] == "not measured"  # S21
+    assert out["verdict"] == "not measured"
+
+
+def test_a_missing_width_ends_the_search():
+    recs, pset, done = _patch(rec=lambda ls: 0.26 * sum(1 for x in ls if x >= 12))
+    recs = [r for r in recs if not (r["kind"] == "window" and len(r["layers"]) == 1)]
+    out = s.score(_run(patch=(recs, pset, done)))
+    assert out["part3"]["width"] is None  # S22: width 2 is not read past a gap
+    assert out["part3"]["reading"] == "not measured"
+
+
+def test_the_patch_set_must_be_the_runs_newly_solved_problems():
+    run = _run()
+    run["patch_set"] = {
+        **run["patch_set"],
+        "indices": run["patch_set"]["indices"][::-1],
+    }
+    out = s.score(run)
+    assert out["part3"]["reading"] == "not measured" and out["items"]["6"] is False
+
+
+def test_dropped_resamples_are_reported():
+    out = s.score(_run())["part2"]
+    assert out["shift_dropped"] == 0
+    flat = [0.0] * s.PROBE_LAYERS
+    out = s.score(_run(sig_trained=flat))["part2"]
+    assert isinstance(out["shift_dropped"], int)
+
+
+def test_the_dry_part_counts_in_item_1():
+    run = _run()
+    run["dry_part"] = {"rc": 1}
+    out = s.score(run)
+    assert out["ran"]["dry part rc 0"] is False and out["items"]["1"] is False
+
+
+def test_l90_counts_exactly_the_fraction(monkeypatch):
+    monkeypatch.setattr(s, "L_FRACTION", 0.5)
+    assert s.l90([0.5, 0.75, 1.0]) == 1  # 0.25 is exactly half of 0.5 (S4)
+    assert s.l90([0.5, 0.5]) is None

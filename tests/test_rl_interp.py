@@ -6,7 +6,9 @@ from __future__ import annotations
 import copy
 import json
 import math
+import pathlib
 import random
+import tempfile
 
 import pytest
 import torch
@@ -460,3 +462,134 @@ def test_fit_logistic_converges_with_more_features_than_rows():
     loss = loss + min(interp.LAMS) / 2 * (v[:-1] ** 2).sum()
     (grad,) = torch.autograd.grad(loss, v)
     assert grad.abs().max() < 1e-10
+
+
+# ------------------------------------------- Verifier 2's producer pins (PR 135)
+
+
+def test_attn_mlp_leaves_the_norms_out():
+    base = {
+        "model.layers.0.self_attn.q_proj.weight": torch.tensor([3.0, 4.0]),
+        "model.layers.0.mlp.up_proj.weight": torch.tensor([0.0, 5.0]),
+        "model.layers.0.input_layernorm.weight": torch.tensor([10.0, 0.0]),
+    }
+    trained = {k: v.clone() for k, v in base.items()}
+    trained["model.layers.0.self_attn.q_proj.weight"] += torch.tensor([0.3, 0.4])
+    trained["model.layers.0.input_layernorm.weight"] += torch.tensor([5.0, 0.0])
+    (l0,) = interp.weight_change(base, trained, 1)["layers"]
+    assert l0["norm"] == pytest.approx(0.5)
+    assert l0["attn_mlp"] == pytest.approx(0.5 / math.sqrt(50))  # I11
+
+
+def test_standardize_uses_the_training_fold_only():
+    tr = torch.tensor([[[1.0], [3.0]]])  # [L=1, m=2, p=1]: mean 2, std sqrt(2)
+    te = torch.tensor([[[5.0]]])
+    a, b = interp._standardize(tr, te)
+    sd = math.sqrt(2.0)
+    assert a.flatten().tolist() == pytest.approx([-1 / sd, 1 / sd])
+    assert b.item() == pytest.approx(3 / sd)  # I7: (5 - 2) / sqrt(2)
+
+
+def test_cv_probe_draws_its_folds_from_the_seed(monkeypatch):
+    calls = []
+    real = interp.fold_ids
+
+    def spy(n, k, seed):
+        calls.append((n, k, seed))
+        return real(n, k, seed)
+
+    monkeypatch.setattr(interp, "fold_ids", spy)
+    states = torch.randn(40, 1, 3, generator=torch.Generator().manual_seed(0))
+    labels = [i % 2 for i in range(40)]
+    interp.cv_probe(states, labels, seed=7)
+    assert calls[0] == (40, interp.OUTER, 7)
+    inner = [c for c in calls[1:]]
+    assert [c[1] for c in inner] == [interp.INNER] * interp.OUTER
+    assert [c[2] for c in inner] == [8 + f for f in range(interp.OUTER)]  # I15
+
+
+def test_a_penalty_tie_goes_to_the_largest():
+    states = torch.zeros(30, 2, 3)  # no signal: every penalty scores 0.5
+    labels = [i % 3 == 0 for i in range(30)]
+    _, chosen = interp.cv_probe(states, [int(v) for v in labels], seed=0)
+    assert chosen == [[max(interp.LAMS)] * 2] * interp.OUTER  # I16
+
+
+def test_scores_keep_six_decimals():
+    rng = random.Random(0)
+    labels = [int(rng.random() < 0.4) for _ in range(60)]
+    states = torch.randn(60, 1, 4, generator=torch.Generator().manual_seed(3))
+    scores, _ = interp.cv_probe(states, labels, seed=0)
+    flat = scores[0]
+    assert all(round(v, 6) == v for v in flat)
+    assert any(round(v, 2) != v for v in flat)  # I17
+
+
+def test_search_patches_the_trained_anchor_whole():
+    fp = FakePatcher({0: {0}, 1: {1}})
+    interp.search(fp, 2, pathlib.Path(tempfile.mkdtemp()) / "p.jsonl", 0, float("inf"))
+    assert fp.calls[:3] == [((), False), ((0, 1), True), ((0, 1), False)]  # I13
+
+
+def test_search_stops_at_exactly_half():
+    # base solves 0, trained 4; layer 1 alone solves 2 of 4: recovery 0.5
+    fp = FakePatcher({0: {1}, 1: {1}, 2: {0, 9}, 3: {0, 9}})
+    out = pathlib.Path(tempfile.mkdtemp()) / "p.jsonl"
+    res = interp.search(fp, 10, out, 0, float("inf"))
+    assert res == {"stopped": "done", "width": 1}  # I2
+
+
+def test_the_probe_cli_uses_one_fold_seed_and_three_distinct_shuffles(
+    tiny_hub, tmp_path, monkeypatch
+):
+    seeds, ys = [], []
+    real = interp.cv_probe
+
+    def spy(states, labels, seed, device="cpu"):
+        seeds.append(seed)
+        ys.append(list(labels))
+        return real(states, labels, seed, device)
+
+    monkeypatch.setattr(interp, "cv_probe", spy)
+    ck = tmp_path / "t.pt"
+    torch.save(_perturbed(tiny_hub.model, scale=0.05), ck)
+    rng = random.Random(1)
+    base = [int(rng.random() < 0.4) for _ in PROBLEMS]
+    trained = [int(b or rng.random() < 0.5) for b in base]
+    ev = _evals(tmp_path, base, trained)
+    assert interp.main(["probe", "--trained", str(ck), "--model", "tiny",
+                        "--out", str(tmp_path / "o"), "--evals", str(ev),
+                        "--seed", "3"]) == 0  # fmt: skip
+    assert seeds == [3] * (2 * (1 + interp.SHUFFLES))  # I12: the same folds
+    for real_y, block in ((base, ys[:4]), (trained, ys[4:])):
+        assert block[0] == real_y
+        sh = block[1:]
+        assert len({tuple(x) for x in sh}) == interp.SHUFFLES  # I9
+        assert all(sorted(x) == sorted(real_y) and x != real_y for x in sh)
+
+
+def test_dry_inputs_feed_all_three_parts(tiny_hub, tmp_path):
+    d = tmp_path / "dry"
+    assert interp.main(["dry-inputs", "--out", str(d), "--model", "tiny"]) == 0
+    sd = torch.load(d / "trained.pt")
+    assert "lm_head.weight" not in sd and all(
+        v.dtype == torch.float32 for v in sd.values()
+    )
+    rows = [json.loads(x) for x in (d / "evals.jsonl").read_text().splitlines()]
+    assert [(r["step"], r["set"], r["n"]) for r in rows] == [
+        (0, "gsm8k", 20),
+        (100, "gsm8k", 20),
+    ]
+    idx, _ = interp.newly_solved(d / "evals.jsonl")
+    assert idx == [i for i in range(20) if i % 50 == 1 and i % 3 != 0]
+    common = ["--trained", str(d / "trained.pt"), "--model", "tiny", "--layers", "2",
+              "--out", str(tmp_path / "o")]  # fmt: skip
+    ev = ["--evals", str(d / "evals.jsonl")]
+    assert interp.main(["weights", *common]) == 0
+    assert interp.main(["probe", *common, *ev, "--limit", "20"]) == 0
+    assert (
+        interp.main(
+            ["patch", *common, *ev, "--eval-tokens", "4", "--num-blocks", "256"]
+        )
+        == 0
+    )

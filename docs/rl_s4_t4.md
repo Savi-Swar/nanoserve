@@ -209,3 +209,46 @@ Reported with the verdict whatever it is:
   half is consistent with output formatting, but it does not show it.
 - **The newly solved set excludes the problems RL broke** (107 in session
   2's seed 0). Patching is not scored on them.
+
+## Addendum, 2026-12-28 (before the pin, nothing run)
+
+The text above is as first pushed. The first review found gaps between it
+and the scorer; these rules replace the text above where they differ, and
+the scorer and kernel at the pin follow them.
+
+- **Part 1 has no reading.** The scorer reports the share, the ranked layers
+  and both blocks' changes. Item 3 is the only judgment on part 1.
+- **The verdict's order.** "Earlier" gives "knows the answer earlier" and
+  "later" gives "mixed" whatever part 3 shows; only "no shift" waits on
+  part 3, and a part 3 that is not measured then makes the verdict "not
+  measured".
+- **Item 4's controls get the same pick as the real labels.** The real
+  curve is read at its best of 25 positions, and that pick alone lifts a
+  probe with no signal: on synthetic sessions with 400 problems, a
+  no-signal probe beat the three controls at that one position. Item 4 now
+  holds for a model when the lower end of its interval at its best position
+  is above every shuffle's best AUC over all 25 positions.
+- **Part 3's set is checked.** The patched problems must be exactly the ones
+  wrong at step 0 and right at step 100 in the session's own evaluations,
+  in order, or part 3 is not measured.
+- **Dropped resamples are reported.** A bootstrap resample in which either
+  model has no position above 0.5 has no L90 and is left out of the shift's
+  interval; the count is reported as shift_dropped.
+- **A dry part runs before the retrain.** The three parts run on the
+  model's first 2 layers, a slightly perturbed copy as "trained" and
+  synthetic evaluations (every third problem right at step 0, every 50th
+  more at step 100), on the same two T4s: weights, a 60-prompt probe, and
+  patching at 16 tokens. It is not a result. If it fails, the session stops
+  before the retrain, and item 1 needs its exit code 0. Cap 10 min.
+- **Corrections to the budget:**
+  - part 3 is up to 129 layer sets (118 windows, 3 anchors, 8 random), not
+    about 125. At 35 s each that is 75 min, under its 90 min cap;
+  - the part estimates above sum to about 2.8 to 3.2 h, not 3.0 to 3.4.
+    With the dry part's few minutes the expected total is about 2.9 to 3.3
+    h;
+  - the session's cap is 21,480 s (6.0 h): 5.8 h plus the dry part's 10
+    min. The week then holds at most 8.2 + 6.0 = 14.2 of 15 h.
+- **Margin on the retrain.** Training stops itself at 165 min. Session 2's
+  slowest seed took 132.7 min with ten evaluations, about 125 min without
+  them, so the margin is about 1.3x. A slow host fails item 1; it does not
+  change the verdict's reading.

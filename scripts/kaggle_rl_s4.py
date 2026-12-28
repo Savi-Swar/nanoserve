@@ -11,6 +11,10 @@ GPUs (gpu.csv, one row per GPU per second), then runs, each under its own
 cap (the session stops at SESSION_S):
 
     tests     the RL tests, the analyses' and the batch sampler's   (cap 8 min)
+    dry       the three analysis parts on the model's first 2 layers, a
+              perturbed copy as "trained" and synthetic evaluations, on
+              the same GPUs: a failure here stops the session before the
+              retrain. Not a result                               (cap 10 min)
     train     session 2's seed-0 run: 100 GRPO steps at 3e-6 on nanoserve,
               exact-match reward, 64 prompts x 8 at temperature 1, at most
               512 new tokens; greedy GSM8K test (1,319) at steps 0 and 100;
@@ -54,6 +58,7 @@ REPO = "/tmp/nanoserve"
 OUT = "/kaggle/working/out"
 BUNDLE = "/kaggle/working/nanoserve_rl_s4.tar.gz"
 CKPT = "/tmp/ckpt"
+DRY = "/tmp/dry"
 T0 = time.time()
 
 MODEL_ID = "Qwen/Qwen2.5-0.5B"
@@ -78,11 +83,18 @@ SAVE_AT = "100"
 # training stops itself here (rl.run --deadline-s), leaving the cap room for
 # the evaluation after the last step taken
 DEADLINE_S = 9900
-CAPS_S = {"tests": 480, "train": 10800, "weights": 600, "probe": 2400, "patch": 5400}
+CAPS_S = {
+    "tests": 480,
+    "dry": 600,
+    "train": 10800,
+    "weights": 600,
+    "probe": 2400,
+    "patch": 5400,
+}
 # part 3 stops starting layer sets this long before its cap
 PATCH_MARGIN_S = 300
 # the cap per session: setup and every part's cap, in seconds
-SESSION_S = 20880
+SESSION_S = 21480
 SETUP_S = 1200
 HARD_S = SESSION_S + 60
 SMI = (
@@ -236,6 +248,24 @@ def train_args(d: str, common: str, deadline_s: int = DEADLINE_S) -> str:
         f"--reward exact --steps {STEPS} --lr {LR} --seed {SEED} "
         f"--eval-at {EVAL_AT} --deadline-s {deadline_s} "
         f"--save-at {SAVE_AT} --save-dtype fp32 --save-dir {CKPT}"
+    )
+
+
+def dry_cmd(model_path: str) -> str:
+    """The dry part: inputs for a 2-layer model, then weights, probe (60
+    prompts) and patch (16 tokens), each on the GPUs the scored parts use,
+    into OUT/dry. Chained with &&, so the first failure ends it."""
+    py = ".venv/bin/python -m rl.interp"
+    base = f"--out {OUT}/dry --model {model_path} --layers 2 --trained {DRY}/trained.pt --seed 0"
+    ev = f"--evals {DRY}/evals.jsonl"
+    return " && ".join(
+        [
+            f"{py} dry-inputs --out {DRY} --model {model_path} --layers 2 --seed 0",
+            f"{py} weights {base}",
+            f"{py} probe {base} {ev} --device cuda:0 --limit 60",
+            f"{py} patch {base} {ev} --device cuda:0 --roll-device cuda:1 "
+            "--num-blocks 2000 --eval-tokens 16",
+        ]
     )
 
 
@@ -396,6 +426,21 @@ def main() -> int:
     )
     common = COMMON.format(model=model_path)
     try:
+        t = time.time()
+        r = sh(dry_cmd(model_path), cap("dry"), log=f"{OUT}/dry.log")
+        emit(
+            "dry",
+            {
+                "rc": r,
+                "gpu_left_after": clear_gpus(),
+                "probe_records": lines(f"{OUT}/dry/probe.jsonl"),
+                "patch_records": lines(f"{OUT}/dry/patch.jsonl"),
+                "minutes": minutes(),
+                "part_minutes": minutes(t),
+            },
+        )
+        if r != 0:
+            raise SystemExit("the dry part failed: no retrain")
         d = f"{OUT}/train"
         dl = deadline_for(cap("train"))
         res = run_part(

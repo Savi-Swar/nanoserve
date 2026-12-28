@@ -36,7 +36,6 @@ BOOT, BOOT_SEED = 2000, 0
 
 STEP100_BAND = (0.49, 0.57)  # item 2: the retrain's step-100 GSM8K accuracy
 SHARE_BAND = (0.26, 0.36)  # item 3: top-quarter share of the layers' change
-SHARE_SPREAD, SHARE_CONCENTRATED = 0.30, 0.40  # part 1's reading
 L_FRACTION = 0.9  # part 2: L90 = first layer at 90% of the peak AUC - 0.5
 SHIFT_MIN = 2  # part 2: an earlier/later shift is at least two layers
 TRAINED_ANCHOR_MIN = 0.95  # item 6: the trained model, patched in whole
@@ -69,6 +68,7 @@ def load_dir(path: str) -> dict:
         "setup": _json(p / "setup.result.json"),
         "tests": _json(p / "tests.result.json"),
         "train": _json(p / "train.result.json"),
+        "dry_part": _json(p / "dry.result.json"),
         "weights_part": _json(p / "weights.result.json"),
         "probe_part": _json(p / "probe.result.json"),
         "patch_part": _json(p / "patch.result.json"),
@@ -124,24 +124,51 @@ def _pct(xs, q: float):
     return xs[min(len(xs) - 1, int(q * len(xs)))]
 
 
+def shift_reading(shift, lo, hi) -> str:
+    """Part 2's reading of L90's shift and its bootstrap interval."""
+    if shift is None or lo is None:
+        return "not measured"
+    if shift <= -SHIFT_MIN and hi < 0:
+        return "earlier"
+    if shift >= SHIFT_MIN and lo > 0:
+        return "later"
+    return "no shift"
+
+
+def control_best(control) -> float:
+    """The controls' figure for item 4: each shuffle's best AUC over every
+    position, the largest of the shuffles. The real curve is read at its
+    best position, so the controls get the same pick (addendum, 12-28)."""
+    return max(max(row[k] for row in control) for k in range(len(control[0])))
+
+
+def beats_control(lo, best_control) -> bool:
+    """Item 4 for one model: the interval's lower end strictly above the
+    controls' best."""
+    return bool(lo is not None and lo > best_control)
+
+
+def best_position(curve) -> int:
+    """The position with the highest AUC; a tie goes to the earliest."""
+    return max(range(len(curve)), key=lambda i: (curve[i], -i))
+
+
+def newly_solved(correct0, correct100) -> list[int]:
+    return [i for i, (x, z) in enumerate(zip(correct0, correct100)) if z and not x]
+
+
 # ---------------------------------------------------------------- parts
 
 
 def part1(weights: dict | None) -> dict:
     if not weights or len(weights.get("layers", [])) != N_LAYERS:
-        return {"share": None, "reading": "not measured"}
+        return {"share": None}
     rel = [r["attn_mlp"] for r in weights["layers"]]
     k = N_LAYERS // 4
     share = sum(sorted(rel, reverse=True)[:k]) / sum(rel)
-    reading = (
-        "concentrated"
-        if share >= SHARE_CONCENTRATED
-        else ("spread" if share <= SHARE_SPREAD else "between")
-    )
     ranked = sorted(range(N_LAYERS), key=lambda i: -rel[i])
     return {
         "share": share,
-        "reading": reading,
         "ranked": ranked,
         "top_quarter": sorted(ranked[:k]),
         "rel": rel,
@@ -223,10 +250,9 @@ def part2(probe: list[dict], evals_correct: dict) -> dict:
     beats = {}
     best = {}
     for m in sc:
-        ly = max(range(PROBE_LAYERS), key=lambda i: (real[m][i], -i))
-        lo = _pct(boot[m][:, ly], 0.025)
+        ly = best_position(real[m])
         best[m] = ly
-        beats[m] = bool(lo is not None and lo > max(control[m][ly]))
+        beats[m] = beats_control(_pct(boot[m][:, ly], 0.025), control_best(control[m]))
     lb, lt = l90(real["base"]), l90(real["trained"])
     shifts = []
     for b in range(BOOT):
@@ -234,14 +260,7 @@ def part2(probe: list[dict], evals_correct: dict) -> dict:
         shifts.append(None if xb is None or xt is None else xt - xb)
     shift = None if lb is None or lt is None else lt - lb
     lo, hi = _pct(shifts, 0.025), _pct(shifts, 0.975)
-    if shift is None or lo is None:
-        reading = "not measured"
-    elif shift <= -SHIFT_MIN and hi < 0:
-        reading = "earlier"
-    elif shift >= SHIFT_MIN and lo > 0:
-        reading = "later"
-    else:
-        reading = "no shift"
+    reading = shift_reading(shift, lo, hi)
     return {
         "complete": True,
         "n": n,
@@ -249,6 +268,7 @@ def part2(probe: list[dict], evals_correct: dict) -> dict:
         "l90": {"base": lb, "trained": lt},
         "shift": shift,
         "shift_ci95": [lo, hi],
+        "shift_dropped": sum(x is None for x in shifts),  # a resample with no L90
         "best_layer": best,
         "beats_control": beats,
         "mean_diff": float(np.nanmean([p["diff"] for p in per_layer])),
@@ -256,13 +276,20 @@ def part2(probe: list[dict], evals_correct: dict) -> dict:
     }
 
 
-def part3(patch: list[dict], patch_set: dict | None, done: dict | None) -> dict:
+def part3(
+    patch: list[dict], patch_set: dict | None, done: dict | None, evals_correct: dict
+) -> dict:
     anchors = {
         r["kind"]: r for r in patch if r["kind"] in ("base", "trained", "all_layers")
     }
     if set(anchors) != {"base", "trained", "all_layers"} or not patch_set:
         return {"reading": "not measured", "complete": False}
     n = patch_set["n"]
+    want = None
+    if evals_correct.get(0) is not None and evals_correct.get(100) is not None:
+        want = newly_solved(evals_correct[0], evals_correct[100])
+    if patch_set.get("indices") != want or n != len(want):
+        return {"reading": "not measured", "complete": False, "set": "mismatch"}
     if n == 0 or any(len(r["correct"]) != n for r in patch):
         return {"reading": "not measured", "complete": False}
     b, t = anchors["base"]["solved"], anchors["trained"]["solved"]
@@ -329,6 +356,7 @@ def _ran(run: dict) -> tuple[bool, dict]:
         "clean tree": st.get("dirty") == "",
         "two T4s": st.get("gpu") == "Tesla T4" and str(st.get("gpus")) == "2",
         "tests": bool(te.get("ok")),
+        "dry part rc 0": (run.get("dry_part") or {}).get("rc") == 0,
         "train rc 0": tr.get("rc") == 0,
         "100 steps": len(run.get("steps", [])) == STEPS,
         "evals at 0 and 100": set(evals) >= {0, 100}
@@ -351,7 +379,9 @@ def score(run: dict) -> dict:
     acc100 = evals[100]["accuracy"] if 100 in evals else None
     p1 = part1(run.get("weights"))
     p2 = part2(run.get("probe", []), correct)
-    p3 = part3(run.get("patch", []), run.get("patch_set"), run.get("patch_done"))
+    p3 = part3(
+        run.get("patch", []), run.get("patch_set"), run.get("patch_done"), correct
+    )
     items = {
         "1": ok,
         "2": _within(acc100, STEP100_BAND),
@@ -370,6 +400,8 @@ def score(run: dict) -> dict:
         verdict = "not measured"
     elif p2["reading"] == "earlier":
         verdict = "knows the answer earlier"
+    elif p2["reading"] == "later":
+        verdict = "mixed"
     elif p3["reading"] == "not measured":
         verdict = "not measured"
     elif p2["reading"] == "no shift" and p3["reading"] == "second half":

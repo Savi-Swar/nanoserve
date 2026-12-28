@@ -578,9 +578,54 @@ def cmd_patch(args) -> int:
     return 0
 
 
+def cmd_dry_inputs(args) -> int:
+    """Inputs for the kernel's dry part (not scored as a result): the first
+    --layers layers of the model, perturbed, saved as a "trained" policy,
+    and an evals.jsonl over GSM8K test in which every third problem is
+    solved at step 0 and every 50th more at step 100. The three parts then
+    run on the real tokenizer, model code and GPUs in minutes."""
+    from transformers import AutoModelForCausalLM
+
+    from rl import data
+    from rl.run import _truncate
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    model = _truncate(
+        AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.float32),
+        args.layers,
+    )
+    g = torch.Generator().manual_seed(args.seed)
+    tied = getattr(model.config, "tie_word_embeddings", False)
+    sd = {}
+    for k, v in model.state_dict().items():
+        if tied and k == "lm_head.weight":
+            continue
+        noise = torch.randn(v.shape, generator=g) * (
+            1e-3 * v.float().std().clamp_min(1e-6)
+        )
+        sd[k] = v.detach().float() + noise
+    torch.save(sd, out / "trained.pt")
+    n = len(data.gsm8k("test"))
+    base = [int(i % 3 == 0) for i in range(n)]
+    trained = [int(b or i % 50 == 1) for i, b in enumerate(base)]
+    with open(out / "evals.jsonl", "w") as f:
+        for step, c in ((0, base), (100, trained)):
+            f.write(
+                json.dumps({"step": step, "set": "gsm8k", "n": n, "correct": c}) + "\n"
+            )
+    print(json.dumps({"tensors": len(sd), "n": n, "newly": sum(trained) - sum(base)}))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="rl.interp")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("dry-inputs")
+    d.add_argument("--out", required=True)
+    d.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
+    d.add_argument("--layers", type=int, default=2)
+    d.add_argument("--seed", type=int, default=0)
     for name in ("weights", "probe", "patch"):
         p = sub.add_parser(name)
         p.add_argument("--out", required=True)
@@ -605,9 +650,13 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
-    return {"weights": cmd_weights, "probe": cmd_probe, "patch": cmd_patch}[args.cmd](
-        args
-    )
+    cmds = {
+        "weights": cmd_weights,
+        "probe": cmd_probe,
+        "patch": cmd_patch,
+        "dry-inputs": cmd_dry_inputs,
+    }
+    return cmds[args.cmd](args)
 
 
 if __name__ == "__main__":
