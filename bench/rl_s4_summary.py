@@ -288,7 +288,7 @@ def part3(
     want = None
     if evals_correct.get(0) is not None and evals_correct.get(100) is not None:
         want = newly_solved(evals_correct[0], evals_correct[100])
-    if patch_set.get("indices") != want or n != len(want):
+    if want is None or patch_set.get("indices") != want or n != len(want):
         return {"reading": "not measured", "complete": False, "set": "mismatch"}
     if n == 0 or any(len(r["correct"]) != n for r in patch):
         return {"reading": "not measured", "complete": False}

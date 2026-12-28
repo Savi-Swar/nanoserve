@@ -636,12 +636,33 @@ def test_the_patch_set_must_be_the_runs_newly_solved_problems():
     assert out["part3"]["reading"] == "not measured" and out["items"]["6"] is False
 
 
-def test_dropped_resamples_are_reported():
+def test_dropped_resamples_are_reported(monkeypatch):
+    assert s.score(_run())["part2"]["shift_dropped"] == 0
+    real_l90, calls = s.l90, []
+
+    def l90(curve):
+        # calls: the two point estimates, then (base, trained) per resample;
+        # resamples 0, 3 and 7 lose base's L90, resample 5 loses trained's
+        calls.append(1)
+        k = len(calls) - 3
+        if k >= 0 and (k // 2, k % 2) in {(0, 0), (3, 0), (7, 0), (5, 1)}:
+            return None
+        return real_l90(curve)
+
+    monkeypatch.setattr(s, "l90", l90)
     out = s.score(_run())["part2"]
-    assert out["shift_dropped"] == 0
-    flat = [0.0] * s.PROBE_LAYERS
-    out = s.score(_run(sig_trained=flat))["part2"]
-    assert isinstance(out["shift_dropped"], int)
+    assert len(calls) == 2 + 2 * s.BOOT
+    assert out["shift_dropped"] == 4  # S28
+
+
+def test_part3_without_indices_or_evals_is_not_measured():
+    run = _run()
+    run["patch_set"] = {"n": run["patch_set"]["n"]}
+    run["evals"] = [{**e, "correct": None} for e in run["evals"]]
+    out = s.score(run)
+    assert (
+        out["part3"]["reading"] == "not measured" and out["verdict"] == "not measured"
+    )
 
 
 def test_the_dry_part_counts_in_item_1():
