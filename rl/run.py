@@ -9,7 +9,8 @@ engine on --roll-device.
   (step 0 is the base model).
 - It writes steps.jsonl (one record per step, as each finishes),
   evals.jsonl (one record per evaluation, with per-problem results),
-  config.json, and fp16 checkpoints at --save-at.
+  config.json, and checkpoints at --save-at (fp16, or fp32 with
+  --save-dtype fp32; into --save-dir, else --out).
 
 **bench:** the two rollout backends on the same prompts, the same weights and
 the same sampling settings.
@@ -135,6 +136,8 @@ def cmd_train(args) -> int:
         evals = {k: (v[0][: args.eval_limit], v[1]) for k, v in evals.items()}
     eval_at = {int(s) for s in args.eval_at.split(",") if s != ""}
     save_at = {int(s) for s in args.save_at.split(",") if s != ""}
+    save_dir = Path(args.save_dir) if args.save_dir else out
+    save_dir.mkdir(parents=True, exist_ok=True)
     # evaluation always uses nanoserve greedy: the fast path, and the same
     # engine for every checkpoint. nanoserve switches its model's attention
     # implementation, so an HF-backend run evaluates on a second engine,
@@ -175,12 +178,13 @@ def cmd_train(args) -> int:
 
     def save(step: int):
         tied = getattr(policy.config, "tie_word_embeddings", False)
+        dtype = torch.float32 if args.save_dtype == "fp32" else torch.float16
         sd = {
-            k: v.detach().half().cpu()
+            k: v.detach().to(dtype).cpu()
             for k, v in policy.state_dict().items()
             if not (tied and k == "lm_head.weight")  # the embedding, again
         }
-        torch.save(sd, out / f"policy_step{step}.pt")
+        torch.save(sd, save_dir / f"policy_step{step}.pt")
 
     t_start = time.perf_counter()
     if 0 in eval_at:
@@ -353,6 +357,8 @@ def main(argv=None) -> int:
     t.add_argument("--eval-tokens", type=int, default=512)
     t.add_argument("--math500", action="store_true")
     t.add_argument("--save-at", default="")
+    t.add_argument("--save-dtype", default="fp16", choices=["fp16", "fp32"])
+    t.add_argument("--save-dir", default="", help="checkpoints here, not --out")
     t.add_argument("--deadline-s", type=float, default=0)
     t.add_argument(
         "--alternate-steps", type=int, default=0, help="A B B A backends first"
