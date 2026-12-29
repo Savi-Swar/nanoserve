@@ -2018,10 +2018,7 @@
   },
   {
    "text": "0.53",
-   "expr": [
-    "j('results/loopprof_t4/d4a78aa/c8.json')['by_batch']['8']['deliver_ms']",
-    "j('results/rl_s4_t4/summary.json')['part3']['best_window_recovery']"
-   ],
+   "expr": "j('results/loopprof_t4/d4a78aa/c8.json')['by_batch']['8']['deliver_ms']",
    "fmt": "{:.2f}"
   },
   {
@@ -5153,14 +5150,19 @@
    "fmt": "{:.3f}"
   },
   {
-   "text": "0.38",
+   "text": "0.377",
    "expr": "min(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])",
-   "fmt": "{:.2f}"
+   "fmt": "{:.3f}"
   },
   {
-   "text": "0.48",
+   "text": "0.477",
    "expr": "max(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])",
-   "fmt": "{:.2f}"
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.534",
+   "expr": "j('results/rl_s4_t4/summary.json')['part3']['best_window_recovery']",
+   "fmt": "{:.3f}"
   }
  ]
 }

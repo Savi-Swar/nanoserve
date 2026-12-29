@@ -548,7 +548,7 @@ def test_the_readme_row():
     assert p3["best_window_start"] < 12
     assert (
         f"| {len(rr)} random sets of {p3['width']} trained layers:"
-        f" {min(rr):.2f} to {max(rr):.2f} of the gain, against"
-        f" {p3['best_window_recovery']:.2f} for the best window |" in row
+        f" {_rng(rr)} of the gain, against"
+        f" {_f3(p3['best_window_recovery'])} for the best window |" in row
     )
     assert row.endswith("| [rl_s4_t4.md](docs/rl_s4_t4.md) |")
