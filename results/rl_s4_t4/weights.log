@@ -1,0 +1,3 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:39,  2.92it/s]Loading weights:  88%|████████▊ | 255/290 [00:00<00:00, 708.45it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 589.55it/s]
+{"top_quarter_share": 0.2915929566046063}

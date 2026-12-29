@@ -252,3 +252,168 @@ the scorer and kernel at the pin follow them.
   slowest seed took 132.7 min with ten evaluations, about 125 min without
   them, so the margin is about 1.3x. A slow host fails item 1; it does not
   change the verdict's reading.
+
+## The outcome (2026-12-29)
+
+Run on Kaggle's two T4s on 2026-12-29, once, at the pinned commit
+3def94e0c0b07408fdacafba3e30198ee25cce9e (tag rl-s4-pin), which
+Verifier 2 cleared before the push.
+
+- **results/rl_s4_t4/:** the session's raw output, equal to its bundle,
+  plus the kernel log.
+- **results/rl_s4_t4/summary.json:** the frozen scorer's output; the
+  scorer's bytes are the pin's.
+
+**Verdict: "mixed."** Eight of the ten items hold; items 8 and 9 do not.
+Part 2 reads "no shift", and part 3's best window at w starts at layer
+10, in the first half. The prediction was "writes the answer out better."
+
+**Post hoc, read with the verdict: the retrain did not learn session 2's
+answer format.** It put 0.230 of its step-100 GSM8K answers in a `\boxed{}`
+(0.086 at step 0); session 2's seed 0, the same seed and configuration, put 0.961
+there, at nearly the same accuracy (0.529 against 0.527). Parts 1 to 3 describe this
+retrain, which may not be the model that "writes the answer out better"
+was about: the prediction took session 2's switch to boxed answers as
+given, and none of the items anticipated a retrain without it. This
+changes no item; items 8 and 9 fail as scored.
+
+Layers are numbered 0 to 23. Part 2's positions count from the embedding
+output, position 0; position k is the output of layer k − 1.
+
+| Item | Measured | Band or rule | Holds |
+|---|---|---|---|
+| 1. The session ran as planned | the pinned commit, clean; two T4s; 210 tests passed; the dry part, the train part (100 steps, both evaluations, the checkpoint saved) and the three analysis parts each rc 0; 200 probe records; part 3 stopped "done" | every check | yes |
+| 2. The retrain lands where session 2's seeds did | step-100 GSM8K 0.529 (95% interval 0.503 to 0.556); session 2's seed 0: 0.527 | 0.49 to 0.57 | yes |
+| 3. Part 1, the change is spread | top-quarter share 0.292 (layers 3, 12, 13, 16, 20 and 22) | 0.26 to 0.36 | yes |
+| 4. Part 2 finds signal | base: lower end 0.713 at position 15, against the controls' best 0.526; trained: 0.738 at position 16, against 0.517 | above every shuffle's best | yes |
+| 5. Part 2 reads "no shift" | L90 at position 13 (base) and 14 (trained): shift +1, interval -2 to +1; 0 resamples dropped | "no shift" | yes |
+| 6. Part 3's anchors are valid | the trained model whole solves 0.990 of the 291 newly solved problems; the base anchor 0.024 | at least 0.95; at most 0.05 | yes |
+| 7. The decoder layers carry the change | all 24 layers recover 0.972 | at least 0.85 | yes |
+| 8. No single layer, and no handful, decides it | w = 3 | 4 to 12 | no |
+| 9. The deciding window is late | the best window at w is layers 10 to 12 | starts at layer 12 or later | no |
+| 10. The window beats chance | 0.534, against 8 random sets of 3 layers at 0.377 to 0.477 | above all 8 | yes |
+
+**The retrain against session 2's seed 0.** Both evaluate the same base
+model at step 0: 0.381, identical problem by problem. At step 100 the
+retrain scores 0.529 against 0.527, and the two agree on correctness for 986 of the 1,319
+problems. The newly solved set has 291 problems (300 in session 2's seed 0),
+and 95 went the other way (107).
+
+**Part 1, which layers moved.** Relative change ||W100 − W0|| / ||W0||, in
+units of 10⁻⁴; rank 1 moved most.
+
+| Layer | Rank | Both blocks | Attention | MLP |
+|---|---|---|---|---|
+| 0 | 24 | 2.79 | 0.89 | 16.12 |
+| 1 | 22 | 5.59 | 2.04 | 16.62 |
+| 2 | 21 | 7.94 | 3.08 | 16.40 |
+| 3 | 4 | 13.24 | 6.83 | 16.74 |
+| 4 | 13 | 12.50 | 6.20 | 16.48 |
+| 5 | 7 | 13.04 | 6.96 | 16.37 |
+| 6 | 9 | 12.92 | 6.54 | 16.63 |
+| 7 | 20 | 11.29 | 5.24 | 16.46 |
+| 8 | 23 | 4.16 | 1.50 | 16.35 |
+| 9 | 19 | 11.42 | 5.08 | 16.88 |
+| 10 | 11 | 12.69 | 6.30 | 16.83 |
+| 11 | 15 | 12.24 | 5.44 | 17.56 |
+| 12 | 3 | 13.24 | 6.70 | 17.24 |
+| 13 | 1 | 13.51 | 7.07 | 17.21 |
+| 14 | 8 | 13.03 | 6.59 | 17.01 |
+| 15 | 14 | 12.46 | 6.28 | 16.44 |
+| 16 | 6 | 13.05 | 6.94 | 16.32 |
+| 17 | 10 | 12.79 | 6.64 | 16.26 |
+| 18 | 17 | 11.99 | 6.13 | 16.07 |
+| 19 | 18 | 11.75 | 6.01 | 15.64 |
+| 20 | 5 | 13.13 | 7.84 | 15.31 |
+| 21 | 12 | 12.56 | 7.15 | 14.98 |
+| 22 | 2 | 13.42 | 8.96 | 14.83 |
+| 23 | 16 | 12.23 | 7.07 | 14.64 |
+
+In the same units, the embedding moved 6.92 and the final norm 0.04.
+Layers 0, 1, 2 and 8 moved least (2.79, 5.59, 7.94, 4.16); the other 20
+lie between 11.29 and 13.51. The MLP blocks moved almost evenly (14.64 to
+17.56); the attention blocks moved less and unevenly, from 0.89 at layer
+0 to 8.96 at layer 22.
+
+**Part 2, every position.** AUC of the out-of-fold probe scores, with 95%
+intervals from the paired bootstrap; the controls are the three shuffles'
+AUCs.
+
+| Position | Base AUC | Trained AUC | Trained − base | Controls, base | Controls, trained |
+|---|---|---|---|---|---|
+| 0 | 0.477 (0.445 to 0.507) | 0.478 (0.448 to 0.509) | +0.001 (-0.050 to +0.052) | 0.454 / 0.496 / 0.489 | 0.463 / 0.455 / 0.475 |
+| 1 | 0.647 (0.617 to 0.676) | 0.679 (0.651 to 0.708) | +0.033 (+0.000 to +0.067) | 0.470 / 0.506 / 0.494 | 0.441 / 0.494 / 0.487 |
+| 2 | 0.649 (0.618 to 0.679) | 0.685 (0.657 to 0.712) | +0.036 (+0.003 to +0.070) | 0.501 / 0.508 / 0.486 | 0.495 / 0.493 / 0.502 |
+| 3 | 0.659 (0.628 to 0.687) | 0.690 (0.661 to 0.718) | +0.031 (-0.001 to +0.065) | 0.508 / 0.501 / 0.478 | 0.486 / 0.517 / 0.512 |
+| 4 | 0.663 (0.633 to 0.692) | 0.691 (0.662 to 0.720) | +0.028 (-0.003 to +0.061) | 0.502 / 0.504 / 0.525 | 0.493 / 0.507 / 0.513 |
+| 5 | 0.665 (0.636 to 0.694) | 0.690 (0.660 to 0.717) | +0.024 (-0.009 to +0.055) | 0.504 / 0.525 / 0.501 | 0.485 / 0.479 / 0.505 |
+| 6 | 0.666 (0.636 to 0.694) | 0.696 (0.667 to 0.723) | +0.030 (-0.004 to +0.063) | 0.500 / 0.509 / 0.492 | 0.484 / 0.459 / 0.485 |
+| 7 | 0.670 (0.640 to 0.698) | 0.700 (0.671 to 0.726) | +0.030 (-0.002 to +0.063) | 0.501 / 0.502 / 0.519 | 0.492 / 0.450 / 0.477 |
+| 8 | 0.669 (0.639 to 0.697) | 0.699 (0.669 to 0.726) | +0.031 (-0.004 to +0.064) | 0.512 / 0.492 / 0.503 | 0.484 / 0.478 / 0.486 |
+| 9 | 0.670 (0.641 to 0.698) | 0.705 (0.677 to 0.732) | +0.035 (+0.002 to +0.066) | 0.515 / 0.480 / 0.485 | 0.485 / 0.494 / 0.482 |
+| 10 | 0.671 (0.642 to 0.700) | 0.705 (0.676 to 0.732) | +0.033 (+0.000 to +0.066) | 0.520 / 0.487 / 0.477 | 0.479 / 0.495 / 0.474 |
+| 11 | 0.681 (0.651 to 0.709) | 0.723 (0.694 to 0.749) | +0.042 (+0.010 to +0.073) | 0.516 / 0.490 / 0.482 | 0.503 / 0.486 / 0.480 |
+| 12 | 0.690 (0.662 to 0.718) | 0.725 (0.696 to 0.752) | +0.035 (+0.001 to +0.068) | 0.495 / 0.490 / 0.482 | 0.480 / 0.495 / 0.489 |
+| 13 | 0.719 (0.691 to 0.745) | 0.737 (0.709 to 0.763) | +0.018 (-0.014 to +0.051) | 0.496 / 0.493 / 0.481 | 0.494 / 0.502 / 0.481 |
+| 14 | 0.716 (0.688 to 0.743) | 0.758 (0.731 to 0.782) | +0.042 (+0.009 to +0.073) | 0.494 / 0.491 / 0.497 | 0.488 / 0.482 / 0.489 |
+| 15 | 0.741 (0.713 to 0.768) | 0.764 (0.738 to 0.789) | +0.023 (-0.009 to +0.054) | 0.493 / 0.497 / 0.492 | 0.500 / 0.477 / 0.480 |
+| 16 | 0.730 (0.703 to 0.757) | 0.765 (0.738 to 0.789) | +0.034 (+0.001 to +0.066) | 0.518 / 0.515 / 0.501 | 0.484 / 0.471 / 0.485 |
+| 17 | 0.725 (0.697 to 0.752) | 0.759 (0.732 to 0.784) | +0.034 (+0.001 to +0.066) | 0.526 / 0.491 / 0.493 | 0.503 / 0.500 / 0.472 |
+| 18 | 0.719 (0.690 to 0.746) | 0.761 (0.733 to 0.785) | +0.042 (+0.008 to +0.074) | 0.493 / 0.496 / 0.506 | 0.506 / 0.498 / 0.462 |
+| 19 | 0.714 (0.684 to 0.741) | 0.759 (0.732 to 0.784) | +0.045 (+0.012 to +0.078) | 0.508 / 0.521 / 0.513 | 0.496 / 0.499 / 0.469 |
+| 20 | 0.714 (0.684 to 0.740) | 0.762 (0.735 to 0.786) | +0.048 (+0.015 to +0.082) | 0.498 / 0.515 / 0.501 | 0.491 / 0.483 / 0.459 |
+| 21 | 0.698 (0.670 to 0.727) | 0.761 (0.735 to 0.787) | +0.063 (+0.029 to +0.096) | 0.476 / 0.500 / 0.499 | 0.506 / 0.474 / 0.476 |
+| 22 | 0.680 (0.650 to 0.709) | 0.765 (0.738 to 0.790) | +0.085 (+0.050 to +0.120) | 0.471 / 0.494 / 0.503 | 0.499 / 0.476 / 0.483 |
+| 23 | 0.677 (0.647 to 0.706) | 0.759 (0.733 to 0.785) | +0.082 (+0.048 to +0.117) | 0.454 / 0.519 / 0.497 | 0.499 / 0.464 / 0.476 |
+| 24 | 0.666 (0.636 to 0.696) | 0.757 (0.730 to 0.783) | +0.092 (+0.056 to +0.126) | 0.466 / 0.506 / 0.492 | 0.509 / 0.503 / 0.489 |
+
+**Part 3, every width and every random set.** Recovery over the
+291 newly solved problems; the base anchor solves 7, the trained model 288.
+
+| Width | Windows | Best window | Best recovery | Median recovery |
+|---|---|---|---|---|
+| 1 | 24 | layer 6 | 0.413 | 0.238 |
+| 2 | 23 | layers 10 to 11 | 0.480 | 0.349 |
+| 3 | 22 | layers 10 to 12 | 0.534 | 0.381 |
+
+| Random set | Layers | Recovery |
+|---|---|---|
+| 1 | 1, 12, 13 | 0.473 |
+| 2 | 8, 15, 16 | 0.409 |
+| 3 | 9, 12, 15 | 0.470 |
+| 4 | 6, 11, 18 | 0.477 |
+| 5 | 4, 9, 16 | 0.416 |
+| 6 | 3, 4, 19 | 0.377 |
+| 7 | 8, 17, 22 | 0.388 |
+| 8 | 4, 9, 19 | 0.420 |
+
+**Read with care:**
+
+- **The boxed format, in more detail.** Session 2's seed 0 put
+  0.961 of its step-100 answers in a `\boxed{}`; the retrain, same seed and
+  configuration, put 0.230 there (0.086 at step 0), at nearly the same
+  accuracy. Its mean answer length at step 100 was 198 tokens, against 258.
+  So in this loop the gain to 0.529 did not need the switch to boxed
+  answers. It does not show the gain is reasoning: the checker reads the
+  last number when there is no box, and the boxed share still rose by
+  0.143. Item 5's reasoning leaned on a boxed rate of about 0.95,
+  which this run did not reach. This is outside the scored items.
+- **Half the gain is cheap.** Single trained layers recover up to
+  0.413, and the 8 random sets of 3 layers recover 0.377 to 0.477. The best window
+  beats the best random set by 0.057. The change is spread so that a few
+  layers, almost any few, give a large part of it; w = 3 does not mark a
+  sharp locus.
+- **Single layers: middle, not late.** Alone, each of layers 3 to 11 recovers
+  0.288 to 0.413; each of layers 16 to 22, 0.021 to 0.114. The best windows starting at
+  layer 12 or later recover 0.238, 0.409, 0.420 at widths 1, 2 and 3.
+- **The trained probe stays high to the last position.** The base curve
+  peaks at position 15 (0.741) and falls to 0.666 at position 24; the trained
+  curve stays between 0.757 and 0.765 from position 14 on. The difference is
+  largest at the last three positions (0.082 to 0.092, each interval above 0).
+  The two models have different labels and base rates, so this does not
+  compare levels (part 2's own caution); L90, the scored reading, does not
+  move by two positions.
+- **Time:** 2.36 hours by the kernel log, against 2.9 to 3.3 expected and the 6.0 h
+  cap. Steps averaged 60.0 s (session 2's seed 0: 66.9). Part 2 took 5.7 min
+  (about 10 expected) and part 3 29.0 min for 80 layer sets (40 to 60 expected).
+- **One seed, one model, one task,** as "Limits" says.
