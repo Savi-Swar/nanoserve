@@ -355,7 +355,7 @@ beside them. The reward-design study (D-R-1) and Countdown wait behind these fou
   match); matching the paper's 1,024-prompt steps on rented GPUs (spends money).
 - **Why:** it is the one published row for this exact model, and session 1 already measured
   the base at 0.381 on GSM8K against the paper's 36.7.
-- Savi: ______
+- Savi (via Control, 2026-12-29 ~16:48Z): "are you waiting on things for me. i okay everything!"
 
 ### D-P-2 Interpretability: one question in three parts, stated before the checkpoints exist
 
@@ -382,7 +382,7 @@ beside them. The reward-design study (D-R-1) and Countdown wait behind these fou
 - **Alternatives:** an attention-pattern gallery; an SAE first; probes alone.
 - **Why:** each part has a number, a control and an answer that could come out either way.
   A gallery has none of the three.
-- Savi: ______
+- Savi (via Control, 2026-12-29 ~16:48Z): "are you waiting on things for me. i okay everything!"
 
 ### D-P-3 The systems claim, measured inside training
 
@@ -397,7 +397,7 @@ beside them. The reward-design study (D-R-1) and Countdown wait behind these fou
 - **Alternatives:** a second A B B A session at step 100 weights (about 1.5 h).
 - **Why:** the paired, both-orders measurement exists already. A second one would spend
   hours the replication needs.
-- Savi: ______
+- Savi (via Control, 2026-12-29 ~16:48Z): "are you waiting on things for me. i okay everything!"
 
 ### D-P-4 A one-page public technical report
 
@@ -412,4 +412,4 @@ beside them. The reward-design study (D-R-1) and Countdown wait behind these fou
 - **Hours:** 0.
 - **Alternatives:** a longer write-up; a post (posts are Savi's to publish).
 - **Why:** one page is what gets read.
-- Savi: ______
+- Savi (via Control, 2026-12-29 ~16:48Z): "are you waiting on things for me. i okay everything!"
