@@ -268,6 +268,15 @@ Verifier 2 cleared before the push.
 Part 2 reads "no shift", and part 3's best window at w starts at layer
 10, in the first half. The prediction was "writes the answer out better."
 
+**Post hoc, read with the verdict: the retrain did not learn session 2's
+answer format.** It put 0.230 of its step-100 GSM8K answers in a `\boxed{}`
+(0.086 at step 0); session 2's seed 0, the same seed and configuration, put 0.961
+there, at nearly the same accuracy (0.529 against 0.527). Parts 1 to 3 describe this
+retrain, which may not be the model that "writes the answer out better"
+was about: the prediction took session 2's switch to boxed answers as
+given, and none of the items anticipated a retrain without it. This
+changes no item; items 8 and 9 fail as scored.
+
 Layers are numbered 0 to 23. Part 2's positions count from the embedding
 output, position 0; position k is the output of layer k − 1.
 
@@ -380,7 +389,7 @@ AUCs.
 
 **Read with care:**
 
-- **The retrain did not take up the boxed format.** Session 2's seed 0 put
+- **The boxed format, in more detail.** Session 2's seed 0 put
   0.961 of its step-100 answers in a `\boxed{}`; the retrain, same seed and
   configuration, put 0.230 there (0.086 at step 0), at nearly the same
   accuracy. Its mean answer length at step 100 was 198 tokens, against 258.

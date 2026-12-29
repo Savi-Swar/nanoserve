@@ -179,6 +179,19 @@ def render() -> str:
         f"{p3['best_window_start']}, in the first half. The prediction was"
         ' "writes the answer out better."',
         "",
+        "**Post hoc, read with the verdict: the retrain did not learn session 2's",
+        "answer format.** It put"
+        f" {_f3(e100['boxed_rate'])} of its step-100 GSM8K answers in a"
+        " `\\boxed{}`",
+        f"({_f3(e0['boxed_rate'])} at step 0); session 2's seed 0, the same seed"
+        f" and configuration, put {_f3(s2_100['boxed_rate'])}",
+        f"there, at nearly the same accuracy ({_f3(e100['accuracy'])} against"
+        f" {_f3(s2_100['accuracy'])}). Parts 1 to 3 describe this",
+        'retrain, which may not be the model that "writes the answer out better"',
+        "was about: the prediction took session 2's switch to boxed answers as",
+        "given, and none of the items anticipated a retrain without it. This",
+        "changes no item; items 8 and 9 fail as scored.",
+        "",
         "Layers are numbered 0 to 23. Part 2's positions count from the embedding",
         "output, position 0; position k is the output of layer k − 1.",
         "",
@@ -312,7 +325,7 @@ def render() -> str:
         "",
         "**Read with care:**",
         "",
-        "- **The retrain did not take up the boxed format.** Session 2's seed 0 put",
+        "- **The boxed format, in more detail.** Session 2's seed 0 put",
         f"  {_f3(s2_100['boxed_rate'])} of its step-100 answers in a `\\boxed{{}}`;"
         " the retrain, same seed and",
         f"  configuration, put {_f3(e100['boxed_rate'])} there"
@@ -525,6 +538,12 @@ def test_the_readme_row():
     assert (
         f"trained weights of just {p3['width']} adjacent layers in the first half,"
         " not a late window" in row
+    )
+    ev, ev2 = _evals(OUT), _evals(S2 / "seed0")
+    assert ev[(100, "gsm8k")]["boxed_rate"] < 0.5 < ev2[(100, "gsm8k")]["boxed_rate"]
+    assert (
+        "**Mixed, against the prediction, on a retrain that, unlike the run"
+        " above, did not learn the boxed answer format (post hoc):**" in row
     )
     assert p3["best_window_start"] < 12
     assert (
