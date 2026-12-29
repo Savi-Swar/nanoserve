@@ -43,14 +43,16 @@ claim holds over a run four times as long: the same sync time, and the same roll
 <!-- dp3-table:end -->
 
 - **The weight sync holds.** In every seed of session 2 the median sync time equals session
-  1's to within 0.001 s, and it is 0.40% to 0.43% of the median step. Through all 100 steps,
-  no step's sync took more than 0.59% of that step.
+  1's to within 0.001 s, and it is 0.40% to 0.43% of the median step. In steps 1 to 99, no
+  step's sync took more than 0.59% of that step.
 - **Rollout tokens per second is not a fixed engine rate.** Within each run it tracks the
   mean completion length step by step (r from 0.91 to 0.99). The seeds' medians differ for
   the same reason: seed 1 writes the shortest completions and has the lowest rate, seed 2
-  the longest and the highest. A step's rollout decodes until its longest row stops, so
-  longer completions put more tokens into about the same time. The rates are reported here
-  for completeness, not as a speed comparison between seeds or sessions.
+  the longest and the highest. Rollout time rises with length too, but less: within each run
+  its r against the mean completion length is 0.81 to 0.96, and seed 2's median rollout
+  (30.5 s, median length 280) takes 10.4% longer than seed 1's (27.6 s, median length 208)
+  for completions 34.5% longer. The rates are reported here for completeness, not as a
+  speed comparison between seeds or sessions.
 - **No new ratio.** Session 2 times nanoserve only. The comparison with Hugging Face
   `generate` remains session 1's paired measurement.
 

@@ -36,6 +36,18 @@ def test_the_table_is_rendered_from_the_json():
     assert m.main(["--check"]) == 0
 
 
+def test_check_fails_when_the_doc_table_differs(monkeypatch):
+    monkeypatch.setattr(m, "table", lambda data: "| a different table |")
+    assert m.main(["--check"]) == 1
+
+
+def test_check_fails_when_the_json_differs(monkeypatch):
+    real = m.compute
+    monkeypatch.setattr(m, "compute", lambda: {**real(), "first_step": 2})
+    monkeypatch.setattr(m, "table", lambda data: m.doc_block(DOC))
+    assert m.main(["--check"]) == 1
+
+
 def test_session_1_figures_quoted_from_its_summary():
     r = DATA["session1_ratios"]
     p = _prose()
@@ -56,7 +68,8 @@ def test_the_sync_sentence():
     )
     worst = max(f["sync_share_step_max"] for f in SEEDS)
     assert worst <= 0.0059  # "no more than 0.59%", not rounded up
-    assert "no step's sync took more than 0.59% of that step" in p
+    assert "In steps 1 to 99, no step's sync took more than 0.59% of that step" in p
+    assert m.FIRST_STEP == 1 and all(f["steps"] == 99 for f in SEEDS)
     assert all(f["steps"] == 99 for f in SEEDS)
 
 
@@ -68,6 +81,20 @@ def test_the_rate_sentence():
     by_rate = sorted(m.SEEDS, key=lambda k: SEEDS[k]["rollout_tok_s"]["median"])
     assert by_len == by_rate == [1, 0, 2]
     assert "seed 1 writes the shortest completions and has the lowest rate, seed 2" in p
+    rr = [f["len_rollout_s_corr"] for f in RUNS]
+    assert (
+        f"its r against the mean completion length is {min(rr):.2f} to {max(rr):.2f}"
+        in p
+    )
+    s1, s2 = SEEDS[1], SEEDS[2]
+    t1, t2 = s1["rollout_s"]["median"], s2["rollout_s"]["median"]
+    n1, n2 = s1["completion_len"]["median"], s2["completion_len"]["median"]
+    assert (
+        f"seed 2's median rollout ({t2:.1f} s, median length {n2:.0f}) takes "
+        f"{100 * (t2 / t1 - 1):.1f}% longer than seed 1's ({t1:.1f} s, median length "
+        f"{n1:.0f}) for completions {100 * (n2 / n1 - 1):.1f}% longer" in p
+    )
+    assert t2 / t1 < n2 / n1  # "rises with length too, but less"
 
 
 def test_the_method_counts():
@@ -99,6 +126,7 @@ def test_no_number_in_the_prose_without_a_source():
         # quoted and derived figures, each checked above
         "1.74x", "1.34x", "1.86x", "0.289", "0.40%", "0.43%", "0.59%", "0.001",
         "0.91", "0.99", "11", "99", "64", "8", "512", "3e-6", "1e-6", "100", "24",
+        "0.81", "0.96", "30.5", "280", "10.4%", "27.6", "208", "34.5%",
         # names: session 1/2, seed 0/1/2, D-P-3, Qwen2.5-0.5B, 2xT4, sha256
         "0", "1", "2", "3", "4", "2.5", "0.5", "2x", "256",
     }  # fmt: skip

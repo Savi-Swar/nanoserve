@@ -82,6 +82,7 @@ def figures(rows: list[dict]) -> dict:
         "rollout_tok_s": spread(tps),
         "completion_len": spread(lens),
         "len_tok_s_corr": pearson(lens, tps),
+        "len_rollout_s_corr": pearson(lens, [r["rollout_s"] for r in use]),
         "sync_share": sync["median"] / step["median"],
         "sync_share_step_max": max(r["sync_s"] / r["step_s"] for r in use),
     }
