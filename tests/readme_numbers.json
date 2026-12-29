@@ -183,7 +183,8 @@
     "min([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
     "j('results/gemv_c1/summary.json')['reported']['c1_text'][0]['prompts']",
     "j('results/gemv_c1/summary.json')['reported']['c1_text'][1]['prompts']",
-    "j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['args']['concurrency'][1]"
+    "j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['args']['concurrency'][1]",
+    "len(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])"
    ],
    "fmt": "{:.0f}"
   },
@@ -816,7 +817,8 @@
    "expr": [
     "rx('tests/test_engines_tiny.py', r'metrics\\.shed == (\\d+)')",
     "100*j('results/stepsplit_t4_summary.json')['loop_c4_batch4']['admit_share']",
-    "len([c for c in j('results/cascade_kernel_t4/summary.json')['candidates'] if c['kind'][:2] in ('cs', 'cb')])"
+    "len([c for c in j('results/cascade_kernel_t4/summary.json')['candidates'] if c['kind'][:2] in ('cs', 'cb')])",
+    "j('results/rl_s4_t4/summary.json')['part2']['l90']['trained']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1054,7 +1056,8 @@
    "expr": [
     "j('results/tp_check.json')['rows_token_exact']",
     "32 - j('results/plain_t4_summary.json')['stable_prompts']['shared']['vllm_first']['vllm']['32']",
-    "32 - j('results/plain_t4_summary.json')['stable_prompts']['shared']['nanoserve_first']['vllm']['32']"
+    "32 - j('results/plain_t4_summary.json')['stable_prompts']['shared']['nanoserve_first']['vllm']['32']",
+    "j('results/rl_s4_t4/summary.json')['part2']['l90']['base']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1153,7 +1156,8 @@
    "expr": [
     "j('results/spec_draft_hybrid.json')['args']['lookup']",
     "j('results/stepprof_t4_spec.json')['args']['repeats']",
-    "j('results/tp7b_vllm/summary.json')['items_hit']"
+    "j('results/tp7b_vllm/summary.json')['items_hit']",
+    "j('results/rl_s4_t4/summary.json')['part3']['width']"
    ],
    "fmt": "{:.0f}"
   },
@@ -2014,7 +2018,10 @@
   },
   {
    "text": "0.53",
-   "expr": "j('results/loopprof_t4/d4a78aa/c8.json')['by_batch']['8']['deliver_ms']",
+   "expr": [
+    "j('results/loopprof_t4/d4a78aa/c8.json')['by_batch']['8']['deliver_ms']",
+    "j('results/rl_s4_t4/summary.json')['part3']['best_window_recovery']"
+   ],
    "fmt": "{:.2f}"
   },
   {
@@ -5144,6 +5151,16 @@
    "text": "0.253",
    "expr": "j('results/rl_s2_t4/summary.json')['math500_step100_mean']",
    "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.38",
+   "expr": "min(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])",
+   "fmt": "{:.2f}"
+  },
+  {
+   "text": "0.48",
+   "expr": "max(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])",
+   "fmt": "{:.2f}"
   }
  ]
 }
