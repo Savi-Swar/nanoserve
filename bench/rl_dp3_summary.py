@@ -13,8 +13,8 @@ steps 1 on (step 0 left out, as session 1's scorer does):
 The ratios against Hugging Face `generate` stay session 1's: session 2 has
 no Hugging Face arm, so nothing here is a new ratio.
 
-    python -m bench.rl_dp3_systems            # writes results/rl_dp3_systems/systems.json
-    python -m bench.rl_dp3_systems --check    # the committed file matches
+    python -m bench.rl_dp3_summary            # writes results/rl_dp3_systems/systems.json
+    python -m bench.rl_dp3_summary --check    # the committed file matches
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ def main(argv=None) -> int:
     if args.check:
         ok = out.exists() and out.read_text() == text
         ok = ok and doc_block((ROOT / DOC).read_text()) == table(data)
-        print("ok" if ok else "stale: rerun python -m bench.rl_dp3_systems")
+        print("ok" if ok else "stale: rerun python -m bench.rl_dp3_summary")
         return 0 if ok else 1
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)

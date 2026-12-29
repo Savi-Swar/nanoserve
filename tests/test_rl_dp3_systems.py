@@ -1,12 +1,12 @@
 """D-P-3: every number in docs/rl_dp3_systems.md comes from the committed logs
-through bench/rl_dp3_systems.py, and each sentence's claim holds on them."""
+through bench/rl_dp3_summary.py, and each sentence's claim holds on them."""
 
 from __future__ import annotations
 
 import json
 import re
 
-from bench import rl_dp3_systems as m
+from bench import rl_dp3_summary as m
 
 DOC = (m.ROOT / m.DOC).read_text()
 DATA = json.loads((m.ROOT / m.OUT).read_text())

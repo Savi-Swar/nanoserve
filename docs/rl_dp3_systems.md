@@ -14,7 +14,7 @@ claim holds over a run four times as long: the same sync time, and the same roll
 
 - **Inputs:** only committed logs. Session 1's in-loop steps on the nanoserve arm
   (`results/rl_s1_t4/session/inloop/steps.jsonl`), and each session 2 seed's
-  `results/rl_s2_t4/seed{0,1,2}/train/steps.jsonl`. `bench/rl_dp3_systems.py` reads them
+  `results/rl_s2_t4/seed{0,1,2}/train/steps.jsonl`. `bench/rl_dp3_summary.py` reads them
   and writes `results/rl_dp3_systems/systems.json`, with each input file's sha256.
 - **Same rollout settings:** both sessions sample 64 prompts × 8 completions per step, up to
   512 tokens, at temperature 1. Session 2 trains at 3e-6 instead of 1e-6, for 100 steps
@@ -62,5 +62,5 @@ claim holds over a run four times as long: the same sync time, and the same roll
   sessions differ.
 - Every number is from Kaggle 2xT4 sessions, on Qwen2.5-0.5B.
 
-`python -m bench.rl_dp3_systems --check` confirms the JSON and the table match the logs;
+`python -m bench.rl_dp3_summary --check` confirms the JSON and the table match the logs;
 `tests/test_rl_dp3_systems.py` pins every number in this page to the JSON.
