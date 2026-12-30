@@ -140,7 +140,7 @@
   {
    "text": "5.1",
    "expr": [
-    "rx(S, r'(?m)^\\s+static\\s+([\\d.]+) tok/s')/rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')",
+    "(rx(S, r'(?m)^\\s+static\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
     "j('results/step_breakdown_t4.json')['breakdown']['c1']['split_of_the_recent3_control_ms']['serving (served minus offline step)']"
    ],
    "fmt": "{:.1f}",
@@ -151,18 +151,19 @@
   },
   {
    "text": "9.9",
-   "expr": "rx(S, r'continuous vs naive: ([\\d.]+)x')",
-   "fmt": "{:.1f}"
+   "expr": "(rx(S, r'(?m)^\\s+continuous\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
+   "fmt": "{:.1f}",
+   "round": "down"
   },
   {
    "text": "10.7",
    "expr": [
-    "rx(S, r'continuous_fused vs naive: ([\\d.]+)x')",
+    "(rx(S, r'(?m)^\\s+continuous_fused\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
     "j('results/l4_pack_attn/summary.json')['short_pp']['32']['pooled']['d_vs_vllm']['ttft_p50_ms_diff']"
    ],
    "fmt": "{:.1f}",
    "round": [
-    null,
+    "down",
     "up"
    ]
   },
@@ -175,19 +176,14 @@
   {
    "text": "8.4",
    "expr": [
-    "rx(S, r'paged vs naive: ([\\d.]+)x')",
+    "(rx(S, r'(?m)^\\s+paged\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
     "100*(j('results/fused_default/summary.json')['session']['cells']['8']['nanoserve_first']['default_over_unfused']-1)"
    ],
    "fmt": "{:.1f}",
    "round": [
-    null,
+    "down",
     "down"
    ]
-  },
-  {
-   "text": "10.3",
-   "expr": "rx(S, r'paged_fused vs naive: ([\\d.]+)x')",
-   "fmt": "{:.1f}"
   },
   {
    "text": "23.7",
@@ -217,11 +213,13 @@
     "j('results/plain_t4_summary.json')['same_text']['shared']['nanoserve_prefix']['32']['nanoserve_first']['equal']",
     "max([r['k'] for r in j('results/draftk/tune_curve.json')['rows']])",
     "j('results/lora_int8_t4/summary.json')['session']['env']['lora_kernel_cfg']['num_warps']",
-    "rx('server/kernels/int8_gemv.py', r'\\nMAX_M = (\\d+)')"
+    "rx('server/kernels/int8_gemv.py', r'\\nMAX_M = (\\d+)')",
+    "rx('scripts/gpu_run.py', r'\\\"--rates\\\",\\s+\\\"4\\\",\\s+\\\"8\\\",\\s+\\\"(\\d+)\\\",\\s+\\\"--n\\\",\\s+\\\"32\\\",\\s+\\\"--max-tokens\\\",\\s+\\\"48\\\"')"
    ],
    "fmt": "{:.0f}",
    "round": [
     "up",
+    null,
     null,
     null,
     null,
@@ -269,7 +267,8 @@
     "j('results/plain_t4_session.json')['nproc']",
     "max(j('results/plain_t4_parity_vllm_first.json')['args']['concurrency'])",
     "j('results/draftk/score_v3/draftk_score_t4_c4_vllm_first.json')['args']['concurrency'][0]",
-    "rx('server/kernels/lora_delta.py', r'DEFAULT_CFG = \\{[^}]*\"num_warps\": (\\d+)')"
+    "rx('server/kernels/lora_delta.py', r'DEFAULT_CFG = \\{[^}]*\"num_warps\": (\\d+)')",
+    "rx('scripts/gpu_run.py', r'\\\"--rates\\\",\\s+\\\"(\\d+)\\\",\\s+\\\"8\\\",\\s+\\\"16\\\",\\s+\\\"--n\\\",\\s+\\\"32\\\",\\s+\\\"--max-tokens\\\",\\s+\\\"48\\\"')"
    ],
    "fmt": "{:.0f}"
   },
@@ -326,7 +325,8 @@
     "j('results/gemv_c1/summary.json')['reported']['c1_text'][1]['prompts']",
     "j('results/int8_gemv_t4/session2/int8_gemv_served_t4.json')['args']['concurrency'][1]",
     "len(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])",
-    "len(j('results/rl_s5_t4/summary.json')['part3']['random_recoveries'])"
+    "len(j('results/rl_s5_t4/summary.json')['part3']['random_recoveries'])",
+    "rx('scripts/gpu_run.py', r'\\\"--rates\\\",\\s+\\\"4\\\",\\s+\\\"(\\d+)\\\",\\s+\\\"16\\\",\\s+\\\"--n\\\",\\s+\\\"32\\\",\\s+\\\"--max-tokens\\\",\\s+\\\"48\\\"')"
    ],
    "fmt": "{:.0f}"
   },
@@ -360,7 +360,9 @@
     "j('results/one_gpu_7b/short_fused_vllm_first.json')['args']['concurrency'][-1]",
     "j('results/tp7b_vllm/session/round_1.json')['args']['concurrency'][0]",
     "j('results/tp7b_vllm/summary.json')['rounds']['round_1']['gate']['prompts']",
-    "j('results/tp_argmax_alt_t4/session/alt.json')['args']['batch']"
+    "j('results/tp_argmax_alt_t4/session/alt.json')['args']['batch']",
+    "j('results/kernel_bench.json')['rows'][-1]['batch']",
+    "rx('scripts/gpu_run.py', r'\\\"--rates\\\",\\s+\\\"4\\\",\\s+\\\"8\\\",\\s+\\\"16\\\",\\s+\\\"--n\\\",\\s+\\\"(\\d+)\\\"')"
    ],
    "fmt": "{:.0f}"
   },
@@ -374,7 +376,8 @@
     "j('results/sweep_0.5B.json')['runs'][0]['max_tokens']",
     "rx(S, r'\"grounded\": \\{[^}]*\"committed\": (\\d+)')/2",
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['first_sight_requests']",
-    "min(x['temp_c_first'] for x in [x['1'] for o in ('vllm_first', 'nanoserve_first') for x in j('results/plain_t4_summary.json')['cells']['parity'][o].values()])"
+    "min(x['temp_c_first'] for x in [x['1'] for o in ('vllm_first', 'nanoserve_first') for x in j('results/plain_t4_summary.json')['cells']['parity'][o].values()])",
+    "rx('scripts/gpu_run.py', r'\\\"--n\\\",\\s+\\\"32\\\",\\s+\\\"--max-tokens\\\",\\s+\\\"(\\d+)\\\"')"
    ],
    "fmt": "{:.0f}",
    "round": [
@@ -385,7 +388,8 @@
     null,
     null,
     null,
-    "none: card start temperature, descriptive"
+    "none: card start temperature, descriptive",
+    null
    ]
   },
   {
@@ -423,7 +427,8 @@
     "j('results/compare_t4_vllm_first.json')['environment']['max_tokens']",
     "j('results/vllm.json')['max_tokens']",
     "j('results/fused_attn_serve_t4.json')['max_tokens']",
-    "j('results/gemv_check_t4.json')['args']['max_tokens']"
+    "j('results/gemv_check_t4.json')['args']['max_tokens']",
+    "j('results/gemv_c1/session/short_gemv_vllm_first.json')['environment']['max_tokens']"
    ],
    "fmt": "{:.0f}"
   },
@@ -775,7 +780,8 @@
     "j('results/beat_screen_t4_vllm_first.json')['args']['max_tokens']",
     "j('results/stepsplit_t4_summary.json')['served']['c1']['fix']['tokens_per_request']",
     "j('results/served_text_probe.json')['cases'][1]['max_tokens']",
-    "[s for s in j('results/stepprof_t4_spec.json')['summary'] if s['engine']=='spec_cont' and s['B']==4][0]['tok_s']['mean']"
+    "[s for s in j('results/stepprof_t4_spec.json')['summary'] if s['engine']=='spec_cont' and s['B']==4][0]['tok_s']['mean']",
+    "j('results/draftk/score_v2/draftk_score_t4_c1_vllm_first.json')['environment']['max_tokens']"
    ],
    "fmt": "{:.0f}",
    "round": [
@@ -783,7 +789,8 @@
     null,
     null,
     null,
-    "up"
+    "up",
+    null
    ]
   },
   {
@@ -807,7 +814,8 @@
    "expr": [
     "rx(S, r'net LOSS at batch>=(\\d+)')",
     "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus (\\d+) to')",
-    "j('results/rl_s5_t4/summary.json')['part3']['width']"
+    "j('results/rl_s5_t4/summary.json')['part3']['width']",
+    "j('results/kernel_bench.json')['kv_heads']"
    ],
    "fmt": "{:.0f}"
   },
@@ -820,28 +828,32 @@
    "text": "1.07",
    "expr": [
     "rx(S, r'Qwen2.5-0.5B\\s+generic ([\\d.]+)')",
-    "((sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']])))"
+    "((sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefix' and c['concurrency']==32 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/gprefill_t4_shared_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']])))",
+    "j('results/match.json')['ratio_interval'][1]"
    ],
    "fmt": "{:.2f}",
    "round": [
     null,
-    "down"
+    "down",
+    "up"
    ]
   },
   {
    "text": "1.06",
    "expr": [
     "j('results/spec_catchup_t4/summary.json')['items']['5']['prose']",
-    "j('results/match.json')['ratio_interval'][1]",
     "j('results/graph_compile_check_t4.json')['results'][0]['speedup']",
-    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['tok_s_fix_over_vllm_nopc']"
+    "j('results/ttft_t4_kaggle_summary.json')['served']['c1']['tok_s_fix_over_vllm_nopc']",
+    "j('results/repro_t4/summary.json')['headline']['32']['vllm_first']['ratio']",
+    "j('results/repro_t4/summary.json')['headline']['32']['nanoserve_first']['ratio']"
    ],
    "fmt": "{:.2f}",
    "round": [
     "down",
     "down",
     "down",
-    "down"
+    "up",
+    "up"
    ]
   },
   {
@@ -1297,7 +1309,8 @@
    "expr": [
     "rx('tests/test_engines_tiny.py', r'metrics\\.shed == (\\d+)')",
     "len([c for c in j('results/cascade_kernel_t4/summary.json')['candidates'] if c['kind'][:2] in ('cs', 'cb')])",
-    "j('results/rl_s4_t4/summary.json')['part2']['l90']['trained']"
+    "j('results/rl_s4_t4/summary.json')['part2']['l90']['trained']",
+    "j('results/kernel_bench.json')['heads']"
    ],
    "fmt": "{:.0f}"
   },
@@ -1739,7 +1752,8 @@
     "j('results/spec_draft_hybrid.json')['args']['lookup']",
     "j('results/stepprof_t4_spec.json')['args']['repeats']",
     "j('results/tp7b_vllm/summary.json')['items_hit']",
-    "j('results/rl_s4_t4/summary.json')['part3']['width']"
+    "j('results/rl_s4_t4/summary.json')['part3']['width']",
+    "j('results/gemv_c1/summary.json')['session']['cells']['1']['vllm_first']['vllm']['runs']"
    ],
    "fmt": "{:.0f}"
   },
@@ -2570,16 +2584,16 @@
    "round": "none: host swap in use, environment"
   },
   {
-   "text": "29.5",
+   "text": "29.6",
    "expr": "j('results/match.json')['nanoserve']['ci']",
    "fmt": "{:.1f}",
-   "round": "down"
+   "round": "up"
   },
   {
-   "text": "91.7",
+   "text": "91.8",
    "expr": "j('results/match.json')['vllm']['ci']",
    "fmt": "{:.1f}",
-   "round": "down"
+   "round": "up"
   },
   {
    "text": "0.71",
@@ -2709,7 +2723,8 @@
     "j('results/prefix_fp32_check_b8.json')['args']['max_tokens']",
     "j('results/lora_kernel_check_t4.json')['args']['max_tokens']",
     "min(x['temp_c_max'] for x in [x['1'] for o in ('vllm_first', 'nanoserve_first') for x in j('results/plain_t4_summary.json')['cells']['parity'][o].values()])",
-    "min(e['step_ms_mean'] for e in j('results/tp_l4/summary.json')['session']['stepprof'] if e['ctx_tokens']==80)"
+    "min(e['step_ms_mean'] for e in j('results/tp_l4/summary.json')['session']['stepprof'] if e['ctx_tokens']==80)",
+    "j('results/kernel_bench.json')['head_dim']"
    ],
    "fmt": "{:.0f}",
    "round": [
@@ -2718,7 +2733,8 @@
     null,
     null,
     "none: GPU temperature, environment",
-    "up"
+    "up",
+    null
    ]
   },
   {
@@ -5324,9 +5340,15 @@
   },
   {
    "text": "0.970",
-   "expr": "j('results/fused_default/summary.json')['session']['cells']['1']['vllm_first']['default_over_vllm']",
+   "expr": [
+    "j('results/fused_default/summary.json')['session']['cells']['1']['vllm_first']['default_over_vllm']",
+    "(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==32 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
+   ],
    "fmt": "{:.3f}",
-   "round": "down"
+   "round": [
+    "down",
+    "down"
+   ]
   },
   {
    "text": "0.980",
@@ -5734,9 +5756,15 @@
   },
   {
    "text": "0.976",
-   "expr": "j('results/gemv_c1/summary.json')['session']['cells']['8']['nanoserve_first']['gemv_over_vllm']",
+   "expr": [
+    "j('results/gemv_c1/summary.json')['session']['cells']['8']['nanoserve_first']['gemv_over_vllm']",
+    "(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==8 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))"
+   ],
    "fmt": "{:.3f}",
-   "round": "down"
+   "round": [
+    "down",
+    "down"
+   ]
   },
   {
    "text": "1,224",
@@ -6653,9 +6681,15 @@
   },
   {
    "text": "0.965",
-   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['tp_over_best']",
+   "expr": [
+    "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['tp_over_best']",
+    "(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==32 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_nanoserve_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==32 for r in c['runs']]))"
+   ],
    "fmt": "{:.3f}",
-   "round": "up"
+   "round": [
+    "up",
+    "down"
+   ]
   },
   {
    "text": "0.986",
@@ -6697,6 +6731,36 @@
    "text": "0.505",
    "expr": "j('results/rl_s5_t4/summary.json')['part3']['best_window_recovery']",
    "fmt": "{:.3f}",
+   "round": "down"
+  },
+  {
+   "text": "1.05",
+   "expr": [
+    "j('results/plain_t4_summary.json')['vs_reference']['shared']['nanoserve_prefix']['32']['vllm_first']['ratio']",
+    "j('results/plain_t4_summary.json')['vs_reference']['shared']['nanoserve_prefix']['32']['nanoserve_first']['ratio']"
+   ],
+   "fmt": "{:.2f}",
+   "round": [
+    "up",
+    "up"
+   ]
+  },
+  {
+   "text": "0.973",
+   "expr": "(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='nanoserve/paged_fused_graph_compiled+prefill_first+skip_idle' and c['concurrency']==8 for r in c['runs']]))/(sum(r['tokens_per_s'] for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs'])/len([r for c in j('results/ttft_repeat/session/short_gp_vllm_first.json')['cells'] if c['server']=='vllm/cuda' and c['concurrency']==8 for r in c['runs']]))",
+   "fmt": "{:.3f}",
+   "round": "down"
+  },
+  {
+   "text": "10.2",
+   "expr": "(rx(S, r'(?m)^\\s+paged_fused\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
+   "fmt": "{:.1f}",
+   "round": "down"
+  },
+  {
+   "text": "23.6",
+   "expr": "(rx(S, r'(?m)^\\s+paged_fused_graph\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
+   "fmt": "{:.1f}",
    "round": "down"
   }
  ]

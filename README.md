@@ -11,17 +11,17 @@ HTTP API.
 
 | what | result | baseline | source |
 |---|---|---|---|
-| Throughput, engine ladder (T4, Qwen2.5-0.5B) | **578.3 tok/s, 23.7x** | 24.4 tok/s, one request at a time; vLLM's run in that session served another workload, so no ratio is drawn from it (on a matched workload: 0.86 of vLLM, an interval that includes parity, below) | [summary.txt](results/summary.txt), one run per engine |
-| Decode-attention kernel, contiguous KV (Triton, T4) | **4.4x to 7.7x faster** at op level (the split-K variant) | PyTorch SDPA, batch 1 to 32, 2048-token context | [kernel_bench.json](results/kernel_bench.json) |
-| Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1) | **0.969 to 0.980 of vLLM's tok/s**, vLLM ahead, with each server's draft length tuned (k=12 for both) and vLLM decoding plain greedy, over two sessions; an earlier session, before vLLM's decoding was fixed and with its draft length untuned, put it at 1.01x to 1.04x | vLLM with its own n-gram speculation, same session, both orders | [draft-length outcome](docs/draftk.md#outcome-2026-12-13), [earlier stepsplit summary](results/stepsplit_t4_summary.json) |
-| Time to first token at concurrency 1, on prompts neither server has seen (same run) | **70.3 ms** | vLLM: 90.8 ms, with its prefix cache on, which cannot help on a prompt's first sight; on repeated prompts it likely answers from that cache, in 44.6 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
-| Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs, same session) | **66.5 ms, 28% lower than vLLM with its cache off** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.5 ms, so on repeated prompts vLLM's first token comes sooner | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
-| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.10x vLLM's tok/s** in both orders with the fused attention launch on, ranges apart; level with vLLM at concurrency 8 | vLLM `0.34.0`, same session; with fused attention off, 1.04x in two sessions and 794.8 and 790.7 tok/s without nanoserve's cache; 1.07x and 1.08x, one per order, in an earlier session where vLLM ran a repetition penalty | [report](docs/report.md#fused-attention-against-vllm), [fused, vLLM first](results/repro_t4_fused/headline_fused_vllm_first.md), [fused, nanoserve first](results/repro_t4_fused/headline_fused_nanoserve_first.md), [off, vLLM first](results/plain_t4_shared_vllm_first.md), [off, nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
-| Short prompts vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults, vLLM decoding plain greedy) | **96% and 97% of vLLM's tok/s at concurrency 8**, one per order, which meets the roadmap's 90%; 97% at 1 and 95% to 96% at 32; vLLM ahead with ranges apart in every cell | vLLM `0.34.0`, same session; the same engine with the fused attention launch off, 0.895 and 0.899 of vLLM at 8; time to first token at concurrency 1 is 1.49 and 1.50 times vLLM's with the prefill eager; with the captured prefill, the default since, it is 0.84 times vLLM's in both orders of a later session, on a card that ran hot and slowed vLLM, so that session did not decide the row ([outcome](docs/gprefill_default_2.md#2026-12-14-the-outcome)); **run again on a card at its usual clock it is 0.98 and 0.98 times vLLM's, which meets the roadmap's 1.10** ([repeat](docs/ttft_repeat.md#2026-12-16-the-outcome)) | [prediction and outcome](docs/fused_default.md#2026-12-14-the-outcome), [summary](results/fused_default/summary.md) |
-| Concurrency 1 vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults, which on a T4 include the skinny-GEMM table, vLLM decoding plain greedy) | **1.055x vLLM's tok/s at concurrency 1** in both orders, ranges apart, which meets the roadmap's 100%; without the table the same engine serves 0.979 of vLLM's in the same session | vLLM `0.34.0`, same session; measured with the table named by `NANOSERVE_GEMV_TABLE`, the setting the T4 default now applies ([default](docs/gemv_default.md)); at concurrency 8 it serves 0.977 and 0.976 of vLLM's, as it does without the table; one of the 8 prompts decodes to different text with it | [prediction and outcome](docs/gemv_c1.md#2026-12-18-the-outcome), [summary](results/gemv_c1/summary.json) |
+| Throughput, engine ladder (T4, Qwen2.5-0.5B; open-loop Poisson arrivals, 32 requests of 48-token outputs, each engine's peak across 4, 8 and 16 req/s) | **578.3 tok/s, 23.6x** | 24.4 tok/s, one request at a time; vLLM's run in that session served another workload, so no ratio is drawn from it (on a matched workload: 0.86 of vLLM, an interval that includes parity, below; vLLM's version was not recorded) | [summary.txt](results/summary.txt), one run per engine; the ratio is the lowest its rounded figures allow ([the ladder](#results-on-a-t4-gpu)) |
+| Decode-attention kernel, contiguous KV (Triton, T4) | **4.4x to 7.7x faster** at op level (the split-K variant) | PyTorch SDPA, batch 1 to 32, 2048-token context, at 14 heads over 2 KV heads with head dimension 64 (Qwen2.5-0.5B's shape); the 4.4x is batch 1 and the 7.7x batch 32 | [kernel_bench.json](results/kernel_bench.json) |
+| Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1; the grounded-edit workload, copy-heavy passages of 282 to 319 tokens asked back with a rename, 256-token outputs; the `spec_graph` engine) | **0.969 to 0.980 of vLLM's tok/s**, vLLM ahead, with each server's draft length tuned (k=12 for both) and vLLM decoding plain greedy, over two sessions; an earlier session, before vLLM's decoding was fixed and with its draft length untuned, put it at 1.01x to 1.04x | vLLM `0.34.0` with its own n-gram speculation, same session, both orders | [draft-length outcome](docs/draftk.md#outcome-2026-12-13), [earlier stepsplit summary](results/stepsplit_t4_summary.json) |
+| Time to first token at concurrency 1, on prompts neither server has seen (Kaggle T4, Qwen2.5-1.5B-Instruct, grounded-edit, the `spec_graph` engine at commit `09cb0bb` against vLLM `0.34.0` with n-gram speculation, before the captured prefill existed; the earlier session of the row above) | **70.3 ms** | vLLM: 90.8 ms, with its prefix cache on, which cannot help on a prompt's first sight; on repeated prompts it likely answers from that cache, in 44.6 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
+| Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs; the same GPU, model, workload and engines as the row above, in the next Kaggle session, commits `09cb0bb` and `fad1652`) | **66.5 ms, 28% lower than vLLM with its cache off** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.5 ms, so on repeated prompts vLLM's first token comes sooner | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
+| Shared-prefix serving vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 32, both servers caching prefixes, vLLM decoding plain greedy) | **1.10x vLLM's tok/s** in both orders with the fused attention launch on, ranges apart; level with vLLM at concurrency 8 | vLLM `0.34.0`, same session; with fused attention off, at most 1.05x in one session and 1.06x in another (rounded up, as the arm the 1.10x is set against) and 794.8 and 790.7 tok/s without nanoserve's cache; 1.07x and 1.08x, one per order, in an earlier session where vLLM ran a repetition penalty | [report](docs/report.md#fused-attention-against-vllm), [fused, vLLM first](results/repro_t4_fused/headline_fused_vllm_first.md), [fused, nanoserve first](results/repro_t4_fused/headline_fused_nanoserve_first.md), [off, vLLM first](results/plain_t4_shared_vllm_first.md), [off, nanoserve first](results/plain_t4_shared_nanoserve_first.md) |
+| Short prompts vs vLLM (T4, Qwen2.5-1.5B-Instruct, the engine's defaults as of 2026-12-14, commit `fed90fd`, vLLM decoding plain greedy) | **96% and 97% of vLLM's tok/s at concurrency 8**, one per order, which meets the roadmap's 90%; 97% at 1 and 95% to 96% at 32; vLLM ahead with ranges apart in every cell. Later sessions measured these cells again under later defaults: with the captured prefill, 0.973 and 0.976 at 8 and 0.970 and 0.965 at 32, vLLM still ahead with ranges apart ([repeat](docs/ttft_repeat.md#2026-12-16-the-outcome)); concurrency 1 is the next row | vLLM `0.34.0`, same session; the same engine with the fused attention launch off, 0.895 and 0.899 of vLLM at 8; time to first token at concurrency 1 is 1.49 and 1.50 times vLLM's with the prefill eager; with the captured prefill, the default since, it is 0.84 times vLLM's in both orders of a later session, on a card that ran hot and slowed vLLM, so that session did not decide the row ([outcome](docs/gprefill_default_2.md#2026-12-14-the-outcome)); **run again on a card at its usual clock it is 0.98 and 0.98 times vLLM's, which meets the roadmap's 1.10** ([repeat](docs/ttft_repeat.md#2026-12-16-the-outcome)) | [prediction and outcome](docs/fused_default.md#2026-12-14-the-outcome), [summary](results/fused_default/summary.md) |
+| Concurrency 1 vs vLLM (T4, Qwen2.5-1.5B-Instruct, short prompts, 128-token outputs, 3 runs per cell, the engine's defaults, which on a T4 include the skinny-GEMM table, vLLM decoding plain greedy) | **1.055x vLLM's tok/s at concurrency 1** in both orders, ranges apart, which meets the roadmap's 100%; without the table the same engine serves 0.979 of vLLM's in the same session | vLLM `0.34.0`, same session; measured with the table named by `NANOSERVE_GEMV_TABLE`, the setting the T4 default now applies ([default](docs/gemv_default.md)); at concurrency 8 it serves 0.977 and 0.976 of vLLM's, as it does without the table; one of the 8 prompts decodes to different text with it | [prediction and outcome](docs/gemv_c1.md#2026-12-18-the-outcome), [summary](results/gemv_c1/summary.json) |
 | 7B on one GPU vs vLLM (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, both servers caching prefixes, tensor-core attention kernel, the engine's defaults) | **1.00x vLLM's tok/s on short prompts and 1.01x on shared prefix**, ranges apart in each order (1.00x to 1.01x); with the per-head kernel it was 0.98x and 0.97x on short prompts and 0.93x on shared prefix, vLLM ahead | vLLM `0.34.0`, same session; at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order | [report](docs/l4_pack_attn.md#result), [short, vLLM first](results/l4_pack_attn/short_pp_vllm_first.md), [shared, vLLM first](results/l4_pack_attn/headline_pp_vllm_first.md), [per-head run](docs/one_gpu_7b.md#result) |
-| Tensor parallel, two GPUs vs one (L4, Qwen2.5-7B-Instruct, fp16, concurrency 32, the compiled CUDA-graphed engine with the engine's defaults on both arms; measured before the LM head was split by vocabulary: every rank computed the full logits from a replicated head, with no gather, and `NANOSERVE_TP_VOCAB_HEAD=0` reproduces that arm) | **1.431x and 1.436x one L4's tok/s** in the two orders, ranges apart; the roadmap's 1.7x is missed | one L4, same engine, same session: 495.0 tok/s against 708.4 and 710.9; before the tensor-parallel path ran CUDA graphs, two L4s served 0.965 and 0.986 of one ([earlier outcome](docs/tp_l4.md#2026-12-16-the-outcome)) | [prediction and outcome](docs/tp_graph.md#2026-12-20-the-outcome), [summary](results/tp_graph_l4/summary.json) |
-| 7B on two T4s vs vLLM (Kaggle, Qwen2.5-7B-Instruct, fp16, concurrency 32, tensor parallel in both servers with the same KV pool and no prefix cache, the engine's defaults with the LM head split by vocabulary, measured with the full logits gather before the local argmax became the default at two ranks (`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces that arm); the two-GPU form of the 7B row, since on one T4 its 15.2 GB of fp16 weights leave no room for a KV pool) | **Met on one host, not replicated on a second: 0.946x to 0.956x vLLM's tok/s over four rounds (median 0.952x) in the primary session; 0.871x and 0.885x in the secondary replication** | vLLM `0.34.0`, same session each time; greedy texts identical on 26 to 29 of 32 prompts per round in both sessions. On the primary host the 70 W power cap held vLLM's GPU 0 at a mean 652 MHz against nanoserve's 992; on the replication's host their clocks were close (vLLM at 0.86 and 0.90 of nanoserve's), and the ratio stayed at an earlier session's level before the split (0.872x to 0.923x, median 0.882x). On the primary host the split head alone saves about 1.79 ms of GPU (kernel) time per step (3.36 ms of GEMM less a 1.57 ms gather; 1.42 and 2.17 ms against the two replicated runs alone). Predictions: primary 3 of 8 items, replication 2 of 5 | [prediction and outcome](docs/tp7b_gap.md#the-outcome-2026-12-23), [the clocks](docs/tp7b_gap.md#the-clocks-2026-12-23-after-the-outcome), [replication](docs/tp7b_gap.md#the-replications-outcome-2026-12-23-secondary), [summary](results/tp7b_gap/summary.json), [replication summary](results/tp7b_gap/replication_summary.json), [earlier outcome](docs/tp7b_vllm.md#the-outcome-2026-12-23) |
+| Tensor parallel, two GPUs vs one (L4, Qwen2.5-7B-Instruct, fp16, short prompts, concurrency 32, the compiled CUDA-graphed engine with the engine's defaults on both arms; measured before the LM head was split by vocabulary: every rank computed the full logits from a replicated head, with no gather, and `NANOSERVE_TP_VOCAB_HEAD=0` reproduces that arm) | **1.431x and 1.436x one L4's tok/s** in the two orders, ranges apart; the roadmap's 1.7x is missed | one L4, same engine, same session: 495.0 tok/s against 708.4 and 710.9; before the tensor-parallel path ran CUDA graphs, two L4s served 0.965 and 0.986 of one ([earlier outcome](docs/tp_l4.md#2026-12-16-the-outcome)) | [prediction and outcome](docs/tp_graph.md#2026-12-20-the-outcome), [summary](results/tp_graph_l4/summary.json) |
+| 7B on two T4s vs vLLM (Kaggle, Qwen2.5-7B-Instruct, fp16, short prompts, concurrency 32, tensor parallel in both servers with the same KV pool and no prefix cache, the engine's defaults with the LM head split by vocabulary, measured with the full logits gather before the local argmax became the default at two ranks (`NANOSERVE_TP_LOCAL_ARGMAX=0` reproduces that arm); the two-GPU form of the 7B row, since on one T4 its 15.2 GB of fp16 weights leave no room for a KV pool) | **Not met: 90% reached on one host, not replicated on a second: 0.946x to 0.956x vLLM's tok/s over four rounds (median 0.952x) in the primary session; 0.871x and 0.885x in the secondary replication** ([the row's status](docs/tp7b_gap.md#the-rows-status-2026-12-23-after-the-replication)) | vLLM `0.34.0`, same session each time; greedy texts identical on 26 to 29 of 32 prompts per round in both sessions. On the primary host the 70 W power cap held vLLM's GPU 0 at a mean 652 MHz against nanoserve's 992; on the replication's host their clocks were close (vLLM at 0.86 and 0.90 of nanoserve's), and the ratio stayed at an earlier session's level before the split (0.872x to 0.923x, median 0.882x). On the primary host the split head alone saves about 1.79 ms of GPU (kernel) time per step (3.36 ms of GEMM less a 1.57 ms gather; 1.42 and 2.17 ms against the two replicated runs alone). Predictions: primary 3 of 8 items, replication 2 of 5 | [prediction and outcome](docs/tp7b_gap.md#the-outcome-2026-12-23), [the clocks](docs/tp7b_gap.md#the-clocks-2026-12-23-after-the-outcome), [replication](docs/tp7b_gap.md#the-replications-outcome-2026-12-23-secondary), [summary](results/tp7b_gap/summary.json), [replication summary](results/tp7b_gap/replication_summary.json), [earlier outcome](docs/tp7b_vllm.md#the-outcome-2026-12-23) |
 | RL rollouts inside a GRPO loop (Kaggle, two T4s, Qwen2.5-0.5B base, GSM8K prompts sampled at temperature 1) | **1.86x Hugging Face generate's rollout tok/s** (round median; 1.70x to 1.90x per round, every nanoserve batch faster than every HF batch, in both orders) and **1.34x faster GRPO steps**, where the update is most of a step | HF `generate` on the same weights and sampling, default attention, not compiled | [rl_s1_t4.md](docs/rl_s1_t4.md) |
 | Zero-RL on GSM8K with nanoserve's rollouts (Kaggle, two T4s, Qwen2.5-0.5B base, GRPO on GSM8K prompts, three seeds) | **GSM8K 0.381 → 0.528** greedy on the test set (mean over seeds; 0.519 to 0.539 per seed, each above the base's confidence interval), and MATH-500 0.168 → 0.253 without training on MATH | the same base model before training, evaluated the same way | [rl_s2_t4.md](docs/rl_s2_t4.md) |
 | What RL changed inside the model (Kaggle, two T4s, Qwen2.5-0.5B; one seed of the zero-RL run above, retrained; linear probes and layer patching on its base and trained weights) | **Mixed, against the prediction, on a retrain that, unlike the run above, did not learn the boxed answer format (post hoc):** after RL, correctness is not decodable earlier (L90, the probe's near-peak position, is 13 before and 14 after; the interval includes no shift), and half the gain on newly solved problems comes back with the trained weights of just 3 adjacent layers starting in the first half, not a late window | 8 random sets of 3 trained layers: 0.377 to 0.477 of the gain, against 0.533 for the best window | [rl_s4_t4.md](docs/rl_s4_t4.md) |
@@ -99,7 +99,11 @@ one run per point ([results/summary.txt](results/summary.txt),
 
 **The engine ladder.** Qwen2.5-0.5B on an open-loop Poisson load at 4, 8 and
 16 req/s, with 32 requests and 48-token outputs. Each row is that engine's
-peak across the rates, one run.
+peak across the rates, one run. Figures from `results/summary.txt` were
+rounded to nearest by the original script, and the raw data was not kept.
+So each ratio to naive here is the lowest that the rounded throughputs
+allow, each taken at the far edge of its rounding (the script printed
+23.7x for the last row).
 
 | engine                           | peak throughput | vs naive  | TTFT p99   |
 | -------------------------------- | --------------- | --------- | ---------- |
@@ -107,9 +111,9 @@ peak across the rates, one run.
 | static batching                  | 126.3 tok/s     | 5.1x      | 7.4 s      |
 | continuous batching              | 242.8 tok/s     | 9.9x      | 2.6 s      |
 | paged KV (gather + SDPA)         | 206.0 tok/s     | 8.4x      | 3.4 s      |
-| paged KV + Triton kernel         | 251.7 tok/s     | 10.3x     | 2.4 s      |
+| paged KV + Triton kernel         | 251.7 tok/s     | 10.2x     | 2.4 s      |
 | continuous + Triton kernel       | 262.0 tok/s     | 10.7x     | 2.3 s      |
-| **paged + kernel + CUDA graphs** | **578.3 tok/s** | **23.7x** | **0.58 s** |
+| **paged + kernel + CUDA graphs** | **578.3 tok/s** | **23.6x** | **0.58 s** |
 
 The decode attention is hand-written in Triton, as two kernels with online
 softmax, native GQA and split-K flash-decoding: one over contiguous KV, and
@@ -133,10 +137,14 @@ to 9.4 ms ([results/graph_bench.json](results/graph_bench.json)).
 
 **Against vLLM.** On a matched offered load (Poisson at 16 req/s, 32
 requests, 48-token outputs, five runs per system), the graphed engine reached
-543.8 ± 29.5 tok/s against vLLM's 631.1 ± 91.7, each a 95% Student-t
-interval over the five runs. That is a ratio of 0.86, with an interval of
-[0.71, 1.06] ([results/match.json](results/match.json)), so parity is not
-excluded. vLLM's spread comes mostly from its first run, 754.2 tok/s, 25% above the mean of its other four. The 0.80 under "What it found" is the
+543.8 ± 29.6 tok/s against vLLM's 631.1 ± 91.8, each a 95% Student-t
+interval over the five runs, its half-width rounded up. That is a ratio of
+0.86, with an interval of [0.71, 1.07], its ends rounded outward
+([results/match.json](results/match.json)), so parity is not excluded. None
+of these August files records vLLM's version
+([results/match.json](results/match.json),
+[results/vllm.json](results/vllm.json),
+[results/vllm_3B.json](results/vllm_3B.json)), so it is not known. vLLM's spread comes mostly from its first run, 754.2 tok/s, 25% above the mean of its other four. The 0.80 under "What it found" is the
 single-run version of this comparison. The 1,716 tok/s vLLM figure in
 summary.txt is not comparable with the ladder: that vLLM run served 48
 requests of 128 tokens ([results/vllm.json](results/vllm.json)) against the
@@ -765,8 +773,10 @@ vLLM's median time to first token falls from 84.5 to 92.1 ms to 46.1 to
 48.5 ms at concurrency 1. The tuning pass ran each cell once and did not
 see that, so the prediction's ratio band (0.97 to 1.04) missed on the low
 side; its other three items held in both sessions. Grounded-edit is closed
-as the 1.15 candidate on this card and model. The measured win stays 1.10x
-at shared-prefix serving, concurrency 32, and the roadmap's 1.15 is not met
+as the 1.15 candidate on this card and model. The measured win then stayed
+1.10x at shared-prefix serving, concurrency 32 (a later session added
+1.055x on short prompts at concurrency 1, the row at the top), and the
+roadmap's 1.15 is not met
 ([outcome](docs/draftk.md#outcome-2026-12-13),
 [tables](results/draftk/outcome.md)).
 
@@ -975,11 +985,15 @@ naive (summary.txt).
   the 3B decode step at 29.2 ms, and the measurement was 30.9 ms, inside the
   15% band. Its interval priors were falsified in one consistent direction:
   the T4 streams weights at 263 GB/s, outside the prior range of 105.5 to
-  184.2. Its claim about vLLM was wrong. The percent-of-vLLM falls with scale,
-  0.80 to 0.67 to 0.60 at 0.5B, 1.5B and 3B, one run of each system per size
-  (at 0.5B the five-run matched rerun above gives 0.86, interval [0.71,
-  1.06]). That is consistent with what remains at scale being kernel quality
-  rather than per-step overhead
+  184.2. Its claim about vLLM was wrong. In those runs, of the engine as it was on
+  2026-08-31, the percent-of-vLLM fell with scale, 0.80 to 0.67 to 0.60 at
+  0.5B, 1.5B and 3B, one run of each system per size (at 0.5B the five-run
+  matched rerun above gives 0.86, interval [0.71, 1.07]). That was
+  consistent with what remained at scale being kernel quality rather than
+  per-step overhead. It does not describe the engine since: the December
+  same-session rows at the top run from 95% to 1.055 times vLLM's tok/s at
+  1.5B on short prompts and 0.99x to 1.01x at 7B on an L4, and no 3B
+  comparison has been run since
   ([results/scale_serve.json](results/scale_serve.json),
   [results/scale_serve_predictions.json](results/scale_serve_predictions.json)).
 - **A model bigger than the GPU.** Qwen2.5-7B (15.2 GB in fp16) does not fit
@@ -1280,15 +1294,21 @@ generated or mapped to a committed result.
   session has since rerun the short, shared-prefix and grounded-edit
   comparisons with plain greedy. On short prompts the penalty cost vLLM at
   most 6.6% of its tokens per second; on the other workloads its cost was not
-  measured. Nanoserve trails plain vLLM on short prompts (95% to
-  97% of its tokens per second with the engine's defaults; 88% to 96%
-  before the fused attention launch was one of them) and leads only on shared-prefix serving at
-  concurrency 32 (1.04x, or 1.10x with the fused attention launch on). The earlier rows stay as measured. The "vLLM's
+  measured. On short prompts nanoserve trailed plain vLLM in every cell with the
+  engine's defaults as of 2026-12-14 (95% to 97% of its tokens per second;
+  88% to 96% before the fused attention launch was one of them). Since then
+  it leads at concurrency 1 with the T4 skinny-GEMM table (1.055x, ranges
+  apart in both orders) and still trails at 8 and 32. On shared-prefix
+  serving it leads at concurrency 32 (1.04x, or 1.10x with the fused
+  attention launch on). The earlier rows stay as measured. The "vLLM's
   decoding in these comparisons" paragraph under
   [Results on a T4 GPU](#results-on-a-t4-gpu) has the check, and the
   paragraph after it the rerun.
 - **Against vLLM, the target is not met.** The roadmap target is 1.15 times
-  vLLM's throughput on one workload. At concurrency 1 nanoserve is level
+  vLLM's throughput on one workload. The next sentence is the stream-close
+  session on grounded-edit (commit `09cb0bb`: `spec_graph` against vLLM with
+  n-gram speculation, vLLM's draft length untuned and its repetition penalty
+  on), and the tuned sessions later in this bullet supersede it. At concurrency 1 nanoserve is level
   (parity within noise); at concurrency 4 it is 0.95 of vLLM when every
   prompt repeats and vLLM likely serves it from its prefix cache, and on
   repeated prompts vLLM's time to first token is the lower one (44.6 ms
@@ -1383,7 +1403,7 @@ generated or mapped to a committed result.
   scheduling, which were not timed one by one, and the two GPUs' link is
   unknown (`nvidia-smi topo -m` failed on the host). Reopening the row
   needs that part cut by about two thirds, or GPUs joined by a faster link.
-- **The 7B row's 90% of vLLM is not met.** On Kaggle's two T4s at
+- **The 7B row is not met: 90% reached on one host, not replicated on a second.** On Kaggle's two T4s at
   concurrency 32, with the LM head split by vocabulary, nanoserve served
   0.946 to 0.956 of vLLM's tok/s on one host, in both orders, and that was
   not replicated on a second host at the same code, where it served 0.871
@@ -1515,12 +1535,13 @@ generated or mapped to a committed result.
   always-on hardware, such as a rented GPU.
   The outside probe shows the same split: 97.69% of probes up while the host
   was awake against 61.87% overall (above).
-- **At 3B vLLM is well ahead; at 0.5B parity is not excluded.** On the matched workload at 3B, one run per system, the graphed engine served 232.0 tok/s against vLLM's 386.2; at 0.5B the ratio is 0.86, with an interval that includes parity (the T4 section). The engine ladder's vLLM run served another workload and draws no ratio.
+- **At 3B vLLM was well ahead in the one comparison made there, with the engine as it was on 2026-08-31; at 0.5B parity is not excluded.** On the matched workload at 3B, one run per system, the graphed engine served 232.0 tok/s against vLLM's 386.2; at 0.5B the ratio is 0.86, with an interval that includes parity (the T4 section). No 3B comparison has been run since, and vLLM's version was not recorded in those runs. The December rows at the top are the current engine at 1.5B and 7B. The engine ladder's vLLM run served another workload and draws no ratio.
 - **On a Mac, llama.cpp is faster.** On an Apple M4, nanoserve's gather
   engine on MPS serves 76% of llama.cpp's tokens per second at concurrency
   1, falling to 56% at concurrency 32 (the table below).
 - **Single runs.** The T4 engine ladder is one run per engine, from a session
-  whose raw JSON was not kept; `results/summary.txt` is the artifact.
+  whose raw JSON was not kept; `results/summary.txt` is the artifact, and
+  the ladder paragraph says how its figures were rounded.
 - **A verify-attention kernel made speculation slower.** It is correct on
   the T4 but serves 0.82 to 0.84 of the flag-off throughput;
   [Verify attention: a negative result](#verify-attention-a-negative-result)
