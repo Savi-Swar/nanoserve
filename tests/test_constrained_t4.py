@@ -14,6 +14,7 @@ import pytest
 
 from bench import constrained_suite as cs
 from bench import constrained_t4_summary as qs
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "constrained_t4.md"
@@ -412,11 +413,26 @@ def test_the_outcomes_figures_are_the_sessions():
     ):
         assert text in o, text
     readme = " ".join((ROOT / "README.md").read_text().split())
+    # README.md rounds against nanoserve, where the outcome above keeps the
+    # nearest: plain's share of the constrained wall time down, the token
+    # shortfall (the harness defect) up
+    readme_fig = {
+        k: directed(it["4"][k], "{:.3f}", "down")
+        for k in ("ratio_mean", "constrained_first", "plain_first")
+    } | {
+        "gap": (directed(min(gap), "{:.1f}", "up"), directed(max(gap), "{:.1f}", "up"))
+    }
+    assert readme_fig == {
+        "ratio_mean": "0.688",
+        "constrained_first": "0.629",
+        "plain_first": "0.747",
+        "gap": ("3.7", "6.1"),
+    }
     assert (
-        "plain decoding took 0.689 of the constrained wall time in the mean "
-        "(0.630 and 0.748 by first arm)" in readme
+        "plain decoding took 0.688 of the constrained wall time in the mean "
+        "(0.629 and 0.747 by first arm)" in readme
     )
-    assert "3.7% to 6.0% fewer tokens than plain in each round" in readme
+    assert "3.7% to 6.1% fewer tokens than plain in each round" in readme
 
 
 ITEM4 = (

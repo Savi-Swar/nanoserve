@@ -19,6 +19,7 @@ import subprocess
 import pytest
 
 from bench import rl_s4_summary as s
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "results/rl_s4_t4"
@@ -536,7 +537,7 @@ def test_the_readme_row():
     lo, hi = p2["shift_ci95"]
     assert lo <= 0 <= hi and p2["reading"] == "no shift"
     assert (
-        f"trained weights of just {p3['width']} adjacent layers in the first half,"
+        f"trained weights of just {p3['width']} adjacent layers starting in the first half,"
         " not a late window" in row
     )
     ev, ev2 = _evals(OUT), _evals(S2 / "seed0")
@@ -546,9 +547,17 @@ def test_the_readme_row():
         " above, did not learn the boxed answer format (post hoc):**" in row
     )
     assert p3["best_window_start"] < 12
+    # the random sets are the comparison and round in their favour (up);
+    # the best window's recovery is the finding and rounds down
+    # (tests/readme_numbers.json)
+    # a stated range rounds outward, so it contains every random set
+    rng = (
+        f"{directed(min(rr), '{:.3f}', 'down')} to {directed(max(rr), '{:.3f}', 'up')}"
+    )
+    best = directed(p3["best_window_recovery"], "{:.3f}", "down")
     assert (
         f"| {len(rr)} random sets of {p3['width']} trained layers:"
-        f" {_rng(rr)} of the gain, against"
-        f" {_f3(p3['best_window_recovery'])} for the best window |" in row
+        f" {rng} of the gain, against"
+        f" {best} for the best window |" in row
     )
     assert row.endswith("| [rl_s4_t4.md](docs/rl_s4_t4.md) |")

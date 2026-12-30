@@ -71,9 +71,12 @@ def _backend(name: str, runner, args):
     raise ValueError(name)
 
 
-def _reward(name: str):
+def _reward(name: str, train_set: str = "gsm8k"):
     from rl import tasks
 
+    if name == "exact" and train_set == "math_l14":
+        # MATH answers are expressions: the MATH checker (DECISIONS.md, D-P-1)
+        return lambda text, prob, n: tasks.math_reward(text, prob)
     if name == "exact":
         return lambda text, prob, n: tasks.exact_reward(text, prob)
     if name == "format":
@@ -83,10 +86,43 @@ def _reward(name: str):
     raise ValueError(name)
 
 
+def build_sets(args, source=None):
+    """(training problems, {eval name: (problems, checker)}): the training set
+    and the evaluation sets, each under args.prompt's template. ``source`` is
+    rl.data unless a test passes its own loaders."""
+    from rl import data, tasks
+
+    source = source or data
+    raw = source.math_l14() if args.train_set == "math_l14" else source.gsm8k("train")
+    train_set = tasks.with_template(raw, args.prompt)
+    evals = {
+        "gsm8k": (
+            tasks.with_template(source.gsm8k("test"), args.prompt),
+            lambda t, p: tasks.exact_reward(t, p),
+        )
+    }
+    if args.math500:
+        evals["math500"] = (
+            tasks.with_template(source.math500(), args.prompt),
+            tasks.math_reward,
+        )
+    if args.eval_limit:
+        evals = {k: (v[0][: args.eval_limit], v[1]) for k, v in evals.items()}
+    return train_set, evals
+
+
+def eval_settings(args, base: str, sampled: bool) -> tuple[str, float, float]:
+    """(record name, temperature, top-p) of one evaluation: greedy under the
+    set's own name, or sampled under <name>_sampled."""
+    if sampled:
+        return f"{base}_sampled", args.sample_temperature, args.sample_top_p
+    return base, 0.0, 1.0
+
+
 def cmd_train(args) -> int:
     from transformers import AutoModelForCausalLM
 
-    from rl import data, evaluate, tasks, train
+    from rl import evaluate, train
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -118,7 +154,12 @@ def cmd_train(args) -> int:
     ).to(args.train_device)
     backend = _backend(args.backend, engine, args)
     trainer = train.GRPOTrainer(
-        policy, engine.tokenizer, backend, engine, _reward(args.reward), cfg
+        policy,
+        engine.tokenizer,
+        backend,
+        engine,
+        _reward(args.reward, args.train_set),
+        cfg,
     )
     # the in-loop comparison: the HF arm on its own engine, both synced every
     # step; steps alternate in A B B A blocks of --block steps
@@ -128,13 +169,9 @@ def cmd_train(args) -> int:
         trainer.add_backend("hf", _backend("hf", hf_engine, args), hf_engine)
         names = ("main", "hf", "hf", "main")
         schedule = [names[(s // args.block) % 4] for s in range(args.alternate_steps)]
-    train_set = data.gsm8k("train")
-    evals = {"gsm8k": (data.gsm8k("test"), lambda t, p: tasks.exact_reward(t, p))}
-    if args.math500:
-        evals["math500"] = (data.math500(), tasks.math_reward)
-    if args.eval_limit:
-        evals = {k: (v[0][: args.eval_limit], v[1]) for k, v in evals.items()}
+    train_set, evals = build_sets(args)
     eval_at = {int(s) for s in args.eval_at.split(",") if s != ""}
+    sampled_at = {int(s) for s in args.sampled_at.split(",") if s != ""}
     save_at = {int(s) for s in args.save_at.split(",") if s != ""}
     save_dir = Path(args.save_dir) if args.save_dir else out
     save_dir.mkdir(parents=True, exist_ok=True)
@@ -151,17 +188,27 @@ def cmd_train(args) -> int:
         ev_backend = _backend("nanoserve", ev_engine, args)
         ev_sync = WeightSync(policy, ev_engine, ev_backend.state)
 
-    def run_evals(step: int):
+    def run_evals(step: int, sampled: bool = False):
         if ev_sync is not None:
             ev_sync.sync()
-        for name, (probs, fn) in evals.items():
+        for base, (probs, fn) in evals.items():
+            name, temperature, top_p = eval_settings(args, base, sampled)
             res = evaluate.evaluate(
-                ev_backend, engine.tokenizer, probs, fn, name, args.eval_tokens
+                ev_backend,
+                engine.tokenizer,
+                probs,
+                fn,
+                name,
+                args.eval_tokens,
+                temperature=temperature,
+                top_p=top_p,
             )
             lo, hi = evaluate.bootstrap_ci(res.correct)
             rec = {
                 "step": step,
                 "set": name,
+                "temperature": temperature,
+                "top_p": top_p,
                 "accuracy": res.accuracy,
                 "ci95": [lo, hi],
                 "n": len(res.correct),
@@ -189,6 +236,8 @@ def cmd_train(args) -> int:
     t_start = time.perf_counter()
     if 0 in eval_at:
         run_evals(0)
+    if 0 in sampled_at:
+        run_evals(0, sampled=True)
     for s in range(cfg.steps):
         trainer.use(schedule[s] if s < len(schedule) else "main")
         rec = trainer.step(s, train_set)
@@ -209,6 +258,8 @@ def cmd_train(args) -> int:
             save(s + 1)
         if s + 1 in eval_at:
             run_evals(s + 1)
+        if s + 1 in sampled_at:
+            run_evals(s + 1, sampled=True)
         if args.deadline_s and time.perf_counter() - t_start > args.deadline_s:
             print(f"deadline: stopped after step {s}", flush=True)
             break
@@ -356,6 +407,13 @@ def main(argv=None) -> int:
     t.add_argument("--eval-limit", type=int, default=0)
     t.add_argument("--eval-tokens", type=int, default=512)
     t.add_argument("--math500", action="store_true")
+    t.add_argument("--train-set", default="gsm8k", choices=["gsm8k", "math_l14"])
+    t.add_argument("--prompt", default="boxed", choices=["boxed", "simple"])
+    t.add_argument(
+        "--sampled-at", default="", help="steps with a sampled evaluation too"
+    )
+    t.add_argument("--sample-temperature", type=float, default=1.0)
+    t.add_argument("--sample-top-p", type=float, default=0.95)
     t.add_argument("--save-at", default="")
     t.add_argument("--save-dtype", default="fp16", choices=["fp16", "fp32"])
     t.add_argument("--save-dir", default="", help="checkpoints here, not --out")

@@ -1,7 +1,8 @@
 """Held-out evaluation and its error bars (DECISIONS.md, D-M-3).
 
 Greedy, zero-shot, the training template, every problem of the set, scored
-by the same checker as training. Each problem's 0/1 result is kept, so the
+by the same checker as training. A sampled evaluation (temperature and
+top-p, one sample per problem) is the same with those settings. Each problem's 0/1 result is kept, so the
 comparison between two checkpoints is paired: the bootstrap resamples
 problems and recomputes the difference on the same problems.
 """
@@ -27,10 +28,21 @@ class EvalResult:
         return sum(self.correct) / len(self.correct)
 
 
-def evaluate(backend, tokenizer, problems, reward_fn, name: str, max_tokens: int = 512):
+def evaluate(
+    backend,
+    tokenizer,
+    problems,
+    reward_fn,
+    name: str,
+    max_tokens: int = 512,
+    temperature: float = 0.0,
+    top_p: float = 1.0,
+):
+    """One completion per problem: greedy by default; with a temperature,
+    sampled (one sample, as SimpleRL-Zoo's trained rows are scored)."""
     from rl import tasks
 
-    params = SamplingParams(max_tokens=max_tokens, temperature=0.0)
+    params = SamplingParams(max_tokens=max_tokens, temperature=temperature, top_p=top_p)
     prompt_ids = [tokenizer(p.prompt)["input_ids"] for p in problems]
     comps, st = backend.generate(prompt_ids, 1, params)
     correct, boxed = [], 0

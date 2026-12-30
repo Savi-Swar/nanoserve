@@ -1,0 +1,10 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:02,  4.62it/s]Loading weights:  59%|█████▉    | 171/290 [00:00<00:00, 636.76it/s]Loading weights:  89%|████████▉ | 258/290 [00:00<00:00, 634.27it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 574.17it/s]
+probe base real: 28.4s (states 53.6s)
+probe base shuffle0: 27.8s (states 53.6s)
+probe base shuffle1: 27.4s (states 53.6s)
+probe base shuffle2: 28.1s (states 53.6s)
+probe trained real: 28.0s (states 61.3s)
+probe trained shuffle0: 28.0s (states 61.3s)
+probe trained shuffle1: 27.9s (states 61.3s)
+probe trained shuffle2: 27.9s (states 61.3s)

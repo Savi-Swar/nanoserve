@@ -11,6 +11,8 @@ import subprocess
 
 import pytest
 
+from tests.test_readme_numbers import directed
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RUN = ROOT / "results" / "l4_tc_serve"
 DOC = ROOT / "docs" / "l4_tc_serve.md"
@@ -480,9 +482,11 @@ def test_the_readme_quotes_this_run_in_its_limit():
         if line.startswith("| 7B on one GPU vs vLLM")
     ]
     assert "docs/l4_pack_attn.md#result" in row and "l4_tc_serve" not in row
-    shared = ratios("headline_tc", "32")
-    assert len({f"{x:.2f}" for x in shared}) == 1
-    assert f"0.92x before, {shared[0]:.2f}x after on shared prefix" in readme
+    # our ratio to vLLM rounds down in README.md; the "before" figure rounds
+    # in its own favour (up)
+    shared = {directed(x, "{:.2f}", "down") for x in ratios("headline_tc", "32")}
+    assert len(shared) == 1
+    assert f"0.93x before, {shared.pop()}x after on shared prefix" in readme
     assert "[served](docs/l4_tc_serve.md#result)" in readme
     assert "the whole of the decode step's gap in that kernel" in readme
 

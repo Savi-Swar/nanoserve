@@ -16,6 +16,7 @@ import pytest
 from bench import tp7b_gap_rep_summary as r
 from bench import tp7b_gap_summary as g
 from bench import tp7b_vllm_summary as v
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = (ROOT / "docs" / "tp7b_gap.md").read_text()
@@ -706,20 +707,27 @@ def test_both_engines_ran_faster_per_token_than_on_pr108s_host():
         assert clock(REP, arm) <= clock(PR108, arm) * 1.02
 
 
-# The primary session's ratio, 0.947 to 0.956, with or without "x", a bare
-# "0.95 of vLLM" or "95% of vLLM"; not "0.95 ms" or 0.9561
+# The primary session's ratio as README.md states it (rounded down), 0.946 to
+# 0.956, with or without "x", a bare "0.95 of vLLM" or "95% of vLLM"; not
+# "0.95 ms" or 0.9561
 CITE = re.compile(
-    r"(?<![\d.])(?:0\.9(?:4[7-9]|5[0-6])x?|0\.95x|0\.95 of vLLM|95% of vLLM)(?![\d])"
+    r"(?<![\d.])(?:0\.9(?:4[6-9]|5[0-6])x?|0\.95x|0\.95 of vLLM|95% of vLLM)(?![\d])"
 )
 # sentences that hold a number in that range and are not this row (other
 # rows' measurements), quoted whole so any edit to them is checked again
 NOT_THIS_ROW = (
-    "Without the prefix cache nanoserve serves 0.714 of the full configuration "
-    "at 32, and without torch.compile 0.952, both apart.",
-    "Nanoserve serves 0.971 and 0.973 of vLLM's tokens per second at concurrency "
-    "1 (66.2 and 66.3 against 68.2 and 68.2), 0.969 and 0.974 at 8 (490.6 and "
-    "491.7 against 506.1 and 504.7) and 0.963 and 0.952 at 32 (1,389.0 and "
-    "1,374.1 against 1,442.3 and 1,443.0).",
+    "Without the prefix cache nanoserve serves 0.715 of the full configuration "
+    "at 32, and without torch.compile 0.953, both apart.",
+    "Nanoserve serves 0.970 and 0.972 of vLLM's tokens per second at concurrency "
+    "1 (66.2 and 66.3 against 68.3 and 68.2), 0.969 and 0.974 at 8 (490.5 and "
+    "491.6 against 506.2 and 504.8) and 0.963 and 0.952 at 32 (1,389.0 and "
+    "1,374.0 against 1,442.4 and 1,443.0).",
+    # the concurrency-4 repeat-prompt cell (results/stepsplit_t4_summary.json),
+    # 0.95 once rounded down
+    "At concurrency 1 nanoserve is level (parity within noise); at concurrency "
+    "4 it is 0.95 of vLLM when every prompt repeats and vLLM likely serves it "
+    "from its prefix cache, and on repeated prompts vLLM's time to first token "
+    "is the lower one (44.6 ms against 69.1).",
 )
 
 
@@ -752,7 +760,7 @@ def test_the_readme_never_cites_the_primary_ratio_without_not_replicated():
     readme = (ROOT / "README.md").read_text()
     assert uncited(readme) == []
     sents = readme_sentences(readme)
-    assert sum(bool(CITE.search(x)) for x in sents) == 4  # 2 cited, 2 other rows
+    assert sum(bool(CITE.search(x)) for x in sents) == 5  # 2 cited, 3 other rows
     for x in NOT_THIS_ROW:
         assert x in sents, x
     assert "- **The 7B row's 90% of vLLM is not met.**" in readme
@@ -780,6 +788,7 @@ BULLET = "- **The 7B row's 90% of vLLM is not met.**"
         ("bullet_sentence", " It served 0.956x. Later it was slower."),
         ("bullet_sentence", " That is 95% of vLLM's tok/s."),
         ("bullet_sentence", " It served 0.950x."),
+        ("bullet_sentence", " It served 0.946x."),
         ("other_cell", "0.947x"),
         ("row24_caveat", " It served 0.953x"),
         ("heading", None),
@@ -814,7 +823,7 @@ def test_the_citation_check_ignores_other_numbers():
     readme = (ROOT / "README.md").read_text()
     i = readme.index("No further 7B sessions are planned for this row.")
     for ok in (" The gather takes 0.95 ms.", " It served 0.9561 of nothing.",
-               " It served 0.946x.", " It served 0.957x."):  # fmt: skip
+               " It served 0.945x.", " It served 0.957x."):  # fmt: skip
         assert uncited(readme[:i] + ok + readme[i:]) == []
 
 
@@ -834,11 +843,19 @@ def test_row_24_and_the_bullet_state_both_sessions_as_measured():
     p = json.loads((ROOT / "results" / "tp7b_gap" / "summary.json").read_text())
     old = json.loads((ROOT / "results" / "tp7b_vllm" / "summary.json").read_text())
     s = _rep_summary()
-    lo, hi = sorted(s["ratios"].values())
+
+    # against nanoserve (tests/readme_numbers.json): every ratio to vLLM
+    # rounds down, the TPOT gaps up, and the replication's clock ratios as
+    # recorded there (round 1 up, round 2 down)
+    def down(x):
+        return directed(x, "{:.3f}", "down")
+
+    lo, hi = (down(x) for x in sorted(s["ratios"].values()))
+    pmin, pmax, pmed = (down(p[k]) for k in ("ratio_min", "ratio_max", "ratio_median"))
     assert (
-        f"**Met on one host, not replicated on a second: {p['ratio_min']:.3f}x to "
-        f"{p['ratio_max']:.3f}x vLLM's tok/s over {WORDS[len(p['ratios'])]} rounds (median "
-        f"{p['ratio_median']:.3f}x) in the primary session; {lo:.3f}x and {hi:.3f}x in "
+        f"**Met on one host, not replicated on a second: {pmin}x to "
+        f"{pmax}x vLLM's tok/s over {WORDS[len(p['ratios'])]} rounds (median "
+        f"{pmed}x) in the primary session; {lo}x and {hi}x in "
         "the secondary replication**"
     ) in row
     ident = [v["gate"]["identical"] for v in p["rounds"].values()] + [
@@ -849,25 +866,30 @@ def test_row_24_and_the_bullet_state_both_sessions_as_measured():
         f"greedy texts identical on {min(ident)} to {max(ident)} of 32 prompts" in row
     )
     c1, c2 = (s["clocks"][k]["ratio"] for k in r.ROUNDS)
-    assert f"(vLLM at {c1:.2f} and {c2:.2f} of nanoserve's)" in row
+    c1, c2 = directed(c1, "{:.2f}", "up"), directed(c2, "{:.2f}", "down")
+    assert f"(vLLM at {c1} and {c2} of nanoserve's)" in row
     assert (
-        f"({old['ratio_min']:.3f}x to {old['ratio_max']:.3f}x, median "
-        f"{old['ratio_median']:.3f}x)"
+        f"({down(old['ratio_min'])}x to {down(old['ratio_max'])}x, median "
+        f"{down(old['ratio_median'])}x)"
     ) in row
     assert (
         f"Predictions: primary {p['items_hit']} of {len(p['items'])} items, "
         f"replication {s['items_hit']} of {len(s['items'])}"
     ) in row
     assert (
-        f"{p['ratio_min']:.3f} to {p['ratio_max']:.3f} of vLLM's tok/s on one host, in "
+        f"{pmin} to {pmax} of vLLM's tok/s on one host, in "
         f"both orders, and that was not replicated on a second host at the same "
-        f"code, where it served {lo:.3f} and {hi:.3f}"
+        f"code, where it served {lo} and {hi}"
     ) in flat
-    assert f"(median {old['ratio_median']:.3f})" in flat
+    assert f"(median {down(old['ratio_median'])})" in flat
+
+    def up(x):
+        return directed(x, "{:.1f}", "up")
+
     g = sorted(s["tpot_gaps_ms"].values())
-    assert f"{g[0]:.1f} to {g[1]:.1f} ms above it on the replication's" in flat
+    assert f"{up(g[0])} to {up(g[1])} ms above it on the replication's" in flat
     pg = sorted(p["tpot_gaps_ms"].values())
-    assert f"{pg[0]:.1f} to {pg[-1]:.1f} ms above vLLM's on the primary host" in flat
+    assert f"{up(pg[0])} to {up(pg[-1])} ms above vLLM's on the primary host" in flat
 
 
 def test_the_temperature_correction():

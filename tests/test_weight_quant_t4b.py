@@ -15,6 +15,7 @@ import pytest
 
 from bench import weight_quant_served as wq
 from bench import weight_quant_t4b_summary as qb
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "weight_quant_t4.md"
@@ -433,13 +434,23 @@ def test_the_readme_states_session_2():
         return sum(v) / len(v)
 
     readme = " ".join((ROOT / "README.md").read_text().split())
+
+    # against nanoserve (tests/readme_numbers.json): int8's ratio and tok/s
+    # round down, the fp16 baseline's tok/s up
+    def down(v, fmt="{:.3f}"):
+        return directed(v, fmt, "down")
+
+    def up(v):
+        return directed(v, "{:.1f}", "up")
+
     for text in (
         "The second, registered after seeing the first, ran as written and missed the "
         "row, as it predicted",
-        f"int8 decoded at {i2['mean']:.3f} times fp16's tokens/s one request at a time "
-        f"({mean('1', 'int8'):.1f} against {mean('1', 'fp16'):.1f}; {i2['min']:.3f} to "
-        f"{i2['max']:.3f} over 6 rounds in both orders) and {i3['mean']:.3f} times at 8 "
-        f"({mean('8', 'int8'):.1f} against {mean('8', 'fp16'):.1f})",
+        f"int8 decoded at {down(i2['mean'])} times fp16's tokens/s one request at a time "
+        f"({down(mean('1', 'int8'), '{:.1f}')} against {up(mean('1', 'fp16'))}; "
+        f"{down(i2['min'])} to {down(i2['max'])} over 6 rounds in both orders) and "
+        f"{down(i3['mean'])} times at 8 "
+        f"({down(mean('8', 'int8'), '{:.1f}')} against {up(mean('8', 'fp16'))})",
         "weight-only int8 saves memory and costs speed",
         "Read from its source, torch 2.15's CUDA int8 kernel computes one output per "
         "thread, which fits these figures; on this card",
