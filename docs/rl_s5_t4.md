@@ -97,7 +97,7 @@ Reported with the verdict whatever it is:
 
 ## Budget
 
-- **Expected, about 2.7 to 3.6 h:**
+- **Expected, about 2.6 to 3.7 h:**
   - setup, tests and the dry part: about 5 min in session 4;
   - the retrain: session 2's train parts took 120.5 to 130.9 min with these
     ten evaluations (about 8 min of them);

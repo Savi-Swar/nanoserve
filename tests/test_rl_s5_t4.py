@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import pathlib
 import re
 import statistics
@@ -131,6 +132,17 @@ def test_item_1_carries_every_session_4_check():
     assert out["verdict"] == s.NOT_MEASURED
 
 
+@pytest.mark.parametrize("boxed100", [0.95, 0.2])
+def test_a_part_2_with_no_reading_is_not_measured(boxed100):
+    # no probe layer above AUC 0.5 on the trained model: L90 is None while
+    # every run check passes; neither the format nor the readings decide
+    out = s.score(_run5(boxed100=boxed100, sig_trained=[-3.0] * s4.PROBE_LAYERS))
+    assert all(out["ran"].values()) and out["items"]["1"] is True
+    assert out["part2"]["l90"]["trained"] is None
+    assert out["part2"]["reading"] == s.NOT_MEASURED
+    assert out["verdict"] == s.NOT_MEASURED
+
+
 def test_a_part_3_cut_by_its_deadline_is_not_measured():
     recs, pset, _ = _patch()
     cut = [r for r in recs if r["kind"] != "random"][:20]
@@ -212,6 +224,9 @@ def test_the_kernels_caps_and_the_week():
     assert k.CAPS_S["train"] - k.DEADLINE_S == 600  # room for the last evaluation
     assert k.DEADLINE_S == 145 * 60
     assert round(10.56 + k.HARD_S / 3600, 2) == 14.58 <= 15
+    week = round(10.56 + k.HARD_S / 3600, 2)
+    assert f"brings it to at most {week:.2f} of 15 h" in _doc()
+    assert "has at most 10.56 h used" in _doc()
 
 
 def test_the_kernel_refuses_a_short_sha(monkeypatch):
@@ -305,7 +320,10 @@ def test_the_doc_quotes_session_4_and_session_2_from_their_results():
     assert "29 min in session 4, which stopped at width 3" in d
     # 5 + 120.5..130.9 + 6 + 29..75 min
     lo, hi = (5 + 120.5 + 6 + 29) / 60, (5 + 130.9 + 6 + 75) / 60
-    assert f"about {lo:.1f} to {hi:.1f} h" in d
+    # the stated range holds the parts' range: floor and ceil to 0.1 h
+    flo, fhi = math.floor(lo * 10) / 10, math.ceil(hi * 10) / 10
+    assert (flo, fhi) == (2.6, 3.7) and flo <= lo and hi <= fhi
+    assert f"about {flo:.1f} to {fhi:.1f} h" in d
     patch_min = json.loads((ROOT / "results/rl_s4_t4/patch.result.json").read_text())
     assert f"{patch_min['part_minutes']:.0f} min in session 4" in d
 
