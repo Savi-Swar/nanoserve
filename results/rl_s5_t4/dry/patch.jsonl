@@ -1,0 +1,6 @@
+{"kind": "base", "layers": [], "nonlayer": false, "width": null, "solved": 0, "correct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "seconds": 4.34, "t": 4.3}
+{"kind": "trained", "layers": [0, 1], "nonlayer": true, "width": null, "solved": 0, "correct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "seconds": 0.41, "t": 4.8}
+{"kind": "all_layers", "layers": [0, 1], "nonlayer": false, "width": null, "solved": 0, "correct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "seconds": 0.41, "t": 5.2}
+{"kind": "window", "layers": [0], "nonlayer": false, "width": 1, "solved": 0, "correct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "seconds": 0.41, "t": 5.6}
+{"kind": "window", "layers": [1], "nonlayer": false, "width": 1, "solved": 0, "correct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "seconds": 0.42, "t": 6.0}
+{"kind": "window", "layers": [0, 1], "nonlayer": false, "width": 2, "solved": 0, "correct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "seconds": 0.41, "t": 6.4}
