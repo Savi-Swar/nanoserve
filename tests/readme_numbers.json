@@ -268,7 +268,10 @@
     "max(j('results/plain_t4_parity_vllm_first.json')['args']['concurrency'])",
     "j('results/draftk/score_v3/draftk_score_t4_c4_vllm_first.json')['args']['concurrency'][0]",
     "rx('server/kernels/lora_delta.py', r'DEFAULT_CFG = \\{[^}]*\"num_warps\": (\\d+)')",
-    "rx('scripts/gpu_run.py', r'\\\"--rates\\\",\\s+\\\"(\\d+)\\\",\\s+\\\"8\\\",\\s+\\\"16\\\",\\s+\\\"--n\\\",\\s+\\\"32\\\",\\s+\\\"--max-tokens\\\",\\s+\\\"48\\\"')"
+    "rx('scripts/gpu_run.py', r'\\\"--rates\\\",\\s+\\\"(\\d+)\\\",\\s+\\\"8\\\",\\s+\\\"16\\\",\\s+\\\"--n\\\",\\s+\\\"32\\\",\\s+\\\"--max-tokens\\\",\\s+\\\"48\\\"')",
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['cores_per_socket']",
+    "rx('results/contention_arm_n2.txt', r'(?m)^\\s+(4)\\s+[\\d.]+')",
+    "j('results/contention_machines.json')['machines']['x86_xeon_6975p']['cpus']"
    ],
    "fmt": "{:.0f}"
   },
@@ -283,13 +286,15 @@
     "rx('results/ttft_prediction_t4.md', r'logits_to_keep=1`\\): minus (\\d+) to')",
     "sum(c['batch']-c['rows_equal'] for c in j('results/gprefill_check_t4_s1.json')['cells'])",
     "j('results/draftk/score_v3/draftk_score_t4_c1_vllm_first.json')['args']['runs']",
-    "j('results/rl_s5_t4/summary.json')['part3']['best_window'][0]"
+    "j('results/rl_s5_t4/summary.json')['part3']['best_window'][0]",
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['runs']"
    ],
    "fmt": "{:.0f}",
    "round": [
     "up",
     "up",
     "up",
+    null,
     null,
     null,
     null,
@@ -815,7 +820,8 @@
     "rx(S, r'net LOSS at batch>=(\\d+)')",
     "rx('results/ttft_prediction_t4.md', r'Tokenize once per request: minus (\\d+) to')",
     "j('results/rl_s5_t4/summary.json')['part3']['width']",
-    "j('results/kernel_bench.json')['kv_heads']"
+    "j('results/kernel_bench.json')['kv_heads']",
+    "j('results/contention_machines.json')['machines']['x86_xeon_6975p']['cores_per_socket']"
    ],
    "fmt": "{:.0f}"
   },
@@ -993,20 +999,13 @@
    "fmt": "{:.0f}"
   },
   {
-   "text": "427.7",
-   "expr": "rx('results/contention.txt', r'(?m)^\\s+1\\s+[\\d.]+\\s+([\\d.]+)')",
-   "fmt": "{:.1f}"
-  },
-  {
    "text": "4.1",
    "expr": [
-    "rx('results/contention.txt', r'(?m)^\\s+8\\s+[\\d.]+\\s+([\\d.]+)')",
     "min([j('results/metal_study.json')['env']['swap_used_mb'], j('results/weight_quant.json')['environment']['swap_used_mb'], j('results/constrained_suite.json')['environment']['swap_used_mb']])/1024",
     "min(j('results/metal_study.json')['env']['swap_used_mb'], j('results/spec_draft.json')['environment']['swap_used_mb'], j('results/weight_quant.json')['environment']['swap_used_mb'], j('results/constrained_suite.json')['environment']['swap_used_mb'])/1024"
    ],
    "fmt": "{:.1f}",
    "round": [
-    null,
     "none: swap in use at start, machine state descriptor",
     "none: swap in use at start, machine state descriptor"
    ]
@@ -2579,9 +2578,15 @@
   },
   {
    "text": "8.2",
-   "expr": "j('results/weight_quant_3b.json')['environment']['swap_used_mb']/1024",
+   "expr": [
+    "j('results/weight_quant_3b.json')['environment']['swap_used_mb']/1024",
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['mutex']['min']"
+   ],
    "fmt": "{:.1f}",
-   "round": "none: host swap in use, environment"
+   "round": [
+    "none: host swap in use, environment",
+    null
+   ]
   },
   {
    "text": "29.6",
@@ -3359,9 +3364,15 @@
   },
   {
    "text": "116.2",
-   "expr": "j('results/gemv_check_t4_gemv_small.json')['results'][1]['variants']['merge_gemv']['tok_s']['mean']",
+   "expr": [
+    "j('results/gemv_check_t4_gemv_small.json')['results'][1]['variants']['merge_gemv']['tok_s']['mean']",
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['treiber']['min']"
+   ],
    "fmt": "{:.1f}",
-   "round": "down"
+   "round": [
+    "down",
+    null
+   ]
   },
   {
    "text": "214.1",
@@ -4789,13 +4800,15 @@
    "expr": [
     "rx('results/pr22_colab_t4.md', r'spreads up to ([\\d.]+)%')",
     "100*(j('results/draftk/outcome.json')['sessions']['version 3 (scored)']['items']['4']['step_ms_c1_mean']['nanoserve']/j('results/draftk/outcome.json')['sessions']['version 3 (scored)']['items']['4']['step_ms_c1_mean']['vllm']-1)",
-    "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['hotswap_kat']['cost']"
+    "100*j('results/lora_swap_t4/summary.json')['session']['conditions']['hotswap_kat']['cost']",
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['naive_cas']['min']"
    ],
    "fmt": "{:.1f}",
    "round": [
     null,
     "up",
-    "up"
+    "up",
+    null
    ]
   },
   {
@@ -5462,9 +5475,15 @@
   },
   {
    "text": "6.7",
-   "expr": "100*(j('results/draftk/outcome.json')['sessions']['version 2']['items']['4']['step_ms_c1_mean']['nanoserve']/j('results/draftk/outcome.json')['sessions']['version 2']['items']['4']['step_ms_c1_mean']['vllm']-1)",
+   "expr": [
+    "100*(j('results/draftk/outcome.json')['sessions']['version 2']['items']['4']['step_ms_c1_mean']['nanoserve']/j('results/draftk/outcome.json')['sessions']['version 2']['items']['4']['step_ms_c1_mean']['vllm']-1)",
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['naive_cas']['max']"
+   ],
    "fmt": "{:.1f}",
-   "round": "up"
+   "round": [
+    "up",
+    null
+   ]
   },
   {
    "text": "84.5",
@@ -6762,6 +6781,44 @@
    "expr": "(rx(S, r'(?m)^\\s+paged_fused_graph\\s+([\\d.]+) tok/s')-0.05)/(rx(S, r'(?m)^\\s+naive\\s+([\\d.]+) tok/s')+0.05)",
    "fmt": "{:.1f}",
    "round": "down"
+  },
+  {
+   "text": "10.3",
+   "expr": [
+    "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['mutex']['max']",
+    "j('results/contention_machines.json')['machines']['x86_xeon_6975p']['threads']['4']['treiber_over_mutex_lowest']"
+   ],
+   "fmt": "{:.1f}",
+   "round": [
+    null,
+    "down"
+   ]
+  },
+  {
+   "text": "117.2",
+   "expr": "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['treiber']['max']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "11.2",
+   "expr": "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['4']['treiber_over_mutex_lowest']",
+   "fmt": "{:.1f}",
+   "round": "down"
+  },
+  {
+   "text": "117.9",
+   "expr": "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['1']['naive_cas']['min']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "120.8",
+   "expr": "j('results/contention_machines.json')['machines']['arm_neoverse_n2']['threads']['1']['naive_cas']['max']",
+   "fmt": "{:.1f}"
+  },
+  {
+   "text": "68.0",
+   "expr": "rx('results/contention.txt', r'(?m)^\\s+8\\s+([\\d.]+)')",
+   "fmt": "{:.1f}"
   }
  ]
 }

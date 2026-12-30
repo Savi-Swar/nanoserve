@@ -133,6 +133,48 @@ mutex at 8 threads. It was promoted into `TreiberFreeList` on those numbers;
 the naive loop stays in the bench so the collapse remains reproducible. The
 differential tests pass unchanged, since backoff alters timing, not order.
 
+### 2026-12-30: the bench on machines that name themselves
+
+The table above is the first run, and `results/contention.txt` does not say
+what machine it ran on. `scripts/contention_machine.sh` prints the CPU, the OS
+and the compiler, then runs the bench five times. It ran once on a
+GitHub-hosted ARM runner and twice on x86 runners (two virtual machines of the
+same CPU model; the first of the two was typed by hand before the script
+existed, with the same build line). All three are 4-CPU virtual machines on
+Ubuntu 24.04 with GCC 13.3, so 8 threads is two threads per CPU.
+`bench/contention_summary.py` writes `results/contention_machines.json` from
+the three outputs.
+
+Each cell is the range over that machine's runs (5 on ARM, 10 on x86) of the
+bench's median-of-5 figure, in Mops/s. The last column is the lowest ratio the
+printed figures allow: the stack's lowest figure at the lower edge of its
+rounding over the mutex list's highest at its upper edge.
+
+| machine | threads | mutex | naive CAS | Treiber + backoff | Treiber over mutex, at least |
+|---------|---------|-------|-----------|-------------------|------------------------------|
+| ARM, Neoverse-N2, 4 cores | 1 | 58.2 to 63.3 | 117.9 to 120.8 | 120.4 to 121.7 | 1.8x |
+| ARM, Neoverse-N2, 4 cores | 2 | 4.1 to 13.2 | 15.1 to 25.4 | 118.8 to 120.3 | 8.9x |
+| ARM, Neoverse-N2, 4 cores | 4 | 8.2 to 10.3 | 5.9 to 6.7 | 116.2 to 117.2 | 11.2x |
+| ARM, Neoverse-N2, 4 cores | 8 | 8.0 to 8.8 | 5.7 to 6.7 | 113.2 to 114.9 | 12.7x |
+| x86, Xeon 6975P-C, 2 cores × 2 | 1 | 57.6 to 78.3 | 108.0 to 108.5 | 107.8 to 109.1 | 1.3x |
+| x86, Xeon 6975P-C, 2 cores × 2 | 2 | 2.8 to 9.7 | 4.8 to 7.7 | 105.5 to 107.6 | 10.8x |
+| x86, Xeon 6975P-C, 2 cores × 2 | 4 | 7.3 to 9.4 | 4.4 to 9.7 | 98.3 to 100.7 | 10.3x |
+| x86, Xeon 6975P-C, 2 cores × 2 | 8 | 9.6 to 11.5 | 4.5 to 7.4 | 93.5 to 96.4 | 8.0x |
+
+- The shape of the first run holds: the naive loop matches the backoff version
+  on one thread and collapses under contention, and the backoff version stays
+  within 7.1% of its one-thread figure on ARM and within 14.4% on x86 (its
+  lowest printed figure at the lower edge of its rounding against its highest
+  one-thread figure at the upper edge).
+- The gap to the mutex list is wider than the first run's 5.4x. On these
+  Linux virtual machines the mutex list falls to 13.2 Mops/s or less at 2
+  threads and above, where the first run's held 68.0 or more. Nothing here
+  says why; the first run's machine and its mutex implementation are not
+  recorded.
+- These are shared virtual machines with no core pinning, and the x86 one has
+  two physical cores. The figures are what the bench printed there, not a
+  claim about another machine.
+
 The latency harness (`bench/latency_study.py`) follows the rules that the
 benchmarking literature keeps having to re-teach:
 
