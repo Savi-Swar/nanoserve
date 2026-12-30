@@ -216,8 +216,34 @@ def test_the_scale_sentences_are_dated_and_point_at_december():
     assert (
         "It does not describe the engine since: the December same-session rows at "
         "the top run from 95% to 1.055 times vLLM's tok/s at 1.5B on short prompts "
-        "and 1.00x to 1.01x at 7B on an L4, and no 3B comparison has been run since"
+        "and 0.99x to 1.01x at 7B on an L4, and no 3B comparison has been run since"
     ) in FLAT
+    # the 7B range covers both workloads at both concurrencies, in both orders
+    s = j("results/l4_pack_attn/summary.json")
+    ratios = [
+        s[w][c][o]["d_vs_vllm"]["ratio"]
+        for w in ("headline_pp", "short_pp")
+        for c in ("8", "32")
+        for o in ("vllm_first", "nanoserve_first")
+    ]
+    assert len(ratios) == 8
+    assert [f"{int(x * 100) / 100:.2f}" for x in (min(ratios), max(ratios))] == [
+        "0.99",
+        "1.01",
+    ]
+    assert max(ratios[0:2] + ratios[4:6]) < 1  # concurrency 8: vLLM ahead
+    assert "at concurrency 8, 0.99x on both workloads" in row("7B on one GPU vs vLLM")
+    # the 1.5B range: the lowest short-prompt cell to the concurrency-1 lead
+    cells = j("results/fused_default/summary.json")["session"]["cells"]
+    low = min(
+        cells[c][o]["default_over_vllm"]
+        for c in ("1", "8", "32")
+        for o in ("vllm_first", "nanoserve_first")
+    )
+    lead = j("results/gemv_c1/summary.json")["session"]["cells"]["1"]
+    high = min(lead[o]["gemv_over_vllm"] for o in ("vllm_first", "nanoserve_first"))
+    assert (int(low * 100), f"{int(high * 1000) / 1000:.3f}") == (95, "1.055")
+    assert "95% to 1.055 times vLLM's tok/s at 1.5B on short prompts" in FLAT
     assert (
         "- **At 3B vLLM was well ahead in the one comparison made there, with the "
         "engine as it was on 2026-08-31; at 0.5B parity is not excluded.**"

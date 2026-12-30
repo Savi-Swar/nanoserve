@@ -992,7 +992,7 @@ naive (summary.txt).
   consistent with what remained at scale being kernel quality rather than
   per-step overhead. It does not describe the engine since: the December
   same-session rows at the top run from 95% to 1.055 times vLLM's tok/s at
-  1.5B on short prompts and 1.00x to 1.01x at 7B on an L4, and no 3B
+  1.5B on short prompts and 0.99x to 1.01x at 7B on an L4, and no 3B
   comparison has been run since
   ([results/scale_serve.json](results/scale_serve.json),
   [results/scale_serve_predictions.json](results/scale_serve_predictions.json)).
