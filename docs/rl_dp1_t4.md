@@ -131,3 +131,29 @@ no step-100 evaluation, and the run is "not measured".
 - **One sample per problem** in the sampled evaluation, as the paper's
   evaluation runs it. A sampled score moves from run to run; the three
   seeds and the interval are what bound it.
+
+## Corrections before the run (2026-12-30)
+
+A verifier's read found these before any session ran. The text above
+stays as pushed; where it differs, this section holds.
+
+- **Budget.** The kernel's hard stop is 60 s after its session cap, at
+  14,940 s, so a session can use up to 4.15 h, and the three seeds at most
+  12.5 h of a week's 15 h. The text above rounds 14,880 s (4.133 h) down to
+  4.1 h, and a cap rounds up. The ledger rows use 4.15 h.
+- **The deadline.** Training's 11,700 s clock starts before the step-0
+  evaluations and is checked after each step, so the step-100 evaluations
+  have the 15 min above less up to one step. At the top of the step band,
+  115 s, 99 steps and the step-0 evaluations take about 11,500 s; a step
+  mean above about 116 s ends the run before step 100, and the run is
+  "not measured".
+- **Session 2's MATH-500 lengths** ran 355.8 to 420.4 tokens: 355 to 421,
+  not 356 to 420.
+- **Checks added; no band, item or verdict changed.** Item 8's six
+  evaluations must each score the set's full size (1,319 and 500) and
+  record the settings they ran at (greedy: temperature 0 and top-p 1;
+  sampled: temperature 1.0 and top-p 0.95). rl.run now writes both into
+  every evaluation record. A pooled mean needs the full set from all three
+  seeds. The kernel stops a session whose dry part does not write its six
+  evaluations (both sets greedy at steps 0 and 2, sampled at step 2) at
+  those settings, before the train part starts.

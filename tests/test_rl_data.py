@@ -58,6 +58,10 @@ L14_ROWS = [
         " your answer as a common fraction.",
         "gt_answer": "\\frac{1}{5}",
     },
+    {  # a ground truth written the other way, normalized on reading
+        "question": "What is $\\frac{2}{10}$ in lowest terms?",
+        "gt_answer": "\\dfrac{1}{5}",
+    },
 ]
 
 
@@ -69,6 +73,8 @@ def test_math_l14_rows_become_problems_with_math_answers():
         tasks.math_normalize(r["gt_answer"]) for r in L14_ROWS
     ]
     assert probs[2].answer == tasks.math_normalize("\\frac{1}{5}")
+    # the reading normalizes: \\dfrac is stored as \\frac
+    assert probs[3].answer == probs[2].answer != L14_ROWS[3]["gt_answer"]
     # the MATH checker credits a boxed or last-number answer against them
     assert tasks.math_reward("so $r = \\boxed{\\frac{1}{5}}$", probs[2]) == 1.0
     assert tasks.math_reward("The remainder is 0.", probs[0]) == 1.0
@@ -83,8 +89,13 @@ def test_math_l14_pins_the_release_file_and_its_size():
 
 
 def test_math_l14_refuses_other_bytes(tmp_path, monkeypatch):
-    pytest.importorskip("pyarrow")
+    # runs without pyarrow: the bytes are checked before it is imported
+    import sys
+
     import huggingface_hub
+
+    monkeypatch.setitem(sys.modules, "pyarrow", None)
+    monkeypatch.setitem(sys.modules, "pyarrow.parquet", None)
 
     f = tmp_path / "train.parquet"
     f.write_bytes(b"not the pinned file")

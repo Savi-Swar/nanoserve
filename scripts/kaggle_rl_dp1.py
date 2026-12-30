@@ -67,6 +67,12 @@ LR = "3e-6"
 EVAL_AT = "0,100"  # greedy: the paper's baseline decoding, and step 100's
 SAMPLED_AT = "100"  # the paper's decoding for its trained rows
 TOP_P = "0.95"
+# the dry part's evaluations, (step, set, temperature, top-p): both sets
+# greedy at steps 0 and 2 and sampled at step 2, as the scored run's are
+DRY_EVALS = {
+    *((st, n, 0.0, 1.0) for st in (0, 2) for n in ("gsm8k", "math500")),
+    *((2, f"{n}_sampled", 1.0, float(TOP_P)) for n in ("gsm8k", "math500")),
+}
 PYARROW = "pyarrow==27.0.0"
 # training stops itself here (rl.run --deadline-s), leaving the cap room for
 # the four evaluations after the last step taken
@@ -241,6 +247,14 @@ def dry_args(d: str, common: str) -> str:
     )
 
 
+def dry_ok(dres: dict) -> bool:
+    """The dry part returned 0, took its 2 steps and wrote exactly its six
+    evaluations at their settings; anything else stops the session before
+    a 3 h train part that the scorer would call "not measured"."""
+    got = {tuple(e) for e in dres.get("evals") or []}
+    return dres.get("rc") == 0 and dres.get("steps") == 2 and got == DRY_EVALS
+
+
 def run_part(name: str, args: str, model_path: str, extra: dict | None = None) -> dict:
     t = time.time()
     smi_start = smi_now()
@@ -386,10 +400,11 @@ def main() -> int:
         dres = run_part("dry", dry_args(dd, common), model_path)
         dres["steps"] = len(jsonl(f"{dd}/steps.jsonl"))
         dres["evals"] = sorted(
-            {(e["step"], e["set"]) for e in jsonl(f"{dd}/evals.jsonl")}
+            [e["step"], e["set"], e.get("temperature"), e.get("top_p")]
+            for e in jsonl(f"{dd}/evals.jsonl")
         )
         emit("dry", dres)
-        if dres["rc"] != 0 or dres["steps"] != 2:
+        if not dry_ok(dres):
             raise SystemExit(f"dry part failed: {dres}")
         d = f"{OUT}/train"
         dl = deadline_for(cap("train"))

@@ -86,10 +86,43 @@ def _reward(name: str, train_set: str = "gsm8k"):
     raise ValueError(name)
 
 
+def build_sets(args, source=None):
+    """(training problems, {eval name: (problems, checker)}): the training set
+    and the evaluation sets, each under args.prompt's template. ``source`` is
+    rl.data unless a test passes its own loaders."""
+    from rl import data, tasks
+
+    source = source or data
+    raw = source.math_l14() if args.train_set == "math_l14" else source.gsm8k("train")
+    train_set = tasks.with_template(raw, args.prompt)
+    evals = {
+        "gsm8k": (
+            tasks.with_template(source.gsm8k("test"), args.prompt),
+            lambda t, p: tasks.exact_reward(t, p),
+        )
+    }
+    if args.math500:
+        evals["math500"] = (
+            tasks.with_template(source.math500(), args.prompt),
+            tasks.math_reward,
+        )
+    if args.eval_limit:
+        evals = {k: (v[0][: args.eval_limit], v[1]) for k, v in evals.items()}
+    return train_set, evals
+
+
+def eval_settings(args, base: str, sampled: bool) -> tuple[str, float, float]:
+    """(record name, temperature, top-p) of one evaluation: greedy under the
+    set's own name, or sampled under <name>_sampled."""
+    if sampled:
+        return f"{base}_sampled", args.sample_temperature, args.sample_top_p
+    return base, 0.0, 1.0
+
+
 def cmd_train(args) -> int:
     from transformers import AutoModelForCausalLM
 
-    from rl import data, evaluate, tasks, train
+    from rl import evaluate, train
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -136,23 +169,7 @@ def cmd_train(args) -> int:
         trainer.add_backend("hf", _backend("hf", hf_engine, args), hf_engine)
         names = ("main", "hf", "hf", "main")
         schedule = [names[(s // args.block) % 4] for s in range(args.alternate_steps)]
-    train_set = tasks.with_template(
-        data.math_l14() if args.train_set == "math_l14" else data.gsm8k("train"),
-        args.prompt,
-    )
-    evals = {
-        "gsm8k": (
-            tasks.with_template(data.gsm8k("test"), args.prompt),
-            lambda t, p: tasks.exact_reward(t, p),
-        )
-    }
-    if args.math500:
-        evals["math500"] = (
-            tasks.with_template(data.math500(), args.prompt),
-            tasks.math_reward,
-        )
-    if args.eval_limit:
-        evals = {k: (v[0][: args.eval_limit], v[1]) for k, v in evals.items()}
+    train_set, evals = build_sets(args)
     eval_at = {int(s) for s in args.eval_at.split(",") if s != ""}
     sampled_at = {int(s) for s in args.sampled_at.split(",") if s != ""}
     save_at = {int(s) for s in args.save_at.split(",") if s != ""}
@@ -175,7 +192,7 @@ def cmd_train(args) -> int:
         if ev_sync is not None:
             ev_sync.sync()
         for base, (probs, fn) in evals.items():
-            name = f"{base}_sampled" if sampled else base
+            name, temperature, top_p = eval_settings(args, base, sampled)
             res = evaluate.evaluate(
                 ev_backend,
                 engine.tokenizer,
@@ -183,13 +200,15 @@ def cmd_train(args) -> int:
                 fn,
                 name,
                 args.eval_tokens,
-                temperature=args.sample_temperature if sampled else 0.0,
-                top_p=args.sample_top_p if sampled else 1.0,
+                temperature=temperature,
+                top_p=top_p,
             )
             lo, hi = evaluate.bootstrap_ci(res.correct)
             rec = {
                 "step": step,
                 "set": name,
+                "temperature": temperature,
+                "top_p": top_p,
                 "accuracy": res.accuracy,
                 "ci95": [lo, hi],
                 "n": len(res.correct),

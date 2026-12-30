@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import pathlib
 import shutil
 
@@ -18,6 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/rl_dp1_t4.md"
 S2 = ROOT / "results/rl_s2_t4"
 SHA = "c" * 40
+PUSHED_SHA256 = "221ecc9de016ddf220c1ae10066cd90551dc7efc52248687eded8de78ac8f16a"
 
 
 def _real() -> list[dict]:
@@ -35,6 +37,8 @@ def _as_dp1(runs: list[dict], sampled_shift: float = -0.05) -> list[dict]:
         r["config"]["args"].update(s.CONFIG)
         extra = []
         for e in r["evals"]:
+            # rl.run records each evaluation's settings since D-P-1
+            e["temperature"], e["top_p"] = s.GREEDY
             if e["step"] == 100:
                 c = list(e["correct"])
                 drop = round(-sampled_shift * len(c))
@@ -42,7 +46,8 @@ def _as_dp1(runs: list[dict], sampled_shift: float = -0.05) -> list[dict]:
                     c[i] = 0
                 extra.append(
                     {**e, "set": f"{e['set']}_sampled", "correct": c,
-                     "accuracy": sum(c) / len(c)}
+                     "accuracy": sum(c) / len(c), "temperature": 1.0,
+                     "top_p": 0.95}
                 )  # fmt: skip
         r["evals"] += extra
     return out
@@ -211,7 +216,10 @@ def test_the_session_2_figures_the_doc_quotes():
         e["mean_len"] for i in s.SEEDS for e in s.load_dir(str(S2 / f"seed{i}"))["evals"]
         if e["set"] == "math500"
     ]  # fmt: skip
-    assert (round(min(m5)), round(max(m5))) == (356, 420)
+    assert (round(min(m5)), round(max(m5))) == (356, 420)  # as first pushed
+    # the correction: a range rounded outward
+    assert (math.floor(min(m5)), math.ceil(max(m5))) == (355, 421)
+    assert (round(min(m5), 1), round(max(m5), 1)) == (355.8, 420.4)
     g100 = sorted(x["accuracy"]["100/gsm8k"] for x in out["seeds"])
     m100 = sorted(x["accuracy"]["100/math500"] for x in out["seeds"])
     assert [round(x, 3) for x in (g100[0], g100[-1], m100[0], m100[-1])] == [
@@ -225,6 +233,7 @@ def test_the_session_2_figures_the_doc_quotes():
     for text in (
         "averaged 29 s of rollout and 40 s of training (69 s in all) at 242 tokens",
         "averaged 356 to 420 tokens",
+        "ran 355.8 to 420.4 tokens: 355 to 421, not 356 to 420",
         "reached 0.519 to 0.540",
         "reached 0.248 to 0.260",
         "base model scored 0.381 and 0.168",
@@ -325,6 +334,19 @@ def test_the_kernel_budget_is_the_docs():
     assert f"at most {3 * k.SESSION_S / 3600:.1f} h of a week's 15 h" in doc
     assert "setup 20 min, tests 8 min, the dry part 10 min and training 210 min" in doc
     assert k.SETUP_S == 20 * 60
+    # the correction: the hard stop, rounded up as a cap
+    assert k.HARD_S == k.SESSION_S + 60 == 14940
+    assert (
+        f"at {k.HARD_S:,} s, so a session can use up to {_up(k.HARD_S / 3600, 2)} h"
+        in doc
+    )
+    assert f"at most {_up(3 * k.HARD_S / 3600, 1)} h of a week's 15 h" in doc
+    assert "4.15 h" in doc and "12.5 h" in doc
+
+
+def _up(x: float, places: int) -> str:
+    q = 10**places
+    return f"{math.ceil(round(x * q, 9)) / q:.{places}f}"
 
 
 def test_the_kernel_reads_the_math_split_and_tests_this_session():
@@ -360,3 +382,156 @@ def test_the_pins_the_doc_states():
         tasks.SIMPLE_TEMPLATE
         == "Question:\n{question}\nAnswer:\nLet's think step by step.\n"
     )
+
+
+# survivors of the first read, each pinned by a field changed on its own
+
+
+def _step0_ci(runs, seed, ci):
+    for e in runs[seed]["evals"]:
+        if (e["step"], e["set"]) == (0, "math500"):
+            e["ci95"] = list(ci)
+
+
+def _set_acc(runs, seed, step, name, k):
+    for e in runs[seed]["evals"]:
+        if (e["step"], e["set"]) == (step, name):
+            e["correct"] = [1] * k + [0] * (e["n"] - k)
+            e["accuracy"] = k / e["n"]
+
+
+def test_item_5_needs_step_100_strictly_above_the_step_0_interval():
+    runs = _as_dp1(_real())
+    acc = s._eval(runs[1]["evals"], 100, "math500")["accuracy"]
+    _step0_ci(runs, 1, (acc - 0.05, acc))  # equal to the high end: not above
+    out = s.score(runs)
+    assert not out["seeds"][1]["improved"] and not out["items"]["5"]
+    _step0_ci(runs, 1, (acc - 0.05, acc + 0.01))  # inside the interval
+    assert not s.score(runs)["items"]["5"]
+    _step0_ci(runs, 1, (acc - 0.05, acc - 0.002))
+    out = s.score(runs)
+    assert out["seeds"][1]["improved"] and out["items"]["5"]
+    # one seed short fails the item, though the other two improved
+    _step0_ci(runs, 2, (0.1, 0.9))
+    out = s.score(runs)
+    assert [x["improved"] for x in out["seeds"]] == [True, True, False]
+    assert not out["items"]["5"]
+
+
+def test_item_6_needs_both_sets_in_their_bands():
+    runs = _as_dp1(_real())
+    assert s.score(runs)["items"]["6"]
+    for i in s.SEEDS:  # GSM8K's base mean 0.45, above its band; MATH-500's stays
+        _set_acc(runs, i, 0, "gsm8k", 594)
+    out = s.score(runs)
+    assert _within_base(out, "math500") and not _within_base(out, "gsm8k")
+    assert not out["items"]["6"]
+
+
+def _within_base(out, name):
+    return s._within(out["means"][f"0/{name}"]["mean"], s.BASE_BANDS[name])
+
+
+@pytest.mark.parametrize(("share", "collapsed"), [(0.49, True), (0.51, False)])
+def test_item_7_collapse_is_half_the_best_five_step_reward(share, collapsed):
+    runs = _as_dp1(_real())
+    st = runs[0]["steps"]
+    for x in st:
+        x["reward_mean"] = 0.2
+    for x in st[10:15]:
+        x["reward_mean"] = 1.0
+    for x in st[90:100]:
+        x["reward_mean"] = share
+    out = s.score(runs)
+    assert out["seeds"][0]["best5_reward"] == pytest.approx(1.0)
+    assert out["seeds"][0]["collapsed"] is collapsed
+    assert out["items"]["7"] is not collapsed
+
+
+def test_item_8_needs_the_pinned_commit_and_the_three_seeds():
+    runs = _as_dp1(_real())
+    for r in runs:  # one commit everywhere, but not the one the kernel pinned
+        r["setup"]["sha_pinned"] = "f" * 40
+    out = s.score(runs)
+    assert not any(x["complete"] for x in out["seeds"]) and not out["items"]["8"]
+    runs = _as_dp1(_real())
+    runs[2]["train"]["seed"] = 0  # seed 0 twice, seed 2 never
+    out = s.score(runs)
+    assert all(x["complete"] for x in out["seeds"])  # each session ran as planned
+    assert not out["items"]["8"] and out["verdict"] == "not measured"
+
+
+@pytest.mark.parametrize("change", ["n", "short", "temperature", "top_p", "greedy"])
+def test_every_evaluation_scores_its_full_set_at_its_settings(change):
+    runs = _as_dp1(_real())
+    e = next(
+        x for x in runs[0]["evals"] if (x["step"], x["set"]) == (100, "math500_sampled")
+    )
+    g = next(x for x in runs[0]["evals"] if (x["step"], x["set"]) == (0, "gsm8k"))
+    if change == "n":
+        e["n"] = 499
+    elif change == "short":  # fewer problems everywhere: not the full set
+        for r in runs:
+            for x in r["evals"]:
+                if x["set"] == "math500_sampled":
+                    x["correct"] = x["correct"][:400]
+                    x["n"] = 400
+    elif change == "temperature":
+        e["temperature"] = 0.0
+    elif change == "top_p":
+        e["top_p"] = 1.0
+    elif change == "greedy":
+        g["temperature"] = 1.0
+    out = s.score(runs)
+    assert not out["seeds"][0]["complete"] and not out["items"]["8"]
+    assert out["verdict"] == "not measured"
+    if change == "short":
+        assert out["means"]["100/math500_sampled"] is None
+
+
+def test_session_2s_record_is_still_scored_as_committed():
+    # session 2 recorded no settings: its greedy means are pooled, it is
+    # not complete, and its per-set sizes are the full ones
+    out = s.score(_real())
+    assert out["means"]["100/math500"]["n"] == s.N["math500"] == 500
+    assert out["means"]["0/gsm8k"]["n"] == s.N["gsm8k"] == 1319
+    assert not any(x["complete"] for x in out["seeds"])
+
+
+def _dry(evals, rc=0, steps=2):
+    return {"rc": rc, "steps": steps, "evals": sorted(list(e) for e in evals)}
+
+
+def test_the_dry_part_must_write_its_six_evaluations_at_their_settings():
+    from scripts import kaggle_rl_dp1 as k
+
+    six = sorted(k.DRY_EVALS)
+    assert six == [
+        (0, "gsm8k", 0.0, 1.0), (0, "math500", 0.0, 1.0),
+        (2, "gsm8k", 0.0, 1.0), (2, "gsm8k_sampled", 1.0, 0.95),
+        (2, "math500", 0.0, 1.0), (2, "math500_sampled", 1.0, 0.95),
+    ]  # fmt: skip
+    assert k.dry_ok(_dry(six))
+    assert not k.dry_ok(_dry(six, rc=1)) and not k.dry_ok(_dry(six, steps=1))
+    # the sampled evaluation never ran (keyed on the wrong step)
+    assert not k.dry_ok(_dry([e for e in six if "sampled" not in e[1]]))
+    # sampled evaluations written under the greedy names
+    renamed = [(st, n.removesuffix("_sampled"), t, p) for st, n, t, p in six]
+    assert not k.dry_ok(_dry(renamed))
+    # top-p not passed to the sampled evaluation
+    flat = [(st, n, t, 1.0 if "sampled" in n else p) for st, n, t, p in six]
+    assert not k.dry_ok(_dry(flat))
+    # an evaluation that records no settings
+    assert not k.dry_ok(_dry([(st, n, None, None) for st, n, *_ in six]))
+    # the kernel stops the session on a failed dry part
+    src = (ROOT / "scripts/kaggle_rl_dp1.py").read_text()
+    assert "if not dry_ok(dres):" in src
+
+
+def test_the_pushed_prediction_is_a_prefix_of_the_doc():
+    import hashlib
+
+    b = DOC.read_bytes()
+    pushed = b[:6956]  # docs/rl_dp1_t4.md as pushed at 55727674
+    assert hashlib.sha256(pushed).hexdigest() == PUSHED_SHA256
+    assert b[6956:].startswith(b"\n## Corrections before the run (2026-12-30)\n")

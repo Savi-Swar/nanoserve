@@ -41,6 +41,11 @@ BASE_BANDS = {"gsm8k": (0.30, 0.42), "math500": (0.09, 0.19)}
 # SimpleRL-Zoo (arXiv 2503.18892v3, Table 1), Qwen2.5-0.5B: before (greedy)
 # and after zero-RL training (temperature 1.0, top-p 0.95)
 PAPER = {"gsm8k": (0.367, 0.495), "math500": (0.158, 0.344)}
+# each set's full size: every evaluation scores all of it
+N = {"gsm8k": 1319, "math500": 500}
+# (temperature, top-p) each evaluation must record
+GREEDY = (0.0, 1.0)
+SAMPLED = (1.0, 0.95)
 COLLAPSE_LEN = 30  # item 7: session 1's collapse rule, over steps 90-99
 TAIL = range(90, 100)
 # the run's settings the prediction is about (train/config.json "args")
@@ -114,6 +119,18 @@ def _eval(evals: list[dict], step: int, name: str) -> dict | None:
     return None
 
 
+def _full(e: dict | None, name: str) -> bool:
+    """The evaluation scored the whole set, at the settings its name says."""
+    if e is None:
+        return False
+    base = name.removesuffix("_sampled")
+    want = SAMPLED if name.endswith("_sampled") else GREEDY
+    return (
+        e.get("n") == N[base] == len(e.get("correct") or [])
+        and (e.get("temperature"), e.get("top_p")) == want
+    )
+
+
 def _best5(rewards: list[float]) -> float:
     return max(
         (sum(rewards[i : i + 5]) / 5 for i in range(len(rewards) - 4)), default=0.0
@@ -151,6 +168,7 @@ def seed_report(run: dict) -> dict:
         and config_ok
         and len(steps) == STEPS
         and all(v is not None for v in acc.values())
+        and all(_full(_eval(evals, step, name), name) for step, name in EVALS)
     )
     return {
         "seed": train.get("seed", setup.get("seed")),
@@ -176,7 +194,8 @@ def pooled(runs: list[dict], step: int, name: str) -> dict | None:
     """The three-seed mean and its 95% interval: per problem, the mean of the
     three seeds' 0/1 scores, resampled over problems."""
     rows = [(_eval(r["evals"], step, name) or {}).get("correct") for r in runs]
-    if any(x is None for x in rows) or len({len(x) for x in rows}) != 1:
+    full = N[name.removesuffix("_sampled")]
+    if any(x is None or len(x) != full for x in rows):
         return None
     per = [sum(c) / len(c) for c in zip(*rows)]
     lo, hi = bootstrap_ci(per)

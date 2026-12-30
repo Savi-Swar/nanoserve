@@ -94,12 +94,15 @@ def math_l14_problems(rows) -> list[tasks.Problem]:
 
 def math_l14() -> list[tasks.Problem]:
     """MATH levels 1 to 4, SimpleRL-Zoo's training split for this model."""
-    import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
 
     repo, name, rev = MATH_L14
     p = hf_hub_download(repo, name, repo_type="dataset", revision=rev)
+    # the bytes are checked before pyarrow is imported, so a wrong file is
+    # refused wherever the check runs
     _checked(Path(p).read_bytes(), MATH_L14_SHA256, "MATH levels 1-4")
+    import pyarrow.parquet as pq
+
     rows = pq.read_table(p, columns=["question", "gt_answer"]).to_pylist()
     if len(rows) != MATH_L14_N:
         raise ValueError(f"MATH levels 1-4: {len(rows)} rows, pinned {MATH_L14_N}")
