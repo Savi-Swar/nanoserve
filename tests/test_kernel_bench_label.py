@@ -5,7 +5,7 @@ bench/kernel_bench.py times ``decode_attention``, the contiguous-KV kernel
 ``paged_decode_attention``, takes block tables and is not timed there. So
 every op-level speedup in the README and docs is attributed to the
 contiguous kernel, the README row's label says "contiguous KV", and the
-README states the figure as its two end points, each rounded down. If the
+paged kernel's own op-level timings are described as committed. If the
 bench ever times the paged kernel, this fails until the text follows.
 """
 
@@ -72,19 +72,16 @@ def _paragraphs(path: Path) -> list[str]:
     return [" ".join(p.split()) for p in re.split(r"\n\s*\n", path.read_text())]
 
 
-def _points() -> tuple[tuple[int, str], tuple[int, str]]:
-    """(batch, figure) at the minimum and the maximum, each rounded down as
-    tests/readme_numbers.json rounds them."""
+def _range() -> tuple[str, str]:
+    """The README's two ends: gains across batches, each a point claim,
+    so each rounds down as tests/readme_numbers.json rounds them."""
     rows = json.loads((ROOT / CITE).read_text())["rows"]
-    lo = min(rows, key=lambda r: r["split_speedup"])
-    hi = max(rows, key=lambda r: r["split_speedup"])
 
     def down(x: float) -> str:
         return f"{math.floor(10 * x) / 10:.1f}x"
 
-    return (lo["batch"], down(lo["split_speedup"])), (
-        hi["batch"],
-        down(hi["split_speedup"]),
+    return down(min(r["split_speedup"] for r in rows)), down(
+        max(r["split_speedup"] for r in rows)
     )
 
 
@@ -139,25 +136,13 @@ def test_the_op_level_table_heading_names_the_contiguous_kernel():
     assert "contiguous" in heading and "paged" not in heading.lower(), heading
 
 
-def test_the_readme_states_the_end_points_each_rounded_down():
-    """A range would have to round outward (its top up); the README states
-    the figure as its two end points instead, each a gain rounded down."""
-    (b_lo, lo), (b_hi, hi) = _points()
-    rows = json.loads((ROOT / CITE).read_text())["rows"]
-    batches = [r["batch"] for r in rows]
-    # the end points are the smallest and largest batch, as the text says
-    assert (b_lo, b_hi) == (min(batches), max(batches))
+def test_the_readme_states_the_range_each_end_rounded_down():
+    lo, hi = _range()
     readme = " ".join((ROOT / "README.md").read_text().split())
+    assert f"**{lo} to {hi} faster** at op level" in readme
     assert (
-        f"**{lo} faster at batch {b_lo}, {hi} at batch {b_hi}** at op level" in readme
+        f"contiguous-KV kernel is {lo} to {hi} faster than the PyTorch SDPA" in readme
     )
-    assert (
-        f"contiguous-KV kernel is {lo} faster than the PyTorch SDPA path at batch"
-        f" {b_lo} and {hi} at batch {b_hi}"
-    ) in readme
-    for path in DOCS:
-        text = " ".join(path.read_text().split())
-        assert f"{lo} to {hi}" not in text, path.name
 
 
 def test_every_citation_says_contiguous():
@@ -170,15 +155,37 @@ def test_every_citation_says_contiguous():
     assert {"README.md", "kernel.md"} <= set(cited)
 
 
-def test_the_paged_kernel_is_not_called_untimed():
-    """The paged kernel has op-level timings against other baselines
-    (results/verify_attn_bench_t4.json, results/fused_attn_micro_t4_*.json);
-    what no committed run has is this bench's SDPA-plus-repeat_kv baseline."""
+def test_the_paged_kernels_timings_are_described_as_committed():
+    """The paged kernel has op-level timings, against other baselines:
+    verify_attn_bench_t4's per_row (against SDPA over K/V gathered
+    beforehand) and fused_attn_micro's attn_only (alone in a CUDA graph).
+    Both producers time paged_decode_attention."""
     for path in DOCS:
         text = " ".join(path.read_text().split()).lower()
-        assert "has no op-level timing" not in text, path.name
+        assert "no op-level timing" not in text, path.name
+        assert "no committed run compares" not in text, path.name
+    verify = json.loads((ROOT / "results/verify_attn_bench_t4.json").read_text())
+    assert all({"per_row", "sdpa"} <= set(c["us"]) for c in verify["cells"])
+    micro = json.loads((ROOT / "results/fused_attn_micro_t4_short.json").read_text())
+    assert all(
+        any(k.startswith("attn_only_s") for k in r["ms_per_step"])
+        for r in micro["rows"]
+    )
+    for producer, key in (
+        ("bench/verify_attn_bench.py", "per_row"),
+        ("bench/fused_attn_bench.py", "attn_only"),
+    ):
+        src = (ROOT / producer).read_text()
+        assert key in src and "paged_decode_attention(" in src, producer
     readme = " ".join((ROOT / "README.md").read_text().split())
     assert (
-        "That bench does not time the paged kernel, and no committed run compares"
-        " the paged kernel with this SDPA-plus-repeat_kv baseline."
+        "That bench does not time the paged kernel. The paged kernel's op-level"
+        " timings are against SDPA over K/V gathered beforehand"
+        " ([results/verify_attn_bench_t4.json](results/verify_attn_bench_t4.json))"
+        " and alone in a CUDA graph"
     ) in readme
+    kernel_md = " ".join(
+        re.sub(r"(?m)^> ?", "", (ROOT / "docs/kernel.md").read_text()).split()
+    )
+    assert "`results/verify_attn_bench_t4.json`, `per_row`" in kernel_md
+    assert "`results/fused_attn_micro_t4_*.json`, `attn_only`" in kernel_md

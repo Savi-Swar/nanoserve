@@ -3,10 +3,11 @@
 > Status: the op-level table here is from an earlier run than
 > `results/kernel_bench.json`. Both time the contiguous-KV kernel
 > (`decode_attention`), and the README quotes the committed JSON for the
-> contiguous-KV kernel: 4.4x faster at batch 1 and 7.7x at batch 32. Neither
-> times the paged kernel (`paged_decode_attention`), and no committed run
-> compares it with this SDPA-plus-repeat_kv baseline. This file keeps the
-> design and the failed attempts.
+> contiguous-KV kernel: 4.4x to 7.7x. Neither times the paged kernel
+> (`paged_decode_attention`); its op-level timings are against SDPA over K/V
+> gathered beforehand (`results/verify_attn_bench_t4.json`, `per_row`) and
+> alone in a CUDA graph (`results/fused_attn_micro_t4_*.json`,
+> `attn_only`). This file keeps the design and the failed attempts.
 
 The 16%-of-vLLM gap in the original numbers had one owner: decode attention ran
 as `repeat_kv` copies plus unfused SDPA over a contiguous gather of the paged
