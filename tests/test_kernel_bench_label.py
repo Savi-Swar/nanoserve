@@ -189,3 +189,69 @@ def test_the_paged_kernels_timings_are_described_as_committed():
     )
     assert "`results/verify_attn_bench_t4.json`, `per_row`" in kernel_md
     assert "`results/fused_attn_micro_t4_*.json`, `attn_only`" in kernel_md
+
+
+UNTIMED = re.compile(
+    r"not (?:been )?timed|never timed|untimed|no op-level|"
+    r"(?:does|did|do)(?: not|n't) time",
+    re.I,
+)
+PAGED_KERNEL = re.compile(r"paged (?:kernel|one|decode|attention)", re.I)
+SCOPE = re.compile(r"\b(?:that run|that bench|this bench|neither)\b", re.I)
+
+
+def _plain_sentences(path: Path) -> list[str]:
+    """Every sentence, blockquote markers dropped, tables and headings kept."""
+    text = re.sub(r"(?m)^> ?", "", path.read_text())
+    out = []
+    for para in re.split(r"\n\s*\n", text):
+        out += re.split(r"(?<=[.;])\s", " ".join(para.split()))
+    return out
+
+
+def test_no_sentence_calls_the_paged_kernel_untimed_without_a_scope():
+    """The paged kernel has op-level timings, so a sentence that says it was
+    not timed must say by what: that run, that bench, or neither table."""
+    scoped = []
+    for path in DOCS:
+        for s in _plain_sentences(path):
+            if PAGED_KERNEL.search(s) and UNTIMED.search(s):
+                assert SCOPE.search(s), (path.name, s[:200])
+                scoped.append(path.name)
+    assert sorted(scoped) == ["README.md", "writeup.md"], scoped
+
+
+def test_the_writeup_bullet_names_both_kernels():
+    lines = (ROOT / "docs/writeup.md").read_text().splitlines()
+    (bullet,) = [x for x in lines if x.startswith("- Wrote ") and "Triton" in x]
+    assert bullet.startswith(
+        "- Wrote decode-attention kernels in Triton, contiguous and paged"
+    )
+    for path in DOCS:
+        assert not re.search(r"wrote a paged", path.read_text(), re.I), path.name
+
+
+def test_the_readme_paragraph_links_the_paged_timings():
+    (para,) = [
+        p
+        for p in _paragraphs(ROOT / "README.md")
+        if f"]({CITE})" in p and not p.startswith("|")
+    ]
+    for f in (
+        "results/verify_attn_bench_t4.json",
+        "results/fused_attn_micro_t4_short.json",
+    ):
+        assert f"]({f})" in para, f
+    assert para.count(f"]({CITE})") == 1
+
+
+def test_no_row_of_the_op_level_table_says_paged():
+    lines = (ROOT / "docs/kernel.md").read_text().splitlines()
+    i = next(n for n, x in enumerate(lines) if x.startswith("| B | sdpa+repeat_kv"))
+    rows = []
+    for x in lines[i:]:
+        if not x.startswith("|"):
+            break
+        rows.append(x)
+    assert len(rows) >= 7, rows  # head, rule, five batches
+    assert not any("paged" in r.lower() for r in rows), rows
