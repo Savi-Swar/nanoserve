@@ -916,13 +916,13 @@ def test_the_readme_quotes_the_committed_outcome():
     ]
     first = [x["ttft_p50_ms"][0] for x in t]
     rest = [v for x in t for v in x["ttft_p50_ms"][1:]]
-    # directions as tests/readme_numbers.json records them: vLLM's first
-    # TTFT down, its later ones up
+    # directions as tests/readme_numbers.json records them: vLLM is the
+    # baseline, so every one of its TTFTs rounds in its favour, down
     assert (
         f"falls from {directed(min(first), '{:.1f}', 'down')} to "
         f"{directed(max(first), '{:.1f}', 'down')} ms to "
-        f"{directed(min(rest), '{:.1f}', 'up')} to "
-        f"{directed(max(rest), '{:.1f}', 'up')} ms at concurrency 1" in readme
+        f"{directed(min(rest), '{:.1f}', 'down')} to "
+        f"{directed(max(rest), '{:.1f}', 'down')} ms at concurrency 1" in readme
     )
 
 
