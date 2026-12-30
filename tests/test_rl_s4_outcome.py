@@ -537,7 +537,7 @@ def test_the_readme_row():
     lo, hi = p2["shift_ci95"]
     assert lo <= 0 <= hi and p2["reading"] == "no shift"
     assert (
-        f"trained weights of just {p3['width']} adjacent layers in the first half,"
+        f"trained weights of just {p3['width']} adjacent layers starting in the first half,"
         " not a late window" in row
     )
     ev, ev2 = _evals(OUT), _evals(S2 / "seed0")
