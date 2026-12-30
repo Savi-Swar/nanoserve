@@ -475,7 +475,7 @@ LATER = {
         " rounding; not run by any pinned session",
     ),
     "bench/site.py": (
-        "f295db36d00524ad22c5fd266eefe344f923931a",
+        "e30372cf0d4b14786b5559c9c452e8effe3f1d8b",
         "the Pages build: targets read by recorded date, directed rounding;"
         " not run by any pinned session",
     ),
