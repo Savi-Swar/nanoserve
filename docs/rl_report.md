@@ -54,8 +54,10 @@ the answer decodable earlier, or only write it out better? The verdict is
   prediction was a late window of 4 or more layers.
 - **Read with the verdict (post hoc):** the retrain put 0.230 of its
   answers in a `\boxed{}`, against 0.961 for session 2's seed 0, at nearly
-  the same accuracy (0.529 against 0.527). So this describes a model that
-  did not learn session 2's answer format.
+  the same accuracy (0.529 against 0.527). Session 5, predicted before its
+  run, retrained under session 2's evaluation schedule: it boxed 0.967
+  (GSM8K 0.519), and the reading held, 5 of 5 items: no shift (13 to 13),
+  and half the gain from 2 first-half layers.
 
 **Speed inside the loop** (session 1, interleaved in both orders on the same
 weights; session 2's logs). Against Hugging Face `generate`, nanoserve's
@@ -72,6 +74,6 @@ Rollouts capped at 512 tokens. T4s that ran at their power cap. The speed
 ratios are against Hugging Face `generate`, not another engine.
 
 **Where each figure comes from.** docs/rl_s1_t4.md, docs/rl_s2_t4.md,
-docs/rl_s4_t4.md and docs/rl_dp3_systems.md, and their committed results
-under results/. tests/test_rl_report.py maps every number on this page to
+docs/rl_s4_t4.md, docs/rl_s5_t4.md and docs/rl_dp3_systems.md, and their
+committed results under results/. tests/test_rl_report.py maps every number on this page to
 one of those files.

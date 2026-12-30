@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs/rl_report.md"
 S2 = "results/rl_s2_t4/summary.json"
 S4 = "results/rl_s4_t4/summary.json"
+S5 = "results/rl_s5_t4/summary.json"
 S1 = "results/rl_s1_t4/summary.json"
 D3 = "results/rl_dp3_systems/systems.json"
 C2 = "results/rl_s2_t4/seed0/train/config.json"
@@ -48,6 +49,7 @@ MEANINGS: dict[str, list[tuple[str, str, str]]] = {
     "2": [
         ("literal", LABEL, ""),
         ("expr", f"-j('{S4}')['part2']['shift_ci95'][0]", "{:.0f}"),
+        ("expr", f"j('{S5}')['part3']['width']", "{:d}"),
     ],
     "3": [("expr", f"j('{S4}')['part3']['width']", "{:d}")],
     "4": [("expr", "s4.WIDTH_BAND[0]", "{:d}")],
@@ -56,7 +58,16 @@ MEANINGS: dict[str, list[tuple[str, str, str]]] = {
         ("expr", f"j('{S4}')['items_held']", "{:d}"),
     ],
     "10": [("expr", f"len(j('{S4}')['items'])", "{:d}")],
-    "13": [("expr", f"j('{S4}')['part2']['l90']['base']", "{:d}")],
+    "5": [
+        ("literal", "session 5's name, not a measurement", ""),
+        ("expr", f"j('{S5}')['items_held']", "{:d}"),
+        ("expr", f"len(j('{S5}')['items'])", "{:d}"),
+    ],
+    "13": [
+        ("expr", f"j('{S4}')['part2']['l90']['base']", "{:d}"),
+        ("expr", f"j('{S5}')['part2']['l90']['base']", "{:d}"),
+        ("expr", f"j('{S5}')['part2']['l90']['trained']", "{:d}"),
+    ],
     "14": [("expr", f"j('{S4}')['part2']['l90']['trained']", "{:d}")],
     "25": [("literal", LABEL, "")],
     "64": [("expr", f"j('{C2}')['cfg']['prompts']", "{:d}")],
@@ -93,6 +104,8 @@ MEANINGS: dict[str, list[tuple[str, str, str]]] = {
         ("expr", f"j('{S4}')['gsm8k']['step100']", "{:.3f}"),
         ("expr", f"j('{S2}')['gsm8k_step100_mean']", "{:.3f}"),
     ],
+    "0.967": [("expr", f"j('{S5}')['boxed']['100']", "{:.3f}")],
+    "0.519": [("expr", f"j('{S5}')['gsm8k']['step100']", "{:.3f}")],
     "0.527": [("expr", "ev2(0, 100, 'gsm8k')['accuracy']", "{:.3f}")],
     "1.86": [("expr", f"j('{S1}')['bench']['ratio_median']", "{:.2f}")],
     "1.71": [("expr", f"min(j('{S1}')['bench']['ratio_by_round'])", "{:.2f}")],
@@ -247,6 +260,21 @@ def test_the_prose_says_what_the_numbers_show():
     # the post hoc caveat stays beside the verdict, labelled
     assert "**Read with the verdict (post hoc):**" in page
     assert ev4(100)["boxed_rate"] < 0.5 < ev2(0, 100, "gsm8k")["boxed_rate"]
+    # session 5 settles it: a boxed retrain, every predicted item held, the
+    # same "no shift" and a first-half window
+    sm5 = j(S5)
+    assert sm5["verdict"] == "session 4's answer holds on a boxed model"
+    assert sm5["items_held"] == len(sm5["items"]) == 5
+    assert sm5["boxed"]["100"] >= 0.5
+    assert sm5["part2"]["reading"] == "no shift"
+    assert sm5["part3"]["best_window_start"] < s4.N_LAYERS // 2
+    l5 = sm5["part2"]["l90"]
+    assert (
+        f"(GSM8K {sm5['gsm8k']['step100']:.3f}), and the reading held,"
+        f" {sm5['items_held']} of {len(sm5['items'])} items: no shift"
+        f" ({l5['base']} to {l5['trained']})"
+    ) in page
+    assert "half the gain from 2 first-half layers" in page
     # the speed paragraph: the update is most of a nanoserve step
     il = j(S1)["inloop"]
     assert il["train_s_mean"]["nanoserve"] > il["rollout_s_mean"]["nanoserve"]
