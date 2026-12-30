@@ -507,7 +507,8 @@ paged variants; the paged one indexes the block pool through the block table
 directly, so the per-step gather is gone), with split-K flash-decoding for
 small batches and launch parameters swept on the T4 itself.
 
-Measured at T=2048: 4.8-8.0x over the SDPA path across B=1-32 at op level. In
+Measured at T=2048, the contiguous kernel ran 4.8-8.0x over the SDPA path
+across B=1-32 at op level; that run did not time the paged one. In
 the ladder, continuous_fused reaches 287 tok/s (10.5x naive, from 9.9x) and
 paged_fused erases paging's throughput penalty entirely: 274.5 vs 228.3 for
 gather-paged, while keeping the 68%->4% fragmentation win. The sharpest
@@ -654,9 +655,10 @@ scheduling, memory management, concurrency, and testing discipline):
 
 For an ML-infra / systems screener:
 
-- Wrote a paged-attention decode kernel in Triton (online softmax, native GQA,
-  block-table indexing, split-K flash-decoding with a fused merge): 5-8x over
-  the PyTorch SDPA path at op level, moving the measured decode-scaling knee
+- Wrote decode-attention kernels in Triton, contiguous and paged (online
+  softmax, native GQA, block-table indexing, split-K flash-decoding with a
+  fused merge): the contiguous kernel 5-8x over the PyTorch SDPA path at op
+  level, moving the measured decode-scaling knee
   from B~4 to beyond the testable range; token-exactness held via a tie-aware
   oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
   by batch, static buffers, replay-safe as sequences grow): the step fell 34

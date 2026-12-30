@@ -1,8 +1,13 @@
 # The decode-attention kernel
 
 > Status: the op-level table here is from an earlier run than
-> `results/kernel_bench.json`. The README quotes the committed JSON (4.5x to
-> 7.8x); this file keeps the design and the failed attempts.
+> `results/kernel_bench.json`. Both time the contiguous-KV kernel
+> (`decode_attention`), and the README quotes the committed JSON for the
+> contiguous-KV kernel: 4.4x to 7.7x. Neither times the paged kernel
+> (`paged_decode_attention`); its op-level timings are against SDPA over K/V
+> gathered beforehand (`results/verify_attn_bench_t4.json`, `per_row`) and
+> alone in a CUDA graph (`results/fused_attn_micro_t4_*.json`,
+> `attn_only`). This file keeps the design and the failed attempts.
 
 The 16%-of-vLLM gap in the original numbers had one owner: decode attention ran
 as `repeat_kv` copies plus unfused SDPA over a contiguous gather of the paged
@@ -28,7 +33,7 @@ the GPU starves. `NUM_SPLITS` programs share one (sequence, head), each
 reducing a chunk into partial `(m, l, acc)`; a second one-launch kernel merges
 the partials with the standard log-sum-exp combine.
 
-## Measured (T4, fp16, H=14, H_kv=2, D=64, T=2048)
+## Measured: the contiguous-KV kernel (T4, fp16, H=14, H_kv=2, D=64, T=2048)
 
 | B | sdpa+repeat_kv | kernel | splits | speedup |
 |---|---|---|---|---|
@@ -92,7 +97,7 @@ measured curve back on the roofline's shape.
 Decode on a T4 at short contexts is launch- and Python-bound before it is
 bandwidth-bound: a step is ~200 kernel launches plus the transformers Python
 stack, and the attention kernel is now a small slice of it. The ladder says
-the same thing: op-level the kernel wins 5-8x, end-to-end the fused engines
+the same thing: op-level the contiguous kernel wins 5-8x, end-to-end the fused engines
 gain ~5-20% because attention was one slice of the step. The next factor is
 not a better attention kernel; it is removing per-step launch and dispatch
 overhead (CUDA graphs) and the scheduler's Python (the C++ hot path).
