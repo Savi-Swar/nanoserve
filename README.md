@@ -952,8 +952,16 @@ naive (summary.txt).
   - It makes identical scheduling decisions to the Python scheduler, checked
     by hash over replayed traces.
   - It serves token-identical output through the C++ allocator.
-  - It has a lock-free allocator. Its naive CAS loop fell from 427.7 to 4.1
-    Mops/s at 8 threads, and a Treiber stack with backoff holds 365.5
+  - It has a lock-free allocator. On a GitHub-hosted ARM runner (Neoverse-N2,
+    4 cores, one thread per core), over 5 runs at 4 threads, a Treiber stack
+    with backoff held 116.2 to 117.2 Mops/s against a mutex freelist's 8.2 to
+    10.3, at least 11.2 times it. The naive CAS loop it replaced fell from
+    117.9 to 120.8 Mops/s at one thread to 5.9 to 6.7 at 4
+    ([results/contention_arm_n2.txt](results/contention_arm_n2.txt)). On an
+    x86 runner (Xeon 6975P-C, 2 cores, 4 hyperthreads), over ten runs, the
+    Treiber stack held at least 10.3 times the mutex freelist
+    ([summary](results/contention_machines.json)). The first run, on a
+    machine it did not record, measured 365.5 against 68.0 at 8 threads
     ([results/contention.txt](results/contention.txt),
     [docs/cpp.md](docs/cpp.md)).
 - **The kernel's latency claim survived the noise rule.** Over five runs on
