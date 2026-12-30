@@ -720,7 +720,8 @@ def readme_row() -> str:
     """The README row, from the committed files, rounded as
     tests/readme_numbers.json directs: the retrain's accuracy, boxed rate and
     best-window recovery are findings and round down; session 4's boxed rate
-    and the random sets are the comparison and round in their favour (up)."""
+    is the comparison and rounds in its favour (up); the random sets' range
+    rounds outward, so it contains every set (low end down, high end up)."""
     sm = _summary()
     p2, p3 = sm["part2"], sm["part3"]
     rr = p3["random_recoveries"]
@@ -745,7 +746,7 @@ def readme_row() -> str:
         f" weights of just {p3['width']} adjacent layers in the first half"
         f" (layers {bw[0]} and {bw[1]}). One run cannot tell the schedule from"
         f" chance | {len(rr)} random sets of {p3['width']} trained layers:"
-        f" {d3(min(rr), 'up')} to {d3(max(rr), 'up')} of the gain, against"
+        f" {d3(min(rr), 'down')} to {d3(max(rr), 'up')} of the gain, against"
         f" {d3(p3['best_window_recovery'], 'down')} for the best window |"
         " [rl_s5_t4.md](docs/rl_s5_t4.md) |"
     )

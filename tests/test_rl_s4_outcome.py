@@ -550,7 +550,10 @@ def test_the_readme_row():
     # the random sets are the comparison and round in their favour (up);
     # the best window's recovery is the finding and rounds down
     # (tests/readme_numbers.json)
-    rng = f"{directed(min(rr), '{:.3f}', 'up')} to {directed(max(rr), '{:.3f}', 'up')}"
+    # a stated range rounds outward, so it contains every random set
+    rng = (
+        f"{directed(min(rr), '{:.3f}', 'down')} to {directed(max(rr), '{:.3f}', 'up')}"
+    )
     best = directed(p3["best_window_recovery"], "{:.3f}", "down")
     assert (
         f"| {len(rr)} random sets of {p3['width']} trained layers:"

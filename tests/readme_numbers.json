@@ -6564,10 +6564,10 @@
    "round": "down"
   },
   {
-   "text": "0.378",
+   "text": "0.377",
    "expr": "min(j('results/rl_s4_t4/summary.json')['part3']['random_recoveries'])",
    "fmt": "{:.3f}",
-   "round": "up"
+   "round": "down"
   },
   {
    "text": "0.477",
@@ -6682,10 +6682,10 @@
    "round": "up"
   },
   {
-   "text": "0.207",
+   "text": "0.206",
    "expr": "min(j('results/rl_s5_t4/summary.json')['part3']['random_recoveries'])",
    "fmt": "{:.3f}",
-   "round": "up"
+   "round": "down"
   },
   {
    "text": "0.469",
