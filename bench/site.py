@@ -369,7 +369,13 @@ def _mac_ttft(ctx: Ctx, d: dict) -> list[tuple[int, str, str, str, bool]]:
         above = f"100*({o[0]}/{r[0]}-1)"
         ok = float(ctx.evaluate(above)) <= 10
         out.append(
-            (conc, ctx.n(o, "{:.0f}"), ctx.n(r, "{:.0f}"), ctx.n(above, "{:.0f}"), ok)
+            (
+                conc,
+                ctx.n(o, "{:.0f}", "up"),  # our latency
+                ctx.n(r, "{:.0f}", "down"),  # the reference's, in its favour
+                ctx.n(above, "{:.0f}", "up"),  # our cost over it
+                ok,
+            )
         )
     return out
 

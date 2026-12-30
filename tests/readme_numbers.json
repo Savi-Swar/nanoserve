@@ -92,7 +92,7 @@
    "round": [
     null,
     null,
-    "up"
+    "none: host swap in use, environment"
    ]
   },
   {
@@ -811,12 +811,6 @@
    "text": "5.4",
    "expr": "rx(S, r'grounded: peak ([\\d.]+)x')",
    "fmt": "{:.1f}"
-  },
-  {
-   "text": "2.8",
-   "expr": "max([r['swap_used_mb']/1024 for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' for r in x['runs']])",
-   "fmt": "{:.1f}",
-   "round": "up"
   },
   {
    "text": "1.07",
@@ -5455,18 +5449,6 @@
    "round": "down"
   },
   {
-   "text": "46.2",
-   "expr": "min([v for s in j('results/draftk/outcome.json')['sessions'].values() for x in s['timing'] if x['family']=='vllm' and x['concurrency']==1 for v in x['ttft_p50_ms'][1:]])",
-   "fmt": "{:.1f}",
-   "round": "up"
-  },
-  {
-   "text": "48.6",
-   "expr": "max([v for s in j('results/draftk/outcome.json')['sessions'].values() for x in s['timing'] if x['family']=='vllm' and x['concurrency']==1 for v in x['ttft_p50_ms'][1:]])",
-   "fmt": "{:.1f}",
-   "round": "up"
-  },
-  {
    "text": "0.904",
    "expr": "min([r['clock_ratio'] for s in j('results/draftk/outcome.json')['sessions'].values() for r in s['card']])",
    "fmt": "{:.3f}",
@@ -5978,9 +5960,15 @@
   },
   {
    "text": "48.5",
-   "expr": "sum(j('results/spec_compile_t4/summary.json')['report']['parts']['cc']['groups']['code']['ms_per_round'].values())",
+   "expr": [
+    "sum(j('results/spec_compile_t4/summary.json')['report']['parts']['cc']['groups']['code']['ms_per_round'].values())",
+    "max([v for s in j('results/draftk/outcome.json')['sessions'].values() for x in s['timing'] if x['family']=='vllm' and x['concurrency']==1 for v in x['ttft_p50_ms'][1:]])"
+   ],
    "fmt": "{:.1f}",
-   "round": "up"
+   "round": [
+    "up",
+    "down"
+   ]
   },
   {
    "text": "6.8",
@@ -6642,6 +6630,30 @@
    "expr": "max(r['load_1m_before'] for c in j('results/compare_t4_vllm_first.json')['cells'] for r in c['runs'])",
    "fmt": "{:.2f}",
    "round": "up"
+  },
+  {
+   "text": "46.1",
+   "expr": "min([v for s in j('results/draftk/outcome.json')['sessions'].values() for x in s['timing'] if x['family']=='vllm' and x['concurrency']==1 for v in x['ttft_p50_ms'][1:]])",
+   "fmt": "{:.1f}",
+   "round": "down"
+  },
+  {
+   "text": "0.965",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['one_first']['tp_over_best']",
+   "fmt": "{:.3f}",
+   "round": "up"
+  },
+  {
+   "text": "0.986",
+   "expr": "j('results/tp_l4/summary.json')['session']['cells']['32']['tp_first']['tp_over_best']",
+   "fmt": "{:.3f}",
+   "round": "up"
+  },
+  {
+   "text": "2.7",
+   "expr": "max([r['swap_used_mb']/1024 for x in j('results/compare.json')['cells'] if x['server']=='llama.cpp/metal' for r in x['runs']])",
+   "fmt": "{:.1f}",
+   "round": "none: host swap in use, environment"
   }
  ]
 }

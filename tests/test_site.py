@@ -384,3 +384,63 @@ def test_no_stale_status_text_on_the_page(rendered):
     ):
         assert stale not in text, stale
     assert "repetition penalty of 1.1" in text
+
+
+# Every figure the targets table prints, in order per target, with the
+# direction the round-against-us rule gives it: our speeds, ratios and
+# availability down; our latencies, costs and gaps up; a reference's figure in
+# its own favour; None where no side is favoured (counts, run lengths, a bar).
+TARGET_WAYS = {
+    "c8": ["down", "down"],  # share of vLLM's tok/s, each order
+    "c1": ["down", "down"],  # ratio to vLLM, each order
+    # per concurrency: our TTFT, the reference's, our percent above it
+    "ttft_mac": ["up", "down", "up"] * 3,
+    "ttft_t4": ["up", "up"],  # our TTFT over vLLM's, each order
+    "c32_7b": ["down", "down"],  # ratio to vLLM, short and shared prefix
+    # best served ratio each order; the cascade kernel's ms; the bar it missed
+    "vllm_115": ["down", "down", "down", None],
+    # code and rewrite speedups; the EAGLE model's speedup; its 1.65x bar
+    "spec": ["down", "down", "down", None],
+    "constrained": [None, None],  # violations, cases
+    "tp": ["down", "down"],  # two GPUs over one, each order
+    "lora": ["up", "up"],  # cost of adapters: mixed, hot-swapping
+    "soak": [None, "down", None],  # hours run, chat availability, hours asleep
+}
+
+
+def _target_figures(monkeypatch):
+    """(target key, expr, fmt, way passed, way applied, text) for each figure."""
+    rec, key = [], [None]
+    newest, n = site.newest, site.Ctx.n
+
+    def spy_newest(ctx, k):
+        key[0] = k
+        return newest(ctx, k)
+
+    def spy_n(self, expr, fmt="{:.1f}", way=None):
+        s = n(self, expr, fmt, way)
+        e, f, _ = self.used[-1]
+        applied = self.way.get(e) if e in self.manifest else way
+        rec.append((key[0], e, f, way, applied, s))
+        return s
+
+    monkeypatch.setattr(site, "newest", spy_newest)
+    monkeypatch.setattr(site.Ctx, "n", spy_n)
+    site.target_rows(site.Ctx(ROOT))
+    return rec
+
+
+def test_each_target_figure_rounds_against_nanoserve(monkeypatch):
+    from tests.test_readme_numbers import directed
+
+    rec = _target_figures(monkeypatch)
+    got: dict[str, list] = {}
+    for key, expr, fmt, passed, applied, text in rec:
+        got.setdefault(key, []).append(applied)
+        # the renderer states the direction itself, so a figure that stops
+        # being tied to the README keeps it; a tied one agrees with the README
+        assert passed == applied, (key, expr, passed, applied)
+        v = evaluate(expr)
+        want = directed(v, fmt, applied) if applied else fmt.format(v)
+        assert text == want, (key, expr, text, want)
+    assert got == TARGET_WAYS
