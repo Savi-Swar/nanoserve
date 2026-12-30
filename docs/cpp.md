@@ -163,7 +163,9 @@ rounding over the mutex list's highest at its upper edge.
 
 - The shape of the first run holds: the naive loop matches the backoff version
   on one thread and collapses under contention, and the backoff version stays
-  within 7% of its one-thread figure on ARM and within 15% on x86.
+  within 7.1% of its one-thread figure on ARM and within 14.4% on x86 (its
+  lowest printed figure at the lower edge of its rounding against its highest
+  one-thread figure at the upper edge).
 - The gap to the mutex list is wider than the first run's 5.4x. On these
   Linux virtual machines the mutex list falls to 13.2 Mops/s or less at 2
   threads and above, where the first run's held 68.0 or more. Nothing here

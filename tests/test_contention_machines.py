@@ -86,10 +86,12 @@ def test_the_readme_bullet_states_the_arm_cells_and_both_ratios():
         f"Mops/s at one thread to {c4['naive_cas']['min']} to {c4['naive_cas']['max']} "
         "at 4"
     ) in README
-    assert X86["runs"] == 10
+    assert X86["runs"] == 10 and len(cs.RUNS["x86_xeon_6975p"]) == 2
+    for f in cs.RUNS["x86_xeon_6975p"]:
+        assert len(cs.rows((ROOT / f).read_text())) == 5
     assert (
-        "On an x86 runner (Xeon 6975P-C, 2 cores, 4 hyperthreads), over ten runs, the "
-        "Treiber stack held at least "
+        "On two x86 runners of one model (Xeon 6975P-C, 2 cores, 4 hyperthreads), five "
+        "runs on each, the Treiber stack held at least "
         f"{floor1(X86['threads']['4']['treiber_over_mutex_lowest'])} times the mutex "
         "freelist"
     ) in README
@@ -119,11 +121,16 @@ def test_the_doc_table_is_the_summary():
 
 def test_the_doc_notes_hold_in_every_cell():
     flat = " ".join(DOC.split())
-    for m, pct in ((ARM, 7), (X86, 15)):
-        one = m["threads"]["1"]["treiber"]["max"]
-        low = min(c["treiber"]["min"] for c in m["threads"].values())
-        assert 1 - low / one <= pct / 100 < 1 - low / one + 0.01
-    assert "within 7% of its one-thread figure on ARM and within 15% on x86" in flat
+    for m, pct in ((ARM, "7.1"), (X86, "14.4")):
+        one = m["threads"]["1"]["treiber"]["max"] + 0.05
+        low = min(c["treiber"]["min"] for c in m["threads"].values()) - 0.05
+        drop = 100 * (1 - low / one)
+        assert f"{int(drop * 10 + 1) / 10:.1f}" == pct  # rounded up, one decimal
+    assert (
+        "within 7.1% of its one-thread figure on ARM and within 14.4% on x86 (its "
+        "lowest printed figure at the lower edge of its rounding against its highest "
+        "one-thread figure at the upper edge)"
+    ) in flat
     worst = max(m["threads"][t]["mutex"]["max"] for m in (ARM, X86) for t in "248")
     assert worst == 13.2
     assert "the mutex list falls to 13.2 Mops/s or less at 2 threads and above" in flat
@@ -135,3 +142,48 @@ def test_the_doc_notes_hold_in_every_cell():
             "Ubuntu 24.04" in m["os"] and "13.3.0" in m["compiler"] and m["cpus"] == 4
         )
     assert "4-CPU virtual machines on Ubuntu 24.04 with GCC 13.3" in flat
+
+
+def _copy_runs(tmp_path):
+    for files in cs.RUNS.values():
+        for f in files:
+            dst = tmp_path / f
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text((ROOT / f).read_text())
+
+
+def test_files_that_name_different_machines_are_not_pooled(tmp_path):
+    import pytest
+
+    _copy_runs(tmp_path)
+    assert cs.summarise(root=tmp_path) == SUMMARY
+    f = tmp_path / cs.RUNS["x86_xeon_6975p"][1]
+    f.write_text(f.read_text().replace("Xeon(R) 6975P-C", "Xeon(R) 8488C"))
+    with pytest.raises(ValueError, match="name different machines"):
+        cs.summarise(root=tmp_path)
+
+
+def test_a_run_missing_a_thread_row_is_refused(tmp_path):
+    import pytest
+
+    _copy_runs(tmp_path)
+    f = tmp_path / cs.RUNS["arm_neoverse_n2"][0]
+    text = f.read_text()
+    i = text.index("== run 3")
+    row = re.search(r"(?m)^\s+8\s+[\d.]+\s+[\d.]+\s+[\d.]+\s*\n", text[i:])
+    f.write_text(text[: i + row.start()] + text[i + row.end() :])
+    with pytest.raises(ValueError, match="missing a thread count"):
+        cs.summarise(root=tmp_path)
+
+
+def test_check_refuses_a_stale_or_missing_summary(tmp_path, monkeypatch):
+    committed = (ROOT / "results" / "contention_machines.json").read_text()
+    out = tmp_path / "contention_machines.json"
+    monkeypatch.setattr(cs, "OUT", out)
+    assert cs.main(["--check"]) == 1  # missing
+    out.write_text(committed)
+    assert cs.main(["--check"]) == 0
+    out.write_text(committed.replace('"min": 116.2', '"min": 116.3'))
+    assert cs.main(["--check"]) == 1  # stale
+    assert cs.main([]) == 0 and cs.main(["--check"]) == 0  # rewritten
+    assert out.read_text() == committed

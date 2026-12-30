@@ -71,10 +71,12 @@ def rows(text: str) -> list[dict]:
     return out
 
 
-def summarise() -> dict:
+def summarise(
+    runs_by_machine: dict[str, list[str]] | None = None, root: Path = ROOT
+) -> dict:
     machines = {}
-    for key, files in RUNS.items():
-        texts = [(ROOT / f).read_text() for f in files]
+    for key, files in (runs_by_machine or RUNS).items():
+        texts = [(root / f).read_text() for f in files]
         heads = [header(t) for t in texts]
         if any(h != heads[0] for h in heads):
             raise ValueError(f"{key}: the files name different machines")
@@ -94,7 +96,7 @@ def summarise() -> dict:
         machines[key] = {
             **heads[0],
             "files": {
-                f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files
+                f: hashlib.sha256((root / f).read_bytes()).hexdigest() for f in files
             },
             "runs": len(runs),
             "threads": cells,
@@ -107,14 +109,14 @@ def summarise() -> dict:
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--check", action="store_true")
-    a = p.parse_args()
+    a = p.parse_args(argv)
     text = json.dumps(summarise(), indent=1) + "\n"
     if a.check:
         if not OUT.exists() or OUT.read_text() != text:
-            print(f"{OUT.relative_to(ROOT)} is stale", file=sys.stderr)
+            print(f"{OUT.name} is stale", file=sys.stderr)
             return 1
         return 0
     OUT.write_text(text)
