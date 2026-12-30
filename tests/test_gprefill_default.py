@@ -467,6 +467,18 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 # one of them fails the pin test until it is listed again here with its new
 # blob and reason; an unlisted change fails it outright.
 LATER = {
+    # README and Pages rendering, rounded against nanoserve (README
+    # rounding pass, 2026-12-30): no GPU session imports either
+    "bench/fill_readme.py": (
+        "4b2ac231032bf6c8aebd4ab2640080b523c42a80",
+        "the README benchmark block rendered from compare.json with directed"
+        " rounding; not run by any pinned session",
+    ),
+    "bench/site.py": (
+        "f295db36d00524ad22c5fd266eefe344f923931a",
+        "the Pages build: targets read by recorded date, directed rounding;"
+        " not run by any pinned session",
+    ),
     # the T4 skinny-GEMM table as the default (docs/gemv_default.md): with
     # NANOSERVE_GEMV_TABLE unset a Tesla T4 (sm75) now loads it, so the T4
     # sessions pinned here ran without what a T4 now runs by default;

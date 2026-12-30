@@ -13,6 +13,7 @@ import subprocess
 import pytest
 
 from bench import repro_summary as rs
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "l4_pack_attn.md"
@@ -643,10 +644,18 @@ def test_the_readme_row_is_the_default_d():
         k: [cell(k, 32, v)["d_vs_vllm"] for v, _ in VIEWS]
         for k in ("short_pp", "headline_pp")
     }
-    pooled = {f"{c32[k][2]['ratio']:.2f}" for k in c32}
-    assert pooled == {"1.01"}
-    assert "**1.01x vLLM's tok/s on short prompts and on shared prefix**" in row
-    per_order = sorted(f"{x['ratio']:.2f}" for k in c32 for x in c32[k][:2])
+
+    # our ratios to vLLM round down in README.md; our first token's lag up
+    def down(v):
+        return directed(v, "{:.2f}", "down")
+
+    pooled = {k: down(c32[k][2]["ratio"]) for k in c32}
+    assert pooled == {"short_pp": "1.00", "headline_pp": "1.01"}
+    assert (
+        f"**{pooled['short_pp']}x vLLM's tok/s on short prompts and "
+        f"{pooled['headline_pp']}x on shared prefix**" in row
+    )
+    per_order = sorted(down(x["ratio"]) for k in c32 for x in c32[k][:2])
     assert all(x["apart"] for k in c32 for x in c32[k][:2])
     assert f"ranges apart in each order ({per_order[0]}x to {per_order[-1]}x)" in row
     c8 = [
@@ -654,7 +663,7 @@ def test_the_readme_row_is_the_default_d():
         for k in ("short_pp", "headline_pp")
         for o in rs.ORDERS
     ]
-    assert {f"{x['ratio']:.2f}" for x in c8} == {"0.99"} and all(x["apart"] for x in c8)
+    assert {down(x["ratio"]) for x in c8} == {"0.99"} and all(x["apart"] for x in c8)
     assert (
         "at concurrency 8, 0.99x on both workloads, vLLM ahead with ranges apart in each order"
         in row
@@ -668,7 +677,7 @@ def test_the_readme_row_is_the_default_d():
     st = cell("short_pp", 32, "pooled")["d_vs_vllm"]["ttft_p50_ms_diff"]
     sh = cell("headline_pp", 32, "pooled")["d_vs_vllm"]["ttft_p50_ms_diff"]
     assert (
-        f"by {st:.1f} ms on short prompts and {sh:.1f} ms on shared prefix, pooled"
-        in readme
+        f"by {directed(st, '{:.1f}', 'up')} ms on short prompts and "
+        f"{directed(sh, '{:.1f}', 'up')} ms on shared prefix, pooled" in readme
     )
     assert "not measured on any device" not in readme

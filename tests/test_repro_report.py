@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from bench import repro_summary as rs
-from tests.test_readme_numbers import readme_numbers
+from tests.test_readme_numbers import directed, readme_numbers
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN = ROOT / "results" / "repro_t4"
@@ -499,19 +499,20 @@ def test_latency_claims():
         "nanoserve's TPOT p50 at 8 was the higher one (18.2 against 17.3)",
     )
     said(
-        "1.002 and 1.007 at 8, ranges overlapping, so level there",
-        "TPOT p50 at 32 is 24.4 ms against 27.3 and 27.5",
+        "1.001 and 1.006 at 8, ranges overlapping, so level there",
+        "TPOT p50 at 32 is 24.4 ms against 27.3 and 27.4",
         "Time to first token at 32 is vLLM's, 210 and 212 ms for nanoserve "
         "against 153 and 146",
         "level with vLLM at concurrency 8",
         "The roadmap's 1.15 is still not met.",
         doc=(ROOT / "README.md").read_text(),
     )
-    # the README's rounded TTFTs and the report's are the same order
-    assert [round(FH(32, o)["vllm"]["ttft_p50_ms"]["mean"]) for o in rs.ORDERS] == [
-        153,
-        146,
-    ]
+    # the README's rounded TTFTs and the report's are the same order; the
+    # README rounds vLLM's in its favour (down)
+    assert [
+        directed(FH(32, o)["vllm"]["ttft_p50_ms"]["mean"], "{:.0f}", "down")
+        for o in rs.ORDERS
+    ] == ["153", "146"]
     for o in rs.ORDERS:
         for x in (H(32, o), FH(32, o)):
             # TTFT at 32 is vLLM's, apart, in both sessions and orders

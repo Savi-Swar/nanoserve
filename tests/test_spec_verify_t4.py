@@ -13,6 +13,7 @@ import subprocess
 import pytest
 
 from bench import spec_verify_t4_summary as sv
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "spec_verify_t4.md"
@@ -403,11 +404,16 @@ def test_the_outcome_figures():
 def test_the_readme_sentence():
     it = _committed()["items"]
     readme = " ".join((ROOT / "README.md").read_text().split())
+    # our speedups round down in README.md (tests/readme_numbers.json)
+    code = directed(it["3"]["code"], "{:.2f}", "down")
+    rewrite = directed(it["4"]["rewrite"], "{:.2f}", "down")
+    prose = directed(it["5"]["prose"], "{:.2f}", "down")
+    eager = directed(it["7"]["code_vs_eager_plain"], "{:.2f}", "down")
     assert (
-        f"(`verify_graph=True`) lifts that to {it['3']['code']:.2f}x on code, "
-        f"{it['4']['rewrite']:.2f}x on rewrites and {it['5']['prose']:.2f}x on "
+        f"(`verify_graph=True`) lifts that to {code}x on code, "
+        f"{rewrite}x on rewrites and {prose}x on "
         f"prose against the target's graphed decode "
-        f"({it['7']['code_vs_eager_plain']:.2f}x on code against eager plain); "
+        f"({eager}x on code against eager plain); "
         "the row is still missed, and drafting is now two thirds of each round "
         "([docs/spec_verify_t4.md](docs/spec_verify_t4.md))"
     ) in readme

@@ -264,21 +264,25 @@ def test_readme_and_outage_note_figures_match_the_snapshot():
     import datetime as dt
 
     from bench import uptime
+    from tests.test_readme_numbers import directed
 
     root = _root()
     rows = uptime.load(str(root / SNAP))
     host = uptime.load_host(str(root / HOST))
     r, s = uptime.report(rows), uptime.split(rows, host)
     readme = (root / "README.md").read_text()
+    # our uptime rounds down in README.md; the outage note below keeps the
+    # nearest
+    up_pct = directed(r.uptime_pct, "{:.2f}", "down")
+    awake_pct = directed(s.awake_uptime_pct, "{:.2f}", "down")
     for fig in (
-        f"{r.up} of {r.probes} probes ({r.uptime_pct:.2f}%)",
+        f"{r.up} of {r.probes} probes ({up_pct}%)",
         f"Of the {s.awake} probes with the host awake, {s.awake_up} were up "
-        f"({s.awake_uptime_pct:.2f}%)",
+        f"({awake_pct}%)",
         f"of the {s.asleep} with it asleep, {s.asleep_up} were",
         f"{s.unknown} fall outside the sleep record",
         f"All {s.awake - s.awake_up} failures with the host awake",
-        f"{s.awake_uptime_pct:.2f}% of probes up while the host was awake "
-        f"against {r.uptime_pct:.2f}% overall",
+        f"{awake_pct}% of probes up while the host was awake against {up_pct}% overall",
         f"the sleep record, which starts on {host['_from']:%-d} December",
     ):
         assert " ".join(fig.split()) in " ".join(readme.split()), fig

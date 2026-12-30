@@ -16,6 +16,7 @@ from datetime import datetime
 import pytest
 
 from bench import rl_s1_summary as s
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "results/rl_s1_t4"
@@ -289,11 +290,17 @@ def test_the_calibration_table_and_pick():
 def test_the_readme_row():
     sm, row = _summary(), " ".join(_readme_row().split())
     b, i = sm["bench"], sm["inloop"]
-    assert f"**{b['ratio_median']:.2f}x Hugging Face generate's rollout tok/s**" in row
+
+    def down(v):  # our speedups round down in README.md
+        return directed(v, "{:.2f}", "down")
+
     assert (
-        f"{min(b['ratio_by_round']):.2f}x to {max(b['ratio_by_round']):.2f}x per round"
+        f"**{down(b['ratio_median'])}x Hugging Face generate's rollout tok/s**" in row
+    )
+    assert (
+        f"{down(min(b['ratio_by_round']))}x to {down(max(b['ratio_by_round']))}x per round"
         in row
     )
-    assert f"**{i['step_ratio']:.2f}x faster GRPO steps**" in row
+    assert f"**{down(i['step_ratio'])}x faster GRPO steps**" in row
     assert "every nanoserve batch faster than every HF batch, in both orders" in row
     assert "(docs/rl_s1_t4.md)" in row

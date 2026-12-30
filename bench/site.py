@@ -21,6 +21,8 @@ failing the build. Standard library only, so the Pages job needs no torch.
 from __future__ import annotations
 
 import argparse
+import datetime
+import decimal
 import html
 import json
 import re
@@ -74,12 +76,21 @@ class Ctx:
         self.used: list[tuple[str, str, str]] = []
         self._cache: dict[str, object] = {}
         self.manifest: dict[str, tuple[str, str]] = {}
+        # the README's rounding direction per expression (the first entry
+        # that holds it): "down", "up", or None for nearest
+        self.way: dict[str, str | None] = {}
         mpath = root / "tests" / "readme_numbers.json"
         if mpath.exists():
             for e in json.loads(mpath.read_text())["numbers"]:
                 exprs = e.get("expr", [])
-                for x in exprs if isinstance(exprs, list) else [exprs]:
+                exprs = exprs if isinstance(exprs, list) else [exprs]
+                ways = e.get("round")
+                ways = ways if isinstance(ways, list) else [ways] * len(exprs)
+                for x, w in zip(exprs, ways):
+                    if x in self.manifest:
+                        continue
                     self.manifest[x] = (e["text"], e["fmt"])
+                    self.way[x] = w if w in ("down", "up") else None
 
     def j(self, path: str):
         if path not in self._cache:
@@ -112,14 +123,20 @@ class Ctx:
         }
         return eval(expr, {"__builtins__": {}}, env)  # noqa: S307 (expressions built here)
 
-    def n(self, expr: str | list[str], fmt: str = "{:.1f}") -> str:
+    def n(
+        self, expr: str | list[str], fmt: str = "{:.1f}", way: str | None = None
+    ) -> str:
         """Format expr; given a list of equivalent spellings, the first one the
-        README manifest holds is used, so the page ties to the README."""
+        README manifest holds is used, so the page ties to the README. ``way``
+        ("down" or "up") rounds against nanoserve; the manifest's own fmt and
+        direction win for an expression it holds."""
         if isinstance(expr, list):
             expr = next((x for x in expr if x in self.manifest), expr[0])
         if expr in self.manifest:
             fmt = self.manifest[expr][1]
-        s = fmt.format(self.evaluate(expr))
+            way = self.way.get(expr)
+        v = self.evaluate(expr)
+        s = directed_fmt(v, fmt, way) if way else fmt.format(v)
         self.used.append((expr, fmt, s))
         return s
 
@@ -240,7 +257,10 @@ def meta(ctx: Ctx, path: str, extra: str = "") -> str:
         expr = (
             f"max(r['load_1m_before'] for c in j('{path}')['cells'] for r in c['runs'])"
         )
-        parts.append(f"every run started at a 1-minute load of {ctx.n(expr)} or below")
+        # a bound: rounded up, so it holds at the exact value
+        parts.append(
+            f"every run started at a 1-minute load of {ctx.n(expr, way='up')} or below"
+        )
     text = "; ".join(parts)
     return f'<p class="meta">{link(path)}: {text}.{(" " + extra) if extra else ""}</p>'
 
@@ -279,36 +299,26 @@ def _stat(cell: dict, key: str) -> tuple[float, float, float]:
     return statistics.fmean(xs), min(xs), max(xs)
 
 
+def directed_fmt(value: float, fmt: str, way: str) -> str:
+    """``fmt`` applied after rounding ``value`` ``way`` at its precision, as
+    the README's checker does (tests/test_readme_numbers.py)."""
+    m = re.search(r"\.(\d+)f", fmt)
+    places = int(m.group(1)) if m else 0
+    d = decimal.Decimal(repr(float(value))).quantize(
+        decimal.Decimal("1e-10"), rounding=decimal.ROUND_HALF_EVEN
+    )
+    mode = decimal.ROUND_FLOOR if way == "down" else decimal.ROUND_CEILING
+    q = d.quantize(decimal.Decimal(1).scaleb(-places), rounding=mode)
+    return fmt.format(float(q)) if m else fmt.format(int(q))
+
+
 def mac_rows(d: dict) -> list[list[str]]:
-    """The README benchmark table's rows, cell for cell, from compare.json."""
-    ref = d["reference"]
-    by: dict[int, dict[str, dict]] = {}
-    for c in d["cells"]:
-        by.setdefault(c["concurrency"], {})[c["server"]] = c
-    rows = []
-    for conc in sorted(by):
-        r = by[conc][ref]
-        for name, cell in sorted(by[conc].items(), key=lambda kv: kv[0] != ref):
-            if cell is r:
-                vs = "reference"
-            else:
-                om, olo, ohi = _stat(cell, "tokens_per_s")
-                rm, rlo, rhi = _stat(r, "tokens_per_s")
-                vs = f"{om / rm * 100:.0f}%" + (
-                    " (within noise)" if olo <= rhi and rlo <= ohi else ""
-                )
-            rows.append(
-                [
-                    str(conc),
-                    name,
-                    fmt_range(*_stat(cell, "tokens_per_s")),
-                    fmt_range(*_stat(cell, "ttft_p50_ms"), 0),
-                    fmt_range(*_stat(cell, "ttft_p99_ms"), 0),
-                    fmt_range(*_stat(cell, "tpot_p50_ms"), 1),
-                    vs,
-                ]
-            )
-    return rows
+    """The README benchmark table's rows, cell for cell, as bench.fill_readme
+    renders them (rounded against nanoserve)."""
+    from bench import fill_readme
+
+    rows = fill_readme.table(d).splitlines()[2:]
+    return [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
 
 
 def sec_mac(ctx: Ctx) -> str:
@@ -342,7 +352,7 @@ def sec_mac(ctx: Ctx) -> str:
         + f'<p class="meta">Noise floor: llama.cpp against itself spreads up to '
         f"{spread:.1f}% of its mean tokens/s across runs. A ratio is marked "
         "“within noise” when the two servers' min–max ranges overlap. "
-        f"Source table: {link('results/compare.md')}.</p>" + _mac_notes(ctx, d)
+        f"Source table: {_copied(ctx, 'results/compare.md')}.</p>" + _mac_notes(ctx, d)
     )
 
 
@@ -359,7 +369,13 @@ def _mac_ttft(ctx: Ctx, d: dict) -> list[tuple[int, str, str, str, bool]]:
         above = f"100*({o[0]}/{r[0]}-1)"
         ok = float(ctx.evaluate(above)) <= 10
         out.append(
-            (conc, ctx.n(o, "{:.0f}"), ctx.n(r, "{:.0f}"), ctx.n(above, "{:.0f}"), ok)
+            (
+                conc,
+                ctx.n(o, "{:.0f}", "up"),  # our latency
+                ctx.n(r, "{:.0f}", "down"),  # the reference's, in its favour
+                ctx.n(above, "{:.0f}", "up"),  # our cost over it
+                ok,
+            )
         )
     return out
 
@@ -540,9 +556,14 @@ def sec_t4(ctx: Ctx) -> str:
     return (
         "<p>Prior measurements on a Kaggle T4, not this Mac: vLLM does not run on "
         "macOS. <code>Qwen/Qwen2.5-1.5B-Instruct</code> in fp16, the same harness as "
-        "the Mac table (greedy completions; the run count per cell is shown with "
-        "each table), run twice per session with the server order swapped.</p>"
-        "<h3>Latest session: the compiled graph step</h3>"
+        "the Mac table (the run count per cell is shown with each table), run "
+        "twice per session with the server order swapped. Every table in this "
+        "section is from 2026-12-04. Until 2026-12-08 the harness served vLLM "
+        "with a repetition penalty of 1.1, so these tables compare nanoserve's "
+        "greedy decoding with vLLM's penalized decoding, not greedy with greedy. "
+        "The later sessions, with vLLM decoding plain greedy, decide the targets "
+        '<a href="#targets">above</a>.</p>'
+        "<h3>Session of 2026-12-04: the compiled graph step</h3>"
         "<p>The engine <code>paged_fused_graph_compiled</code> described "
         '<a href="#compiled">below</a>, at commit <code>3f9a49c</code>, which '
         "includes the serving-loop changes. A different Kaggle session from the "
@@ -929,12 +950,15 @@ def sec_prefix(ctx: Ctx) -> str:
         )
     return (
         "<p>T4, <code>Qwen/Qwen2.5-1.5B-Instruct</code>, the 32 prompts behind one "
-        "long shared system preamble. The prefix cache needs the gather engine "
-        "(<code>paged</code>), so both nanoserve rows run it, without and with "
-        "<code>--prefix-cache</code>; vLLM caches prefixes by default. The gather "
-        "engine is not the fast one, so the percent-of-vLLM here measures that "
-        "engine, not the cache. Running the cache on the fused graphed engine is "
-        "the open step.</p>" + "".join(out)
+        "long shared system preamble, on 2026-12-04. The prefix cache then needed "
+        "the gather engine (<code>paged</code>), so both nanoserve rows run it, "
+        "without and with <code>--prefix-cache</code>; vLLM caches prefixes by "
+        "default. The gather engine is not the fast one, so the percent-of-vLLM "
+        "here measures that engine, not the cache, and vLLM ran a repetition "
+        "penalty (see the T4 section). The cache has since run on the fused and "
+        "graphed engines; that later shared-prefix result, against vLLM decoding "
+        'plain greedy, is in the 1.15x row of the <a href="#targets">targets</a>.</p>'
+        + "".join(out)
     )
 
 
@@ -1280,7 +1304,9 @@ def sec_attn(ctx: Ctx) -> str:
         + meta(ctx, sv)
         + "<p>32 rows of 128 tokens, prefill included, three runs per setting, every "
         "flag-off run before the flag-on ones. The runs were neither interleaved "
-        "nor order-swapped, so this gain is not claimed, and the flag stays off.</p>"
+        "nor order-swapped, so this gain is not claimed here. The fused launch "
+        "became the default on CUDA after later sessions that were interleaved "
+        f"and order-swapped ({gh('docs/fused_default.md')}).</p>"
         + table(
             [
                 "Engine",
@@ -1345,7 +1371,9 @@ def sec_gemv(ctx: Ctx) -> str:
     calls_off = ctx.n(f"{S}[0]['gemm_calls_per_step']", "{:.0f}")
     calls_merged = ctx.n(f"{S}[1]['gemm_calls_per_step']", "{:.0f}")
     return (
-        "<p>Two flags, both off by default. The first merges each layer's q, k and v "
+        "<p>Two flags. The merge is off by default; the skinny-GEMM table has been "
+        f"the default on a Tesla T4 since 2026-12-19 ({gh('docs/gemv_default.md')}). "
+        "The first merges each layer's q, k and v "
         "projections into one GEMM and its gate and up projections into another, "
         f"cutting GEMM launches per decode step from {calls_off} to {calls_merged}. "
         "The second "
@@ -1506,13 +1534,22 @@ def sec_constrained(ctx: Ctx) -> str:
 
 
 def sec_uptime(ctx: Ctx) -> str:
+    U = "j('results/uptime/split_20261213T0353Z.json')"
+    AW = U + "['by_host_state']"
     return (
         "<p>An outside probe (<code>.github/workflows/uptime.yml</code>) checks the "
         "public endpoint on a schedule and renders a status page on the "
         f'<code>uptime</code> branch: <a href="{UPTIME_STATUS}">STATUS.md</a>. It is '
         "reported, not a target: the roadmap's uptime goal was replaced by a soak "
-        "test (72 h of scripted load from GitHub runners, <code>bench/soak.py</code>), "
-        "and the probe's schedule has not yet been shown to fire on time.</p>"
+        "test (72 h of scripted load from GitHub runners, <code>bench/soak.py</code>; "
+        'its result is in the <a href="#targets">targets</a>). The probe chains '
+        "itself every fifteen minutes. Over the record to 2026-12-13 03:53Z, "
+        f"{ctx.n(U + "['up']", '{}')} of "
+        f"{ctx.n(U + "['probes']", '{}')} probes "
+        f"({ctx.n(U + "['uptime_pct']", '{:.2f}', 'down')}%) were up, and "
+        f"{ctx.n(AW + "['awake_uptime_pct']", '{:.2f}', 'down')}% of "
+        f"the {ctx.n(AW + "['awake']", '{}')} with the host awake "
+        f"({_copied(ctx, 'results/uptime/split_20261213T0353Z.json', 'split')}).</p>"
     )
 
 
@@ -1528,22 +1565,149 @@ def verdict(ok: bool | None, text: str | None = None) -> str:
     return f'<span class="{cls}">{esc(text or cls)}</span>'
 
 
+def recorded(ctx: Ctx, path: str) -> datetime.datetime:
+    """The time a results file records for its run: the first ISO ``date``
+    found in it (depth first), else the soak's ``last`` record. A file that
+    records neither cannot be ordered and fails the build."""
+
+    def find(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in ("date", "last") and isinstance(v, str) and DATE_RE.match(v):
+                    return v
+            for v in o.values():
+                if (r := find(v)) is not None:
+                    return r
+        elif isinstance(o, list):
+            for v in o:
+                if (r := find(v)) is not None:
+                    return r
+        return None
+
+    s = find(ctx.j(path))
+    if s is None:
+        raise ValueError(f"{path} records no date; a target row cannot order it")
+    t = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=datetime.UTC)
+
+
+ORDERS = ("vllm_first", "nanoserve_first")
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+
+# the outcome files behind each roadmap target, oldest kind first: each entry
+# is (target key, file whose recorded date orders it, renderer name). The row
+# shows the newest by that date, never by name or by its place here
+CANDIDATES: list[tuple[str, str, str]] = [
+    ("bench", "results/compare.json", "bench_table"),
+    ("c8", "results/compare_t4_nanoserve_first_compiled.json", "c8_compiled"),
+    ("c8", "results/fused_default/summary.json", "c8_defaults"),
+    ("c1", "results/compare_t4_nanoserve_first_compiled.json", "c1_compiled"),
+    ("c1", "results/gemv_c1/summary.json", "c1_gemv"),
+    ("ttft_mac", "results/compare.json", "ttft_mac"),
+    ("ttft_t4", "results/compare_t4_nanoserve_first_compiled.json", "ttft_compiled"),
+    (
+        "ttft_t4",
+        "results/ttft_repeat/session/short_gp_nanoserve_first.json",
+        "ttft_repeat",
+    ),
+    ("c32_7b", "results/compare_t4_vllm_first_compiled.json", "c32_compiled"),
+    ("c32_7b", "results/l4_pack_attn/short_pp_vllm_first.json", "c32_l4"),
+    (
+        "vllm_115",
+        "results/repro_t4_fused/headline_fused_nanoserve_first.json",
+        "v115_fused",
+    ),
+    (
+        "vllm_115",
+        "results/cascade_kernel_t4/session/cascade_confirm.json",
+        "v115_cascade",
+    ),
+    ("spec", "results/spec_draft_hybrid.json", "spec_m4"),
+    ("spec", "results/spec_compile_t4/session/cc/summary.json", "spec_t4"),
+    ("spec", "results/spec_eagle_check_t4/session/check/result.json", "spec_eagle"),
+    ("constrained", "results/constrained_suite.json", "constrained"),
+    ("tp", "results/tp_check.json", "tp_3b"),
+    ("tp", "results/tp_graph_l4/session/tpg_tp_first.json", "tp_l4"),
+    ("lora", "results/lora_study.json", "lora_m4"),
+    ("lora", "results/lora_qkv_t4/session/lora_study_t4_qkv.json", "lora_t4"),
+    ("soak", "results/soak_causes_20261204T1834Z.json", "soak"),
+]
+
+TARGETS: list[tuple[str, str]] = [
+    ("bench", "Benchmark table in the README by 12-04"),
+    ("c8", "90% of vLLM tokens/s at concurrency 8 (1B to 3B model)"),
+    ("c1", "100% of vLLM tokens/s at concurrency 1 (1B to 3B model)"),
+    ("ttft_mac", "TTFT p50 within 10% of the reference: Mac, against llama.cpp"),
+    ("ttft_t4", "TTFT p50 within 10% of the reference: T4, against vLLM"),
+    ("c32_7b", "90% of vLLM throughput at concurrency 32 (7B to 8B model, one GPU)"),
+    ("vllm_115", "1.15x vLLM's throughput on one workload"),
+    ("spec", "Speculative decoding 1.8x or better on greedy generation"),
+    ("constrained", "Constrained decoding: 0 schema violations on a 1,000-case suite"),
+    ("tp", "2-GPU serving at 1.7x single-GPU throughput (8B model)"),
+    ("lora", "50 LoRA adapters hot-swapped with under 5% throughput cost"),
+    (
+        "soak",
+        "72 h soak of the public endpoint under scripted load, with rate limits "
+        "and a status page (replaced 99.9% over 90 days)",
+    ),
+]
+
+
+def _copied(ctx: Ctx, path: str, label: str | None = None) -> str:
+    """Link a committed file that no expression reads, and copy it to the site
+    (build copies what ctx.read lists)."""
+    if not (ctx.root / path).exists():
+        return f"<code>{esc(path)}</code> (not committed)"
+    ctx.read.add(path)
+    return link(path, label)
+
+
+def rel(path: str) -> str:
+    """A results path without its leading results/ (summary.json alone is
+    ambiguous: most outcomes have one)."""
+    return path.removeprefix("results/")
+
+
+def rlink(path: str) -> str:
+    return link(path, rel(path))
+
+
+def newest(ctx: Ctx, key: str) -> tuple[str, str, list[str]]:
+    """(date file, renderer, the older date files) of target ``key``'s newest
+    committed outcome; a file that is missing is skipped."""
+    present = []
+    for k, path, fn in CANDIDATES:
+        if k != key:
+            continue
+        try:
+            ctx.j(path)
+        except Missing:
+            continue
+        present.append((path, fn))
+    if not present:
+        raise Missing(next(p for k, p, _ in CANDIDATES if k == key))
+    if len(present) == 1:  # nothing to order
+        return present[0][0], present[0][1], []
+    have = sorted((recorded(ctx, path), path, fn) for path, fn in present)
+    _, path, fn = have[-1]
+    return path, fn, [p for _, p, _ in have[:-1]]
+
+
 def target_rows(ctx: Ctx) -> list[list[str]]:
     rows: list[list[str]] = []
-    # the latest engine against vLLM: the compiled graph step
+    # the compiled graph step's sessions (2026-12-04), the oldest T4 kind
     vf, nf = "compare_t4_vllm_first_compiled", "compare_t4_nanoserve_first_compiled"
     gs, vr = "nanoserve/paged_fused_graph_compiled", "vllm/cuda"
-
-    def row(target: str, fn) -> None:
-        try:
-            measured, v, src = fn()
-        except Missing as m:
-            measured, v, src = (
-                "not recorded yet",
-                verdict(None, "not recorded yet"),
-                f"<code>{esc(m.path)}</code>",
-            )
-        rows.append([target, measured, v, src])
+    both = rlink(f"results/{vf}.json") + ", " + rlink(f"results/{nf}.json")
+    FD = "j('results/fused_default/summary.json')['session']['cells']"
+    GC = "j('results/gemv_c1/summary.json')['session']['cells']['1']"
+    TR = "j('results/ttft_repeat/summary.json')['session']['cells']['1']"
+    L4 = "j('results/l4_pack_attn/summary.json')"
+    RF = "j('results/repro_t4_fused/summary.json')['headline_fused']['32']"
+    CK = "j('results/cascade_kernel_t4/summary.json')"
+    TG = "j('results/tp_graph_l4/summary.json')['session']['orders']"
+    LQ = "j('results/lora_qkv_t4/summary.json')['session']['conditions']"
+    SO = "j('results/soak_causes_20261204T1834Z.json')"
 
     def bench_table():
         e = ctx.j("results/compare.json")["environment"]
@@ -1551,40 +1715,52 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         return (
             f"committed, runs dated {esc(when)}",
             verdict(bool(when) and when <= "2026-12-04"),
-            link("results/compare.json"),
+            rlink("results/compare.json"),
         )
 
-    def pct_at(conc: int, goal: float, model_note: str):
+    def pct_at(conc: int, model_note: str):
         a = float(ctx.evaluate(ctx.pct(vf, gs, vr, conc)))
         b = float(ctx.evaluate(ctx.pct(nf, gs, vr, conc)))
         s = (
-            f"{ctx.n(ctx.pct(vf, gs, vr, conc), '{:.0f}')}% and "
-            f"{ctx.n(ctx.pct(nf, gs, vr, conc), '{:.0f}')}% "
+            f"{ctx.n(ctx.pct(vf, gs, vr, conc), '{:.0f}', 'down')}% and "
+            f"{ctx.n(ctx.pct(nf, gs, vr, conc), '{:.0f}', 'down')}% "
             f"({model_note}, T4, both orders)"
         )
         return a, b, s
 
-    def c8():
-        a, b, s = pct_at(8, 90, "1.5B, compiled engine")
+    def c8_compiled():
+        a, b, s = pct_at(8, "1.5B, compiled engine")
+        return s, verdict(min(a, b) >= 90), both
+
+    def c8_defaults():
+        o = [f"100*{FD}['8']['{x}']['default_over_vllm']" for x in ORDERS]
+        got = [float(ctx.evaluate(x)) for x in o]
         return (
-            s,
-            verdict(min(a, b) >= 90),
-            link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json"),
+            f"{ctx.n(o[0], '{:.0f}', 'down')}% and {ctx.n(o[1], '{:.0f}', 'down')}% "
+            "of vLLM's tok/s, one per order (1.5B, the engine's defaults, T4)",
+            verdict(min(got) >= 90),
+            rlink("results/fused_default/summary.json"),
         )
 
-    def c1():
-        a, b, s = pct_at(1, 100, "1.5B, compiled engine")
-        src = link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json")
+    def c1_compiled():
+        a, b, s = pct_at(1, "1.5B, compiled engine")
         apart = [not overlap(ctx.runs(f, gs, 1), ctx.runs(f, vr, 1)) for f in (vf, nf)]
-        if min(a, b) >= 100 and all(apart):
-            return s, verdict(True), src
-        if max(a, b) < 100 and all(apart):
-            return s, verdict(False), src
-        if all(apart):
-            s += "; within each order the ranges are apart, but on opposite sides"
-            return s, verdict(None, "not settled: server order decides it"), src
-        s += "; the ranges overlap in at least one order"
-        return s, verdict(None, "not settled: within noise"), src
+        ok = (min(a, b) >= 100 and all(apart)) or (
+            False if max(a, b) < 100 and all(apart) else None
+        )
+        return s, verdict(ok, None if ok is not None else "not settled"), both
+
+    def c1_gemv():
+        o = [f"{GC}['{x}']['gemv_over_vllm']" for x in ORDERS]
+        got = [float(ctx.evaluate(x)) for x in o]
+        row = ctx.j("results/gemv_c1/summary.json")["row"]["row"]
+        return (
+            f"{ctx.n(o[0], '{:.3f}', 'down')}x and {ctx.n(o[1], '{:.3f}', 'down')}x "
+            "vLLM's tok/s in the two orders, ranges apart (1.5B, the engine's "
+            "defaults with the T4 skinny-GEMM table, T4)",
+            verdict(row == "met" and min(got) >= 1.0),
+            rlink("results/gemv_c1/summary.json"),
+        )
 
     def ttft_mac():
         cells = _mac_ttft(ctx, ctx.j("results/compare.json"))
@@ -1602,59 +1778,112 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
             )
         else:
             v = verdict(False)
-        return text + " (1.5B, Apple M4)", v, link("results/compare.json")
+        return text + " (1.5B, Apple M4)", v, rlink("results/compare.json")
 
-    def ttft_t4():
-        parts, missed = [], []
+    def ttft_compiled():
+        missed = []
         for conc in (1, 8, 32):
-            vals = []
             for f in (vf, nf):
                 o = ctx.mean(f, gs, conc, "ttft_p50_ms")
                 v = ctx.mean(f, vr, conc, "ttft_p50_ms")
                 if float(ctx.evaluate(f"{o}/{v}")) > 1.10:
                     missed.append(conc)
-                vals.append(f"{ctx.n(o, '{:,.0f}')} vs {ctx.n(v, '{:,.0f}')} ms")
-            parts.append(f"concurrency {conc}: " + " and ".join(vals))
+        return "compiled engine, eager prefill (1.5B, T4)", verdict(not missed), both
+
+    def ttft_repeat():
+        o = [
+            f"{TR}['{x}']['default']['ttft_p50_ms']/{TR}['{x}']['vllm']['ttft_p50_ms']"
+            for x in ORDERS
+        ]
+        got = [float(ctx.evaluate(x)) for x in o]
+        row = ctx.j("results/ttft_repeat/summary.json")["row"]["row"]
         return (
-            "; ".join(parts) + " (1.5B, compiled engine, T4, both orders)",
-            verdict(not missed),
-            link(f"results/{vf}.json") + ", " + link(f"results/{nf}.json"),
+            f"{ctx.n(o[0], '{:.2f}', 'up')} and {ctx.n(o[1], '{:.2f}', 'up')} times "
+            "vLLM's at concurrency 1, the row's concurrency (1.5B, captured "
+            "prefill, the engine's default, T4)",
+            verdict(row == "met" and max(got) <= 1.10),
+            rlink("results/ttft_repeat/summary.json"),
         )
 
-    def c32():
-        a, b, s = pct_at(32, 90, "1.5B, compiled engine")
-        ok = min(a, b) >= 90
+    def c32_compiled():
+        a, b, s = pct_at(32, "1.5B, compiled engine")
+        return s + "; no 7B to 8B run in this file", verdict(None, "not measured"), both
+
+    def c32_l4():
+        e = [
+            f"{L4}['short_pp']['32']['pooled']['d_vs_vllm']['ratio']",
+            f"{L4}['headline_pp']['32']['pooled']['d_vs_vllm']['ratio']",
+        ]
+        got = [float(ctx.evaluate(x)) for x in e]
         return (
-            s + "; no 7B to 8B model has been run against vLLM",
-            verdict(None, "met at 1.5B only; 7B–8B not measured")
-            if ok
-            else verdict(None, "not measured at 7B–8B; below 90% at 1.5B"),
-            link(f"results/{vf}.json"),
+            f"{ctx.n(e[0], '{:.2f}', 'down')}x vLLM's tok/s on short prompts and "
+            f"{ctx.n(e[1], '{:.2f}', 'down')}x on shared prefix, ranges apart in "
+            "each order (Qwen2.5-7B-Instruct, fp16, one L4)",
+            verdict(min(got) >= 0.90),
+            rlink("results/l4_pack_attn/summary.json"),
         )
 
-    def spec():
-        best = 0.0
-        groups = []
-        for p in ("results/spec_draft.json", "results/spec_draft_hybrid.json"):
-            d = ctx.j(p)
-            for g in d["results"]:
-                e = f"j('{p}')['results']['{g}']['speedup']['mean']"
-                best = max(best, float(ctx.evaluate(e)))
-            groups.append(
-                ", ".join(
-                    esc(g)
-                    + " "
-                    + ctx.n(f"j('{p}')['results']['{g}']['speedup']['mean']", "{:.2f}")
-                    + "x"
-                    for g in d["results"]
-                )
-            )
+    def v115_fused():
+        o = [f"{RF}['{x}']['ratio']" for x in ORDERS]
+        got = [float(ctx.evaluate(x)) for x in o]
+        shown = [ctx.n(x, "{:.2f}", "down") for x in o]
+        ratio = (
+            f"{shown[0]}x in both orders"
+            if shown[0] == shown[1]
+            else f"{shown[0]}x and {shown[1]}x in the two orders"
+        )
         return (
-            f"draft model: {groups[0]}; lookup then draft: {groups[1]} (1.5B, M4, batch 1)",
-            verdict(best >= 1.8),
-            link("results/spec_draft.json")
+            f"{ratio} vLLM's tok/s on shared prefix at concurrency 32 (1.5B, "
+            "fused attention, T4)",
+            verdict(min(got) >= 1.15),
+            rlink("results/repro_t4_fused/summary.json"),
+        )
+
+    def v115_cascade():
+        best, _, _ = v115_fused()
+        saves = f"{CK}['saving']['saves_ms']"
+        need = f"{CK}['needed_ms']"
+        ok = float(ctx.evaluate(saves)) >= float(ctx.evaluate(need))
+        return (
+            f"best served: {best}; a cascade attention kernel, reattempted on "
+            f"2026-12-25, saves {ctx.n(saves, '{:.2f}', 'down')} ms a step against "
+            f"the {ctx.n(need, '{:.2f}')} ms the target needs and was not served",
+            verdict(ok),
+            rlink("results/repro_t4_fused/summary.json")
             + ", "
-            + link("results/spec_draft_hybrid.json"),
+            + rlink("results/cascade_kernel_t4/summary.json"),
+        )
+
+    def spec_m4():
+        p = "results/spec_draft_hybrid.json"
+        d = ctx.j(p)
+        best = max(
+            float(ctx.evaluate(f"j('{p}')['results']['{g}']['speedup']['mean']"))
+            for g in d["results"]
+        )
+        return "draft model on an Apple M4", verdict(best >= 1.8), rlink(p)
+
+    def spec_t4():
+        S = "j('results/spec_compile_t4/summary.json')['items']"
+        code, rewrite = f"{S}['3']['code']", f"{S}['4']['rewrite']"
+        return (
+            f"{ctx.n(code, '{:.2f}', 'down')}x on code against a compiled graphed "
+            f"plain decode ({ctx.n(rewrite, '{:.2f}', 'down')}x on rewrites; "
+            "Qwen2.5-0.5B drafting for 1.5B, T4)",
+            verdict(float(ctx.evaluate(code)) >= 1.8),
+            rlink("results/spec_compile_t4/summary.json"),
+        )
+
+    def spec_eagle():
+        best, _, src = spec_t4()
+        E = "j('results/spec_eagle_check_t4/summary.json')"
+        sp, go = f"{E}['model']['speedup']", f"{E}['go']"
+        return (
+            f"best served: {best}; an EAGLE-style draft head, reattempted on "
+            f"2026-12-25, models to {ctx.n(sp, '{:.2f}', 'down')}x on code, under "
+            f"its {ctx.n(go, '{:.2f}')}x go line, and was not served",
+            verdict(False),
+            src + ", " + rlink("results/spec_eagle_check_t4/summary.json"),
         )
 
     def constrained():
@@ -1666,71 +1895,80 @@ def target_rows(ctx: Ctx) -> list[list[str]]:
         return (
             f"{vs} violations on {ns} cases",
             verdict(v == 0 and n >= 1000),
-            link("results/constrained_suite.json"),
+            rlink("results/constrained_suite.json"),
         )
 
-    def tp():
-        f, g = "compare_t4_tp", "compare_t4_tp_rerun"
-        one, two = "nanoserve/paged_fused", "nanoserve/paged_fused+tp2"
-        vals = []
-        best = 0.0
-        for ff in (f, g):
-            for conc in (8, 32):
-                best = max(best, float(ctx.evaluate(ctx.ratio(ff, two, one, conc))))
-            vals.append(
-                " and ".join(
-                    ctx.n(ctx.ratio(ff, two, one, conc), "{:.2f}") + "x"
-                    for conc in (8, 32)
-                )
-            )
-        sp = ctx.n("j('results/tp_check.json')['speedup']", "{:.2f}")
-        best = max(best, float(ctx.evaluate("j('results/tp_check.json')['speedup']")))
-        model = ctx.j(f"results/{f}.json")["environment"]["model"].split("/")[-1]
+    def tp_3b():
+        sp = "j('results/tp_check.json')['speedup']"
         return (
-            f"{vals[0]} at concurrency 8 and 32; rerun {vals[1]}; direct engine {sp}x "
-            f"({esc(model)} on two T4s; no 8B run)",
-            verdict(None, "not measured at 8B; missed at 3B")
-            if best < 1.7
-            else verdict(None, "met at 3B only; 8B not tested"),
-            link(f"results/{f}.json") + ", " + link("results/tp_check.json"),
+            f"direct engine {ctx.n(sp, '{:.2f}', 'down')}x (Qwen2.5-3B on two T4s)",
+            verdict(float(ctx.evaluate(sp)) >= 1.7),
+            rlink("results/tp_check.json"),
         )
 
-    def lora():
+    def tp_l4():
+        o = [f"{TG}['{x}']['tp_over_one']" for x in ("one_first", "tp_first")]
+        got = [float(ctx.evaluate(x)) for x in o]
+        return (
+            f"{ctx.n(o[0], '{:.3f}', 'down')}x and {ctx.n(o[1], '{:.3f}', 'down')}x "
+            "one L4's tok/s in the two orders, ranges apart (Qwen2.5-7B-Instruct, "
+            "fp16, two L4s, concurrency 32; Qwen2.5 has no 8B)",
+            verdict(min(got) >= 1.7),
+            rlink("results/tp_graph_l4/summary.json"),
+        )
+
+    def lora_m4():
         C = "j('results/lora_study.json')['conditions']"
-        costs = {
-            k: float(ctx.evaluate(f"{C}['{k}']['cost_vs_base']"))
+        worst = max(
+            float(ctx.evaluate(f"{C}['{k}']['cost_vs_base']"))
             for k in ("mixed", "hotswap")
-        }
-        n = int(ctx.evaluate("j('results/lora_study.json')['args']['adapters']"))
-        mixed = ctx.n(f"100*{C}['mixed']['cost_vs_base']", "{:.1f}")
-        hot = ctx.n(f"100*{C}['hotswap']['cost_vs_base']", "{:.1f}")
+        )
+        return "Apple M4", verdict(worst < 0.05), rlink("results/lora_study.json")
+
+    def lora_t4():
+        e = [f"100*{LQ}['{k}']['cost']" for k in ("mixed_kq", "hotswap_katq")]
+        worst = max(float(ctx.evaluate(x)) for x in e)
         return (
-            f"{mixed}% with every row on a different adapter, {hot}% while "
-            f"hot-swapping ({n} adapters)",
-            verdict(max(costs.values()) < 0.05 and n >= 50),
-            link("results/lora_study.json"),
+            f"{ctx.n(e[0], '{:.1f}', 'up')}% with every row on a different adapter, "
+            f"{ctx.n(e[1], '{:.1f}', 'up')}% while hot-swapping (50 rank-16 adapters "
+            "on q/k/v/o, Qwen2.5-1.5B, T4)",
+            verdict(worst < 5.0),
+            rlink("results/lora_qkv_t4/summary.json"),
         )
 
-    row("Benchmark table in the README by 12-04", bench_table)
-    row("90% of vLLM tokens/s at concurrency 8 (1B to 3B model)", c8)
-    row("100% of vLLM tokens/s at concurrency 1 (1B to 3B model)", c1)
-    row("TTFT p50 within 10% of the reference: Mac, against llama.cpp", ttft_mac)
-    row("TTFT p50 within 10% of the reference: T4, against vLLM", ttft_t4)
-    row("90% of vLLM throughput at concurrency 32 (7B to 8B model, one GPU)", c32)
-    row("Speculative decoding 1.8x or better on greedy generation", spec)
-    row("Constrained decoding: 0 schema violations on a 1,000-case suite", constrained)
-    row("2-GPU serving at 1.7x single-GPU throughput (8B model)", tp)
-    row("50 LoRA adapters hot-swapped with under 5% throughput cost", lora)
-    rows.append(
-        [
-            "72 h soak of the public endpoint under scripted load, with rate "
-            "limits and a status page (replaced 99.9% over 90 days)",
-            "soak workflow built (<code>.github/workflows/soak.yml</code>), not yet run; "
+    def soak():
+        span_e = f"{SO}['span_h']"
+        chat, asleep = f"{SO}['chat']['availability_pct']", f"{SO}['mac_asleep_h']"
+        span = float(ctx.evaluate(span_e))
+        return (
+            f"ran {ctx.n(span_e, '{:.2f}')} h; chat requests succeeded "
+            f"{ctx.n(chat, '{:.1f}', 'down')}% of the time, while the hosting laptop "
+            f"slept {ctx.n(asleep, '{:.2f}')} h of it; "
             f'the uptime probe is reported on the <a href="{UPTIME_STATUS}">uptime branch</a>',
-            verdict(None, "not yet run"),
-            "",
-        ]
-    )
+            verdict(None, "ran to completion; no availability target")
+            if span >= 72
+            else verdict(False),
+            rlink("results/soak_causes_20261204T1834Z.json"),
+        )
+
+    render = locals()
+    for key, target in TARGETS:
+        try:
+            path, fn, older = newest(ctx, key)
+            measured, v, src = render[fn]()
+            if older:
+                src += (
+                    " (newest by recorded date; earlier: "
+                    + ", ".join(esc(Path(p).name) for p in older)
+                    + ")"
+                )
+        except Missing as m:
+            measured, v, src = (
+                "not recorded yet",
+                verdict(None, "not recorded yet"),
+                f"<code>{esc(m.path)}</code>",
+            )
+        rows.append([target, measured, v, src])
     return rows
 
 
@@ -1772,11 +2010,23 @@ SECTIONS = [
 ]
 
 
+# sections that show a target's early runs: the row's newest outcome is in
+# the targets table, which reads it by recorded date
+EARLIER = {
+    anchor: (
+        "These are the target's first runs, from early December. Its newest "
+        'outcome, and the verdict, are in the <a href="#targets">targets</a> table.'
+    )
+    for anchor in ("prefix", "spec", "lora", "tp")
+}
+
+
 def render(root: Path, commit: str | None = None) -> tuple[str, Ctx]:
     ctx = Ctx(root)
     body = []
     for anchor, title, fn in SECTIONS:
-        body.append(f'<h2 id="{anchor}">{esc(title)}</h2>{guarded(fn, ctx)}')
+        note = f'<p class="meta">{EARLIER[anchor]}</p>' if anchor in EARLIER else ""
+        body.append(f'<h2 id="{anchor}">{esc(title)}</h2>{note}{guarded(fn, ctx)}')
     toc = " · ".join(
         f'<a href="#{a}">{esc(t.split(":")[0])}</a>' for a, t, _ in SECTIONS
     )
@@ -1793,7 +2043,7 @@ def render(root: Path, commit: str | None = None) -> tuple[str, Ctx]:
         "API. It is built to answer one question: which published serving "
         "optimizations pay off on realistic workloads, and by how much, measured one "
         "at a time against a reference server on the same hardware.</p>"
-        "<p>Every number below is computed from a committed JSON file in "
+        "<p>Every measured number below is computed from a committed JSON file in "
         "<code>results/</code>, copied next to this page and linked from each "
         "section with the commit, machine and load it records. Misses are listed "
         "as plainly as wins. Lossless changes (batching, paging, prefix caching, "

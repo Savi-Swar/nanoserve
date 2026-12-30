@@ -11,6 +11,7 @@ import statistics
 
 from bench import tp_argmax_alt_summary as s
 from server.tp_argmax import local_argmax_on
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "results/tp_argmax_alt_t4"
@@ -291,18 +292,27 @@ def test_the_readme_bullet():
     assert f"{len(m)} passes alternated off and on, A B A B ... A" in r
     n = len(sm["pairs_ms"]["busy"]["mean"])
     assert sm["pairs_positive"] == {"0": n, "1": n}
+
+    # against nanoserve (tests/readme_numbers.json): the savings round down,
+    # the on arm's (B) step times up and the off arm's (A) down
+    def down(v):
+        return directed(v, "{:.2f}", "down")
+
+    def up(v):
+        return directed(v, "{:.2f}", "up")
+
     assert (
-        f"GPU busy time per step fell {sm['busy_saved_ms']:.2f} ms (every one of the {n} pairs positive on both ranks)"
+        f"GPU busy time per step fell {down(sm['busy_saved_ms'])} ms (every one of the {n} pairs positive on both ranks)"
         in r
     )  # noqa: E501
     ab, bb = _arm_range(sm, "A", "busy"), _arm_range(sm, "B", "busy")
     aw, bw = _arm_range(sm, "A", "wall"), _arm_range(sm, "B", "wall")
     assert (
-        f"the on passes ranged {bb[0]:.2f} to {bb[1]:.2f} ms a step and the off passes {ab[0]:.2f} to {ab[1]:.2f}"
+        f"the on passes ranged {up(bb[0])} to {up(bb[1])} ms a step and the off passes {down(ab[0])} to {down(ab[1])}"
         in r
     )  # noqa: E501
     assert (
-        f"Wall time per clean step fell {sm['wall_saved_ms']:.2f} ms: {bw[0]:.2f} to {bw[1]:.2f} ms on, {aw[0]:.2f} to {aw[1]:.2f} off"
+        f"Wall time per clean step fell {down(sm['wall_saved_ms'])} ms: {up(bw[0])} to {up(bw[1])} ms on, {down(aw[0])} to {down(aw[1])} off"
         in r
     )  # noqa: E501
     assert "Neither pair of ranges overlaps." in r
@@ -426,8 +436,13 @@ def test_the_untouched_kernels_net_and_their_parts():
         in out
     )
     r = _readme()
+    # the drift's size rounds up in README.md (tests/readme_numbers.json:
+    # -untouched_drift_ms, "up"), so the negative mean rounds down; the pair
+    # spread is a noise floor and rounds to the nearest
+    assert statistics.fmean(u) < 0
+    drift = directed(statistics.fmean(u), "{:.2f}", "down")
     assert (
-        f"unchanged on net: a mean of {statistics.fmean(u):.2f} ms, with the {len(u)} pairs "
+        f"unchanged on net: a mean of {drift} ms, with the {len(u)} pairs "
         f"from {min(u):.2f} to {max(u):.2f}"
     ) in r
 

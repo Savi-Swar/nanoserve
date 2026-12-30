@@ -13,6 +13,7 @@ import pytest
 
 from bench import lora_int8_t4_summary as qs
 from bench import lora_study as ls
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "kaggle_lora_int8.py"
@@ -966,10 +967,13 @@ def test_the_outcomes_and_readmes_remaining_figures_are_the_files():
     ):
         assert text in out, text
     readme = " ".join((ROOT / "README.md").read_text().split())
+    # against nanoserve in README.md: our costs round up, int8's agreement down
     for text in (
-        f"the served costs were {100 * k8:.1f}% with every row on its own adapter "
-        f"and {100 * kat8:.1f}% while hot-swapping",
-        f"its top-1 token agrees with fp16's {q['top1_int8']:.3f} of the time",
+        f"the served costs were {directed(100 * k8, '{:.1f}', 'up')}% with every "
+        f"row on its own adapter and {directed(100 * kat8, '{:.1f}', 'up')}% "
+        "while hot-swapping",
+        f"its top-1 token agrees with fp16's "
+        f"{directed(q['top1_int8'], '{:.3f}', 'down')} of the time",
     ):
         assert text in readme, text
     assert it["6"]["hit"]
