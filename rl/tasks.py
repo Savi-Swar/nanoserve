@@ -20,6 +20,13 @@ TEMPLATE = (
     "Answer: Let's think step by step and put the final answer in \\boxed{{}}.\n"
 )
 
+# SimpleRL-Zoo's simpler prompt, which it gives Qwen2.5-0.5B (arXiv
+# 2503.18892v3, section 2.1), byte for byte as its released training data
+# (hkust-nlp/SimpleRL-Zoo-Data, simplelr_abel_level1to4) writes it: no
+# \boxed{} asked for (DECISIONS.md, D-P-1)
+SIMPLE_TEMPLATE = "Question:\n{question}\nAnswer:\nLet's think step by step.\n"
+TEMPLATES = {"boxed": TEMPLATE, "simple": SIMPLE_TEMPLATE}
+
 _NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 
 
@@ -27,10 +34,17 @@ _NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 class Problem:
     question: str
     answer: str  # normalized reference answer
+    template: str = TEMPLATE
 
     @property
     def prompt(self) -> str:
-        return TEMPLATE.format(question=self.question)
+        return self.template.format(question=self.question)
+
+
+def with_template(problems, name: str) -> list[Problem]:
+    """The same problems under the named prompt template."""
+    t = TEMPLATES[name]
+    return [Problem(p.question, p.answer, t) for p in problems]
 
 
 def gsm8k_reference(solution: str) -> str:

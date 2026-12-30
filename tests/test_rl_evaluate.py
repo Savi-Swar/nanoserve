@@ -42,3 +42,32 @@ def test_evaluate_scores_greedy_completions_per_problem():
         be, r.tokenizer, probs, lambda t, p: 0.0, "tiny", max_tokens=8
     )
     assert again.accuracy == 0.0
+
+
+def test_a_sampled_evaluation_passes_its_settings_to_the_backend():
+    seen = []
+
+    class Backend:
+        def generate(self, prompt_ids, group, params):
+            seen.append(params)
+
+            class St:
+                seconds = 0.0
+
+            return [[1, 2] for _ in prompt_ids], St()
+
+    class Tok:
+        def __call__(self, s):
+            return {"input_ids": [0]}
+
+        def decode(self, ids, skip_special_tokens=True):
+            return "1"
+
+    probs = [tasks.Problem("q", "1")] * 3
+    res = evaluate.evaluate(
+        Backend(), Tok(), probs, lambda t, p: 1.0, "s", 16, temperature=1.0, top_p=0.95
+    )
+    assert res.accuracy == 1.0
+    assert (seen[0].temperature, seen[0].top_p, seen[0].max_tokens) == (1.0, 0.95, 16)
+    evaluate.evaluate(Backend(), Tok(), probs, lambda t, p: 1.0, "g", 16)
+    assert seen[1].greedy and seen[1].top_p == 1.0
