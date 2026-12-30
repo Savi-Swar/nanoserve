@@ -315,7 +315,12 @@ def directed_fmt(value: float, fmt: str, way: str) -> str:
 def mac_rows(d: dict) -> list[list[str]]:
     """The README benchmark table's rows, cell for cell, as bench.fill_readme
     renders them (rounded against nanoserve)."""
-    from bench import fill_readme
+    try:
+        from bench import fill_readme
+    except ModuleNotFoundError:
+        # Pages runs this file as a script (python3 bench/site.py), with
+        # bench/ on the path in place of the repository root
+        import fill_readme  # type: ignore[no-redef]
 
     rows = fill_readme.table(d).splitlines()[2:]
     return [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]

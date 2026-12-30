@@ -444,3 +444,25 @@ def test_each_target_figure_rounds_against_nanoserve(monkeypatch):
         want = directed(v, fmt, applied) if applied else fmt.format(v)
         assert text == want, (key, expr, text, want)
     assert got == TARGET_WAYS
+
+
+def test_the_page_builds_as_the_pages_workflow_runs_it(tmp_path):
+    """.github/workflows/pages.yml runs `python3 bench/site.py` as a script:
+    bench/ is on the path, the repository root is not. Main ddb93ee's Pages
+    build failed on `from bench import fill_readme`, which the in-process
+    tests above import without trouble."""
+    import os
+    import subprocess
+    import sys
+
+    wf = (ROOT / ".github/workflows/pages.yml").read_text()
+    assert 'run: python3 bench/site.py --out _site --commit "$GITHUB_SHA"' in wf
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    r = subprocess.run(
+        [sys.executable, "bench/site.py", "--out", str(tmp_path / "_site"),
+         "--commit", "0" * 40],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=300,
+    )  # fmt: skip
+    assert r.returncode == 0, r.stderr[-2000:]
+    page = (tmp_path / "_site/index.html").read_text()
+    assert "Roadmap target" in page and "llama.cpp/metal" in page
