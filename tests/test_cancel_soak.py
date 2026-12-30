@@ -162,3 +162,17 @@ def test_the_time_cap_marks_the_run_incomplete(served):
     doc = s.run()
     assert not doc["complete"] and doc["stopped"] == "time cap" and doc["rounds"] == []
     assert cs.failed(doc)[0] == "incomplete: time cap"
+
+
+def test_anomalies_are_counted_past_the_kept_detail():
+    s = cs.Soak("http://127.0.0.1:1", cfg(), None, log=lambda *_: None)
+    for i in range(250):
+        s._anomaly(0, {"i": i, "kind": "full", "code": 500, "err": None})
+    assert len(s.anomalies) == 200 and s.totals()["anomalies"] == 250
+    doc = {
+        "complete": True,
+        "stopped": None,
+        "totals": s.totals(),
+        "anomalies": s.anomalies,
+    }
+    assert "250 request(s) ended in an unexpected way" in cs.failed(doc)

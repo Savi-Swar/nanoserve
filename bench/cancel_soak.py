@@ -193,6 +193,7 @@ class Soak:
         self.rounds: list[dict] = []
         self.mismatch: dict[str, dict] = {}
         self.anomalies: list[dict] = []
+        self.n_anomalies = 0
         self.doc: dict = {}
 
     # --- reference -----------------------------------------------------
@@ -334,6 +335,8 @@ class Soak:
         return row
 
     def _anomaly(self, k: int, r: dict) -> None:
+        # every one is counted; the first 200 are kept with their detail
+        self.n_anomalies += 1
         if len(self.anomalies) < 200:
             self.anomalies.append(
                 {"round": k, **{x: r[x] for x in ("i", "kind", "code", "err")}}
@@ -373,6 +376,7 @@ class Soak:
         t["canary_failures"] = sum(not r["canary_ok"] for r in self.rounds)
         t["mismatched_requests"] = sum(m["count"] for m in self.mismatch.values())
         t["mismatch_classes"] = len(self.mismatch)
+        t["anomalies"] = self.n_anomalies
         t["pool_metric_seen"] = all(r["leaked_blocks"] is not None for r in self.rounds)
         return t
 
@@ -450,8 +454,8 @@ def failed(doc: dict) -> list[str]:
         why.append(
             f"{t['mismatched_requests']} full request(s) differ from the reference"
         )
-    if doc["anomalies"]:
-        why.append(f"{len(doc['anomalies'])} request(s) ended in an unexpected way")
+    if t["anomalies"]:
+        why.append(f"{t['anomalies']} request(s) ended in an unexpected way")
     return why
 
 
