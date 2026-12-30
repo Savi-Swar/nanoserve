@@ -15,7 +15,10 @@ def _run(tps: list[float], ttft: float, load: float = 1.5) -> list[dict]:
             "run": i,
             "tokens_per_s": t,
             "ttft_p50_ms": ttft,
+            "ttft_p99_ms": ttft * 1.5,
+            "tpot_p50_ms": 1000.0 / t,
             "load_1m_before": load,
+            "swap_used_mb": 1024.0,
         }
         for i, t in enumerate(tps)
     ]
@@ -96,7 +99,9 @@ def test_block_replaces_only_between_markers(tmp_path):
     assert out.startswith(
         "# x\n\nintro\n\n<!-- compare:start -->\n<!-- prettier-ignore-start -->\n\n**Headline ("
     )
-    assert "| 1 | a |" in out and "Noise floor: 5%." in out
+    # the table is rendered from compare.json; the notes come from compare.md
+    assert "| 1 | llama.cpp/metal | 32.0 (30.0–34.0) | 45 | 67 |" in out
+    assert "| 1 | a |" not in out and "Noise floor: 5%." in out
     assert out.endswith(
         "\n\n<!-- prettier-ignore-end -->\n<!-- compare:end -->\n\ntail\n"
     )
@@ -155,3 +160,44 @@ def test_missing_results_require_the_pending_block(tmp_path):
     out = (tmp_path / "README.md").read_text()
     assert fill_readme.PENDING in out and "| 1 | a |" not in out
     assert fill_readme.main(args + ["--check"]) == 0
+
+
+def test_the_table_rounds_against_nanoserve():
+    d = _compare_json()
+    d["cells"][0]["runs"] = _run([31.44, 31.46], 45.96)  # llama.cpp at 1
+    d["cells"][1]["runs"] = _run([23.86, 23.88], 98.04)  # nanoserve at 1
+    rows = fill_readme.table(d).splitlines()
+    ref = next(r for r in rows if r.startswith("| 1 | llama.cpp"))
+    ours = next(r for r in rows if r.startswith("| 1 | nanoserve"))
+    # reference: tokens/s up, latency down; ours: tokens/s down, latency up
+    assert "| 31.5 (31.5–31.5) | 45 | 68 |" in ref  # 68.94 down
+
+    assert "| 23.8 (23.8–23.8) |" in ours and ours.split(" | ")[3].startswith("99")
+    # 23.87 / 31.45 = 75.9%: rounded down
+    assert ours.endswith(" 75% |")
+
+
+@pytest.mark.parametrize(
+    ("value", "nd", "way", "text"),
+    [(1.1096, 2, "down", "1.10"), (1.1001, 2, "up", "1.11"), (45.96, 0, "down", "45"),
+     (98.04, 0, "up", "99"), (0.1 + 0.2, 1, "up", "0.3")],
+)  # fmt: skip
+def test_directed(value, nd, way, text):
+    assert fill_readme.directed(value, nd, way) == text
+
+
+def test_the_notes_round_at_most_figures_up():
+    d = _compare_json()
+    md = (
+        "| x |\n\nNoise floor: the reference against itself spreads up to 13.3% of"
+        " its mean.\nMachine was quiet: every run started with a 1-minute load"
+        " average at or below 4 (max 1.5) and (swap used at most 1.0 GB).\n"
+    )
+    for c in d["cells"]:
+        for r in c["runs"]:
+            r["swap_used_mb"] = 1024.0 * 1.01
+            r["load_1m_before"] = 1.51
+    out = fill_readme.notes(d, md)
+    assert "(max 1.6)" in out and "swap used at most 1.1 GB" in out
+    # llama.cpp's worst spread: (34 - 30) / 32 at 1, (220 - 200) / 210 at 8
+    assert "spreads up to 12.5%" in out

@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from bench import cascade_kernel_summary as s
+from tests.test_readme_numbers import directed
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "cascade_kernel_t4.md"
@@ -223,14 +224,16 @@ def test_the_readme_dates_the_attempt_beside_the_old_miss():
         for c in sm["candidates"]
         if c["kind"] not in cascades
     )
+    # the kernel's saving rounds down in README.md; the needed figure is exact
     assert (
-        f"saves {sm['saving']['saves_ms']:.2f} ms a decode step on shared-prefix "
+        f"saves {directed(sm['saving']['saves_ms'], '{:.2f}', 'down')} ms a decode "
+        "step on shared-prefix "
         f"serving, under the {sm['needed_ms']:.2f} ms the target needs" in readme
     )
     assert "(docs/cascade_kernel_t4.md#outcome-2026-12-25)" in readme
-    assert "the 1.11x above stays the best served result" in readme
+    assert "the 1.10x above stays the best served result" in readme
     # the old miss stays
-    assert "at 1.11 times with the fused attention launch on" in readme
+    assert "at 1.10 times with the fused attention launch on" in readme
     assert (
         "The 1.15x target against vLLM was reattempted on 2026-12-25 behind a "
         "prediction pushed before its run, and missed again (its row above)." in readme

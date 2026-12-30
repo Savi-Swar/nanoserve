@@ -16,6 +16,7 @@ import subprocess
 import pytest
 
 from bench import spec_compile_t4_summary as sv
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "spec_compile_t4.md"
@@ -743,9 +744,10 @@ def test_the_outcome_figures():
 def test_the_readme_sentence():
     it = _committed()["items"]
     readme = " ".join((ROOT / "README.md").read_text().split())
+    # our speedups round down in README.md (tests/readme_numbers.json)
     assert (
-        f"speculation gives {it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on "
-        f"rewrites and {it['5']['prose']:.2f}x on prose; 1.8x is out of reach for these "
+        f"speculation gives {directed(it['3']['code'], '{:.2f}', 'down')}x on code, {directed(it['4']['rewrite'], '{:.2f}', 'down')}x on "
+        f"rewrites and {directed(it['5']['prose'], '{:.2f}', 'down')}x on prose; 1.8x is out of reach for these "
         "two models on a T4 ([docs/spec_compile_t4.md](docs/spec_compile_t4.md))"
     ) in readme
 

@@ -13,6 +13,7 @@ import re
 
 from bench import spec_eagle_check_summary as ss
 from bench.compare import THROTTLE_REASONS
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/spec_eagle_check_t4.md"
@@ -313,18 +314,21 @@ def test_the_readme_keeps_the_old_miss_and_dates_the_new_one():
     readme = _flat((ROOT / "README.md").read_text())
     s = _summary()
     assert "**Speculative decoding's 1.8x is closed as missed on a T4" in readme
-    assert "the best measured result is 1.53x on code" in readme
+    assert "the best measured result is 1.52x on code" in readme
     new = readme.split("**Reattempted on 2026-12-25 with a cheaper drafter,")[1]
     new = new.split("- **50 LoRA adapters")[0]
     assert new.startswith(" and missed again.**")
-    assert f"models to {s['model']['speedup']:.2f}x on the code prompts" in new
+    # against nanoserve in README.md: the modelled speedup rounds down, the
+    # head's step cost up
+    speedup = directed(s["model"]["speedup"], "{:.2f}", "down")
+    assert f"models to {speedup}x on the code prompts" in new
     assert "under the 1.65x go line pushed before the run" in new
     assert "(docs/spec_eagle_check_t4.md#outcome-2026-12-25)" in new
     assert (
-        f"costs {s['costs']['head_step_ms']:.2f} ms against the draft model's 6.08"
-        in new
+        f"costs {directed(s['costs']['head_step_ms'], '{:.2f}', 'up')} ms against "
+        "the draft model's 6.08" in new
     )
-    assert "68% of its first drafts are accepted against the draft model's 92%" in new
+    assert "67% of its first drafts are accepted against the draft model's 92%" in new
     assert "No engine served the head, so the figure is a round model" in new
     assert "does not bound a longer run" in new
     assert "Speculative decoding's target was reattempted on 2026-12-25" in readme

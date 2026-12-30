@@ -20,6 +20,7 @@ import pytest
 
 from bench import spec_draft_profile_summary as ps
 from bench import spec_graph_t4_summary as sg
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "spec_graph_t4.md"
@@ -1619,12 +1620,13 @@ def test_the_outcome_figures():
 def test_the_readme_sentence():
     it = _committed()["items"]
     readme = " ".join((ROOT / "README.md").read_text().split())
+    # our speedups round down in README.md (tests/readme_numbers.json)
     assert (
-        f"the eager draft model is a loss ({it['6']['code']['eager1']:.2f}x on code"
+        f"the eager draft model is a loss ({directed(it['6']['code']['eager1'], '{:.2f}', 'down')}x on code"
     ) in readme
     assert (
-        f"gives {it['3']['code']:.2f}x on code, {it['4']['rewrite']:.2f}x on "
-        f"rewrites and {it['5']['prose']:.2f}x on prose against the same eager "
-        f"plain decode, but {it['7']['code_vs_graphed_plain']:.2f}x on code "
+        f"gives {directed(it['3']['code'], '{:.2f}', 'down')}x on code, {directed(it['4']['rewrite'], '{:.2f}', 'down')}x on "
+        f"rewrites and {directed(it['5']['prose'], '{:.2f}', 'down')}x on prose against the same eager "
+        f"plain decode, but {directed(it['7']['code_vs_graphed_plain'], '{:.2f}', 'down')}x on code "
         "against the target's own graphed decode, so the row is still missed"
     ) in readme

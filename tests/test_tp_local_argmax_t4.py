@@ -15,6 +15,7 @@ import pytest
 
 from bench import compare
 from bench import tp_local_argmax_summary as s
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = (ROOT / "docs" / "tp_local_argmax_t4.md").read_text()
@@ -990,17 +991,26 @@ def test_the_readme_states_both_verdicts():
         "The local argmax for greedy steps under tensor parallel is on by default at two ranks"
         in readme
     )
+
+    # against nanoserve (tests/readme_numbers.json): savings, the tok/s ratio
+    # and the switch-off figures round down; the switch-on figures round up
+    def down(v, fmt="{:.2f}"):
+        return directed(v, fmt, "down")
+
+    def up(v):
+        return directed(v, "{:.2f}", "up")
+
     assert (
-        f"TPOT p50 fell {sm['tpot_saved_ms']:.2f} ms "
-        f"({r1:.2f} and {r2:.2f} by order), to "
-        f"{min(tp[s.ON]):.2f} to {max(tp[s.ON]):.2f} ms from {min(tp[s.OFF]):.2f} to "
-        f"{max(tp[s.OFF]):.2f}, and tok/s rose {sm['tok_s_ratio']:.3f}x"
+        f"TPOT p50 fell {down(sm['tpot_saved_ms'])} ms "
+        f"({down(r1)} and {down(r2)} by order), to "
+        f"{up(min(tp[s.ON]))} to {up(max(tp[s.ON]))} ms from {down(min(tp[s.OFF]))} to "
+        f"{down(max(tp[s.OFF]))}, and tok/s rose {down(sm['tok_s_ratio'], '{:.3f}')}x"
     ) in readme
     a = (g["step_off_1"] + g["step_off_2"]) / 2
     b = (g["step_on_1"] + g["step_on_2"]) / 2
-    assert f"the gather's kernel time fell from {a:.2f} to {b:.2f} ms" in readme
+    assert f"the gather's kernel time fell from {down(a)} to {up(b)} ms" in readme
     assert (
-        f'frozen verdict is "{sm["verdict"]}", with {sm["busy_saved_ms"]:.2f} ms of GPU time saved'
+        f'frozen verdict is "{sm["verdict"]}", with {down(sm["busy_saved_ms"])} ms of GPU time saved'
     ) in readme
     assert (
         f"The prediction held {sm['items_hit']} of {len(sm['items'])} items" in readme

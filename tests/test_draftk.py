@@ -9,6 +9,7 @@ import pytest
 
 from bench import compare
 from bench import draftk_summary as ds
+from tests.test_readme_numbers import directed
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -871,18 +872,22 @@ def test_the_readme_quotes_the_committed_outcome():
     readme = " ".join(open(os.path.join(ROOT, "README.md")).read().split())
     v3, v2 = (out["sessions"][n] for n in ("version 3 (scored)", "version 2"))
     r3, r2 = v3["items"]["2"]["ratios"], v2["items"]["2"]["ratios"]
+
+    def down(v):  # our share of vLLM's tokens/s rounds down in README.md
+        return directed(v, "{:.3f}", "down")
+
     assert (
-        f"nanoserve served {r3['c1_vllm_first']:.3f} and {r3['c1_nanoserve_first']:.3f} of vLLM's "
-        f"tokens per second at concurrency 1 and {r3['c4_vllm_first']:.3f} and "
-        f"{r3['c4_nanoserve_first']:.3f} at 4; in the second, {r2['c1_vllm_first']:.3f} and "
-        f"{r2['c1_nanoserve_first']:.3f}, and {r2['c4_vllm_first']:.3f} and "
-        f"{r2['c4_nanoserve_first']:.3f}." in readme
+        f"nanoserve served {down(r3['c1_vllm_first'])} and {down(r3['c1_nanoserve_first'])} of vLLM's "
+        f"tokens per second at concurrency 1 and {down(r3['c4_vllm_first'])} and "
+        f"{down(r3['c4_nanoserve_first'])} at 4; in the second, {down(r2['c1_vllm_first'])} and "
+        f"{down(r2['c1_nanoserve_first'])}, and {down(r2['c4_vllm_first'])} and "
+        f"{down(r2['c4_nanoserve_first'])}." in readme
     )
     c1 = [r[k] for r in (r3, r2) for k in r if k.startswith("c1")]
     c4 = [r[k] for r in (r3, r2) for k in r if k.startswith("c4")]
     assert (
-        f"nanoserve at {min(c1):.3f} to {max(c1):.3f} of vLLM at concurrency 1 and "
-        f"{min(c4):.3f} to {max(c4):.3f} at 4" in readme
+        f"nanoserve at {down(min(c1))} to {down(max(c1))} of vLLM at concurrency 1 and "
+        f"{down(min(c4))} to {down(max(c4))} at 4" in readme
     )
     # a held item is claimed only where it held in both sessions
     held = {
@@ -899,10 +904,10 @@ def test_the_readme_quotes_the_committed_outcome():
     )
     assert "No cell is a win." in readme
     s3, s2 = v3["items"]["4"]["step_ms_c1_mean"], v2["items"]["4"]["step_ms_c1_mean"]
-    assert (
-        f"its step is {100 * (s3['nanoserve'] / s3['vllm'] - 1):.1f}% and "
-        f"{100 * (s2['nanoserve'] / s2['vllm'] - 1):.1f}% longer" in readme
-    )
+    # how much longer our step is rounds up in README.md
+    longer3 = directed(100 * (s3["nanoserve"] / s3["vllm"] - 1), "{:.1f}", "up")
+    longer2 = directed(100 * (s2["nanoserve"] / s2["vllm"] - 1), "{:.1f}", "up")
+    assert f"its step is {longer3}% and {longer2}% longer" in readme
     t = [
         x
         for s in out["sessions"].values()
@@ -911,9 +916,13 @@ def test_the_readme_quotes_the_committed_outcome():
     ]
     first = [x["ttft_p50_ms"][0] for x in t]
     rest = [v for x in t for v in x["ttft_p50_ms"][1:]]
+    # directions as tests/readme_numbers.json records them: vLLM's first
+    # TTFT down, its later ones up
     assert (
-        f"falls from {min(first):.1f} to {max(first):.1f} ms to {min(rest):.1f} to "
-        f"{max(rest):.1f} ms at concurrency 1" in readme
+        f"falls from {directed(min(first), '{:.1f}', 'down')} to "
+        f"{directed(max(first), '{:.1f}', 'down')} ms to "
+        f"{directed(min(rest), '{:.1f}', 'up')} to "
+        f"{directed(max(rest), '{:.1f}', 'up')} ms at concurrency 1" in readme
     )
 
 
@@ -1068,7 +1077,9 @@ def test_the_card_paragraph_is_the_files_():
         card["version 2"][k] > card["version 3 (scored)"][k] for k in card["version 2"]
     )
     readme = " ".join(open(os.path.join(ROOT, "README.md")).read().split())
+    # the clock ratio (nanoserve's clock against vLLM's) rounds up in README.md
     assert (
-        f"its clock during nanoserve's runs was {min(ratios):.3f} to {max(ratios):.3f} of its clock "
+        f"its clock during nanoserve's runs was {directed(min(ratios), '{:.3f}', 'up')} "
+        f"to {directed(max(ratios), '{:.3f}', 'up')} of its clock "
         "during vLLM's" in readme
     )

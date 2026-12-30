@@ -9,14 +9,24 @@ the README is untouched.
 
 With no results/compare.json the block must hold the pending notice instead,
 so --check runs in CI either way.
+
+Every number is rounded against nanoserve (the README's rounding rule,
+tests/test_readme_numbers.py): its tokens/s and its share of the reference
+down, its latencies up; the reference's tokens/s up and its latencies down;
+"at most" figures (load, swap, the reference's spread) up. The table and its
+notes are rendered here from results/compare.json, not pasted from
+results/compare.md, so the rounding is this file's.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import decimal
 import json
 import os
+import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -50,6 +60,102 @@ def cell_stats(cell: dict) -> dict:
     }
 
 
+def directed(value: float, nd: int, way: str) -> str:
+    """``value`` with ``nd`` decimals, rounded ``way`` ("down" or "up"); float
+    noise below 1e-10 is not a display unit."""
+    d = decimal.Decimal(repr(float(value))).quantize(
+        decimal.Decimal("1e-10"), rounding=decimal.ROUND_HALF_EVEN
+    )
+    mode = decimal.ROUND_FLOOR if way == "down" else decimal.ROUND_CEILING
+    q = d.quantize(decimal.Decimal(1).scaleb(-nd), rounding=mode)
+    return f"{q:.{nd}f}"
+
+
+def dn(value: float, nd: int) -> str:
+    return directed(value, nd, "down")
+
+
+def up(value: float, nd: int) -> str:
+    return directed(value, nd, "up")
+
+
+def _rng(xs: list[float], nd: int, way: str) -> str:
+    m, lo, hi = statistics.fmean(xs), min(xs), max(xs)
+    f = dn if way == "down" else up
+    if lo == hi:
+        return f(m, nd)
+    return f"{f(m, nd)} ({f(lo, nd)}–{f(hi, nd)})"
+
+
+def table(d: dict) -> str:
+    """The results table, as bench.compare.render_table lays it out, with
+    every figure rounded against nanoserve."""
+    ref_name = d["reference"]
+    by_c: dict[int, dict[str, dict]] = {}
+    for c in d["cells"]:
+        by_c.setdefault(c["concurrency"], {})[c["server"]] = c
+    rows = [
+        "| concurrency | server | output tok/s mean (min–max) | TTFT p50 ms "
+        "| TTFT p99 ms | TPOT p50 ms | vs reference |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for conc in sorted(by_c):
+        ref = by_c[conc].get(ref_name)
+        for name, cell in sorted(by_c[conc].items(), key=lambda kv: kv[0] != ref_name):
+            ours = name != ref_name
+            fast, slow = ("down", "up") if ours else ("up", "down")
+            col = {k: [r[k] for r in cell["runs"]] for k in cell["runs"][0]}
+            row = (
+                f"| {conc} | {name} | {_rng(col['tokens_per_s'], 1, fast)} "
+                f"| {_rng(col['ttft_p50_ms'], 0, slow)} "
+                f"| {_rng(col['ttft_p99_ms'], 0, slow)} "
+                f"| {_rng(col['tpot_p50_ms'], 1, slow)} |"
+            )
+            if ref is None:
+                row += " – |"
+            elif not ours:
+                row += " reference |"
+            else:
+                o, r = cell_stats(cell), cell_stats(ref)
+                pct = f"{dn(100 * o['mean'] / r['mean'], 0)}%"
+                if o["lo"] <= r["hi"] and r["lo"] <= o["hi"]:
+                    pct += " (within noise)"
+                row += f" {pct} |"
+            rows.append(row)
+    return "\n".join(rows)
+
+
+def notes(d: dict, md: str) -> str:
+    """results/compare.md's lines after its table, with the noise floor, the
+    load and the swap re-rounded up (each is an "at most")."""
+    lines = md.strip().splitlines()
+    rest = [ln for ln in lines if not ln.startswith("|")]
+    ref = [c for c in d["cells"] if c["server"] == d["reference"]]
+
+    def spread(c):
+        t = [r["tokens_per_s"] for r in c["runs"]]
+        return (max(t) - min(t)) / statistics.fmean(t) * 100
+
+    runs = [r for c in d["cells"] for r in c["runs"]]
+    subs = [
+        (r"spreads up to [\d.]+%", f"spreads up to {up(max(map(spread, ref)), 1)}%"),
+        (
+            r"\(max [\d.]+\)",
+            f"(max {up(max(r['load_1m_before'] for r in runs), 1)})",
+        ),
+        (
+            r"swap used at most [\d.]+ GB",
+            f"swap used at most {up(max(r['swap_used_mb'] for r in runs) / 1024, 1)} GB",
+        ),
+    ]
+    out = []
+    for ln in rest:
+        for pat, rep in subs:
+            ln = re.sub(pat, rep, ln)
+        out.append(ln)
+    return "\n".join(out).strip()
+
+
 def llama_version(raw: str) -> str:
     """'version: 1.1.0 (build 12774, commit abc)' -> 'llama.cpp 1.1.0 build 12774'."""
     parts = raw.removeprefix("version: ").replace("(", "").replace(")", "")
@@ -74,21 +180,21 @@ def headline(d: dict, when: str) -> str:
     for c in concs:
         o, r = by[(our, c)], by[(ref_name, c)]
         overlap = o["lo"] <= r["hi"] and r["lo"] <= o["hi"]
-        pct = f"{100 * o['mean'] / r['mean']:.0f}%"
+        pct = f"{dn(100 * o['mean'] / r['mean'], 0)}%"
         if overlap:
             pct += " (within noise)"
         parts.append(f"{pct} at concurrency {c}")
     frac = ", ".join(parts[:-1]) + f" and {parts[-1]}"
     c1, cmax = concs[0], concs[-1]
     ttft = (
-        f"TTFT p50 is {by[(our, c1)]['ttft_p50']:.0f} ms against "
-        f"{by[(ref_name, c1)]['ttft_p50']:.0f} ms at concurrency {c1} and "
-        f"{by[(our, cmax)]['ttft_p50']:.0f} ms against "
-        f"{by[(ref_name, cmax)]['ttft_p50']:.0f} ms at concurrency {cmax}"
+        f"TTFT p50 is {up(by[(our, c1)]['ttft_p50'], 0)} ms against "
+        f"{dn(by[(ref_name, c1)]['ttft_p50'], 0)} ms at concurrency {c1} and "
+        f"{up(by[(our, cmax)]['ttft_p50'], 0)} ms against "
+        f"{dn(by[(ref_name, cmax)]['ttft_p50'], 0)} ms at concurrency {cmax}"
     )
     model = env["model"]
     return (
-        f"**Headline ({when}, 1-minute load average at most {load_max:.1f} on "
+        f"**Headline ({when}, 1-minute load average at most {up(load_max, 1)} on "
         f"{env['cores']} cores during the runs):** serving `{model}` in fp16 "
         f"with greedy {env['max_tokens']}-token completions on this "
         f"{env['chip']} ({env['memory_gb']:.0f} GB), `{our}` on MPS delivers "
@@ -105,7 +211,7 @@ NOFMT = ("<!-- prettier-ignore-start -->", "<!-- prettier-ignore-end -->")
 
 
 def block(d: dict, md: str, when: str) -> str:
-    body = [headline(d, when), "", md.strip()]
+    body = [headline(d, when), "", table(d), "", notes(d, md)]
     return "\n".join([START, NOFMT[0], "", *body, "", NOFMT[1], END])
 
 

@@ -14,6 +14,7 @@ import subprocess
 import pytest
 
 from bench import rl_s2_summary as s
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "results/rl_s2_t4"
@@ -281,13 +282,20 @@ def test_the_readme_row():
     row, sm = _readme_row(), _summary()
     lo = min(_acc(n, "gsm8k", 100) for n in SEEDS)
     hi = max(_acc(n, "gsm8k", 100) for n in SEEDS)
+
+    def down(v):  # the trained model's accuracy rounds down in README.md
+        return directed(v, "{:.3f}", "down")
+
+    # the base model's GSM8K accuracy rounds in its favour (up); its MATH-500
+    # figure is exact at 3 places (tests/readme_numbers.json)
+    base = directed(_acc(0, "gsm8k", 0), "{:.3f}", "up")
     assert (
-        f"**GSM8K {_f3(_acc(0, 'gsm8k', 0))} → {_f3(sm['gsm8k_step100_mean'])}**"
-        f" greedy on the test set (mean over seeds; {_f3(lo)} to {_f3(hi)} per"
+        f"**GSM8K {base} → {down(sm['gsm8k_step100_mean'])}**"
+        f" greedy on the test set (mean over seeds; {down(lo)} to {down(hi)} per"
         " seed, each above the base's confidence interval)" in row
     )
     assert (
         f"MATH-500 {_f3(_acc(0, 'math500', 0))} →"
-        f" {_f3(sm['math500_step100_mean'])} without training on MATH" in row
+        f" {down(sm['math500_step100_mean'])} without training on MATH" in row
     )
     assert row.endswith("| [rl_s2_t4.md](docs/rl_s2_t4.md) |")

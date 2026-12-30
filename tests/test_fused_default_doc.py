@@ -16,6 +16,7 @@ import types
 import pytest
 
 from bench import fused_default_summary as fd
+from tests.test_readme_numbers import directed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "fused_default.md"
@@ -1430,59 +1431,75 @@ def test_the_readme_rows_moved_to_the_session():
     # the 2026-12-08 figures are that session's, not the engine's now
     assert (
         "nanoserve in that session, before the fused attention launch was a "
-        "default, served 95% and 96%"
+        "default, served 94% and 96%"
     ) in readme
-    # each figure in its place, built from the summary
+    # each figure in its place, built from the summary and rounded against
+    # nanoserve as tests/readme_numbers.json records: our share of vLLM, our
+    # tokens/s and the launch's gain down; the launch-off share, vLLM's
+    # tokens/s, our TTFT and its ratio up; vLLM's TTFT down
     pct = {
-        c: ["{:.0f}%".format(100 * x["default_over_vllm"]) for x in _pairs(c)]
+        c: [
+            directed(100 * x["default_over_vllm"], "{:.0f}", "down") + "%"
+            for x in _pairs(c)
+        ]
         for c in fd.CONCURRENCY
     }
-    assert pct[8] == pct[1] == ["97%", "97%"] and sorted(pct[32]) == ["95%", "96%"]
+    assert pct[8] == ["96%", "97%"] and pct[1] == ["97%", "97%"]
+    assert sorted(pct[32]) == ["95%", "96%"]
     c1, c8, c32 = (_pairs(c) for c in fd.CONCURRENCY)
 
-    def r(cells, key, fmt="{:.3f}"):
-        return _two([x[key] for x in cells], fmt)
+    def r(cells, key, way, fmt="{:.3f}"):
+        return _two([directed(x[key], fmt, way) for x in cells], "{}")
 
-    def tps(cells, n):
-        return _two([x[n]["mean"] for x in cells], "{:,.1f}")
+    def tps(cells, n, way):
+        return _two([directed(x[n]["mean"], "{:,.1f}", way) for x in cells], "{}")
 
-    ttft = r(c1, "ttft_default_over_vllm", "{:.2f}")
+    ttft = r(c1, "ttft_default_over_vllm", "up", "{:.2f}")
     assert (
-        f"| **{pct[8][0]} of vLLM's tok/s at concurrency 8** in both orders, "
-        f"which meets the roadmap's 90%; {pct[1][0]} at 1 and "
+        f"| **{pct[8][0]} and {pct[8][1]} of vLLM's tok/s at concurrency 8**, one "
+        f"per order, which meets the roadmap's 90%; {pct[1][0]} at 1 and "
         f"{min(pct[32])} to {max(pct[32])} at 32; vLLM ahead with ranges apart in "
         "every cell | vLLM `0.34.0`, same session; the same engine with the "
-        f"fused attention launch off, {r(c8, 'unfused_over_vllm')} of vLLM at 8; "
+        f"fused attention launch off, {r(c8, 'unfused_over_vllm', 'up')} of vLLM at 8; "
         f"time to first token at concurrency 1 is {ttft} times vLLM's with the prefill eager; "
     ) in readme
     assert (
-        f"Nanoserve serves {r(c1, 'default_over_vllm')} of vLLM's tokens per "
-        f"second at concurrency 1 ({tps(c1, 'default')} against "
-        f"{tps(c1, 'vllm')}), {r(c8, 'default_over_vllm')} at 8 "
-        f"({tps(c8, 'default')} against {tps(c8, 'vllm')}) and "
-        f"{r(c32, 'default_over_vllm')} at 32 ({tps(c32, 'default')} against "
-        f"{tps(c32, 'vllm')})."
+        f"Nanoserve serves {r(c1, 'default_over_vllm', 'down')} of vLLM's tokens per "
+        f"second at concurrency 1 ({tps(c1, 'default', 'down')} against "
+        f"{tps(c1, 'vllm', 'up')}), {r(c8, 'default_over_vllm', 'down')} at 8 "
+        f"({tps(c8, 'default', 'down')} against {tps(c8, 'vllm', 'up')}) and "
+        f"{r(c32, 'default_over_vllm', 'down')} at 32 ({tps(c32, 'default', 'down')} "
+        f"against {tps(c32, 'vllm', 'up')})."
     ) in readme
 
     def gain(cells):
-        return _two([100 * (x["default_over_unfused"] - 1) for x in cells], "{:.1f}%")
+        return _two(
+            [
+                directed(100 * (x["default_over_unfused"] - 1), "{:.1f}", "down")
+                for x in cells
+            ],
+            "{}%",
+        )
 
     assert (
-        f"With the launch off the engine serves {r(c1, 'unfused_over_vllm')} at "
-        f"1, {r(c8, 'unfused_over_vllm')} at 8, and {r(c32, 'unfused_over_vllm')} "
+        f"With the launch off the engine serves {r(c1, 'unfused_over_vllm', 'up')} at "
+        f"1, {r(c8, 'unfused_over_vllm', 'up')} at 8, and "
+        f"{r(c32, 'unfused_over_vllm', 'up')} "
         f"at 32, so the launch is worth {gain(c1)} at concurrency 1, {gain(c8)} "
         f"at 8, and {gain(c32)} at 32, ranges apart in each order."
     ) in readme
     assert all(x["default_unfused_apart"] for x in c1 + c8 + c32)
 
-    def ms(n):
-        return _two([x[n]["ttft_p50_ms"] for x in c1], "{:.1f}")
+    def ms(n, way):
+        return _two([directed(x[n]["ttft_p50_ms"], "{:.1f}", way) for x in c1], "{}")
 
     assert (
-        f"TTFT p50 at concurrency 1 is {ms('default')} ms against {ms('vllm')}, "
+        f"TTFT p50 at concurrency 1 is {ms('default', 'up')} ms against "
+        f"{ms('vllm', 'down')}, "
         f"which is {ttft} times vLLM's against a target of {fd.TARGET_TTFT:.2f}"
     ) in readme
-    save1 = {f"{-x['tpot_delta_ms']:.2f}" for x in c1}
+    # the launch's saving per token rounds down in README.md
+    save1 = {directed(-x["tpot_delta_ms"], "{:.2f}", "down") for x in c1}
     rest = [-x["tpot_delta_ms"] for x in c8 + c32]
     lo, hi = fd.PRED_TPOT_DELTA_MS
     band = fd.PRED_TTFT_C1_OVER_VLLM
@@ -1490,7 +1507,8 @@ def test_the_readme_rows_moved_to_the_session():
     assert (
         f"It expected the launch to save {-hi} to {-lo} ms a token at every "
         f"concurrency; it saved {min(save1)} ms at concurrency 1 and "
-        f"{min(rest):.2f} to {max(rest):.2f} at 8 and 32. It expected the TTFT "
+        f"{directed(min(rest), '{:.2f}', 'down')} to "
+        f"{directed(max(rest), '{:.2f}', 'down')} at 8 and 32. It expected the TTFT "
         f"ratio between {band[0]:.2f} and {band[1]:.2f}."
     ) in readme
     arms = [x[n] for x in c1 + c8 + c32 for n in fd.ARMS]

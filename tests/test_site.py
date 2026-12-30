@@ -20,8 +20,22 @@ import pytest
 
 from bench import site
 from tests.test_readme_numbers import README, ROOT, evaluate, readme_numbers
+from tests.test_readme_numbers import shown as shown_as
 
 MANIFEST = json.loads((ROOT / "tests" / "readme_numbers.json").read_text())["numbers"]
+
+
+def way_of(expr: str) -> str | None:
+    """The README's rounding direction for ``expr`` (its first entry)."""
+    for e in MANIFEST:
+        exprs = e.get("expr", [])
+        exprs = exprs if isinstance(exprs, list) else [exprs]
+        if expr in exprs:
+            ways = e.get("round")
+            ways = ways if isinstance(ways, list) else [ways] * len(exprs)
+            return ways[exprs.index(expr)]
+    return None
+
 
 # README quantities the page must carry; if a section stops tying one of these
 # to the README's expression, the consistency check would silently shrink
@@ -29,37 +43,37 @@ MUST_TIE = {
     "73",  # % of vLLM at concurrency 8 and 32, v6 sessions
     "948.9",
     "1,300.3",
-    "85",
+    "84",
     "95",
     "108",
-    "110",
+    "109",
     "52",
     "13.86",
     "19.1",
-    "22.3",
+    "22.4",
     "3.3",
     "7.1",
     "496",
     "1,629",
-    "404.8",
+    "404.7",
     "1.40",
     "1.27",
     "1.34",
     "1.03",
     "2944",
     "13.365",
-    "36.0",
-    "44.2",
+    "35.9",
+    "44.1",
     "15.8",
     "168.3",
-    "1.20",
+    "1.19",
     "284.0",
-    "15.1",
-    "18.1",
+    "15.2",
+    "18.2",
     "0.74",
     "0.79",
-    "0.80",
-    "0.76",
+    "0.79",
+    "0.75",
     "88",
     "24.8",
     "543.8",
@@ -69,17 +83,17 @@ MUST_TIE = {
     "0.86",
     "0.71",
     "1.06",
-    "754.1",
+    "754.2",
     "282",
-    "271",
+    "270",
     "99",
     "771",
-    "170",
+    "169",
     # latest T4 session against vLLM (v8)
     "80",
     "79",
     "83",
-    "122",
+    "121",
     "1,023.6",
     "1,302.3",
     "1,239.3",
@@ -87,31 +101,31 @@ MUST_TIE = {
     "1.88",
     "0.95",
     "26.0",
-    "28.7",
     "28.8",
-    "963.0",
+    "28.8",
+    "963.1",
     "1,032.0",
     "354.4",
     "358.1",
-    "19.3",
+    "19.4",
     # compiled graph step
-    "433.5",
+    "433.4",
     "407.7",
     "1,114.8",
     "1.06",
-    "1.04",
+    "1.03",
     "64",
     "384.5",
     "363.3",
     "1,101.9",
     "1,053.5",
     "26.9",
-    "3.33",
-    "2.34",
+    "3.32",
+    "2.35",
     "169",
     "112",
     "232.0",
-    "386.1",
+    "386.2",
 }
 
 
@@ -120,7 +134,7 @@ def by_expr() -> dict[str, tuple[str, str]]:
     for e in MANIFEST:
         exprs = e.get("expr", [])
         for x in exprs if isinstance(exprs, list) else [exprs]:
-            out[x] = (e["text"], e["fmt"])
+            out.setdefault(x, (e["text"], e["fmt"]))  # the first, as Ctx does
     return out
 
 
@@ -139,8 +153,9 @@ def test_page_numbers_equal_the_readme_text(rendered):
             continue
         text, mfmt = index[expr]
         assert fmt == mfmt, f"{expr}: page fmt {fmt}, README fmt {mfmt}"
-        # evaluated independently, by the README test's own evaluator
-        assert mfmt.format(evaluate(expr)) == text, expr
+        # evaluated independently, by the README test's own evaluator, with
+        # the README's rounding direction for this expression
+        assert shown_as(evaluate(expr), mfmt, way_of(expr)) == text, expr
         assert shown == text, f"page shows {shown}, README says {text} for {expr}"
         assert text in readme
         assert shown in page
@@ -261,7 +276,111 @@ def test_build_copies_every_file_it_reads(tmp_path):
 def test_targets_table_judges_every_row(rendered):
     _, ctx = rendered
     rows = site.target_rows(site.Ctx(ROOT))
-    assert len(rows) == 11
+    assert len(rows) == len(site.TARGETS) == 12
     for target, measured, verdict, _ in rows:
         assert re.search(r'class="(met|missed|other)"', verdict), target
         assert "not recorded yet" not in measured, target
+
+
+# -- the targets table shows each target's newest committed outcome -------------
+
+
+def test_every_target_row_shows_the_newest_outcome_by_recorded_date():
+    ctx = site.Ctx(ROOT)
+    for key, _ in site.TARGETS:
+        cands = [(p, fn) for k, p, fn in site.CANDIDATES if k == key]
+        assert cands, key
+        path, fn, older = site.newest(ctx, key)
+        if len(cands) > 1:
+            dates = {p: site.recorded(ctx, p) for p, _ in cands}
+            assert dates[path] == max(dates.values()), key
+            assert all(dates[p] < dates[path] for p in older), key
+            assert sorted([path, *older]) == sorted(p for p, _ in cands)
+
+
+def test_every_candidate_records_a_date_and_has_a_renderer():
+    ctx = site.Ctx(ROOT)
+    keys = {k for k, _ in site.TARGETS}
+    for key, path, fn in site.CANDIDATES:
+        assert key in keys, key
+        assert (ROOT / path).exists(), path
+        assert site.recorded(ctx, path).year == 2026, path
+        assert f"    def {fn}(" in (ROOT / "bench/site.py").read_text(), fn
+
+
+def _copy_root(tmp_path, paths):
+    root = tmp_path / "repo"
+    for p in [*paths, "tests/readme_numbers.json"]:
+        (root / p).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / p, root / p)
+    return root
+
+
+def test_an_older_file_dated_later_would_be_shown(tmp_path):
+    # the pick follows the recorded date, not the file name or list order:
+    # re-date the 12-04 compiled session after the 12-14 defaults session
+    # and the c8 row must switch to it
+    old = "results/compare_t4_nanoserve_first_compiled.json"
+    new = "results/fused_default/summary.json"
+    root = _copy_root(
+        tmp_path, [old, new, "results/compare_t4_vllm_first_compiled.json"]
+    )
+    assert site.newest(site.Ctx(root), "c8")[0] == new
+    d = json.loads((root / old).read_text())
+    d["environment"]["date"] = "2026-12-31T00:00+00:00"
+    (root / old).write_text(json.dumps(d))
+    path, fn, older = site.newest(site.Ctx(root), "c8")
+    assert (path, fn, older) == (old, "c8_compiled", [new])
+
+
+def test_a_file_that_records_no_date_fails_when_it_must_be_ordered(tmp_path):
+    old = "results/compare_t4_nanoserve_first_compiled.json"
+    new = "results/fused_default/summary.json"
+    root = _copy_root(tmp_path, [old, new])
+    d = json.loads((root / old).read_text())
+    del d["environment"]["date"]
+    (root / old).write_text(json.dumps(d))
+    with pytest.raises(ValueError, match="records no date"):
+        site.newest(site.Ctx(root), "c8")
+
+
+# the README's word for each row's verdict, where the README states one
+README_VERDICT = {
+    "c8": ("met", "which meets the roadmap's 90%"),
+    "c1": ("met", "which meets the roadmap's 100%"),
+    "ttft_t4": ("met", "which meets the roadmap's 1.10"),
+    "c32_7b": ("met", "the roadmap's one-GPU form is met on an L4"),
+    "vllm_115": ("missed", "**Against vLLM, the target is not met.**"),
+    "spec": ("missed", "Speculative decoding's 1.8x is closed as missed"),
+    "tp": ("missed", "the roadmap's 1.7x is missed"),
+    "lora": ("missed", "50 LoRA adapters under 5% is closed as missed"),
+    "soak": ("other", "The soak ran to completion"),
+    "constrained": ("met", None),
+}
+
+
+def test_each_target_verdict_is_the_readmes():
+    readme = " ".join(README.read_text().split())
+    rows = dict(zip([k for k, _ in site.TARGETS], site.target_rows(site.Ctx(ROOT))))
+    for key, (cls, words) in README_VERDICT.items():
+        assert f'class="{cls}"' in rows[key][2], (key, rows[key][2])
+        if words:
+            assert words in readme, (key, words)
+
+
+def test_no_stale_status_text_on_the_page(rendered):
+    page, _ = rendered
+    text = " ".join(re.sub(r"<[^>]+>", " ", page).split())
+    for stale in (
+        "no 7B to 8B model has been run",
+        "not yet run",
+        "not measured at 8B",
+        "the flag stays off",
+        "Two flags, both off by default",
+        "The prefix cache needs the gather engine",
+        "not yet been shown to fire",
+        "Latest session",
+        "greedy completions",
+    ):
+        assert stale not in text, stale
+    assert "repetition penalty of 1.1" in text
