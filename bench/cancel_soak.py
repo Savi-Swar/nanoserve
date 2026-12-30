@@ -383,6 +383,7 @@ class Soak:
             "url": self.base,
             "complete": complete,
             "stopped": stopped,
+            "reference": list(self.ref),
             "reference_sha256": hashlib.sha256(
                 "\0".join(self.ref).encode()
             ).hexdigest(),
