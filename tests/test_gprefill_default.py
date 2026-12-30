@@ -470,12 +470,12 @@ LATER = {
     # README and Pages rendering, rounded against nanoserve (README
     # rounding pass, 2026-12-30): no GPU session imports either
     "bench/fill_readme.py": (
-        "28527a5db9443c02508e7033432c317329bd2df2",
+        "4b2ac231032bf6c8aebd4ab2640080b523c42a80",
         "the README benchmark block rendered from compare.json with directed"
         " rounding; not run by any pinned session",
     ),
     "bench/site.py": (
-        "4f9b49bd2225adb3cdbf2cb32cec46c040a17d79",
+        "f295db36d00524ad22c5fd266eefe344f923931a",
         "the Pages build: targets read by recorded date, directed rounding;"
         " not run by any pinned session",
     ),
