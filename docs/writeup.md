@@ -508,7 +508,7 @@ directly, so the per-step gather is gone), with split-K flash-decoding for
 small batches and launch parameters swept on the T4 itself.
 
 Measured at T=2048, the contiguous kernel ran 4.8-8.0x over the SDPA path
-across B=1-32 at op level (the paged one has no op-level timing). In
+across B=1-32 at op level; that run did not time the paged one. In
 the ladder, continuous_fused reaches 287 tok/s (10.5x naive, from 9.9x) and
 paged_fused erases paging's throughput penalty entirely: 274.5 vs 228.3 for
 gather-paged, while keeping the 68%->4% fragmentation win. The sharpest
