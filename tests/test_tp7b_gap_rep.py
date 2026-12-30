@@ -763,14 +763,19 @@ def test_the_readme_never_cites_the_primary_ratio_without_not_replicated():
     assert sum(bool(CITE.search(x)) for x in sents) == 5  # 2 cited, 3 other rows
     for x in NOT_THIS_ROW:
         assert x in sents, x
-    assert "- **The 7B row's 90% of vLLM is not met.**" in readme
+    assert (
+        "- **The 7B row is not met: 90% reached on one host, not replicated on a second.**"
+        in readme
+    )
     assert "consistent with the host" in readme and "hit was that host's" not in readme
     status = DOC[DOC.index("## The row's status (2026-12-23, after the replication)") :]
     assert "counts as not met" in status and "0.73 of 2.0" in status
     assert round(2.0 - 1.27, 2) == 0.73
 
 
-BULLET = "- **The 7B row's 90% of vLLM is not met.**"
+BULLET = (
+    "- **The 7B row is not met: 90% reached on one host, not replicated on a second.**"
+)
 
 
 @pytest.mark.parametrize(
@@ -813,7 +818,9 @@ def test_the_citation_check_catches_planted_citations(plant):
         j = readme.index(" |", i + 3)
         bad = readme[:j] + text + readme[j:]
     else:
-        bad = readme.replace(BULLET, "- **The 7B row's 90% of vLLM is met.**")
+        bad = readme.replace(
+            BULLET, "- **The 7B row is met: 90% reached on one host.**"
+        )
         assert BULLET not in bad
         return
     assert bad != readme and uncited(bad)
@@ -853,7 +860,7 @@ def test_row_24_and_the_bullet_state_both_sessions_as_measured():
     lo, hi = (down(x) for x in sorted(s["ratios"].values()))
     pmin, pmax, pmed = (down(p[k]) for k in ("ratio_min", "ratio_max", "ratio_median"))
     assert (
-        f"**Met on one host, not replicated on a second: {pmin}x to "
+        f"**Not met: 90% reached on one host, not replicated on a second: {pmin}x to "
         f"{pmax}x vLLM's tok/s over {WORDS[len(p['ratios'])]} rounds (median "
         f"{pmed}x) in the primary session; {lo}x and {hi}x in "
         "the secondary replication**"
