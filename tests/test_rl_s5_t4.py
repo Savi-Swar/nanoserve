@@ -232,6 +232,13 @@ def _ev(path: str) -> dict:
     }
 
 
+def test_the_doc_states_the_limit_up_front():
+    raw = DOC.read_text()
+    up = raw.index("**The limit, up front:** one run cannot tell the evaluation")
+    assert up < raw.index("## Why the schedule") < raw.index("## The prediction")
+    assert up > raw.index("**This session's question:")
+
+
 def test_the_doc_states_the_scorers_constants():
     d = _doc()
     assert f"is at least {s.BOXED_MIN}." in d

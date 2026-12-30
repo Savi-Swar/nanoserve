@@ -13,6 +13,12 @@ that may not be the model "writes the answer out better" was about.
 schedule take up the boxed format, and if so, do session 4's three parts
 read the same on it?**
 
+**The limit, up front:** one run cannot tell the evaluation schedule apart
+from chance. GPU training is not bitwise repeatable, so a retrain that
+boxes is consistent with the schedule mattering and with run-to-run
+nondeterminism alone; one that does not box shows the schedule was not
+enough.
+
 The kernel is `scripts/kaggle_rl_s5.py`, run once, pinned to one commit.
 The scorer is `bench/rl_s5_summary.py`, pushed with this prediction and
 frozen with it. It runs session 4's scorer unchanged on the session's raw
