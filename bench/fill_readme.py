@@ -137,23 +137,32 @@ def notes(d: dict, md: str) -> str:
         return (max(t) - min(t)) / statistics.fmean(t) * 100
 
     runs = [r for c in d["cells"] for r in c["runs"]]
+    # (line it sits on, pattern, replacement)
     subs = [
-        (r"spreads up to [\d.]+%", f"spreads up to {up(max(map(spread, ref)), 1)}%"),
         (
+            "Noise floor",
+            r"spreads up to [\d.]+%",
+            f"spreads up to {up(max(map(spread, ref)), 1)}%",
+        ),
+        (
+            "Machine was quiet",
             r"\(max [\d.]+\)",
             f"(max {up(max(r['load_1m_before'] for r in runs), 1)})",
         ),
         (
+            "Machine was quiet",
             r"swap used at most [\d.]+ GB",
             f"swap used at most {up(max(r['swap_used_mb'] for r in runs) / 1024, 1)} GB",
         ),
     ]
-    out = []
-    for ln in rest:
-        for pat, rep in subs:
-            ln = re.sub(pat, rep, ln)
-        out.append(ln)
-    return "\n".join(out).strip()
+    out = "\n".join(rest)
+    for line, pat, rep in subs:
+        out, k = re.subn(pat, rep, out)
+        # the line is there but its wording changed: fail rather than paste
+        # the figure unrounded
+        if line in out and k != 1:
+            raise ValueError(f"results/compare.md: {k} matches for {pat!r}, want 1")
+    return out.strip()
 
 
 def llama_version(raw: str) -> str:

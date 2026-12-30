@@ -7,6 +7,7 @@ import json
 import pytest
 
 from bench import fill_readme
+from tests.test_readme_numbers import ROOT
 
 
 def _run(tps: list[float], ttft: float, load: float = 1.5) -> list[dict]:
@@ -63,7 +64,10 @@ def _compare_json() -> dict:
 
 
 README = "# x\n\nintro\n\n<!-- compare:start -->\nold\n<!-- compare:end -->\n\ntail\n"
-TABLE = "| concurrency | server |\n|---|---|\n| 1 | a |\n\nNoise floor: 5%.\n"
+TABLE = (
+    "| concurrency | server |\n|---|---|\n| 1 | a |\n\n"
+    "Noise floor: the reference against itself spreads up to 5.0% of its mean.\n"
+)
 
 
 def _write(tmp_path, md=TABLE, readme=README, data=None):
@@ -101,7 +105,7 @@ def test_block_replaces_only_between_markers(tmp_path):
     )
     # the table is rendered from compare.json; the notes come from compare.md
     assert "| 1 | llama.cpp/metal | 32.0 (30.0–34.0) | 45 | 67 |" in out
-    assert "| 1 | a |" not in out and "Noise floor: 5%." in out
+    assert "| 1 | a |" not in out and "Noise floor: the reference against" in out
     assert out.endswith(
         "\n\n<!-- prettier-ignore-end -->\n<!-- compare:end -->\n\ntail\n"
     )
@@ -201,3 +205,11 @@ def test_the_notes_round_at_most_figures_up():
     assert "(max 1.6)" in out and "swap used at most 1.1 GB" in out
     # llama.cpp's worst spread: (34 - 30) / 32 at 1, (220 - 200) / 210 at 8
     assert "spreads up to 12.5%" in out
+
+
+def test_the_notes_fail_when_compare_md_changes_its_wording():
+    d = json.loads((ROOT / "results/compare.json").read_text())
+    md = (ROOT / "results/compare.md").read_text()
+    assert fill_readme.notes(d, md)
+    with pytest.raises(ValueError, match="swap used at most"):
+        fill_readme.notes(d, md.replace("swap used at most", "swap peaked at"))
