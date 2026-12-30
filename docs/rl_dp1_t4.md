@@ -1,0 +1,159 @@
+# D-P-1: replicating SimpleRL-Zoo's Qwen2.5-0.5B row, three seeds (two T4s)
+
+SimpleRL-Zoo (arXiv 2503.18892v3, Table 1) trains Qwen2.5-0.5B with zero-RL
+on MATH levels 1 to 4 and reports GSM8K 36.7 → 49.5 and MATH-500 15.8 →
+34.4. Its baselines are greedy and its trained rows are sampled at
+temperature 1.0 and top-p 0.95 (the table's caption). Session 2 trained the
+same model on GSM8K, which the paper did not do for this model, so its
+figures are ours, not a replication. This run trains on the paper's data
+under the paper's prompt for this model, and scores both benchmarks under
+both decodings, with three seeds (DECISIONS.md, D-P-1).
+
+## The setup
+
+What matches the paper:
+
+- **Model:** Qwen/Qwen2.5-0.5B, the base model, at revision
+  060db6499f32faf8b98477b0a26969ef7d8b9987 (session 2's).
+- **Training data:** SimpleRL-Zoo's own release of MATH levels 1 to 4,
+  `simplelr_abel_level1to4/train.parquet` in hkust-nlp/SimpleRL-Zoo-Data at
+  revision 50ec8f09045e785fd20c13a508820e77cccb4211: 8,139 problems, its
+  sha256 pinned in rl/data.py. Its "abel" variant is the one written with
+  the simpler prompt, which the paper says it gives Qwen-2.5-0.5B (section
+  2.1); the other variant uses the chat template.
+- **Prompt:** that file's prompt, byte for byte: `Question:\n{question}\nAnswer:\nLet's think step by step.\n`.
+  The same prompt is used to evaluate both benchmarks.
+- **Reward:** 1 for a correct answer, 0 otherwise, with no format reward.
+  The answer is the last `\boxed{}`, or the last number when there is none,
+  compared after rl/tasks.py's MATH normalization.
+- **Decoding of the scored rows:** greedy at steps 0 and 100, and sampled at
+  temperature 1.0 and top-p 0.95, one sample per problem, at step 100.
+
+What stays ours, because the paper's does not fit a T4 session: 64 prompts
+by 8 rollouts a step against the paper's 1,024 prompts, so 100 steps see
+6,400 problems, under one pass over the 8,139. Rollouts and evaluations
+stop at 512 new tokens, against the paper's 8,192 in training and up to
+16,000 in evaluation.
+
+What stays ours by choice (D-A-3): Dr. GRPO normalization, learning rate
+3e-6 (session 1's calibration), three seeds, and no KL term (the paper's
+coefficient is 1e-4).
+
+The run is session 2's in everything else: 100 GRPO steps at learning rate
+3e-6 on nanoserve, trainer on GPU 0 and the engine on GPU 1, 64 prompts by
+8 rollouts at temperature 1, seeds 0, 1 and 2 in one Kaggle session each,
+at the same commit. Before training, each session runs a 2-step dry part
+of the same arguments on a 2-layer model, which stops the session if it
+fails.
+
+MATH-500 is not in the training file: none of its 500 problems appears in
+the 8,139 training questions after collapsing whitespace (checked on
+2026-12-30 against HuggingFaceH4/MATH-500's test.jsonl).
+
+## The prediction (frozen with bench/rl_dp1_summary.py)
+
+Every figure is the three-seed mean, over each set's full size (1,319
+GSM8K test problems, 500 MATH-500). The interval reported with it resamples
+problems, each problem scored as the mean of its three seeds.
+
+**Items:**
+
+1. **GSM8K, greedy, step 100:** within [0.40, 0.54]. Session 2, which
+   trained on GSM8K itself, reached 0.519 to 0.540; this run never sees a
+   GSM8K problem.
+2. **MATH-500, greedy, step 100:** within [0.22, 0.33]. Session 2 reached
+   0.248 to 0.260 without MATH training.
+3. **GSM8K, sampled, step 100:** within [0.33, 0.50]. Sampling at
+   temperature 1.0 should cost a 0.5B model a few points against greedy.
+4. **MATH-500, sampled, step 100:** within [0.18, 0.31].
+5. **Training on MATH improves MATH-500:** every seed's greedy step-100
+   MATH-500 is above its own step-0 95% interval.
+6. **The base model, greedy, step 0:** GSM8K within [0.30, 0.42] and
+   MATH-500 within [0.09, 0.19]. Under the boxed prompt session 2's base
+   model scored 0.381 and 0.168. Without a request to box, a MATH answer
+   that is not a number can only be read from a `\boxed{}` the model writes
+   by itself, so MATH-500 may start lower.
+7. **No seed collapses:** session 1's rule over steps 90 to 99, as session 2
+   scored it.
+8. **The sessions ran as planned:** seeds 0, 1 and 2 once each, at one
+   pinned commit with a clean tree, tests passed, the train part returned
+   0, exactly 100 steps, all six evaluations present (both sets greedy at
+   steps 0 and 100, sampled at step 100), and the recorded arguments are the
+   ones above (training set, prompt, reward, steps, learning rate, batch,
+   token caps, sampling settings, full model).
+
+**Verdict** (the finish line of D-P-1, on the sampled step-100 means):
+
+- **"replicated SimpleRL-Zoo's Qwen2.5-0.5B row":** GSM8K at or above 0.495
+  and MATH-500 at or above 0.344.
+- **"short of SimpleRL-Zoo's Qwen2.5-0.5B row":** either is below. The gap
+  is reported for each, with the differences above named as its candidates.
+- **"not measured":** item 8 fails.
+
+**Predicted verdict: "short of SimpleRL-Zoo's Qwen2.5-0.5B row."** Items 1 to
+8 hold. MATH-500's band ends below 0.344, so the prediction is that 6,400
+problems at 512 tokens do not reach the paper's MATH-500 figure.
+
+Reported with the verdict whatever it is:
+
+- every evaluation per seed, with its interval, mean length and boxed rate;
+- whether the paper's two baselines (0.367 and 0.158) fall inside our
+  step-0 intervals, which says whether our grader and prompt reproduce its
+  starting point;
+- the step time, completion length and reward per step.
+
+## Budget
+
+Each session is capped at 4.1 h (14,880 s): setup 20 min, tests 8 min,
+the dry part 10 min and training 210 min. Training stops itself after
+3.25 h (11,700 s), leaving 15 min of the cap for the step-100 evaluations.
+The three seeds can use at most 12.4 h of a week's 15 h.
+
+The expected use is less. Session 2's steps averaged 29 s of rollout and 40 s of
+training (69 s in all) at 242 tokens a completion; MATH answers run
+longer (session 2's MATH-500 evaluations averaged 356 to 420 tokens), so a
+step here is put at 90 to 115 s, 100 steps at 2.5 to 3.2 h, and a session
+at about 2.7 to 3.5 h with its setup (session 2's took 1.5 to 1.9 min with the
+tests), dry part and evaluations. A seed that reaches the deadline before step 100 has
+no step-100 evaluation, and the run is "not measured".
+
+## Limits
+
+- **One sixteenth of the paper's batch, and under one pass over its data.**
+  A shortfall at 6,400 problems says nothing about the paper's run at its
+  own scale; it is reported as ours.
+- **512 tokens.** An answer still being written at 512 tokens scores 0,
+  in training and in evaluation. The paper allows 16 times as many in
+  training.
+- **Our grader is not the paper's.** Item 6 and the reported baseline check
+  say how far apart they start; they cannot say how far apart they grade a
+  trained model.
+- **One sample per problem** in the sampled evaluation, as the paper's
+  evaluation runs it. A sampled score moves from run to run; the three
+  seeds and the interval are what bound it.
+
+## Corrections before the run (2026-12-30)
+
+A verifier's read found these before any session ran. The text above
+stays as pushed; where it differs, this section holds.
+
+- **Budget.** The kernel's hard stop is 60 s after its session cap, at
+  14,940 s, so a session can use up to 4.15 h, and the three seeds at most
+  12.5 h of a week's 15 h. The text above rounds 14,880 s (4.133 h) down to
+  4.1 h, and a cap rounds up. The ledger rows use 4.15 h.
+- **The deadline.** Training's 11,700 s clock starts before the step-0
+  evaluations and is checked after each step, so the step-100 evaluations
+  have the 15 min above less up to one step. At the top of the step band,
+  115 s, 99 steps and the step-0 evaluations take about 11,500 s; a step
+  mean above about 116 s ends the run before step 100, and the run is
+  "not measured".
+- **Session 2's MATH-500 lengths** ran 355.8 to 420.4 tokens: 355 to 421,
+  not 356 to 420.
+- **Checks added; no band, item or verdict changed.** Item 8's six
+  evaluations must each score the set's full size (1,319 and 500) and
+  record the settings they ran at (greedy: temperature 0 and top-p 1;
+  sampled: temperature 1.0 and top-p 0.95). rl.run now writes both into
+  every evaluation record. A pooled mean needs the full set from all three
+  seeds. The kernel stops a session whose dry part does not write its six
+  evaluations (both sets greedy at steps 0 and 2, sampled at step 2) at
+  those settings, before the train part starts.

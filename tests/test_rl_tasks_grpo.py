@@ -252,3 +252,18 @@ def test_math_reward_compares_normalized_boxed_answers():
     # string equality, not symbolic: 0.5 is not \frac{1}{2}
     half = tasks.Problem("q", tasks.math_normalize("\\frac{1}{2}"))
     assert tasks.math_reward("\\boxed{0.5}", half) == 0.0
+
+
+def test_the_simple_template_is_simplerl_zoos():
+    from rl import tasks as t
+
+    # byte for byte the prompt in SimpleRL-Zoo's simplelr_abel_level1to4 rows
+    assert t.SIMPLE_TEMPLATE.format(question="Q?") == (
+        "Question:\nQ?\nAnswer:\nLet's think step by step.\n"
+    )
+    p = t.Problem("Q?", "1")
+    assert p.prompt == t.TEMPLATE.format(question="Q?")  # the default is unchanged
+    (q,) = t.with_template([p], "simple")
+    assert q.prompt.startswith("Question:\nQ?") and q.answer == "1"
+    (b,) = t.with_template([q], "boxed")
+    assert b == p

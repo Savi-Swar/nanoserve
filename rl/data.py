@@ -5,6 +5,10 @@
   dependency. 7,473 train and 1,319 test problems.
 - **MATH-500:** HuggingFaceH4/MATH-500 on the Hub, the 500-problem MATH
   subset the zero-RL papers report.
+- **MATH levels 1 to 4:** SimpleRL-Zoo's released "Medium" training split
+  (hkust-nlp/SimpleRL-Zoo-Data at a pinned revision, the file written with
+  the simpler prompt it gives Qwen2.5-0.5B), 8,139 problems. Read with
+  pyarrow, which Kaggle's image has; it is not a project dependency.
 
 A file whose sha256 differs from the pin is refused, so every run reads the
 bytes the prediction named.
@@ -27,6 +31,13 @@ GSM8K_SHA256 = {
 }
 MATH500 = ("HuggingFaceH4/MATH-500", "test.jsonl")
 MATH500_SHA256 = "35dc41080a3680858b27fa7e0533d2d547825316fc5dafe5d316f4ccc5a06132"
+MATH_L14 = (
+    "hkust-nlp/SimpleRL-Zoo-Data",
+    "simplelr_abel_level1to4/train.parquet",
+    "50ec8f09045e785fd20c13a508820e77cccb4211",
+)
+MATH_L14_SHA256 = "b1e1bea2fd9ab4e5aef92730f72ebba565813057f7b0792c7ee0f1447da90e6d"
+MATH_L14_N = 8139
 
 
 def cache_dir() -> Path:
@@ -70,3 +81,29 @@ def math500() -> list[tasks.Problem]:
         tasks.Problem(r["problem"], tasks.math_normalize(r["answer"]))
         for r in _jsonl(data)
     ]
+
+
+def math_l14_problems(rows) -> list[tasks.Problem]:
+    """SimpleRL-Zoo's rows as problems: its question and its ground truth,
+    normalized by tasks.math_normalize as MATH-500's answers are."""
+    return [
+        tasks.Problem(r["question"], tasks.math_normalize(str(r["gt_answer"])))
+        for r in rows
+    ]
+
+
+def math_l14() -> list[tasks.Problem]:
+    """MATH levels 1 to 4, SimpleRL-Zoo's training split for this model."""
+    from huggingface_hub import hf_hub_download
+
+    repo, name, rev = MATH_L14
+    p = hf_hub_download(repo, name, repo_type="dataset", revision=rev)
+    # the bytes are checked before pyarrow is imported, so a wrong file is
+    # refused wherever the check runs
+    _checked(Path(p).read_bytes(), MATH_L14_SHA256, "MATH levels 1-4")
+    import pyarrow.parquet as pq
+
+    rows = pq.read_table(p, columns=["question", "gt_answer"]).to_pylist()
+    if len(rows) != MATH_L14_N:
+        raise ValueError(f"MATH levels 1-4: {len(rows)} rows, pinned {MATH_L14_N}")
+    return math_l14_problems(rows)
