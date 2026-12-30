@@ -1459,7 +1459,11 @@ def test_the_readme_rows_moved_to_the_session():
         f"| **{pct[8][0]} and {pct[8][1]} of vLLM's tok/s at concurrency 8**, one "
         f"per order, which meets the roadmap's 90%; {pct[1][0]} at 1 and "
         f"{min(pct[32])} to {max(pct[32])} at 32; vLLM ahead with ranges apart in "
-        "every cell | vLLM `0.34.0`, same session; the same engine with the "
+        "every cell. Later sessions measured these cells again under later "
+        "defaults: with the captured prefill, 0.973 and 0.976 at 8 and 0.970 and "
+        "0.965 at 32, vLLM still ahead with ranges apart "
+        "([repeat](docs/ttft_repeat.md#2026-12-16-the-outcome)); concurrency 1 is "
+        "the next row | vLLM `0.34.0`, same session; the same engine with the "
         f"fused attention launch off, {r(c8, 'unfused_over_vllm', 'up')} of vLLM at 8; "
         f"time to first token at concurrency 1 is {ttft} times vLLM's with the prefill eager; "
     ) in readme
@@ -1528,9 +1532,10 @@ def test_the_readme_rows_moved_to_the_session():
     ) in readme
     every = sorted(p for c in fd.CONCURRENCY for p in pct[c])
     assert (
-        f"Nanoserve trails plain vLLM on short prompts ({every[0]} to "
-        f"{every[-1][:-1]}% of its tokens per second with the engine's defaults; "
-        "88% to 96% before the fused attention launch was one of them)"
+        "On short prompts nanoserve trailed plain vLLM in every cell with the "
+        f"engine's defaults as of 2026-12-14 ({every[0]} to {every[-1][:-1]}% of its "
+        "tokens per second; 88% to 96% before the fused attention launch was one "
+        "of them)."
     ) in readme
     assert "[summary](results/fused_default/summary.md)" in readme
     assert "(docs/fused_default.md#2026-12-14-the-outcome)" in readme
