@@ -18,7 +18,7 @@ rotating by one each round, so each arm is timed in every position. Each
 SDPA arm's output is checked against repeat_sdpa's, and the kernel's too.
 CUDA only; the result file is rewritten after each batch size.
 
-    python -m bench.kernel_fair --order forward --out forward.json
+    python -m bench.kernel_fair --order forward --session ID --out forward.json
 """
 
 from __future__ import annotations
@@ -153,6 +153,18 @@ def cell(B: int, calls: dict, q, order: str, rounds: int, warm: int, iters: int,
     }
 
 
+def git(*args: str) -> str | None:
+    """git's output in this checkout, or None when it fails."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        r = subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
 def write(path: str, doc: dict) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path + ".tmp", "w") as f:
@@ -167,6 +179,7 @@ def main(argv=None) -> int:
     p.add_argument("--rounds", type=int, default=12)
     p.add_argument("--warm", type=int, default=10)
     p.add_argument("--iters", type=int, default=50)
+    p.add_argument("--session", required=True, help="one id for both passes")
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     if not torch.cuda.is_available():
@@ -180,6 +193,9 @@ def main(argv=None) -> int:
     doc = {
         "bench": "bench.kernel_fair",
         "order": a.order,
+        "session": a.session,
+        "sha": git("rev-parse", "HEAD"),
+        "dirty": git("status", "--porcelain"),
         "rounds": a.rounds,
         "warm": a.warm,
         "iters": a.iters,

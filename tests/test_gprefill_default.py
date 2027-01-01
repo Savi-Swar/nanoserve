@@ -764,7 +764,7 @@ LATER = {
         " scripts/spec_eagle_check.py imports it, no engine or server path",
     ),
     "bench/kernel_fair.py": (
-        "171dd2c14f4d9efe124bdfcf6e7433f809ea6b50",
+        "ac8895b1b066b0a30fdc4d74c52408b29418abdd",
         "added: the contiguous kernel against SDPA with and without the key and"
         " value copies (docs/kernel_fair_t4.md); only its scorer and"
         " scripts/kaggle_kernel_fair.py use it",

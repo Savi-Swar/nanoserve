@@ -4,9 +4,12 @@ scorer and the Kaggle wrapper (docs/kernel_fair_t4.md)."""
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 import re
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -148,6 +151,9 @@ def a_pass(order, ms):
     """ms(batch) -> the arms' times; each round adds up to 1%."""
     return {
         "order": order,
+        "session": "s1",
+        "sha": SHA,
+        "dirty": "",
         "rounds": 12,
         "warm": 10,
         "iters": 50,
@@ -185,8 +191,11 @@ def expected(B):
 
 def session(ms=expected):
     return {
-        "setup": {"sha": SHA, "dirty": "", "rc_sync": 0},
-        "cuda": {"rc": 0, "passed": 30, "skipped": 0},
+        "setup": {"session": "s1", "sha": SHA, "dirty": "", "rc_sync": 0},
+        "cuda": {
+            "kernel": {"rc": 0, "passed": 18, "skipped": 0},
+            "fair": {"rc": 0, "passed": 50, "skipped": 0},
+        },
         "forward": a_pass("forward", ms),
         "reverse": a_pass("reverse", ms),
     }
@@ -208,14 +217,32 @@ def test_the_expected_session_scores_six_of_six():
         lambda d: d["setup"].update(sha="b" * 40),
         lambda d: d["setup"].update(dirty=" M x"),
         lambda d: d["setup"].update(rc_sync=1),
-        lambda d: d["cuda"].update(rc=1),
-        lambda d: d["cuda"].update(passed=0),
-        lambda d: d["cuda"].update(skipped=1),
+        lambda d: d.update(setup=None),
+        lambda d: d["setup"].pop("session"),
+        lambda d: [d[x].pop("session") for x in ("setup", "forward", "reverse")],
+        lambda d: d["forward"].update(session="s2"),
+        lambda d: d["reverse"].update(session="s2"),
+        lambda d: d["forward"].update(sha="b" * 40),
+        lambda d: d["reverse"].update(sha="b" * 40),
+        lambda d: d["forward"].update(dirty=" M x"),
+        lambda d: d["reverse"].update(dirty=None),
+        lambda d: d["reverse"]["environment"].update(torch="2.14.0"),
+        lambda d: d.update(cuda=None),
+        lambda d: d["cuda"].pop("kernel"),
+        lambda d: d["cuda"].pop("fair"),
+        lambda d: d["cuda"]["kernel"].update(rc=1),
+        lambda d: d["cuda"]["kernel"].update(passed=17),
+        lambda d: d["cuda"]["kernel"].update(skipped=1),
+        lambda d: d["cuda"]["fair"].update(rc=1),
+        lambda d: d["cuda"]["fair"].update(passed=0),
+        lambda d: d["cuda"]["fair"].update(skipped=1),
         lambda d: d.update(reverse=None),
         lambda d: d.update(reverse=copy.deepcopy(d["forward"])),
         lambda d: d["forward"].update(complete=False),
         lambda d: d["forward"].update(rounds=11),
         lambda d: d["forward"].update(iters=5),
+        lambda d: d["forward"].update(warm=0),
+        lambda d: d["reverse"]["cells"][1]["ms"]["copies"].__setitem__(4, 0.0),
         lambda d: d["forward"]["shape"].update(seq_len=512),
         lambda d: d["forward"]["environment"].update(gpu="Tesla P100"),
         lambda d: d["forward"]["cells"].pop(),
@@ -266,7 +293,7 @@ def test_a_lead_over_the_no_copy_arms_loses_items_5_and_6():
     lost = [k for k, v in s["items"].items() if not v]
     assert lost == ["5_no_copy_under_1_3x_everywhere", "6_pytorch_faster_at_b32"]
     assert s["claim"]["kind"] == "faster_everywhere"
-    assert s["claim"]["lowest"] == pytest.approx(1.395, abs=0.006)
+    assert s["claim"]["faster_lowest"] == pytest.approx(1.395, abs=0.006)
 
 
 def test_the_fair_baseline_is_the_faster_no_copy_arm_at_each_batch():
@@ -298,6 +325,41 @@ def test_faster_needs_ranges_apart_in_both_passes():
     d = session(ms(1.2))
     d["reverse"] = a_pass("reverse", ms(0.8))
     assert ks.score(d, SHA)["rows"][0]["fair"]["verdict"] == "level"
+
+
+def test_items_5_and_6_read_both_passes_and_level_is_not_a_win():
+    def ms(x):
+        return lambda B: {**expected(B), "sdpa_grouped": x, "sdpa_gqa": 9.0}
+
+    lost = {}
+    for name, fwd, rev in (
+        ("slow forward", 1.4, 0.5),
+        ("slow reverse", 0.5, 1.4),
+        ("level", 1.0, 1.0),
+    ):
+        d = session(ms(fwd))
+        d["reverse"] = a_pass("reverse", ms(rev))
+        s = ks.score(d, SHA)
+        assert s["verdict"] == "scored"
+        lost[name] = [k[0] for k, v in s["items"].items() if not v]
+    assert lost == {
+        "slow forward": ["5", "6"],
+        "slow reverse": ["5", "6"],
+        "level": ["6"],
+    }
+
+
+def test_a_mixed_claims_range_covers_only_the_faster_batches():
+    at = {1: 2.0, 4: 1.5, 8: 1.25, 16: 1.0, 32: 0.5}
+    c = ks.score(
+        session(lambda B: {**expected(B), "sdpa_grouped": at[B], "sdpa_gqa": 9.0}), SHA
+    )["claim"]
+    assert c["kind"] == "mixed"
+    assert (c["faster_at"], c["level_at"], c["slower_at"]) == ([1, 4, 8], [16], [32])
+    assert (c["faster_lowest"], c["faster_highest"]) == (1.25, 2.0)
+    none = ks.score(session(), SHA)["claim"]
+    assert none["kind"] == "not_faster"
+    assert none["faster_lowest"] is None and none["faster_highest"] is None
 
 
 def test_a_claimed_speedup_rounds_down_and_takes_the_worse_pass():
@@ -361,7 +423,7 @@ def test_the_wrapper_runs_both_orders_with_the_scorers_settings(monkeypatch, tmp
     def run(cmd, cap_s, cwd=None):
         cmds.append((cmd, cap_s))
         return 0, {"git rev-parse HEAD": SHA + "\n"}.get(
-            cmd, "" if "status" in cmd else "31 passed, 9 deselected in 2s"
+            cmd, "" if "status" in cmd else "18 passed, 22 deselected in 2s"
         )
 
     monkeypatch.setattr(w, "run", run)
@@ -376,9 +438,49 @@ def test_the_wrapper_runs_both_orders_with_the_scorers_settings(monkeypatch, tmp
     for name, want in (("rounds", 12), ("warm", 10), ("iters", 50)):
         assert f'"--{name}", type=int, default={want}' in src
     setup = json.loads((tmp_path / "setup.json").read_text())
+    ids = {re.search(r"--session (\w+)", c)[1] for c in benches}
+    assert ids == {setup["session"]} and len(setup["session"]) == 32
     assert setup["sha"] == SHA and setup["dirty"] == "" and setup["rc_sync"] == 0
     cuda = json.loads((tmp_path / "cuda.json").read_text())
-    assert (cuda["rc"], cuda["passed"], cuda["skipped"]) == (0, 31, 0)
+    assert ks.tests_ran(cuda)
+    ran = [c for c, _ in cmds if "pytest" in c]
+    assert len(ran) == 2 and all("-rfEs" in c for c in ran)
+    assert ran[0].endswith("tests/test_kernel_equivalence.py -k kernel_matches_sdpa")
+    assert ran[1].endswith("tests/test_kernel_fair.py")
+
+
+def test_the_kernel_test_count_is_what_the_wrapper_selects(tmp_path):
+    which = wrapper().TESTS["kernel"].split()
+    cmd = [sys.executable, "-B", "-m", "pytest", "--collect-only", "-q", *which]
+    cmd += ["-p", "no:cacheprovider", f"--basetemp={tmp_path / 't'}"]
+    out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=120)
+    got = [x for x in out.stdout.splitlines() if "::" in x]
+    assert len(got) == ks.KERNEL_TESTS, out.stdout[-800:]
+    t = " ".join(DOC.read_text().split())
+    assert f"exactly {ks.KERNEL_TESTS} passed, none skipped" in t
+
+
+def test_a_pass_records_its_commit_and_tree(tmp_path, monkeypatch):
+    repo = tmp_path / "r"
+    (repo / "bench").mkdir(parents=True)
+    monkeypatch.setattr(kf, "__file__", str(repo / "bench" / "kernel_fair.py"))
+    assert kf.git("rev-parse", "HEAD") is None
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    assert kf.git("status", "--porcelain") == ""
+    (repo / "x").write_text("1")
+    assert kf.git("status", "--porcelain") == "?? x"
+    src = (ROOT / "bench" / "kernel_fair.py").read_text()
+    assert '"sha": git("rev-parse", "HEAD")' in src
+    assert '"dirty": git("status", "--porcelain")' in src
+
+
+def test_the_pushed_prediction_is_unchanged():
+    """The text as first pushed at 3c2cb972; anything later is an addendum."""
+    first, sep, added = DOC.read_text().partition("\n## Addendum, 2027-01-01")
+    assert sep and "No band, arm or rule" in " ".join(added.split())
+    assert hashlib.sha256(first.encode()).hexdigest() == (
+        "8c254a427f1af452f978ef457d8c7acc9ab8f65bb5bd399f3e58f9e407df3019"
+    )
 
 
 def test_the_wrapper_refuses_an_unpinned_commit(monkeypatch):

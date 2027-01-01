@@ -18,14 +18,18 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 
 SHA = os.environ.get("NANOSERVE_SHA", "__SHA__")
 OUT = os.environ.get("NANOSERVE_OUT", "/kaggle/working/out")
 SRC = os.environ.get("NANOSERVE_SRC", "/tmp/nanoserve-src")
 REPO = os.environ.get("NANOSERVE_URL", "https://github.com/Savi-Swar/nanoserve.git")
 SESSION_S = 1500
-TESTS = "tests/test_kernel_equivalence.py tests/test_kernel_fair.py"
-TESTS_K = "kernel_matches_sdpa or test_kernel_fair"
+# each file under its own command, so one cannot stand in for the other
+TESTS = {
+    "kernel": "tests/test_kernel_equivalence.py -k kernel_matches_sdpa",
+    "fair": "tests/test_kernel_fair.py",
+}
 T0 = time.time()
 
 
@@ -77,6 +81,7 @@ def main() -> int:
     )
     if rc:
         return rc
+    session = uuid.uuid4().hex
     _, head = run("git rev-parse HEAD", 30, SRC)
     _, dirty = run("git status --porcelain", 30, SRC)
     _, smi = run("nvidia-smi -L", 30)
@@ -84,6 +89,7 @@ def main() -> int:
     save(
         "setup",
         {
+            "session": session,
             "sha": head.strip(),
             "dirty": dirty.strip(),
             "rc_sync": rc_sync,
@@ -93,20 +99,20 @@ def main() -> int:
     if rc_sync:
         return rc_sync
     env = "CUDA_VISIBLE_DEVICES=0 uv run --frozen python"
-    rc_t, out = run(f"{env} -m pytest -q -rfEs {TESTS} -k '{TESTS_K}'", 420, SRC)
-    save(
-        "cuda",
-        {
-            "rc": rc_t,
+    cuda, rcs = {}, []
+    for name, which in TESTS.items():
+        rc, out = run(f"{env} -m pytest -q -rfEs {which}", 300, SRC)
+        cuda[name] = {
+            "rc": rc,
             "passed": count(out, "passed"),
             "skipped": count(out, "skipped"),
             "tail": out[-3000:],
-        },
-    )
-    rcs = [rc_t]
+        }
+        save("cuda", cuda)
+        rcs.append(rc)
     for order in ("forward", "reverse"):
         rc, _ = run(
-            f"{env} -m bench.kernel_fair --order {order} --out {OUT}/{order}.json",
+            f"{env} -m bench.kernel_fair --order {order} --session {session} --out {OUT}/{order}.json",
             240,
             SRC,
         )

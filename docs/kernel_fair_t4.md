@@ -83,3 +83,20 @@ void.
 `scripts/kaggle_kernel_fair.py` on one Kaggle T4, at the pinned commit: about
 10 minutes expected, 25 at most. It runs in the week that starts 2027-01-02,
 after the sessions already planned for that week.
+
+## Addendum, 2027-01-01, before any run
+
+The text above is as first pushed (commit 3c2cb972). Nothing has run. No band,
+arm or rule for "faster" changes. A review of the scorer led to these:
+
+- **sdpa_gqa, more exactly.** Nothing is copied by the caller. Whether PyTorch
+  copies inside is its backend's choice: in PyTorch 2.15.0 the
+  memory-efficient backend on CUDA takes the KV heads as stored, and the math
+  backend copies them. The recorded backend tells which one ran. sdpa_grouped
+  gives SDPA equal head counts, so it has nothing to copy on either.
+- **Item 1 is stricter.** Each pass records its commit, tree state and session
+  id. Both must match the pin, the setup record and each other's card and
+  versions. The kernel's GPU tests and the bench's tests run as two commands,
+  and the first must report exactly 18 passed, none skipped.
+- **The mixed wording's range** covers only the batches where the kernel is
+  faster, each speedup rounded down.

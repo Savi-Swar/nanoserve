@@ -21,6 +21,9 @@ from pathlib import Path
 from bench.kernel_fair import ARMS, ATOL, BATCHES, SHAPE
 
 ROUNDS, WARM, ITERS = 12, 10, 50
+# tests in tests/test_kernel_equivalence.py that compare a kernel with SDPA on
+# the GPU, as scripts/kaggle_kernel_fair.py selects them
+KERNEL_TESTS = 18
 PASSES = ("forward", "reverse")
 # paths a PyTorch user can run that copy nothing
 NO_COPY = ("sdpa_grouped", "sdpa_gqa")
@@ -51,6 +54,30 @@ def pass_complete(d: dict | None, order: str) -> bool:
         set(c["ms"]) == set(ARMS)
         and all(len(x) == ROUNDS and min(x) > 0 for x in c["ms"].values())
         for c in d["cells"]
+    )
+
+
+def bound(d: dict, pinned: str) -> bool:
+    """Both passes ran the pinned commit from a clean tree, in the session
+    setup.json describes, on the same card and versions."""
+    setup, a, b = d.get("setup") or {}, *(d.get(p) or {} for p in PASSES)
+    return (
+        bool(setup.get("session"))
+        and all(x.get("session") == setup["session"] for x in (a, b))
+        and all(x.get("sha") == pinned and x.get("dirty") == "" for x in (a, b))
+        and bool(a.get("environment"))
+        and a["environment"] == b.get("environment")
+    )
+
+
+def tests_ran(cuda: dict | None) -> bool:
+    """Each test file by its own exit code and count: the kernel's GPU tests
+    all ran, and the bench's own."""
+    k, f = (cuda or {}).get("kernel") or {}, (cuda or {}).get("fair") or {}
+    return (
+        (k.get("rc"), k.get("passed"), k.get("skipped")) == (0, KERNEL_TESTS, 0)
+        and (f.get("rc"), f.get("skipped")) == (0, 0)
+        and f.get("passed", 0) > 0
     )
 
 
@@ -138,13 +165,15 @@ def claim(rows: list[dict]) -> dict:
         if not faster
         else "mixed"
     )
+    # over the batches where the kernel is faster, and only those
+    gains = [r["fair"]["speedup_at_least"] for r in rows if r["batch"] in faster]
     return {
         "kind": kind,
         "faster_at": faster,
         "slower_at": slower,
         "level_at": [b for b, x in v.items() if x == "level"],
-        "lowest": min(r["fair"]["speedup_at_least"] for r in rows),
-        "highest": max(r["fair"]["speedup_at_least"] for r in rows),
+        "faster_lowest": min(gains, default=None),
+        "faster_highest": max(gains, default=None),
     }
 
 
@@ -160,12 +189,10 @@ def score(d: dict, pinned: str) -> dict:
         and setup.get("dirty") == ""
         and setup.get("rc_sync") == 0
     )
-    cuda = d.get("cuda") or {}
-    tests = (
-        cuda.get("rc") == 0 and cuda.get("passed", 0) > 0 and cuda.get("skipped") == 0
-    )
+    tests = tests_ran(d.get("cuda"))
     have = all(pass_complete(d.get(p), p) for p in PASSES)
-    valid = clean and tests and have
+    one_session = bound(d, pinned)
+    valid = clean and tests and have and one_session
     if not have:
         return {"verdict": "void", "valid": False, "clean": clean, "tests": tests}
     rows = table(d)
@@ -194,6 +221,7 @@ def score(d: dict, pinned: str) -> dict:
         "valid": valid,
         "clean": clean,
         "tests": tests,
+        "one_session": one_session,
         "items": items,
         "items_held": sum(items.values()),
         "claim": claim(rows) if valid and ok else None,
