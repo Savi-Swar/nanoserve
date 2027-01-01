@@ -763,6 +763,12 @@ LATER = {
         " for the go/no-go check (docs/spec_eagle_check_t4.md); only"
         " scripts/spec_eagle_check.py imports it, no engine or server path",
     ),
+    "bench/kernel_fair.py": (
+        "171dd2c14f4d9efe124bdfcf6e7433f809ea6b50",
+        "added: the contiguous kernel against SDPA with and without the key and"
+        " value copies (docs/kernel_fair_t4.md); only its scorer and"
+        " scripts/kaggle_kernel_fair.py use it",
+    ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")
 

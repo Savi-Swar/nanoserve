@@ -1,18 +1,18 @@
 # The decode kernel against SDPA without the key and value copies
 
-The README's contiguous-KV kernel is 4.4x to 7.7x faster at op level than a
-baseline that copies every key and value 7 times and then calls SDPA, with
-both parts timed (docs/kernel.md, "What the baseline includes"). PyTorch can
-skip the copies, and nobody has timed that here. This session does, on the
+The README's contiguous-KV kernel is 4.4x to 7.7x faster than `repeat_kv` +
+SDPA: a baseline that copies every key and value 7 times and then calls SDPA,
+with both parts timed (docs/kernel.md, "What the baseline includes"). PyTorch
+can skip the copies, and nobody has timed that here. This session does, on the
 same GPU type, and the README row changes to what it finds.
 
-No model is loaded and nothing is served. The paged kernel, which the server
-runs, is not timed.
+No model is loaded and nothing is served. This bench does not time the paged
+kernel, which is the one the server runs.
 
 ## The arms
 
-`bench/kernel_fair.py`, at `bench/kernel_bench.py`'s shape, inputs and clock:
-14 query heads over 2 KV heads, head dimension 64, 2048 tokens, fp16, batch
+`bench/kernel_fair.py` times the contiguous-KV kernel at
+`bench/kernel_bench.py`'s shape, inputs and clock: 14 query heads over 2 KV heads, head dimension 64, 2048 tokens, fp16, batch
 1, 4, 8, 16 and 32.
 
 - **kernel:** `decode_attention` with the split policy it ships with.
@@ -57,8 +57,8 @@ the baseline's median over the kernel's, in each pass.
 Where items 5 and 6 come from: in `results/verify_attn_bench_t4.json` SDPA
 took 99 microseconds to read about 16 MB of keys and values (batch 4, 9 query
 rows, 640 tokens) and about 79 for the smallest shapes. At batch 32 the fair
-baseline reads 33.6 MB here, so about 0.2 ms, against 0.42 ms for the kernel
-in `results/kernel_bench.json`. At batch 1 the kernel took 0.097 ms, close to
+baseline reads 33.6 MB here, so about 0.2 ms, against 0.42 ms for the
+contiguous kernel in `results/kernel_bench.json`. At batch 1 the kernel took 0.097 ms, close to
 SDPA's floor. Those SDPA timings had another shape and a mask, so the estimate
 is rough.
 

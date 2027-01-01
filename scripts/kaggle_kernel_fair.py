@@ -93,7 +93,7 @@ def main() -> int:
     if rc_sync:
         return rc_sync
     env = "CUDA_VISIBLE_DEVICES=0 uv run --frozen python"
-    rc_t, out = run(f"{env} -m pytest -q -rs {TESTS} -k '{TESTS_K}'", 420, SRC)
+    rc_t, out = run(f"{env} -m pytest -q -rfEs {TESTS} -k '{TESTS_K}'", 420, SRC)
     save(
         "cuda",
         {
