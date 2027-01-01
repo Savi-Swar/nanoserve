@@ -314,7 +314,7 @@ def test_no_sentence_calls_the_paged_kernel_untimed_without_a_scope():
             if PAGED_KERNEL.search(s) and UNTIMED.search(s):
                 assert SCOPE.search(s), (path.name, s[:200])
                 scoped.append(path.name)
-    assert sorted(scoped) == ["README.md", "writeup.md"], scoped
+    assert sorted(scoped) == ["README.md", "kernel_fair_t4.md", "writeup.md"], scoped
 
 
 def test_the_writeup_bullet_names_both_kernels():
