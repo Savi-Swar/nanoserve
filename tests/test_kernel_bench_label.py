@@ -215,6 +215,12 @@ def test_kernel_md_says_what_the_baseline_includes_and_who_avoids_it():
         "this or passes `enable_gqa=True`; it still copies under `torch.compile` with "
         "a mask."
     ) in t
+    (torch_version,) = re.findall(r'^name = "torch"\nversion = "([^"+]+)', lock, re.M)
+    assert (
+        f"With `enable_gqa=True` SDPA's backend decides: in PyTorch {torch_version} the "
+        "memory-efficient backend on CUDA takes the KV heads as stored, and the math "
+        "backend copies them."
+    ) in t
 
 
 def test_the_summary_line_names_its_baseline():

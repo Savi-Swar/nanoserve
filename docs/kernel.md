@@ -63,8 +63,10 @@ The copies are avoidable in PyTorch. For a one-token decode step, the 7 query
 heads that share a KV head can be passed to SDPA as 7 query rows against that
 head's keys, with nothing copied. At a one-token step transformers 5.25.1, the
 version in `uv.lock`, does this or passes `enable_gqa=True`; it still copies
-under `torch.compile` with a mask. So part of the speedup here is the kernel
-against a path that current PyTorch code need not take.
+under `torch.compile` with a mask. With `enable_gqa=True` SDPA's backend
+decides: in PyTorch 2.15.0 the memory-efficient backend on CUDA takes the KV
+heads as stored, and the math backend copies them. So part of the speedup here
+is the kernel against a path that current PyTorch code need not take.
 
 Launch parameters were swept on the T4 (`make` target `tune`): 256-token tiles
 win nearly everywhere, and modest split counts beat aggressive ones. sm_75 has
