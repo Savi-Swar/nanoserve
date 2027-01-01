@@ -141,8 +141,60 @@ def test_the_readme_states_the_range_each_end_rounded_down():
     readme = " ".join((ROOT / "README.md").read_text().split())
     assert f"**{lo} to {hi} faster** at op level" in readme
     assert (
-        f"contiguous-KV kernel is {lo} to {hi} faster than the PyTorch SDPA" in readme
+        f"contiguous-KV kernel is {lo} to {hi} faster than `repeat_kv` + PyTorch SDPA"
+        in readme
     )
+
+
+def test_the_timed_baseline_includes_the_key_and_value_copies():
+    """What the wording rests on: run_sdpa copies keys and values group times
+    and then calls SDPA, time_fn times all of it, and no row times SDPA alone."""
+    tree = ast.parse(BENCH.read_text())
+    (fn,) = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef) and n.name == "run_sdpa"
+    ]
+    src = ast.unparse(fn)
+    assert "k.repeat_interleave(group, dim=1)" in src
+    assert "v.repeat_interleave(group, dim=1)" in src
+    assert "scaled_dot_product_attention(q4, kk, vv)" in src
+    assert "ms_sdpa = time_fn(run_sdpa)" in ast.unparse(tree)
+    d = json.loads((ROOT / CITE).read_text())
+    assert d["heads"] / d["kv_heads"] == 7
+    for r in d["rows"]:
+        assert {k for k in r if k.endswith("_ms")} == {
+            "sdpa_ms",
+            "triton_ms",
+            "triton_split_ms",
+        }
+        assert math.isclose(r["split_speedup"], r["sdpa_ms"] / r["triton_split_ms"])
+
+
+def test_every_op_level_speedup_names_the_copies():
+    """Each sentence or table row with an op-level speedup names repeat_kv, and
+    says the copying is timed; the README paragraph says it in its next one."""
+    n = 0
+    for path in DOCS:
+        for s in [*_sentences(path), *_table_rows(path)]:
+            if SPEEDUP.search(s) and OP_LEVEL.search(s):
+                n += 1
+                assert "`repeat_kv`" in s, (path.name, s[:200])
+                assert re.search(r"copies timed|includes", s) or (
+                    path.name == "README.md" and not s.startswith("|")
+                ), (path.name, s[:200])
+        text = " ".join(path.read_text().split())
+        assert not re.search(r"faster than (?:the )?PyTorch SDPA", text), path.name
+    assert n == 5, n
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert (
+        "That baseline's time includes copying every key and value 7 times, from "
+        "2 KV heads to 14 query heads."
+    ) in readme
+    assert "this is not a lead over SDPA alone, which the bench does not time" in readme
+    (row,) = [x for x in _table_rows(ROOT / "README.md") if f"]({CITE})" in x]
+    assert "includes copying every key and value 7 times" in row.split("|")[2]
+    assert "the lead over SDPA alone is unknown" in row
 
 
 def test_every_citation_says_contiguous():

@@ -3,7 +3,9 @@
 > Status: the op-level table here is from an earlier run than
 > `results/kernel_bench.json`. Both time the contiguous-KV kernel
 > (`decode_attention`), and the README quotes the committed JSON for the
-> contiguous-KV kernel: 4.4x to 7.7x. Neither times the paged kernel
+> contiguous-KV kernel: 4.4x to 7.7x. In both, the baseline's time includes
+> copying every key and value 7 times (`repeat_kv`) before the SDPA call;
+> see "What the baseline includes". Neither times the paged kernel
 > (`paged_decode_attention`); its op-level timings are against SDPA over K/V
 > gathered beforehand (`results/verify_attn_bench_t4.json`, `per_row`) and
 > alone in a CUDA graph (`results/fused_attn_micro_t4_*.json`,
@@ -42,6 +44,22 @@ the partials with the standard log-sum-exp combine.
 | 8 | 1.200 ms | 0.181 ms | 2 | 5.9x |
 | 16 | 1.432 ms | 0.234 ms | 1 | 6.7x |
 | 32 | 2.905 ms | 0.412 ms | 1 | 7.9x |
+
+### What the baseline includes
+
+Each baseline call in `bench/kernel_bench.py` (`run_sdpa`) makes two
+`repeat_interleave` copies, taking keys and values from 2 KV heads to 14
+query heads, and then calls SDPA on the copies. Both parts are timed, and the
+JSON does not split them. So the table and the committed JSON compare the
+contiguous kernel with `repeat_kv` + SDPA, not with SDPA alone. The lead over SDPA alone
+is not measured.
+
+The copies are avoidable in PyTorch. For a one-token decode step, the 7 query
+heads that share a KV head can be passed to SDPA as 7 query rows against that
+head's keys, with nothing copied; transformers 5.25.1, the version in
+`uv.lock`, does this or passes `enable_gqa=True` at decode. So part of the
+speedup here is the kernel against a path that current PyTorch code need not
+take.
 
 Launch parameters were swept on the T4 (`make` target `tune`): 256-token tiles
 win nearly everywhere, and modest split counts beat aggressive ones. sm_75 has
@@ -97,7 +115,7 @@ measured curve back on the roofline's shape.
 Decode on a T4 at short contexts is launch- and Python-bound before it is
 bandwidth-bound: a step is ~200 kernel launches plus the transformers Python
 stack, and the attention kernel is now a small slice of it. The ladder says
-the same thing: op-level the contiguous kernel wins 5-8x, end-to-end the fused engines
+the same thing: op-level the contiguous kernel wins 5-8x over `repeat_kv` + SDPA, copies timed, end-to-end the fused engines
 gain ~5-20% because attention was one slice of the step. The next factor is
 not a better attention kernel; it is removing per-step launch and dispatch
 overhead (CUDA graphs) and the scheduler's Python (the C++ hot path).
