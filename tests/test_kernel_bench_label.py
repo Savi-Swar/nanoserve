@@ -195,6 +195,44 @@ def test_every_op_level_speedup_names_the_copies():
     (row,) = [x for x in _table_rows(ROOT / "README.md") if f"]({CITE})" in x]
     assert "includes copying every key and value 7 times" in row.split("|")[2]
     assert "the lead over SDPA alone is unknown" in row
+    assert (
+        "PyTorch SDPA on keys and values copied from 2 to 14 heads inside the timed "
+        "part. SDPA without the copies is not timed"
+    ) in row.split("|")[3]
+
+
+def test_kernel_md_says_what_the_baseline_includes_and_who_avoids_it():
+    t = " ".join((ROOT / "docs" / "kernel.md").read_text().split())
+    assert "Both parts are timed, and the JSON does not split them." in t
+    assert (
+        "compare the contiguous kernel with `repeat_kv` + SDPA, not with SDPA alone. "
+        "The lead over SDPA alone is not measured."
+    ) in t
+    lock = (ROOT / "uv.lock").read_text()
+    (version,) = re.findall(r'^name = "transformers"\nversion = "([^"]+)"', lock, re.M)
+    assert (
+        f"At a one-token step transformers {version}, the version in `uv.lock`, does "
+        "this or passes `enable_gqa=True`; it still copies under `torch.compile` with "
+        "a mask."
+    ) in t
+
+
+def test_the_summary_line_names_its_baseline():
+    """results/summary.txt keeps the line its run wrote; the generator names
+    the baseline, and kernel.md says what the old line's is."""
+    lines = (ROOT / "results" / "summary.txt").read_text().splitlines()
+    rows = json.loads((ROOT / CITE).read_text())["rows"]
+    cells = "  ".join(f"B{r['batch']}:{r['split_speedup']:.1f}x" for r in rows)
+    assert lines[32] == f"decode kernel vs sdpa (T=2048): {cells}"
+    t = " ".join((ROOT / "docs" / "kernel.md").read_text().split())
+    assert (
+        'line 33 of `results/summary.txt`, "decode kernel vs sdpa", holds the same '
+        "committed times, so its baseline is also `repeat_kv` + SDPA with the copies "
+        "timed."
+    ) in t
+    gen = (ROOT / "scripts" / "gpu_run.py").read_text()
+    assert "contiguous decode kernel vs repeat_kv+sdpa, copies timed" in gen
+    assert "decode kernel vs sdpa" not in gen
 
 
 def test_every_citation_says_contiguous():

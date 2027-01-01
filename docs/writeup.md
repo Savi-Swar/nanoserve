@@ -660,9 +660,9 @@ For an ML-infra / systems screener:
 - Wrote decode-attention kernels in Triton, contiguous and paged (online
   softmax, native GQA, block-table indexing, split-K flash-decoding with a
   fused merge): the contiguous kernel 5-8x over `repeat_kv` + PyTorch
-  SDPA at op level (the baseline's time includes the key and value copies), moving the measured decode-scaling knee
-  from B~4 to beyond the testable range; token-exactness held via a tie-aware
-  oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
+  SDPA at op level (the baseline's time includes the key and value copies),
+  moving the measured decode-scaling knee from B~4 to beyond the testable
+  range; token-exactness held via a tie-aware oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
   by batch, static buffers, replay-safe as sequences grow): the step fell 34
   to 9.4 ms and the serving ladder jumped from 10.7x to 23.7x naive. In a
   separate matched-workload run (five each) the graphed engine reached 86% of vLLM on the
