@@ -12,7 +12,7 @@ HTTP API.
 | what | result | baseline | source |
 |---|---|---|---|
 | Throughput, engine ladder (T4, Qwen2.5-0.5B; open-loop Poisson arrivals, 32 requests of 48-token outputs, each engine's peak across 4, 8 and 16 req/s) | **578.3 tok/s, 23.6x** | 24.4 tok/s, one request at a time; vLLM's run in that session served another workload, so no ratio is drawn from it (on a matched workload: 0.86 of vLLM, an interval that includes parity, below; vLLM's version was not recorded) | [summary.txt](results/summary.txt), one run per engine; the ratio is the lowest its rounded figures allow ([the ladder](#results-on-a-t4-gpu)) |
-| Decode-attention kernel, contiguous KV (Triton, T4) | **4.4x to 7.7x faster** at op level (the split-K variant) | PyTorch SDPA, batch 1 to 32, 2048-token context, at 14 heads over 2 KV heads with head dimension 64 (Qwen2.5-0.5B's shape); the 4.4x is batch 1 and the 7.7x batch 32 | [kernel_bench.json](results/kernel_bench.json) |
+| Decode-attention kernel, contiguous KV (Triton, T4) | **4.4x to 7.7x faster** at op level than `repeat_kv` + SDPA, a baseline whose time includes copying every key and value 7 times (the split-K variant) | PyTorch SDPA on keys and values copied from 2 to 14 heads inside the timed part. SDPA without the copies is not timed, so the lead over SDPA alone is unknown. Batch 1 to 32, 2048-token context, at 14 heads over 2 KV heads with head dimension 64 (Qwen2.5-0.5B's shape); the 4.4x is batch 1 and the 7.7x batch 32 | [kernel_bench.json](results/kernel_bench.json) |
 | Speculative decoding vs vLLM (T4, Qwen2.5-1.5B-Instruct, concurrency 1; the grounded-edit workload, copy-heavy passages of 282 to 319 tokens asked back with a rename, 256-token outputs; the `spec_graph` engine) | **0.969 to 0.980 of vLLM's tok/s**, vLLM ahead, with each server's draft length tuned (k=12 for both) and vLLM decoding plain greedy, over two sessions; an earlier session, before vLLM's decoding was fixed and with its draft length untuned, put it at 1.01x to 1.04x | vLLM `0.34.0` with its own n-gram speculation, same session, both orders | [draft-length outcome](docs/draftk.md#outcome-2026-12-13), [earlier stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1, on prompts neither server has seen (Kaggle T4, Qwen2.5-1.5B-Instruct, grounded-edit, the `spec_graph` engine at commit `09cb0bb` against vLLM `0.34.0` with n-gram speculation, before the captured prefill existed; the earlier session of the row above) | **70.3 ms** | vLLM: 90.8 ms, with its prefix cache on, which cannot help on a prompt's first sight; on repeated prompts it likely answers from that cache, in 44.6 ms | [stepsplit summary](results/stepsplit_t4_summary.json) |
 | Time to first token at concurrency 1 after the admit fix, vLLM's prefix cache off so neither server answers from a cache (warm runs; the same GPU, model, workload and engines as the row above, in the next Kaggle session, commits `09cb0bb` and `fad1652`) | **66.5 ms, 28% lower than vLLM with its cache off** | vLLM: 93.5 ms; with its prefix cache on, on repeated prompts, 44.5 ms, so on repeated prompts vLLM's first token comes sooner | [TTFT summary](results/ttft_t4_kaggle_summary.json) |
@@ -118,9 +118,12 @@ allow, each taken at the far edge of its rounding (the script printed
 The decode attention is hand-written in Triton, as two kernels with online
 softmax, native GQA and split-K flash-decoding: one over contiguous KV, and
 one that indexes the paged pool through the block table. At op level the
-contiguous-KV kernel is 4.4x to 7.7x faster than the PyTorch SDPA path at a
-2048-token context and batch 1 to 32
-([results/kernel_bench.json](results/kernel_bench.json)). That bench does
+contiguous-KV kernel is 4.4x to 7.7x faster than `repeat_kv` + PyTorch SDPA
+at a 2048-token context and batch 1 to 32
+([results/kernel_bench.json](results/kernel_bench.json)). That baseline's
+time includes copying every key and value 7 times, from 2 KV heads to 14
+query heads. The kernel needs no copy, and PyTorch can avoid it too, so this
+is not a lead over SDPA alone, which the bench does not time. That bench does
 not time the paged kernel. The paged kernel's op-level timings are against
 SDPA over K/V gathered beforehand
 ([results/verify_attn_bench_t4.json](results/verify_attn_bench_t4.json))

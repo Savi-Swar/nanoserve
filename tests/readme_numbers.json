@@ -4252,7 +4252,8 @@
     "rx('results/pr22_colab_t4.md', r'alone and on (\\d+) of 8')",
     "j('results/plain_t4_summary.json')['probe_c1']['vllm_first']['vllm_genconfig']['penalty']",
     "j('results/plain_t4_summary.json')['same_text']['short']['nanoserve']['1']['nanoserve_first']['equal']",
-    "j('results/tp_argmax_alt_t4/summary.json')['items_hit']"
+    "j('results/tp_argmax_alt_t4/summary.json')['items_hit']",
+    "j('results/kernel_bench.json')['heads']/j('results/kernel_bench.json')['kv_heads']"
    ],
    "fmt": "{:.0f}"
   },

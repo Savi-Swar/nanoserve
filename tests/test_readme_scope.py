@@ -75,7 +75,7 @@ def test_the_kernel_row_states_the_shape_and_which_batch_is_which():
     assert (k["heads"], k["kv_heads"], k["head_dim"], k["seq_len"]) == (14, 2, 64, 2048)
     r = row("Decode-attention kernel")
     assert (
-        "PyTorch SDPA, batch 1 to 32, 2048-token context, at 14 heads over 2 KV "
+        "Batch 1 to 32, 2048-token context, at 14 heads over 2 KV "
         "heads with head dimension 64 (Qwen2.5-0.5B's shape); the 4.4x is batch 1 "
         "and the 7.7x batch 32"
     ) in r
