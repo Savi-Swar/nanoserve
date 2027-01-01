@@ -430,7 +430,7 @@ def test_the_wrapper_runs_both_orders_with_the_scorers_settings(monkeypatch, tmp
     monkeypatch.setattr(w, "SHA", SHA)
     monkeypatch.setattr(w, "OUT", str(tmp_path))
     assert w.main() == 0
-    benches = [c for c, _ in cmds if "bench.kernel_fair" in c]
+    benches = [c for c, _ in cmds if "-m bench.kernel_fair" in c]
     assert [re.search(r"--order (\w+)", c)[1] for c in benches] == list(ks.PASSES)
     assert all(f"--out {tmp_path}/{p}.json" in c for p, c in zip(ks.PASSES, benches))
     assert not any(re.search(r"--(rounds|warm|iters)", c) for c in benches)
@@ -443,7 +443,7 @@ def test_the_wrapper_runs_both_orders_with_the_scorers_settings(monkeypatch, tmp
     assert setup["sha"] == SHA and setup["dirty"] == "" and setup["rc_sync"] == 0
     cuda = json.loads((tmp_path / "cuda.json").read_text())
     assert ks.tests_ran(cuda)
-    ran = [c for c, _ in cmds if "pytest" in c]
+    ran = [c for c, _ in cmds if "-m pytest" in c]
     assert len(ran) == 2 and all("-rfEs" in c for c in ran)
     assert ran[0].endswith("tests/test_kernel_equivalence.py -k kernel_matches_sdpa")
     assert ran[1].endswith("tests/test_kernel_fair.py")
