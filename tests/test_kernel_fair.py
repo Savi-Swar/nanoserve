@@ -289,6 +289,11 @@ def test_faster_needs_ranges_apart_in_both_passes():
     s = ks.score(d, SHA)
     assert s["rows"][0]["fair"]["verdict"] == "level"
     assert s["claim"]["kind"] == "mixed" and s["claim"]["level_at"] == [1]
+    # the same the other way: PyTorch ahead, then one slow round of its own
+    d = session(ms(0.8))
+    assert ks.score(d, SHA)["rows"][0]["fair"]["verdict"] == "pytorch"
+    d["reverse"]["cells"][0]["ms"]["sdpa_grouped"][3] = 1.0
+    assert ks.score(d, SHA)["rows"][0]["fair"]["verdict"] == "level"
     # the passes disagree
     d = session(ms(1.2))
     d["reverse"] = a_pass("reverse", ms(0.8))
