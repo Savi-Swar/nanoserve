@@ -32,7 +32,8 @@ HTTP API.
 Every number in this README maps to a committed result file through
 [tests/readme_numbers.json](tests/readme_numbers.json), and CI fails on a
 number with no source. What did not work, and where nanoserve trails, is in
-[Limits and negative results](#limits-and-negative-results).
+[Limits and negative results](#limits-and-negative-results). The RL rows
+are summed up on one page in [docs/rl_report.md](docs/rl_report.md).
 
 **A caveat on every vLLM row above that was measured on
 Qwen2.5-1.5B-Instruct.** Until 2026-12-08 `bench.compare` started vLLM

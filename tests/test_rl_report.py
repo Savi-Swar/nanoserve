@@ -337,3 +337,7 @@ def test_the_replication_section_says_what_d_p_1_found():
 def test_one_page():
     words = len(re.findall(r"\S+", _page()))
     assert words <= WORDS_MAX, words
+
+
+def test_the_readme_links_the_page():
+    assert "[docs/rl_report.md](docs/rl_report.md)" in (ROOT / "README.md").read_text()
