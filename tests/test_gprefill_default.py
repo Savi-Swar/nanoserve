@@ -573,7 +573,7 @@ LATER = {
         " admit and decode step record sampling log-probs for requests with"
         " SamplingParams.logprobs (off by default; _admit_row, _take_tokens),"
         " and can_overlap is False for a batch with such a row; CppAllocator"
-        " records its num_blocks, which no step reads",
+        " records its num_blocks, which no engine step reads",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
     # moved into a helper, the same in-place call, and a graph break under
@@ -705,7 +705,7 @@ LATER = {
         " unchanged",
     ),
     "server/service.py": (
-        "eb1e3758e2da653d801819dbd1a2eb403b623db6",
+        "9754fe3425e888ca2b966fc03762cfe17d12d653",
         "the engines that accept LoRA adapters; decode_gemm in the server's"
         " info (what the merge and the skinny-GEMM table applied); lora_quant"
         " (LoRA only, None by default); a request the engine can never run gets"
