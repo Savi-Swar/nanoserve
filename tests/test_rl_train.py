@@ -99,6 +99,65 @@ def test_groups_with_equal_rewards_train_nothing_but_the_optimizer_steps():
     assert trainer.sync.syncs == syncs + 1
 
 
+def test_a_first_step_where_nothing_trains_survives_the_gradient_scaler(monkeypatch):
+    """D-P-1's first two sessions died here: every group of the first step
+    tied, so nothing was scaled, and unscale_ raises on a scaler that
+    has never scaled. A T4's scaler is on; the CPU tests' is off, so this
+    one turns it on. Step 0 ties, step 1 learns, and both must land where
+    the trainer without a scaler does (the scale is a power of two, and the
+    policy is fp32)."""
+    cfg = train.Config(
+        prompts=4, group=4, max_tokens=6, lr=1e-2, steps=2, grad_checkpointing=False
+    )
+    calls = {"n": 0}
+
+    def tie_then_learn(text, problem, n):
+        calls["n"] += 1
+        return 0.0 if calls["n"] <= 16 else _reward_lower(text, problem, n)
+
+    real = train.grad_scaler
+    arms = []
+    for on in (False, True):
+        calls["n"] = 0
+        monkeypatch.setattr(
+            train, "grad_scaler", lambda dev, enabled, on=on: real(dev, enabled=on)
+        )
+        trainer, _ = _setup(cfg, reward=tie_then_learn)
+        assert trainer.scaler.is_enabled() is on
+        recs = []
+        for s in range(2):
+            torch.manual_seed(5 + s)
+            recs.append(trainer.step(s, PROBLEMS[:4]))
+        assert recs[0].rows_trained == 0 and recs[1].rows_trained > 0
+        assert recs[0].grad_norm == 0.0 and recs[1].grad_norm > 0.0
+        assert {int(st["step"]) for st in trainer.opt.state.values()} == {2}
+        arms.append(trainer)
+    start = list(_setup(cfg)[0].policy.parameters())
+    plain, scaled = (list(t.policy.parameters()) for t in arms)
+    assert all(torch.allclose(a, b, atol=1e-7) for a, b in zip(plain, scaled))
+    assert any(not torch.equal(a, b) for a, b in zip(scaled, start))
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a CUDA GPU")
+def test_a_first_step_where_nothing_trains_runs_on_cuda():
+    """The same step on the card, through the trainer's own settings: fp16
+    autocast and its scaler on."""
+    cfg = train.Config(
+        prompts=4, group=4, max_tokens=6, lr=1e-2, steps=1, grad_checkpointing=False
+    )
+    torch.manual_seed(0)
+    engine = tiny_runner()
+    policy = copy.deepcopy(engine.model).to("cuda").train()
+    be = rollout.NanoserveRollout(engine, num_blocks=512, block_size=4, stops=())
+    trainer = train.GRPOTrainer(
+        policy, engine.tokenizer, be, engine, lambda *a: 0.0, cfg
+    )
+    assert trainer.scaler.is_enabled()
+    rec = trainer.step(0, PROBLEMS)
+    assert rec.rows_trained == 0 and rec.grad_norm == 0.0 and rec.loss_scale > 0
+    assert {int(st["step"]) for st in trainer.opt.state.values()} == {1}
+
+
 def _mixed(text, problem, n):
     """Groups q0 and q1 get rewards 0 or 1 (positive and negative
     advantages); q2 and q3 tie at 0."""
