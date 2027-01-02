@@ -501,6 +501,40 @@ def test_the_text_floor_holds_in_every_cell(name):
     assert out["faults"] == [f"{name}: 15 prompts share a text with vLLM"]
 
 
+@pytest.mark.parametrize("server, verdict", [(s.PLAIN, "void"), (s.TUNED, "met")])
+def test_the_text_floor_is_against_the_usual_launch(server, verdict):
+    f = _session()
+    for r in _runs(f, X, server):
+        for x in r["samples"]:
+            x["text_sha"] = "other"
+    assert s.score(f, SHA)["verdict"] == verdict
+
+
+@pytest.mark.parametrize("gone", [None, ""])
+def test_missing_text_hashes_are_not_a_match(gone):
+    f = _session()
+    for server in s.SERVERS:
+        for r in _runs(f, X, server):
+            for x in r["samples"]:
+                x["text_sha"] = gone
+    assert s.faults(f, SHA) == [f"{X}: 0 prompts share a text with vLLM"]
+    for r in _runs(f, X, s.PLAIN):
+        for x in r["samples"]:
+            del x["text_sha"]
+    assert s.score(f, SHA)["verdict"] == "void"
+
+
+@pytest.mark.parametrize("server", s.SERVERS)
+@pytest.mark.parametrize("samples", [None, [], "no key"])
+def test_a_run_without_samples_is_void(server, samples):
+    f = _session()
+    for r in _runs(f, X, server):
+        r["samples"] = samples
+        if samples == "no key":
+            del r["samples"]
+    assert s.score(f, SHA)["verdict"] == "void"
+
+
 def test_the_floor_sits_below_what_the_earlier_session_matched():
     got = []
     for o in s.ORDERS:
