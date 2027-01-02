@@ -467,6 +467,11 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 # one of them fails the pin test until it is listed again here with its new
 # blob and reason; an unlisted change fails it outright.
 LATER = {
+    # D-P-1's prompt lengths, counted offline (docs/rl_dp1_t4.md, 2027-01-02)
+    "bench/rl_dp1_prompts.py": (
+        "36c33457f24d11dd695ec0766f57e5b1cf0f95ad",
+        "counts training prompts on the CPU; not run by any pinned session",
+    ),
     # README and Pages rendering, rounded against nanoserve (README
     # rounding pass, 2026-12-30): no GPU session imports either
     "bench/fill_readme.py": (
