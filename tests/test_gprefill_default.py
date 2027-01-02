@@ -668,7 +668,7 @@ LATER = {
     # foreign_processes takes an optional ps table (tests); with none it reads
     # the live one exactly as the pinned sessions did
     "bench/compare.py": (
-        "b84724108042a3ea3261ae5ba4a5cee08e9d599b",
+        "4ab78698051221e53d18755d31357dd8ef0f08e8",
         "foreign_processes(ps_output=None) unchanged for its callers; GpuWatch"
         " samples stamped with their read time, summary() of them unchanged;"
         " the nanoserve_default_gemv server added, NANOSERVE_GEMV_TABLE in"
@@ -680,7 +680,9 @@ LATER = {
         " nanoserve_default_tp_fg servers added, the local argmax set on or"
         " off in their environment alone (docs/tp_argmax_alt_t4.md); the"
         " nanoserve_default_tp_rep server added, the LM head kept replicated"
-        ' in its environment alone (docs/tp_graph.md, "Since")',
+        ' in its environment alone (docs/tp_graph.md, "Since"); the'
+        " shared-prefix-800 and -1500 workloads and the vllm_tuned server added,"
+        " vllm_spec's tuned off by default (docs/long_prefix_t4.md)",
     ),
     # DraftSpecEngine's profile and adapt flags, both off by default; the
     # session served no draft model
@@ -693,7 +695,7 @@ LATER = {
     # two parts added (gemv_gate, short_gemv) and their constant; no part the
     # pinned sessions ran changed (docs/gemv_c1.md)
     "scripts/repro_t4.py": (
-        "3bfc7ccafd7168fac3ddcc6eae2c64e08b1ff372",
+        "b25ed6eb21809dfe05b643d8185df69456899f30",
         "the gemv_gate and short_gemv parts and SHORT_1_8 added; the"
         " tp_graph_l4 part added (docs/tp_graph.md); the tensor-parallel"
         " parts set NANOSERVE_TP_VOCAB_HEAD=0, the replicated LM head every"
@@ -701,8 +703,8 @@ LATER = {
         " attn_served part added, attn_sweep's command without the sweep"
         " variants (docs/prefix_ceiling_t4.md, addendum 2); the"
         " cascade_sweep and cascade_confirm parts and CASCADE_SWEEP,"
-        " CASCADE_CELLS added (docs/cascade_kernel_t4.md); every other part"
-        " unchanged",
+        " CASCADE_CELLS added (docs/cascade_kernel_t4.md); the long_prefix"
+        " part added (docs/long_prefix_t4.md); every other part unchanged",
     ),
     "server/service.py": (
         "ea987b7a0323e8739f8cbe44e676d516157595e5",
@@ -741,6 +743,12 @@ LATER = {
         "9cbfc71ac3472a9e339e6244467c5ae4b65f0378",
         "added: the int8 GEMV microbench for the T4 profile session"
         " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
+    ),
+    "bench/long_prefix.py": (
+        "c7fbb78ec393ae442dc47ce242640c275252cc23",
+        "added: the rules that lengthen the shared prefix for the 800 and 1,500"
+        " token workloads; shared-prefix itself unchanged"
+        " (docs/long_prefix_t4.md)",
     ),
     # the cancellation soak (docs/cancel_soak_t4.md): an HTTP client and the
     # near-tie check of what it finds; no engine or server path imports them

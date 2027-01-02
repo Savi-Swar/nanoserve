@@ -205,6 +205,13 @@ cap is recorded and the rest still run:
             one GPU against nanoserve_default_tp on two, both the compiled
             engine with the tensor-core kernel (NANOSERVE_FUSED_ATTN=3) and
             the captured prefill, in two orders
+  long_prefix
+            (not in the default parts) a longer shared prefix
+            (docs/long_prefix_t4.md): about 300, 800 and 1,500 shared tokens,
+            concurrency 32, LONG_RUNS runs, vLLM as the parts above launch
+            it, vLLM tuned as its guide says, and nanoserve with its prefix
+            cache on the engine's defaults; LONG_ORDERS picks the orders, and
+            the second runs the lengths in reverse too
   summary   python -m bench.repro_summary OUT -> OUT/summary.json
 
 Every bench.compare run samples the GPU during each run (SM clock,
@@ -314,6 +321,21 @@ ABLATIONS = {
     "no_compile": ("nanoserve_prefix", "paged_fused_graph", PLAIN),
     "fused_attn": ("nanoserve_prefix", COMPILED, FUSED),
 }
+# the long_prefix part: (workload, its name in the files), and per order the
+# servers; nothing sets a NANOSERVE_ variable, so the engine runs its defaults
+LONG = (
+    ("shared-prefix", "300"),
+    ("shared-prefix-800", "800"),
+    ("shared-prefix-1500", "1500"),
+)
+LONG_SERVERS = {
+    "vllm_first": "vllm vllm_tuned nanoserve_prefix_default",
+    "nanoserve_first": "nanoserve_prefix_default vllm_tuned vllm",
+}
+LONG_ORDERS = os.environ.get(
+    "NANOSERVE_LONG_ORDERS", "vllm_first nanoserve_first"
+).split()
+LONG_RUNS = os.environ.get("NANOSERVE_LONG_RUNS", "3")
 CAP_S = {
     "setup": 1800,
     "cuda": 900,
@@ -924,6 +946,13 @@ def main() -> int:
     if "headline_gqa" in PARTS:
         name = "headline_gqa_vllm_first"
         rc[name] = compare(name, "vllm nanoserve_prefix", COMPILED, SHARED, GQA)
+    if "long_prefix" in PARTS:
+        for order in LONG_ORDERS:
+            step = 1 if order == "vllm_first" else -1
+            for workload, n in LONG[::step]:
+                name = f"long_{n}_{order}"
+                extra = f"--workload {workload} --concurrency 32 --runs {LONG_RUNS}"
+                rc[name] = compare(name, LONG_SERVERS[order], COMPILED, extra)
     if "summary" in PARTS:
         rc["summary"] = sh(f".venv/bin/python -m bench.repro_summary {OUT}", 300)
     emit("done", {"parts": PARTS, "rc": rc, "minutes": minutes()})

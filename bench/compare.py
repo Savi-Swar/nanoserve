@@ -45,6 +45,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 
+from . import long_prefix
 from .grounded_edit import prompts as grounded_edit_prompts
 from .metrics import pct
 
@@ -141,9 +142,20 @@ WORKLOADS = {
     "short": PROMPTS,
     "shared-prefix": [SHARED_PREFIX + q for q in PROMPTS],
     "grounded-edit": grounded_edit_prompts(),
+} | {
+    # shared-prefix with more house rules: about 800 and 1,500 shared tokens
+    # (docs/long_prefix_t4.md)
+    name: [long_prefix.longer(SHARED_PREFIX, _RULES, n) + q for q in PROMPTS]
+    for name, n in long_prefix.EXTRA.items()
 }
 # rough prompt-token ceilings per workload, for sizing KV and context
-PROMPT_TOKENS = {"short": 128, "shared-prefix": 640, "grounded-edit": 512}
+PROMPT_TOKENS = {
+    "short": 128,
+    "shared-prefix": 640,
+    "shared-prefix-800": 1152,
+    "shared-prefix-1500": 1792,
+    "grounded-edit": 512,
+}
 
 # vLLM's prompt-lookup speculation (vllm serve --speculative-config), the
 # counterpart of nanoserve's spec_cont: draft from an n-gram match in the
@@ -335,6 +347,10 @@ def llamacpp_spec(args, concurrency: int) -> ServerSpec:
 
 # name suffix of the vLLM row served with the model's generation config
 GENCONFIG = "+genconfig"
+# vLLM tuned as its own guide says (docs/configuration/optimization.md at
+# v0.34.0): "for optimal throughput" more than 8,192 batched tokens, throughput
+# mode, and --gpu-memory-utilization left unset
+VLLM_TUNED = ("--performance-mode", "throughput", "--max-num-batched-tokens", "16384")
 
 
 def vllm_spec(
@@ -345,6 +361,7 @@ def vllm_spec(
     generation_config: str = "vllm",
     tp: int = 1,
     kv_blocks: int | None = None,
+    tuned: bool = False,
 ) -> ServerSpec:
     """vLLM's OpenAI server in its own interpreter (it pins its own torch and
     transformers, so it lives in a separate venv from nanoserve). fp16: the
@@ -385,6 +402,9 @@ def vllm_spec(
         "--generation-config",
         generation_config,
     ]
+    if tuned:
+        i = cmd.index("--gpu-memory-utilization")
+        cmd[i : i + 2] = VLLM_TUNED
     if tp > 1:
         # tensor parallel across tp GPUs, as serve.py --tp
         cmd += ["--tensor-parallel-size", str(tp)]
@@ -407,6 +427,7 @@ def vllm_spec(
         name = "vllm/cuda+ngram" + ("" if prefix_cache else "-nopc")
         return ServerSpec(name, cmd, args.vllm_port, request_extra=extra)
     name = "vllm/cuda" + ("" if generation_config == "vllm" else GENCONFIG)
+    name += "+tuned" if tuned else ""
     if tp > 1:
         name += f"+tp{tp}"
     if kv_blocks is not None:
@@ -1597,6 +1618,7 @@ def parse_args(argv=None):
         choices=sorted(WORKLOADS),
         help="short: 32 short prompts; shared-prefix: the same 32 behind one "
         "~300-token preamble (nanoserve_prefix serves it with --prefix-cache); "
+        "shared-prefix-800 and -1500: the same with a longer preamble; "
         "grounded-edit: 32 passages to copy back with one rename (use "
         "--max-tokens 256)",
     )
@@ -1771,6 +1793,7 @@ SERVERS = (
     "llamacpp",
     "vllm",
     "vllm_genconfig",
+    "vllm_tuned",
     "vllm_ngram",
     "vllm_ngram_nopc",
     "vllm_tp_nopc",
@@ -1908,6 +1931,7 @@ def server_spec(which: str, args, C: int):
         ),
         "nanoserve_spec": lambda a, c: nanoserve_spec(a, c, speculative=True),
         "vllm_genconfig": lambda a, c: vllm_spec(a, c, generation_config="auto"),
+        "vllm_tuned": lambda a, c: vllm_spec(a, c, tuned=True),
         # vLLM on tp GPUs with nanoserve's KV pool and no prefix cache, the
         # vLLM arm against nanoserve_default_tp (docs/tp7b_vllm.md)
         "vllm_tp_nopc": lambda a, c: vllm_tp_nopc_spec(a, c),
