@@ -157,3 +157,30 @@ stays as pushed; where it differs, this section holds.
   seeds. The kernel stops a session whose dry part does not write its six
   evaluations (both sets greedy at steps 0 and 2, sampled at step 2) at
   those settings, before the train part starts.
+
+## Two sessions failed before training, and the run restarts (2027-01-02)
+
+Seeds 0 and 1 were pushed at 00:36Z at commit
+da32957dfd0bdceac5c05864d02e7c5764e97f0b. Both passed setup and the tests,
+then stopped in the 2-step dry part with an exception at its first step.
+Neither reached the train part, so no scored step or evaluation of the full
+model exists, and nothing about the result was seen. Seed 2 was not pushed.
+Their records are in results/rl_dp1_t4/failed_v1.
+
+- **Cause:** a bug in rl/train.py. When every group of a step ties, no row
+  trains and no loss is scaled. On CUDA the trainer then called the gradient
+  scaler, which raises if it has never scaled anything. The dry part's
+  2-layer model tied every group at its first step. A full model could only
+  hit this at step 0, before any row had trained.
+- **Fix:** the trainer creates the scale at construction. A step that trains
+  at least one row computes what it did before. A new test turns the scaler
+  on for the CPU run and fails without the fix; the kernel's test part runs
+  the same case on the card.
+- **What changes:** the commit. All three seeds run at one new pin, and
+  item 8's "once each, at one pinned commit" is read over those three
+  sessions. No band, item, verdict, setting or cap changes.
+- **Budget:** the failed sessions stopped 5.0 and 5.3 min in, under 0.2 h
+  together, on top of the 12.5 h above.
+- **A limit of the dry part:** if its groups tie at both steps, it checks the
+  rollouts, the optimizer step, the sync and the evaluations, but no backward
+  pass.
