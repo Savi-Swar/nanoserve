@@ -202,3 +202,43 @@ The scorer reads each step's number, reward, length and time, never
 happen. The outcome reports how many there were in each seed, counted from
 steps.jsonl. Session 2, at this batch and learning rate on GSM8K, had none in
 300 steps; its lowest step had 24 of 64 groups learning.
+
+## Seed 0 ran out of GPU memory, and the run restarts again (2027-01-02)
+
+Seed 0 was pushed alone at 01:28Z at the second pin, commit
+be2ac00f150d98227031076161c98087779c93ec. It passed setup, the tests and the
+dry part, trained 15 steps, and stopped at step 15 with a CUDA out-of-memory
+error on the trainer's GPU, 25.5 min in. It has no step-100 evaluation, so
+nothing in it can be scored. Its step-0 evaluations and its 15 training
+rewards were seen; no band or item changes because of them. Seeds 1 and 2
+were not pushed at that pin. **All three seeds run again at a third pin.**
+The log and the step records are kept in results/rl_dp1_t4/failed_v2.
+
+- **Cause:** the trainer kept the full vocabulary's scores for every
+  position of a micro-batch, prompt included, until the backward pass, so its
+  memory grew with the longest prompt. GSM8K's training prompts, the only
+  ones earlier sessions trained on, end at 231 tokens. MATH's reach 1,055,
+  and 326 of the 8,139 are longer than any of GSM8K's. The problems each step
+  draws are fixed by the seed: step 15 of seed 0 drew one of 850 tokens.
+- **Every seed would have met it.** The longest prompt is 1,055 tokens in
+  seed 0 (step 24) and seed 1 (step 73), and 914 in seed 2 (step 56).
+  Counted by bench/rl_dp1_prompts.py from the pinned training file
+  (results/rl_dp1_t4/prompt_lengths.json).
+- **Fix:** the trainer scores only the completion tokens, which are the only
+  ones the loss reads, in chunks that the backward pass recomputes. The
+  values and gradients are the same up to rounding: a test compares them with
+  the old code's. No setting changes, the micro-batch of 4 rows included.
+- **Check before training:** the dry part's 2-layer model cannot see a memory
+  limit. The kernel's test part now also runs full-size steps, with random
+  weights and 512-token completions, on the largest batches the three seeds
+  draw, trainer and engine each on its own GPU. A session that fails it stops
+  before it trains.
+- **What changes:** the commit, again. Item 8's "once each, at one pinned
+  commit" is read over the three new sessions. No band, item, verdict,
+  setting or cap changes.
+- **Order:** as above: seed 0 alone, then seeds 1 and 2 once its dry part has
+  passed.
+- **Budget:** three sessions at the 4.15 h cap, 12.45 h, on top of the under
+  0.7 h the three failed ones used.
+- **Correction to the section above:** a full model would have crashed
+  there if every group tied at step 0 alone, not "from step 0 on".

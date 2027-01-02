@@ -559,6 +559,40 @@ def test_the_failed_sessions_are_what_the_doc_says():
     assert sum(mins) / 60 < 0.2
 
 
+def test_the_session_that_ran_out_of_memory_is_what_the_doc_says():
+    d = ROOT / "results/rl_dp1_t4/failed_v2/seed0"
+    doc = " ".join(DOC.read_text().split())
+    r = {
+        n: json.loads((d / f"{n}.result.json").read_text())
+        for n in ("setup", "tests", "dry", "train")
+    }
+    steps = [json.loads(x) for x in (d / "steps.jsonl").read_text().splitlines()]
+    assert f"at the second pin, commit {r['setup']['sha']}" in doc
+    assert r["tests"]["ok"] and r["dry"]["rc"] == 0 and r["train"]["rc"] == 1
+    assert [x["step"] for x in steps] == list(range(15)) and r["train"]["steps"] == 15
+    assert {e["step"] for e in r["train"]["evals"]} == {0}
+    log = (d / "kernel.log").read_text()
+    assert "torch.OutOfMemoryError: CUDA out of memory" in log and "GPU 0 has" in log
+    assert (
+        f"trained {len(steps)} steps, and stopped at step {len(steps)} with a CUDA "
+        f"out-of-memory error on the trainer's GPU, {r['train']['minutes']} min in."
+    ) in doc
+    n = json.loads((ROOT / "results/rl_dp1_t4/prompt_lengths.json").read_text())
+    top = {s: (max(v), v.index(max(v))) for s, v in n["longest_per_step"].items()}
+    ours, gsm = n["math_l14"], n["gsm8k_train"]
+    assert f"end at {gsm['max']} tokens. MATH's reach {ours['max']:,}," in doc
+    assert f"and {ours['over_gsm8k_max']} of the {ours['n']:,} are longer" in doc
+    drew = n["longest_per_step"]["0"][15]
+    assert f"step 15 of seed 0 drew one of {drew} tokens." in doc
+    assert top["0"][0] == top["1"][0]
+    assert (
+        f"The longest prompt is {top['0'][0]:,} tokens in seed 0 (step {top['0'][1]}) "
+        f"and seed 1 (step {top['1'][1]}), and {top['2'][0]} in seed 2 (step "
+        f"{top['2'][1]})."
+    ) in doc
+    assert 3 * 4.15 == pytest.approx(12.45) and "4.15 h cap, 12.45 h," in doc
+
+
 def test_the_scorer_reads_the_same_with_steps_that_train_nothing():
     """The doc's section on tied steps: they count, and no item sees them."""
     runs = _as_dp1(_real())
