@@ -53,6 +53,11 @@ DEFAULT_SPEC_LOOKUP = "earliest2-6"
 # and the softmax gives NaN, which the draw raises on; at this scale the draw
 # is almost always the argmax anyway
 MIN_TEMPERATURE = 0.01
+# the most tokens one UTF-8 byte of a prompt can become, for a tokenizer that
+# normalizes to any Unicode form and whose tokens are at least a byte each:
+# NFC and NFD (Qwen's is NFC) lengthen a character by up to 3 times, NFKC and
+# NFKD by up to 11 (U+FDFA, 3 bytes to 33)
+TOKENS_PER_BYTE = 11
 # engines that take prefix_cache: the paged state with the python allocator,
 # gather or fused, graphed or not
 PREFIX_ENGINES = (
@@ -513,9 +518,7 @@ class InferenceService:
         thread, which stops the server for everyone.
 
         Runs on the handler's thread, and tokenizes only when the byte length
-        leaves room for doubt. Normalization can lengthen UTF-8 by up to 3
-        times and a token is at least one byte, so 3 tokens per byte (and a
-        few special ones) is an upper bound."""
+        leaves room for doubt (TOKENS_PER_BYTE)."""
         text = str(prompt)
         try:
             n_bytes = len(text.encode("utf-8"))
@@ -530,7 +533,7 @@ class InferenceService:
             return None  # no fixed pool, so no length the engine rejects
         alloc = pools[0].alloc  # an engine's pools are the same size
         blocks = alloc.num_blocks - pools[0].reserved_blocks
-        if alloc.blocks_for(3 * n_bytes + 8 + max_tokens) <= blocks:
+        if alloc.blocks_for(TOKENS_PER_BYTE * n_bytes + 8 + max_tokens) <= blocks:
             return None
         n = len(self.m.encode(text))
         if alloc.blocks_for(n + max_tokens) <= blocks:
