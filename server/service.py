@@ -26,6 +26,7 @@ Request lifecycle over raw throughput:
 from __future__ import annotations
 
 import json
+import math
 import os
 import queue
 import sys
@@ -48,6 +49,10 @@ from .telemetry import Telemetry, new_span_id, new_trace_id, parse_traceparent
 
 # prompt-lookup policy spec_cont and spec_graph serve unless told otherwise
 DEFAULT_SPEC_LOOKUP = "earliest2-6"
+# below this a temperature decodes greedily: the logits divided by it overflow
+# and the softmax gives NaN, which the draw raises on; at this scale the draw
+# is almost always the argmax anyway
+MIN_TEMPERATURE = 0.01
 # engines that take prefix_cache: the paged state with the python allocator,
 # gather or fused, graphed or not
 PREFIX_ENGINES = (
@@ -500,6 +505,42 @@ class InferenceService:
             self._maskers[key] = m
         return m
 
+    def refusal(self, prompt, max_tokens: int) -> str | None:
+        """Why the engine can never run this request, or None if it can. The
+        handler asks before it sends any header, so the client gets a 400:
+        past that point a prompt too long for the KV pool ends as an empty
+        answer, and one the tokenizer cannot take raises on the engine's
+        thread, which stops the server for everyone.
+
+        Runs on the handler's thread, and tokenizes only when the byte length
+        leaves room for doubt. Normalization can lengthen UTF-8 by up to 3
+        times and a token is at least one byte, so 3 tokens per byte (and a
+        few special ones) is an upper bound."""
+        text = str(prompt)
+        try:
+            n_bytes = len(text.encode("utf-8"))
+        except UnicodeEncodeError:
+            return "the prompt is not valid Unicode (it has an unpaired surrogate)"
+        if not text and not self.m.encode(text):
+            return "the prompt is empty"
+        eng = self.engine
+        states = getattr(eng, "states", None) or [getattr(eng, "state", None)]
+        pools = [s for s in states if getattr(s, "alloc", None) is not None]
+        if not pools:
+            return None  # no fixed pool, so no length the engine rejects
+        alloc = pools[0].alloc  # an engine's pools are the same size
+        blocks = alloc.num_blocks - pools[0].reserved_blocks
+        if alloc.blocks_for(3 * n_bytes + 8 + max_tokens) <= blocks:
+            return None
+        n = len(self.m.encode(text))
+        if alloc.blocks_for(n + max_tokens) <= blocks:
+            return None
+        return (
+            f"the request is too long: the prompt is {n} tokens and max_tokens is"
+            f" {max_tokens}, but this server holds at most"
+            f" {blocks * alloc.block_size} tokens per request"
+        )
+
     # --- non-streaming -------------------------------------------------
     def generate(
         self,
@@ -845,6 +886,19 @@ def make_handler(service: InferenceService, limits=None):
         def _error(self, code, msg, kind="invalid_request_error"):
             self._json(code, {"error": {"message": msg, "type": kind}})
 
+        REJECTED = (
+            "the engine rejected the request: it does not fit the KV pool, or its"
+            " adapter was unloaded"
+        )
+
+        def _refused(self, prompt, max_tokens) -> bool:
+            """Answer 400 if the engine can never run this request."""
+            check = getattr(service, "refusal", None)  # stubs have none
+            why = check(prompt, max_tokens) if check is not None else None
+            if why:
+                self._error(400, why)
+            return bool(why)
+
         # --- GET ---------------------------------------------------------
         def do_GET(self):
             self._tp_out = None  # keep-alive: no trace header from a prior POST
@@ -970,12 +1024,16 @@ def make_handler(service: InferenceService, limits=None):
             stop = body.get("stop") or []
             if isinstance(stop, str):
                 stop = [stop]
+            if self._refused(prompt, max_tokens):
+                return
             if body.get("stream"):
                 self._stream_native(prompt, max_tokens)
             else:
                 out = service.generate(prompt, max_tokens, stop=stop, trace=self._trace)
                 if out is None:
                     self._send(503, '{"error":"overloaded; retry later"}')
+                elif out.get("status") == "rejected":
+                    self._error(400, self.REJECTED)
                 else:
                     self._send(200, json.dumps(out))
 
@@ -1018,6 +1076,10 @@ def make_handler(service: InferenceService, limits=None):
                 mt = body.get("max_tokens", body.get("max_completion_tokens"))
                 max_tokens = int(mt if mt is not None else 64)
                 temperature = float(body.get("temperature", 0.0) or 0.0)
+                if not math.isfinite(temperature):
+                    return self._error(400, "temperature must be a finite number")
+                if temperature < MIN_TEMPERATURE:
+                    temperature = 0.0
                 ignore_eos = bool(body.get("ignore_eos", False))
                 if max_tokens < 1:
                     return self._error(400, "max_tokens must be >= 1")
@@ -1060,6 +1122,8 @@ def make_handler(service: InferenceService, limits=None):
                         return self._error(400, f"{k} is not supported")
             except (TypeError, ValueError) as e:
                 return self._error(400, f"bad parameter: {e}")
+            if self._refused(prompt, max_tokens):
+                return
             rf = body.get("response_format") or None
             schema = None
             if rf is not None:
@@ -1124,6 +1188,8 @@ def make_handler(service: InferenceService, limits=None):
             )
             if out is None:
                 return self._error(503, "overloaded; retry later", "server_error")
+            if out.get("status") == "rejected":
+                return self._error(400, self.REJECTED)
             if chat:
                 choice = {
                     "index": 0,
@@ -1209,8 +1275,17 @@ def make_handler(service: InferenceService, limits=None):
                         st.req.write_time = time.perf_counter()
                     self._sse(data)
                 req = st.req
-                last = chunk(None, finish_reason(req) or "stop")
-                if include_usage:
+                if req.status == "rejected":
+                    # the 200 is out already; an error event, not an empty answer
+                    last = {
+                        "error": {
+                            "message": self.REJECTED,
+                            "type": "invalid_request_error",
+                        }
+                    }
+                else:
+                    last = chunk(None, finish_reason(req) or "stop")
+                if include_usage and "error" not in last:
                     last["usage"] = {
                         "prompt_tokens": req.prompt_len,
                         "completion_tokens": req.num_output,

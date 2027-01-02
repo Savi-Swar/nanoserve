@@ -121,3 +121,13 @@ session 2", D-P-1 to D-P-4, each with its finish line):
 
 The reward-design study and Countdown in the table above wait behind
 these.
+
+## Update (2027-01-02): GRPO with vLLM's rollouts, not run
+
+A GRPO step with nanoserve's rollouts against one with vLLM's, target 1.3x
+faster, was proposed and closed without a run. In session 1 the update takes
+43.8 of a 73.0 s step, so the target needs vLLM's rollout and sync to take
+about 1.75 times ours (results/rl_s1_t4/summary.json). The one comparison of
+the two engines at 0.5B, an August engine at matched load, has nanoserve at
+0.86 of vLLM's throughput, interval 0.71 to 1.07 (README, "Against vLLM").
+Nothing measured here says how the two compare inside the loop.
