@@ -33,7 +33,7 @@ D3 = "results/rl_dp3_systems/systems.json"
 C2 = "results/rl_s2_t4/seed0/train/config.json"
 SEEDS = (0, 1, 2)
 STEPS = ("0", "25", "50", "75", "100")
-TABLE_HEAD = "| Step | GSM8K, seeds 0 / 1 / 2 |"
+TABLE_HEAD = "| Step | GSM8K, seeds 0, 1, 2 |"
 DP1_HEAD = "| Sampled, three-seed mean |"
 WORDS_MAX = 800  # one page
 
@@ -61,7 +61,19 @@ MEANINGS: dict[str, list[tuple[str, str, str]]] = {
         ("expr", f"j('{C2}')['cfg']['group']", "{:d}"),
         ("expr", f"j('{S4}')['items_held']", "{:d}"),
     ],
-    "10": [("expr", f"len(j('{S4}')['items'])", "{:d}")],
+    "10": [
+        ("expr", f"len(j('{S4}')['items'])", "{:d}"),
+        ("expr", f"j('{S4}')['part3']['best_window_start']", "{:d}"),
+    ],
+    "12": [
+        (
+            "expr",
+            f"j('{S4}')['part3']['best_window_start'] + j('{S4}')['part3']['width'] - 1",
+            "{:d}",
+        ),
+        ("expr", "s4.WIDTH_BAND[1]", "{:d}"),
+        ("expr", "s4.SECOND_HALF", "{:d}"),
+    ],
     "5": [
         ("literal", "session 5's name, not a measurement", ""),
         ("expr", f"j('{S5}')['items_held']", "{:d}"),
@@ -211,8 +223,8 @@ def accuracy_table() -> list[str]:
         def f(x: float, way: str = way) -> str:
             return directed(x, "{:.3f}", way)
 
-        g = " / ".join(f(_acc(n, "gsm8k", step)) for n in SEEDS)
-        m = " / ".join(f(_acc(n, "math500", step)) for n in SEEDS)
+        g = ", ".join(f(_acc(n, "gsm8k", step)) for n in SEEDS)
+        m = ", ".join(f(_acc(n, "math500", step)) for n in SEEDS)
         want.append(
             f"| {step} | {g} | {f(_mean('gsm8k', step))} | {m} |"
             f" {f(_mean('math500', step))} |"
@@ -282,8 +294,18 @@ def test_the_prose_says_what_the_numbers_show():
     sm4 = j(S4)
     assert sm4["verdict"] == "mixed" and sm4["part2"]["reading"] == "no shift"
     assert '"mixed": 8 of the 10 predicted items held.' in page
-    assert sm4["part3"]["best_window_start"] < s4.N_LAYERS // 2
-    assert "adjacent layers in the first half" in page
+    # the window starts in the first half; its last layer is the second's first
+    p3 = sm4["part3"]
+    start, width = p3["best_window_start"], p3["width"]
+    assert start < s4.SECOND_HALF == start + width - 1
+    assert (
+        f"{width} adjacent layers, {start} to {start + width - 1}, a window"
+        " starting in the first half, restore half of the"
+    ) in page
+    lo, hi = s4.WIDTH_BAND
+    assert (
+        f"Predicted: {lo} to {hi} layers, starting at layer {s4.SECOND_HALF} or later."
+    ) in page
     assert not sm4["items"]["8"] and not sm4["items"]["9"]
     assert sm4["part3"]["best_window_recovery"] > max(sm4["part3"]["random_recoveries"])
     assert all(sm4["part2"]["beats_control"].values())
@@ -292,6 +314,8 @@ def test_the_prose_says_what_the_numbers_show():
     # the post hoc caveat stays beside the verdict, labelled
     assert "**Read with the verdict (post hoc):**" in page
     assert ev4(100)["boxed_rate"] < 0.5 < ev2(0, 100, "gsm8k")["boxed_rate"]
+    assert ev4(100)["set"] == "gsm8k" and ev4(100)["boxed_rate"] < 0.230
+    assert "put under 0.230 of its greedy step-100 GSM8K answers in a" in page
     # session 5 settles it: a boxed retrain, every predicted item held, the
     # same "no shift" and a first-half window
     sm5 = j(S5)
@@ -299,7 +323,7 @@ def test_the_prose_says_what_the_numbers_show():
     assert sm5["items_held"] == len(sm5["items"]) == 5
     assert sm5["boxed"]["100"] >= 0.5
     assert sm5["part2"]["reading"] == "no shift"
-    assert sm5["part3"]["best_window_start"] < s4.N_LAYERS // 2
+    assert max(sm5["part3"]["best_window"]) < s4.SECOND_HALF  # all of it
     l5 = sm5["part2"]["l90"]
     assert (
         f"(GSM8K {directed(sm5['gsm8k']['step100'], '{:.3f}', 'down')}), and the reading held,"
@@ -324,6 +348,12 @@ def test_the_replication_section_says_what_d_p_1_found():
     for name in ("gsm8k", "math500"):
         top = sm["means"][f"0/{name}"]["ci95"][1]
         assert sm["means"][f"100/{name}"]["mean"] > top
+    # "within each other's intervals": the two runs' base scores
+    for name in ("gsm8k", "math500"):
+        here, there = sm["means"][f"0/{name}"], j(S1)["base"][name]
+        assert _acc(0, name, "0") == there["accuracy"] != here["mean"]
+        assert here["ci95"][0] <= there["accuracy"] <= here["ci95"][1]
+        assert there["ci95"][0] <= here["mean"] <= there["ci95"][1]
     for seed in SEEDS:
         a = cfg1(seed)
         # its data file and prompt; session 2 used neither
