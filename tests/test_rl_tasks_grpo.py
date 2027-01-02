@@ -156,6 +156,31 @@ def test_sequence_logprobs_score_each_token_given_its_prefix():
             assert float(got[0, t]) == pytest.approx(float(want), abs=1e-5)
 
 
+@pytest.mark.parametrize("chunk", [1, 4, 256])
+@pytest.mark.parametrize("n_prompt", [[2, 9], [6, 7], [10, 10]])
+def test_completion_logprobs_equal_sequence_logprobs_under_the_mask(chunk, n_prompt):
+    """Values and every parameter's gradient, for completions of different
+    lengths and for two empty ones ([10, 10]), whose gradients are zero."""
+    from tests.tiny import tiny_runner
+
+    # fp64: in fp32 the chunks' sums round differently, by 1e-6 of a gradient
+    model = tiny_runner().model.double()
+    torch.manual_seed(1)
+    ids = torch.randint(0, 256, (2, 10))
+    am = torch.ones_like(ids)
+    mask = grpo.completion_mask(am, torch.tensor(n_prompt))
+    w = torch.randn(mask.shape)
+    want = grpo.sequence_logprobs(model, ids, am) * mask
+    got = grpo.completion_logprobs(model, ids, am, mask, chunk=chunk)
+    assert got.dtype == torch.float32 and torch.allclose(got, want, atol=1e-5)
+    assert (got[mask == 0] == 0).all()
+    params = list(model.parameters())
+    a = torch.autograd.grad((want * w).sum(), params)
+    b = torch.autograd.grad((got * w).sum(), params)
+    assert all(torch.allclose(x, y, atol=1e-9, rtol=1e-9) for x, y in zip(a, b))
+    assert any(x.abs().max() > 0 for x in b) is (n_prompt != [10, 10])
+
+
 # --- the loss -----------------------------------------------------------------
 
 

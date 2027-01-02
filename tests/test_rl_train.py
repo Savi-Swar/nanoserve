@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import copy
 import json
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 import torch
@@ -158,6 +160,34 @@ def test_a_first_step_where_nothing_trains_runs_on_cuda():
     assert {int(st["step"]) for st in trainer.opt.state.values()} == {1}
 
 
+def test_the_trainer_keeps_no_vocabulary_sized_tensor_for_the_backward_pass():
+    """D-P-1's third session ran out of GPU memory at step 15, on an
+    850-token prompt: the trainer kept the full vocabulary's scores for every
+    position, prompt included. Nothing of that size may be saved, whatever
+    the prompt's length."""
+    cfg = train.Config(prompts=1, group=2, max_tokens=6, grad_checkpointing=False)
+    trainer, _ = _setup(cfg)
+    vocab = trainer.policy.config.vocab_size
+
+    def saved(fn):
+        shapes = []
+
+        def pack(t):
+            shapes.append(tuple(t.shape))
+            return t
+
+        with torch.autograd.graph.saved_tensors_hooks(pack, lambda t: t):
+            fn()
+        return [x for x in shapes if x and x[-1] == vocab]
+
+    for n in (3, 300):
+        ids, am, npr = train.pad_batch([[1] * n] * 2, [[2] * 6, [3] * 4], trainer.pad)
+        mask = train.grpo.completion_mask(am, npr)
+        assert saved(lambda: trainer._logp(trainer.policy, ids, am, mask)) == []
+        # what the trainer did before is seen by the same hook
+        assert saved(lambda: train.grpo.sequence_logprobs(trainer.policy, ids, am))
+
+
 def _mixed(text, problem, n):
     """Groups q0 and q1 get rewards 0 or 1 (positive and negative
     advantages); q2 and q3 tie at 0."""
@@ -227,6 +257,205 @@ def test_the_gradient_equals_a_hand_computed_policy_gradient(dr_norm):
     loss.backward()
     for g, p in zip(got[0], oracle.parameters()):
         assert torch.allclose(g, p.grad, atol=1e-7, rtol=1e-4)
+
+
+@pytest.mark.parametrize("dr_norm", [True, False])
+def test_the_step_matches_the_old_code_on_mixed_prompts_and_ties(dr_norm):
+    """The loss and every parameter's gradient against the trainer as it was
+    before 2027-01-02, which scored every position (sequence_logprobs): same
+    weights, same completions, prompts of 3 to 400 tokens sharing
+    micro-batches, two groups that learn and two that tie. In fp32, to a
+    relative 1e-5 of each gradient's norm and 1e-5 of the loss."""
+    probs = [tasks.Problem("x" * n, "0", "{question}") for n in (3, 400, 7, 120)]
+    learns = {3, 400}
+    cfg = train.Config(
+        prompts=4, group=4, max_tokens=6, lr=1e-3, steps=1, micro=3,
+        dr_norm=dr_norm, max_grad_norm=1e9, grad_checkpointing=False,
+    )  # fmt: skip
+    torch.manual_seed(5)
+    made, got, recs = None, [], []
+    for old in (True, False):
+        n = {"i": -1}
+
+        def reward(text, problem, n_tokens, n=n):
+            n["i"] += 1
+            return float(n["i"] % 3 == 0) if len(problem.question) in learns else 1.0
+
+        trainer, _ = _setup(cfg, reward=reward)
+        if made is None:
+            ids = [trainer.tok(p.prompt)["input_ids"] for p in probs]
+            comps, st = trainer.backend.generate(ids, cfg.group, trainer._params())
+            # answers of 0 to 6 tokens: with equal lengths the loss is zero
+            st.logprobs = [x[: i % 7] for i, x in enumerate(st.logprobs)]
+            made = [c[: i % 7] for i, c in enumerate(comps)], st
+        trainer.backend.generate = lambda *a, **k: made
+        if old:
+            trainer._logp = lambda model, ids, am, mask: train.grpo.sequence_logprobs(
+                model, ids, am
+            )
+        grads = _grads_at_step(trainer)
+        recs.append(trainer.step(0, probs))
+        got.append(grads[0])
+    a, b = recs
+    assert a.rows_trained == b.rows_trained == 8 and b.groups_learning == 2
+    assert b.loss == pytest.approx(a.loss, rel=1e-5, abs=1e-7)
+    # the loss of per-row means is zero by construction (each group's
+    # advantages sum to zero); Dr. GRPO's is not, with lengths that differ
+    assert abs(a.loss) > 1e-3 or not dr_norm
+    assert b.grad_norm == pytest.approx(a.grad_norm, rel=1e-5) and a.grad_norm > 0
+    for x, y in zip(*got):
+        assert float((x - y).norm()) <= 1e-5 * float(x.norm())
+
+
+PROMPT_LENGTHS = json.loads(
+    (Path(__file__).parents[1] / "results/rl_dp1_t4/prompt_lengths.json").read_text()
+)
+POOL, BLOCK, ANSWER = 24000, 16, 512  # the kernel's --num-blocks; tokens
+
+
+def _problems_of(lengths):
+    """Problems whose prompts are that many tokens of the byte tokenizer."""
+    return [tasks.Problem("x" * n, "0", "{question}") for n in lengths]
+
+
+def _largest_evaluation() -> list[int]:
+    """Prompt lengths that are worse for the engine than either evaluation
+    set: the 64 longest prompts of the two sets in one prefill, then the
+    shortest ones until the KV pool is full, which puts the most rows in a
+    decode step."""
+    both = sorted(PROMPT_LENGTHS["eval"]["gsm8k"] + PROMPT_LENGTHS["eval"]["math500"])
+    rows, free = both[-64:], POOL - sum(-(-(n + ANSWER) // BLOCK) for n in both[-64:])
+    for n in both[:-64]:
+        free -= -(-(n + ANSWER) // BLOCK)
+        if free < 0:
+            break
+        rows.append(n)
+    return rows
+
+
+def test_the_largest_batches_are_the_runs():
+    """The batches the two-GPU check uses, against the run's own."""
+    longest = PROMPT_LENGTHS["longest_per_step"]
+    batch = PROMPT_LENGTHS["seed0_step24"]
+    assert len(batch) == 64
+    assert max(batch) == max(max(v) for v in longest.values())
+    sets = PROMPT_LENGTHS["eval"]
+    assert (len(sets["gsm8k"]), len(sets["math500"])) == (1319, 500)
+    rows = _largest_evaluation()
+    assert max(rows[:64]) == max(max(v) for v in sets.values())
+    need = [-(-(n + ANSWER) // BLOCK) for n in rows]
+    assert POOL - 100 < sum(need) <= POOL
+    # no evaluation admits more rows at once than this one does
+    for v in sets.values():
+        for i in range(0, len(v), 50):
+            used = k = 0
+            for n in v[i:]:
+                used += -(-(n + ANSWER) // BLOCK)
+                if used > POOL:
+                    break
+                k += 1
+            assert k <= len(rows)
+    tok = tiny_runner().tokenizer
+    assert [len(tok(p.prompt)["input_ids"]) for p in _problems_of(batch)] == batch
+
+
+def _peak_share(d: int) -> tuple[float, float, float]:
+    """(peak GiB in use, the card's GiB, their ratio) on GPU d since the last
+    reset: PyTorch's peak of live tensors, plus what the card holds outside
+    PyTorch's allocator. Cached blocks PyTorch can give back do not count."""
+    free, total = torch.cuda.mem_get_info(d)
+    outside = total - free - torch.cuda.memory_reserved(d)
+    used = torch.cuda.max_memory_allocated(d) + outside
+    return used / 2**30, total / 2**30, used / total
+
+
+@pytest.mark.skipif(torch.cuda.device_count() < 2, reason="needs two CUDA GPUs")
+def test_the_largest_batches_leave_a_tenth_of_each_gpu_free(capsys):
+    """Every phase of a D-P-1 session that can meet the memory limit, at full
+    size and at its largest batch, before training is paid for (the kernel
+    stops when its tests fail). Qwen2.5-0.5B's shape with random weights,
+    trainer on GPU 0, engine on GPU 1, the run's settings; all of it stays in
+    memory throughout, as in the run. Random weights almost never stop, so
+    completions reach 512 tokens.
+
+    - step 0, on one short prompt, allocates AdamW's moments;
+    - step 1 rolls out and trains on the batch with the longest prompt;
+    - a greedy evaluation runs after it, to the full answer length;
+    - a sampled one runs on the same rows for 32 tokens. Its top-p sort needs
+      memory by the row, not by the answer's length (the KV pool is allocated
+      up front), and 512 tokens would add minutes and no memory."""
+    import gc
+
+    from transformers import Qwen2Config, Qwen2ForCausalLM
+
+    from rl import evaluate
+
+    gc.collect()
+    torch.cuda.empty_cache()
+    for d in (0, 1):
+        torch.cuda.reset_peak_memory_stats(d)
+    shape = Qwen2Config(
+        vocab_size=151936, hidden_size=896, intermediate_size=4864,
+        num_hidden_layers=24, num_attention_heads=14, num_key_value_heads=2,
+        max_position_embeddings=32768, tie_word_embeddings=True,
+    )  # fmt: skip
+    torch.manual_seed(0)
+    with torch.device("cuda:0"):  # drawn on the card: seconds, not tens
+        policy = Qwen2ForCausalLM(shape)
+    assert next(policy.parameters()).dtype == torch.float32
+    engine = tiny_runner()
+    engine.model = copy.deepcopy(policy).to("cuda:1", torch.float16).eval()
+    engine.device, engine.dtype = "cuda:1", torch.float16
+    be = rollout.NanoserveRollout(engine, num_blocks=POOL, block_size=BLOCK)
+    batch = PROMPT_LENGTHS["seed0_step24"]
+    calls = {"n": 0}
+
+    def longest_group_learns(text, problem, n):
+        calls["n"] += 1
+        top = len(problem.question) in (8, max(batch))
+        return float(calls["n"] % 2) if top else 0.0
+
+    # the kernel's COMMON and LR, and rl.run's --micro
+    cfg = train.Config(
+        prompts=64, group=8, max_tokens=ANSWER, lr=3e-6, micro=4, steps=2
+    )
+    trainer = train.GRPOTrainer(
+        policy, engine.tokenizer, be, engine, longest_group_learns, cfg
+    )
+    shares = {}
+
+    def note(phase):
+        shares[phase] = [_peak_share(d) for d in (0, 1)]
+        for d in (0, 1):
+            torch.cuda.reset_peak_memory_stats(d)
+
+    trainer.cfg = replace(cfg, max_tokens=8)
+    first = trainer.step(0, _problems_of([8]))
+    trainer.cfg = cfg
+    note("first step")
+    second = trainer.step(1, _problems_of(batch))
+    note("rollout and step")
+    rows = _problems_of(_largest_evaluation())
+    res = evaluate.evaluate(
+        be, engine.tokenizer, rows, lambda *a: 0.0, "greedy", max_tokens=ANSWER
+    )
+    note("greedy evaluation")
+    evaluate.evaluate(
+        be, engine.tokenizer, rows, lambda *a: 0.0, "sampled",
+        max_tokens=32, temperature=1.0, top_p=0.95,
+    )  # fmt: skip
+    note("sampled evaluation")
+    with capsys.disabled():
+        for phase, pair in shares.items():
+            for d, (used, total, share) in enumerate(pair):
+                print(
+                    f"\nMEMORY {phase}, GPU {d}: peak {used:.2f} of {total:.2f} GiB "
+                    f"({share:.1%})",
+                    flush=True,
+                )
+    assert first.rows_trained == second.rows_trained == 8
+    assert second.completion_len_mean > 400 and res.mean_len > 400
+    assert max(x[2] for pair in shares.values() for x in pair) <= 0.9, shares
 
 
 def test_skipping_matches_training_every_row_across_a_step_that_learns_nothing():

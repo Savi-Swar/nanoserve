@@ -202,3 +202,63 @@ The scorer reads each step's number, reward, length and time, never
 happen. The outcome reports how many there were in each seed, counted from
 steps.jsonl. Session 2, at this batch and learning rate on GSM8K, had none in
 300 steps; its lowest step had 24 of 64 groups learning.
+
+## Seed 0 ran out of GPU memory, and the run restarts again (2027-01-02)
+
+Seed 0 was pushed alone at 01:28Z at the second pin, commit
+be2ac00f150d98227031076161c98087779c93ec. It passed setup, the tests and the
+dry part, trained 15 steps, and stopped at step 15 with a CUDA out-of-memory
+error on the trainer's GPU, 25.5 min in. Seeds 1 and 2 were not pushed at
+that pin. **All three seeds run again at a third pin.** The log and the step
+records are kept in results/rl_dp1_t4/failed_v2.
+
+- **What was seen:** its step-0 evaluations (0.375 on GSM8K, 0.146 on
+  MATH-500) and the rewards of its 15 steps (0.062 to 0.359), with their
+  lengths and times. It has no step-100 evaluation. The run is not scored,
+  and no band, item, setting or scorer changed after it was seen.
+- **Cause:** the trainer kept the full vocabulary's scores for every
+  position of a micro-batch, prompt included, until the backward pass, so its
+  memory grew with the longest prompt. GSM8K's training prompts, the only
+  ones earlier sessions trained on, end at 231 tokens. MATH's reach 1,055,
+  and 326 of the 8,139 are longer than any of GSM8K's. The problems each step
+  draws are fixed by the seed: step 15 of seed 0 drew one of 850 tokens.
+- **Every seed draws a longer one.** The longest prompt is 1,055 tokens in
+  seed 0 (step 24) and seed 1 (step 73), and 914 in seed 2 (step 56).
+  Counted by bench/rl_dp1_prompts.py from the pinned training file
+  (results/rl_dp1_t4/prompt_lengths.json).
+- **Fix:** the trainer scores only the completion tokens, which are the only
+  ones the loss reads, in chunks that the backward pass recomputes. No
+  setting changes, the micro-batch of 4 rows included. A test runs one step
+  of the old code and the new on the same weights and completions, with
+  prompts of 3 to 400 tokens, two groups that learn and two that tie. The
+  loss agrees to a relative 1e-5, and each parameter's gradient to 1e-5 of
+  its norm, in fp32 on the CPU.
+- **A memory check before training:** the dry part's 2-layer model cannot
+  see a memory limit. The kernel's test part now also runs the session's
+  phases at full size with random weights, trainer and engine each on its own
+  GPU and everything kept in memory as in the run: the rollouts and the
+  training step on the batch with the longest prompt, with answers of up to
+  512 tokens, then an evaluation that starts with the 64 longest evaluation
+  prompts and fills the KV pool. That one runs greedily to 512 tokens, and
+  with top-p sampling for 32: the sort's memory goes by the row, so 512 would
+  add minutes and no memory. The check prints each GPU's peak and fails if
+  less than a tenth of either is left free.
+- **The kernel now stops when a test fails or is skipped.** Before this it
+  printed a failure and trained anyway, for a session item 8 would have
+  called "not measured". The memory check skips itself without two GPUs, so a
+  skip stops the session too. The script's only other change is the next one.
+- **Two time caps move, and the session's does not:** the tests' cap goes from
+  8 to 16 min, and setup's from 20 to 12. The tests took 218 s in the failed
+  session, and the memory check is put at 2 to 3 min more, about 400 s in all.
+  That has not been timed on a GPU, and passing the cap stops the session, so
+  the cap is now over twice the estimate. Setup took at most 1.5 min in the
+  three failed sessions. Training's cap and deadline are as before.
+- **What changes in the prediction:** the commit, again. Item 8's "once each,
+  at one pinned commit" is read over the three new sessions. No band, item,
+  verdict or setting changes.
+- **Order:** seed 0 alone until it has passed the memory check and 20
+  training steps, then seed 1, then seed 2.
+- **Budget:** three sessions at the 4.15 h cap, 12.45 h, on top of the under
+  0.7 h the three failed ones used.
+- **Correction to the section above:** a full model would have crashed
+  there if every group tied at step 0 alone, not "from step 0 on".
