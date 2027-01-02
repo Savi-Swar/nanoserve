@@ -383,7 +383,7 @@ def test_the_largest_batches_leave_a_tenth_of_each_gpu_free(capsys):
     - a greedy evaluation runs after it, to the full answer length;
     - a sampled one runs on the same rows for 32 tokens. Its top-p sort needs
       memory by the row, not by the answer's length (the KV pool is allocated
-      up front), and at 512 tokens it could pass the test part's time cap."""
+      up front), and 512 tokens would add minutes and no memory."""
     import gc
 
     from transformers import Qwen2Config, Qwen2ForCausalLM

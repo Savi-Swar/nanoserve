@@ -9,7 +9,7 @@ MATH levels 1 to 4 (their sha256s pinned in rl/data.py), runs the tests,
 starts an nvidia-smi sampler on both GPUs (gpu.csv, one row per GPU per
 second), then runs, each under its own cap (the session stops at SESSION_S):
 
-    tests     the RL tests and the batch sampler's                 (cap 8 min)
+    tests     the RL tests and the batch sampler's                (cap 16 min)
     dry       2 steps of the scored settings on a 2-layer model, 16
               problems per evaluation, greedy and sampled           (cap 10 min)
     train     STEPS GRPO steps at LR on nanoserve, MATH levels 1 to 4
@@ -77,10 +77,10 @@ PYARROW = "pyarrow==27.0.0"
 # training stops itself here (rl.run --deadline-s), leaving the cap room for
 # the four evaluations after the last step taken
 DEADLINE_S = 11700
-CAPS_S = {"tests": 480, "dry": 600, "train": 12600}
+CAPS_S = {"tests": 960, "dry": 600, "train": 12600}
 # the cap per session: setup, tests, the dry part and the train part's cap
 SESSION_S = 14880
-SETUP_S = 1200
+SETUP_S = 720
 HARD_S = SESSION_S + 60
 SMI = (
     "nvidia-smi --query-gpu=timestamp,index,clocks.sm,clocks.mem,power.draw,"

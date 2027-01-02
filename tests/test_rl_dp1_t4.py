@@ -323,7 +323,7 @@ def test_the_dry_part_is_short_and_on_a_small_model(monkeypatch):
 def test_the_kernel_budget_is_the_docs():
     from scripts import kaggle_rl_dp1 as k
 
-    assert k.CAPS_S == {"tests": 480, "dry": 600, "train": 12600}
+    assert k.CAPS_S == {"tests": 960, "dry": 600, "train": 12600}
     assert k.SESSION_S == k.SETUP_S + sum(k.CAPS_S.values()) == 14880
     assert k.CAPS_S["train"] - k.DEADLINE_S == 15 * 60
     assert k.deadline_for(k.CAPS_S["train"]) == k.DEADLINE_S
@@ -334,7 +334,19 @@ def test_the_kernel_budget_is_the_docs():
     assert f"{k.DEADLINE_S / 3600:.2f} h ({k.DEADLINE_S:,} s)" in doc
     assert f"at most {3 * k.SESSION_S / 3600:.1f} h of a week's 15 h" in doc
     assert "setup 20 min, tests 8 min, the dry part 10 min and training 210 min" in doc
-    assert k.SETUP_S == 20 * 60
+    # the third pin moved 8 min from setup to the tests; the sum is the same
+    assert k.SETUP_S == 12 * 60 and k.CAPS_S["tests"] == 16 * 60
+    assert "the tests' cap goes from 8 to 16 min, and setup's from 20 to 12" in doc
+    assert "(cap 16 min)" in k.__doc__
+    used = [
+        json.loads(p.read_text())["minutes"]
+        for p in (ROOT / "results/rl_dp1_t4").glob("failed_v*/seed*/setup.result.json")
+    ]
+    assert len(used) == 3 and f"took at most {max(used)} min" in doc
+    tests = json.loads(
+        (ROOT / "results/rl_dp1_t4/failed_v2/seed0/tests.result.json").read_text()
+    )
+    assert f"took {float(tests['last'].split(' in ')[1].split('s')[0]):.0f} s" in doc
     # the correction: the hard stop, rounded up as a cap
     assert k.HARD_S == k.SESSION_S + 60 == 14940
     assert (

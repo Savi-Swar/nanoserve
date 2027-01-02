@@ -240,19 +240,22 @@ records are kept in results/rl_dp1_t4/failed_v2.
   training step on the batch with the longest prompt, with answers of up to
   512 tokens, then an evaluation that starts with the 64 longest evaluation
   prompts and fills the KV pool. That one runs greedily to 512 tokens, and
-  with top-p sampling for 32: the sort's memory goes by the row, and 512 could
-  pass the test part's 8 min cap. The check prints each GPU's peak and fails
-  if less than a tenth of either is left free.
+  with top-p sampling for 32: the sort's memory goes by the row, so 512 would
+  add minutes and no memory. The check prints each GPU's peak and fails if
+  less than a tenth of either is left free.
 - **The kernel now stops when a test fails or is skipped.** Before this it
   printed a failure and trained anyway, for a session item 8 would have
   called "not measured". The memory check skips itself without two GPUs, so a
-  skip stops the session too. Nothing else in the script changes.
-- **Time:** the tests took 218 s of their 480 s cap in the failed session.
-  The check is put at 2 to 3 min more, which leaves at least 80 s. Past the
-  cap the session stops.
+  skip stops the session too. The script's only other change is the next one.
+- **Two time caps move, and the session's does not:** the tests' cap goes from
+  8 to 16 min, and setup's from 20 to 12. The tests took 218 s in the failed
+  session, and the memory check is put at 2 to 3 min more, about 400 s in all.
+  That has not been timed on a GPU, and passing the cap stops the session, so
+  the cap is now over twice the estimate. Setup took at most 1.5 min in the
+  three failed sessions. Training's cap and deadline are as before.
 - **What changes in the prediction:** the commit, again. Item 8's "once each,
   at one pinned commit" is read over the three new sessions. No band, item,
-  verdict, setting or cap changes.
+  verdict or setting changes.
 - **Order:** seed 0 alone until it has passed the memory check and 20
   training steps, then seed 1, then seed 2.
 - **Budget:** three sessions at the 4.15 h cap, 12.45 h, on top of the under
