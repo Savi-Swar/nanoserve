@@ -377,7 +377,10 @@ def main() -> int:
     except OSError:
         tlines = []
     last = tlines[-1] if tlines else ""
-    tests_ok = r == 0 and " passed" in last and "failed" not in last
+    # a skipped test is not a passed one: the memory check skips without two GPUs
+    tests_ok = (
+        r == 0 and " passed" in last and "failed" not in last and "skipped" not in last
+    )
     emit(
         "tests",
         {
@@ -394,7 +397,7 @@ def main() -> int:
     # the scorer calls such a session "not measured"; the tests hold the
     # full-size memory check (docs/rl_dp1_t4.md, 2027-01-02)
     if not tests_ok:
-        raise SystemExit(f"tests failed: {last[:200]!r}")
+        raise SystemExit(f"tests failed or skipped: {last[:200]!r}")
 
     smi = subprocess.Popen(
         SMI_CMD, stdout=open(f"{OUT}/gpu.csv", "w"), stderr=subprocess.DEVNULL

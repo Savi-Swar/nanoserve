@@ -400,7 +400,9 @@ def test_the_largest_batches_leave_a_tenth_of_each_gpu_free(capsys):
         max_position_embeddings=32768, tie_word_embeddings=True,
     )  # fmt: skip
     torch.manual_seed(0)
-    policy = Qwen2ForCausalLM(shape).to("cuda:0")
+    with torch.device("cuda:0"):  # drawn on the card: seconds, not tens
+        policy = Qwen2ForCausalLM(shape)
+    assert next(policy.parameters()).dtype == torch.float32
     engine = tiny_runner()
     engine.model = copy.deepcopy(policy).to("cuda:1", torch.float16).eval()
     engine.device, engine.dtype = "cuda:1", torch.float16

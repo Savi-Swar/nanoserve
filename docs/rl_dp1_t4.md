@@ -243,9 +243,13 @@ records are kept in results/rl_dp1_t4/failed_v2.
   with top-p sampling for 32: the sort's memory goes by the row, and 512 could
   pass the test part's 8 min cap. The check prints each GPU's peak and fails
   if less than a tenth of either is left free.
-- **The kernel now stops when its tests fail.** Before this it printed the
-  failure and trained anyway, for a session item 8 would have called "not
-  measured". Nothing else in the script changes.
+- **The kernel now stops when a test fails or is skipped.** Before this it
+  printed a failure and trained anyway, for a session item 8 would have
+  called "not measured". The memory check skips itself without two GPUs, so a
+  skip stops the session too. Nothing else in the script changes.
+- **Time:** the tests took 218 s of their 480 s cap in the failed session.
+  The check is put at 2 to 3 min more, which leaves at least 80 s. Past the
+  cap the session stops.
 - **What changes in the prediction:** the commit, again. Item 8's "once each,
   at one pinned commit" is read over the three new sessions. No band, item,
   verdict, setting or cap changes.

@@ -565,6 +565,7 @@ def test_the_failed_sessions_are_what_the_doc_says():
     [
         (0, "170 passed in 300.00s", False),
         (1, "1 failed, 169 passed in 300.00s", True),
+        (0, "169 passed, 1 skipped in 300.00s", True),  # the memory check
         (124, "tests/test_rl_train.py ....", True),  # the part's time cap
     ],
 )
@@ -616,7 +617,7 @@ def test_the_kernel_trains_only_if_its_tests_passed(
     monkeypatch.setattr(k.os, "environ", dict(k.os.environ))
     with pytest.raises(SystemExit if stops else Reached) as e:
         k.main()
-    assert ("tests failed" in str(e.value)) is stops
+    assert ("tests failed or skipped" in str(e.value)) is stops
     assert str(e.value) == "dry" or stops
     wrote = json.loads((tmp_path / "tests.result.json").read_text())
     assert wrote["ok"] is not stops and wrote["rc"] == rc
