@@ -209,6 +209,21 @@ def test_the_process_reading(tmp_path):
     assert cs.process(7, str(tmp_path)) == {"rss_kib": 2048, "threads": 35, "fds": 3}
 
 
+def test_a_thread_on_its_way_out_is_not_a_leak(monkeypatch):
+    def reads(*threads):
+        it = iter(threads)
+        monkeypatch.setattr(
+            cs, "process", lambda pid: {"rss_kib": 9, "threads": next(it), "fds": 6}
+        )
+        return cs.settled(7, reads=3, gap_s=0)
+
+    assert reads(8, 7, 8) == {"rss_kib": 9, "threads": 7, "fds": 6}
+    assert reads(8, 8, 8)["threads"] == 8  # one that stays is one
+    assert reads(8, None, 8)["threads"] is None
+    monkeypatch.undo()
+    assert set(cs.settled(None).values()) == {None}
+
+
 def test_a_wrong_reference_is_reported_as_mismatches(served):
     _, url = served
     s = cs.Soak(

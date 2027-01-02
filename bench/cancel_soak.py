@@ -199,6 +199,19 @@ def process(pid: int | None, root: str = "/proc") -> dict:
     return out
 
 
+def settled(pid: int | None, reads: int = 10, gap_s: float = 0.1) -> dict:
+    """The lowest of several reads of each: a handler thread can still be on
+    its way out when its client has its answer. What leaked stays in all."""
+    rows = [process(pid)]
+    for _ in range(reads - 1 if pid is not None else 0):
+        time.sleep(gap_s)
+        rows.append(process(pid))
+    return {
+        k: None if any(r[k] is None for r in rows) else min(r[k] for r in rows)
+        for k in rows[0]
+    }
+
+
 COUNTERS = {
     "accepted": "nanoserve_requests_accepted_total",
     "completed": "nanoserve_requests_completed_total",
@@ -307,7 +320,7 @@ class Soak:
             "unfinished": None if acc is None or comp is None else int(acc - comp),
             "cancels_pending": m.get("nanoserve_cancels_pending"),
             "cuda_allocated": after.get("nanoserve_cuda_memory_allocated_bytes"),
-            **process(self.cfg["server_pid"]),
+            **settled(self.cfg["server_pid"]),
             "canary_ok": ok,
         }
         return held, m, quiet and quiet2

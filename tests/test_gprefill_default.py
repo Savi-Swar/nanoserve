@@ -744,7 +744,7 @@ LATER = {
     # the cancellation soak (docs/cancel_soak_t4.md): an HTTP client and the
     # near-tie check of what it finds; no engine or server path imports them
     "bench/cancel_soak.py": (
-        "fdc56feb5b6aa3adbb3b51bff352546c205f76a4",
+        "64e43fc11341a4515c47d2129bf35c85e685e63f",
         "added: the soak's client and its leak checks (docs/cancel_soak_t4.md)",
     ),
     "bench/cancel_soak_explain.py": (

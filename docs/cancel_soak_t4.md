@@ -26,6 +26,9 @@ until this line is replaced.
 After each round the client waits until nothing is queued or running and
 reads the server's counters. KV blocks are compared with the free count
 before the soak, which is 1,023: the graphs keep one block for themselves.
+Threads, open files and resident memory are the lowest of ten reads over a
+second, since a connection's thread can still be exiting when its client has
+its answer. A leak stays in all ten.
 
 ## Near ties
 
