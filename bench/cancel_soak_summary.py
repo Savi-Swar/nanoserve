@@ -15,10 +15,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
-ENGINE, MODEL = "paged_fused_graph", "Qwen/Qwen2.5-1.5B"
+ENGINE = "paged_fused_graph"
+# the snapshot both the server and the near-tie check loaded
+MODEL = (
+    "models--Qwen--Qwen2.5-1.5B-Instruct/snapshots/"
+    "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+)
+BLOCKS, OWN_BLOCKS = 1024, 1  # the pool, and the graphs' scratch block
 # what the document fixes: any other value is another experiment
 CONFIG = {
     "seed": 0,
@@ -31,15 +38,39 @@ CONFIG = {
     "cancel_tokens": 64,
     "cancel_read": 4,
     "oversize_frac": 0.005,
+    "oversize_repeat": 1000,
 }
 ULPS = 8
 MIN_CANCELLED = 100_000
 # share of completed requests that may differ from their reference as near
-# ties; set from the rehearsal (the document says how), None until then
+# ties: near_tie_bound() of the rehearsal's counts, None until it has run
 MAX_NEAR_TIE_RATE: float | None = None
-# growth of the server's resident memory allowed from round WARM to the last
 WARM = 5  # rounds before the memory baseline: graphs and caches are built
-MAX_RSS_GROWTH_MIB: float | None = None
+# resident memory may end this far above round WARM's: 75 bytes for each of
+# the 900,000 requests in between, less than one leaked object per request
+MAX_RSS_GROWTH_MIB = 64.0
+
+
+def poisson_upper(k: int, conf: float = 0.99) -> float:
+    """The one-sided upper confidence limit of a Poisson mean after k events:
+    the mean at which k or fewer has probability 1 - conf."""
+    lo, hi = float(k), k + 10 * math.sqrt(k + 1) + 10
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        term = total = math.exp(-mid)
+        for i in range(1, k + 1):
+            term *= mid / i
+            total += term
+        lo, hi = (mid, hi) if total > 1 - conf else (lo, mid)
+    return hi
+
+
+def near_tie_bound(near: int, full: int) -> float:
+    """The most near ties a scored run may have, as a share of its completed
+    requests: twice the 99% upper limit of the rehearsal's rate. Twice,
+    because near ties come in runs of the same prompt in the same batch
+    shapes, so they vary more than independent events do."""
+    return 2 * poisson_upper(near) / full
 
 
 def void(soak: dict, explain: dict, info: dict) -> list[str]:
@@ -51,14 +82,19 @@ def void(soak: dict, explain: dict, info: dict) -> list[str]:
     if info.get("engine") != ENGINE:
         why.append(f"engine is {info.get('engine')}, not {ENGINE}")
     for name, m in (("server", info.get("model")), ("explain", explain["model"])):
-        if m != MODEL:
+        if not str(m).endswith(MODEL):
             why.append(f"{name} model is {m}, not {MODEL}")
     if not str(info.get("device", "")).startswith("cuda"):
         why.append(f"device is {info.get('device')}")
+    b = soak["baseline"]
+    if (b["kv_blocks_total"], b["kv_blocks_free"]) != (BLOCKS, BLOCKS - OWN_BLOCKS):
+        why.append(
+            f"pool {b['kv_blocks_total']}, {b['kv_blocks_free']} free before the soak"
+        )
     if explain["threshold_ulps"] != ULPS or explain["dtype"] != "float16":
         why.append(f"explained at {explain['threshold_ulps']} ulps {explain['dtype']}")
-    if MAX_NEAR_TIE_RATE is None or MAX_RSS_GROWTH_MIB is None:
-        why.append("the bounds from the rehearsal are not set")
+    if MAX_NEAR_TIE_RATE is None:
+        why.append("the near-tie bound from the rehearsal is not set")
     # the near-tie check must have read this soak's mismatches, all of them
     seen = {(r["prompt"], r["got"]): r["count"] for r in explain["mismatches"]}
     want = {(m["prompt"], m["got"]): m["count"] for m in soak["mismatches"]}

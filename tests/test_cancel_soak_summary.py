@@ -17,7 +17,6 @@ ROUNDS = 50
 @pytest.fixture(autouse=True)
 def bounds(monkeypatch):
     monkeypatch.setattr(sm, "MAX_NEAR_TIE_RATE", 1e-4)
-    monkeypatch.setattr(sm, "MAX_RSS_GROWTH_MIB", 64.0)
 
 
 def row(k: int) -> dict:
@@ -57,6 +56,7 @@ def session(rounds=None, near=3, beyond=0, edit=None):
     cfg = {**cs.config(a), **sm.CONFIG}
     s = cs.Soak("http://127.0.0.1:1", cfg, None, log=lambda *_: None)
     s.ref = [f"ref {i}" for i in range(64)]
+    s.base_state = {"kv_blocks_total": 1024.0, "kv_blocks_free": 1023.0}
     s.rounds = rounds or [row(k) for k in range(ROUNDS)]
     rows = []
     for p, n, ok in ((1, near, True), (2, beyond, False)):
@@ -194,6 +194,8 @@ def test_memory_is_measured_after_the_warm_rounds():
         ("engine", lambda s, e, i: i.update(engine="paged")),
         ("server model", lambda s, e, i: i.update(model="other")),
         ("explain model", lambda s, e, i: e.update(model="other")),
+        ("pool", lambda s, e, i: s["baseline"].update(kv_blocks_free=1022.0)),
+        ("pool", lambda s, e, i: s["baseline"].update(kv_blocks_total=2048.0)),
         ("device", lambda s, e, i: i.update(device="cpu")),
         ("ulps", lambda s, e, i: e.update(threshold_ulps=16)),
         ("float32", lambda s, e, i: e.update(dtype="float32")),
@@ -209,10 +211,20 @@ def test_another_session_is_void(word, edit):
     assert len(d["void"]) == 1 and word in d["void"][0]
 
 
-@pytest.mark.parametrize("name", ["MAX_NEAR_TIE_RATE", "MAX_RSS_GROWTH_MIB"])
-def test_no_score_before_the_rehearsal_sets_the_bounds(monkeypatch, name):
-    monkeypatch.setattr(sm, name, None)
-    assert sm.score(*session())["verdict"] == "void"
+def test_no_score_before_the_rehearsal_sets_the_bound(monkeypatch):
+    monkeypatch.setattr(sm, "MAX_NEAR_TIE_RATE", None)
+    d = sm.score(*session())
+    assert d["verdict"] == "void" and "rehearsal" in d["void"][0]
+
+
+def test_the_near_tie_bound_is_twice_the_99_percent_limit():
+    # exact: no events, the mean m with exp(-m) = 0.01
+    assert sm.poisson_upper(0) == pytest.approx(4.60517, abs=1e-4)
+    # chi-square tables: half the 99% quantile at 2(k + 1) degrees of freedom
+    assert sm.poisson_upper(4) == pytest.approx(23.2093 / 2, abs=1e-3)
+    assert sm.poisson_upper(49) == pytest.approx(135.8067 / 2, abs=1e-3)
+    assert sm.near_tie_bound(0, 50_000) == pytest.approx(2 * 4.60517 / 50_000)
+    assert sm.near_tie_bound(300, 50_000) > 2 * 300 / 50_000
 
 
 def test_main_reads_the_three_files_and_exits_by_the_verdict(tmp_path, capsys):
