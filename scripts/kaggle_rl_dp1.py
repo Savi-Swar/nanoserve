@@ -377,11 +377,12 @@ def main() -> int:
     except OSError:
         tlines = []
     last = tlines[-1] if tlines else ""
+    tests_ok = r == 0 and " passed" in last and "failed" not in last
     emit(
         "tests",
         {
             "rc": r,
-            "ok": r == 0 and " passed" in last and "failed" not in last,
+            "ok": tests_ok,
             "last": last[:200],
             "failed": [x[:200] for x in tlines if x.startswith(("FAILED", "ERROR"))][
                 :8
@@ -390,6 +391,10 @@ def main() -> int:
             "part_minutes": minutes(t),
         },
     )
+    # the scorer calls such a session "not measured"; the tests hold the
+    # full-size memory check (docs/rl_dp1_t4.md, 2027-01-02)
+    if not tests_ok:
+        raise SystemExit(f"tests failed: {last[:200]!r}")
 
     smi = subprocess.Popen(
         SMI_CMD, stdout=open(f"{OUT}/gpu.csv", "w"), stderr=subprocess.DEVNULL

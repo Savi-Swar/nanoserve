@@ -10,6 +10,7 @@ import json
 import math
 import pathlib
 import shutil
+import types
 
 import pytest
 
@@ -559,6 +560,68 @@ def test_the_failed_sessions_are_what_the_doc_says():
     assert sum(mins) / 60 < 0.2
 
 
+@pytest.mark.parametrize(
+    "rc, last, stops",
+    [
+        (0, "170 passed in 300.00s", False),
+        (1, "1 failed, 169 passed in 300.00s", True),
+        (124, "tests/test_rl_train.py ....", True),  # the part's time cap
+    ],
+)
+def test_the_kernel_trains_only_if_its_tests_passed(
+    monkeypatch, tmp_path, rc, last, stops
+):
+    """The memory check lives in the tests, so their failure must end the
+    session before the 3 h train part. Runs the kernel's main with every
+    command faked."""
+    from scripts import kaggle_rl_dp1 as k
+
+    class Proc:
+        returncode = 0
+
+        def __init__(self, *a, **kw):
+            pass
+
+        def communicate(self, timeout=None):
+            return f"/hf/snapshots/{k.REVISION}\n", None
+
+        def terminate(self, timeout=None):
+            pass
+
+        kill = wait = terminate
+
+    class Reached(Exception):
+        pass
+
+    def sh(cmd, cap_s=None, cwd=None, env=None, log=None):
+        if cmd != k.TESTS:
+            return 0
+        pathlib.Path(log).write_text(f"collected\n{last}\n")
+        return rc
+
+    def run_part(name, *a, **kw):
+        raise Reached(name)
+
+    monkeypatch.setattr(k, "SHA", "b" * 40)
+    monkeypatch.setattr(k, "SEED", "0")
+    monkeypatch.setattr(k, "OUT", str(tmp_path))
+    monkeypatch.setattr(k, "bundle", lambda *a: None)
+    monkeypatch.setattr(k, "sh", sh)
+    monkeypatch.setattr(k, "out", lambda *a, **kw: "1\n2\n3\nTesla T4\n2")
+    monkeypatch.setattr(k, "run_part", run_part)
+    monkeypatch.setattr(k.subprocess, "Popen", Proc)
+    monkeypatch.setattr(
+        k.threading, "Timer", lambda *a: types.SimpleNamespace(start=int)
+    )
+    monkeypatch.setattr(k.os, "environ", dict(k.os.environ))
+    with pytest.raises(SystemExit if stops else Reached) as e:
+        k.main()
+    assert ("tests failed" in str(e.value)) is stops
+    assert str(e.value) == "dry" or stops
+    wrote = json.loads((tmp_path / "tests.result.json").read_text())
+    assert wrote["ok"] is not stops and wrote["rc"] == rc
+
+
 def test_the_session_that_ran_out_of_memory_is_what_the_doc_says():
     d = ROOT / "results/rl_dp1_t4/failed_v2/seed0"
     doc = " ".join(DOC.read_text().split())
@@ -591,6 +654,13 @@ def test_the_session_that_ran_out_of_memory_is_what_the_doc_says():
         f"{top['2'][1]})."
     ) in doc
     assert 3 * 4.15 == pytest.approx(12.45) and "4.15 h cap, 12.45 h," in doc
+    acc = {e["set"]: e["accuracy"] for e in r["train"]["evals"]}
+    rew = [x["reward_mean"] for x in steps]
+    assert (
+        f"its step-0 evaluations ({acc['gsm8k']:.3f} on GSM8K, {acc['math500']:.3f} on "
+        f"MATH-500) and the rewards of its {len(rew)} steps ({min(rew):.3f} to "
+        f"{max(rew):.3f})"
+    ) in doc
 
 
 def test_the_scorer_reads_the_same_with_steps_that_train_nothing():

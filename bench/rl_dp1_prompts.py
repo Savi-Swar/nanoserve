@@ -1,7 +1,8 @@
 """How long D-P-1's prompts get, step by step (docs/rl_dp1_t4.md): the token
 count of every training prompt, and of the 64 problems each seed draws at
-each of its 100 steps. The trainer's memory grows with the longest row, and
-the draws are fixed by the seed, so this says before a run what it will meet.
+each of its 100 steps, and of every evaluation prompt. Memory grows with the
+longest row, and the draws are fixed by the seed, so this says before a run
+what it will meet.
 
     uv run --with pyarrow python -m bench.rl_dp1_prompts \\
         --tokenizer <Qwen2.5-0.5B's tokenizer.json> [--parquet <the pinned file>] \\
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from rl import data, tasks
 
-SEEDS, STEPS, PROMPTS, GROUP = (0, 1, 2), 100, 64, 8
+SEEDS, STEPS, PROMPTS = (0, 1, 2), 100, 64
 
 
 def math_l14(parquet: str | None) -> list[tasks.Problem]:
@@ -71,15 +72,11 @@ def main(argv=None) -> int:
             "max": max(gsm),
         },
         "longest_per_step": {s: [max(x) for x in steps[s]] for s in SEEDS},
-        "prefill_tokens_per_step": {
-            s: [
-                max(GROUP * sum(x[i : i + GROUP]) for i in range(0, PROMPTS, GROUP))
-                for x in steps[s]
-            ]
-            for s in SEEDS
-        },
         "seed0_step24": steps[0][24],
-        "seed1_step28": steps[1][28],
+        "eval": {
+            "gsm8k": count(data.gsm8k("test"), "simple"),
+            "math500": count(data.math500(), "simple"),
+        },
     }
     Path(a.out).write_text(json.dumps(rec) + "\n")
     print({k: v for k, v in rec.items() if k in ("math_l14", "gsm8k_train")})

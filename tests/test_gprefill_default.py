@@ -469,7 +469,7 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 LATER = {
     # D-P-1's prompt lengths, counted offline (docs/rl_dp1_t4.md, 2027-01-02)
     "bench/rl_dp1_prompts.py": (
-        "36c33457f24d11dd695ec0766f57e5b1cf0f95ad",
+        "20123b83a5aa0c0dbc678e99cdcdac1e7150ba56",
         "counts training prompts on the CPU; not run by any pinned session",
     ),
     # README and Pages rendering, rounded against nanoserve (README

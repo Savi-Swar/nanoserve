@@ -208,36 +208,47 @@ steps.jsonl. Session 2, at this batch and learning rate on GSM8K, had none in
 Seed 0 was pushed alone at 01:28Z at the second pin, commit
 be2ac00f150d98227031076161c98087779c93ec. It passed setup, the tests and the
 dry part, trained 15 steps, and stopped at step 15 with a CUDA out-of-memory
-error on the trainer's GPU, 25.5 min in. It has no step-100 evaluation, so
-nothing in it can be scored. Its step-0 evaluations and its 15 training
-rewards were seen; no band or item changes because of them. Seeds 1 and 2
-were not pushed at that pin. **All three seeds run again at a third pin.**
-The log and the step records are kept in results/rl_dp1_t4/failed_v2.
+error on the trainer's GPU, 25.5 min in. Seeds 1 and 2 were not pushed at
+that pin. **All three seeds run again at a third pin.** The log and the step
+records are kept in results/rl_dp1_t4/failed_v2.
 
+- **What was seen:** its step-0 evaluations (0.375 on GSM8K, 0.146 on
+  MATH-500) and the rewards of its 15 steps (0.062 to 0.359), with their
+  lengths and times. It has no step-100 evaluation. The run is not scored,
+  and no band, item, setting or scorer changed after it was seen.
 - **Cause:** the trainer kept the full vocabulary's scores for every
   position of a micro-batch, prompt included, until the backward pass, so its
   memory grew with the longest prompt. GSM8K's training prompts, the only
   ones earlier sessions trained on, end at 231 tokens. MATH's reach 1,055,
   and 326 of the 8,139 are longer than any of GSM8K's. The problems each step
   draws are fixed by the seed: step 15 of seed 0 drew one of 850 tokens.
-- **Every seed would have met it.** The longest prompt is 1,055 tokens in
+- **Every seed draws a longer one.** The longest prompt is 1,055 tokens in
   seed 0 (step 24) and seed 1 (step 73), and 914 in seed 2 (step 56).
   Counted by bench/rl_dp1_prompts.py from the pinned training file
   (results/rl_dp1_t4/prompt_lengths.json).
 - **Fix:** the trainer scores only the completion tokens, which are the only
-  ones the loss reads, in chunks that the backward pass recomputes. The
-  values and gradients are the same up to rounding: a test compares them with
-  the old code's. No setting changes, the micro-batch of 4 rows included.
-- **Check before training:** the dry part's 2-layer model cannot see a memory
-  limit. The kernel's test part now also runs full-size steps, with random
-  weights and 512-token completions, on the largest batches the three seeds
-  draw, trainer and engine each on its own GPU. A session that fails it stops
-  before it trains.
-- **What changes:** the commit, again. Item 8's "once each, at one pinned
-  commit" is read over the three new sessions. No band, item, verdict,
-  setting or cap changes.
-- **Order:** as above: seed 0 alone, then seeds 1 and 2 once its dry part has
-  passed.
+  ones the loss reads, in chunks that the backward pass recomputes. No
+  setting changes, the micro-batch of 4 rows included. A test runs one step
+  of the old code and the new on the same weights and completions, with
+  prompts of 3 to 400 tokens, two groups that learn and two that tie. The
+  loss agrees to a relative 1e-5, and each parameter's gradient to 1e-5 of
+  its norm, in fp32 on the CPU.
+- **A memory check before training:** the dry part's 2-layer model cannot
+  see a memory limit. The kernel's test part now also runs the session's
+  phases at full size with random weights, trainer and engine each on its own
+  GPU and everything kept in memory as in the run: the rollouts and the
+  training step on the batch with the longest prompt, then a sampled
+  evaluation that starts with the 64 longest evaluation prompts and fills the
+  KV pool, with answers of up to 512 tokens. It prints each GPU's peak and
+  fails if less than a tenth of either is left free.
+- **The kernel now stops when its tests fail.** Before this it printed the
+  failure and trained anyway, for a session item 8 would have called "not
+  measured". Nothing else in the script changes.
+- **What changes in the prediction:** the commit, again. Item 8's "once each,
+  at one pinned commit" is read over the three new sessions. No band, item,
+  verdict, setting or cap changes.
+- **Order:** seed 0 alone until it has passed the memory check and 20
+  training steps, then seed 1, then seed 2.
 - **Budget:** three sessions at the 4.15 h cap, 12.45 h, on top of the under
   0.7 h the three failed ones used.
 - **Correction to the section above:** a full model would have crashed
