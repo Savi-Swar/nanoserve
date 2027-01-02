@@ -232,6 +232,7 @@ class CppAllocator:
 
         self._core = nc.BlockAllocator(num_blocks, block_size)
         self.tables = self._Tables(self._core)
+        self.num_blocks = num_blocks
         self.block_size = block_size
 
     @property
