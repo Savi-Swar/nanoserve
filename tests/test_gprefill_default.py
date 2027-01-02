@@ -705,12 +705,14 @@ LATER = {
         " unchanged",
     ),
     "server/service.py": (
-        "a91837424f9a4153beef7b995bcb10df1925faa5",
+        "ea987b7a0323e8739f8cbe44e676d516157595e5",
         "the engines that accept LoRA adapters; decode_gemm in the server's"
         " info (what the merge and the skinny-GEMM table applied); lora_quant"
         " (LoRA only, None by default); a request the engine can never run gets"
         " a 400 before any header, a length check that tokenizes only prompts"
-        " near the pool's size, and temperatures below 0.01 decode greedily",
+        " near the pool's size, and temperatures below 0.01 decode greedily;"
+        " gauges in /metrics: cancels not acted on, entries kept per request and"
+        " CUDA bytes allocated",
     ),
     "bench/constrained_suite.py": (
         "b9aa48a1a3a344c7bf243b971eaf42cfe8aee525",
@@ -739,6 +741,16 @@ LATER = {
         "9cbfc71ac3472a9e339e6244467c5ae4b65f0378",
         "added: the int8 GEMV microbench for the T4 profile session"
         " (docs/int8_gemv_t4.md); imports gemv_bench's timing, changes nothing",
+    ),
+    # the cancellation soak (docs/cancel_soak_t4.md): an HTTP client and the
+    # near-tie check of what it finds; no engine or server path imports them
+    "bench/cancel_soak.py": (
+        "e09803b83718ac4d3012736c1e559d28da8c4408",
+        "added: the soak's client and its leak checks (docs/cancel_soak_t4.md)",
+    ),
+    "bench/cancel_soak_explain.py": (
+        "034c2d4cf9be9626abb6f0a58c6b17c9cea4f8ed",
+        "added: is a mismatched text a near tie (docs/cancel_soak_t4.md)",
     ),
     # the cascade kernel session (docs/cascade_kernel_t4.md): candidates
     # timed alone in the micro bench; no engine or server path imports them

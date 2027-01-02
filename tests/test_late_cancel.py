@@ -82,3 +82,31 @@ def test_a_callback_assigned_later_is_called_and_the_id_still_goes():
     eng.submit(a)
     eng.on_finish(a)
     assert (first, second) == ([], [a]) and eng._live == set()
+
+
+def test_the_callback_runs_after_the_cleanup_and_outside_the_lock():
+    """So it may cancel or submit, and a cancel from it cannot come back."""
+    eng = Engine(None)
+    a, seen = _req(1), []
+
+    def callback(r):
+        seen.append((eng._lock.locked(), set(eng._live), dict(eng._cancelled)))
+        if not eng._lock.locked():
+            eng.cancel(r.id)
+            eng.submit(_req(2))
+
+    eng.on_finish = callback
+    eng.submit(a)
+    eng.cancel(1)
+    eng.on_finish(a)
+    assert seen == [(False, set(), {})]
+    assert eng._cancelled == {} and eng._live == {2}
+
+
+def test_an_id_is_live_before_the_worker_can_see_it():
+    """Else a fast worker finishes it first, and it stays live for good."""
+    eng = Engine(None)
+    seen, put = [], eng._q.put
+    eng._q.put = lambda r: (seen.append(r.id in eng._live), put(r))
+    eng.submit(_req(1))
+    assert seen == [True]
