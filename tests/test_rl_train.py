@@ -380,8 +380,10 @@ def test_the_largest_batches_leave_a_tenth_of_each_gpu_free(capsys):
 
     - step 0, on one short prompt, allocates AdamW's moments;
     - step 1 rolls out and trains on the batch with the longest prompt;
-    - the sampled evaluation runs after it. Greedy ones take the same path
-      without the top-p sort, so they need less."""
+    - a greedy evaluation runs after it, to the full answer length;
+    - a sampled one runs on the same rows for 32 tokens. Its top-p sort needs
+      memory by the row, not by the answer's length (the KV pool is allocated
+      up front), and at 512 tokens it could pass the test part's time cap."""
     import gc
 
     from transformers import Qwen2Config, Qwen2ForCausalLM
@@ -431,9 +433,14 @@ def test_the_largest_batches_leave_a_tenth_of_each_gpu_free(capsys):
     note("first step")
     second = trainer.step(1, _problems_of(batch))
     note("rollout and step")
+    rows = _problems_of(_largest_evaluation())
     res = evaluate.evaluate(
-        be, engine.tokenizer, _problems_of(_largest_evaluation()), lambda *a: 0.0,
-        "sampled", max_tokens=ANSWER, temperature=1.0, top_p=0.95,
+        be, engine.tokenizer, rows, lambda *a: 0.0, "greedy", max_tokens=ANSWER
+    )
+    note("greedy evaluation")
+    evaluate.evaluate(
+        be, engine.tokenizer, rows, lambda *a: 0.0, "sampled",
+        max_tokens=32, temperature=1.0, top_p=0.95,
     )  # fmt: skip
     note("sampled evaluation")
     with capsys.disabled():

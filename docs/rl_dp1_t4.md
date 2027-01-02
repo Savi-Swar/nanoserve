@@ -237,10 +237,12 @@ records are kept in results/rl_dp1_t4/failed_v2.
   see a memory limit. The kernel's test part now also runs the session's
   phases at full size with random weights, trainer and engine each on its own
   GPU and everything kept in memory as in the run: the rollouts and the
-  training step on the batch with the longest prompt, then a sampled
-  evaluation that starts with the 64 longest evaluation prompts and fills the
-  KV pool, with answers of up to 512 tokens. It prints each GPU's peak and
-  fails if less than a tenth of either is left free.
+  training step on the batch with the longest prompt, with answers of up to
+  512 tokens, then an evaluation that starts with the 64 longest evaluation
+  prompts and fills the KV pool. That one runs greedily to 512 tokens, and
+  with top-p sampling for 32: the sort's memory goes by the row, and 512 could
+  pass the test part's 8 min cap. The check prints each GPU's peak and fails
+  if less than a tenth of either is left free.
 - **The kernel now stops when its tests fail.** Before this it printed the
   failure and trained anyway, for a session item 8 would have called "not
   measured". Nothing else in the script changes.
