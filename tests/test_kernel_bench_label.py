@@ -22,6 +22,7 @@ BENCH = ROOT / "bench/kernel_bench.py"
 KERNELS = ROOT / "server/kernels/paged_attention_triton.py"
 MODULE = "server.kernels.paged_attention_triton"
 CITE = "results/kernel_bench.json"
+FAIR = "results/kernel_fair_t4/summary.json"  # what the README quotes
 DOCS = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 # an op-level speedup: "5x", "4.4x", "5-8x", "4.8-8.0x"
 SPEEDUP = re.compile(r"\b\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?x\b")
@@ -73,7 +74,7 @@ def _paragraphs(path: Path) -> list[str]:
 
 
 def _range() -> tuple[str, str]:
-    """The README's two ends: gains across batches, each a point claim,
+    """kernel.md's two ends: gains across batches, each a point claim,
     so each rounds down as tests/readme_numbers.json rounds them."""
     rows = json.loads((ROOT / CITE).read_text())["rows"]
 
@@ -95,7 +96,7 @@ def test_the_bench_times_the_contiguous_kernel():
 
 
 def test_the_readme_row_names_the_contiguous_kernel():
-    rows = [x for x in _table_rows(ROOT / "README.md") if f"]({CITE})" in x]
+    rows = [x for x in _table_rows(ROOT / "README.md") if f"]({FAIR})" in x]
     assert len(rows) == 1, rows
     label = rows[0].split("|")[1]
     assert "contiguous KV" in label, label
@@ -136,14 +137,16 @@ def test_the_op_level_table_heading_names_the_contiguous_kernel():
     assert "contiguous" in heading and "paged" not in heading.lower(), heading
 
 
-def test_the_readme_states_the_range_each_end_rounded_down():
+def test_the_old_range_is_in_kernel_md_and_not_in_the_readme():
+    """docs/kernel_fair_t4.md's rule for a mixed claim: the README gives the
+    comparison with nothing copied, not the repeat_kv figure."""
     lo, hi = _range()
-    readme = " ".join((ROOT / "README.md").read_text().split())
-    assert f"**{lo} to {hi} faster** at op level" in readme
-    assert (
-        f"contiguous-KV kernel is {lo} to {hi} faster than `repeat_kv` + PyTorch SDPA"
-        in readme
+    kernel_md = " ".join(
+        re.sub(r"(?m)^> ?", "", (ROOT / "docs/kernel.md").read_text()).split()
     )
+    assert f"the committed JSON has it at {lo} to {hi}." in kernel_md
+    readme = (ROOT / "README.md").read_text()
+    assert CITE not in readme and f"{lo} to {hi}" not in readme
 
 
 def test_the_timed_baseline_includes_the_key_and_value_copies():
@@ -171,34 +174,29 @@ def test_the_timed_baseline_includes_the_key_and_value_copies():
         assert math.isclose(r["split_speedup"], r["sdpa_ms"] / r["triton_split_ms"])
 
 
-def test_every_op_level_speedup_names_the_copies():
-    """Each sentence or table row with an op-level speedup names repeat_kv, and
-    says the copying is timed; the README paragraph says it in its next one."""
+def test_every_op_level_speedup_names_its_baseline():
+    """Each sentence or table row with an op-level speedup says nothing was
+    copied, or names repeat_kv and says the copying is timed."""
     n = 0
     for path in DOCS:
         for s in [*_sentences(path), *_table_rows(path)]:
             if SPEEDUP.search(s) and OP_LEVEL.search(s):
                 n += 1
-                assert "`repeat_kv`" in s, (path.name, s[:200])
-                assert re.search(r"copies timed|includes", s) or (
-                    path.name == "README.md" and not s.startswith("|")
+                assert "with nothing copied" in s or (
+                    "`repeat_kv`" in s and "copies timed" in s
                 ), (path.name, s[:200])
         text = " ".join(path.read_text().split())
         assert not re.search(r"faster than (?:the )?PyTorch SDPA", text), path.name
     assert n == 5, n
     readme = " ".join((ROOT / "README.md").read_text().split())
     assert (
-        "That baseline's time includes copying every key and value 7 times, from "
-        "2 KV heads to 14 query heads."
+        "Until 2027-01-02 this README gave a larger speedup, over SDPA on keys and "
+        "values copied 7 times inside the timed part; PyTorch does not need those "
+        "copies ([docs/kernel.md](docs/kernel.md))."
     ) in readme
-    assert "this is not a lead over SDPA alone, which the bench does not time" in readme
-    (row,) = [x for x in _table_rows(ROOT / "README.md") if f"]({CITE})" in x]
-    assert "includes copying every key and value 7 times" in row.split("|")[2]
-    assert "the lead over SDPA alone is unknown" in row
-    assert (
-        "PyTorch SDPA on keys and values copied from 2 to 14 heads inside the timed "
-        "part. SDPA without the copies is not timed"
-    ) in row.split("|")[3]
+    (row,) = [x for x in _table_rows(ROOT / "README.md") if f"]({FAIR})" in x]
+    assert "against PyTorch SDPA with nothing copied" in row.split("|")[2]
+    assert "The old row's baseline copied every key and value" in row.split("|")[3]
 
 
 def test_kernel_md_says_what_the_baseline_includes_and_who_avoids_it():
@@ -206,7 +204,7 @@ def test_kernel_md_says_what_the_baseline_includes_and_who_avoids_it():
     assert "Both parts are timed, and the JSON does not split them." in t
     assert (
         "compare the contiguous kernel with `repeat_kv` + SDPA, not with SDPA alone. "
-        "The lead over SDPA alone is not measured."
+        "The next section has SDPA without the copies."
     ) in t
     lock = (ROOT / "uv.lock").read_text()
     (version,) = re.findall(r'^name = "transformers"\nversion = "([^"]+)"', lock, re.M)
@@ -248,7 +246,7 @@ def test_every_citation_says_contiguous():
             if CITE in p or "kernel_bench" in p:
                 cited.append(path.name)
                 assert "contiguous" in p.lower(), (path.name, p[:200])
-    assert {"README.md", "kernel.md"} <= set(cited)
+    assert "kernel.md" in cited
 
 
 def test_the_paged_kernels_timings_are_described_as_committed():
@@ -331,14 +329,14 @@ def test_the_readme_paragraph_links_the_paged_timings():
     (para,) = [
         p
         for p in _paragraphs(ROOT / "README.md")
-        if f"]({CITE})" in p and not p.startswith("|")
+        if f"]({FAIR})" in p and not p.startswith("|")
     ]
     for f in (
         "results/verify_attn_bench_t4.json",
         "results/fused_attn_micro_t4_short.json",
     ):
         assert f"]({f})" in para, f
-    assert para.count(f"]({CITE})") == 1
+    assert para.count(f"]({FAIR})") == 1
 
 
 def test_no_row_of_the_op_level_table_says_paged():

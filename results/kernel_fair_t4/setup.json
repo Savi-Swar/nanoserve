@@ -1,0 +1,7 @@
+{
+ "session": "166471346f6946d88372ee6f1f7a7919",
+ "sha": "ef0c25a97816185f5a871815b986af6458d5bf75",
+ "dirty": "",
+ "rc_sync": 0,
+ "nvidia_smi": "GPU 0: Tesla T4 (UUID: GPU-8ee8aa9e-3ce7-0cd4-be3e-0657cd6ea3da)\nGPU 1: Tesla T4 (UUID: GPU-c3574a48-3e96-c12d-e4ae-018a2977f4c1)"
+}
