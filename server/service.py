@@ -855,6 +855,15 @@ class InferenceService:
                     "Cancels the engine has not acted on yet.",
                 )
             )
+        tables = [self._tracks, self._streams, self._events]
+        tables.append(getattr(self.engine, "_live", ()))
+        rows.append(
+            (
+                "nanoserve_request_entries",
+                sum(len(t) for t in tables),
+                "Entries in the tables kept per request; 0 when none is running.",
+            )
+        )
         if str(getattr(self.m, "device", "")).startswith("cuda"):
             import torch
 

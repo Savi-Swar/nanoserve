@@ -87,7 +87,7 @@ def test_a_clean_soak_has_no_leak_no_mismatch_and_real_cancels(served, tmp_path)
     for row in doc["rounds"]:
         assert row["kv_blocks_total"] == BLOCKS and row["leaked_blocks"] == 0
         assert row["went_quiet"] and row["canary_ok"]
-        assert row["unfinished"] == row["cancels_pending"] == 0
+        assert all(row[k] == 0 for k in cs.SLOTS)
     assert svc.engine.state.alloc.num_free == BLOCKS
     # the file on disk is the returned document, written after the last round
     import json
@@ -147,6 +147,7 @@ def _rows(**over):
         "leaked_blocks": 0,
         "unfinished": 0,
         "cancels_pending": 0.0,
+        "request_entries": 0.0,
         "canary_ok": True,
     }
     s.rounds.append({**row, **over})
@@ -162,6 +163,8 @@ def _rows(**over):
         ({"unfinished": 1}, "slot held"),
         ({"cancels_pending": 1.0}, "slot held"),
         ({"cancels_pending": None}, "no slot metrics"),
+        ({"request_entries": 1.0}, "slot held"),
+        ({"request_entries": None}, "no slot metrics"),
         ({"unfinished": None}, "no slot metrics"),
         ({"canary_ok": False}, "canary"),
         ({"went_quiet": False}, "never went quiet"),
@@ -186,6 +189,59 @@ def test_a_stale_cancel_shows_in_the_metrics_and_fails_the_run(served):
     doc = s.run()
     assert doc["rounds"][0]["cancels_pending"] == 1
     assert any("slot held" in w for w in cs.failed(doc))
+
+
+@pytest.mark.parametrize("where", ["_live", "_tracks", "_streams", "_events"])
+def test_one_entry_left_in_any_table_of_requests_fails_the_run(served, where):
+    """One small object a request would pass the resident-memory bound."""
+    svc, url = served
+    s = cs.Soak(url, cfg(requests=80, round=80), None, log=lambda *_: None)
+    real = s.round
+
+    def leak(*a):
+        if where == "_live":
+            svc.engine._live.add(10**9)
+        else:
+            getattr(svc, where)[10**9] = None
+        return real(*a)
+
+    s.round = leak
+    doc = s.run()
+    assert doc["rounds"][0]["request_entries"] == 1
+    assert len(cs.failed(doc)) == 1 and "slot held" in cs.failed(doc)[0]
+    if where == "_tracks":
+        svc._tracks.clear()
+
+
+def test_entries_that_go_while_it_waits_are_not_held(monkeypatch):
+    s = cs.Soak("http://127.0.0.1:1", cfg(), None, log=lambda *_: None)
+    left = [2.0, 1.0, 0.0]
+    monkeypatch.setattr(cs, "quiesce", lambda *a: ({"nanoserve_request_entries": 3}, 1))
+    monkeypatch.setattr(
+        cs, "metrics", lambda *a: {"nanoserve_request_entries": left.pop(0)}
+    )
+    monkeypatch.setattr(cs.time, "sleep", lambda s: None)
+    monkeypatch.setattr(s, "canary", lambda: True)
+    assert s.state()[0]["request_entries"] == 0.0 and left == []
+
+
+def test_the_gpu_reading_comes_after_the_canary_and_the_blocks_before(monkeypatch):
+    """So the last batch behind the allocated bytes is the same every round."""
+    s = cs.Soak("http://127.0.0.1:1", cfg(), None, log=lambda *_: None)
+    ran = []
+    monkeypatch.setattr(s, "canary", lambda: ran.append(1) or True)
+
+    def quiesce(*a):
+        n = len(ran)
+        return {
+            "nanoserve_kv_blocks_free": 10 + n,
+            "nanoserve_cuda_memory_allocated_bytes": 100 + n,
+            "nanoserve_request_entries": 0,
+        }, True
+
+    monkeypatch.setattr(cs, "quiesce", quiesce)
+    held, _, quiet = s.state()
+    assert quiet and held["kv_blocks_free"] == 10 and held["cuda_allocated"] == 101
 
 
 @pytest.mark.parametrize("code,pieces,done", [(200, [], True), (503, [], False)])

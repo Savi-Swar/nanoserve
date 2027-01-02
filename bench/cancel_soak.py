@@ -20,7 +20,8 @@ to go quiet (`nanoserve_queue_depth` and `nanoserve_running_requests` at 0),
 then compares `/metrics` with the same read taken before the soak:
 
 - KV blocks: as many free as before (a graphed engine keeps one for itself);
-- slots: every accepted request finished, and no cancel is left to act on;
+- slots: every accepted request finished, no cancel is left to act on, and
+  the server's tables of requests are empty;
 - with `--server-pid`, the server's threads, open files and resident memory
   from /proc; and, on a CUDA server, the bytes torch has allocated, read
   after the canary so the last batch is the same one every round.
@@ -212,6 +213,8 @@ def settled(pid: int | None, reads: int = 10, gap_s: float = 0.1) -> dict:
     }
 
 
+# what a round must leave at 0, beside the KV blocks
+SLOTS = ("unfinished", "cancels_pending", "request_entries")
 COUNTERS = {
     "accepted": "nanoserve_requests_accepted_total",
     "completed": "nanoserve_requests_completed_total",
@@ -313,12 +316,19 @@ class Soak:
         m, quiet = quiesce(self.base, self.cfg["quiesce_s"])
         ok = self.canary()
         after, quiet2 = quiesce(self.base, self.cfg["quiesce_s"])
+        entries = after.get("nanoserve_request_entries")
+        for _ in range(10):  # a handler can still be leaving its stream
+            if not entries:
+                break
+            time.sleep(0.1)
+            entries = metrics(self.base).get("nanoserve_request_entries")
         acc, comp = (m.get(COUNTERS[x]) for x in ("accepted", "completed"))
         held = {
             "kv_blocks_free": m.get("nanoserve_kv_blocks_free"),
             "kv_blocks_total": m.get("nanoserve_kv_blocks_total"),
             "unfinished": None if acc is None or comp is None else int(acc - comp),
             "cancels_pending": m.get("nanoserve_cancels_pending"),
+            "request_entries": entries,
             "cuda_allocated": after.get("nanoserve_cuda_memory_allocated_bytes"),
             **settled(self.cfg["server_pid"]),
             "canary_ok": ok,
@@ -424,17 +434,14 @@ class Soak:
         t["max_leaked_blocks"] = max(
             (r["leaked_blocks"] or 0 for r in self.rounds), key=abs, default=0
         )
-        t["rounds_with_slots_held"] = sum(
-            bool(r["unfinished"] or r["cancels_pending"]) for r in self.rounds
-        )
+        t["rounds_with_slots_held"] = sum(any(r[k] for k in SLOTS) for r in self.rounds)
         t["canary_failures"] = sum(not r["canary_ok"] for r in self.rounds)
         t["mismatched_requests"] = sum(m["count"] for m in self.mismatch.values())
         t["mismatch_classes"] = len(self.mismatch)
         t["anomalies"] = self.n_anomalies
         t["pool_metric_seen"] = all(r["leaked_blocks"] is not None for r in self.rounds)
         t["slot_metrics_seen"] = all(
-            r["unfinished"] is not None and r["cancels_pending"] is not None
-            for r in self.rounds
+            r[k] is not None for r in self.rounds for k in SLOTS
         )
         return t
 

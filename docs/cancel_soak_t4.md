@@ -53,7 +53,11 @@ The exemption has its own limit, so it cannot hide a bug that happens to
 look like ties. The most near ties allowed, as a share of completed requests,
 is twice the 99% upper confidence limit of the rehearsal's rate
 (`near_tie_bound` in bench/cancel_soak_summary.py). The rule was written
-before the rehearsal ran.
+before the rehearsal ran. It is a flag, not a tight test: over about 875,000
+completed requests it allows 153 near ties if the rehearsal finds none in
+52,500, and 2.5 times the expected number if it finds 100. That is why it
+stands beside the verdict. A bug whose tokens are not near ties shows in
+item 4, where the limit is zero.
 
 ## The rehearsal
 
@@ -69,7 +73,7 @@ the rehearsal runs again.
 |---|---|---|
 | 1 | Size | 1,000,000 requests in one server process, at least 100,000 of them cancelled by the server mid-stream |
 | 2 | KV blocks | the free count equals the one before the soak after every round, neither lower nor higher |
-| 3 | Slots | after every round each accepted request has finished and no cancel is left to act on |
+| 3 | Slots | after every round each accepted request has finished, no cancel is left to act on, and the server's tables of requests are empty |
 | 4 | Tokens | 0 mismatches beyond near ties, and every reference within the rule too |
 | 5 | Near ties | at most the rehearsal's bound |
 | 6 | Memory | from round 5 to the last: no more bytes allocated on the GPU, no more threads or open files, and resident memory at most 64 MiB higher |
@@ -77,6 +81,12 @@ the rehearsal runs again.
 
 The verdict is **clean** if items 1 to 4 hold, and **not clean** otherwise.
 Items 5 to 7 are reported beside it.
+
+Resident memory is the one leak bound that is not zero, because it moves
+without a leak. Its 64 MiB over 900,000 requests is about 75 bytes each, so
+it cannot see one small object leaked per request. Item 3 counts the entries
+of every table the server keeps per request for that reason, and the growth
+per request is reported beside item 6.
 
 The rehearsal can still change three things: the near-tie bound, the number
 of connections if the rate is too low, and rule 6 if a reading moves without

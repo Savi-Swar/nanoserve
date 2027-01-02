@@ -705,13 +705,14 @@ LATER = {
         " unchanged",
     ),
     "server/service.py": (
-        "9754fe3425e888ca2b966fc03762cfe17d12d653",
+        "ea987b7a0323e8739f8cbe44e676d516157595e5",
         "the engines that accept LoRA adapters; decode_gemm in the server's"
         " info (what the merge and the skinny-GEMM table applied); lora_quant"
         " (LoRA only, None by default); a request the engine can never run gets"
         " a 400 before any header, a length check that tokenizes only prompts"
         " near the pool's size, and temperatures below 0.01 decode greedily;"
-        " two gauges in /metrics, cancels not acted on and CUDA bytes allocated",
+        " gauges in /metrics: cancels not acted on, entries kept per request and"
+        " CUDA bytes allocated",
     ),
     "bench/constrained_suite.py": (
         "b9aa48a1a3a344c7bf243b971eaf42cfe8aee525",
@@ -744,7 +745,7 @@ LATER = {
     # the cancellation soak (docs/cancel_soak_t4.md): an HTTP client and the
     # near-tie check of what it finds; no engine or server path imports them
     "bench/cancel_soak.py": (
-        "64e43fc11341a4515c47d2129bf35c85e685e63f",
+        "e09803b83718ac4d3012736c1e559d28da8c4408",
         "added: the soak's client and its leak checks (docs/cancel_soak_t4.md)",
     ),
     "bench/cancel_soak_explain.py": (

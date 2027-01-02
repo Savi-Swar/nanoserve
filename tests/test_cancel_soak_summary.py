@@ -42,6 +42,7 @@ def row(k: int) -> dict:
         "leaked_blocks": 0,
         "unfinished": 0,
         "cancels_pending": 0.0,
+        "request_entries": 0.0,
         "cuda_allocated": 5e9,
         "rss_kib": 3_000_000,
         "threads": 12,
@@ -138,6 +139,7 @@ def test_a_clean_session_reports_both_counts():
         ("3_slots", True, {"rounds": one_round(7, unfinished=1)}),
         ("3_slots", True, {"rounds": one_round(7, cancels_pending=1.0)}),
         ("3_slots", True, {"rounds": one_round(7, cancels_pending=None)}),
+        ("3_slots", True, {"rounds": one_round(7, request_entries=1.0)}),
         ("3_slots", True, {"rounds": one_round(7, went_quiet=False)}),
         ("4_tokens", True, {"beyond": 1}),
         (
@@ -169,12 +171,27 @@ def test_each_item_misses_alone(item, primary, kw):
     assert d["verdict"] == ("not clean" if primary else "clean")
 
 
-def test_the_near_tie_bound_is_inclusive_and_memory_may_fall():
+def test_the_near_tie_bound_is_inclusive_and_memory_may_fall(monkeypatch):
     assert sm.score(*session(near=87))["items"]["5_near_ties"]
+    monkeypatch.setattr(sm, "MAX_NEAR_TIE_RATE", 2**-10)
+    rows = one_round()  # 1,024 requests completed in each of 50 rounds
+    for r in rows:
+        r["client"]["full_ok"] = 1024
+    assert sm.score(*session(rounds=rows, near=50))["items"]["5_near_ties"]
+    assert not sm.score(*session(rounds=rows, near=51))["items"]["5_near_ties"]
+    monkeypatch.undo()
+    monkeypatch.setattr(sm, "MAX_NEAR_TIE_RATE", 1e-4)
     low = one_round(cuda_allocated=4e9, rss_kib=1, threads=1, fds=1)
     assert sm.score(*session(rounds=low))["items"]["6_memory"]
     at = one_round(rss_kib=3_000_000 + 64 * 1024)
     assert sm.score(*session(rounds=at))["items"]["6_memory"]
+
+
+def test_the_resident_growth_is_reported_per_request_too():
+    d = sm.score(*session(rounds=one_round(rss_kib=3_000_000 + 9 * 1024)))
+    assert d["memory"]["rss_mib"] == 9.0
+    # 45 rounds of 20,000 requests after the fifth
+    assert d["memory"]["rss_bytes_per_request"] == round(9 * 2**20 / 900_000, 2)
 
 
 def test_memory_is_measured_after_the_warm_rounds():

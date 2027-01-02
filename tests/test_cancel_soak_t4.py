@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import math
 import shlex
 import subprocess
 import sys
@@ -148,6 +149,16 @@ def test_the_document_states_the_scorers_constants():
     ):
         assert text in FLAT, text
     assert c["cancel_frac"] == 0.12 and c["oversize_frac"] == 0.005
+
+
+def test_the_document_says_how_loose_the_near_tie_bound_is():
+    full = 1 - sm.CONFIG["cancel_frac"] - sm.CONFIG["oversize_frac"]
+    done, seen = round(full * 1_000_000), round(full * 60_000)
+    assert f"over about {done:,} completed" in FLAT and f"in {seen:,}" in FLAT
+    most = math.floor(sm.near_tie_bound(0, seen) * done)
+    assert f"allows {most} near ties if the rehearsal finds none" in FLAT
+    times = sm.near_tie_bound(100, seen) * seen / 100
+    assert f"{times:.1f} times the expected number if it finds 100" in FLAT
 
 
 def test_the_bound_and_the_prediction_come_together():

@@ -47,7 +47,8 @@ MIN_CANCELLED = 100_000
 MAX_NEAR_TIE_RATE: float | None = None
 WARM = 5  # rounds before the memory baseline: graphs and caches are built
 # resident memory may end this far above round WARM's: 75 bytes for each of
-# the 900,000 requests in between, less than one leaked object per request
+# the 900,000 requests in between. One small object leaked per request can
+# pass that; the tables of requests are counted for it (item 3)
 MAX_RSS_GROWTH_MIB = 64.0
 
 
@@ -120,6 +121,12 @@ def memory(rounds: list[dict]) -> dict:
         "threads": b["threads"] - a["threads"],
         "fds": b["fds"] - a["fds"],
         "rss_mib": round((b["rss_kib"] - a["rss_kib"]) / 1024, 1),
+        "rss_bytes_per_request": round(
+            (b["rss_kib"] - a["rss_kib"])
+            * 1024
+            / sum(r["requests"] for r in rounds[WARM:]),
+            2,
+        ),
     }
 
 
