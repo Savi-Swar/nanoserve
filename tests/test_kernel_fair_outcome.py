@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import statistics
 from pathlib import Path
 
@@ -159,11 +160,23 @@ def test_what_was_seen_after_the_run():
     # batch 16: each pass has its own winner
     won = [ROWS[16]["fair"]["passes"][p]["winner"] for p in PASSES]
     assert won == ["kernel", "pytorch"]
+    assert (
+        "The kernel won the first and PyTorch the second, with the ranges apart each "
+        "time."
+    ) in text
     # batch 1: the clock rose across the cell; once settled the ranges overlap
     for p in PASSES:
         cell = RAW[p]["cells"][0]
         assert cell["batch"] == 1
-        assert "585 MHz" in cell["smi_before"] and "1590 MHz" in cell["smi_after"]
+        mhz = [
+            int(re.search(r"(\d+) MHz", cell[k])[1])
+            for k in ("smi_before", "smi_after")
+        ]
+        assert f"from {mhz[0]} to {mhz[1]:,} MHz across the cell" in text
+        assert (
+            f"The GPU clock read {mhz[0]} MHz before that cell and {mhz[1]:,} MHz after "
+            "it."
+        ) in doc
         r = times(p, 1, "repeat_sdpa")
         assert f"{r[0]:.3f}" == "0.439" and f"{statistics.median(r[6:]):.2f}" == "0.19"
         late = times(p, 1, "kernel")[6:]
@@ -172,6 +185,14 @@ def test_what_was_seen_after_the_run():
     assert "took 0.439 ms, and it settled at 0.19 ms" in doc
     old = json.loads((ROOT / "results/kernel_bench.json").read_text())["rows"][0]
     assert f"first and once, at {old['sdpa_ms']:.3f} ms" in doc
+    # an inference, and said to be one: the old file holds no clock
+    assert (
+        "That fits a baseline timed before the clock had risen, but the old run did not "
+        "record its clock."
+    ) in doc
+    assert "**Why batch 1 moved, as far as the data shows.**" in doc
+    old_file = (ROOT / "results/kernel_bench.json").read_text().lower()
+    assert "mhz" not in old_file and "clock" not in old_file
     src = (ROOT / "bench/kernel_bench.py").read_text()
     assert src.index("ms_sdpa = time_fn(") < src.index("ms_tri1 = time_fn(")
     g = [ROWS[32]["median_ms"][a][0] for a in ("sdpa_gqa", "sdpa_grouped")]
@@ -190,4 +211,10 @@ def test_one_backend_ran_every_sdpa_arm():
         for b in names
     }
     assert got == {"aten::_scaled_dot_product_efficient_attention"}
-    assert "SDPA ran PyTorch's memory-efficient backend in every arm." in outcome()
+    assert (
+        "SDPA ran PyTorch's memory-efficient backend in every arm, so sdpa_gqa copied "
+        "nothing either."
+    ) in outcome()
+    assert "`enable_gqa=True`, on a backend that takes the KV heads as stored." in flat(
+        "README.md"
+    )

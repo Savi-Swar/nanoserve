@@ -106,7 +106,9 @@ arm or rule for "faster" changes. A review of the scorer led to these:
 One Kaggle T4, commit ef0c25a97816185f5a871815b986af6458d5bf75, both passes
 whole, about 3 minutes. Raw times and the frozen scorer's output are in
 `results/kernel_fair_t4/`; the table is in docs/kernel.md, "Against SDPA
-without the copies". SDPA ran PyTorch's memory-efficient backend in every arm.
+without the copies". SDPA ran PyTorch's memory-efficient backend in every arm,
+so sdpa_gqa copied nothing either. The kernel's speedups are rounded down at
+both ends of a range, and PyTorch's lead is rounded up.
 
 **Claim: mixed.** Over the fair baseline the contiguous kernel is faster at batch
 4 (1.49x in the worse pass), level at 1, 8 and 16, and slower at 32, where
