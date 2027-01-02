@@ -206,7 +206,11 @@ def write_summary(ok):
             f"B{r['batch']}:{r.get('split_speedup', r['speedup']):.1f}x"
             for r in kb["rows"]
         )
-        lines.append(f"decode kernel vs sdpa (T={kb.get('seq_len')}): {cells}")
+        # the baseline's time includes the key and value copies (run_sdpa)
+        lines.append(
+            f"contiguous decode kernel vs repeat_kv+sdpa, copies timed "
+            f"(T={kb.get('seq_len')}): {cells}"
+        )
         lines.append("")
 
     sb = _load("results/spec_batched.json")

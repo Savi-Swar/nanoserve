@@ -1,0 +1,158 @@
+{
+ "bench": "cpp/bench_contention.cpp",
+ "unit": "Mops/s, each figure the bench's median of 5, printed to one decimal",
+ "printed_half_unit": 0.05,
+ "machines": {
+  "arm_neoverse_n2": {
+   "model": "Neoverse-N2",
+   "architecture": "aarch64",
+   "cpus": 4,
+   "threads_per_core": 1,
+   "cores_per_socket": 4,
+   "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+   "os": "Ubuntu 24.04.5 LTS",
+   "files": {
+    "results/contention_arm_n2.txt": "5b8cd5f95647694990b2b5aafa620554d63ee14bf130338edb92ca8b29bff362"
+   },
+   "runs": 5,
+   "threads": {
+    "1": {
+     "mutex": {
+      "min": 58.2,
+      "max": 63.3
+     },
+     "naive_cas": {
+      "min": 117.9,
+      "max": 120.8
+     },
+     "treiber": {
+      "min": 120.4,
+      "max": 121.7
+     },
+     "treiber_over_mutex_lowest": 1.8997632202052095
+    },
+    "2": {
+     "mutex": {
+      "min": 4.1,
+      "max": 13.2
+     },
+     "naive_cas": {
+      "min": 15.1,
+      "max": 25.4
+     },
+     "treiber": {
+      "min": 118.8,
+      "max": 120.3
+     },
+     "treiber_over_mutex_lowest": 8.962264150943396
+    },
+    "4": {
+     "mutex": {
+      "min": 8.2,
+      "max": 10.3
+     },
+     "naive_cas": {
+      "min": 5.9,
+      "max": 6.7
+     },
+     "treiber": {
+      "min": 116.2,
+      "max": 117.2
+     },
+     "treiber_over_mutex_lowest": 11.222222222222221
+    },
+    "8": {
+     "mutex": {
+      "min": 8.0,
+      "max": 8.8
+     },
+     "naive_cas": {
+      "min": 5.7,
+      "max": 6.7
+     },
+     "treiber": {
+      "min": 113.2,
+      "max": 114.9
+     },
+     "treiber_over_mutex_lowest": 12.785310734463275
+    }
+   }
+  },
+  "x86_xeon_6975p": {
+   "model": "Intel(R) Xeon(R) 6975P-C",
+   "architecture": "x86_64",
+   "cpus": 4,
+   "threads_per_core": 2,
+   "cores_per_socket": 2,
+   "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+   "os": "Ubuntu 24.04.5 LTS",
+   "files": {
+    "results/contention_x86_xeon_adhoc.txt": "e3336c38a2438e4230de8fed5e848a4064addc02f8c8630426c88ce6f9e460ca",
+    "results/contention_x86_xeon.txt": "aec77c2bd8dfae2d3121cd802eb85157b3a35f722e9001aa1ed2094994062d03"
+   },
+   "runs": 10,
+   "threads": {
+    "1": {
+     "mutex": {
+      "min": 57.6,
+      "max": 78.3
+     },
+     "naive_cas": {
+      "min": 108.0,
+      "max": 108.5
+     },
+     "treiber": {
+      "min": 107.8,
+      "max": 109.1
+     },
+     "treiber_over_mutex_lowest": 1.3752393107849394
+    },
+    "2": {
+     "mutex": {
+      "min": 2.8,
+      "max": 9.7
+     },
+     "naive_cas": {
+      "min": 4.8,
+      "max": 7.7
+     },
+     "treiber": {
+      "min": 105.5,
+      "max": 107.6
+     },
+     "treiber_over_mutex_lowest": 10.815384615384616
+    },
+    "4": {
+     "mutex": {
+      "min": 7.3,
+      "max": 9.4
+     },
+     "naive_cas": {
+      "min": 4.4,
+      "max": 9.7
+     },
+     "treiber": {
+      "min": 98.3,
+      "max": 100.7
+     },
+     "treiber_over_mutex_lowest": 10.396825396825395
+    },
+    "8": {
+     "mutex": {
+      "min": 9.6,
+      "max": 11.5
+     },
+     "naive_cas": {
+      "min": 4.5,
+      "max": 7.4
+     },
+     "treiber": {
+      "min": 93.5,
+      "max": 96.4
+     },
+     "treiber_over_mutex_lowest": 8.09090909090909
+    }
+   }
+  }
+ }
+}

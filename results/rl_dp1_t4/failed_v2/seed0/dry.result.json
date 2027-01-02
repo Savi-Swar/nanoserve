@@ -1,0 +1,1 @@
+{"rc": 0, "gpu_left_after": "", "smi_start": "2027/01/02 01:52:55.466", "smi_end": "2027/01/02 01:53:18.500", "minutes": 5.4, "part_minutes": 0.4, "steps": 2, "evals": [[0, "gsm8k", 0.0, 1.0], [0, "math500", 0.0, 1.0], [2, "gsm8k", 0.0, 1.0], [2, "gsm8k_sampled", 1.0, 0.95], [2, "math500", 0.0, 1.0], [2, "math500_sampled", 1.0, 0.95]]}

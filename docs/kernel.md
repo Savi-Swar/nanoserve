@@ -1,8 +1,17 @@
 # The decode-attention kernel
 
 > Status: the op-level table here is from an earlier run than
-> `results/kernel_bench.json`. The README quotes the committed JSON (4.5x to
-> 7.8x); this file keeps the design and the failed attempts.
+> `results/kernel_bench.json`. Both time the contiguous-KV kernel
+> (`decode_attention`); the committed JSON has it at 4.4x to 7.7x. In both,
+> the baseline's time includes copying every key and value 7 times
+> (`repeat_kv`) before the SDPA call; see "What the baseline includes".
+> Against SDPA with nothing copied, the lead is gone at every batch but 4;
+> see "Against SDPA without the copies", which is what the README quotes.
+> Neither times the paged kernel
+> (`paged_decode_attention`); its op-level timings are against SDPA over K/V
+> gathered beforehand (`results/verify_attn_bench_t4.json`, `per_row`) and
+> alone in a CUDA graph (`results/fused_attn_micro_t4_*.json`,
+> `attn_only`). This file keeps the design and the failed attempts.
 
 The 16%-of-vLLM gap in the original numbers had one owner: decode attention ran
 as `repeat_kv` copies plus unfused SDPA over a contiguous gather of the paged
@@ -28,7 +37,7 @@ the GPU starves. `NUM_SPLITS` programs share one (sequence, head), each
 reducing a chunk into partial `(m, l, acc)`; a second one-launch kernel merges
 the partials with the standard log-sum-exp combine.
 
-## Measured (T4, fp16, H=14, H_kv=2, D=64, T=2048)
+## Measured: the contiguous-KV kernel (T4, fp16, H=14, H_kv=2, D=64, T=2048)
 
 | B | sdpa+repeat_kv | kernel | splits | speedup |
 |---|---|---|---|---|
@@ -37,6 +46,58 @@ the partials with the standard log-sum-exp combine.
 | 8 | 1.200 ms | 0.181 ms | 2 | 5.9x |
 | 16 | 1.432 ms | 0.234 ms | 1 | 6.7x |
 | 32 | 2.905 ms | 0.412 ms | 1 | 7.9x |
+
+### What the baseline includes
+
+Each baseline call in `bench/kernel_bench.py` (`run_sdpa`) makes two
+`repeat_interleave` copies, taking keys and values from 2 KV heads to 14
+query heads, and then calls SDPA on the copies. Both parts are timed, and the
+JSON does not split them. So the table and the committed JSON compare the
+contiguous kernel with `repeat_kv` + SDPA, not with SDPA alone. The next
+section has SDPA without the copies.
+
+2027-01-01: line 33 of `results/summary.txt`, "decode kernel vs sdpa", holds
+the same committed times, so its baseline is also `repeat_kv` + SDPA with the
+copies timed. That file is kept as its run wrote it; `scripts/gpu_run.py` names
+the baseline in full from now on.
+
+The copies are avoidable in PyTorch. For a one-token decode step, the 7 query
+heads that share a KV head can be passed to SDPA as 7 query rows against that
+head's keys, with nothing copied. At a one-token step transformers 5.25.1, the
+version in `uv.lock`, does this or passes `enable_gqa=True`; it still copies
+under `torch.compile` with a mask. With `enable_gqa=True` SDPA's backend
+decides: in PyTorch 2.15.0 the memory-efficient backend on CUDA takes the KV
+heads as stored, and the math backend copies them. So part of the speedup here
+is the kernel against a path that current PyTorch code need not take.
+
+### Against SDPA without the copies (2027-01-02)
+
+The same kernel, shape and GPU type, timed in two passes with the arm order
+reversed in the second (`results/kernel_fair_t4/`; the prediction and the
+outcome are in docs/kernel_fair_t4.md). Each speedup is the baseline's median
+over the contiguous kernel's, first pass then second. Faster means the ranges
+over 12 rounds do not overlap and both passes agree; anything else is level.
+
+| B | kernel | SDPA, nothing copied | speedup | result | `repeat_kv` + SDPA, copies timed | speedup |
+|---|---|---|---|---|---|---|
+| 1 | 0.106 / 0.105 ms | 0.125 / 0.125 ms | 1.18x / 1.19x | level | 0.188 / 0.188 ms | 1.76x / 1.78x |
+| 4 | 0.105 / 0.105 ms | 0.158 / 0.162 ms | 1.49x / 1.54x | kernel faster | 0.363 / 0.379 ms | 3.44x / 3.61x |
+| 8 | 0.112 / 0.123 ms | 0.211 / 0.200 ms | 1.87x / 1.62x | level | 0.666 / 0.763 ms | 5.93x / 6.19x |
+| 16 | 0.193 / 0.227 ms | 0.220 / 0.199 ms | 1.13x / 0.87x | level | 1.437 / 1.533 ms | 7.43x / 6.73x |
+| 32 | 0.375 / 0.447 ms | 0.278 / 0.240 ms | 0.74x / 0.53x | PyTorch faster | 2.995 / 3.059 ms | 7.99x / 6.84x |
+
+- **The lead was mostly the copies.** With nothing copied, the kernel wins at
+  batch 4 only, and PyTorch wins at batch 32.
+- **The old figure's batch 1 did not reproduce.** The kernel is 1.76x to 1.78x
+  over `repeat_kv` + SDPA there, copies timed, against 4.4x in
+  `results/kernel_bench.json`. At batch 32 it is 6.8x to 7.9x, in line with
+  the old 7.7x.
+- **Why batch 1 moved, as far as the data shows.** In both passes the first
+  timing of `repeat_kv` + SDPA took 0.439 ms, and it settled at 0.19 ms. The GPU clock read 585 MHz before
+  that cell and 1,590 MHz after it. The old bench timed this baseline first
+  and once, at 0.437 ms, and timed the contiguous kernel after it. That fits a
+  baseline timed before the clock had risen, but the old run did not record
+  its clock.
 
 Launch parameters were swept on the T4 (`make` target `tune`): 256-token tiles
 win nearly everywhere, and modest split counts beat aggressive ones. sm_75 has
@@ -92,7 +153,8 @@ measured curve back on the roofline's shape.
 Decode on a T4 at short contexts is launch- and Python-bound before it is
 bandwidth-bound: a step is ~200 kernel launches plus the transformers Python
 stack, and the attention kernel is now a small slice of it. The ladder says
-the same thing: op-level the kernel wins 5-8x, end-to-end the fused engines
+the same thing: op-level the contiguous kernel wins 5-8x over `repeat_kv` +
+SDPA, copies timed, end-to-end the fused engines
 gain ~5-20% because attention was one slice of the step. The next factor is
 not a better attention kernel; it is removing per-step launch and dispatch
 overhead (CUDA graphs) and the scheduler's Python (the C++ hot path).

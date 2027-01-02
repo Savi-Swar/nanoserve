@@ -1,0 +1,295 @@
+[{"stream_name":"stdout","time":1.087066228,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":1.087135702,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.087144494,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.087150156,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":1.087155287,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":1.089742311,"data":"\n"}
+,{"stream_name":"stdout","time":1.089758998,"data":"$ nvidia-smi; nvidia-smi topo -m  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.132784449,"data":"Sat Jan  2 07:59:44 2027       \n"}
+,{"stream_name":"stdout","time":1.132822491,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.13282744,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.1328317079999999,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.132835704,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.13283965,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.132843627,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.132847773,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.188937144,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.188952542,"data":"| N/A   55C    P8             10W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.1889578570000001,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.188962131,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.188966156,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.188970141,"data":"| N/A   56C    P8             10W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.188974149,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.188978337,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.189671425,"data":"\n"}
+,{"stream_name":"stdout","time":1.189679292,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.189691295,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.189695019,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.189698596,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.189702123,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.1912673520000001,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.191287088,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.5528196680000002,"data":"\t\u001b[4mGPU0\tGPU1\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\n"}
+,{"stream_name":"stdout","time":1.564851671,"data":"GPU0\t X \tPHB\t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":1.5648709539999999,"data":"GPU1\tPHB\t X \t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":1.564875624,"data":"\n"}
+,{"stream_name":"stdout","time":1.564879047,"data":"Legend:\n"}
+,{"stream_name":"stdout","time":1.564887563,"data":"\n"}
+,{"stream_name":"stdout","time":1.56488994,"data":"  X    = Self\n"}
+,{"stream_name":"stdout","time":1.564892227,"data":"  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n"}
+,{"stream_name":"stdout","time":1.564894789,"data":"  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n"}
+,{"stream_name":"stdout","time":1.5648972049999998,"data":"  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n"}
+,{"stream_name":"stdout","time":1.56489967,"data":"  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n"}
+,{"stream_name":"stdout","time":1.564901979,"data":"  PIX  = Connection traversing at most a single PCIe bridge\n"}
+,{"stream_name":"stdout","time":1.564904241,"data":"  NV#  = Connection traversing a bonded set of # NVLinks\n"}
+,{"stream_name":"stdout","time":1.612857187,"data":"\n"}
+,{"stream_name":"stdout","time":1.612877167,"data":"$ nproc; free -g; df -h / /tmp /kaggle/working  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.6199123420000001,"data":"4\n"}
+,{"stream_name":"stdout","time":2.382664135,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":2.3826866190000002,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":2.382694217,"data":"Swap:              0           0           0\n"}
+,{"stream_name":"stdout","time":2.408597037,"data":"Filesystem      Size  Used Avail Use% Mounted on\n"}
+,{"stream_name":"stdout","time":2.408622512,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":2.408629293,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":2.408634943,"data":"/dev/loop2       20G  144K   20G   1% /kaggle/working\n"}
+,{"stream_name":"stdout","time":2.42976169,"data":"\n"}
+,{"stream_name":"stdout","time":2.429781514,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":8.374772892,"data":"\n"}
+,{"stream_name":"stdout","time":8.374834122,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":11.245487685,"data":"\n"}
+,{"stream_name":"stdout","time":11.245522477,"data":"$ git checkout -q e0f5a04a9d104eb1331b2783abcd8cde89579562 \u0026\u0026 git log --oneline -1  [0.2 min]\n"}
+,{"stream_name":"stdout","time":11.609470301,"data":"e0f5a04a D-P-1 kernel: 16 min for the tests, taken from setup; the session's cap is unchanged\n"}
+,{"stream_name":"stdout","time":11.610393295,"data":"\n"}
+,{"stream_name":"stdout","time":11.610411312,"data":"$ uv sync -q --frozen --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":49.846541421,"data":"\n"}
+,{"stream_name":"stdout","time":49.846566665,"data":"$ uv pip install -q --python .venv/bin/python pyarrow==27.0.0  [0.8 min]\n"}
+,{"stream_name":"stdout","time":66.963909177,"data":"\n"}
+,{"stream_name":"stdout","time":66.963950526,"data":"$ .venv/bin/python -c 'from rl import data; print(len(data.gsm8k(\"train\")), len(data.gsm8k(\"test\")), len(data.math500()), len(data.math_l14()))'  [1.1 min]\n"}
+,{"stream_name":"stdout","time":67.86045541,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":69.449705565,"data":"7473 1319 500 8139\n"}
+,{"stream_name":"stdout","time":75.660269925,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":75.660326762,"data":"{\"sha\":\"e0f5a04a9d104eb1331b2783abcd8cde89579562\",\"sha_pinned\":\"e0f5a04a9d104eb1331b2783abcd8cde89579562\",\"seed\":\"2\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"rc_pyarrow\":0,\"rc_model\":0,\"rc_data\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"transformers\":\"5.25.1\",\"gpu\":\"Tesla T4\",\"gpus\":\"2\",\"model_path\":\"/tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987\",\"revision_in_path\":true,\"model_dl_s\":19,\"minutes\":1.2}\n"}
+,{"stream_name":"stdout","time":75.660343683,"data":"===END===\n"}
+,{"stream_name":"stdout","time":75.66381481,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":75.663833944,"data":"\n"}
+,{"stream_name":"stdout","time":75.663839983,"data":"$ .venv/bin/python -m pytest -q -rfEs tests/test_rl_tasks_grpo.py tests/test_rl_rollout_sync.py tests/test_rl_train.py tests/test_rl_evaluate.py tests/test_rl_data.py tests/test_batched_sampling.py tests/test_sample_logprobs.py tests/test_rl_dp1_run.py tests/test_rl_dp1_t4.py  [1.2 min]\n"}
+,{"stream_name":"stdout","time":93.738718089,"data":"........................................................................ [ 39%]\n"}
+,{"stream_name":"stdout","time":230.699945969,"data":".......\n"}
+,{"stream_name":"stdout","time":230.700002465,"data":"MEMORY first step, GPU 0: peak 9.35 of 14.56 GiB (64.2%)\n"}
+,{"stream_name":"stdout","time":230.700007881,"data":"\n"}
+,{"stream_name":"stdout","time":230.700011983,"data":"MEMORY first step, GPU 1: peak 5.48 of 14.56 GiB (37.6%)\n"}
+,{"stream_name":"stdout","time":230.700016244,"data":"\n"}
+,{"stream_name":"stdout","time":230.700020381,"data":"MEMORY rollout and step, GPU 0: peak 9.35 of 14.56 GiB (64.2%)\n"}
+,{"stream_name":"stdout","time":230.700024372,"data":"\n"}
+,{"stream_name":"stdout","time":230.700028943,"data":"MEMORY rollout and step, GPU 1: peak 8.67 of 14.56 GiB (59.6%)\n"}
+,{"stream_name":"stdout","time":230.700033147,"data":"\n"}
+,{"stream_name":"stdout","time":230.700037186,"data":"MEMORY greedy evaluation, GPU 0: peak 7.51 of 14.56 GiB (51.5%)\n"}
+,{"stream_name":"stdout","time":230.700041514,"data":"\n"}
+,{"stream_name":"stdout","time":230.700045371,"data":"MEMORY greedy evaluation, GPU 1: peak 7.88 of 14.56 GiB (54.1%)\n"}
+,{"stream_name":"stdout","time":230.70004948,"data":"\n"}
+,{"stream_name":"stdout","time":230.700053516,"data":"MEMORY sampled evaluation, GPU 0: peak 7.51 of 14.56 GiB (51.5%)\n"}
+,{"stream_name":"stdout","time":230.700057681,"data":"\n"}
+,{"stream_name":"stdout","time":230.700061751,"data":"MEMORY sampled evaluation, GPU 1: peak 8.99 of 14.56 GiB (61.8%)\n"}
+,{"stream_name":"stdout","time":326.152033841,"data":"................................................................. [ 79%]\n"}
+,{"stream_name":"stdout","time":416.089929909,"data":"......................................                                   [100%]\n"}
+,{"stream_name":"stdout","time":416.089968207,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":416.089974112,"data":"tests/test_rl_tasks_grpo.py::test_at_ratio_one_the_loss_is_minus_advantage_times_tokens_over_norm\n"}
+,{"stream_name":"stdout","time":416.089978696,"data":"  /tmp/nanoserve/tests/test_rl_tasks_grpo.py:193: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\n"}
+,{"stream_name":"stdout","time":416.08998375,"data":"  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)\n"}
+,{"stream_name":"stdout","time":416.089988837,"data":"    assert float(loss) == pytest.approx(-0.05)\n"}
+,{"stream_name":"stdout","time":416.089993147,"data":"\n"}
+,{"stream_name":"stdout","time":416.08999714,"data":"tests/test_rl_rollout_sync.py: 4 warnings\n"}
+,{"stream_name":"stdout","time":416.090001361,"data":"tests/test_rl_train.py: 14 warnings\n"}
+,{"stream_name":"stdout","time":416.090005787,"data":"tests/test_rl_evaluate.py: 1 warning\n"}
+,{"stream_name":"stdout","time":416.090010192,"data":"tests/test_sample_logprobs.py: 9 warnings\n"}
+,{"stream_name":"stdout","time":416.090014757,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":416.090021729,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":416.090025868,"data":"\n"}
+,{"stream_name":"stdout","time":416.090029938,"data":"tests/test_rl_train.py::test_the_largest_batches_leave_a_tenth_of_each_gpu_free\n"}
+,{"stream_name":"stdout","time":416.090034142,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.\n"}
+,{"stream_name":"stdout","time":416.090038618,"data":"    warnings.warn(\n"}
+,{"stream_name":"stdout","time":416.090042641,"data":"\n"}
+,{"stream_name":"stdout","time":416.09004689,"data":"tests/test_rl_train.py::test_the_largest_batches_leave_a_tenth_of_each_gpu_free\n"}
+,{"stream_name":"stdout","time":416.090051628,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":416.090057274,"data":"    warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":416.090061353,"data":"\n"}
+,{"stream_name":"stdout","time":416.090065594,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":416.090069811,"data":"182 passed, 31 warnings in 339.35s (0:05:39)\n"}
+,{"stream_name":"stdout","time":417.282882349,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":417.28292578,"data":"{\"rc\":0,\"ok\":true,\"last\":\"182 passed, 31 warnings in 339.35s (0:05:39)\",\"failed\":[],\"minutes\":6.9,\"part_minutes\":5.7}\n"}
+,{"stream_name":"stdout","time":417.282935459,"data":"===END===\n"}
+,{"stream_name":"stdout","time":417.285375442,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 3 KB\n"}
+,{"stream_name":"stdout","time":417.287422203,"data":"\n"}
+,{"stream_name":"stdout","time":417.287477253,"data":"$ .venv/bin/python -m rl.run train --out /kaggle/working/out/dry --model /tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987 --roll-device cuda:1 --prompts 64 --group 8 --max-tokens 512 --temperature 1.0 --num-blocks 24000 --hf-batch 512 --train-device cuda:0 --backend nanoserve --reward exact --steps 2 --lr 3e-6 --seed 2 --train-set math_l14 --prompt simple --eval-at 0,2 --math500 --sampled-at 2 --sample-temperature 1.0 --sample-top-p 0.95 --deadline-s 300 --layers 2 --eval-limit 16 --max-tokens 64 --eval-tokens 64  [6.9 min]\n"}
+,{"stream_name":"stdout","time":420.699861467,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":422.988693739,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c01:30,  3.19it/s]\rLoading weights:  76%|███████▌  | 219/290 [00:00\u003c00:00, 682.51it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 583.42it/s]\n"}
+,{"stream_name":"stdout","time":424.048324618,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c01:53,  2.55it/s]\rLoading weights:  92%|█████████▏| 267/290 [00:00\u003c00:00, 706.63it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 564.21it/s]\n"}
+,{"stream_name":"stdout","time":424.530321978,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.\n"}
+,{"stream_name":"stdout","time":424.530373762,"data":"  warnings.warn(\n"}
+,{"stream_name":"stdout","time":424.941814871,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":424.968329235,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":424.968348138,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":425.259326273,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":425.4786303,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":425.478655212,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":426.820236857,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":426.820259934,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":427.165189231,"data":"eval step 0 gsm8k: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":427.548069832,"data":"eval step 0 math500: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":432.217157175,"data":"\rFetching 7 files:   0%|          | 0/7 [00:00\u003c?, ?it/s]\rFetching 7 files:  29%|██▊       | 2/7 [00:00\u003c00:00, 16.90it/s]\rFetching 7 files: 100%|██████████| 7/7 [00:00\u003c00:00,  7.67it/s]\rFetching 7 files: 100%|██████████| 7/7 [00:00\u003c00:00,  8.04it/s]\n"}
+,{"stream_name":"stdout","time":433.582238242,"data":"\rFetching 8 files:   0%|          | 0/8 [00:00\u003c?, ?it/s]\rFetching 8 files:  25%|██▌       | 2/8 [00:00\u003c00:00, 16.91it/s]\rFetching 8 files: 100%|██████████| 8/8 [00:00\u003c00:00, 10.20it/s]\rFetching 8 files: 100%|██████████| 8/8 [00:00\u003c00:00, 10.50it/s]\n"}
+,{"stream_name":"stdout","time":434.591421389,"data":"\rFetching 21 files:   0%|          | 0/21 [00:00\u003c?, ?it/s]\rFetching 21 files:   5%|▍         | 1/21 [00:00\u003c00:02,  7.43it/s]\rFetching 21 files:  48%|████▊     | 10/21 [00:00\u003c00:00, 42.13it/s]\rFetching 21 files:  86%|████████▌ | 18/21 [00:00\u003c00:00, 51.69it/s]\rFetching 21 files: 100%|██████████| 21/21 [00:00\u003c00:00, 52.08it/s]\n"}
+,{"stream_name":"stdout","time":434.925412444,"data":"step 0 reward 0.000 acc 0.000 len 64 roll 3.2s train 4.1s sync 0.07s\n"}
+,{"stream_name":"stdout","time":437.581471254,"data":"step 1 reward 0.000 acc 0.000 len 64 roll 2.5s train 0.1s sync 0.10s\n"}
+,{"stream_name":"stdout","time":437.937229562,"data":"eval step 2 gsm8k: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":438.305501413,"data":"eval step 2 math500: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":438.921912687,"data":"eval step 2 gsm8k_sampled: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":439.533225876,"data":"eval step 2 math500_sampled: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":440.710911801,"data":"===RESULT dry===\n"}
+,{"stream_name":"stdout","time":440.71094294,"data":"{\"rc\":0,\"gpu_left_after\":\"\",\"smi_start\":\"2027/01/02 08:06:40.765\",\"smi_end\":\"2027/01/02 08:07:04.155\",\"minutes\":7.3,\"part_minutes\":0.4,\"steps\":2,\"evals\":[[0,\"gsm8k\",0.0,1.0],[0,\"math500\",0.0,1.0],[2,\"gsm8k\",0.0,1.0],[2,\"gsm8k_sampled\",1.0,0.95],[2,\"math500\",0.0,1.0],[2,\"math500_sampled\",1.0,0.95]]}\n"}
+,{"stream_name":"stdout","time":440.710950571,"data":"===END===\n"}
+,{"stream_name":"stdout","time":440.715160691,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 5 KB\n"}
+,{"stream_name":"stdout","time":440.715228208,"data":"\n"}
+,{"stream_name":"stdout","time":440.715236814,"data":"$ .venv/bin/python -m rl.run train --out /kaggle/working/out/train --model /tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987 --roll-device cuda:1 --prompts 64 --group 8 --max-tokens 512 --temperature 1.0 --num-blocks 24000 --hf-batch 512 --train-device cuda:0 --backend nanoserve --reward exact --steps 100 --lr 3e-6 --seed 2 --train-set math_l14 --prompt simple --eval-at 0,100 --math500 --sampled-at 100 --sample-temperature 1.0 --sample-top-p 0.95 --deadline-s 11700  [7.3 min]\n"}
+,{"stream_name":"stdout","time":444.210987072,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":446.387000007,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c01:25,  3.37it/s]\rLoading weights:  88%|████████▊ | 255/290 [00:00\u003c00:00, 818.69it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 675.36it/s]\n"}
+,{"stream_name":"stdout","time":447.514315533,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c02:00,  2.40it/s]\rLoading weights:  91%|█████████ | 263/290 [00:00\u003c00:00, 670.40it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 528.82it/s]\n"}
+,{"stream_name":"stdout","time":448.37335341,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.\n"}
+,{"stream_name":"stdout","time":448.373378242,"data":"  warnings.warn(\n"}
+,{"stream_name":"stdout","time":448.902132412,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":449.209199128,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":449.209222821,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":449.537819092,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":454.561435411,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":454.561464605,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":455.939296716,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":455.939319058,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":500.496557695,"data":"eval step 0 gsm8k: 0.3753 [0.3495, 0.4003]\n"}
+,{"stream_name":"stdout","time":534.998029608,"data":"eval step 0 math500: 0.1460 [0.1160, 0.1760]\n"}
+,{"stream_name":"stdout","time":567.733277337,"data":"\rFetching 7 files:   0%|          | 0/7 [00:00\u003c?, ?it/s]\rFetching 7 files: 100%|██████████| 7/7 [00:00\u003c00:00, 1467.57it/s]\n"}
+,{"stream_name":"stdout","time":568.051626893,"data":"\rFetching 8 files:   0%|          | 0/8 [00:00\u003c?, ?it/s]\rFetching 8 files: 100%|██████████| 8/8 [00:00\u003c00:00, 1396.76it/s]\n"}
+,{"stream_name":"stdout","time":568.453386737,"data":"\rFetching 21 files:   0%|          | 0/21 [00:00\u003c?, ?it/s]\rFetching 21 files: 100%|██████████| 21/21 [00:00\u003c00:00, 1484.68it/s]\n"}
+,{"stream_name":"stdout","time":569.271342688,"data":"/tmp/nanoserve/rl/train.py:309: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\n"}
+,{"stream_name":"stdout","time":569.271367832,"data":"Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)\n"}
+,{"stream_name":"stdout","time":569.271373415,"data":"  tot[\"loss\"] += float(loss)\n"}
+,{"stream_name":"stdout","time":586.344554909,"data":"step 0 reward 0.064 acc 0.064 len 288 roll 32.3s train 18.8s sync 0.21s\n"}
+,{"stream_name":"stdout","time":649.614242242,"data":"step 1 reward 0.111 acc 0.111 len 292 roll 32.7s train 30.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":715.489473753,"data":"step 2 reward 0.141 acc 0.141 len 293 roll 35.4s train 30.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":782.652718575,"data":"step 3 reward 0.170 acc 0.170 len 319 roll 33.6s train 33.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":854.116184086,"data":"step 4 reward 0.205 acc 0.205 len 336 roll 39.0s train 32.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":930.405232975,"data":"step 5 reward 0.172 acc 0.172 len 375 roll 41.9s train 34.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1026.877705338,"data":"step 6 reward 0.248 acc 0.248 len 347 roll 40.9s train 55.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1117.423960431,"data":"step 7 reward 0.289 acc 0.289 len 389 roll 39.6s train 50.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1205.778040903,"data":"step 8 reward 0.287 acc 0.287 len 395 roll 42.7s train 45.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1286.420627479,"data":"step 9 reward 0.330 acc 0.330 len 382 roll 36.8s train 43.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1379.040349403,"data":"step 10 reward 0.354 acc 0.354 len 381 roll 41.6s train 50.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1472.184453676,"data":"step 11 reward 0.297 acc 0.297 len 375 roll 46.2s train 46.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1556.629691219,"data":"step 12 reward 0.297 acc 0.297 len 385 roll 39.3s train 44.9s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1639.223509664,"data":"step 13 reward 0.324 acc 0.324 len 370 roll 39.5s train 42.8s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1713.774265138,"data":"step 14 reward 0.305 acc 0.305 len 366 roll 37.3s train 37.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1777.873688272,"data":"step 15 reward 0.326 acc 0.326 len 347 roll 35.8s train 28.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1853.768228811,"data":"step 16 reward 0.389 acc 0.389 len 327 roll 36.2s train 39.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1927.098897127,"data":"step 17 reward 0.254 acc 0.254 len 345 roll 40.5s train 32.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1996.447062421,"data":"step 18 reward 0.350 acc 0.350 len 329 roll 36.3s train 32.8s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2064.582987686,"data":"step 19 reward 0.449 acc 0.449 len 299 roll 32.2s train 35.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2138.95694529,"data":"step 20 reward 0.326 acc 0.326 len 329 roll 36.1s train 38.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2213.881005053,"data":"step 21 reward 0.359 acc 0.359 len 318 roll 37.9s train 36.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2286.711833837,"data":"step 22 reward 0.326 acc 0.326 len 319 roll 35.1s train 37.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2362.645266295,"data":"step 23 reward 0.400 acc 0.400 len 296 roll 32.0s train 43.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2432.303153435,"data":"step 24 reward 0.268 acc 0.268 len 345 roll 37.4s train 31.9s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2506.892911275,"data":"step 25 reward 0.342 acc 0.342 len 325 roll 36.2s train 38.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2577.995756623,"data":"step 26 reward 0.359 acc 0.359 len 296 roll 34.1s train 36.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2645.254679457,"data":"step 27 reward 0.385 acc 0.385 len 311 roll 31.7s train 35.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2722.095987388,"data":"step 28 reward 0.365 acc 0.365 len 314 roll 35.5s train 41.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2802.803123549,"data":"step 29 reward 0.418 acc 0.418 len 312 roll 36.9s train 43.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2881.846248649,"data":"step 30 reward 0.396 acc 0.396 len 314 roll 32.7s train 46.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":2959.461285781,"data":"step 31 reward 0.275 acc 0.275 len 334 roll 34.3s train 43.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3038.306126689,"data":"step 32 reward 0.441 acc 0.441 len 326 roll 35.3s train 43.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3112.597275518,"data":"step 33 reward 0.289 acc 0.289 len 339 roll 39.3s train 34.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3190.388791584,"data":"step 34 reward 0.365 acc 0.365 len 326 roll 37.3s train 40.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3266.906232487,"data":"step 35 reward 0.381 acc 0.381 len 322 roll 34.9s train 41.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3338.852396352,"data":"step 36 reward 0.248 acc 0.248 len 353 roll 34.4s train 37.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3409.299737111,"data":"step 37 reward 0.418 acc 0.418 len 312 roll 32.2s train 38.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3494.665429391,"data":"step 38 reward 0.350 acc 0.350 len 333 roll 35.0s train 50.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3560.695853626,"data":"step 39 reward 0.467 acc 0.467 len 315 roll 32.6s train 33.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3636.484220085,"data":"step 40 reward 0.443 acc 0.443 len 323 roll 32.3s train 43.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3707.482147664,"data":"step 41 reward 0.406 acc 0.406 len 309 roll 34.3s train 36.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3785.567317163,"data":"step 42 reward 0.359 acc 0.359 len 332 roll 35.4s train 42.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3860.630892153,"data":"step 43 reward 0.344 acc 0.344 len 350 roll 39.6s train 35.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":3935.673528658,"data":"step 44 reward 0.309 acc 0.309 len 358 roll 37.1s train 37.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4021.233942126,"data":"step 45 reward 0.332 acc 0.332 len 364 roll 40.3s train 45.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4095.229266969,"data":"step 46 reward 0.385 acc 0.385 len 317 roll 32.5s train 41.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4171.018400036,"data":"step 47 reward 0.371 acc 0.371 len 353 roll 35.5s train 40.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4252.729032167,"data":"step 48 reward 0.350 acc 0.350 len 350 roll 39.2s train 42.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4330.644356149,"data":"step 49 reward 0.441 acc 0.441 len 324 roll 32.7s train 44.9s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4408.35058608,"data":"step 50 reward 0.312 acc 0.312 len 336 roll 36.2s train 41.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4477.530313342,"data":"step 51 reward 0.377 acc 0.377 len 325 roll 35.5s train 33.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4549.808137975,"data":"step 52 reward 0.346 acc 0.346 len 336 roll 34.5s train 37.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4623.069916766,"data":"step 53 reward 0.336 acc 0.336 len 337 roll 36.9s train 36.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4689.001967813,"data":"step 54 reward 0.365 acc 0.365 len 318 roll 33.2s train 32.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4767.74213251,"data":"step 55 reward 0.365 acc 0.365 len 327 roll 39.3s train 39.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4854.87464251,"data":"step 56 reward 0.344 acc 0.344 len 337 roll 40.1s train 46.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4924.554286194,"data":"step 57 reward 0.367 acc 0.367 len 303 roll 35.4s train 34.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":4987.539855074,"data":"step 58 reward 0.371 acc 0.371 len 325 roll 34.6s train 28.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5076.242965521,"data":"step 59 reward 0.318 acc 0.318 len 322 roll 39.7s train 48.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5148.048859125,"data":"step 60 reward 0.369 acc 0.369 len 334 roll 38.9s train 32.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5222.960071599,"data":"step 61 reward 0.340 acc 0.340 len 342 roll 34.1s train 40.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5295.507699575,"data":"step 62 reward 0.367 acc 0.367 len 334 roll 38.4s train 33.9s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5376.554362138,"data":"step 63 reward 0.416 acc 0.416 len 305 roll 36.3s train 44.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5443.42457937,"data":"step 64 reward 0.377 acc 0.377 len 341 roll 36.5s train 30.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5519.683287083,"data":"step 65 reward 0.418 acc 0.418 len 330 roll 33.7s train 42.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5590.732907891,"data":"step 66 reward 0.400 acc 0.400 len 324 roll 32.1s train 38.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5667.500398043,"data":"step 67 reward 0.404 acc 0.404 len 343 roll 38.0s train 38.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5736.377692833,"data":"step 68 reward 0.332 acc 0.332 len 353 roll 37.9s train 30.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5806.453316298,"data":"step 69 reward 0.387 acc 0.387 len 337 roll 38.0s train 31.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5887.730518079,"data":"step 70 reward 0.262 acc 0.262 len 349 roll 39.3s train 41.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":5967.189065687,"data":"step 71 reward 0.334 acc 0.334 len 347 roll 37.3s train 41.9s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6041.197596551,"data":"step 72 reward 0.291 acc 0.291 len 342 roll 35.8s train 37.9s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6110.235498075,"data":"step 73 reward 0.342 acc 0.342 len 337 roll 34.4s train 34.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6190.202170446,"data":"step 74 reward 0.383 acc 0.383 len 338 roll 38.1s train 41.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6256.975692097,"data":"step 75 reward 0.367 acc 0.367 len 317 roll 33.5s train 33.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6334.447862877,"data":"step 76 reward 0.426 acc 0.426 len 317 roll 34.7s train 42.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6413.686078944,"data":"step 77 reward 0.369 acc 0.369 len 361 roll 39.8s train 39.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6488.429517371,"data":"step 78 reward 0.338 acc 0.338 len 350 roll 38.0s train 36.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6562.129507374,"data":"step 79 reward 0.465 acc 0.465 len 335 roll 32.9s train 40.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6641.964861432,"data":"step 80 reward 0.330 acc 0.330 len 352 roll 41.9s train 37.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6708.073739015,"data":"step 81 reward 0.410 acc 0.410 len 319 roll 32.4s train 33.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6781.102835735,"data":"step 82 reward 0.447 acc 0.447 len 323 roll 35.3s train 37.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6847.024630391,"data":"step 83 reward 0.410 acc 0.410 len 318 roll 33.2s train 32.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6927.104444002,"data":"step 84 reward 0.436 acc 0.436 len 323 roll 34.2s train 45.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":6995.950339913,"data":"step 85 reward 0.381 acc 0.381 len 326 roll 37.2s train 31.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7067.101730569,"data":"step 86 reward 0.398 acc 0.398 len 337 roll 37.2s train 33.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7143.57665216,"data":"step 87 reward 0.342 acc 0.342 len 349 roll 37.2s train 39.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7218.396660061,"data":"step 88 reward 0.449 acc 0.449 len 322 roll 37.1s train 37.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7294.564463573,"data":"step 89 reward 0.369 acc 0.369 len 340 roll 36.2s train 39.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7371.994914066,"data":"step 90 reward 0.395 acc 0.395 len 356 roll 35.9s train 41.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7451.777035296,"data":"step 91 reward 0.387 acc 0.387 len 335 roll 37.9s train 41.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7521.197502139,"data":"step 92 reward 0.432 acc 0.432 len 342 roll 35.6s train 33.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7595.401749752,"data":"step 93 reward 0.340 acc 0.340 len 360 roll 37.9s train 36.0s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7672.601266994,"data":"step 94 reward 0.496 acc 0.496 len 325 roll 33.5s train 43.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7748.423976047,"data":"step 95 reward 0.406 acc 0.406 len 331 roll 35.3s train 40.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7819.787437309,"data":"step 96 reward 0.346 acc 0.346 len 338 roll 33.9s train 37.2s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7883.79132046,"data":"step 97 reward 0.395 acc 0.395 len 344 roll 35.3s train 28.4s sync 0.29s\n"}
+,{"stream_name":"stdout","time":7959.592524339,"data":"step 98 reward 0.357 acc 0.357 len 344 roll 36.7s train 38.8s sync 0.29s\n"}
+,{"stream_name":"stdout","time":8029.023171711,"data":"step 99 reward 0.418 acc 0.418 len 317 roll 35.5s train 33.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":8097.528856442,"data":"eval step 100 gsm8k: 0.4776 [0.4519, 0.5049]\n"}
+,{"stream_name":"stdout","time":8137.211373126,"data":"eval step 100 math500: 0.2580 [0.2200, 0.2960]\n"}
+,{"stream_name":"stdout","time":8282.3698249,"data":"eval step 100 gsm8k_sampled: 0.4466 [0.4200, 0.4716]\n"}
+,{"stream_name":"stdout","time":8362.385181674,"data":"eval step 100 math500_sampled: 0.2900 [0.2520, 0.3320]\n"}
+,{"stream_name":"stdout","time":8363.678669416,"data":"===RESULT train 1/2===\n"}
+,{"stream_name":"stdout","time":8363.678700086,"data":"{\"rc\":0,\"gpu_left_after\":\"\",\"smi_start\":\"2027/01/02 08:07:04.193\",\"smi_end\":\"2027/01/02 10:19:07.118\",\"minutes\":139.4,\"part_minutes\":132.0,\"seed\":2,\"deadline_s\":11700,\"steps\":100,\"evals\":[{\"step\":0,\"set\":\"gsm8k\",\"temperature\":0.0,\"top_p\":1.0,\"accuracy\":0.3752843062926459,\"ci95\":[0.34950720242608035,0.400303260045489],\"n\":1319,\"mean_len\":153.25094768764217,\"boxed_rate\":0.008339651250947688,\"seconds\":49.93299508300004},{\"step\":0,\"set\":\"math500\",\"temperature\":0.0,\"top_p\":1.0,\"accuracy\":0.146,\"ci95\":[0.116,0.176],\"n\":500,\"mean_len\":276.414,\"boxed_rate\":0.428,\"seconds\":33.88787362100004},{\"step\":100,\"set\":\"gsm8k\",\"temperature\":0.0,\"top_p\":1.0,\"accuracy\":0.47763457164518575,\"ci95\":[0.4518574677786202,0.5049279757391963],\"n\":1319,\"mean_len\":258.5921152388173,\"boxed_rate\":0.9787717968157695,\"seconds\":66.79714695499933},{\"step\":100,\"set\":\"math500\",\"temperature\":0.0,\"top_p\":1.0,\"accuracy\":0.258,\"c\n"}
+,{"stream_name":"stdout","time":8363.678720064,"data":"===END===\n"}
+,{"stream_name":"stdout","time":8363.678730423,"data":"===RESULT train 2/2===\n"}
+,{"stream_name":"stdout","time":8363.678733674,"data":"i95\":[0.22,0.296],\"n\":500,\"mean_len\":360.878,\"boxed_rate\":0.69,\"seconds\":39.039061131999915},{\"step\":100,\"set\":\"gsm8k_sampled\",\"temperature\":1.0,\"top_p\":0.95,\"accuracy\":0.44655041698256254,\"ci95\":[0.4200151630022744,0.4715693707354056],\"n\":1319,\"mean_len\":258.0917361637604,\"boxed_rate\":0.9757391963608795,\"seconds\":143.45123705399965},{\"step\":100,\"set\":\"math500_sampled\",\"temperature\":1.0,\"top_p\":0.95,\"accuracy\":0.29,\"ci95\":[0.252,0.332],\"n\":500,\"mean_len\":357.892,\"boxed_rate\":0.724,\"seconds\":79.36782245500035}]}\n"}
+,{"stream_name":"stdout","time":8363.678738703,"data":"===END===\n"}
+,{"stream_name":"stdout","time":8363.819951587,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 158 KB\n"}
+,{"stream_name":"stdout","time":8364.485164219,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 158 KB\n"}
+,{"stream_name":"stdout","time":8364.485185136,"data":"\n"}
+,{"stream_name":"stdout","time":8364.485189905,"data":"ALL DONE in 139.4 min; bundle at /kaggle/working/nanoserve_rl_dp1.tar.gz\n"}
+,{"stream_name":"stderr","time":8366.767664277,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":8366.767688542,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":8367.078226385,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":8367.078248999,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":8368.308973071,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":8369.407880743,"data":"[NbConvertApp] Writing 345176 bytes to __results__.html\n"}
+]

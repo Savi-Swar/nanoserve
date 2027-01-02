@@ -1,0 +1,206 @@
+[{"stream_name":"stdout","time":1.539829547,"data":"unset UV_BREAK_SYSTEM_PACKAGES=false\n"}
+,{"stream_name":"stdout","time":1.53987578,"data":"unset UV_BUILD_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.539881074,"data":"unset UV_CONSTRAINT=\n"}
+,{"stream_name":"stdout","time":1.539883654,"data":"unset UV_INSTALL_DIR=/usr/local/bin\n"}
+,{"stream_name":"stdout","time":1.539886187,"data":"unset UV_SYSTEM_PYTHON=true\n"}
+,{"stream_name":"stdout","time":1.54301442,"data":"\n"}
+,{"stream_name":"stdout","time":1.543031981,"data":"$ nvidia-smi; nvidia-smi topo -m  [0.0 min]\n"}
+,{"stream_name":"stdout","time":1.5798602430000002,"data":"Sat Jan  2 01:47:55 2027       \n"}
+,{"stream_name":"stdout","time":1.579878144,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.5798831660000001,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.579887091,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.579891087,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.579894902,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.579898364,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.5799017389999999,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.634740264,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.634760193,"data":"| N/A   55C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.634765614,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.634769768,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.634774208,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.634778359,"data":"| N/A   55C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.634781932,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.6347854229999998,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.635616963,"data":"\n"}
+,{"stream_name":"stdout","time":1.6356299970000001,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.635634501,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.6356395209999999,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.6356445960000001,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.635649945,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.6371411120000001,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.63716135,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.994401593,"data":"\t\u001b[4mGPU0\tGPU1\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\n"}
+,{"stream_name":"stdout","time":2.006203996,"data":"GPU0\t X \tPHB\t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":2.006246838,"data":"GPU1\tPHB\t X \t0-3\t0\t\tN/A\n"}
+,{"stream_name":"stdout","time":2.006253646,"data":"\n"}
+,{"stream_name":"stdout","time":2.006257453,"data":"Legend:\n"}
+,{"stream_name":"stdout","time":2.006261139,"data":"\n"}
+,{"stream_name":"stdout","time":2.006264758,"data":"  X    = Self\n"}
+,{"stream_name":"stdout","time":2.006270728,"data":"  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n"}
+,{"stream_name":"stdout","time":2.006278019,"data":"  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n"}
+,{"stream_name":"stdout","time":2.006280615,"data":"  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n"}
+,{"stream_name":"stdout","time":2.006283276,"data":"  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n"}
+,{"stream_name":"stdout","time":2.006285859,"data":"  PIX  = Connection traversing at most a single PCIe bridge\n"}
+,{"stream_name":"stdout","time":2.006288477,"data":"  NV#  = Connection traversing a bonded set of # NVLinks\n"}
+,{"stream_name":"stdout","time":2.059732106,"data":"\n"}
+,{"stream_name":"stdout","time":2.059751068,"data":"$ nproc; free -g; df -h / /tmp /kaggle/working  [0.0 min]\n"}
+,{"stream_name":"stdout","time":2.066753038,"data":"4\n"}
+,{"stream_name":"stdout","time":2.095472019,"data":"               total        used        free      shared  buff/cache   available\n"}
+,{"stream_name":"stdout","time":2.095501743,"data":"Mem:              31           1          25           0           4          30\n"}
+,{"stream_name":"stdout","time":2.095507494,"data":"Swap:              0           0           0\n"}
+,{"stream_name":"stdout","time":2.103254079,"data":"Filesystem      Size  Used Avail Use% Mounted on\n"}
+,{"stream_name":"stdout","time":2.103268022,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":2.103272544,"data":"overlay         8.0T  5.6T  2.5T  70% /\n"}
+,{"stream_name":"stdout","time":2.103276595,"data":"/dev/loop2       20G  144K   20G   1% /kaggle/working\n"}
+,{"stream_name":"stdout","time":2.124714996,"data":"\n"}
+,{"stream_name":"stdout","time":2.124728754,"data":"$ /usr/bin/python3 -m pip install -q uv  [0.0 min]\n"}
+,{"stream_name":"stdout","time":8.855072358,"data":"\n"}
+,{"stream_name":"stdout","time":8.855108954,"data":"$ rm -rf /tmp/nanoserve \u0026\u0026 git clone -q https://github.com/Savi-Swar/nanoserve.git /tmp/nanoserve  [0.1 min]\n"}
+,{"stream_name":"stdout","time":11.27471973,"data":"\n"}
+,{"stream_name":"stdout","time":11.274744053,"data":"$ git checkout -q be2ac00f150d98227031076161c98087779c93ec \u0026\u0026 git log --oneline -1  [0.2 min]\n"}
+,{"stream_name":"stdout","time":11.682175039,"data":"be2ac00f D-P-1 addendum: what a tied step does, and the restart order\n"}
+,{"stream_name":"stdout","time":11.691489293,"data":"\n"}
+,{"stream_name":"stdout","time":11.691509317,"data":"$ uv sync -q --frozen --python 3.12  [0.2 min]\n"}
+,{"stream_name":"stdout","time":63.69844984,"data":"\n"}
+,{"stream_name":"stdout","time":63.698485245,"data":"$ uv pip install -q --python .venv/bin/python pyarrow==27.0.0  [1.0 min]\n"}
+,{"stream_name":"stdout","time":73.450708831,"data":"\n"}
+,{"stream_name":"stdout","time":73.450742278,"data":"$ .venv/bin/python -c 'from rl import data; print(len(data.gsm8k(\"train\")), len(data.gsm8k(\"test\")), len(data.math500()), len(data.math_l14()))'  [1.2 min]\n"}
+,{"stream_name":"stdout","time":74.296520465,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":75.445418567,"data":"7473 1319 500 8139\n"}
+,{"stream_name":"stdout","time":81.717206294,"data":"===RESULT setup===\n"}
+,{"stream_name":"stdout","time":81.717250216,"data":"{\"sha\":\"be2ac00f150d98227031076161c98087779c93ec\",\"sha_pinned\":\"be2ac00f150d98227031076161c98087779c93ec\",\"seed\":\"0\",\"dirty\":\"\",\"rc_uv\":0,\"rc_clone\":0,\"rc_checkout\":0,\"rc_sync\":0,\"rc_pyarrow\":0,\"rc_model\":0,\"rc_data\":0,\"torch\":\"2.15.0+cu132\",\"triton\":\"3.9.0\",\"transformers\":\"5.25.1\",\"gpu\":\"Tesla T4\",\"gpus\":\"2\",\"model_path\":\"/tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987\",\"revision_in_path\":true,\"model_dl_s\":17,\"minutes\":1.3}\n"}
+,{"stream_name":"stdout","time":81.717262296,"data":"===END===\n"}
+,{"stream_name":"stdout","time":81.72008497,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":81.720098945,"data":"\n"}
+,{"stream_name":"stdout","time":81.720103788,"data":"$ .venv/bin/python -m pytest -q -rfEs tests/test_rl_tasks_grpo.py tests/test_rl_rollout_sync.py tests/test_rl_train.py tests/test_rl_evaluate.py tests/test_rl_data.py tests/test_batched_sampling.py tests/test_sample_logprobs.py tests/test_rl_dp1_run.py tests/test_rl_dp1_t4.py  [1.3 min]\n"}
+,{"stream_name":"stdout","time":115.661722291,"data":"........................................................................ [ 44%]\n"}
+,{"stream_name":"stdout","time":224.805552449,"data":"........................................................................ [ 88%]\n"}
+,{"stream_name":"stdout","time":300.892447076,"data":"...................                                                      [100%]\n"}
+,{"stream_name":"stdout","time":300.892479377,"data":"=============================== warnings summary ===============================\n"}
+,{"stream_name":"stdout","time":300.892489092,"data":"tests/test_rl_tasks_grpo.py::test_at_ratio_one_the_loss_is_minus_advantage_times_tokens_over_norm\n"}
+,{"stream_name":"stdout","time":300.892494279,"data":"  /tmp/nanoserve/tests/test_rl_tasks_grpo.py:168: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\n"}
+,{"stream_name":"stdout","time":300.892499542,"data":"  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)\n"}
+,{"stream_name":"stdout","time":300.892505514,"data":"    assert float(loss) == pytest.approx(-0.05)\n"}
+,{"stream_name":"stdout","time":300.89250985,"data":"\n"}
+,{"stream_name":"stdout","time":300.892514562,"data":"tests/test_rl_rollout_sync.py: 4 warnings\n"}
+,{"stream_name":"stdout","time":300.892519014,"data":"tests/test_rl_train.py: 10 warnings\n"}
+,{"stream_name":"stdout","time":300.892524067,"data":"tests/test_rl_evaluate.py: 1 warning\n"}
+,{"stream_name":"stdout","time":300.892529348,"data":"tests/test_sample_logprobs.py: 9 warnings\n"}
+,{"stream_name":"stdout","time":300.892533904,"data":"  /tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":300.892551539,"data":"    return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":300.892563987,"data":"\n"}
+,{"stream_name":"stdout","time":300.892567502,"data":"-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"}
+,{"stream_name":"stdout","time":300.892570967,"data":"163 passed, 25 warnings in 218.12s (0:03:38)\n"}
+,{"stream_name":"stdout","time":301.961826243,"data":"===RESULT tests===\n"}
+,{"stream_name":"stdout","time":301.96185585,"data":"{\"rc\":0,\"ok\":true,\"last\":\"163 passed, 25 warnings in 218.12s (0:03:38)\",\"failed\":[],\"minutes\":5.0,\"part_minutes\":3.7}\n"}
+,{"stream_name":"stdout","time":301.961860301,"data":"===END===\n"}
+,{"stream_name":"stdout","time":301.964293517,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 2 KB\n"}
+,{"stream_name":"stdout","time":301.966401774,"data":"\n"}
+,{"stream_name":"stdout","time":301.966427282,"data":"$ .venv/bin/python -m rl.run train --out /kaggle/working/out/dry --model /tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987 --roll-device cuda:1 --prompts 64 --group 8 --max-tokens 512 --temperature 1.0 --num-blocks 24000 --hf-batch 512 --train-device cuda:0 --backend nanoserve --reward exact --steps 2 --lr 3e-6 --seed 0 --train-set math_l14 --prompt simple --eval-at 0,2 --math500 --sampled-at 2 --sample-temperature 1.0 --sample-top-p 0.95 --deadline-s 300 --layers 2 --eval-limit 16 --max-tokens 64 --eval-tokens 64  [5.0 min]\n"}
+,{"stream_name":"stdout","time":305.538188614,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":307.770676593,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c01:27,  3.30it/s]\rLoading weights:  81%|████████▏ | 236/290 [00:00\u003c00:00, 755.41it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 636.50it/s]\n"}
+,{"stream_name":"stdout","time":308.810313387,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c01:34,  3.05it/s]\rLoading weights:  80%|████████  | 232/290 [00:00\u003c00:00, 685.38it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 591.28it/s]\n"}
+,{"stream_name":"stdout","time":309.325008423,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.\n"}
+,{"stream_name":"stdout","time":309.325046409,"data":"  warnings.warn(\n"}
+,{"stream_name":"stdout","time":309.699877697,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":309.733135929,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":309.73316024,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":310.028284222,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":311.73551487,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":311.735589459,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":313.697781315,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":313.697816118,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":314.039950552,"data":"eval step 0 gsm8k: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":314.42459196,"data":"eval step 0 math500: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":317.823708649,"data":"\rFetching 7 files:   0%|          | 0/7 [00:00\u003c?, ?it/s]\rFetching 7 files:  43%|████▎     | 3/7 [00:00\u003c00:00, 21.49it/s]\rFetching 7 files: 100%|██████████| 7/7 [00:00\u003c00:00, 12.64it/s]\rFetching 7 files: 100%|██████████| 7/7 [00:00\u003c00:00, 13.32it/s]\n"}
+,{"stream_name":"stdout","time":318.526603767,"data":"\rFetching 8 files:   0%|          | 0/8 [00:00\u003c?, ?it/s]\rFetching 8 files: 100%|██████████| 8/8 [00:00\u003c00:00, 20.26it/s]\rFetching 8 files: 100%|██████████| 8/8 [00:00\u003c00:00, 20.22it/s]\n"}
+,{"stream_name":"stdout","time":319.097198901,"data":"\rFetching 21 files:   0%|          | 0/21 [00:00\u003c?, ?it/s]\rFetching 21 files:  43%|████▎     | 9/21 [00:00\u003c00:00, 75.81it/s]\rFetching 21 files:  86%|████████▌ | 18/21 [00:00\u003c00:00, 75.90it/s]\rFetching 21 files: 100%|██████████| 21/21 [00:00\u003c00:00, 83.14it/s]\n"}
+,{"stream_name":"stdout","time":319.428296603,"data":"step 0 reward 0.000 acc 0.000 len 64 roll 2.5s train 2.4s sync 0.07s\n"}
+,{"stream_name":"stdout","time":321.924069017,"data":"step 1 reward 0.000 acc 0.000 len 64 roll 2.3s train 0.1s sync 0.10s\n"}
+,{"stream_name":"stdout","time":322.278517744,"data":"eval step 2 gsm8k: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":322.648651699,"data":"eval step 2 math500: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":323.262229218,"data":"eval step 2 gsm8k_sampled: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":323.856012205,"data":"eval step 2 math500_sampled: 0.0000 [0.0000, 0.0000]\n"}
+,{"stream_name":"stdout","time":325.033892179,"data":"===RESULT dry===\n"}
+,{"stream_name":"stdout","time":325.033928883,"data":"{\"rc\":0,\"gpu_left_after\":\"\",\"smi_start\":\"2027/01/02 01:52:55.466\",\"smi_end\":\"2027/01/02 01:53:18.500\",\"minutes\":5.4,\"part_minutes\":0.4,\"steps\":2,\"evals\":[[0,\"gsm8k\",0.0,1.0],[0,\"math500\",0.0,1.0],[2,\"gsm8k\",0.0,1.0],[2,\"gsm8k_sampled\",1.0,0.95],[2,\"math500\",0.0,1.0],[2,\"math500_sampled\",1.0,0.95]]}\n"}
+,{"stream_name":"stdout","time":325.033937307,"data":"===END===\n"}
+,{"stream_name":"stdout","time":325.037862166,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 5 KB\n"}
+,{"stream_name":"stdout","time":325.037971796,"data":"\n"}
+,{"stream_name":"stdout","time":325.037984229,"data":"$ .venv/bin/python -m rl.run train --out /kaggle/working/out/train --model /tmp/hf/models--Qwen--Qwen2.5-0.5B/snapshots/060db6499f32faf8b98477b0a26969ef7d8b9987 --roll-device cuda:1 --prompts 64 --group 8 --max-tokens 512 --temperature 1.0 --num-blocks 24000 --hf-batch 512 --train-device cuda:0 --backend nanoserve --reward exact --steps 100 --lr 3e-6 --seed 0 --train-set math_l14 --prompt simple --eval-at 0,100 --math500 --sampled-at 100 --sample-temperature 1.0 --sample-top-p 0.95 --deadline-s 11700  [5.4 min]\n"}
+,{"stream_name":"stdout","time":328.505866485,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":330.752271319,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c01:08,  4.23it/s]\rLoading weights:  72%|███████▏  | 208/290 [00:00\u003c00:00, 761.24it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 678.56it/s]\n"}
+,{"stream_name":"stdout","time":331.883321664,"data":"\rLoading weights:   0%|          | 0/290 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/290 [00:00\u003c02:23,  2.02it/s]\rLoading weights: 100%|██████████| 290/290 [00:00\u003c00:00, 497.94it/s]\n"}
+,{"stream_name":"stdout","time":332.693520031,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.\n"}
+,{"stream_name":"stdout","time":332.693547142,"data":"  warnings.warn(\n"}
+,{"stream_name":"stdout","time":333.498222607,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":333.498251165,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":333.831733074,"data":"[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":337.864294409,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.\n"}
+,{"stream_name":"stdout","time":337.864321409,"data":"  warn_once(FP_FUSION_DEFAULT_WARNING)\n"}
+,{"stream_name":"stdout","time":339.257649536,"data":"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.\n"}
+,{"stream_name":"stdout","time":339.257678871,"data":"  return forward_call(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":381.026328438,"data":"eval step 0 gsm8k: 0.3753 [0.3495, 0.4003]\n"}
+,{"stream_name":"stdout","time":414.21333034,"data":"eval step 0 math500: 0.1460 [0.1160, 0.1760]\n"}
+,{"stream_name":"stdout","time":446.5031838,"data":"\rFetching 7 files:   0%|          | 0/7 [00:00\u003c?, ?it/s]\rFetching 7 files: 100%|██████████| 7/7 [00:00\u003c00:00, 1271.94it/s]\n"}
+,{"stream_name":"stdout","time":446.637057989,"data":"\rFetching 8 files:   0%|          | 0/8 [00:00\u003c?, ?it/s]\rFetching 8 files: 100%|██████████| 8/8 [00:00\u003c00:00, 1376.37it/s]\n"}
+,{"stream_name":"stdout","time":446.822762012,"data":"\rFetching 21 files:   0%|          | 0/21 [00:00\u003c?, ?it/s]\rFetching 21 files: 100%|██████████| 21/21 [00:00\u003c00:00, 1383.11it/s]\n"}
+,{"stream_name":"stdout","time":447.680387314,"data":"/tmp/nanoserve/rl/train.py:309: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\n"}
+,{"stream_name":"stdout","time":447.680419834,"data":"Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)\n"}
+,{"stream_name":"stdout","time":447.680448723,"data":"  tot[\"loss\"] += float(loss)\n"}
+,{"stream_name":"stdout","time":468.409277492,"data":"step 0 reward 0.074 acc 0.074 len 266 roll 32.0s train 21.9s sync 0.21s\n"}
+,{"stream_name":"stdout","time":517.857400045,"data":"step 1 reward 0.062 acc 0.062 len 236 roll 29.6s train 19.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":583.064921222,"data":"step 2 reward 0.166 acc 0.166 len 263 roll 29.3s train 35.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":645.932384772,"data":"step 3 reward 0.172 acc 0.172 len 249 roll 31.1s train 31.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":707.617992547,"data":"step 4 reward 0.225 acc 0.225 len 247 roll 29.6s train 31.8s sync 0.29s\n"}
+,{"stream_name":"stdout","time":770.915241773,"data":"step 5 reward 0.186 acc 0.186 len 242 roll 30.9s train 32.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":831.473673637,"data":"step 6 reward 0.260 acc 0.260 len 246 roll 30.2s train 30.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":904.644155235,"data":"step 7 reward 0.236 acc 0.236 len 269 roll 32.2s train 40.6s sync 0.29s\n"}
+,{"stream_name":"stdout","time":989.426553618,"data":"step 8 reward 0.244 acc 0.244 len 344 roll 35.8s train 48.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1065.392813781,"data":"step 9 reward 0.203 acc 0.203 len 353 roll 36.5s train 39.1s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1157.199177279,"data":"step 10 reward 0.359 acc 0.359 len 347 roll 36.2s train 55.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1246.462393021,"data":"step 11 reward 0.336 acc 0.336 len 346 roll 36.5s train 52.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1328.721115855,"data":"step 12 reward 0.260 acc 0.260 len 369 roll 36.2s train 45.7s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1402.579761056,"data":"step 13 reward 0.260 acc 0.260 len 361 roll 36.2s train 37.3s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1481.022768075,"data":"step 14 reward 0.338 acc 0.338 len 332 roll 36.7s train 41.5s sync 0.29s\n"}
+,{"stream_name":"stdout","time":1528.590644696,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stdout","time":1528.590681253,"data":"  File \"\u003cfrozen runpy\u003e\", line 198, in _run_module_as_main\n"}
+,{"stream_name":"stdout","time":1528.590690868,"data":"  File \"\u003cfrozen runpy\u003e\", line 88, in _run_code\n"}
+,{"stream_name":"stdout","time":1528.590694214,"data":"  File \"/tmp/nanoserve/rl/run.py\", line 433, in \u003cmodule\u003e\n"}
+,{"stream_name":"stdout","time":1528.591082775,"data":"    raise SystemExit(main())\n"}
+,{"stream_name":"stdout","time":1528.591342739,"data":"                     ^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.59135379,"data":"  File \"/tmp/nanoserve/rl/run.py\", line 429, in main\n"}
+,{"stream_name":"stdout","time":1528.591500114,"data":"    return cmd_train(args) if args.cmd == \"train\" else cmd_bench(args)\n"}
+,{"stream_name":"stdout","time":1528.591510062,"data":"           ^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.591514641,"data":"  File \"/tmp/nanoserve/rl/run.py\", line 243, in cmd_train\n"}
+,{"stream_name":"stdout","time":1528.591711956,"data":"    rec = trainer.step(s, train_set)\n"}
+,{"stream_name":"stdout","time":1528.591765564,"data":"          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.591773545,"data":"  File \"/tmp/nanoserve/rl/train.py\", line 272, in step\n"}
+,{"stream_name":"stdout","time":1528.592088867,"data":"    logp = self._logp(self.policy, ids, am)\n"}
+,{"stream_name":"stdout","time":1528.5921096,"data":"           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.592115153,"data":"  File \"/tmp/nanoserve/rl/train.py\", line 232, in _logp\n"}
+,{"stream_name":"stdout","time":1528.592370659,"data":"    return grpo.sequence_logprobs(model, ids, am)\n"}
+,{"stream_name":"stdout","time":1528.592391005,"data":"           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.5923958,"data":"  File \"/tmp/nanoserve/rl/grpo.py\", line 61, in sequence_logprobs\n"}
+,{"stream_name":"stdout","time":1528.592566035,"data":"    return token_logprobs(logits[:, :-1], input_ids[:, 1:])\n"}
+,{"stream_name":"stdout","time":1528.593364322,"data":"           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.593381842,"data":"  File \"/tmp/nanoserve/rl/grpo.py\", line 49, in token_logprobs\n"}
+,{"stream_name":"stdout","time":1528.593386142,"data":"    lp = F.log_softmax(flat[i : i + chunk].float(), dim=-1)\n"}
+,{"stream_name":"stdout","time":1528.593389294,"data":"         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.593393017,"data":"  File \"/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/functional.py\", line 2321, in log_softmax\n"}
+,{"stream_name":"stdout","time":1528.593396605,"data":"    ret = input.log_softmax(dim)\n"}
+,{"stream_name":"stdout","time":1528.59340009,"data":"          ^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":1528.593405584,"data":"torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 594.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 578.81 MiB is free. Including non-PyTorch memory, this process has 13.99 GiB memory in use. Of the allocated memory 13.02 GiB is allocated by PyTorch, and 856.37 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)\n"}
+,{"stream_name":"stdout","time":1529.893235451,"data":"===RESULT train===\n"}
+,{"stream_name":"stdout","time":1529.893263939,"data":"{\"rc\":1,\"gpu_left_after\":\"\",\"smi_start\":\"2027/01/02 01:53:18.537\",\"smi_end\":\"2027/01/02 02:13:23.355\",\"minutes\":25.5,\"part_minutes\":20.1,\"seed\":0,\"deadline_s\":11700,\"steps\":15,\"evals\":[{\"step\":0,\"set\":\"gsm8k\",\"temperature\":0.0,\"top_p\":1.0,\"accuracy\":0.3752843062926459,\"ci95\":[0.34950720242608035,0.400303260045489],\"n\":1319,\"mean_len\":153.25094768764217,\"boxed_rate\":0.008339651250947688,\"seconds\":46.15432728000002},{\"step\":0,\"set\":\"math500\",\"temperature\":0.0,\"top_p\":1.0,\"accuracy\":0.146,\"ci95\":[0.116,0.176],\"n\":500,\"mean_len\":276.414,\"boxed_rate\":0.428,\"seconds\":32.54853497300002}]}\n"}
+,{"stream_name":"stdout","time":1529.893278157,"data":"===END===\n"}
+,{"stream_name":"stdout","time":1529.921148393,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 33 KB\n"}
+,{"stream_name":"stdout","time":1529.979173278,"data":"bundle /kaggle/working/nanoserve_rl_dp1.tar.gz: 33 KB\n"}
+,{"stream_name":"stdout","time":1529.979190877,"data":"\n"}
+,{"stream_name":"stdout","time":1529.979195994,"data":"ALL DONE in 25.5 min; bundle at /kaggle/working/nanoserve_rl_dp1.tar.gz\n"}
+,{"stream_name":"stderr","time":1532.350906109,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1532.350935572,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1532.664105562,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1532.664126907,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1533.885277842,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1535.012314265,"data":"[NbConvertApp] Writing 344100 bytes to __results__.html\n"}
+]

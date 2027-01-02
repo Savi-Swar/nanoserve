@@ -467,6 +467,11 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 # one of them fails the pin test until it is listed again here with its new
 # blob and reason; an unlisted change fails it outright.
 LATER = {
+    # D-P-1's prompt lengths, counted offline (docs/rl_dp1_t4.md, 2027-01-02)
+    "bench/rl_dp1_prompts.py": (
+        "20123b83a5aa0c0dbc678e99cdcdac1e7150ba56",
+        "counts training prompts on the CPU; not run by any pinned session",
+    ),
     # README and Pages rendering, rounded against nanoserve (README
     # rounding pass, 2026-12-30): no GPU session imports either
     "bench/fill_readme.py": (
@@ -762,6 +767,12 @@ LATER = {
         "added: the EAGLE-style draft head, its loss and the offline replay"
         " for the go/no-go check (docs/spec_eagle_check_t4.md); only"
         " scripts/spec_eagle_check.py imports it, no engine or server path",
+    ),
+    "bench/kernel_fair.py": (
+        "ac8895b1b066b0a30fdc4d74c52408b29418abdd",
+        "added: the contiguous kernel against SDPA with and without the key and"
+        " value copies (docs/kernel_fair_t4.md); only its scorer and"
+        " scripts/kaggle_kernel_fair.py use it",
     ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")

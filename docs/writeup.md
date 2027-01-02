@@ -507,7 +507,13 @@ paged variants; the paged one indexes the block pool through the block table
 directly, so the per-step gather is gone), with split-K flash-decoding for
 small batches and launch parameters swept on the T4 itself.
 
-Measured at T=2048: 4.8-8.0x over the SDPA path across B=1-32 at op level. In
+Measured at T=2048, the contiguous kernel ran 4.8-8.0x over the `repeat_kv` +
+SDPA path, copies timed, across B=1-32 at op level. That path copies every key
+and value 7 times, and SDPA alone was not timed; that run did not time the
+paged one either. A later run did time SDPA with nothing copied
+(2027-01-02, docs/kernel_fair_t4.md), and most of the lead went: the contiguous
+kernel is 1.49x faster at batch 4, level at 1, 8 and 16, and PyTorch is faster
+at 32. In
 the ladder, continuous_fused reaches 287 tok/s (10.5x naive, from 9.9x) and
 paged_fused erases paging's throughput penalty entirely: 274.5 vs 228.3 for
 gather-paged, while keeping the 68%->4% fragmentation win. The sharpest
@@ -654,11 +660,14 @@ scheduling, memory management, concurrency, and testing discipline):
 
 For an ML-infra / systems screener:
 
-- Wrote a paged-attention decode kernel in Triton (online softmax, native GQA,
-  block-table indexing, split-K flash-decoding with a fused merge): 5-8x over
-  the PyTorch SDPA path at op level, moving the measured decode-scaling knee
-  from B~4 to beyond the testable range; token-exactness held via a tie-aware
-  oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
+- Wrote decode-attention kernels in Triton, contiguous and paged (online
+  softmax, native GQA, block-table indexing, split-K flash-decoding with a
+  fused merge): at op level the contiguous kernel is 1.49x over PyTorch SDPA
+  with nothing copied at batch 4, level at batch 1, 8 and 16, and behind it
+  at batch 32. In the engine, the kernels replaced a path that copied keys and
+  values,
+  moving the measured decode-scaling knee from B~4 to beyond the testable
+  range; token-exactness held via a tie-aware oracle. Then captured the whole fused decode step in CUDA graphs (bucketed
   by batch, static buffers, replay-safe as sequences grow): the step fell 34
   to 9.4 ms and the serving ladder jumped from 10.7x to 23.7x naive. In a
   separate matched-workload run (five each) the graphed engine reached 86% of vLLM on the

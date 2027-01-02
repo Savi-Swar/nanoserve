@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import torch
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 
 def group_advantages(
@@ -59,6 +60,39 @@ def sequence_logprobs(model, input_ids, attention_mask) -> torch.Tensor:
     completion_mask()."""
     logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
     return token_logprobs(logits[:, :-1], input_ids[:, 1:])
+
+
+def completion_logprobs(
+    model, input_ids, attention_mask, mask, chunk: int = 256
+) -> torch.Tensor:
+    """sequence_logprobs at the positions mask selects ([B, L - 1], from
+    completion_mask), zero elsewhere.
+
+    The LM head runs on the selected positions only, chunk at a time, and
+    each chunk is recomputed in the backward pass, so at most one chunk of
+    vocabulary-sized tensors exists at once. sequence_logprobs keeps them for
+    every position, the prompt's included, and a MATH prompt of 850 tokens
+    put D-P-1's first training run past a T4's memory."""
+    hidden = model.model(
+        input_ids=input_ids, attention_mask=attention_mask
+    ).last_hidden_state
+    keep = mask.bool()
+    rows, targets = hidden[:, :-1][keep], input_ids[:, 1:][keep]
+
+    def score(h, t):
+        lp = F.log_softmax(model.lm_head(h).float(), dim=-1)
+        return lp.gather(-1, t[:, None])[:, 0]
+
+    # with every completion empty, one empty chunk keeps the graph, so
+    # backward gives zeros instead of raising
+    parts = [
+        checkpoint(
+            score, rows[i : i + chunk], targets[i : i + chunk], use_reentrant=False
+        )
+        for i in range(0, max(1, len(rows)), chunk)
+    ]
+    out = torch.zeros(keep.shape, dtype=torch.float32, device=hidden.device)
+    return out.masked_scatter(keep, torch.cat(parts))
 
 
 def completion_mask(

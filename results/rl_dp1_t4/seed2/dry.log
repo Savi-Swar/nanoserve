@@ -1,0 +1,24 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:30,  3.19it/s]Loading weights:  76%|███████▌  | 219/290 [00:00<00:00, 682.51it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 583.42it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:53,  2.55it/s]Loading weights:  92%|█████████▏| 267/290 [00:00<00:00, 706.63it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 564.21it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+eval step 0 gsm8k: 0.0000 [0.0000, 0.0000]
+eval step 0 math500: 0.0000 [0.0000, 0.0000]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files:  29%|██▊       | 2/7 [00:00<00:00, 16.90it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00,  7.67it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00,  8.04it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files:  25%|██▌       | 2/8 [00:00<00:00, 16.91it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 10.20it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 10.50it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files:   5%|▍         | 1/21 [00:00<00:02,  7.43it/s]Fetching 21 files:  48%|████▊     | 10/21 [00:00<00:00, 42.13it/s]Fetching 21 files:  86%|████████▌ | 18/21 [00:00<00:00, 51.69it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 52.08it/s]
+step 0 reward 0.000 acc 0.000 len 64 roll 3.2s train 4.1s sync 0.07s
+step 1 reward 0.000 acc 0.000 len 64 roll 2.5s train 0.1s sync 0.10s
+eval step 2 gsm8k: 0.0000 [0.0000, 0.0000]
+eval step 2 math500: 0.0000 [0.0000, 0.0000]
+eval step 2 gsm8k_sampled: 0.0000 [0.0000, 0.0000]
+eval step 2 math500_sampled: 0.0000 [0.0000, 0.0000]
