@@ -262,3 +262,110 @@ records are kept in results/rl_dp1_t4/failed_v2.
   0.7 h the three failed ones used.
 - **Correction to the section above:** a full model would have crashed
   there if every group tied at step 0 alone, not "from step 0 on".
+
+## The outcome (2027-01-02)
+
+Run on Kaggle's two T4s on 2027-01-02, one session per seed, each at the
+pinned commit e0f5a04a9d104eb1331b2783abcd8cde89579562 (tag rl-dp1-pin-3).
+Verifier 2 cleared it before the first push. The scorer is the first pin's,
+byte for byte.
+
+- **results/rl_dp1_t4/seed0/, seed1/ and seed2/:** each session's raw
+  output, plus the kernel log.
+- **results/rl_dp1_t4/summary.json:** the frozen scorer's output over the
+  three.
+
+**Verdict: "short of SimpleRL-Zoo's Qwen2.5-0.5B row."** This is the predicted
+verdict, and 8 of 8 items hold. Sampled at step 100, the three-seed means are:
+
+| | Ours | 95% interval | The paper | Short by |
+|---|---|---|---|---|
+| GSM8K | 0.457 | 0.436 to 0.478 | 0.495 | 0.038 |
+| MATH-500 | 0.276 | 0.244 to 0.310 | 0.344 | 0.068 |
+
+Scores are shares of problems solved. A trained score is rounded down, the
+base's score and the gap are rounded up, and intervals outward. The intervals
+resample the problems, not the training seeds. Both of the paper's scores lie
+above ours. One seed alone would not show that on GSM8K: seed 1's interval,
+0.451 to 0.505, contains 0.495.
+
+| Item | Measured (seeds 0, 1, 2) | Band or rule | Holds |
+|---|---|---|---|
+| 1. GSM8K, greedy, step 100 | 0.490 (0.485, 0.506, 0.477) | 0.40 to 0.54 | yes |
+| 2. MATH-500, greedy, step 100 | 0.255 (0.222, 0.286, 0.258) | 0.22 to 0.33 | yes |
+| 3. GSM8K, sampled, step 100 | 0.457 (0.447, 0.477, 0.446) | 0.33 to 0.50 | yes |
+| 4. MATH-500, sampled, step 100 | 0.276 (0.248, 0.290, 0.290) | 0.18 to 0.31 | yes |
+| 5. Training on MATH improves MATH-500 | greedy step 100: 0.222, 0.286, 0.258 | every seed above 0.176, the top of its step-0 95% interval | yes |
+| 6. The base model, greedy, step 0 | GSM8K 0.376; MATH-500 0.146 | 0.30 to 0.42; 0.09 to 0.19 | yes |
+| 7. No seed collapses, steps 90 to 99 | mean length 263, 328, 339 tokens; mean reward 0.409, 0.386, 0.397 against best 5-step means of 0.436, 0.409, 0.417 | length at least 30; reward at least half the best | yes |
+| 8. The sessions ran as planned | seeds 0, 1 and 2 at one pinned commit with a clean tree, 182 tests passed in each, train part rc 0, 100 steps, all six evaluations over the full sets, the planned settings | every check | yes |
+
+**The starting point agrees with the paper's.** Its baselines, 0.367 on GSM8K
+and 0.158 on MATH-500, are both inside our step-0 intervals
+(0.349 to 0.401 and 0.116 to 0.176). That points away from the prompt
+and the base model's grading as the cause of the gap. It cannot show that the
+two graders agree on a trained model.
+
+**The candidates for the gap** are the differences the setup names: a
+sixteenth of the paper's batch, 6,400 problems in all, and a 512-token limit
+in training and evaluation; our choices of GRPO normalization, learning rate
+and no KL term; and our grader on a trained model. This run does not
+separate them.
+
+**Every evaluation.** Each over the full set (1,319 GSM8K problems, 500
+MATH-500). Length is in tokens; boxed is the share of answers in a `\boxed{}`.
+Step 0 is the same base model in every seed.
+
+| Set | Step | Decoding | Seed | Solved | 95% interval | Length | Boxed |
+|---|---|---|---|---|---|---|---|
+| GSM8K | 0 | greedy | 0 | 0.376 | 0.349 to 0.401 | 153 | 0.009 |
+| GSM8K | 0 | greedy | 1 | 0.376 | 0.349 to 0.401 | 153 | 0.009 |
+| GSM8K | 0 | greedy | 2 | 0.376 | 0.349 to 0.401 | 153 | 0.009 |
+| MATH-500 | 0 | greedy | 0 | 0.146 | 0.116 to 0.176 | 276 | 0.428 |
+| MATH-500 | 0 | greedy | 1 | 0.146 | 0.116 to 0.176 | 276 | 0.428 |
+| MATH-500 | 0 | greedy | 2 | 0.146 | 0.116 to 0.176 | 276 | 0.428 |
+| GSM8K | 100 | greedy | 0 | 0.485 | 0.458 to 0.513 | 159 | 0.996 |
+| GSM8K | 100 | greedy | 1 | 0.506 | 0.479 to 0.533 | 272 | 0.973 |
+| GSM8K | 100 | greedy | 2 | 0.477 | 0.451 to 0.505 | 259 | 0.978 |
+| MATH-500 | 100 | greedy | 0 | 0.222 | 0.188 to 0.260 | 284 | 0.850 |
+| MATH-500 | 100 | greedy | 1 | 0.286 | 0.246 to 0.326 | 359 | 0.786 |
+| MATH-500 | 100 | greedy | 2 | 0.258 | 0.220 to 0.296 | 361 | 0.690 |
+| GSM8K | 100 | sampled | 0 | 0.447 | 0.420 to 0.473 | 163 | 0.998 |
+| GSM8K | 100 | sampled | 1 | 0.477 | 0.451 to 0.505 | 273 | 0.980 |
+| GSM8K | 100 | sampled | 2 | 0.446 | 0.420 to 0.472 | 258 | 0.975 |
+| MATH-500 | 100 | sampled | 0 | 0.248 | 0.210 to 0.286 | 277 | 0.866 |
+| MATH-500 | 100 | sampled | 1 | 0.290 | 0.252 to 0.330 | 362 | 0.764 |
+| MATH-500 | 100 | sampled | 2 | 0.290 | 0.252 to 0.332 | 358 | 0.724 |
+
+**Training, by tens of steps** (seeds 0 / 1 / 2):
+
+| Steps | Reward | Completion length, tokens | Step time, s |
+|---|---|---|---|
+| 0 to 9 | 0.175 / 0.171 / 0.201 | 272 / 328 / 342 | 62.8 / 68.5 / 75.2 |
+| 10 to 19 | 0.314 / 0.329 / 0.334 | 370 / 382 / 352 | 79.2 / 82.9 / 77.8 |
+| 20 to 29 | 0.347 / 0.337 / 0.354 | 317 / 343 / 316 | 71.1 / 78.8 / 73.9 |
+| 30 to 39 | 0.358 / 0.349 / 0.363 | 269 / 347 / 327 | 66.9 / 76.3 / 75.8 |
+| 40 to 49 | 0.366 / 0.350 / 0.374 | 287 / 344 / 338 | 69.2 / 73.5 / 77.0 |
+| 50 to 59 | 0.387 / 0.364 / 0.350 | 296 / 340 / 327 | 67.3 / 71.5 / 74.6 |
+| 60 to 69 | 0.385 / 0.374 / 0.381 | 285 / 316 / 334 | 63.6 / 68.2 / 73.1 |
+| 70 to 79 | 0.390 / 0.388 / 0.357 | 278 / 304 / 339 | 66.7 / 73.4 / 75.6 |
+| 80 to 89 | 0.384 / 0.380 / 0.397 | 295 / 321 / 331 | 65.2 / 67.2 / 73.3 |
+| 90 to 99 | 0.409 / 0.386 / 0.397 | 263 / 328 / 339 | 62.7 / 73.5 / 73.5 |
+
+**Read with care:**
+
+- **Format and reasoning are not separated.** The share of greedy answers in a
+  `\boxed{}` rose from 0.009 to 0.996, 0.973, 0.978 on GSM8K, and from 0.428 to
+  0.850, 0.786, 0.690 on MATH-500, without a format reward. The grader
+  reads the last number when nothing is boxed, but a MATH answer that is not a
+  number scores only when boxed, so part of the gain may be format.
+- **No step was all ties.** A step whose 64 groups are all right or all wrong
+  trains on nothing. That happened in 0, 0, 0 of 100 steps; the fewest
+  groups with a mix of right and wrong answers in any step was 19, 13, 16.
+- **Three sessions failed before these,** on two bugs of ours in the trainer (the
+  sections above). They took 0.61 h, and none reached a step-100
+  evaluation or was scored.
+- **Time:** the sessions ran 2.11, 2.29, 2.33 h by their kernel logs,
+  against 2.7 to 3.5 h expected. Steps averaged 67.5, 73.4, 75.0 s, against
+  90 to 115 s, and the slowest took 96.5 s.
+- **Three seeds, one configuration,** as "Limits" says.

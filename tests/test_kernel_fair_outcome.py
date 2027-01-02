@@ -218,3 +218,21 @@ def test_one_backend_ran_every_sdpa_arm():
     assert "`enable_gqa=True`, on a backend that takes the KV heads as stored." in flat(
         "README.md"
     )
+
+
+def test_one_session_on_one_card_and_how_its_figures_round():
+    setup = json.loads((D / "setup.json").read_text())
+    assert {RAW[p]["session"] for p in PASSES} == {setup["session"]}
+    # the files record the card's model, not its id; the passes ran one device
+    assert {RAW[p]["environment"]["gpu"] for p in PASSES} == {"Tesla T4"}
+    row = next(
+        x
+        for x in (ROOT / "README.md").read_text().splitlines()
+        if x.startswith("| Decode-attention kernel, contiguous KV")
+    )
+    assert "One session on one T4." in row
+    # down() and up() above are the rule the figures are checked with
+    assert (
+        "The kernel's speedups are rounded down at both ends of a range, and "
+        "PyTorch's lead is rounded up."
+    ) in outcome()

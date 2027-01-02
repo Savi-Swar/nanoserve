@@ -6822,6 +6822,57 @@
    "expr": "1/min(p['speedup'] for p in [r for r in j('results/kernel_fair_t4/summary.json')['rows'] if r['batch']==32][0]['fair']['passes'].values())",
    "fmt": "{:.2f}",
    "round": "up"
+  },
+  {
+   "text": "0.457",
+   "expr": "j('results/rl_dp1_t4/summary.json')['means']['100/gsm8k_sampled']['mean']",
+   "fmt": "{:.3f}",
+   "round": "down"
+  },
+  {
+   "text": "0.276",
+   "expr": "j('results/rl_dp1_t4/summary.json')['means']['100/math500_sampled']['mean']",
+   "fmt": "{:.3f}",
+   "round": "down"
+  },
+  {
+   "text": "0.495",
+   "expr": "j('results/rl_dp1_t4/summary.json')['paper']['gsm8k'][1]",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.344",
+   "expr": "j('results/rl_dp1_t4/summary.json')['paper']['math500'][1]",
+   "fmt": "{:.3f}"
+  },
+  {
+   "text": "0.376",
+   "expr": "j('results/rl_dp1_t4/summary.json')['means']['0/gsm8k']['mean']",
+   "fmt": "{:.3f}",
+   "round": "up"
+  },
+  {
+   "text": "0.490",
+   "expr": "j('results/rl_dp1_t4/summary.json')['means']['100/gsm8k']['mean']",
+   "fmt": "{:.3f}",
+   "round": "down"
+  },
+  {
+   "text": "0.146",
+   "expr": "j('results/rl_dp1_t4/summary.json')['means']['0/math500']['mean']",
+   "fmt": "{:.3f}",
+   "round": "up"
+  },
+  {
+   "text": "0.255",
+   "expr": "j('results/rl_dp1_t4/summary.json')['means']['100/math500']['mean']",
+   "fmt": "{:.3f}",
+   "round": "down"
+  },
+  {
+   "text": "8,192",
+   "expr": "rx('docs/rl_dp1_t4.md', r\"against the paper's ([\\d,]+) in training\")",
+   "fmt": "{:,.0f}"
   }
  ]
 }
