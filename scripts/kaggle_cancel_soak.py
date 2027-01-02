@@ -72,6 +72,8 @@ CAPS = {  # seconds: tests, server start, soak, explain
 # and its checks fit in the difference
 SOAK_MARGIN_S = 420
 SESSION_S = {"rehearsal": 3600, "scored": 16200}
+# and every NANOSERVE_ variable: the server runs its defaults, the fused
+# launch (NANOSERVE_FUSED_ATTN) among them
 UNSET = ("VIRTUAL_ENV", "PIP_TARGET")
 
 
