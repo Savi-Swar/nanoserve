@@ -335,6 +335,56 @@ def test_the_primary_needs_the_ratio_in_each_order(order):
     assert out["cells"]["1500"][other]["ratio"] > 1.20
 
 
+def test_exactly_the_target_is_met():
+    f = _session(_with("1500", ours=720.0), tuned_gain=-5.0)
+    out = s.score(f, SHA)
+    assert {c["ratio"] for c in out["cells"]["1500"].values()} == {1.2}
+    assert out["verdict"] == "met"
+
+
+@pytest.mark.parametrize("order", s.ORDERS)
+@pytest.mark.parametrize(
+    "n, item, tps, tpot",
+    [
+        ("800", "3_at_800", 1.36 * 835, None),
+        ("300", "4_at_300", 1.17 * 1115, None),
+        ("800", "5_longer_is_wider", 1.0 * 835, None),
+        ("1500", "6_growth", None, 45.0),
+    ],
+)
+def test_one_order_alone_fails_an_item(order, n, item, tps, tpot):
+    f = _session()
+    for r in _runs(f, f"long_{n}_{order}", s.OURS):
+        r["tokens_per_s"] = tps or r["tokens_per_s"]
+        r["tpot_p50_ms"] = tpot or r["tpot_p50_ms"]
+    out = s.score(f, SHA)
+    assert out["items"][item] is False and out["verdict"] == "met"
+
+
+def test_growth_is_measured_against_the_smaller_vllm_time():
+    """The launch with the lower median, whichever it is at each length."""
+    f = _session()
+    for o in s.ORDERS:
+        for r in _runs(f, f"long_1500_{o}", s.PLAIN):
+            r["tpot_p50_ms"] = 60.0
+        for r in _runs(f, f"long_300_{o}", s.TUNED):
+            r["tpot_p50_ms"] = 31.0
+    got = s.score(f, SHA)["growth"]
+    assert [g["vllm_ms"] for g in got.values()] == [pytest.approx(25.5)] * 2
+
+
+def test_the_text_count_is_of_prompts_with_a_text_in_common():
+    f = _session()
+    for r in _runs(f, "long_1500_vllm_first", s.OURS):
+        for x in r["samples"]:
+            if x["prompt_id"] < 5:
+                x["text_sha"] = "other"
+    c = s.score(f, SHA)["cells"]["1500"]
+    assert c["vllm_first"]["same_text_with_vllm"] == 27
+    assert c["nanoserve_first"]["same_text_with_vllm"] == 32
+    assert c["vllm_first"]["same_text_vllm_tuned"] == 32
+
+
 def test_longer_is_wider_needs_every_step():
     flat = s.score(_session(_with("800", ours=1.45 * 835)), SHA)
     assert flat["items"]["5_longer_is_wider"] is False and flat["verdict"] == "met"
