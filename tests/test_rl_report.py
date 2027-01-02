@@ -20,25 +20,29 @@ from pathlib import Path
 import pytest
 
 from bench import rl_s4_summary as s4
-from tests.test_readme_numbers import readme_numbers
+from tests.test_readme_numbers import directed, lossy, readme_numbers
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs/rl_report.md"
 S2 = "results/rl_s2_t4/summary.json"
 S4 = "results/rl_s4_t4/summary.json"
 S5 = "results/rl_s5_t4/summary.json"
+P1 = "results/rl_dp1_t4/summary.json"
 S1 = "results/rl_s1_t4/summary.json"
 D3 = "results/rl_dp3_systems/systems.json"
 C2 = "results/rl_s2_t4/seed0/train/config.json"
 SEEDS = (0, 1, 2)
 STEPS = ("0", "25", "50", "75", "100")
 TABLE_HEAD = "| Step | GSM8K, seeds 0 / 1 / 2 |"
+DP1_HEAD = "| Sampled, three-seed mean |"
 WORDS_MAX = 800  # one page
 
 LABEL = "a seed's or a step's name in the table, not a measurement"
 
 # token -> its meanings: ("expr", python over committed files, format) or
-# ("literal", why it is not a measurement)
+# ("literal", why it is not a measurement). A format that drops digits ends in
+# "down" or "up", the README manifest's rule: our gains round down, the base's
+# scores and our costs up, and a range outward.
 MEANINGS: dict[str, list[tuple[str, str, str]]] = {
     "0": [("literal", LABEL, "")],
     "1": [
@@ -72,70 +76,58 @@ MEANINGS: dict[str, list[tuple[str, str, str]]] = {
     "25": [("literal", LABEL, "")],
     "64": [("expr", f"j('{C2}')['cfg']['prompts']", "{:d}")],
     "95": [("literal", "the confidence level of an interval, not a measurement", "")],
-    "99": [("expr", f"j('{D3}')['session2']['seed0']['sync_s']['n']", "{:d}")],
     "100": [
         ("expr", f"j('{C2}')['cfg']['steps']", "{:d}"),
+        ("expr", "cfg1(0)['steps']", "{:d}"),
         ("literal", LABEL, ""),
     ],
     "291": [("expr", f"j('{S4}')['part3']['n']", "{:d}")],
     "500": [("expr", "ev2(0, 100, 'math500')['n']", "{:d}")],
-    "512": [("expr", f"j('{C2}')['cfg']['max_tokens']", "{:d}")],
+    "512": [
+        ("expr", f"j('{C2}')['cfg']['max_tokens']", "{:d}"),
+        ("expr", "cfg1(0)['max_tokens']", "{:d}"),
+    ],
     "1,319": [("expr", "ev2(0, 100, 'gsm8k')['n']", "{:,}")],
-    "0.026": [
+    "0.027": [
         (
             "expr",
-            "min(ev2(n, 100, 'gsm8k')['ci95'][1] - ev2(n, 100, 'gsm8k')['ci95'][0]"
+            "max(ev2(n, 100, 'gsm8k')['ci95'][1] - ev2(n, 100, 'gsm8k')['ci95'][0]"
             " for n in (0, 1, 2)) / 2",
-            "{:.3f}",
+            "{:.3f} up",
         )
     ],
-    "0.406": [("expr", f"j('{S1}')['base']['gsm8k']['ci95'][1]", "{:.3f}")],
-    "0.135": [("expr", f"100 * max(j('{S4}')['part1']['rel'])", "{:.3f}")],
-    "0.292": [("expr", f"j('{S4}')['part1']['share']", "{:.3f}")],
+    "0.376": [("expr", f"j('{P1}')['means']['0/gsm8k']['mean']", "{:.3f} up")],
+    "0.490": [("expr", f"j('{P1}')['means']['100/gsm8k']['mean']", "{:.3f} down")],
+    "0.146": [("expr", f"j('{P1}')['means']['0/math500']['mean']", "{:.3f} up")],
+    "0.255": [("expr", f"j('{P1}')['means']['100/math500']['mean']", "{:.3f} down")],
+    "0.406": [("expr", f"j('{S1}')['base']['gsm8k']['ci95'][1]", "{:.3f} up")],
+    "0.136": [("expr", f"100 * max(j('{S4}')['part1']['rel'])", "{:.3f} up")],
+    "0.292": [("expr", f"j('{S4}')['part1']['share']", "{:.3f} up")],
     "0.25": [
         ("expr", f"len(j('{S4}')['part1']['top_quarter']) / s4.N_LAYERS", "{:.2f}")
     ],
-    "0.534": [("expr", f"j('{S4}')['part3']['best_window_recovery']", "{:.3f}")],
-    "0.377": [("expr", f"min(j('{S4}')['part3']['random_recoveries'])", "{:.3f}")],
-    "0.477": [("expr", f"max(j('{S4}')['part3']['random_recoveries'])", "{:.3f}")],
-    "0.230": [("expr", "ev4(100)['boxed_rate']", "{:.3f}")],
-    "0.961": [("expr", "ev2(0, 100, 'gsm8k')['boxed_rate']", "{:.3f}")],
-    "0.529": [
-        ("expr", f"j('{S4}')['gsm8k']['step100']", "{:.3f}"),
-        ("expr", f"j('{S2}')['gsm8k_step100_mean']", "{:.3f}"),
-    ],
-    "0.967": [("expr", f"j('{S5}')['boxed']['100']", "{:.3f}")],
-    "0.519": [("expr", f"j('{S5}')['gsm8k']['step100']", "{:.3f}")],
-    "0.527": [("expr", "ev2(0, 100, 'gsm8k')['accuracy']", "{:.3f}")],
-    "1.86": [("expr", f"j('{S1}')['bench']['ratio_median']", "{:.2f}")],
-    "1.71": [("expr", f"min(j('{S1}')['bench']['ratio_by_round'])", "{:.2f}")],
-    "1.91": [("expr", f"max(j('{S1}')['bench']['ratio_by_round'])", "{:.2f}")],
-    "1.74": [("expr", f"j('{S1}')['inloop']['rollout_ratio']", "{:.2f}")],
-    "1.34": [("expr", f"j('{S1}')['inloop']['step_ratio']", "{:.2f}")],
-    "73.0": [("expr", f"j('{S1}')['inloop']['step_s_mean']['nanoserve']", "{:.1f}")],
-    "97.9": [("expr", f"j('{S1}')['inloop']['step_s_mean']['hf']", "{:.1f}")],
-    "0.29": [("expr", f"j('{S1}')['inloop']['sync_s_median']", "{:.2f}")],
-    "0.4": [("expr", f"100 * j('{S1}')['inloop']['sync_share']", "{:.1f}")],
-    "0.289": [
-        (
-            "expr",
-            f"min(r['sync_s']['median'] for r in j('{D3}')['session2'].values())",
-            "{:.3f}",
-        )
-    ],
-    "0.290": [
-        (
-            "expr",
-            f"max(r['sync_s']['median'] for r in j('{D3}')['session2'].values())",
-            "{:.3f}",
-        )
-    ],
+    "0.533": [("expr", f"j('{S4}')['part3']['best_window_recovery']", "{:.3f} down")],
+    "0.377": [("expr", f"min(j('{S4}')['part3']['random_recoveries'])", "{:.3f} down")],
+    "0.477": [("expr", f"max(j('{S4}')['part3']['random_recoveries'])", "{:.3f} up")],
+    "0.230": [("expr", "ev4(100)['boxed_rate']", "{:.3f} up")],
+    "0.960": [("expr", "ev2(0, 100, 'gsm8k')['boxed_rate']", "{:.3f} down")],
+    "0.967": [("expr", f"j('{S5}')['boxed']['100']", "{:.3f} down")],
+    "0.519": [("expr", f"j('{S5}')['gsm8k']['step100']", "{:.3f} down")],
+    "1.86": [("expr", f"j('{S1}')['bench']['ratio_median']", "{:.2f} down")],
+    "1.70": [("expr", f"min(j('{S1}')['bench']['ratio_by_round'])", "{:.2f} down")],
+    "1.90": [("expr", f"max(j('{S1}')['bench']['ratio_by_round'])", "{:.2f} down")],
+    "1.73": [("expr", f"j('{S1}')['inloop']['rollout_ratio']", "{:.2f} down")],
+    "1.34": [("expr", f"j('{S1}')['inloop']['step_ratio']", "{:.2f} down")],
+    "73.0": [("expr", f"j('{S1}')['inloop']['step_s_mean']['nanoserve']", "{:.1f} up")],
+    "97.9": [("expr", f"j('{S1}')['inloop']['step_s_mean']['hf']", "{:.1f} down")],
+    "0.29": [("expr", f"j('{S1}')['inloop']['sync_s_median']", "{:.2f} up")],
+    "0.4": [("expr", f"100 * j('{S1}')['inloop']['sync_share']", "{:.1f} up")],
     "0.59": [
         (
             "expr",
             "100 * max(r['sync_share_step_max'] for r in"
             f" j('{D3}')['session2'].values())",
-            "{:.2f}",
+            "{:.2f} up",
         )
     ],
 }
@@ -159,6 +151,10 @@ def ev2(seed: int, step: int, name: str) -> dict:
     return e
 
 
+def cfg1(seed: int) -> dict:
+    return j(f"results/rl_dp1_t4/seed{seed}/train/config.json")["args"]
+
+
 def ev4(step: int) -> dict:
     (e,) = [
         e for e in _jsonl("results/rl_s4_t4/train/evals.jsonl") if e["step"] == step
@@ -167,7 +163,7 @@ def ev4(step: int) -> dict:
 
 
 def evaluate(expr: str):
-    env = {"j": j, "ev2": ev2, "ev4": ev4, "s4": s4}
+    env = {"j": j, "ev2": ev2, "ev4": ev4, "cfg1": cfg1, "s4": s4}
     builtins = {"min": min, "max": max, "len": len, "sum": sum}
     return eval(expr, {"__builtins__": builtins, **env})  # noqa: S307 (committed)
 
@@ -176,9 +172,9 @@ def _page() -> str:
     return PAGE.read_text()
 
 
-def _table_rows() -> list[str]:
+def _table_rows(head: str) -> list[str]:
     lines = _page().splitlines()
-    i = lines.index(next(x for x in lines if x.startswith(TABLE_HEAD)))
+    i = lines.index(next(x for x in lines if x.startswith(head)))
     rows = []
     for x in lines[i + 2 :]:
         if not x.startswith("|"):
@@ -187,12 +183,15 @@ def _table_rows() -> list[str]:
     return rows
 
 
-def _without_table() -> str:
+def _without_tables() -> str:
+    """The page with each table that a test renders in full taken out."""
     page = _page()
-    for row in [next(x for x in page.splitlines() if x.startswith(TABLE_HEAD))]:
-        page = page.replace(row, "")
-    for row in _table_rows():
-        page = page.replace(row, "")
+    for head in (TABLE_HEAD, DP1_HEAD):
+        for row in [
+            next(x for x in page.splitlines() if x.startswith(head)),
+            *_table_rows(head),
+        ]:
+            page = page.replace(row, "")
     return page
 
 
@@ -204,22 +203,48 @@ def _mean(name: str, step: str) -> float:
     return sum(_acc(n, name, step) for n in SEEDS) / len(SEEDS)
 
 
-def test_the_accuracy_table_is_session_2s():
+def accuracy_table() -> list[str]:
     want = []
     for step in STEPS:
-        g = " / ".join(f"{_acc(n, 'gsm8k', step):.3f}" for n in SEEDS)
-        m = " / ".join(f"{_acc(n, 'math500', step):.3f}" for n in SEEDS)
+        way = "up" if step == "0" else "down"  # the base up, a trained score down
+
+        def f(x: float, way: str = way) -> str:
+            return directed(x, "{:.3f}", way)
+
+        g = " / ".join(f(_acc(n, "gsm8k", step)) for n in SEEDS)
+        m = " / ".join(f(_acc(n, "math500", step)) for n in SEEDS)
         want.append(
-            f"| {step} | {g} | {_mean('gsm8k', step):.3f} | {m} |"
-            f" {_mean('math500', step):.3f} |"
+            f"| {step} | {g} | {f(_mean('gsm8k', step))} | {m} |"
+            f" {f(_mean('math500', step))} |"
         )
-    assert _table_rows() == want
+    return want
+
+
+def replication_table() -> list[str]:
+    sm, want = j(P1), []
+    for name, label in (("gsm8k", "GSM8K"), ("math500", "MATH-500")):
+        m = sm["means"][f"100/{name}_sampled"]
+        lo, hi = m["ci95"]
+        want.append(
+            f"| {label} | {directed(m['mean'], '{:.3f}', 'down')} |"
+            f" {directed(lo, '{:.3f}', 'down')} to {directed(hi, '{:.3f}', 'up')} |"
+            f" {sm['paper'][name][1]:.3f} |"
+        )
+    return want
+
+
+def test_the_accuracy_table_is_session_2s():
+    assert _table_rows(TABLE_HEAD) == accuracy_table()
     # the steps are session 2's evaluation points
     assert j(C2)["args"]["eval_at"] == ",".join(STEPS)
 
 
+def test_the_replication_table_is_d_p_1s():
+    assert _table_rows(DP1_HEAD) == replication_table()
+
+
 def test_every_number_is_mapped():
-    found = readme_numbers(_without_table())
+    found = readme_numbers(_without_tables())
     assert found == set(MEANINGS), (
         f"unmapped: {sorted(found - set(MEANINGS))};"
         f" unused: {sorted(set(MEANINGS) - found)}"
@@ -232,7 +257,13 @@ def test_each_meaning_matches_its_source(token):
         if kind == "literal":
             assert len(what) > 10
             continue
-        assert fmt.format(evaluate(what)) == token, what
+        fmt, _, way = fmt.partition(" ")
+        value = evaluate(what)
+        if not way:
+            assert not lossy(value, fmt), f"{what}: say which way it rounds"
+            assert fmt.format(value) == token, what
+        else:
+            assert directed(value, fmt, way) == token, what
 
 
 def test_the_prose_says_what_the_numbers_show():
@@ -240,7 +271,8 @@ def test_the_prose_says_what_the_numbers_show():
     # every seed ends above the top of the base's interval
     top = j(S1)["base"]["gsm8k"]["ci95"][1]
     assert all(_acc(n, "gsm8k", "100") > top for n in SEEDS)
-    assert f"Every seed ends above {top:.3f}, the top of the base model's 95%" in page
+    shown = directed(top, "{:.3f}", "up")
+    assert f"Every seed ends above {shown}, the top of the base model's 95%" in page
     # most of the gain comes in the first 25 steps
     d25 = _mean("gsm8k", "25") - _mean("gsm8k", "0")
     assert d25 > 5 * (_mean("gsm8k", "100") - _mean("gsm8k", "25"))
@@ -270,7 +302,7 @@ def test_the_prose_says_what_the_numbers_show():
     assert sm5["part3"]["best_window_start"] < s4.N_LAYERS // 2
     l5 = sm5["part2"]["l90"]
     assert (
-        f"(GSM8K {sm5['gsm8k']['step100']:.3f}), and the reading held,"
+        f"(GSM8K {directed(sm5['gsm8k']['step100'], '{:.3f}', 'down')}), and the reading held,"
         f" {sm5['items_held']} of {len(sm5['items'])} items: no shift"
         f" ({l5['base']} to {l5['trained']})"
     ) in page
@@ -278,21 +310,28 @@ def test_the_prose_says_what_the_numbers_show():
     # the speed paragraph: the update is most of a nanoserve step
     il = j(S1)["inloop"]
     assert il["train_s_mean"]["nanoserve"] > il["rollout_s_mean"]["nanoserve"]
-    assert j(D3)["first_step"] == 1
-    assert all(r["sync_s"]["n"] == 99 for r in j(D3)["session2"].values())
+    assert set(j(D3)["session2"]) == {"seed0", "seed1", "seed2"}
 
 
-def test_the_replication_section_waits_for_d_p_1():
-    """D-P-1 runs after the 2027-01-02 reset; until its outcome exists the
-    page says so and cites none of its figures (D-P-4's finish line is the
-    page merged after D-P-1 to D-P-3)."""
+def test_the_replication_section_says_what_d_p_1_found():
     page = " ".join(_page().split())
-    assert "**Against the published row.** Not run yet." in page
-    from bench.rl_s2_summary import SIMPLERL_ZOO
-
-    for before, after in SIMPLERL_ZOO.values():
-        for x in (before, after):
-            assert f"{100 * x:.1f}" not in page and f"{x:.3f}" not in page
+    sm = j(P1)
+    assert sm["verdict"] == "short of SimpleRL-Zoo's Qwen2.5-0.5B row"
+    assert "fell short of its scores, as predicted:" in page
+    frozen = " ".join((ROOT / "docs/rl_dp1_t4.md").read_text().split())
+    assert "This is the predicted verdict" in frozen
+    # "still rose", each past the top of the base's interval
+    for name in ("gsm8k", "math500"):
+        top = sm["means"][f"0/{name}"]["ci95"][1]
+        assert sm["means"][f"100/{name}"]["mean"] > top
+    for seed in SEEDS:
+        a = cfg1(seed)
+        # its data file and prompt; session 2 used neither
+        assert a["train_set"] and a["prompt"] == "simple"
+        assert a["prompts"] * 16 == 1024  # "a sixteenth of the paper's"
+        assert a["eval_tokens"] == a["max_tokens"] == 512
+    assert "1,024 prompts" in frozen
+    assert "prompt" not in {k for k, v in j(C2)["args"].items() if v == "simple"}
 
 
 def test_one_page():
