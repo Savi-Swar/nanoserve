@@ -67,17 +67,16 @@ def test_the_august_vllm_files_record_no_version():
     assert "vLLM's version was not recorded in those runs" in FLAT
 
 
-def test_the_kernel_row_states_the_shape_and_which_batch_is_which():
-    k = j("results/kernel_bench.json")
-    rows = k["rows"]
-    by = {x["batch"]: x["split_speedup"] for x in rows}
-    assert min(by, key=by.get) == 1 and max(by, key=by.get) == 32
-    assert (k["heads"], k["kv_heads"], k["head_dim"], k["seq_len"]) == (14, 2, 64, 2048)
+def test_the_kernel_row_states_the_shape_and_the_rule():
+    shape = j("results/kernel_fair_t4/forward.json")["shape"]
+    assert shape == {"heads": 14, "kv_heads": 2, "head_dim": 64, "seq_len": 2048}
     r = row("Decode-attention kernel")
     assert (
-        "Batch 1 to 32, 2048-token context, at 14 heads over 2 KV "
-        "heads with head dimension 64 (Qwen2.5-0.5B's shape); the 4.4x is batch 1 "
-        "and the 7.7x batch 32"
+        "2048-token context, 14 heads over 2 KV heads with head dimension 64 "
+        "(Qwen2.5-0.5B's shape)"
+    ) in r
+    assert (
+        "Faster means the ranges over 12 rounds do not overlap, in both of two passes"
     ) in r
 
 

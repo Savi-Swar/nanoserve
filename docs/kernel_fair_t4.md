@@ -100,3 +100,40 @@ arm or rule for "faster" changes. A review of the scorer led to these:
   and the first must report exactly 18 passed, none skipped.
 - **The mixed wording's range** covers only the batches where the kernel is
   faster, each speedup rounded down.
+
+## Outcome, 2027-01-02: mixed, 4 of 6 predictions held
+
+One Kaggle T4, commit ef0c25a97816185f5a871815b986af6458d5bf75, both passes
+whole, about 3 minutes. Raw times and the frozen scorer's output are in
+`results/kernel_fair_t4/`; the table is in docs/kernel.md, "Against SDPA
+without the copies". SDPA ran PyTorch's memory-efficient backend in every arm.
+
+**Claim: mixed.** Over the fair baseline the contiguous kernel is faster at batch
+4 (1.49x in the worse pass), level at 1, 8 and 16, and slower at 32, where
+PyTorch is 1.35x to 1.87x faster.
+
+1. **Complete: held.** 18 GPU tests passed, none skipped.
+2. **Correct: held.** No arm is further than 0.0001 from repeat_sdpa's output.
+3. **The old figure reproduces: missed.** Batch 1 is 1.76x to 1.78x, far under
+   the 3.0x predicted. Batch 32 is in its band, at 6.8x to 7.9x.
+4. **The copies are not all of it: held.** Over sdpa_repeated at batch 32 the
+   kernel is 2.87x to 3.38x.
+5. **The lead mostly goes: missed.** At batch 4 it is 1.49x to 1.54x, over the
+   1.3x limit. Batch 8's medians are over it too, at 1.62x to 1.87x.
+6. **PyTorch wins at batch 32: held.**
+
+Seen after the run, so not part of the score:
+
+- **Batch 8 is level because of two rounds.** In the first pass one kernel
+  round took 0.267 ms against a median of 0.112. In the second, SDPA's first
+  round was its fastest, at 0.148 ms against a median of 0.200, and one kernel
+  round took 0.164. The medians favour the kernel; the rule calls it level.
+- **Batch 16 is level because the passes disagree.** The kernel won the first
+  and PyTorch the second, with the ranges apart each time.
+- **Batch 1 ran while the GPU clock was rising,** from 585 to 1,590 MHz across
+  the cell, which ten warm-up calls do not cover. This slowed the early SDPA
+  rounds. It did not decide the verdict: after the clock settled, one slow
+  kernel round in each pass still overlaps SDPA's range.
+- **sdpa_gqa is much slower than sdpa_grouped from batch 16 up** (1.08 ms
+  against 0.28 at batch 32, first pass), though neither copies a key or value
+  before the call. The fair baseline takes the faster one.
