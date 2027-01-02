@@ -1,0 +1,156 @@
+{
+ "verdict": "short of SimpleRL-Zoo's Qwen2.5-0.5B row",
+ "items": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true,
+  "8": true
+ },
+ "items_held": 8,
+ "means": {
+  "0/gsm8k": {
+   "mean": 0.3752843062926459,
+   "ci95": [
+    0.34950720242608035,
+    0.400303260045489
+   ],
+   "n": 1319
+  },
+  "0/math500": {
+   "mean": 0.146,
+   "ci95": [
+    0.116,
+    0.176
+   ],
+   "n": 500
+  },
+  "100/gsm8k": {
+   "mean": 0.49001769016932023,
+   "ci95": [
+    0.46878948698508977,
+    0.5114986100581248
+   ],
+   "n": 1319
+  },
+  "100/math500": {
+   "mean": 0.2553333333333333,
+   "ci95": [
+    0.22333333333333333,
+    0.288
+   ],
+   "n": 500
+  },
+  "100/gsm8k_sampled": {
+   "mean": 0.45716451857467777,
+   "ci95": [
+    0.4361890320950215,
+    0.4773818549406115
+   ],
+   "n": 1319
+  },
+  "100/math500_sampled": {
+   "mean": 0.276,
+   "ci95": [
+    0.244,
+    0.3093333333333333
+   ],
+   "n": 500
+  }
+ },
+ "gap_to_paper": {
+  "gsm8k": 0.037835481425322226,
+  "math500": 0.06799999999999995
+ },
+ "paper_base_inside_ci": {
+  "gsm8k": true,
+  "math500": true
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "accuracy": {
+    "0/gsm8k": 0.3752843062926459,
+    "0/math500": 0.146,
+    "100/gsm8k": 0.48597422289613346,
+    "100/math500": 0.222,
+    "100/gsm8k_sampled": 0.4473085670962851,
+    "100/math500_sampled": 0.248
+   },
+   "math500_step0_ci95": [
+    0.116,
+    0.176
+   ],
+   "improved": true,
+   "config_ok": true,
+   "steps": 100,
+   "step_s_mean": 67.42912310374997,
+   "tail_len": 263.4603515625,
+   "tail_reward": 0.4099609375,
+   "best5_reward": 0.435546875,
+   "collapsed": false,
+   "complete": true
+  },
+  {
+   "seed": 1,
+   "accuracy": {
+    "0/gsm8k": 0.3752843062926459,
+    "0/math500": 0.146,
+    "100/gsm8k": 0.5064442759666414,
+    "100/math500": 0.286,
+    "100/gsm8k_sampled": 0.47763457164518575,
+    "100/math500_sampled": 0.29
+   },
+   "math500_step0_ci95": [
+    0.116,
+    0.176
+   ],
+   "improved": true,
+   "config_ok": true,
+   "steps": 100,
+   "step_s_mean": 73.30889534643002,
+   "tail_len": 327.7638671875,
+   "tail_reward": 0.386328125,
+   "best5_reward": 0.408984375,
+   "collapsed": false,
+   "complete": true
+  },
+  {
+   "seed": 2,
+   "accuracy": {
+    "0/gsm8k": 0.3752843062926459,
+    "0/math500": 0.146,
+    "100/gsm8k": 0.47763457164518575,
+    "100/math500": 0.258,
+    "100/gsm8k_sampled": 0.44655041698256254,
+    "100/math500_sampled": 0.29
+   },
+   "math500_step0_ci95": [
+    0.116,
+    0.176
+   ],
+   "improved": true,
+   "config_ok": true,
+   "steps": 100,
+   "step_s_mean": 74.92421654686997,
+   "tail_len": 339.2134765625,
+   "tail_reward": 0.3970703125,
+   "best5_reward": 0.416796875,
+   "collapsed": false,
+   "complete": true
+  }
+ ],
+ "paper": {
+  "gsm8k": [
+   0.367,
+   0.495
+  ],
+  "math500": [
+   0.158,
+   0.344
+  ]
+ }
+}

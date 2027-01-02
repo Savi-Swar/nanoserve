@@ -1,0 +1,125 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:21,  3.56it/s]Loading weights:  71%|███████▏  | 207/290 [00:00<00:00, 685.95it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 560.85it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:40,  2.88it/s]Loading weights:  76%|███████▌  | 221/290 [00:00<00:00, 640.96it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 545.92it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+eval step 0 gsm8k: 0.3753 [0.3495, 0.4003]
+eval step 0 math500: 0.1460 [0.1160, 0.1760]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 1027.26it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 1290.16it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 1250.18it/s]
+/tmp/nanoserve/rl/train.py:309: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot["loss"] += float(loss)
+step 0 reward 0.074 acc 0.074 len 266 roll 32.8s train 20.4s sync 0.19s
+step 1 reward 0.059 acc 0.059 len 246 roll 30.2s train 22.8s sync 0.26s
+step 2 reward 0.123 acc 0.123 len 264 roll 29.4s train 27.6s sync 0.27s
+step 3 reward 0.197 acc 0.197 len 252 roll 31.4s train 29.8s sync 0.28s
+step 4 reward 0.199 acc 0.199 len 257 roll 30.1s train 28.0s sync 0.27s
+step 5 reward 0.207 acc 0.207 len 265 roll 32.4s train 40.6s sync 0.28s
+step 6 reward 0.256 acc 0.256 len 253 roll 29.7s train 31.0s sync 0.26s
+step 7 reward 0.238 acc 0.238 len 274 roll 31.8s train 41.2s sync 0.26s
+step 8 reward 0.232 acc 0.232 len 311 roll 32.2s train 35.3s sync 0.26s
+step 9 reward 0.168 acc 0.168 len 334 roll 33.6s train 35.2s sync 0.27s
+step 10 reward 0.330 acc 0.330 len 337 roll 33.7s train 44.5s sync 0.28s
+step 11 reward 0.330 acc 0.330 len 372 roll 37.1s train 46.0s sync 0.26s
+step 12 reward 0.266 acc 0.266 len 398 roll 37.2s train 39.4s sync 0.26s
+step 13 reward 0.252 acc 0.252 len 398 roll 37.2s train 28.8s sync 0.27s
+step 14 reward 0.338 acc 0.338 len 370 roll 37.6s train 40.4s sync 0.28s
+step 15 reward 0.326 acc 0.326 len 359 roll 38.6s train 44.1s sync 0.27s
+step 16 reward 0.268 acc 0.268 len 389 roll 37.4s train 48.2s sync 0.26s
+step 17 reward 0.336 acc 0.336 len 370 roll 38.7s train 45.3s sync 0.26s
+step 18 reward 0.346 acc 0.346 len 353 roll 38.6s train 42.8s sync 0.26s
+step 19 reward 0.352 acc 0.352 len 351 roll 34.9s train 38.9s sync 0.26s
+step 20 reward 0.303 acc 0.303 len 368 roll 36.3s train 41.2s sync 0.26s
+step 21 reward 0.359 acc 0.359 len 360 roll 34.9s train 34.7s sync 0.27s
+step 22 reward 0.420 acc 0.420 len 325 roll 32.8s train 35.5s sync 0.27s
+step 23 reward 0.301 acc 0.301 len 321 roll 33.1s train 41.5s sync 0.26s
+step 24 reward 0.381 acc 0.381 len 308 roll 39.7s train 32.2s sync 0.28s
+step 25 reward 0.326 acc 0.326 len 325 roll 34.1s train 32.6s sync 0.28s
+step 26 reward 0.281 acc 0.281 len 300 roll 35.2s train 40.6s sync 0.28s
+step 27 reward 0.316 acc 0.316 len 317 roll 36.2s train 35.3s sync 0.27s
+step 28 reward 0.334 acc 0.334 len 266 roll 31.7s train 35.7s sync 0.26s
+step 29 reward 0.457 acc 0.457 len 277 roll 30.7s train 33.7s sync 0.28s
+step 30 reward 0.434 acc 0.434 len 254 roll 30.5s train 33.6s sync 0.28s
+step 31 reward 0.318 acc 0.318 len 279 roll 30.6s train 31.7s sync 0.26s
+step 32 reward 0.352 acc 0.352 len 260 roll 34.2s train 36.9s sync 0.26s
+step 33 reward 0.393 acc 0.393 len 262 roll 32.4s train 39.3s sync 0.26s
+step 34 reward 0.393 acc 0.393 len 273 roll 33.3s train 29.5s sync 0.27s
+step 35 reward 0.318 acc 0.318 len 276 roll 31.9s train 32.5s sync 0.28s
+step 36 reward 0.348 acc 0.348 len 276 roll 31.0s train 39.3s sync 0.26s
+step 37 reward 0.377 acc 0.377 len 252 roll 29.7s train 32.8s sync 0.26s
+step 38 reward 0.322 acc 0.322 len 279 roll 32.7s train 40.6s sync 0.27s
+step 39 reward 0.328 acc 0.328 len 278 roll 32.1s train 31.4s sync 0.26s
+step 40 reward 0.350 acc 0.350 len 280 roll 34.6s train 40.5s sync 0.26s
+step 41 reward 0.404 acc 0.404 len 274 roll 32.9s train 33.4s sync 0.27s
+step 42 reward 0.322 acc 0.322 len 299 roll 34.2s train 39.5s sync 0.26s
+step 43 reward 0.365 acc 0.365 len 273 roll 31.3s train 31.4s sync 0.27s
+step 44 reward 0.457 acc 0.457 len 272 roll 34.3s train 39.5s sync 0.27s
+step 45 reward 0.309 acc 0.309 len 318 roll 33.5s train 34.1s sync 0.26s
+step 46 reward 0.381 acc 0.381 len 257 roll 30.7s train 38.3s sync 0.28s
+step 47 reward 0.402 acc 0.402 len 274 roll 30.7s train 29.8s sync 0.28s
+step 48 reward 0.320 acc 0.320 len 305 roll 34.5s train 32.1s sync 0.27s
+step 49 reward 0.355 acc 0.355 len 315 roll 33.4s train 39.9s sync 0.27s
+step 50 reward 0.432 acc 0.432 len 292 roll 33.2s train 33.4s sync 0.28s
+step 51 reward 0.381 acc 0.381 len 309 roll 32.8s train 32.0s sync 0.27s
+step 52 reward 0.416 acc 0.416 len 284 roll 33.7s train 35.0s sync 0.28s
+step 53 reward 0.402 acc 0.402 len 305 roll 32.4s train 47.3s sync 0.29s
+step 54 reward 0.457 acc 0.457 len 282 roll 30.7s train 30.4s sync 0.27s
+step 55 reward 0.291 acc 0.291 len 307 roll 36.4s train 26.5s sync 0.26s
+step 56 reward 0.328 acc 0.328 len 294 roll 32.4s train 37.8s sync 0.26s
+step 57 reward 0.379 acc 0.379 len 296 roll 31.7s train 35.9s sync 0.28s
+step 58 reward 0.418 acc 0.418 len 282 roll 32.3s train 31.2s sync 0.26s
+step 59 reward 0.373 acc 0.373 len 307 roll 31.3s train 33.5s sync 0.28s
+step 60 reward 0.371 acc 0.371 len 307 roll 32.6s train 36.3s sync 0.26s
+step 61 reward 0.355 acc 0.355 len 303 roll 32.3s train 24.9s sync 0.28s
+step 62 reward 0.436 acc 0.436 len 278 roll 30.6s train 26.4s sync 0.26s
+step 63 reward 0.381 acc 0.381 len 272 roll 32.0s train 28.6s sync 0.27s
+step 64 reward 0.424 acc 0.424 len 277 roll 33.3s train 38.9s sync 0.27s
+step 65 reward 0.395 acc 0.395 len 296 roll 31.9s train 31.3s sync 0.28s
+step 66 reward 0.381 acc 0.381 len 282 roll 30.8s train 35.3s sync 0.26s
+step 67 reward 0.318 acc 0.318 len 290 roll 32.9s train 33.9s sync 0.28s
+step 68 reward 0.359 acc 0.359 len 280 roll 34.7s train 27.1s sync 0.26s
+step 69 reward 0.439 acc 0.439 len 268 roll 29.8s train 29.3s sync 0.26s
+step 70 reward 0.361 acc 0.361 len 283 roll 33.0s train 37.5s sync 0.27s
+step 71 reward 0.361 acc 0.361 len 264 roll 33.5s train 32.9s sync 0.26s
+step 72 reward 0.375 acc 0.375 len 282 roll 33.9s train 35.6s sync 0.26s
+step 73 reward 0.340 acc 0.340 len 275 roll 32.1s train 26.6s sync 0.27s
+step 74 reward 0.471 acc 0.471 len 272 roll 32.1s train 30.0s sync 0.29s
+step 75 reward 0.373 acc 0.373 len 296 roll 34.6s train 36.0s sync 0.28s
+step 76 reward 0.420 acc 0.420 len 277 roll 36.4s train 42.9s sync 0.28s
+step 77 reward 0.430 acc 0.430 len 268 roll 32.3s train 39.1s sync 0.27s
+step 78 reward 0.379 acc 0.379 len 291 roll 32.3s train 25.2s sync 0.27s
+step 79 reward 0.398 acc 0.398 len 275 roll 32.4s train 25.6s sync 0.26s
+step 80 reward 0.328 acc 0.328 len 308 roll 34.4s train 24.7s sync 0.26s
+step 81 reward 0.414 acc 0.414 len 315 roll 37.3s train 33.1s sync 0.27s
+step 82 reward 0.389 acc 0.389 len 289 roll 31.0s train 27.0s sync 0.28s
+step 83 reward 0.373 acc 0.373 len 299 roll 32.4s train 35.4s sync 0.27s
+step 84 reward 0.385 acc 0.385 len 297 roll 31.4s train 29.4s sync 0.27s
+step 85 reward 0.416 acc 0.416 len 289 roll 34.3s train 30.2s sync 0.27s
+step 86 reward 0.346 acc 0.346 len 297 roll 31.3s train 35.6s sync 0.26s
+step 87 reward 0.418 acc 0.418 len 291 roll 32.7s train 37.8s sync 0.28s
+step 88 reward 0.373 acc 0.373 len 291 roll 31.6s train 30.5s sync 0.26s
+step 89 reward 0.408 acc 0.408 len 275 roll 31.4s train 37.1s sync 0.27s
+step 90 reward 0.418 acc 0.418 len 295 roll 32.2s train 38.7s sync 0.28s
+step 91 reward 0.465 acc 0.465 len 269 roll 32.2s train 26.9s sync 0.27s
+step 92 reward 0.412 acc 0.412 len 281 roll 30.7s train 34.9s sync 0.26s
+step 93 reward 0.426 acc 0.426 len 275 roll 30.2s train 34.7s sync 0.27s
+step 94 reward 0.400 acc 0.400 len 270 roll 31.4s train 34.8s sync 0.27s
+step 95 reward 0.475 acc 0.475 len 243 roll 33.3s train 37.6s sync 0.27s
+step 96 reward 0.416 acc 0.416 len 245 roll 31.1s train 27.6s sync 0.28s
+step 97 reward 0.354 acc 0.354 len 259 roll 32.2s train 26.0s sync 0.26s
+step 98 reward 0.330 acc 0.330 len 267 roll 33.6s train 22.4s sync 0.26s
+step 99 reward 0.404 acc 0.404 len 230 roll 29.0s train 24.4s sync 0.26s
+eval step 100 gsm8k: 0.4860 [0.4587, 0.5125]
+eval step 100 math500: 0.2220 [0.1880, 0.2600]
+eval step 100 gsm8k_sampled: 0.4473 [0.4208, 0.4723]
+eval step 100 math500_sampled: 0.2480 [0.2100, 0.2860]

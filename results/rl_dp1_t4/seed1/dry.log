@@ -1,0 +1,27 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<00:58,  4.92it/s]Loading weights:  76%|███████▌  | 219/290 [00:00<00:00, 893.81it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 752.88it/s]
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:41,  2.85it/s]Loading weights:  80%|███████▉  | 231/290 [00:00<00:00, 660.71it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 551.62it/s]
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3206: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/tmp/nanoserve/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py:1798: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen2ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+eval step 0 gsm8k: 0.0000 [0.0000, 0.0000]
+eval step 0 math500: 0.0000 [0.0000, 0.0000]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files:  43%|████▎     | 3/7 [00:00<00:00, 22.04it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 11.33it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 12.07it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files:  75%|███████▌  | 6/8 [00:00<00:00, 56.93it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 18.01it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files:  19%|█▉        | 4/21 [00:00<00:00, 38.24it/s]Fetching 21 files:  71%|███████▏  | 15/21 [00:00<00:00, 78.91it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 73.15it/s]
+step 0 reward 0.000 acc 0.000 len 64 roll 2.8s train 2.9s sync 0.06s
+/tmp/nanoserve/rl/train.py:309: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot["loss"] += float(loss)
+step 1 reward 0.002 acc 0.002 len 64 roll 2.4s train 0.7s sync 0.08s
+eval step 2 gsm8k: 0.0000 [0.0000, 0.0000]
+eval step 2 math500: 0.0000 [0.0000, 0.0000]
+eval step 2 gsm8k_sampled: 0.0000 [0.0000, 0.0000]
+eval step 2 math500_sampled: 0.0000 [0.0000, 0.0000]
