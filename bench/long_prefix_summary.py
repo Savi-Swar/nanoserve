@@ -160,13 +160,15 @@ def side(runs: list[dict]) -> dict:
 
 
 def same_first_text(a: list[dict], b: list[dict]) -> int:
-    """Prompts for which some run of a and some run of b gave one same text."""
+    """Prompts for which some run of a and some run of b gave one same text. A
+    sample without a text hash matches nothing."""
     got = []
     for runs in (a, b):
         m: dict = {}
         for r in runs:
             for x in r.get("samples") or []:
-                m.setdefault(x["prompt_id"], set()).add(x.get("text_sha"))
+                if x.get("text_sha"):
+                    m.setdefault(x["prompt_id"], set()).add(x["text_sha"])
         got.append(m)
     return sum(bool(got[0][k] & got[1].get(k, set())) for k in got[0])
 
