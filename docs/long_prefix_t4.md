@@ -26,8 +26,10 @@ attention per token of context.
   tensor-core path for these products, so a kernel built around small matrix
   tiles pays the full price of every tile.
 
-Extended in a straight line from the measured 1.10x, that gives about 1.25x
-at 800 tokens (1.16 to 1.30) and about 1.40x at 1,500 (1.22 to 1.49).
+Starting from the session that measured 1.10x and adding each server's growth
+per token of context, that gives about 1.25x at 800 tokens (1.16 to 1.30) and
+about 1.40x at 1,500 (1.22 to 1.49). These are hand estimates against vLLM as
+launched in those sessions; the tuned launch below was not in them.
 
 ## The session
 
@@ -47,7 +49,9 @@ fp16, 32 requests at once, 64 requests a run, 128 tokens each, greedy.
   first, 3 runs a cell, a fresh server for each cell.
 
 An unscored rehearsal comes first: one order, 2 runs a cell. It can change
-only what stops a server from starting, and a dated note here would say so.
+only what stops a server from starting, and the range of prompt lengths the
+scorer accepts if the servers count tokens differently than planned. A dated
+note here would say so.
 The lengths, the bands and the target do not move after it, and the scored
 session runs whatever the rehearsal shows.
 
@@ -57,7 +61,10 @@ Scored by `bench/long_prefix_summary.py`, frozen with this text. The ratio is
 nanoserve's mean tokens a second over the faster vLLM's.
 
 1. **Complete.** The pinned commit, a T4, vLLM 0.34.0, and every cell present
-   with 3 clean runs. If not, the session is void.
+   with 3 clean runs. In every cell, nanoserve and vLLM (the usual launch)
+   must also give the same text for at least 16 of the 32 prompts. If any of
+   this fails, the session is void. The earlier 300-token session matched on
+   31 and 32; greedy fp16 output can differ where two tokens nearly tie.
 2. **The primary claim, at about 1,500 tokens.** At least 1.20x in both
    orders, and in each order nanoserve's slowest run is faster than the
    fastest run of either vLLM. Chance: 70%.
@@ -76,6 +83,8 @@ lengths are published either way.
 
 - **Other cards.** This is an effect of a card without tensor cores. On an
   L4 the two servers were level at 7B ([l4_7b_gap.md](l4_7b_gap.md)).
+- **vLLM's other attention backend.** On a T4, vLLM offers its Triton
+  attention, which it picks, and FlexAttention. The second is not tried here.
 - **Other traffic.** Every request shares one prefix. With many different
   prefixes the lead could be smaller.
 - **Other sizes.** One model and one batch size.

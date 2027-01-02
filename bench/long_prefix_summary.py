@@ -49,6 +49,10 @@ PRIMARY = "1500"
 TARGET = 1.20
 BANDS = {"300": (1.05, 1.16), "800": (1.12, 1.35)}
 GROWTH = 1.5
+# prompts of the 32 for which nanoserve and plain vLLM must share a text in
+# every cell. Greedy fp16 texts differ at near ties, so not all will; the
+# committed 300-token sessions share 31 and 32 (results/repro_t4_fused)
+TEXT_FLOOR = 16
 
 
 def load(out: str, name: str) -> dict:
@@ -135,6 +139,10 @@ def faults(files: dict, sha: str) -> list[str]:
                     bad.append(f"{name} {server}: {why}")
                 for r in runs:
                     bad += [f"{name} {server}: {w}" for w in run_faults(n, r)]
+            ours, theirs = (cell_of(doc, x).get("runs") or [] for x in (OURS, PLAIN))
+            same = same_first_text(ours, theirs)
+            if same < TEXT_FLOOR:
+                bad.append(f"{name}: {same} prompts share a text with vLLM")
     return bad
 
 
@@ -157,7 +165,7 @@ def same_first_text(a: list[dict], b: list[dict]) -> int:
     for runs in (a, b):
         m: dict = {}
         for r in runs:
-            for x in r["samples"]:
+            for x in r.get("samples") or []:
                 m.setdefault(x["prompt_id"], set()).add(x.get("text_sha"))
         got.append(m)
     return sum(bool(got[0][k] & got[1].get(k, set())) for k in got[0])

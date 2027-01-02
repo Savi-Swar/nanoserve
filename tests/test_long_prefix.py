@@ -143,6 +143,13 @@ def test_the_part_runs_what_the_wrapper_asks_for(monkeypatch, tmp_path, mode):
         assert {g[0] for g in got} == {n for n in s.names() if re.search("first$", n)}
 
 
+def test_the_part_alone_runs_what_the_scorer_wants(monkeypatch, tmp_path):
+    for k in ("NANOSERVE_LONG_ORDERS", "NANOSERVE_LONG_RUNS"):
+        monkeypatch.delenv(k, raising=False)
+    got = _compares(monkeypatch, tmp_path, {})
+    assert len(got) == 6 and all(g[3].endswith(f"--runs {s.RUNS}") for g in got)
+
+
 def test_the_wrapper_shares_the_prefix_wrappers_stop_code():
     """tests/test_prefix_ceiling_t4.py covers the stop, the clone and main;
     this one differs by the mode alone."""
@@ -335,6 +342,25 @@ def test_the_primary_needs_the_ratio_in_each_order(order):
     assert out["cells"]["1500"][other]["ratio"] > 1.20
 
 
+def test_the_lower_band_edge_and_an_equal_growth_hold():
+    f = _session(RATES | {"800": (560.0, 29.5, 500.0, 38.0)}, tuned_gain=-5.0)
+    out = s.score(f, SHA)
+    assert {c["ratio"] for c in out["cells"]["800"].values()} == {1.12}
+    assert out["items"]["3_at_800"] is True
+    rates = {
+        "300": (1230.0, 20.0, 1110.0, 20.0),
+        "1500": (840.0, 30.0, 600.0, 35.0),
+    }
+    assert s.score(_session(RATES | rates), SHA)["items"]["6_growth"] is True
+
+
+def test_an_equal_ratio_is_not_wider():
+    f = _session(RATES | {"800": (840.0, 29.5, 600.0, 38.0)})
+    out = s.score(f, SHA)
+    assert len({c["ratio"] for n in ("800", "1500") for c in out["cells"][n].values()}) == 1  # fmt: skip
+    assert out["items"]["5_longer_is_wider"] is False
+
+
 def test_exactly_the_target_is_met():
     f = _session(_with("1500", ours=720.0), tuned_gain=-5.0)
     out = s.score(f, SHA)
@@ -432,6 +458,11 @@ FAULTS = {
     "old kernel": _set((X, "cells", 2, "server_info", "fused_attn"), "0"),
     "eager prefill": _set((X, "cells", 2, "server_info", "graph_prefill"), None),
     "two runs": _set((X, "cells", 2, "runs"), [_run(840.0, 37.0, 1508)] * 2),
+    "four runs": _set((X, "cells", 2, "runs"), [_run(840.0, 37.0, 1508)] * 4),
+    "63 requests": lambda f: _runs(f, X, s.PLAIN)[1]["samples"].pop(),
+    "another Tesla": _set(("setup.result", "nvidia_smi"), "Tesla P100-PCIE-16GB"),
+    "half tuned": _set((X, "cells", 1, "cmd"), list(compare.VLLM_TUNED[:2])),
+    "no exit code": _set((f"{X}.result",), {}),
     "no cell": _set((X, "cells", 1, "server"), "vllm/other"),
     "error": _set((X, "cells", 0, "runs", 1, "errors"), 1),
     "short answer": _set(
@@ -454,6 +485,34 @@ def test_a_session_with_a_fault_is_void(name):
     out = s.score(f, SHA)
     assert out["verdict"] == "void" and out["faults"], name
     assert out["items"] == {"1_complete": False}
+
+
+@pytest.mark.parametrize("name", [n for n in s.names() if n.endswith("first")])
+def test_the_text_floor_holds_in_every_cell(name):
+    """16 of 32 prompts with a text in common score; 15 void the session."""
+    for shared, verdict in ((16, "met"), (15, "void")):
+        f = _session()
+        for r in _runs(f, name, s.OURS):
+            for x in r["samples"]:
+                if x["prompt_id"] >= shared:
+                    x["text_sha"] = "other"
+        out = s.score(f, SHA)
+        assert out["verdict"] == verdict, shared
+    assert out["faults"] == [f"{name}: 15 prompts share a text with vLLM"]
+
+
+def test_the_floor_sits_below_what_the_earlier_session_matched():
+    got = []
+    for o in s.ORDERS:
+        p = ROOT / f"results/repro_t4_fused/headline_fused_{o}.json"
+        cells = {
+            c["server"]: c["runs"]
+            for c in json.loads(p.read_text())["cells"]
+            if c["concurrency"] == 32
+        }
+        assert set(cells) == {s.PLAIN, s.OURS.removesuffix("+prefill_first+skip_idle")}
+        got.append(s.same_first_text(*cells.values()))
+    assert sorted(got) == [31, 32] and s.TEXT_FLOOR == 16
 
 
 def test_every_info_field_is_checked():
@@ -494,6 +553,7 @@ def test_the_doc_states_the_scorers_rules():
         "every cell present with 3 clean runs",
         "one preamble of 317, 795 or 1,495 tokens",
         "16,384 batched tokens",
+        f"the same text for at least {s.TEXT_FLOOR} of the 32 prompts",
     ):
         assert text in doc, text
 
