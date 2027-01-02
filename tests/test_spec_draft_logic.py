@@ -90,7 +90,7 @@ def run(engine, prompt_ids, n, ignore_eos=True, temperature=0.0):
         SamplingParams(max_tokens=n, temperature=temperature, ignore_eos=ignore_eos),
         prompt_ids=list(prompt_ids),
     )
-    req.status = "queued"
+    engine.submit(req)  # as served; the worker is not running, so run it here
     engine._process(req)
     return req
 

@@ -51,6 +51,8 @@ class Engine:
         # "cancelled" (client gone), or "done" (the service saw a stop
         # sequence and ends the request cooperatively)
         self._cancelled: dict[int, str] = {}
+        # ids submitted and not finished: a cancel for any other id is dropped
+        self._live: set[int] = set()
         self._has_deadlines = False
 
     def submit(self, req: Request):
@@ -59,16 +61,40 @@ class Engine:
         if req.deadline is not None:
             self._has_deadlines = True
         self._emit("queued", req)
+        with self._lock:
+            self._live.add(req.id)
         self._q.put(req)
+
+    @property
+    def on_finish(self):
+        """What the worker calls once per request, when it is done with it:
+        `_forget_and_report`, which ends with the callback assigned here."""
+        return self._forget_and_report
+
+    @on_finish.setter
+    def on_finish(self, callback):
+        self._callback = callback
+
+    def _forget_and_report(self, req: Request):
+        """Forget the id, with any cancel that came too late to reap: a client
+        that hangs up as its last token is written would otherwise leave an
+        entry no pass removes, and a decode step is retired early, without
+        its overlap, while there is one."""
+        with self._lock:
+            self._live.discard(req.id)
+            self._cancelled.pop(req.id, None)
+        self._callback(req)
 
     def cancel(self, req_id: int, status: str = "cancelled"):
         """Ask the engine to drop a request mid-flight (e.g. the client hung
         up). Idempotent; the worker reaps it on its next iteration and returns
         its KV blocks to the free list. status="done" ends a request that
         finished for a reason the engine does not know about (a stop
-        sequence matched by the service)."""
+        sequence matched by the service). No effect on a request that has
+        finished."""
         with self._lock:
-            self._cancelled.setdefault(req_id, status)
+            if req_id in self._live:
+                self._cancelled.setdefault(req_id, status)
 
     def start(self):
         def _guarded():
