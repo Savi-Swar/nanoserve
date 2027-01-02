@@ -497,8 +497,10 @@ LATER = {
         " gemv_table_default",
     ),
     "server/engine.py": (
-        "c329cc45fa22264962eab4924f29d16df4da89d8",
-        "a comment above decode_gemm.apply: the table's T4 default; no code",
+        "7ca820e0b4b21a7dbb3637962ba674b491422168",
+        "a comment above decode_gemm.apply: the table's T4 default; no code;"
+        " a cancel for a request that has finished is dropped (_live, on_finish"
+        " as a property); scheduling and the decode step are unchanged",
     ),
     "server/kernels/skinny_gemm.py": (
         "a4494f54d16127a05f638f0ceb3fd406212e929f",
