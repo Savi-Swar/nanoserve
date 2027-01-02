@@ -1,4 +1,4 @@
-"""Score the cancellation soak (docs/cancel_soak_t4.md, "The prediction").
+"""Score the cancellation soak (docs/cancel_soak_t4.md, "The rules").
 
 Reads what the session wrote: the soak (bench/cancel_soak.py), the near-tie
 check of its mismatches (bench/cancel_soak_explain.py) and the server's

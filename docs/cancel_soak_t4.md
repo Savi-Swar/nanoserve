@@ -5,8 +5,8 @@ sends 1,000,000 requests over HTTP to one server process, has about 12% of
 the clients reset their connection after 1 to 4 tokens, and checks after every
 20,000 requests that the server is back where it started.
 
-Status: a draft. The rehearsal has not run, and the prediction is not frozen
-until this line is replaced.
+Everything through "What it cannot show" was written before the rehearsal. The
+prediction follows the rehearsal, in its own section at the end.
 
 ## The setup
 
@@ -59,29 +59,28 @@ before the rehearsal ran.
 
 The same kernel with 60,000 requests in rounds of 4,000. It is not scored. It
 sets the near-tie bound by the rule above, shows whether the scored run fits
-its time, and shows whether the memory readings are steady enough for item 6.
+its time, and shows whether the memory readings are steady enough for rule 6.
 If it finds a leak or a mismatch beyond near ties, the bug is fixed first and
 the rehearsal runs again.
 
-## The prediction
+## The rules
 
-| # | Item | Bound | Chance |
-|---|---|---|---|
-| 1 | Size | 1,000,000 requests in one server process, at least 100,000 of them cancelled by the server mid-stream | 88% |
-| 2 | KV blocks | the free count equals the one before the soak after every round, neither lower nor higher | 97% |
-| 3 | Slots | after every round each accepted request has finished and no cancel is left to act on | 95% |
-| 4 | Tokens | 0 mismatches beyond near ties, and every reference within the rule too | 88% |
-| 5 | Near ties | at most the rehearsal's bound | 90% |
-| 6 | Memory | from round 5 to the last: no more bytes allocated on the GPU, no more threads or open files, and resident memory at most 64 MiB higher | 80% |
-| 7 | Answers | every other request ends as it should: none refused, all too-long prompts get a 400, and the check request after each round gets its reference text | 90% |
+| # | Item | It holds when |
+|---|---|---|
+| 1 | Size | 1,000,000 requests in one server process, at least 100,000 of them cancelled by the server mid-stream |
+| 2 | KV blocks | the free count equals the one before the soak after every round, neither lower nor higher |
+| 3 | Slots | after every round each accepted request has finished and no cancel is left to act on |
+| 4 | Tokens | 0 mismatches beyond near ties, and every reference within the rule too |
+| 5 | Near ties | at most the rehearsal's bound |
+| 6 | Memory | from round 5 to the last: no more bytes allocated on the GPU, no more threads or open files, and resident memory at most 64 MiB higher |
+| 7 | Answers | every other request ends as it should: none refused, all too-long prompts get a 400, and the check request after each round gets its reference text |
 
 The verdict is **clean** if items 1 to 4 hold, and **not clean** otherwise.
-Items 5 to 7 are reported beside it. My chance is about 70% for clean and
-about 50% for all seven.
+Items 5 to 7 are reported beside it.
 
-What the rehearsal can still change before the freeze: the near-tie bound,
-the number of connections if the rate is too low, and item 6's rules if a
-reading moves without any leak. Any such change is listed here.
+The rehearsal can still change three things: the near-tie bound, the number
+of connections if the rate is too low, and rule 6 if a reading moves without
+any leak. The prediction's section lists any such change.
 
 ## What it cannot show
 

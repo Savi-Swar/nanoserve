@@ -150,7 +150,6 @@ def test_the_document_states_the_scorers_constants():
     assert c["cancel_frac"] == 0.12 and c["oversize_frac"] == 0.005
 
 
-def test_the_bound_and_the_status_line_change_together():
-    """A draft has no near-tie bound; a frozen document states it."""
-    draft = "Status: a draft." in DOC
-    assert draft == (sm.MAX_NEAR_TIE_RATE is None)
+def test_the_bound_and_the_prediction_come_together():
+    """Neither is there before the rehearsal; the document then states both."""
+    assert ("## The prediction" in DOC) == (sm.MAX_NEAR_TIE_RATE is not None)
