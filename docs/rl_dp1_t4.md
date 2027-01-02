@@ -160,27 +160,45 @@ stays as pushed; where it differs, this section holds.
 
 ## Two sessions failed before training, and the run restarts (2027-01-02)
 
-Seeds 0 and 1 were pushed at 00:36Z at commit
+Seeds 0 and 1 were pushed at 00:36Z at the old pin, commit
 da32957dfd0bdceac5c05864d02e7c5764e97f0b. Both passed setup and the tests,
 then stopped in the 2-step dry part with an exception at its first step.
-Neither reached the train part, so no scored step or evaluation of the full
-model exists, and nothing about the result was seen. Seed 2 was not pushed.
-Their records are in results/rl_dp1_t4/failed_v1.
+They produced no training data: neither reached the train part, and the only
+evaluations are the dry part's, of a 2-layer model. Seed 2 was not pushed.
+**All three seeds run again at a new pin.** Both failed logs are kept in
+results/rl_dp1_t4/failed_v1.
 
-- **Cause:** a bug in rl/train.py. When every group of a step ties, no row
-  trains and no loss is scaled. On CUDA the trainer then called the gradient
-  scaler, which raises if it has never scaled anything. The dry part's
-  2-layer model tied every group at its first step. A full model could only
-  hit this at step 0, before any row had trained.
+- **Cause:** a bug in rl/train.py. When every group of a step ties (its 8
+  rollouts all score the same), no row trains and no loss is scaled. On CUDA
+  the trainer then called the gradient scaler, which raises if it has never
+  scaled anything. The dry part's 2-layer model tied every group at its first
+  step. A full model could only hit this if every group tied from step 0 on.
 - **Fix:** the trainer creates the scale at construction. A step that trains
   at least one row computes what it did before. A new test turns the scaler
   on for the CPU run and fails without the fix; the kernel's test part runs
   the same case on the card.
-- **What changes:** the commit. All three seeds run at one new pin, and
-  item 8's "once each, at one pinned commit" is read over those three
-  sessions. No band, item, verdict, setting or cap changes.
+- **What changes:** the commit. Item 8's "once each, at one pinned commit" is
+  read over the three new sessions. No band, item, verdict, setting or cap
+  changes.
+- **Order:** seed 0 is pushed alone, and seeds 1 and 2 only after it is past
+  its dry part.
 - **Budget:** the failed sessions stopped 5.0 and 5.3 min in, under 0.2 h
   together, on top of the 12.5 h above.
 - **A limit of the dry part:** if its groups tie at both steps, it checks the
   rollouts, the optimizer step, the sync and the evaluations, but no backward
   pass.
+
+### A training step where every group ties
+
+It skips the forward and backward passes, and it still counts as one of the
+100 steps. Its record is written with `rows_trained` 0 and its own reward and
+length. The optimizer steps with zero gradients, so AdamW's moments decay and
+can still move the weights, as they would had every row trained with zero
+advantage; at step 0 they move nothing. This was the design before the fix
+(rl/train.py's docstring), and the fix only keeps step 0 from crashing.
+
+The scorer reads each step's number, reward, length and time, never
+`rows_trained`, so the bands and items read the same whether or not such steps
+happen. The outcome reports how many there were in each seed, counted from
+steps.jsonl. Session 2, at this batch and learning rate on GSM8K, had none in
+300 steps; its lowest step had 24 of 64 groups learning.

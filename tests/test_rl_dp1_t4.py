@@ -552,8 +552,23 @@ def test_the_failed_sessions_are_what_the_doc_says():
         assert r["dry"]["rc"] == 1 and r["dry"]["steps"] == 0
         mins.append(r["dry"]["minutes"])
         assert {e[0] for e in r["dry"]["evals"]} == {0}
-        assert "unscale_ but _scale is None" in (d / f"seed{i}/dry.log").read_text()
+        assert "unscale_ but _scale is None" in (d / f"seed{i}/kernel.log").read_text()
         assert not (d / f"seed{i}/train.result.json").exists()
-    assert len(shas) == 1 and f"at commit {shas.pop()}" in doc
+    assert len(shas) == 1 and f"at the old pin, commit {shas.pop()}" in doc
     assert f"stopped {mins[0]} and {mins[1]} min in, under 0.2 h together" in doc
     assert sum(mins) / 60 < 0.2
+
+
+def test_the_scorer_reads_the_same_with_steps_that_train_nothing():
+    """The doc's section on tied steps: they count, and no item sees them."""
+    runs = _as_dp1(_real())
+    groups = [x["groups_learning"] for r in runs for x in r["steps"]]
+    assert len(groups) == 300 and min(groups) == 24
+    assert all(x["rows_trained"] > 0 for r in runs for x in r["steps"])
+    want = s.score(runs)
+    for r in runs:
+        for x in r["steps"][::7]:
+            x.update(rows_trained=0, groups_learning=0, loss=0.0, grad_norm=0.0)
+    assert s.score(runs) == want
+    doc = " ".join(DOC.read_text().split())
+    assert "had none in 300 steps; its lowest step had 24 of 64 groups" in doc
