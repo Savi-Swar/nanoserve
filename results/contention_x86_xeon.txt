@@ -1,0 +1,70 @@
+== machine
+Architecture: x86_64
+CPU(s): 4
+Model name: Intel(R) Xeon(R) 6975P-C
+Thread(s) per core: 2
+Core(s) per socket: 2
+Socket(s): 1
+Hypervisor vendor: KVM
+L3 cache: 480 MiB (1 instance)
+online CPUs: 4
+kernel: Linux 7.0.0-1018-aws x86_64
+os: Ubuntu 24.04.5 LTS
+compiler: c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+build: c++ -O3 -std=c++17 -pthread cpp/bench_contention.cpp
+load before: 0.86 0.22 0.07
+== run 1
+shared freelist, alloc+free pairs per thread: 2000000, median of 5
+ threads   mutex Mops/s naive-cas Mops/s   treiber Mops/s
+       1           73.9           108.0            107.8
+       2            9.7             6.1            105.8
+       4            9.2             9.7             98.6
+       8           11.0             7.1             93.5
+
+note: total work is fixed (pairs/thread scales down), so a flat line is
+perfect scaling of the fixed workload and a dropping line is contention cost.
+load after: 1.90 0.49 0.17
+== run 2
+shared freelist, alloc+free pairs per thread: 2000000, median of 5
+ threads   mutex Mops/s naive-cas Mops/s   treiber Mops/s
+       1           73.0           108.0            108.2
+       2            6.6             6.6            106.0
+       4            8.6             8.1             99.4
+       8           10.7             7.2             94.6
+
+note: total work is fixed (pairs/thread scales down), so a flat line is
+perfect scaling of the fixed workload and a dropping line is contention cost.
+load after: 3.02 0.79 0.27
+== run 3
+shared freelist, alloc+free pairs per thread: 2000000, median of 5
+ threads   mutex Mops/s naive-cas Mops/s   treiber Mops/s
+       1           72.9           108.2            108.1
+       2            5.0             6.5            106.8
+       4            8.7             8.8             99.4
+       8           10.6             7.4             94.6
+
+note: total work is fixed (pairs/thread scales down), so a flat line is
+perfect scaling of the fixed workload and a dropping line is contention cost.
+load after: 3.73 1.09 0.38
+== run 4
+shared freelist, alloc+free pairs per thread: 2000000, median of 5
+ threads   mutex Mops/s naive-cas Mops/s   treiber Mops/s
+       1           78.3           108.1            108.5
+       2            5.3             4.8            106.5
+       4            8.8             4.4             98.3
+       8           10.6             4.5             94.4
+
+note: total work is fixed (pairs/thread scales down), so a flat line is
+perfect scaling of the fixed workload and a dropping line is contention cost.
+load after: 4.16 1.34 0.48
+== run 5
+shared freelist, alloc+free pairs per thread: 2000000, median of 5
+ threads   mutex Mops/s naive-cas Mops/s   treiber Mops/s
+       1           60.6           108.1            108.2
+       2            4.6             4.9            105.5
+       4            9.1             4.6             98.9
+       8           10.6             4.7             94.5
+
+note: total work is fixed (pairs/thread scales down), so a flat line is
+perfect scaling of the fixed workload and a dropping line is contention cost.
+load after: 4.55 1.64 0.60

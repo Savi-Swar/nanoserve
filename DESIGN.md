@@ -111,8 +111,10 @@ in front of one engine. Endpoints:
 - `GET /healthz`: 200, or 503 while draining.
 
 Behaviours: load shedding with 503 once pending + active reaches
-`--max-queue`; cancellation on client disconnect (the failed write cancels the
-request and the engine frees its blocks); bounded per-stream token buffers so
+`--max-queue`; a 400, sent before any header, for a request the engine could
+never run (longer than the KV pool, an empty prompt, one that is not valid
+Unicode, a non-finite temperature); cancellation on client disconnect (the
+failed write cancels the request and the engine frees its blocks); bounded per-stream token buffers so
 a slow reader is shed instead of stalling the shared batch; per-request
 timeouts; graceful drain on SIGTERM; structured per-request lifecycle logs.
 Sampling over HTTP is greedy only (temperature is forced to 0). The

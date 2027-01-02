@@ -153,6 +153,16 @@ class _GapSums:
         }
 
 
+def grad_scaler(device: torch.device, enabled: bool) -> torch.amp.GradScaler:
+    """A gradient scaler whose scale already exists. torch creates it at the
+    first scale() call, and unscale_, step and update raise until then: a
+    first step where every group ties never calls scale(), since no row
+    trains."""
+    scaler = torch.amp.GradScaler(device.type, enabled=enabled)
+    scaler.scale(torch.zeros((), device=device))
+    return scaler
+
+
 class GRPOTrainer:
     def __init__(
         self,
@@ -181,7 +191,7 @@ class GRPOTrainer:
             weight_decay=cfg.weight_decay,
             betas=(0.9, 0.99),
         )
-        self.scaler = torch.amp.GradScaler("cuda", enabled=self.cuda)
+        self.scaler = grad_scaler(self.dev, enabled=self.cuda)
         if cfg.grad_checkpointing and hasattr(policy, "gradient_checkpointing_enable"):
             policy.gradient_checkpointing_enable()
             if hasattr(policy, "config"):
@@ -217,9 +227,9 @@ class GRPOTrainer:
             logprobs=True,
         )
 
-    def _logp(self, model, ids, am):
+    def _logp(self, model, ids, am, mask):
         with torch.autocast("cuda", dtype=torch.float16, enabled=self.cuda):
-            return grpo.sequence_logprobs(model, ids, am)
+            return grpo.completion_logprobs(model, ids, am, mask)
 
     def step(self, step: int, problems) -> StepRecord:
         c = self.cfg
@@ -259,7 +269,7 @@ class GRPOTrainer:
             )
             ids, am, npr = ids.to(self.dev), am.to(self.dev), npr.to(self.dev)
             mask = grpo.completion_mask(am, npr)
-            logp = self._logp(self.policy, ids, am)
+            logp = self._logp(self.policy, ids, am, mask)
             if gap is not None:
                 gap.add(
                     logp.detach(),
@@ -270,7 +280,7 @@ class GRPOTrainer:
             ref_logp = None
             if c.beta:
                 with torch.no_grad():
-                    ref_logp = self._logp(self.ref, ids, am)
+                    ref_logp = self._logp(self.ref, ids, am, mask)
             a = adv[idx].to(self.dev)
             if norm is None:
                 # per-row means, averaged over every kept row of the step

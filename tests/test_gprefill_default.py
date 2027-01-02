@@ -467,6 +467,11 @@ def test_the_why_quotes_the_profile_and_the_last_session():
 # one of them fails the pin test until it is listed again here with its new
 # blob and reason; an unlisted change fails it outright.
 LATER = {
+    # D-P-1's prompt lengths, counted offline (docs/rl_dp1_t4.md, 2027-01-02)
+    "bench/rl_dp1_prompts.py": (
+        "20123b83a5aa0c0dbc678e99cdcdac1e7150ba56",
+        "counts training prompts on the CPU; not run by any pinned session",
+    ),
     # README and Pages rendering, rounded against nanoserve (README
     # rounding pass, 2026-12-30): no GPU session imports either
     "bench/fill_readme.py": (
@@ -551,7 +556,7 @@ LATER = {
         "SpecGraphState passes graph_before_capture through, None by default",
     ),
     "server/paged_exec.py": (
-        "34df681358dab5a0f0496828ed2671d31504944b",
+        "3d0b68fb3ec4fed4fc36c7af08cd5028dbf0ea35",
         "LoRA guards, set_rows before the replay check, under self.lora; a"
         " graph_steps counter no step reads; graph_before_capture, None by"
         " default; the all-base replay choice, under self.lora; tensor"
@@ -565,7 +570,8 @@ LATER = {
         " single-device session reaches (docs/tp_local_argmax.md); the batched"
         " admit and decode step record sampling log-probs for requests with"
         " SamplingParams.logprobs (off by default; _admit_row, _take_tokens),"
-        " and can_overlap is False for a batch with such a row",
+        " and can_overlap is False for a batch with such a row; CppAllocator"
+        " records its num_blocks, which no step reads",
     ),
     # tensor parallel with CUDA graphs (docs/tp_graph.md): the all-reduce
     # moved into a helper, the same in-place call, and a graph break under
@@ -697,10 +703,12 @@ LATER = {
         " unchanged",
     ),
     "server/service.py": (
-        "03a1fdcb3d3e6995199c9e283e0829c99e50de4d",
+        "157561a1a06f9509fc785a3139525828b712379f",
         "the engines that accept LoRA adapters; decode_gemm in the server's"
         " info (what the merge and the skinny-GEMM table applied); lora_quant"
-        " (LoRA only, None by default)",
+        " (LoRA only, None by default); a request the engine can never run gets"
+        " a 400 before any header, a length check that tokenizes only prompts"
+        " near the pool's size, and temperatures below 0.01 decode greedily",
     ),
     "bench/constrained_suite.py": (
         "b9aa48a1a3a344c7bf243b971eaf42cfe8aee525",
@@ -762,6 +770,12 @@ LATER = {
         "added: the EAGLE-style draft head, its loss and the offline replay"
         " for the go/no-go check (docs/spec_eagle_check_t4.md); only"
         " scripts/spec_eagle_check.py imports it, no engine or server path",
+    ),
+    "bench/kernel_fair.py": (
+        "ac8895b1b066b0a30fdc4d74c52408b29418abdd",
+        "added: the contiguous kernel against SDPA with and without the key and"
+        " value copies (docs/kernel_fair_t4.md); only its scorer and"
+        " scripts/kaggle_kernel_fair.py use it",
     ),
 }
 SCORER = re.compile(r"bench/[A-Za-z0-9_]+_summary\.py")

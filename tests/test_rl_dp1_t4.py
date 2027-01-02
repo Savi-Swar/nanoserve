@@ -10,6 +10,7 @@ import json
 import math
 import pathlib
 import shutil
+import types
 
 import pytest
 
@@ -322,7 +323,7 @@ def test_the_dry_part_is_short_and_on_a_small_model(monkeypatch):
 def test_the_kernel_budget_is_the_docs():
     from scripts import kaggle_rl_dp1 as k
 
-    assert k.CAPS_S == {"tests": 480, "dry": 600, "train": 12600}
+    assert k.CAPS_S == {"tests": 960, "dry": 600, "train": 12600}
     assert k.SESSION_S == k.SETUP_S + sum(k.CAPS_S.values()) == 14880
     assert k.CAPS_S["train"] - k.DEADLINE_S == 15 * 60
     assert k.deadline_for(k.CAPS_S["train"]) == k.DEADLINE_S
@@ -333,7 +334,19 @@ def test_the_kernel_budget_is_the_docs():
     assert f"{k.DEADLINE_S / 3600:.2f} h ({k.DEADLINE_S:,} s)" in doc
     assert f"at most {3 * k.SESSION_S / 3600:.1f} h of a week's 15 h" in doc
     assert "setup 20 min, tests 8 min, the dry part 10 min and training 210 min" in doc
-    assert k.SETUP_S == 20 * 60
+    # the third pin moved 8 min from setup to the tests; the sum is the same
+    assert k.SETUP_S == 12 * 60 and k.CAPS_S["tests"] == 16 * 60
+    assert "the tests' cap goes from 8 to 16 min, and setup's from 20 to 12" in doc
+    assert "(cap 16 min)" in k.__doc__
+    used = [
+        json.loads(p.read_text())["minutes"]
+        for p in (ROOT / "results/rl_dp1_t4").glob("failed_v*/seed*/setup.result.json")
+    ]
+    assert len(used) == 3 and f"took at most {max(used)} min" in doc
+    tests = json.loads(
+        (ROOT / "results/rl_dp1_t4/failed_v2/seed0/tests.result.json").read_text()
+    )
+    assert f"took {float(tests['last'].split(' in ')[1].split('s')[0]):.0f} s" in doc
     # the correction: the hard stop, rounded up as a cap
     assert k.HARD_S == k.SESSION_S + 60 == 14940
     assert (
@@ -535,3 +548,144 @@ def test_the_pushed_prediction_is_a_prefix_of_the_doc():
     pushed = b[:6956]  # docs/rl_dp1_t4.md as pushed at 55727674
     assert hashlib.sha256(pushed).hexdigest() == PUSHED_SHA256
     assert b[6956:].startswith(b"\n## Corrections before the run (2026-12-30)\n")
+
+
+def test_the_failed_sessions_are_what_the_doc_says():
+    """Both stopped in the dry part, before the train part: nothing scored."""
+    d = ROOT / "results/rl_dp1_t4/failed_v1"
+    doc = " ".join(DOC.read_text().split())
+    shas, mins = set(), []
+    for i in (0, 1):
+        r = {
+            n: json.loads((d / f"seed{i}/{n}.result.json").read_text())
+            for n in ("setup", "tests", "dry")
+        }
+        shas.add(r["setup"]["sha"])
+        assert r["setup"]["seed"] == str(i) and r["tests"]["ok"]
+        assert r["dry"]["rc"] == 1 and r["dry"]["steps"] == 0
+        mins.append(r["dry"]["minutes"])
+        assert {e[0] for e in r["dry"]["evals"]} == {0}
+        assert "unscale_ but _scale is None" in (d / f"seed{i}/kernel.log").read_text()
+        assert not (d / f"seed{i}/train.result.json").exists()
+    assert len(shas) == 1 and f"at the old pin, commit {shas.pop()}" in doc
+    assert f"stopped {mins[0]} and {mins[1]} min in, under 0.2 h together" in doc
+    assert sum(mins) / 60 < 0.2
+
+
+@pytest.mark.parametrize(
+    "rc, last, stops",
+    [
+        (0, "170 passed in 300.00s", False),
+        (1, "1 failed, 169 passed in 300.00s", True),
+        (0, "169 passed, 1 skipped in 300.00s", True),  # the memory check
+        (124, "tests/test_rl_train.py ....", True),  # the part's time cap
+    ],
+)
+def test_the_kernel_trains_only_if_its_tests_passed(
+    monkeypatch, tmp_path, rc, last, stops
+):
+    """The memory check lives in the tests, so their failure must end the
+    session before the 3 h train part. Runs the kernel's main with every
+    command faked."""
+    from scripts import kaggle_rl_dp1 as k
+
+    class Proc:
+        returncode = 0
+
+        def __init__(self, *a, **kw):
+            pass
+
+        def communicate(self, timeout=None):
+            return f"/hf/snapshots/{k.REVISION}\n", None
+
+        def terminate(self, timeout=None):
+            pass
+
+        kill = wait = terminate
+
+    class Reached(Exception):
+        pass
+
+    def sh(cmd, cap_s=None, cwd=None, env=None, log=None):
+        if cmd != k.TESTS:
+            return 0
+        pathlib.Path(log).write_text(f"collected\n{last}\n")
+        return rc
+
+    def run_part(name, *a, **kw):
+        raise Reached(name)
+
+    monkeypatch.setattr(k, "SHA", "b" * 40)
+    monkeypatch.setattr(k, "SEED", "0")
+    monkeypatch.setattr(k, "OUT", str(tmp_path))
+    monkeypatch.setattr(k, "bundle", lambda *a: None)
+    monkeypatch.setattr(k, "sh", sh)
+    monkeypatch.setattr(k, "out", lambda *a, **kw: "1\n2\n3\nTesla T4\n2")
+    monkeypatch.setattr(k, "run_part", run_part)
+    monkeypatch.setattr(k.subprocess, "Popen", Proc)
+    monkeypatch.setattr(
+        k.threading, "Timer", lambda *a: types.SimpleNamespace(start=int)
+    )
+    monkeypatch.setattr(k.os, "environ", dict(k.os.environ))
+    with pytest.raises(SystemExit if stops else Reached) as e:
+        k.main()
+    assert ("tests failed or skipped" in str(e.value)) is stops
+    assert str(e.value) == "dry" or stops
+    wrote = json.loads((tmp_path / "tests.result.json").read_text())
+    assert wrote["ok"] is not stops and wrote["rc"] == rc
+
+
+def test_the_session_that_ran_out_of_memory_is_what_the_doc_says():
+    d = ROOT / "results/rl_dp1_t4/failed_v2/seed0"
+    doc = " ".join(DOC.read_text().split())
+    r = {
+        n: json.loads((d / f"{n}.result.json").read_text())
+        for n in ("setup", "tests", "dry", "train")
+    }
+    steps = [json.loads(x) for x in (d / "steps.jsonl").read_text().splitlines()]
+    assert f"at the second pin, commit {r['setup']['sha']}" in doc
+    assert r["tests"]["ok"] and r["dry"]["rc"] == 0 and r["train"]["rc"] == 1
+    assert [x["step"] for x in steps] == list(range(15)) and r["train"]["steps"] == 15
+    assert {e["step"] for e in r["train"]["evals"]} == {0}
+    log = (d / "kernel.log").read_text()
+    assert "torch.OutOfMemoryError: CUDA out of memory" in log and "GPU 0 has" in log
+    assert (
+        f"trained {len(steps)} steps, and stopped at step {len(steps)} with a CUDA "
+        f"out-of-memory error on the trainer's GPU, {r['train']['minutes']} min in."
+    ) in doc
+    n = json.loads((ROOT / "results/rl_dp1_t4/prompt_lengths.json").read_text())
+    top = {s: (max(v), v.index(max(v))) for s, v in n["longest_per_step"].items()}
+    ours, gsm = n["math_l14"], n["gsm8k_train"]
+    assert f"end at {gsm['max']} tokens. MATH's reach {ours['max']:,}," in doc
+    assert f"and {ours['over_gsm8k_max']} of the {ours['n']:,} are longer" in doc
+    drew = n["longest_per_step"]["0"][15]
+    assert f"step 15 of seed 0 drew one of {drew} tokens." in doc
+    assert top["0"][0] == top["1"][0]
+    assert (
+        f"The longest prompt is {top['0'][0]:,} tokens in seed 0 (step {top['0'][1]}) "
+        f"and seed 1 (step {top['1'][1]}), and {top['2'][0]} in seed 2 (step "
+        f"{top['2'][1]})."
+    ) in doc
+    assert 3 * 4.15 == pytest.approx(12.45) and "4.15 h cap, 12.45 h," in doc
+    acc = {e["set"]: e["accuracy"] for e in r["train"]["evals"]}
+    rew = [x["reward_mean"] for x in steps]
+    assert (
+        f"its step-0 evaluations ({acc['gsm8k']:.3f} on GSM8K, {acc['math500']:.3f} on "
+        f"MATH-500) and the rewards of its {len(rew)} steps ({min(rew):.3f} to "
+        f"{max(rew):.3f})"
+    ) in doc
+
+
+def test_the_scorer_reads_the_same_with_steps_that_train_nothing():
+    """The doc's section on tied steps: they count, and no item sees them."""
+    runs = _as_dp1(_real())
+    groups = [x["groups_learning"] for r in runs for x in r["steps"]]
+    assert len(groups) == 300 and min(groups) == 24
+    assert all(x["rows_trained"] > 0 for r in runs for x in r["steps"])
+    want = s.score(runs)
+    for r in runs:
+        for x in r["steps"][::7]:
+            x.update(rows_trained=0, groups_learning=0, loss=0.0, grad_norm=0.0)
+    assert s.score(runs) == want
+    doc = " ".join(DOC.read_text().split())
+    assert "had none in 300 steps; its lowest step had 24 of 64 groups" in doc
