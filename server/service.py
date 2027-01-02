@@ -843,6 +843,28 @@ class InferenceService:
             rows.append(("nanoserve_kv_blocks_free", alloc.num_free, "Free KV blocks."))
             if total is not None:
                 rows.append(("nanoserve_kv_blocks_total", total, "KV pool size."))
+        stale = getattr(self.engine, "_cancelled", None)
+        if stale is not None:
+            rows.append(
+                (
+                    "nanoserve_cancels_pending",
+                    len(stale),
+                    "Cancels the engine has not acted on yet.",
+                )
+            )
+        if str(getattr(self.m, "device", "")).startswith("cuda"):
+            import torch
+
+            rows.append(
+                (
+                    "nanoserve_cuda_memory_allocated_bytes",
+                    sum(
+                        torch.cuda.memory_allocated(i)
+                        for i in range(torch.cuda.device_count())
+                    ),
+                    "Bytes of live tensors torch has allocated on this process's GPUs.",
+                )
+            )
         if self.lora is not None:
             rows.append(
                 ("nanoserve_adapters_loaded", len(self.lora.names()), "LoRA adapters.")

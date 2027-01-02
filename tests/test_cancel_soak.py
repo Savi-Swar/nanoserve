@@ -81,12 +81,13 @@ def test_a_clean_soak_has_no_leak_no_mismatch_and_real_cancels(served, tmp_path)
     assert t["server"]["cancelled"] <= t["client"]["cancel_hung_up"]
     assert t["client"]["oversize"] > 0
     assert t["client"]["oversize_refused"] == t["client"]["oversize"]
-    # today the server answers a prompt it cannot hold with an empty 200 stream
-    assert t["client"]["oversize_empty_200"] == t["client"]["oversize"]
+    assert t["slot_metrics_seen"] and t["rounds_with_slots_held"] == 0
+    assert doc["baseline"]["kv_blocks_free"] == BLOCKS
     assert t["client"]["full_match"] == t["client"]["full_ok"] == t["client"]["full"]
     for row in doc["rounds"]:
         assert row["kv_blocks_total"] == BLOCKS and row["leaked_blocks"] == 0
         assert row["went_quiet"] and row["canary_ok"]
+        assert row["unfinished"] == row["cancels_pending"] == 0
     assert svc.engine.state.alloc.num_free == BLOCKS
     # the file on disk is the returned document, written after the last round
     import json
@@ -94,14 +95,23 @@ def test_a_clean_soak_has_no_leak_no_mismatch_and_real_cancels(served, tmp_path)
     assert json.loads(out.read_text()) == doc
 
 
-def test_a_pool_that_keeps_cancelled_blocks_is_reported(served):
+def test_a_pool_that_keeps_cancelled_blocks_is_reported(served, monkeypatch):
     svc, url = served
     alloc = svc.engine.state.alloc
     real = alloc.free_seq
     kept = []
+    before = cs.Soak.state
+    ready = []
+
+    def state(self):  # leak only once the baseline is taken
+        got = before(self)
+        ready.append(1)
+        return got
+
+    monkeypatch.setattr(cs.Soak, "state", state)
 
     def leaky(sid, *a, **k):
-        req_cancelled = len(kept) < 3 and alloc.tables.get(sid)
+        req_cancelled = ready and len(kept) < 3 and alloc.tables.get(sid)
         if req_cancelled and threading.current_thread() is not threading.main_thread():
             # keep the first three freed sequences' blocks out of the pool
             kept.append(alloc.tables.pop(sid))
@@ -112,7 +122,91 @@ def test_a_pool_that_keeps_cancelled_blocks_is_reported(served):
     doc = cs.Soak(url, cfg(requests=80, round=80), None, log=lambda *_: None).run()
     why = cs.failed(doc)
     assert doc["rounds"][0]["leaked_blocks"] == sum(len(t) for t in kept) > 0
-    assert any("KV blocks not free" in w for w in why), why
+    assert any("free KV blocks it started with" in w for w in why), why
+
+
+def test_blocks_lost_before_the_soak_are_the_baseline(served):
+    """A graphed engine keeps a block for itself: that is not a leak."""
+    svc, url = served
+    alloc = svc.engine.state.alloc
+    alloc.add_seq(-7, 1)  # as PagedState does for its scratch block
+    doc = cs.Soak(url, cfg(requests=80, round=80), None, log=lambda *_: None).run()
+    assert doc["baseline"]["kv_blocks_free"] == BLOCKS - 1
+    assert doc["rounds"][0]["leaked_blocks"] == 0 and cs.failed(doc) == []
+
+
+def _rows(**over):
+    """A finished document whose one round is clean but for `over`."""
+    s = cs.Soak("http://127.0.0.1:1", cfg(), None, log=lambda *_: None)
+    row = {
+        "requests": 1,
+        "seconds": 1.0,
+        "client": {},
+        "server": {},
+        "went_quiet": True,
+        "leaked_blocks": 0,
+        "unfinished": 0,
+        "cancels_pending": 0.0,
+        "canary_ok": True,
+    }
+    s.rounds.append({**row, **over})
+    return {"complete": True, "stopped": None, "totals": s.totals()}
+
+
+@pytest.mark.parametrize(
+    "over,word",
+    [
+        ({"leaked_blocks": 3}, "worst +3"),
+        ({"leaked_blocks": -2}, "worst -2"),  # freed twice
+        ({"leaked_blocks": None}, "no KV pool metric"),
+        ({"unfinished": 1}, "slot held"),
+        ({"cancels_pending": 1.0}, "slot held"),
+        ({"cancels_pending": None}, "no slot metrics"),
+        ({"unfinished": None}, "no slot metrics"),
+        ({"canary_ok": False}, "canary"),
+        ({"went_quiet": False}, "never went quiet"),
+    ],
+)
+def test_each_invariant_fails_alone(over, word):
+    assert cs.failed(_rows()) == []
+    (why,) = cs.failed(_rows(**over))
+    assert word in why
+
+
+def test_a_stale_cancel_shows_in_the_metrics_and_fails_the_run(served):
+    svc, url = served
+    s = cs.Soak(url, cfg(requests=80, round=80), None, log=lambda *_: None)
+    real = s.round
+
+    def late(*a):
+        svc.engine._cancelled[10**9] = "cancelled"
+        return real(*a)
+
+    s.round = late
+    doc = s.run()
+    assert doc["rounds"][0]["cancels_pending"] == 1
+    assert any("slot held" in w for w in cs.failed(doc))
+
+
+@pytest.mark.parametrize("code,pieces,done", [(200, [], True), (503, [], False)])
+def test_a_too_long_prompt_must_get_a_400(monkeypatch, code, pieces, done):
+    s = cs.Soak("http://127.0.0.1:1", cfg(), None, log=lambda *_: None)
+    sp = {"i": 0, "kind": "oversize", "prompt": 0, "max_tokens": 4}
+    monkeypatch.setattr(cs, "call", lambda *a: (code, pieces, done, None))
+    assert not s.one(sp)["ok"]
+    monkeypatch.setattr(cs, "call", lambda *a: (400, [], False, None))
+    assert s.one(sp)["ok"]
+
+
+def test_the_process_reading(tmp_path):
+    none = {"rss_kib": None, "threads": None, "fds": None}
+    assert cs.process(None) == none and cs.process(7, str(tmp_path)) == none
+    d = tmp_path / "7"
+    (d / "fd").mkdir(parents=True)
+    for i in range(3):
+        (d / "fd" / str(i)).touch()
+    (d / "status").write_text("Name:\tx\nVmRSS:\t  2048 kB\nThreads:\t35\n")
+    assert cs.process(7, str(tmp_path)) == {"rss_kib": 2048, "threads": 35, "fds": 3}
 
 
 def test_a_wrong_reference_is_reported_as_mismatches(served):
@@ -138,12 +232,19 @@ def test_a_wrong_reference_is_reported_as_mismatches(served):
 
 def test_a_server_that_never_goes_quiet_stops_the_run(served, monkeypatch):
     _, url = served
-    real = cs.metrics
+    real, real_round, started = cs.metrics, cs.Soak.round, []
 
     def busy(base, timeout=20.0):
         m = real(base, timeout)
-        m["nanoserve_queue_depth"] = 1.0
+        if started:
+            m["nanoserve_queue_depth"] = 1.0
         return m
+
+    def round_(self, *a):
+        started.append(1)
+        return real_round(self, *a)
+
+    monkeypatch.setattr(cs.Soak, "round", round_)
 
     monkeypatch.setattr(cs, "metrics", busy)
     doc = cs.Soak(
@@ -176,3 +277,14 @@ def test_anomalies_are_counted_past_the_kept_detail():
         "anomalies": s.anomalies,
     }
     assert "250 request(s) ended in an unexpected way" in cs.failed(doc)
+
+
+def test_the_cuda_gauge_reports_allocated_bytes_only_on_cuda(served, monkeypatch):
+    import torch
+
+    svc, url = served
+    assert "nanoserve_cuda_memory_allocated_bytes" not in cs.metrics(url)
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: 2)
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda i: 100 + i)
+    monkeypatch.setattr(svc.m, "device", "cuda:0")
+    assert cs.metrics(url)["nanoserve_cuda_memory_allocated_bytes"] == 201

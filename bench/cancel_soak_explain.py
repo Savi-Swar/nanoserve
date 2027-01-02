@@ -131,6 +131,22 @@ class Explainer:
         return {"explained": False, "stuck_step": deepest["step"], "stuck": deepest}
 
 
+def first_difference(got: dict, ref: dict) -> dict | None:
+    """Where an explained mismatch leaves its reference: the step, and how
+    far below the top logit each of the two tokens was there, in ulps. None
+    when either is unexplained, so there is no token path to compare."""
+    if not (got["explained"] and ref["explained"]):
+        return None
+    for step, (a, b) in enumerate(zip(got["tokens"], ref["tokens"], strict=True)):
+        if a != b:
+
+            def gap(e):
+                return next((t["gap_ulps"] for t in e["ties"] if t["step"] == step), 0)
+
+            return {"step": step, "got_ulps": gap(got), "reference_ulps": gap(ref)}
+    return None
+
+
 def run(soak: dict, runner, ulps: float = ULPS) -> dict:
     cfg = soak["config"]
     ps = prompts(cfg["prompts"], cfg["seed"])
@@ -142,7 +158,15 @@ def run(soak: dict, runner, ulps: float = ULPS) -> dict:
     rows = []
     for m in soak["mismatches"]:
         e = ex.explain(ps[m["prompt"]], m["got"], n)
-        rows.append({"prompt": m["prompt"], "count": m["count"], "got": m["got"], **e})
+        rows.append(
+            {
+                "prompt": m["prompt"],
+                "count": m["count"],
+                "got": m["got"],
+                "first_difference": first_difference(e, refs[m["prompt"]]),
+                **e,
+            }
+        )
     bad_refs = [r["prompt"] for r in refs if not r["explained"]]
     return {
         "threshold_ulps": ulps,

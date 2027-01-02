@@ -183,3 +183,15 @@ def test_run_counts_requests_by_verdict(runner, tmp_path, monkeypatch):
         out = tmp_path / "explain.json"
         assert ce.main(["--soak", str(f), "--model", "tiny", "--out", str(out)]) == rc
         assert json.loads(out.read_text())["summary"]["references"] == 3
+
+
+def test_the_first_difference_names_the_step_and_both_gaps(runner):
+    prompt = cs.prompts(3, 1)[2]
+    ex = Tied(runner, 4, gap=2.0)
+    got = ex.explain(prompt, greedy(runner, prompt, pick=second(ex))[1], N)
+    ref = ex.explain(prompt, greedy(runner, prompt)[1], N)
+    d = ce.first_difference(got, ref)
+    assert d["step"] == 4 and d["reference_ulps"] == 0
+    assert d["got_ulps"] == pytest.approx(2.0, abs=0.51)
+    assert ce.first_difference(ref, ref) is None
+    assert ce.first_difference({"explained": False}, ref) is None

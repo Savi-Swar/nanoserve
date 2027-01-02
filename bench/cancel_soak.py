@@ -12,21 +12,30 @@ can be replayed alone:
   taken before the soak by sending each prompt alone, twice.
 - `cancel`: asks for a long completion, reads 1 to `--cancel-read` pieces and
   resets the connection (SO_LINGER 0, so the server's next write fails).
-- `oversize`: a prompt longer than the server can hold. It must be refused
-  (an HTTP error, or the empty 200 stream the server sends today, counted
-  apart) and must not wedge the batch.
+- `oversize`: a prompt longer than the server can hold. It must get a 400,
+  before any stream starts.
 
 The requests run in rounds. After each round the client waits for the server
 to go quiet (`nanoserve_queue_depth` and `nanoserve_running_requests` at 0),
-then reads `/metrics`: every KV block must be free again, and the counters
-give how many requests the server itself cancelled mid-stream. A canary
-request then checks the engine still answers with the reference text. The
-output file is rewritten after every round, so a killed run keeps its rounds.
+then compares `/metrics` with the same read taken before the soak:
+
+- KV blocks: as many free as before (a graphed engine keeps one for itself);
+- slots: every accepted request finished, and no cancel is left to act on;
+- with `--server-pid`, the server's threads, open files and resident memory
+  from /proc; and, on a CUDA server, the bytes torch has allocated, read
+  after the canary so the last batch is the same one every round.
+
+The counters give how many requests the server itself cancelled mid-stream.
+The canary, prompt 0 alone, checks the engine still answers with the reference
+text. Mismatches are counted strictly here; bench/cancel_soak_explain.py says
+which are near ties. The output file is rewritten after every round, so a
+killed run keeps its rounds.
 
     python -m bench.cancel_soak --url http://127.0.0.1:8000 \
         --requests 1000000 --concurrency 32 --round 20000 --out soak.json
 
-Stdlib only. Exit code 1 on any leak, mismatch, stuck round or failed canary.
+Stdlib only. Exit code 1 on any leak of blocks or slots, any mismatch,
+stuck round or failed canary. Memory, threads and files are recorded, not judged.
 """
 
 from __future__ import annotations
@@ -36,6 +45,7 @@ import concurrent.futures as cf
 import hashlib
 import http.client
 import json
+import os
 import random
 import socket
 import struct
@@ -170,6 +180,25 @@ def quiesce(base: str, wait_s: float) -> tuple[dict[str, float], bool]:
         time.sleep(0.05)
 
 
+def process(pid: int | None, root: str = "/proc") -> dict:
+    """The server's resident memory (KiB), threads and open files, from
+    /proc; None for each where there is no pid or no /proc."""
+    out: dict = {"rss_kib": None, "threads": None, "fds": None}
+    if pid is None:
+        return out
+    try:
+        with open(f"{root}/{pid}/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    out["rss_kib"] = int(line.split()[1])
+                elif line.startswith("Threads:"):
+                    out["threads"] = int(line.split()[1])
+        out["fds"] = len(os.listdir(f"{root}/{pid}/fd"))
+    except OSError:
+        pass
+    return out
+
+
 COUNTERS = {
     "accepted": "nanoserve_requests_accepted_total",
     "completed": "nanoserve_requests_completed_total",
@@ -190,6 +219,7 @@ class Soak:
         self.prompts = prompts(cfg["prompts"], cfg["seed"])
         self.big = " ".join(WORDS) * cfg["oversize_repeat"]
         self.ref: list[str] = []
+        self.base_state: dict = {}
         self.rounds: list[dict] = []
         self.mismatch: dict[str, dict] = {}
         self.anomalies: list[dict] = []
@@ -220,14 +250,9 @@ class Soak:
             code, pieces, done, err = call(
                 self.host, self.port, self.big, sp["max_tokens"], None, t
             )
-            # refused either with an HTTP error or, as the server does today,
-            # with a 200 stream that carries no text; the two are counted apart
-            empty = code == 200 and done and not any(pieces)
-            ok = err is None and (empty or (code not in (0, 200) and not pieces))
             return {
                 "kind": "oversize",
-                "ok": ok,
-                "empty_200": empty,
+                "ok": err is None and code == 400 and not pieces,
                 "code": code,
                 "err": err,
                 "i": sp["i"],
@@ -255,6 +280,38 @@ class Soak:
             r["got"], r["prompt"] = got, sp["prompt"]
         return r
 
+    # --- what must not grow ----------------------------------------------
+    def canary(self) -> bool:
+        """Prompt 0 alone still gets its reference text."""
+        code, pieces, done, _ = call(
+            self.host,
+            self.port,
+            self.prompts[0],
+            self.cfg["full_tokens"],
+            None,
+            self.cfg["timeout_s"],
+        )
+        return code == 200 and done and "".join(pieces) == self.ref[0]
+
+    def state(self) -> tuple[dict, dict, bool]:
+        """(held, metrics, went quiet) once nothing runs. `held` is what a
+        leak would change: block and slot counts, read at once, then memory,
+        read after the canary."""
+        m, quiet = quiesce(self.base, self.cfg["quiesce_s"])
+        ok = self.canary()
+        after, quiet2 = quiesce(self.base, self.cfg["quiesce_s"])
+        acc, comp = (m.get(COUNTERS[x]) for x in ("accepted", "completed"))
+        held = {
+            "kv_blocks_free": m.get("nanoserve_kv_blocks_free"),
+            "kv_blocks_total": m.get("nanoserve_kv_blocks_total"),
+            "unfinished": None if acc is None or comp is None else int(acc - comp),
+            "cancels_pending": m.get("nanoserve_cancels_pending"),
+            "cuda_allocated": after.get("nanoserve_cuda_memory_allocated_bytes"),
+            **process(self.cfg["server_pid"]),
+            "canary_ok": ok,
+        }
+        return held, m, quiet and quiet2
+
     # --- a round ---------------------------------------------------------
     def round(self, k: int, start: int, n: int, pool: cf.ThreadPoolExecutor) -> dict:
         before = metrics(self.base)
@@ -269,7 +326,6 @@ class Soak:
             "cancel_refused": 0,
             "oversize": 0,
             "oversize_refused": 0,
-            "oversize_empty_200": 0,
             "errors": 0,
         }
         specs = (spec(self.cfg["seed"], i, self.cfg) for i in range(start, start + n))
@@ -292,28 +348,12 @@ class Soak:
                     self._anomaly(k, r)
             else:
                 c["oversize_refused"] += r["ok"]
-                c["oversize_empty_200"] += r["empty_200"]
                 if not r["ok"]:
                     self._anomaly(k, r)
             c["errors"] += r["err"] is not None
         secs = time.monotonic() - t0
-        after, quiet = quiesce(self.base, self.cfg["quiesce_s"])
-        free = after.get("nanoserve_kv_blocks_free")
-        total = after.get("nanoserve_kv_blocks_total")
-        p = self.prompts[k % len(self.prompts)]
-        canary = call(
-            self.host,
-            self.port,
-            p,
-            self.cfg["full_tokens"],
-            None,
-            self.cfg["timeout_s"],
-        )
-        canary_ok = (
-            canary[0] == 200
-            and canary[2]
-            and "".join(canary[1]) == self.ref[k % len(self.prompts)]
-        )
+        held, after, quiet = self.state()
+        free, free0 = held["kv_blocks_free"], self.base_state["kv_blocks_free"]
         row = {
             "round": k,
             "first": start,
@@ -325,12 +365,10 @@ class Soak:
                 for name, key in COUNTERS.items()
             },
             "went_quiet": quiet,
-            "kv_blocks_free": free,
-            "kv_blocks_total": total,
             "leaked_blocks": None
-            if free is None or total is None
-            else int(total - free),
-            "canary_ok": bool(canary_ok),
+            if free is None or free0 is None
+            else int(free0 - free),
+            **held,
         }
         return row
 
@@ -371,13 +409,20 @@ class Soak:
         t["rounds_not_quiet"] = sum(not r["went_quiet"] for r in self.rounds)
         t["rounds_with_leak"] = sum(bool(r["leaked_blocks"]) for r in self.rounds)
         t["max_leaked_blocks"] = max(
-            (r["leaked_blocks"] or 0 for r in self.rounds), default=0
+            (r["leaked_blocks"] or 0 for r in self.rounds), key=abs, default=0
+        )
+        t["rounds_with_slots_held"] = sum(
+            bool(r["unfinished"] or r["cancels_pending"]) for r in self.rounds
         )
         t["canary_failures"] = sum(not r["canary_ok"] for r in self.rounds)
         t["mismatched_requests"] = sum(m["count"] for m in self.mismatch.values())
         t["mismatch_classes"] = len(self.mismatch)
         t["anomalies"] = self.n_anomalies
         t["pool_metric_seen"] = all(r["leaked_blocks"] is not None for r in self.rounds)
+        t["slot_metrics_seen"] = all(
+            r["unfinished"] is not None and r["cancels_pending"] is not None
+            for r in self.rounds
+        )
         return t
 
     def write(self, complete: bool, stopped: str | None = None) -> None:
@@ -391,6 +436,7 @@ class Soak:
             "reference_sha256": hashlib.sha256(
                 "\0".join(self.ref).encode()
             ).hexdigest(),
+            "baseline": self.base_state,
             "totals": self.totals(),
             "rounds": self.rounds,
             "mismatches": sorted(
@@ -402,13 +448,14 @@ class Soak:
             with open(self.out + ".tmp", "w") as f:
                 json.dump(self.doc, f, indent=1)
                 f.write("\n")
-            import os
-
             os.replace(self.out + ".tmp", self.out)
 
     def run(self) -> dict:
         cfg = self.cfg
         self.reference()
+        self.base_state, _, quiet = self.state()
+        if not quiet:
+            raise RuntimeError("the server did not go quiet before the soak")
         deadline = time.monotonic() + cfg["time_cap_s"] if cfg["time_cap_s"] else None
         stopped = None
         with cf.ThreadPoolExecutor(cfg["concurrency"]) as pool:
@@ -427,7 +474,8 @@ class Soak:
                     f"round {k}: {start}/{cfg['requests']} requests, "
                     f"{row['requests'] / max(row['seconds'], 1e-9):.0f} req/s, "
                     f"server cancelled {row['server']['cancelled']}, "
-                    f"leaked {row['leaked_blocks']}, quiet {row['went_quiet']}"
+                    f"leaked {row['leaked_blocks']}, quiet {row['went_quiet']}, "
+                    f"mismatched {row['client']['full_ok'] - row['client']['full_match']}"
                 )
                 if not row["went_quiet"] and cfg["stop_on_stuck"]:
                     stopped = "a round did not go quiet"
@@ -444,8 +492,15 @@ def failed(doc: dict) -> list[str]:
         why.append(f"incomplete: {doc['stopped']}")
     if not t["pool_metric_seen"]:
         why.append("the server reports no KV pool metric")
+    if not t["slot_metrics_seen"]:
+        why.append("the server reports no slot metrics")
     if t["rounds_with_leak"]:
-        why.append(f"{t['rounds_with_leak']} round(s) ended with KV blocks not free")
+        why.append(
+            f"{t['rounds_with_leak']} round(s) ended with other than the free KV"
+            f" blocks it started with (worst {t['max_leaked_blocks']:+d})"
+        )
+    if t["rounds_with_slots_held"]:
+        why.append(f"{t['rounds_with_slots_held']} round(s) ended with a slot held")
     if t["rounds_not_quiet"]:
         why.append(f"{t['rounds_not_quiet']} round(s) never went quiet")
     if t["canary_failures"]:
@@ -476,6 +531,7 @@ def config(a: argparse.Namespace) -> dict:
         "quiesce_s": a.quiesce_s,
         "time_cap_s": a.time_cap_s,
         "stop_on_stuck": not a.keep_going,
+        "server_pid": a.server_pid,
     }
 
 
@@ -501,6 +557,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--time-cap-s", type=float, default=0.0, help="0: no cap")
     p.add_argument(
         "--keep-going", action="store_true", help="go on after a stuck round"
+    )
+    p.add_argument(
+        "--server-pid", type=int, default=None, help="read its memory from /proc"
     )
     return p
 
